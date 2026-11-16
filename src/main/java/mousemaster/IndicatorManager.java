@@ -1,8 +1,10 @@
 package mousemaster;
 
 import mousemaster.AnimationPlayer.RunningTimeline;
+import mousemaster.IndicatorPosition.PointIndicatorPosition;
 import mousemaster.platform.Overlay;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -13,6 +15,13 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public class IndicatorManager implements ModeListener {
+
+    private static final Set<IndicatorPosition> activeScreenPositions = Set.of(
+            PointIndicatorPosition.ACTIVE_SCREEN_CENTER,
+            PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT,
+            PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT,
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT,
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT);
 
     private final Overlay overlay;
     private final AnimationPlayer animationPlayer;
@@ -26,6 +35,7 @@ public class IndicatorManager implements ModeListener {
     private final Map<IndicatorLayerCopyKey, IndicatorLayerCopy> copyByKey =
             new LinkedHashMap<>();
     private final Map<String, IndicatorLayerConfiguration> anchoredLayerByName = new HashMap<>();
+    private final Map<String, List<Point>> anchoredPointsByLayerName = new HashMap<>();
     private final Set<String> layerNamesToAnchor = new HashSet<>();
     private Map<IndicatorPosition, List<Point>> pointsByPosition = Map.of();
     private Map<Area, Rectangle> rectangleByArea = Map.of();
@@ -70,6 +80,10 @@ public class IndicatorManager implements ModeListener {
                 pointsByPosition, rectangleByArea, hintRectanglesByPoint,
                 currentMode.hintMesh().z(), animating(),
                 !animationPlayer.animate(currentMode, "hideCursor").hideCursor().enabled());
+        for (Map.Entry<String, IndicatorLayerConfiguration> entry : drawnIndicator.layerByName()
+                                                                                  .entrySet())
+            if (layerNamesToAnchor.contains(entry.getKey()))
+                anchoredPointsByLayerName.put(entry.getKey(), points(entry.getValue()));
         layerNamesToAnchor.clear();
     }
 
@@ -92,7 +106,8 @@ public class IndicatorManager implements ModeListener {
     }
 
     private IndicatorConfiguration resolve(double delta) {
-        updateCopies(delta);
+        Map<ModePropertyPath, RunningTimeline> previousRunningTimelineByPropertyPath =
+                runningTimelineByPropertyPath;
         updateTimelines();
         IndicatorConfiguration indicator = withTimelines(currentMode.indicator(),
                 runningTimelineByPropertyPath);
@@ -183,6 +198,7 @@ public class IndicatorManager implements ModeListener {
         pointsByPosition = newPointsByPosition;
         rectangleByArea = newRectangleByArea;
         hintRectanglesByPoint = newHintRectanglesByPoint;
+        updateCopies(delta, previousRunningTimelineByPropertyPath);
         Map<String, IndicatorLayerConfiguration> layerByName =
                 new LinkedHashMap<>(indicator.layerByName());
         layerByName.replaceAll((layerName, layer) ->
@@ -206,22 +222,40 @@ public class IndicatorManager implements ModeListener {
         return points == null ? 1 : points.size();
     }
 
+    private List<Point> points(IndicatorLayerConfiguration layer) {
+        if (layer.area().size().source() != null)
+            return List.of(hintManager.indicatorArea(layer.area()).center());
+        List<Point> points = new ArrayList<>();
+        for (IndicatorPosition position : layer.positions())
+            points.addAll(pointsByPosition.getOrDefault(position, List.of(
+                    hintManager.areaCenterPoint(activeScreenPositions.contains(position) ?
+                            AreaCenter.ACTIVE_SCREEN_CENTER : AreaCenter.MOUSE))));
+        return points;
+    }
+
     private record IndicatorLayerCopy(
             IndicatorConfiguration indicator,
             Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath) {
     }
 
-    private void updateCopies(double delta) {
+    private void updateCopies(
+            double delta,
+            Map<ModePropertyPath, RunningTimeline> previousRunningTimelineByPropertyPath) {
         Map<String, IndicatorLayerCopy> copyByLayerName = new LinkedHashMap<>();
         for (Map.Entry<ModePropertyPath, RunningTimeline> entry :
-                runningTimelineByPropertyPath.entrySet()) {
+                previousRunningTimelineByPropertyPath.entrySet()) {
             ModePropertyPath propertyPath = entry.getKey();
             String animationName = entry.getValue().timeline().animationName();
+            AnimationOverlap overlap = animationPlayer.overlap(animationName);
             if (!propertyPath.fieldNames().get(1).equals("layerByName") ||
-                !animationPlayer.overlap(animationName) ||
+                overlap == AnimationOverlap.NOWHERE ||
                 animationPlayer.elapsed(animationName) >= entry.getValue().elapsed())
                 continue;
             String layerName = propertyPath.fieldNames().get(2);
+            if (overlap == AnimationOverlap.ELSEWHERE &&
+                points(drawnIndicator.layerByName().get(layerName))
+                        .equals(anchoredPointsByLayerName.get(layerName)))
+                continue;
             IndicatorLayerCopy copy = copyByLayerName.computeIfAbsent(layerName,
                     layerName_ -> new IndicatorLayerCopy(new IndicatorConfiguration(
                             drawnIndicator.renderAsCursor(), drawnIndicator.excludeFromCapture(),

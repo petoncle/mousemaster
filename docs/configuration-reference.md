@@ -613,7 +613,7 @@ _indicator-mode.stop.click-burst-animation=_{clickburstanimation ismousepressing
 | `<name>-animation.duration-millis` | –         | The length of one cycle. Required. |
 | `<name>-animation.repeat`          | `1`       | The number of cycles, from `1` to `10000`, or `loop`. |
 | `<name>-animation.direction`       | `forward` | `forward`, or `alternate`: each even-numbered cycle plays backward. |
-| `<name>-animation.overlap`         | `false`   | If `true`, a restart lets a copy of the old run play to its end (see below). A loop cannot overlap. |
+| `<name>-animation.overlap`         | `nowhere` | Where a restart lets a copy of the old run play to its end (see below): `nowhere`, `anywhere`, or `elsewhere`, only at another place than the old run. A loop cannot overlap. |
 
 The commands:
 
@@ -627,9 +627,12 @@ Rules:
 - While an animation runs, a key with its name without hyphens is pressed: `clickburstanimation`.
   `_{clickburstanimation}` is true while it runs. `-clickburstanimation` occurs when it ends or
   stops.
-- With `overlap=true`, the restart leaves a copy of the layers that the animation changes. The copy
-  is below the layers with the same `z`. It stays where it is and plays its keyframes to the end.
-  The copy does not press the animation key: combos and `stop` see only the new run.
+- With `overlap=anywhere`, the restart leaves a copy of the layers that the animation changes. The
+  copy is below the layers with the same `z`. It stays where it is and plays its keyframes to the
+  end. The copy does not press the animation key: combos and `stop` see only the new run.
+- With `overlap=elsewhere`, a layer that the restart puts at the place of the old run leaves no
+  copy: it starts again. Thus two clicks at one point show one burst, and two clicks at two points
+  show two bursts.
 - An animation continues after a mode switch. Then the keyframes of the new mode apply: a branch
   of the new mode on the animation plays from the time that the animation has reached.
 

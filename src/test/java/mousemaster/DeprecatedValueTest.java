@@ -4,6 +4,7 @@ import mousemaster.IndicatorPosition.PointIndicatorPosition;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -29,6 +30,22 @@ class DeprecatedValueTest {
                 mode.indicator().layerByName().get("indicator").position());
         assertEquals(AreaCenter.ACTIVE_SCREEN_CENTER,
                 mode.indicator().layerByName().get("text-indicator").area().center());
+    }
+
+    @Test
+    void trueAndFalseOverlapAreAnywhereAndNowhere() {
+        Map<String, AnimationConfiguration> animationConfigurationByName =
+                ConfigurationParser.parse(List.of("ripple-animation.duration-millis=100",
+                                "ripple-animation.overlap=true",
+                                "pulse-animation.duration-millis=100",
+                                "pulse-animation.overlap=false",
+                                "idle-mode.start.ripple-animation=+a"),
+                        KeyboardLayout.keyboardLayout("00000409", null))
+                                   .animationConfigurationByName();
+        assertEquals(AnimationOverlap.ANYWHERE,
+                animationConfigurationByName.get("rippleanimation").overlap());
+        assertEquals(AnimationOverlap.NOWHERE,
+                animationConfigurationByName.get("pulseanimation").overlap());
     }
 
 }

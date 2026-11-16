@@ -112,7 +112,7 @@ public class AnimationPlayer {
         return animationConfigurationByName.get(animationName).duration();
     }
 
-    public boolean overlap(String animationName) {
+    public AnimationOverlap overlap(String animationName) {
         return animationConfigurationByName.get(animationName).overlap();
     }
 

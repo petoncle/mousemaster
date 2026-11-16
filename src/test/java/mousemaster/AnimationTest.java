@@ -21,6 +21,7 @@ class AnimationTest {
     private ComboWatcher comboWatcher;
     private ModeMap modeMap;
     private AnimationPlayer animationPlayer;
+    private HintManager hintManager;
     private IndicatorManager indicatorManager;
     private final List<IndicatorLayerConfiguration> drawn = new ArrayList<>();
     private IndicatorConfiguration drawnIndicator;
@@ -55,7 +56,7 @@ class AnimationTest {
                 });
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        HintManager hintManager = new HintManager(
+        hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
@@ -266,7 +267,7 @@ class AnimationTest {
     @Test
     void startingARunningOverlappingAnimationLeavesACopyThatPlaysToItsEnd() {
         load("ripple-animation.duration-millis=100",
-                "ripple-animation.overlap=true",
+                "ripple-animation.overlap=anywhere",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true",
                 "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
@@ -289,7 +290,7 @@ class AnimationTest {
     @Test
     void aCopyTakesTheFirstFreeIndex() {
         load("ripple-animation.duration-millis=100",
-                "ripple-animation.overlap=true",
+                "ripple-animation.overlap=anywhere",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true",
                 "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
@@ -316,7 +317,7 @@ class AnimationTest {
     @Test
     void aCopyKeepsWhatWasDrawn() {
         load("ripple-animation.duration-millis=100",
-                "ripple-animation.overlap=true",
+                "ripple-animation.overlap=anywhere",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true",
                 "idle-mode.indicator.fill-color=#FF0000 | _{b} -> #00FF00",
@@ -336,7 +337,7 @@ class AnimationTest {
     @Test
     void aCopyIsNotAKey() {
         load("ripple-animation.duration-millis=100",
-                "ripple-animation.overlap=true",
+                "ripple-animation.overlap=anywhere",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.stop.ripple-animation=+b",
                 "idle-mode.indicator.enabled=true",
@@ -355,11 +356,67 @@ class AnimationTest {
     }
 
     @Test
+    void anElsewhereAnimationStartedAtTheSamePlaceStartsOver() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=elsewhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.05);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        assertEquals(Map.of(), drawnIndicatorByCopyKey);
+        assertEquals(14, drawnSize(), 1e-9);
+    }
+
+    @Test
+    void anElsewhereAnimationStartedAtAnotherPlaceLeavesACopy() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=elsewhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.05);
+        hintManager.mouseMoved(100, 0);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        assertEquals(24, copyLayer(0).size(), 1e-9);
+        assertEquals(14, drawnSize(), 1e-9);
+    }
+
+    @Test
+    void aLayerAtTheActiveScreenCenterStaysAtTheSamePlaceWhenTheMouseMoves() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=elsewhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.position=active-screen-center",
+                "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.05);
+        hintManager.mouseMoved(100, 0);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        assertEquals(Map.of(), drawnIndicatorByCopyKey);
+    }
+
+    @Test
     void aLoopCannotOverlap() {
         assertThrows(IllegalArgumentException.class,
                 () -> load("ripple-animation.duration-millis=100",
                         "ripple-animation.repeat=loop",
-                        "ripple-animation.overlap=true"));
+                        "ripple-animation.overlap=anywhere"));
     }
 
     @Test

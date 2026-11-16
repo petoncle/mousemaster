@@ -385,7 +385,7 @@ public class ConfigurationParser {
                                       KeyboardLayout platformActiveKeyboardLayout) {
         properties = desugarOverlayKeys(properties);
         properties = desugarHintMeshEmpty(properties);
-        properties = desugarScreenCenterAndUi(properties);
+        properties = desugarDeprecatedValues(properties);
         properties = desugarGradientKeywords(properties);
         properties = desugarIndicatorStates(properties);
         properties = desugarIndicatorAndZoomKeys(properties);
@@ -1068,13 +1068,18 @@ public class ConfigurationParser {
     private static final Pattern overlayTypeKeyPattern =
             Pattern.compile("[^.]+-mode\\.overlay\\.type");
     private static final Pattern uiPattern = Pattern.compile("(?<![\\w-])ui(?![\\w-])");
+    private static final Pattern animationOverlapKeyPattern =
+            Pattern.compile("[^.]+-animation\\.overlap");
+    private static final Pattern truePattern = Pattern.compile("(?<![\\w-])true(?![\\w-])");
+    private static final Pattern falsePattern = Pattern.compile("(?<![\\w-])false(?![\\w-])");
 
     /**
-     * Rewrites the deprecated screen-center and ui values: a-mode.zoom.center=screen-center
-     * becomes a-mode.zoom.center=active-screen-center, and a-mode.overlay.type=ui becomes
-     * a-mode.overlay.type=ui-accessibility.
+     * Rewrites the deprecated values: a-mode.zoom.center=screen-center becomes
+     * a-mode.zoom.center=active-screen-center, a-mode.overlay.type=ui becomes
+     * a-mode.overlay.type=ui-accessibility, and a-animation.overlap=true and false become
+     * a-animation.overlap=anywhere and nowhere.
      */
-    private static List<String> desugarScreenCenterAndUi(List<String> properties) {
+    private static List<String> desugarDeprecatedValues(List<String> properties) {
         List<String> desugared = new ArrayList<>(properties.size());
         for (String property : properties) {
             Matcher lineMatcher = propertyLinePattern.matcher(property);
@@ -1089,7 +1094,11 @@ public class ConfigurationParser {
                             "active-screen-center") :
                     overlayTypeKeyPattern.matcher(propertyKey).matches() ?
                             replaceDeprecatedValue(propertyKey, value, uiPattern,
-                                    "ui-accessibility") : value;
+                                    "ui-accessibility") :
+                    animationOverlapKeyPattern.matcher(propertyKey).matches() ?
+                            replaceDeprecatedValue(propertyKey,
+                                    replaceDeprecatedValue(propertyKey, value, truePattern,
+                                            "anywhere"), falsePattern, "nowhere") : value;
             desugared.add(newValue.equals(value) ? property : propertyKey + "=" + newValue);
         }
         return desugared;
@@ -2760,7 +2769,8 @@ public class ConfigurationParser {
             String propertyValue = lineMatcher.group(2).strip();
             AnimationConfiguration animation = animationConfigurationByName.getOrDefault(
                     animationName,
-                    new AnimationConfiguration(null, 1, AnimationDirection.FORWARD, false));
+                    new AnimationConfiguration(null, 1, AnimationDirection.FORWARD,
+                            AnimationOverlap.NOWHERE));
             animationConfigurationByName.put(animationName,
                     switch (propertyKey.substring(dotIndex + 1)) {
                         case "duration-millis" -> new AnimationConfiguration(
@@ -2776,7 +2786,7 @@ public class ConfigurationParser {
                                 animation.overlap());
                         case "overlap" -> new AnimationConfiguration(animation.duration(),
                                 animation.repeatCount(), animation.direction(),
-                                Boolean.parseBoolean(propertyValue));
+                                parseAnimationOverlap(propertyKey, propertyValue));
                         default -> throw new IllegalArgumentException(
                                 "Invalid animation property key " + propertyKey);
                     });
@@ -2786,7 +2796,8 @@ public class ConfigurationParser {
             if (entry.getValue().duration() == null)
                 throw new IllegalArgumentException(
                         "Undefined animation " + entry.getKey() + ": missing duration-millis");
-            if (entry.getValue().overlap() && entry.getValue().repeatCount() == null)
+            if (entry.getValue().overlap() != AnimationOverlap.NOWHERE &&
+                entry.getValue().repeatCount() == null)
                 throw new IllegalArgumentException(
                         "Invalid animation " + entry.getKey() + ": a loop cannot overlap");
         }
@@ -2805,6 +2816,18 @@ public class ConfigurationParser {
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": expected one of " + List.of("forward", "alternate"));
+        };
+    }
+
+    private static AnimationOverlap parseAnimationOverlap(String propertyKey,
+                                                          String propertyValue) {
+        return switch (propertyValue) {
+            case "nowhere" -> AnimationOverlap.NOWHERE;
+            case "anywhere" -> AnimationOverlap.ANYWHERE;
+            case "elsewhere" -> AnimationOverlap.ELSEWHERE;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": expected one of " + List.of("nowhere", "anywhere", "elsewhere"));
         };
     }
 
