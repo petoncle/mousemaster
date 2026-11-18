@@ -7008,6 +7008,8 @@
             "mousemaster.LabelLength",
             "int",
             "double",
+            "mousemaster.HintMeshType$OcrUnit",
+            "java.util.Locale",
             "java.lang.String"
           ]
         },
@@ -7037,6 +7039,14 @@
         },
         {
           "name": "minSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "unit",
+          "parameterTypes": []
+        },
+        {
+          "name": "language",
           "parameterTypes": []
         },
         {

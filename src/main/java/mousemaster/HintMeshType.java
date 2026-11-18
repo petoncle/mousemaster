@@ -3,12 +3,14 @@ package mousemaster;
 import mousemaster.HintGridShape.HintGridShapeBuilder;
 import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
 
+import java.util.Locale;
 import java.util.function.Function;
 
 public record HintMeshType(HintMeshTypeType type, Area area,
                            ScreenFilterMap<HintGridShape> gridShapeByFilter,
                            UiHintOrder order, LabelLength labelLength, int density,
-                           double minSize, String positionHistoryName) {
+                           double minSize, OcrUnit unit, Locale language,
+                           String positionHistoryName) {
 
     public HintGridShape shape(ScreenFilter filter) {
         HintGridShape shape = gridShapeByFilter.get(filter);
@@ -20,7 +22,13 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
     public enum HintMeshTypeType {
 
-        GRID, POSITION_HISTORY, UI_ACCESSIBILITY, UI_VISION
+        GRID, POSITION_HISTORY, UI_ACCESSIBILITY, UI_VISION, UI_OCR
+
+    }
+
+    public enum OcrUnit {
+
+        WORD, LONG_WORD, LINE
 
     }
 
@@ -31,7 +39,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         public HintMeshType apply(HintMeshType hintMeshType) {
             return new HintMeshType(type, hintMeshType.area, hintMeshType.gridShapeByFilter,
                     hintMeshType.order, hintMeshType.labelLength, hintMeshType.density,
-                    hintMeshType.minSize,
+                    hintMeshType.minSize, hintMeshType.unit, hintMeshType.language,
                     positionHistoryName == null ? hintMeshType.positionHistoryName :
                             positionHistoryName);
         }
@@ -47,6 +55,8 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         private LabelLength labelLength;
         private Integer visionDensity;
         private Double visionMinSize;
+        private OcrUnit ocrUnit;
+        private Locale ocrLanguage;
         private String positionHistoryName;
         private final ScreenFilterMapBuilder<HintGridShapeBuilder, HintGridShape>
                 gridShapeByFilter;
@@ -78,6 +88,24 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
         public HintMeshTypeBuilder visionMinSize(Double visionMinSize) {
             this.visionMinSize = visionMinSize;
+            return this;
+        }
+
+        public OcrUnit ocrUnit() {
+            return ocrUnit;
+        }
+
+        public HintMeshTypeBuilder ocrUnit(OcrUnit ocrUnit) {
+            this.ocrUnit = ocrUnit;
+            return this;
+        }
+
+        public Locale ocrLanguage() {
+            return ocrLanguage;
+        }
+
+        public HintMeshTypeBuilder ocrLanguage(Locale ocrLanguage) {
+            this.ocrLanguage = ocrLanguage;
             return this;
         }
 
@@ -125,7 +153,8 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         public HintMeshType build() {
             return new HintMeshType(type, area.build(),
                     gridShapeByFilter.build(HintGridShapeBuilder::build), uiOrder,
-                    labelLength, visionDensity, visionMinSize, positionHistoryName);
+                    labelLength, visionDensity, visionMinSize, ocrUnit, ocrLanguage,
+                    positionHistoryName);
         }
     }
 

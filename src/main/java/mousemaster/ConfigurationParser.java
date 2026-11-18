@@ -321,6 +321,7 @@ public class ConfigurationParser {
         hintMeshTypeBuilder.labelLength(LabelLength.SHORTEST);
         hintMeshTypeBuilder.visionDensity(6);
         hintMeshTypeBuilder.visionMinSize(0d);
+        hintMeshTypeBuilder.ocrUnit(HintMeshType.OcrUnit.WORD);
         return hintMesh;
     }
 
@@ -3294,6 +3295,8 @@ public class ConfigurationParser {
             case "label-length" -> ModePropertyHandler.of(prefix.append("type", "labelLength"), v -> parseLabelLength("overlay.label-length", v), v -> hintMeshBuilder.type().labelLength(v));
             case "vision-density" -> ModePropertyHandler.of(prefix.append("type", "density"), v -> parseUnsignedInteger(v, 1, Vision.densities), v -> hintMeshBuilder.type().visionDensity(v));
             case "vision-min-size" -> ModePropertyHandler.of(prefix.append("type", "minSize"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.type().visionMinSize(v));
+            case "ocr-unit" -> ModePropertyHandler.of(prefix.append("type", "unit"), v -> parseOcrUnit("overlay.ocr-unit", v), v -> hintMeshBuilder.type().ocrUnit(v));
+            case "ocr-language" -> ModePropertyHandler.of(prefix.append("type", "language"), v -> parseOcrLanguage("overlay.ocr-language", v), v -> hintMeshBuilder.type().ocrLanguage(v));
             // Area = size + center. Mutations set the record component directly
             // (the mutator keeps the sibling component), so no Function is needed.
             case "area" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "source"), v -> parseAreaSizeSource("overlay.area", v), v -> hintMeshBuilder.type().area().source(v));
@@ -3908,11 +3911,35 @@ public class ConfigurationParser {
             case "grid" -> HintMeshType.HintMeshTypeType.GRID;
             case "ui-accessibility" -> HintMeshType.HintMeshTypeType.UI_ACCESSIBILITY;
             case "ui-vision" -> HintMeshType.HintMeshTypeType.UI_VISION;
+            case "ui-ocr" -> HintMeshType.HintMeshTypeType.UI_OCR;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": type should be one of " +
                     List.of("grid", "position-history", "ui-accessibility",
-                            "ui-vision"));
+                            "ui-vision", "ui-ocr"));
+        };
+    }
+
+    private static Locale parseOcrLanguage(String propertyKey, String propertyValue) {
+        try {
+            return new Locale.Builder().setLanguageTag(propertyValue).build();
+        }
+        catch (IllformedLocaleException e) {
+            throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be a language tag such as fr-FR", e);
+        }
+    }
+
+    private static HintMeshType.OcrUnit parseOcrUnit(String propertyKey,
+                                                       String propertyValue) {
+        return switch (propertyValue) {
+            case "word" -> HintMeshType.OcrUnit.WORD;
+            case "long-word" -> HintMeshType.OcrUnit.LONG_WORD;
+            case "line" -> HintMeshType.OcrUnit.LINE;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("word", "long-word", "line"));
         };
     }
 
@@ -4548,6 +4575,10 @@ public class ConfigurationParser {
                     builder.type().visionDensity(parent.type().visionDensity());
                 if (builder.type().visionMinSize() == null)
                     builder.type().visionMinSize(parent.type().visionMinSize());
+                if (builder.type().ocrUnit() == null)
+                    builder.type().ocrUnit(parent.type().ocrUnit());
+                if (builder.type().ocrLanguage() == null)
+                    builder.type().ocrLanguage(parent.type().ocrLanguage());
                 if (builder.type().positionHistoryName() == null)
                     builder.type().positionHistoryName(parent.type().positionHistoryName());
                 for (var parentEntry : parent.type()

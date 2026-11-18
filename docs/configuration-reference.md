@@ -775,6 +775,7 @@ ui-hint-mode.overlay.type=ui-vision
 | `position-history`, `<name>-position-history` | The saved positions of the [history](#position-history). |
 | `ui-accessibility` | The UI elements that the accessibility API finds (see [Accessibility UI hints](#accessibility-ui-hints)). |
 | `ui-vision` | The elements that a screen capture shows (see [Vision UI hints](#vision-ui-hints)). |
+| `ui-ocr` | The text that a screen capture shows (see [OCR UI hints](#ocr-ui-hints)). |
 
 A mode can have settings for each type. A branch on `type` shows the hints of that type, with the
 settings of the mode for that type:
@@ -954,7 +955,7 @@ another set.
 
 ### UI hints
 
-UI hints are the `ui-accessibility` and `ui-vision` types. They share these properties.
+UI hints are the `ui-accessibility`, `ui-vision` and `ui-ocr` types. They share these properties.
 
 `area`, `area-width-percent`, `area-height-percent` and `area-center` set where mousemaster finds
 the elements (see [Overlay area and grid](#overlay-area-and-grid)). With `all-screens`,
@@ -1103,6 +1104,39 @@ before it trims the element to its ink. Use it to ignore thin lines, such as sep
 
 ```properties
 ui-hint-mode.overlay.vision-min-size=6
+```
+
+### OCR UI hints
+
+The OCR engine of Windows (`Windows.Media.Ocr`) reads the text of a screen capture. Each hint is
+on a piece of the text. OCR UI hints also work in an app that gives no text to the accessibility
+API.
+
+```properties
+text-hint-mode.overlay.type=ui-ocr
+text-hint-mode.overlay.area=active-window
+text-hint-mode.overlay.ocr-unit=word
+```
+
+- The capture rules of [vision UI hints](#vision-ui-hints) apply.
+- On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
+  scan is faster, and the text stays at 150% of its size or more.
+- OCR UI hints are not available on macOS.
+
+**`ocr-unit`**: The piece of text that gets a hint. Default: `word`.
+
+| Value | Piece |
+|-------|-------|
+| `word` | Letters, digits and `_`, or other characters that are not a space. `foo.bar` has three words: `foo`, `.` and `bar`. Each character of a long word gets an equal part of its width. |
+| `long-word` | The characters between two spaces. `foo.bar` is one long word. |
+| `line` | A line of text. |
+
+**`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
+Default: none, which is the first language of the Windows profile that has its OCR installed. If
+the OCR of the language is not installed, the overlay is empty.
+
+```properties
+text-hint-mode.overlay.ocr-language=fr-FR
 ```
 
 ### Hint selection

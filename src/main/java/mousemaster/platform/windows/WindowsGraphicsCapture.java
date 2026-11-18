@@ -10,6 +10,7 @@ import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.platform.win32.WinNT.HRESULT;
 import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.ByteByReference;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import mousemaster.Rectangle;
 import org.slf4j.Logger;
@@ -35,7 +36,7 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
 
     private static final Logger logger = LoggerFactory.getLogger(WindowsGraphicsCapture.class);
 
-    private interface Combase extends Library {
+    interface Combase extends Library {
         Combase INSTANCE = Native.load("combase", Combase.class);
 
         HRESULT RoGetActivationFactory(Pointer activatableClassId, Guid.IID iid,
@@ -44,6 +45,8 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
         HRESULT WindowsCreateString(WString sourceString, int length, PointerByReference string);
 
         HRESULT WindowsDeleteString(Pointer string);
+
+        Pointer WindowsGetStringRawBuffer(Pointer string, IntByReference length);
     }
 
     private static final String GRAPHICS_CAPTURE_ITEM = "Windows.Graphics.Capture.GraphicsCaptureItem";
@@ -260,7 +263,7 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
                 rect.bottom - rect.top);
     }
 
-    private static Pointer factory(String className, Guid.IID iid) {
+    static Pointer factory(String className, Guid.IID iid) {
         Pointer string = string(className);
         try {
             PointerByReference factory = new PointerByReference();
@@ -273,7 +276,7 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
         }
     }
 
-    private static Pointer string(String text) {
+    static Pointer string(String text) {
         PointerByReference string = new PointerByReference();
         check(Combase.INSTANCE.WindowsCreateString(new WString(text), text.length(), string),
                 "WindowsCreateString");

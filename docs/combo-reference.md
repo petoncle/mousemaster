@@ -507,7 +507,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isrightmousepressed`      | mousemaster is holding the right mouse button.                                                                   |
 | `isidling`                 | The mouse is neither moving, wheeling, nor pressing a button.                                                     |
 | `isunhandledkeypressed`    | A key that is not part of any combo of the current mode is held.                                                  |
-| `isoverlayempty`           | The current mode's overlay has been computed and holds no hint. Only [accessibility UI hints](configuration-reference.md#accessibility-ui-hints) and [vision UI hints](configuration-reference.md#vision-ui-hints) can come up empty. |
+| `isoverlayempty`           | The current mode's overlay has been computed and holds no hint. Only [accessibility UI hints](configuration-reference.md#accessibility-ui-hints), [vision UI hints](configuration-reference.md#vision-ui-hints) and [OCR UI hints](configuration-reference.md#ocr-ui-hints) can be empty. |
 | `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. |
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |

@@ -392,7 +392,6 @@ public final class IndicatorRenderer {
             box.dispose();
             return aspectRatio;
         }
-        // The box of an area or of two points is given, whatever the points of the shape.
         if (layer.area().size().source() != null || layer.endPosition() != null)
             return layer.aspectRatio();
         return switch (layer.shape()) {

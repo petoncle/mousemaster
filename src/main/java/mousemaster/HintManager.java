@@ -238,7 +238,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             return false;
         HintMeshType type = configuration.type();
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-            type.type() == HintMeshTypeType.UI_VISION)
+            type.type() == HintMeshTypeType.UI_VISION ||
+            type.type() == HintMeshTypeType.UI_OCR)
             return true;
         if (type.type() != HintMeshTypeType.GRID)
             return false;
@@ -934,7 +935,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         Zoom newZoom = zoom(newMode);
         HintMesh newHintMesh;
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-            hintMeshConfiguration.type().type() == HintMeshTypeType.UI_VISION) {
+            hintMeshConfiguration.type().type() == HintMeshTypeType.UI_VISION ||
+            hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
             // Do not recompute the elements when the new mode looks for the same ones, or comes
             // back to the hints it showed with them.
             HintMeshState hintMeshState = sameUiElementQuery ? null : hintMeshStates.get(
@@ -1130,7 +1132,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         HintMeshType type = hintMeshConfiguration.type();
         return switch (type.type()) {
             case GRID, UI_ACCESSIBILITY -> screenFilter(type.area());
-            case UI_VISION -> {
+            case UI_VISION, UI_OCR -> {
                 Point center = areaRectangle(type.area()).center();
                 yield ScreenFilter.of(
                         screenManager.nearestScreenContaining(center.x(), center.y()));
@@ -1165,6 +1167,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             return false;
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY)
             return true;
+        if (type.type() == HintMeshTypeType.UI_OCR)
+            return type.unit() == currentType.unit() &&
+                   Objects.equals(type.language(), currentType.language());
         return type.type() == HintMeshTypeType.UI_VISION &&
                type.density() == currentType.density() &&
                type.minSize() == currentType.minSize();
@@ -1172,7 +1177,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {
         return (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-                type.type() == HintMeshTypeType.UI_VISION) &&
+                type.type() == HintMeshTypeType.UI_VISION ||
+                type.type() == HintMeshTypeType.UI_OCR) &&
                type.area().size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL;
     }
 
@@ -1182,6 +1188,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (type.type() == HintMeshTypeType.UI_VISION)
             return vision.startFindElements(screenManager.screens(), uiElementQueryArea,
                     type.density(), type.minSize());
+        if (type.type() == HintMeshTypeType.UI_OCR)
+            return vision.startReadText(screenManager.screens(), uiElementQueryArea,
+                    type.unit(), type.language());
         return area.size().source() == AreaSizeSource.ACTIVE_WINDOW &&
                uiElementQueryArea.equals(overlay.activeWindowRectangle()) ?
                 uiAutomation.startFindActiveWindowUiElements() :
@@ -1460,7 +1469,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             }
         }
         else if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-                 type.type() == HintMeshTypeType.UI_VISION) {
+                 type.type() == HintMeshTypeType.UI_VISION ||
+                 type.type() == HintMeshTypeType.UI_OCR) {
             int hintCount = uiElements.size();
             List<Hint> hints = new ArrayList<>(hintCount);
             buildUiHints(hintMeshConfiguration, screenFilter,

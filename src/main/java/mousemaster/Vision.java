@@ -2,6 +2,8 @@ package mousemaster;
 
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.TextRecognizer;
+import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.slf4j.Logger;
@@ -19,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -26,6 +29,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Runs the stages: ink, dilate, find components, cut each one into elements. */
 public class Vision {
@@ -56,8 +61,12 @@ public class Vision {
     /** Plain text left out, one for each edge margin, then one for the ink. */
     static final int densities = edgeSteps + 2;
     private static final String dumpPath = System.getProperty("vision.dump");
+    /** Letters, digits and _, or other characters. */
+    private static final Pattern wordPattern =
+            Pattern.compile("[\\p{L}\\p{N}_]+|[^\\p{L}\\p{N}_]+");
 
     private final Overlay overlay;
+    private final TextRecognizer textRecognizer;
     private final ExecutorService detectExecutor =
             Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "vision-detect");
@@ -65,8 +74,9 @@ public class Vision {
                 return thread;
             });
 
-    public Vision(Overlay overlay) {
+    public Vision(Overlay overlay, TextRecognizer textRecognizer) {
         this.overlay = overlay;
+        this.textRecognizer = textRecognizer;
     }
 
     public Future<List<UiElement>> startFindElements(Set<Screen> screens,
@@ -100,6 +110,65 @@ public class Vision {
             logger.debug("Vision found " + elements.size() + " elements on " +
                          captureByScreen.size() + " screen(s) in " +
                          (System.nanoTime() - begin) / 1_000_000 + "ms");
+            return elements;
+        });
+    }
+
+    /** Text at 150% of its size or more reads as well at a lower resolution, in less time. */
+    public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
+                                                 HintMeshType.OcrUnit ocrUnit,
+                                                 Locale ocrLanguage) {
+        if (textRecognizer == null)
+            return CompletableFuture.completedFuture(List.of());
+        List<DesktopCapture> captures = new ArrayList<>();
+        for (Screen screen : screens) {
+            Rectangle part = area.intersection(screen.rectangle());
+            if (part.isEmpty())
+                continue;
+            int downscale = Math.max((int) (screen.scale() / 1.5),
+                    Math.ceilDiv(Math.max(part.width(), part.height()),
+                            textRecognizer.allowedCaptureWidthAndHeight()));
+            try {
+                captures.add(overlay.captureDesktop(part, Math.ceilDiv(part.width(), downscale),
+                        Math.ceilDiv(part.height(), downscale)));
+            }
+            catch (Throwable e) {
+                logger.warn("Desktop capture failed, no text hints on that screen", e);
+            }
+        }
+        return detectExecutor.submit(() -> {
+            long begin = System.nanoTime();
+            List<UiElement> elements = new ArrayList<>();
+            for (DesktopCapture capture : captures) {
+                for (List<Word> line : textRecognizer.recognize(capture, ocrLanguage)) {
+                    switch (ocrUnit) {
+                        case WORD -> {
+                            for (Word word : line) {
+                                Rectangle rectangle = word.rectangle();
+                                int length = word.text().length();
+                                Matcher matcher = wordPattern.matcher(word.text());
+                                while (matcher.find()) {
+                                    // Each character gets a share of the width.
+                                    int x = rectangle.x() +
+                                            rectangle.width() * matcher.start() / length;
+                                    elements.add(new UiElement(new Rectangle(x, rectangle.y(),
+                                            rectangle.x() + rectangle.width() * matcher.end() /
+                                                            length - x,
+                                            rectangle.height())));
+                                }
+                            }
+                        }
+                        case LONG_WORD -> {
+                            for (Word word : line)
+                                elements.add(new UiElement(word.rectangle()));
+                        }
+                        case LINE -> elements.add(new UiElement(Rectangle.union(
+                                line.stream().map(Word::rectangle).toList())));
+                    }
+                }
+            }
+            logger.debug("Read " + elements.size() + " text elements on " + captures.size() +
+                         " screen(s) in " + (System.nanoTime() - begin) / 1_000_000 + "ms");
             return elements;
         });
     }

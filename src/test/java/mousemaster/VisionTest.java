@@ -69,7 +69,7 @@ public class VisionTest {
                 rgb[i++] = (byte) (pixel >> 8);
                 rgb[i++] = (byte) pixel;
             }
-        return new Vision(null).findElements(
+        return new Vision(null, null).findElements(
                 new DesktopCapture(new Rectangle(0, 0, width * scale, height * scale), rgb,
                         width, height), scale, density, minSize);
     }
@@ -174,7 +174,7 @@ public class VisionTest {
     public void frameOnePixelWideIsScannedAtEveryDensity() {
         for (int density = 1; density <= Vision.densities; density++) {
             int scanned = density;
-            assertDoesNotThrow(() -> new Vision(null).findElements(
+            assertDoesNotThrow(() -> new Vision(null, null).findElements(
                     new DesktopCapture(new Rectangle(0, 0, 1, 5), new byte[15], 1, 5), 1,
                     scanned, 0), "density " + scanned);
         }
