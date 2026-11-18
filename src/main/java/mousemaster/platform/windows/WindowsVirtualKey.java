@@ -435,6 +435,7 @@ public enum WindowsVirtualKey {
     }
 
     private static int lastFailedGetKeyboardLayoutThreadId = -1;
+    private static WinDef.HKL lastActivatedHkl;
 
     private static WinDef.HKL foregroundWindowHkl() {
         WinDef.HWND hwnd = User32.INSTANCE.GetForegroundWindow();
@@ -473,7 +474,10 @@ public enum WindowsVirtualKey {
             // The mousemaster.exe command line window does not handle the WM_INPUTLANGCHANGE message.
             // Therefore, when the user changes the layout, the command line window keeps the old layout.
             // We call ActivateKeyboardLayout to change the layout of the command line window.
-            ExtendedUser32.INSTANCE.ActivateKeyboardLayout(hkl, 0);
+            if (!hkl.equals(lastActivatedHkl)) {
+                ExtendedUser32.INSTANCE.ActivateKeyboardLayout(hkl, 0);
+                lastActivatedHkl = hkl;
+            }
             int languageIdentifier = hkl.getLanguageIdentifier();
             KeyboardLayout keyboardLayout = KeyboardLayout.keyboardLayout(
                     String.format("%08X", languageIdentifier), keyboardType());
