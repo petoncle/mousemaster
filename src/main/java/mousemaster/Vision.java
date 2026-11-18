@@ -3,7 +3,6 @@ package mousemaster;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer;
-import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.slf4j.Logger;
@@ -11,7 +10,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.text.BreakIterator;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -63,6 +61,7 @@ public class Vision {
 
     private final Overlay overlay;
     private final TextRecognizer textRecognizer;
+    private RecognizedText recognizedText = new RecognizedText(List.of());
     private final ExecutorService detectExecutor =
             Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "vision-detect");
@@ -134,60 +133,16 @@ public class Vision {
         }
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
-            List<UiElement> elements = new ArrayList<>();
-            for (DesktopCapture capture : captures) {
-                for (List<Word> line : textRecognizer.recognize(capture, ocrLanguage)) {
-                    switch (ocrUnit) {
-                        case CHARACTER, WORD -> {
-                            for (Word word : line)
-                                addCharacterElements(word, ocrUnit, elements);
-                        }
-                        case LONG_WORD -> {
-                            for (Word word : line)
-                                elements.add(new UiElement(word.rectangle()));
-                        }
-                        case LINE -> elements.add(new UiElement(Rectangle.union(
-                                line.stream().map(Word::rectangle).toList())));
-                    }
-                }
-            }
+            recognizedText = textRecognizer.recognize(captures, ocrLanguage);
+            List<UiElement> elements = recognizedText.elements(ocrUnit);
             logger.debug("Read " + elements.size() + " text elements on " + captures.size() +
                          " screen(s) in " + (System.nanoTime() - begin) / 1_000_000 + "ms");
             return elements;
         });
     }
 
-    /**
-     * An element for each user character, or for each word: letters, digits and _, or other
-     * characters. Each user character gets an equal part of the width of the word of the reader.
-     */
-    private static void addCharacterElements(Word word, HintMeshType.OcrUnit ocrUnit,
-                                             List<UiElement> elements) {
-        String text = word.text();
-        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-        characterBreaks.setText(text);
-        List<Integer> characterStarts = new ArrayList<>();
-        for (int start = characterBreaks.first(); start != BreakIterator.DONE;
-             start = characterBreaks.next())
-            characterStarts.add(start);
-        int characterCount = characterStarts.size() - 1;
-        boolean[] keywordCharacters = new boolean[characterCount];
-        for (int character = 0; character < characterCount; character++) {
-            int codePoint = text.codePointAt(characterStarts.get(character));
-            keywordCharacters[character] = Character.isLetterOrDigit(codePoint) || codePoint == '_';
-        }
-        Rectangle rectangle = word.rectangle();
-        int elementStart = 0;
-        for (int character = 1; character <= characterCount; character++) {
-            if (ocrUnit == HintMeshType.OcrUnit.WORD && character < characterCount &&
-                keywordCharacters[character] == keywordCharacters[character - 1])
-                continue;
-            int x = rectangle.x() + rectangle.width() * elementStart / characterCount;
-            elements.add(new UiElement(new Rectangle(x, rectangle.y(),
-                    rectangle.x() + rectangle.width() * character / characterCount - x,
-                    rectangle.height())));
-            elementStart = character;
-        }
+    public RecognizedText recognizedText() {
+        return recognizedText;
     }
 
     public void preWarm(Screen screen, int density) {

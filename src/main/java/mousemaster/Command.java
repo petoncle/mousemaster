@@ -83,6 +83,14 @@ public sealed interface Command {
     record MoveTargetToCellBottom() implements Command {}
     record MoveTargetToCellLeft() implements Command {}
     record MoveTargetToCellRight() implements Command {}
+    record MoveTargetToNextCharacter() implements Command {}
+    record MoveTargetToPreviousCharacter() implements Command {}
+    record MoveTargetToNextWordStart() implements Command {}
+    record MoveTargetToPreviousWordStart() implements Command {}
+    record MoveTargetToNextWordEnd() implements Command {}
+    record MoveTargetToPreviousWordEnd() implements Command {}
+    record MoveTargetToLineStart() implements Command {}
+    record MoveTargetToLineEnd() implements Command {}
 
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}

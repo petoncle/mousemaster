@@ -4340,6 +4340,14 @@ public class ConfigurationParser {
                 case "cell-bottom" -> new MoveTargetToCellBottom();
                 case "cell-left" -> new MoveTargetToCellLeft();
                 case "cell-right" -> new MoveTargetToCellRight();
+                case "next-character" -> new MoveTargetToNextCharacter();
+                case "previous-character" -> new MoveTargetToPreviousCharacter();
+                case "next-word-start" -> new MoveTargetToNextWordStart();
+                case "previous-word-start" -> new MoveTargetToPreviousWordStart();
+                case "next-word-end" -> new MoveTargetToNextWordEnd();
+                case "previous-word-end" -> new MoveTargetToPreviousWordEnd();
+                case "line-start" -> new MoveTargetToLineStart();
+                case "line-end" -> new MoveTargetToLineEnd();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-target-to property key");
             };

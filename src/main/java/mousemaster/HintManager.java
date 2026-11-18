@@ -424,6 +424,50 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToNearestCellEdge(true, true);
     }
 
+    public void moveTargetToNextCharacter() {
+        moveTargetToCharacterCenter(vision.recognizedText().nextCharacterCenter(target()));
+    }
+
+    public void moveTargetToPreviousCharacter() {
+        moveTargetToCharacterCenter(vision.recognizedText().previousCharacterCenter(target()));
+    }
+
+    public void moveTargetToNextWordStart() {
+        moveTargetToCharacterCenter(vision.recognizedText().nextWordStartCenter(target()));
+    }
+
+    public void moveTargetToPreviousWordStart() {
+        moveTargetToCharacterCenter(vision.recognizedText().previousWordStartCenter(target()));
+    }
+
+    public void moveTargetToNextWordEnd() {
+        moveTargetToCharacterCenter(vision.recognizedText().nextWordEndCenter(target()));
+    }
+
+    public void moveTargetToPreviousWordEnd() {
+        moveTargetToCharacterCenter(vision.recognizedText().previousWordEndCenter(target()));
+    }
+
+    public void moveTargetToLineStart() {
+        moveTargetToCharacterCenter(vision.recognizedText().lineStartCenter(target()));
+    }
+
+    /** The vertical nudges after it go to the end of each line, as j and k after $ of vim do. */
+    public void moveTargetToLineEnd() {
+        Point lineEndCenter = vision.recognizedText().lineEndCenter(target());
+        moveTargetToCharacterCenter(lineEndCenter);
+        if (lineEndCenter != null)
+            keepVerticalNudgeColumn(lineEndCenter, Integer.MAX_VALUE);
+    }
+
+    /** The recognized text of Vision is the text of a ui-ocr overlay once its query completes. */
+    private void moveTargetToCharacterCenter(Point characterCenter) {
+        if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR ||
+            pendingUiHintQuery != null || characterCenter == null)
+            return;
+        moveTargetTo(characterCenter);
+    }
+
     public void nudgeTargetUp() {
         nudgeTarget(false, false);
     }
@@ -471,12 +515,14 @@ public class HintManager implements ModeListener, MousePositionListener {
             cell = nextCell;
         }
         Point nudgedPoint = cell.center();
-        if (!horizontal) {
-            lastVerticalNudgePoint =
-                    new Point(Math.round(nudgedPoint.x()), Math.round(nudgedPoint.y()));
-            verticalNudgeColumnX = columnX;
-        }
+        if (!horizontal)
+            keepVerticalNudgeColumn(nudgedPoint, columnX);
         return nudgedPoint;
+    }
+
+    private void keepVerticalNudgeColumn(Point point, double columnX) {
+        lastVerticalNudgePoint = new Point(Math.round(point.x()), Math.round(point.y()));
+        verticalNudgeColumnX = columnX;
     }
 
     private static Rectangle nextCellInRow(List<Rectangle> cells, Rectangle cell,

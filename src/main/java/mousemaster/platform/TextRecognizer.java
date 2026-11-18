@@ -1,18 +1,15 @@
 package mousemaster.platform;
 
 import mousemaster.Rectangle;
+import mousemaster.RecognizedText;
 
 import java.util.List;
 import java.util.Locale;
 
 public interface TextRecognizer {
 
-    /**
-     * The lines of words of the capture, in desktop coordinates. With a null language, the first
-     * language of the user profile that the engine reads. Empty if the engine cannot read the
-     * language.
-     */
-    List<List<Word>> recognize(DesktopCapture capture, Locale language);
+    /** A null language lets the engine choose; empty if the engine cannot read the language. */
+    RecognizedText recognize(List<DesktopCapture> captures, Locale language);
 
     int allowedCaptureWidthAndHeight();
 

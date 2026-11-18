@@ -1185,6 +1185,15 @@ The commands:
     cell as for `cell-center`. If it is in no cell and no cell edge is on that side, it goes back
     to the nearest edge of that type: for `cell-left`, the nearest left edge of a cell. A right or
     bottom edge is the last pixel of its cell, so the point stays in the cell.
+  - The points of the text (`move-target-to` only), in a [`ui-ocr`](#ocr-ui-hints) overlay: the
+    center of a character. They start from the character nearest to the target, and go across lines
+    in the order of the text. A `next-` point is the nearest such place after the target, and a
+    `previous-` point is the nearest such place before it.
+    - `next-character` and `previous-character`: the next and the previous character.
+    - `next-word-start`, `previous-word-start`, `next-word-end` and `previous-word-end`: the first
+      or the last character of a word of `ocr-unit=word`. From the last word, `next-word-start` goes
+      to its last character. From the first word, `previous-word-end` goes to its first character.
+    - `line-start` and `line-end`: the first and the last character of the line of the target.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

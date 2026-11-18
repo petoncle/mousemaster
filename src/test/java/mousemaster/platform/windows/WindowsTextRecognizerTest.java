@@ -2,6 +2,7 @@ package mousemaster.platform.windows;
 
 import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.TextRecognizer.Word;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -20,19 +21,22 @@ class WindowsTextRecognizerTest {
 
     @Test
     void aWordHasItsBoxInDesktopCoordinates() throws IOException {
-        assertTrue(recognizer.recognize(capture("hn.png"), null).getFirst().stream().anyMatch(
-                word -> word.text().equals("News") &&
-                        word.rectangle().contains(624, 61)));
+        List<Word> firstLine =
+                recognizer.recognize(List.of(capture("hn.png")), null).lines().getFirst();
+        assertTrue(firstLine.stream().anyMatch(word -> word.text().equals("News") &&
+                                                       word.rectangle().contains(624, 61)));
     }
 
     @Test
     void aLanguageThatIsNotTheFirstOfTheProfileReads() throws IOException {
-        assertFalse(recognizer.recognize(capture("hn.png"), Locale.forLanguageTag("fr-FR")).isEmpty());
+        assertFalse(recognizer.recognize(List.of(capture("hn.png")), Locale.forLanguageTag("fr-FR"))
+                .lines().isEmpty());
     }
 
     @Test
     void aLanguageWithNoOpticalCharacterRecognitionReadsNothing() throws IOException {
-        assertEquals(List.of(), recognizer.recognize(capture("hn.png"), Locale.JAPANESE));
+        assertEquals(List.of(),
+                recognizer.recognize(List.of(capture("hn.png")), Locale.JAPANESE).lines());
     }
 
     /** At half resolution, as Vision reads a screen at 300%. */

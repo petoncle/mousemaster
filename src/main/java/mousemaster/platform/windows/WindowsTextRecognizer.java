@@ -5,6 +5,7 @@ import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.Guid;
 import com.sun.jna.ptr.IntByReference;
 import mousemaster.Rectangle;
+import mousemaster.RecognizedText;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer;
 import mousemaster.platform.windows.WindowsGraphicsCapture.Combase;
@@ -83,29 +84,33 @@ public class WindowsTextRecognizer implements TextRecognizer {
     private final Map<Locale, Pointer> engineByLanguage = new HashMap<>();
 
     @Override
-    public List<List<Word>> recognize(DesktopCapture capture, Locale language) {
+    public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
         return onCaptureThread(() -> {
             if (bitmapFactory == null)
                 initialize();
             if (!engineByLanguage.containsKey(language))
                 engineByLanguage.put(language, engine(language));
             Pointer engine = engineByLanguage.get(language);
+            List<List<Word>> lines = new ArrayList<>();
             if (engine == null)
-                return List.of();
-            Pointer bitmap = bitmap(capture);
-            Pointer result;
-            try {
-                result = ocrResult(engine, bitmap);
+                return new RecognizedText(lines);
+            for (DesktopCapture capture : captures) {
+                Pointer bitmap = bitmap(capture);
+                Pointer result;
+                try {
+                    result = ocrResult(engine, bitmap);
+                }
+                finally {
+                    release(bitmap);
+                }
+                try {
+                    lines.addAll(ocrLines(result, capture));
+                }
+                finally {
+                    release(result);
+                }
             }
-            finally {
-                release(bitmap);
-            }
-            try {
-                return ocrLines(result, capture);
-            }
-            finally {
-                release(result);
-            }
+            return new RecognizedText(lines);
         });
     }
 

@@ -89,6 +89,14 @@ class TextHintTest {
     }
 
     @Test
+    void nextWordStartMovesTheTargetToTheNextWord() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("character"));
+        hintManager.mouseMoved(5, 10);
+        hintManager.moveTargetToNextWordStart();
+        assertEquals(new Point(35, 10), hintManager.target());
+    }
+
+    @Test
     void theReaderReadsTheLanguageOfOcrLanguage() throws IOException {
         hintRectangles(textHintMode("word"));
         hintRectangles(textHintMode("word") + "text-hint-mode.overlay.ocr-language=fr-FR\n");
@@ -136,9 +144,10 @@ class TextHintTest {
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
                 new Vision(overlay, new TextRecognizer() {
                     @Override
-                    public List<List<Word>> recognize(DesktopCapture capture, Locale language) {
+                    public RecognizedText recognize(List<DesktopCapture> captures,
+                                                    Locale language) {
                         readLanguages.add(language);
-                        return lines;
+                        return new RecognizedText(lines);
                     }
 
                     @Override
