@@ -4,7 +4,7 @@ import mousemaster.VelocityConfiguration.VelocityConfigurationBuilder;
 
 public record MovementConfiguration(VelocityConfiguration velocity,
                                     boolean smoothJumpEnabled, double smoothJumpVelocity,
-                                    double nudgeDistance) {
+                                    double nudgeDistance, NudgeUnit nudgeUnit) {
 
     public static class MovementConfigurationBuilder {
 
@@ -12,6 +12,7 @@ public record MovementConfiguration(VelocityConfiguration velocity,
         private Boolean smoothJumpEnabled;
         private Double smoothJumpVelocity;
         private Double nudgeDistance;
+        private NudgeUnit nudgeUnit;
 
         public VelocityConfigurationBuilder velocity() {
             return velocity;
@@ -32,6 +33,11 @@ public record MovementConfiguration(VelocityConfiguration velocity,
             return this;
         }
 
+        public MovementConfigurationBuilder nudgeUnit(NudgeUnit nudgeUnit) {
+            this.nudgeUnit = nudgeUnit;
+            return this;
+        }
+
         public Double smoothJumpVelocity() {
             return smoothJumpVelocity;
         }
@@ -44,9 +50,13 @@ public record MovementConfiguration(VelocityConfiguration velocity,
             return nudgeDistance;
         }
 
+        public NudgeUnit nudgeUnit() {
+            return nudgeUnit;
+        }
+
         public MovementConfiguration build() {
             return new MovementConfiguration(velocity.build(), smoothJumpEnabled,
-                    smoothJumpVelocity, nudgeDistance);
+                    smoothJumpVelocity, nudgeDistance, nudgeUnit);
         }
     }
 }

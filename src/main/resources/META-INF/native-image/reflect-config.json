@@ -866,7 +866,7 @@
 {
   "name":"mousemaster.MovementConfiguration",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration","boolean","double","double"] }, {"name":"smoothJumpEnabled","parameterTypes":[] }, {"name":"smoothJumpVelocity","parameterTypes":[] }, {"name":"nudgeDistance","parameterTypes":[] }, {"name":"velocity","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration","boolean","double","double","mousemaster.NudgeUnit"] }, {"name":"smoothJumpEnabled","parameterTypes":[] }, {"name":"smoothJumpVelocity","parameterTypes":[] }, {"name":"nudgeDistance","parameterTypes":[] }, {"name":"nudgeUnit","parameterTypes":[] }, {"name":"velocity","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.QtJambi_LibraryUtilities"

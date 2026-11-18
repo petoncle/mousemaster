@@ -6,6 +6,7 @@ public enum AreaSizeSource {
     ACTIVE_WINDOW,
     LAST_SELECTED_HINT_CELL,
     LAST_OVERLAY_AREA,
-    ALL_SCREENS
+    ALL_SCREENS,
+    TARGET_CELL
 
 }

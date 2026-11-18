@@ -7486,11 +7486,16 @@
             "mousemaster.VelocityConfiguration",
             "boolean",
             "double",
-            "double"
+            "double",
+            "mousemaster.NudgeUnit"
           ]
         },
         {
           "name": "nudgeDistance",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeUnit",
           "parameterTypes": []
         },
         {

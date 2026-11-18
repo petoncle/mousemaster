@@ -57,7 +57,8 @@ public class ConfigurationParser {
                  .deceleration(20d);
         mouse.smoothJumpEnabled(true)
              .smoothJumpVelocity(30000d)
-             .nudgeDistance(1d);
+             .nudgeDistance(1d)
+             .nudgeUnit(NudgeUnit.PIXEL);
         MovementConfigurationBuilder target = new MovementConfigurationBuilder();
         target.smoothJumpEnabled(false)
               .smoothJumpVelocity(0d);
@@ -3046,7 +3047,18 @@ public class ConfigurationParser {
             ModePropertyPath prefix, MovementConfigurationBuilder movement, String key) {
         return switch (key) {
             case "nudge-distance" -> ModePropertyHandler.of(prefix.append("nudgeDistance"), v -> Double.parseDouble(v), v -> movement.nudgeDistance(v));
+            case "nudge-unit" -> ModePropertyHandler.of(prefix.append("nudgeUnit"), v -> parseNudgeUnit("nudge-unit", v), v -> movement.nudgeUnit(v));
             default -> velocityHandler(prefix.append("velocity"), movement.velocity(), key);
+        };
+    }
+
+    private static NudgeUnit parseNudgeUnit(String propertyKey, String propertyValue) {
+        return switch (propertyValue) {
+            case "pixel" -> NudgeUnit.PIXEL;
+            case "cell" -> NudgeUnit.CELL;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("pixel", "cell"));
         };
     }
 
@@ -3934,12 +3946,13 @@ public class ConfigurationParser {
     private static HintMeshType.OcrUnit parseOcrUnit(String propertyKey,
                                                        String propertyValue) {
         return switch (propertyValue) {
+            case "character" -> HintMeshType.OcrUnit.CHARACTER;
             case "word" -> HintMeshType.OcrUnit.WORD;
             case "long-word" -> HintMeshType.OcrUnit.LONG_WORD;
             case "line" -> HintMeshType.OcrUnit.LINE;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
-                    ": should be one of " + List.of("word", "long-word", "line"));
+                    ": should be one of " + List.of("character", "word", "long-word", "line"));
         };
     }
 
@@ -3950,11 +3963,12 @@ public class ConfigurationParser {
             case "all-screens" -> AreaSizeSource.ALL_SCREENS;
             case "last-selected-hint-cell" -> AreaSizeSource.LAST_SELECTED_HINT_CELL;
             case "last-overlay-area" -> AreaSizeSource.LAST_OVERLAY_AREA;
+            case "target-cell" -> AreaSizeSource.TARGET_CELL;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
                     List.of("active-screen", "active-window", "all-screens",
-                            "last-selected-hint-cell", "last-overlay-area"));
+                            "last-selected-hint-cell", "last-overlay-area", "target-cell"));
         };
     }
 
@@ -4110,6 +4124,8 @@ public class ConfigurationParser {
             builder.smoothJumpVelocity(parent.smoothJumpVelocity());
         if (builder.nudgeDistance() == null)
             builder.nudgeDistance(parent.nudgeDistance());
+        if (builder.nudgeUnit() == null)
+            builder.nudgeUnit(parent.nudgeUnit());
     }
 
     private static void extendVelocity(

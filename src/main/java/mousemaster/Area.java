@@ -7,12 +7,13 @@ public record Area(AreaSize size, AreaCenter center) {
         return center != null || size.source() == null ? center : defaultCenter(size.source());
     }
 
-    private static AreaCenter defaultCenter(AreaSizeSource source) {
+    static AreaCenter defaultCenter(AreaSizeSource source) {
         return switch (source) {
             case ACTIVE_SCREEN, ALL_SCREENS -> AreaCenter.ACTIVE_SCREEN_CENTER;
             case ACTIVE_WINDOW -> AreaCenter.ACTIVE_WINDOW_CENTER;
             case LAST_SELECTED_HINT_CELL -> AreaCenter.LAST_SELECTED_HINT;
             case LAST_OVERLAY_AREA -> AreaCenter.LAST_OVERLAY_AREA_CENTER;
+            case TARGET_CELL -> AreaCenter.TARGET;
         };
     }
 

@@ -35,6 +35,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Map<HintMeshKey, HintMeshState> hintMeshStates = new HashMap<>();
     private boolean hintJustSelected = false;
     private int mouseX, mouseY;
+    private Point lastVerticalNudgePoint;
+    private double verticalNudgeColumnX;
     private Mode currentMode;
     private Zoom currentZoom;
     private PositionHistory currentPositionHistory;
@@ -320,8 +322,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void nudge(boolean horizontal, boolean forward) {
-        moveTo(nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse().nudgeDistance(),
-                horizontal, forward));
+        moveTo(nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse(), horizontal,
+                forward));
     }
 
     public void shrinkOverlayUp() {
@@ -441,15 +443,85 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void nudgeTarget(boolean horizontal, boolean forward) {
         MovementConfiguration movement = currentMode.hintMesh().mouseFollowsTarget() ?
                 currentMode.mouse() : currentMode.target();
-        moveTargetTo(nudgedPoint(target(), movement.nudgeDistance(), horizontal, forward));
+        moveTargetTo(nudgedPoint(target(), movement, horizontal, forward));
     }
 
-    private Point nudgedPoint(Point point, double nudgeDistance, boolean horizontal,
+    private Point nudgedPoint(Point point, MovementConfiguration movement, boolean horizontal,
                               boolean forward) {
-        long distance = (forward ? 1 : -1) * Math.round(nudgeDistance *
+        if (movement.nudgeUnit() == NudgeUnit.CELL)
+            return cellNudgedPoint(point, (int) movement.nudgeDistance(), horizontal, forward);
+        long distance = (forward ? 1 : -1) * Math.round(movement.nudgeDistance() *
                 screenManager.nearestScreenContaining(point.x(), point.y()).scale());
         return screenManager.movedPoint(point, horizontal ? distance : 0,
                 horizontal ? 0 : distance);
+    }
+
+    private Point cellNudgedPoint(Point point, int cellCount, boolean horizontal,
+                                  boolean forward) {
+        List<Rectangle> cells = cells();
+        if (cells == null || cells.isEmpty())
+            return point;
+        double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
+        Rectangle cell = nearestCell(cells, point);
+        for (int nudge = 0; nudge < cellCount; nudge++) {
+            Rectangle nextCell = horizontal ? nextCellInRow(cells, cell, forward) :
+                    nextRowCell(cells, cell, forward, columnX);
+            if (nextCell == null)
+                break;
+            cell = nextCell;
+        }
+        Point nudgedPoint = cell.center();
+        if (!horizontal) {
+            lastVerticalNudgePoint =
+                    new Point(Math.round(nudgedPoint.x()), Math.round(nudgedPoint.y()));
+            verticalNudgeColumnX = columnX;
+        }
+        return nudgedPoint;
+    }
+
+    private static Rectangle nextCellInRow(List<Rectangle> cells, Rectangle cell,
+                                           boolean forward) {
+        Rectangle nextCell = null;
+        double nextDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = (forward ? 1 : -1) * (candidate.center().x() - cell.center().x());
+            if (distance > 0 && distance < nextDistance && inRow(candidate, cell)) {
+                nextCell = candidate;
+                nextDistance = distance;
+            }
+        }
+        return nextCell;
+    }
+
+    private static Rectangle nextRowCell(List<Rectangle> cells, Rectangle cell, boolean forward,
+                                         double columnX) {
+        Rectangle rowCell = null;
+        double rowDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = (forward ? 1 : -1) * (candidate.center().y() - cell.center().y());
+            if (distance > 0 && distance < rowDistance && !inRow(candidate, cell)) {
+                rowCell = candidate;
+                rowDistance = distance;
+            }
+        }
+        if (rowCell == null)
+            return null;
+        Rectangle nextCell = null;
+        double nextDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = Math.abs(Math.clamp(columnX, candidate.x(),
+                    candidate.x() + candidate.width()) - columnX);
+            if (distance < nextDistance && inRow(candidate, rowCell)) {
+                nextCell = candidate;
+                nextDistance = distance;
+            }
+        }
+        return nextCell;
+    }
+
+    private static boolean inRow(Rectangle cell, Rectangle rowCell) {
+        double centerY = cell.center().y();
+        return centerY >= rowCell.y() && centerY < rowCell.y() + rowCell.height();
     }
 
     public boolean hotspotsCentered() {
@@ -683,6 +755,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty())
             return null;
+        return nearestCell(cells, from).center();
+    }
+
+    private static Rectangle nearestCell(List<Rectangle> cells, Point from) {
         return cells.stream()
                     .min(Comparator.comparingDouble((Rectangle cell) -> {
                                        Point nearestPixel = cell.nearestPixel(from.x(), from.y());
@@ -690,8 +766,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                                                nearestPixel.y() - from.y());
                                    })
                                    .thenComparingLong(cell -> (long) cell.width() * cell.height()))
-                    .orElseThrow()
-                    .center();
+                    .orElseThrow();
     }
 
     private static double cellCoordinate(double coordinate, int start, int length) {
@@ -1147,7 +1222,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private ScreenFilter screenFilter(Area area) {
         return switch (area.size().source()) {
-            case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA ->
+            case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -1212,6 +1287,14 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .map(screen -> scaledArea(screen.rectangle(), area.size(),
                             screen.rectangle().center(), screen.scale()))
                     .toList());
+        if (area.size().source() == AreaSizeSource.TARGET_CELL) {
+            List<Rectangle> cells = cells();
+            Point target = target();
+            return cellGridArea(cells == null || cells.isEmpty() ?
+                            new Rectangle((int) target.x(), (int) target.y(), 0, 0) :
+                            nearestCell(cells, target),
+                    area.size(), area.centerOrDefault());
+        }
         if (area.size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL)
             return cellGridArea(lastSelectedHintCell == null ?
                             screenManager.activeScreen().rectangle() : lastSelectedHintCell,
@@ -1263,12 +1346,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     /**
-     * The cell scaled by the size percents, centered on the point area-center selects. The last
-     * selected hint is the cell itself.
+     * The cell scaled by the size percents, centered on the point area-center selects. The default
+     * center of the source of the area is the cell itself.
      */
     private Rectangle cellGridArea(Rectangle cell, AreaSize size, AreaCenter center) {
         return scaledArea(cell, size,
-                center == AreaCenter.LAST_SELECTED_HINT ? cell.center() :
+                center == Area.defaultCenter(size.source()) ? cell.center() :
                         areaCenterPoint(center),
                 screenManager.activeScreen().scale());
     }

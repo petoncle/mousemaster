@@ -25,11 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TextHintTest {
 
-    private static final List<Locale> readLanguages = new ArrayList<>();
-    private static final List<List<Word>> lines = List.of(
+    private final List<Locale> readLanguages = new ArrayList<>();
+    private List<List<Word>> lines = List.of(
             List.of(new Word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
                     new Word("qux", new Rectangle(130, 0, 30, 20))),
             List.of(new Word("next", new Rectangle(0, 30, 40, 20))));
+    private Mode mode;
 
     @Test
     void aWordIsLettersDigitsAndUnderscoresOrOtherCharacters() throws IOException {
@@ -54,8 +55,41 @@ class TextHintTest {
     }
 
     @Test
+    void aLetterAndItsCombiningMarkAreOneCharacter() throws IOException {
+        lines = List.of(List.of(new Word("éx", new Rectangle(0, 0, 20, 20))));
+        assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(10, 0, 10, 20)),
+                hintRectangles(textHintMode("character")));
+    }
+
+    @Test
+    void aNudgeByCellGoesToTheNextCharacterAndKeepsTheColumnAcrossAShortLine()
+            throws IOException {
+        lines = List.of(List.of(new Word("abcd", new Rectangle(0, 0, 40, 20))),
+                List.of(new Word("ab", new Rectangle(0, 30, 20, 20))),
+                List.of(new Word("abcd", new Rectangle(0, 60, 40, 20))));
+        HintManager hintManager = hintManager(textHintMode("character") + """
+                text-hint-mode.mouse.nudge-unit=cell
+                text-hint-mode.overlay.visible=false
+                text-hint-mode.target-indicator.area=target-cell
+                """);
+        hintManager.mouseMoved(35, 10);
+        hintManager.nudgeTargetDown();
+        assertEquals(new Point(15, 40), hintManager.target());
+        hintManager.nudgeTargetDown();
+        assertEquals(new Point(35, 70), hintManager.target());
+        hintManager.nudgeTargetLeft();
+        assertEquals(new Point(25, 70), hintManager.target());
+        hintManager.nudgeTargetUp();
+        assertEquals(new Point(15, 40), hintManager.target());
+        hintManager.nudgeTargetRight();
+        hintManager.nudgeTargetRight();
+        assertEquals(new Point(15, 40), hintManager.target());
+        assertEquals(new Rectangle(10, 30, 10, 20), hintManager.areaRectangleWithoutInsets(
+                mode.indicator().layerByName().get("target-indicator").area()));
+    }
+
+    @Test
     void theReaderReadsTheLanguageOfOcrLanguage() throws IOException {
-        readLanguages.clear();
         hintRectangles(textHintMode("word"));
         hintRectangles(textHintMode("word") + "text-hint-mode.overlay.ocr-language=fr-FR\n");
         assertEquals(Arrays.asList(null, Locale.forLanguageTag("fr-FR")), readLanguages);
@@ -76,8 +110,15 @@ class TextHintTest {
                 text-hint-mode.overlay.ocr-unit=""" + ocrUnit + "\n";
     }
 
-    private static List<Rectangle> hintRectangles(String properties) throws IOException {
-        Mode mode = ConfigurationParser.parse(
+    private List<Rectangle> hintRectangles(String properties) throws IOException {
+        List<Rectangle> rectangles = new ArrayList<>();
+        for (Hint hint : hintManager(properties).hintMesh().hints())
+            rectangles.add(hint.elementRectangle());
+        return rectangles;
+    }
+
+    private HintManager hintManager(String properties) throws IOException {
+        mode = ConfigurationParser.parse(
                 PropertiesReader.readPropertiesFile(
                         new BufferedReader(new StringReader(properties))),
                 KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty")).modeMap().get(
@@ -88,8 +129,10 @@ class TextHintTest {
                                 new Rectangle(0, 0, 1920, 1080) : null);
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        HintManager hintManager = new HintManager(Map.of(), screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)), overlay, null,
+        MouseManager mouseManager =
+                new MouseManager(screenManager, proxy(MouseController.class));
+        HintManager hintManager = new HintManager(Map.of(), screenManager, mouseManager,
+                overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
                 new Vision(overlay, new TextRecognizer() {
                     @Override
@@ -103,13 +146,11 @@ class TextHintTest {
                         return 10000;
                     }
                 }));
+        mouseManager.modeChanged(mode);
         hintManager.modeChanged(mode);
         while (hintManager.hintMesh() == null)
             hintManager.completePendingUiHintQuery();
-        List<Rectangle> rectangles = new ArrayList<>();
-        for (Hint hint : hintManager.hintMesh().hints())
-            rectangles.add(hint.elementRectangle());
-        return rectangles;
+        return hintManager;
     }
 
     @SuppressWarnings("unchecked")

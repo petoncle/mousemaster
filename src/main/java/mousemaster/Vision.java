@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.text.BreakIterator;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,8 +30,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Runs the stages: ink, dilate, find components, cut each one into elements. */
 public class Vision {
@@ -61,9 +60,6 @@ public class Vision {
     /** Plain text left out, one for each edge margin, then one for the ink. */
     static final int densities = edgeSteps + 2;
     private static final String dumpPath = System.getProperty("vision.dump");
-    /** Letters, digits and _, or other characters. */
-    private static final Pattern wordPattern =
-            Pattern.compile("[\\p{L}\\p{N}_]+|[^\\p{L}\\p{N}_]+");
 
     private final Overlay overlay;
     private final TextRecognizer textRecognizer;
@@ -142,21 +138,9 @@ public class Vision {
             for (DesktopCapture capture : captures) {
                 for (List<Word> line : textRecognizer.recognize(capture, ocrLanguage)) {
                     switch (ocrUnit) {
-                        case WORD -> {
-                            for (Word word : line) {
-                                Rectangle rectangle = word.rectangle();
-                                int length = word.text().length();
-                                Matcher matcher = wordPattern.matcher(word.text());
-                                while (matcher.find()) {
-                                    // Each character gets a share of the width.
-                                    int x = rectangle.x() +
-                                            rectangle.width() * matcher.start() / length;
-                                    elements.add(new UiElement(new Rectangle(x, rectangle.y(),
-                                            rectangle.x() + rectangle.width() * matcher.end() /
-                                                            length - x,
-                                            rectangle.height())));
-                                }
-                            }
+                        case CHARACTER, WORD -> {
+                            for (Word word : line)
+                                addCharacterElements(word, ocrUnit, elements);
                         }
                         case LONG_WORD -> {
                             for (Word word : line)
@@ -171,6 +155,39 @@ public class Vision {
                          " screen(s) in " + (System.nanoTime() - begin) / 1_000_000 + "ms");
             return elements;
         });
+    }
+
+    /**
+     * An element for each user character, or for each word: letters, digits and _, or other
+     * characters. Each user character gets an equal part of the width of the word of the reader.
+     */
+    private static void addCharacterElements(Word word, HintMeshType.OcrUnit ocrUnit,
+                                             List<UiElement> elements) {
+        String text = word.text();
+        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
+        characterBreaks.setText(text);
+        List<Integer> characterStarts = new ArrayList<>();
+        for (int start = characterBreaks.first(); start != BreakIterator.DONE;
+             start = characterBreaks.next())
+            characterStarts.add(start);
+        int characterCount = characterStarts.size() - 1;
+        boolean[] keywordCharacters = new boolean[characterCount];
+        for (int character = 0; character < characterCount; character++) {
+            int codePoint = text.codePointAt(characterStarts.get(character));
+            keywordCharacters[character] = Character.isLetterOrDigit(codePoint) || codePoint == '_';
+        }
+        Rectangle rectangle = word.rectangle();
+        int elementStart = 0;
+        for (int character = 1; character <= characterCount; character++) {
+            if (ocrUnit == HintMeshType.OcrUnit.WORD && character < characterCount &&
+                keywordCharacters[character] == keywordCharacters[character - 1])
+                continue;
+            int x = rectangle.x() + rectangle.width() * elementStart / characterCount;
+            elements.add(new UiElement(new Rectangle(x, rectangle.y(),
+                    rectangle.x() + rectangle.width() * character / characterCount - x,
+                    rectangle.height())));
+            elementStart = character;
+        }
     }
 
     public void preWarm(Screen screen, int density) {

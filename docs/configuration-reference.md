@@ -247,6 +247,7 @@ normal-mode.wheel.max-velocity=2000
 | `acceleration-easing`  | `smootherstep`                         | `1`              |
 | `deceleration`         | `20`                                   | `0`              |
 | `nudge-distance`       | `1`                                    | Does not apply   |
+| `nudge-unit`           | `pixel`                                | Does not apply   |
 | `smooth-jump-enabled`  | `true` (`mouse` only)                  | Does not apply   |
 | `smooth-jump-velocity` | `30000` (`mouse` only)                 | Does not apply   |
 
@@ -268,7 +269,11 @@ normal-mode.wheel.max-velocity=2000
   `max-velocity`.
 - **`deceleration`**: After you release the move keys, the speed decreases to 0 as
   `speed × e^(−deceleration × t)`. `0` stops the move immediately.
-- **`nudge-distance`**: The distance of a nudge.
+- **`nudge-distance`**: The distance of a nudge, in `nudge-unit`.
+- **`nudge-unit`**: `pixel`, or `cell` for `mouse` and `target`: a number of cells of the overlay.
+  - A horizontal nudge goes to the next cell of the row.
+  - A vertical nudge goes to the next row. In a series of vertical nudges, it goes to the cell
+    nearest to the column where the series started.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.
@@ -809,6 +814,7 @@ hint-mode.overlay.group-column-count=5
 | `all-screens` | Each screen, with one grid on each screen. `area-center` does not apply. |
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
+| `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.
@@ -1127,7 +1133,8 @@ text-hint-mode.overlay.ocr-unit=word
 
 | Value | Piece |
 |-------|-------|
-| `word` | Letters, digits and `_`, or other characters that are not a space. `foo.bar` has three words: `foo`, `.` and `bar`. Each character of a long word gets an equal part of its width. |
+| `character` | One character: a letter with its combining marks. Each character of a long word gets an equal part of its width. |
+| `word` | Letters, digits and `_`, or other characters that are not a space. `foo.bar` has three words: `foo`, `.` and `bar`. The cell of a word goes from its first character to its last character. |
 | `long-word` | The characters between two spaces. `foo.bar` is one long word. |
 | `line` | A line of text. |
 
