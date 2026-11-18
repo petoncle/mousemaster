@@ -308,6 +308,8 @@ public class ComboWatcher {
                 keyboardState.pressingUnhandledKeyInCurrentMode());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_EMPTY,
                 hintManager.hintMeshEmpty());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_SCANNING,
+                hintManager.waitingForUiElements());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_HOTSPOTS_CENTERED,
                 hintManager.hotspotsCentered());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_HOTSPOTS_MOVING,

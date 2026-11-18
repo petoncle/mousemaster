@@ -22,6 +22,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextHintTest {
 
@@ -94,6 +95,19 @@ class TextHintTest {
         hintManager.mouseMoved(5, 10);
         hintManager.moveTargetToNextWordStart();
         assertEquals(new Point(35, 10), hintManager.target());
+    }
+
+    @Test
+    void aScanRecognizesTheTextAgain() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("long-word"));
+        lines = List.of(List.of(new Word("new", new Rectangle(0, 60, 30, 20))));
+        hintManager.scan();
+        assertTrue(hintManager.waitingForUiElements());
+        while (hintManager.waitingForUiElements())
+            hintManager.completePendingUiHintQuery();
+        assertEquals(2, readLanguages.size());
+        assertEquals(List.of(new Rectangle(0, 60, 30, 20)),
+                hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
     }
 
     @Test

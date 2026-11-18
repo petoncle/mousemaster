@@ -65,6 +65,7 @@ public sealed interface Command {
     record MoveOverlayToAreaBelow() implements Command {}
     record MoveOverlayToAreaLeft() implements Command {}
     record MoveOverlayToAreaRight() implements Command {}
+    record Scan() implements Command {}
 
     record MoveToTarget() implements Command {}
     record MoveToLastSelectedHint() implements Command {}

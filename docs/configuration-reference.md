@@ -1561,6 +1561,8 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
 - **`move-overlay-to.<area>`**: Moves the overlay area to `area-above`, `area-below`, `area-left` or
   `area-right`: the area of the same size next to it on that side. The center of the area stays on a
   screen.
+- **`scan`**: Scans the area of a [UI hint](#ui-hints) overlay again, for example after a click
+  changed the window. The hints of the new scan replace the hints of the overlay.
 - **`move-target-to.<point>`** / **`move-to.<point>`**: See [Hint selection](#hint-selection).
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with

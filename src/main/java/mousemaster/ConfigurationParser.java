@@ -4382,6 +4382,7 @@ public class ConfigurationParser {
             case "deselect" -> new DeselectHintKey();
             case "deselect-all" -> new DeselectAllHintKeys();
             case "break-combo-preparation" -> new BreakComboPreparation();
+            case "scan" -> new Scan();
             case "break-macro" -> new BreakMacro();
             case "exit" -> new Exit();
             case "restart" -> new Restart();
@@ -5202,7 +5203,7 @@ public class ConfigurationParser {
                 "nudge-target", "nudge-hotspots", "shrink-overlay", "move-overlay-to",
                 "move-target-to", "move-to", "press", "release", "toggle", "start-wheel",
                 "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
-                "cycle-previous", "start", "stop", "break-combo-preparation", "break-macro",
+                "cycle-previous", "start", "stop", "break-combo-preparation", "scan", "break-macro",
                 "exit", "restart", "noop", "set-variable", "unset-variable", "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();

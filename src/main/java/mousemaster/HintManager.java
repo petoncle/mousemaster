@@ -387,6 +387,18 @@ public class HintManager implements ModeListener, MousePositionListener {
         modeChanged(currentMode);
     }
 
+    public void scan() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        HintMeshTypeType type = hintMeshConfiguration.type().type();
+        if (!hintMeshConfiguration.enabled() ||
+            type != HintMeshTypeType.UI_ACCESSIBILITY && type != HintMeshTypeType.UI_VISION &&
+            type != HintMeshTypeType.UI_OCR)
+            return;
+        pendingUiHintQuery = new PendingUiHintQuery(
+                startUiElementQuery(hintMeshConfiguration.type()), hintMeshConfiguration,
+                currentZoom, screenFilter);
+    }
+
     public void moveTargetToMouse() {
         moveTargetTo(new Point(mouseX, mouseY));
     }
@@ -1050,7 +1062,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             // This makes the behavior of the hint different depending on whether it is visible.
             // An alternative would be a setting like hint.reset-selected-key-sequence-history-after-selection=true.
             hintMeshStates.clear();
-            hintMesh = null;
+            // A pending query replaces the hints when it completes.
+            if (pendingUiHintQuery == null)
+                hintMesh = null;
             overlay.hideHintMesh(true);
         }
         Zoom newZoom = zoom(newMode);
