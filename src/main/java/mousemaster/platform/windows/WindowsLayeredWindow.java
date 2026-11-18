@@ -53,8 +53,7 @@ final class WindowsLayeredWindow implements LayeredWindow {
     WindowsLayeredWindow(boolean grows) {
         this.grows = grows;
         WinUser.WNDCLASSEX windowClass = new WinUser.WNDCLASSEX();
-        windowProc = (hwnd, uMsg, wParam, lParam) ->
-                User32.INSTANCE.DefWindowProc(hwnd, uMsg, wParam, lParam);
+        windowProc = WindowsLayeredWindow::windowProc;
         windowClass.lpszClassName = "MousemasterLayeredWindow";
         windowClass.lpfnWndProc = windowProc;
         User32.INSTANCE.RegisterClassEx(windowClass);
@@ -65,6 +64,15 @@ final class WindowsLayeredWindow implements LayeredWindow {
 
     WinDef.HWND hwnd() {
         return hwnd;
+    }
+
+    /** Nothing is painted: a redraw of every window on the desktop only validates it. */
+    static WinDef.LRESULT windowProc(WinDef.HWND hwnd, int uMsg, WinDef.WPARAM wParam,
+                                     WinDef.LPARAM lParam) {
+        if (uMsg != WinUser.WM_PAINT)
+            return User32.INSTANCE.DefWindowProc(hwnd, uMsg, wParam, lParam);
+        ExtendedUser32.INSTANCE.ValidateRect(hwnd, null);
+        return new WinDef.LRESULT(0);
     }
 
     /**

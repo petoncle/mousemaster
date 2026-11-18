@@ -151,6 +151,8 @@ public interface ExtendedUser32 extends User32 {
      */
     boolean IsIconic(WinDef.HWND hWnd);
 
+    boolean ValidateRect(WinDef.HWND hWnd, WinDef.RECT lpRect);
+
     boolean EnumThreadWindows(int dwThreadId, WinUser.WNDENUMPROC lpfn, Pointer lParam);
 
     HWND WindowFromPoint(WinDef.POINT.ByValue point);

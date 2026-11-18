@@ -578,7 +578,7 @@ public class WindowsOverlay implements Overlay {
 
     private void createZoomWindow() {
         WinUser.WNDCLASSEX wClass = new WinUser.WNDCLASSEX();
-        zoomWindowProc = this::zoomWindowCallback;
+        zoomWindowProc = WindowsLayeredWindow::windowProc;
         wClass.lpszClassName = "MousemasterZoomWindow";
         wClass.lpfnWndProc = zoomWindowProc;
         User32.INSTANCE.RegisterClassEx(wClass);
@@ -761,12 +761,6 @@ public class WindowsOverlay implements Overlay {
                     currentZoom != null || indicatorExcludedFromCapture);
         for (WinDef.HWND hwnd : hintMeshHwnds())
             applyCaptureExclusion(hwnd, currentZoom != null || hintMeshExcludedFromCapture);
-    }
-
-    private WinDef.LRESULT zoomWindowCallback(WinDef.HWND hwnd, int uMsg,
-                                                     WinDef.WPARAM wParam,
-                                                     WinDef.LPARAM lParam) {
-        return User32.INSTANCE.DefWindowProc(hwnd, uMsg, wParam, lParam);
     }
 
     @Override
