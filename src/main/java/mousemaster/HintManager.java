@@ -2,6 +2,7 @@ package mousemaster;
 
 import mousemaster.HintMesh.HintMeshBuilder;
 import mousemaster.HintMeshType.HintMeshTypeType;
+import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.PositionHistoryIsolationKey.ActiveAppPositionHistoryIsolationKey;
 import mousemaster.PositionHistoryIsolationKey.NonePositionHistoryIsolationKey;
 import mousemaster.platform.ActiveAppFinder;
@@ -14,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 
@@ -520,8 +522,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
         Rectangle cell = nearestCell(cells, point);
         for (int nudge = 0; nudge < cellCount; nudge++) {
-            Rectangle nextCell = horizontal ? nextCellInRow(cells, cell, forward) :
-                    nextRowCell(cells, cell, forward, columnX);
+            Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
             if (nextCell == null)
                 break;
             cell = nextCell;
@@ -537,22 +538,34 @@ public class HintManager implements ModeListener, MousePositionListener {
         verticalNudgeColumnX = columnX;
     }
 
-    private static Rectangle nextCellInRow(List<Rectangle> cells, Rectangle cell,
-                                           boolean forward) {
-        Rectangle nextCell = null;
-        double nextDistance = Double.MAX_VALUE;
-        for (Rectangle candidate : cells) {
-            double distance = (forward ? 1 : -1) * (candidate.center().x() - cell.center().x());
-            if (distance > 0 && distance < nextDistance && inRow(candidate, cell)) {
-                nextCell = candidate;
-                nextDistance = distance;
-            }
+    private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
+                               boolean forward, double columnX) {
+        if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
+            List<Rectangle> lines = vision.recognizedText()
+                                          .elements(OcrUnit.LINE)
+                                          .stream()
+                                          .map(UiElement::rectangle)
+                                          .toList();
+            if (lines.isEmpty())
+                return null;
+            int lineIndex = lines.indexOf(nearestCell(lines, cell.center())) +
+                            (horizontal ? 0 : forward ? 1 : -1);
+            if (lineIndex < 0 || lineIndex >= lines.size())
+                return null;
+            Rectangle line = lines.get(lineIndex);
+            Predicate<Rectangle> inLine =
+                    candidate -> line.contains(candidate.center().x(), candidate.center().y());
+            return horizontal ? nextCellInRow(cells, cell, forward, inLine) :
+                    cellNearestToColumn(cells, columnX, inLine);
         }
-        return nextCell;
+        if (horizontal)
+            return nextCellInRow(cells, cell, forward, candidate -> inRow(candidate, cell));
+        Rectangle rowCell = nextRowCell(cells, cell, forward);
+        return rowCell == null ? null :
+                cellNearestToColumn(cells, columnX, candidate -> inRow(candidate, rowCell));
     }
 
-    private static Rectangle nextRowCell(List<Rectangle> cells, Rectangle cell, boolean forward,
-                                         double columnX) {
+    private static Rectangle nextRowCell(List<Rectangle> cells, Rectangle cell, boolean forward) {
         Rectangle rowCell = null;
         double rowDistance = Double.MAX_VALUE;
         for (Rectangle candidate : cells) {
@@ -562,19 +575,36 @@ public class HintManager implements ModeListener, MousePositionListener {
                 rowDistance = distance;
             }
         }
-        if (rowCell == null)
-            return null;
+        return rowCell;
+    }
+
+    private static Rectangle nextCellInRow(List<Rectangle> cells, Rectangle cell,
+                                           boolean forward, Predicate<Rectangle> inRow) {
         Rectangle nextCell = null;
         double nextDistance = Double.MAX_VALUE;
         for (Rectangle candidate : cells) {
-            double distance = Math.abs(Math.clamp(columnX, candidate.x(),
-                    candidate.x() + candidate.width()) - columnX);
-            if (distance < nextDistance && inRow(candidate, rowCell)) {
+            double distance = (forward ? 1 : -1) * (candidate.center().x() - cell.center().x());
+            if (distance > 0 && distance < nextDistance && inRow.test(candidate)) {
                 nextCell = candidate;
                 nextDistance = distance;
             }
         }
         return nextCell;
+    }
+
+    private static Rectangle cellNearestToColumn(List<Rectangle> cells, double columnX,
+                                                 Predicate<Rectangle> inRow) {
+        Rectangle nearestCell = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = Math.abs(Math.clamp(columnX, candidate.x(),
+                    candidate.x() + candidate.width()) - columnX);
+            if (distance < nearestDistance && inRow.test(candidate)) {
+                nearestCell = candidate;
+                nearestDistance = distance;
+            }
+        }
+        return nearestCell;
     }
 
     private static boolean inRow(Rectangle cell, Rectangle rowCell) {

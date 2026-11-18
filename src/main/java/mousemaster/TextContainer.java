@@ -1,0 +1,527 @@
+package mousemaster;
+
+import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.TextRecognizer.Word;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+/** The words that are together on the screen, such as a column, a sidebar or a card. */
+public record TextContainer(List<List<Word>> lines) {
+
+    private static final int allowedWordGapCharacterCount = 4;
+    private static final int allowedWordGapToMedianWordGapRatio = 2;
+    private static final int medianWordGapMinWordCount = 4;
+    private static final double allowedSameRowLineGapToLineHeightRatio = 0.5;
+    private static final int allowedLineGapToLineHeightRatio = 2;
+    private static final double allowedLowerToUpperLineHeightRatio = 1.5;
+    private static final double allowedAlignmentGapToCharacterWidthRatio = 0.5;
+    private static final int lineNumberMinGapCharacterCount = 2;
+    private static final int lineNumberMinAlignedLineCount = 2;
+    private static final double innerGroupMinAreaPercent = 0.5;
+    private static final int backgroundColorTolerance = 0x18;
+    private static final int borderSampleCount = 64;
+    private static final double borderMinColorSamplePercent = 0.9;
+    private static final int borderContrast = 4;
+
+    public static List<TextContainer> containers(List<List<Word>> ocrLines,
+                                                 DesktopCapture capture) {
+        List<Word> words = ocrLines.stream().flatMap(List::stream).toList();
+        if (words.isEmpty())
+            return List.of();
+        int wordCount = words.size();
+        Rectangle[] wordRectangles = new Rectangle[wordCount];
+        int[] ocrLineIndexByWordIndex = new int[wordCount];
+        Rectangle[] ocrLineRectangles = new Rectangle[ocrLines.size()];
+        Integer[] medianWordGapByOcrLineIndex = new Integer[ocrLines.size()];
+        int[] topBorderYs = new int[ocrLines.size()];
+        int[] bottomBorderYs = new int[ocrLines.size()];
+        List<Integer> averageCharacterWidthByWordIndex = new ArrayList<>();
+        for (int ocrLineIndex = 0, wordIndex = 0; ocrLineIndex < ocrLines.size();
+             ocrLineIndex++) {
+            List<Rectangle> sortedWordRectangles = new ArrayList<>();
+            for (Word word : ocrLines.get(ocrLineIndex)) {
+                wordRectangles[wordIndex] = scaledRectangle(word.rectangle(), capture);
+                ocrLineIndexByWordIndex[wordIndex] = ocrLineIndex;
+                sortedWordRectangles.add(wordRectangles[wordIndex]);
+                averageCharacterWidthByWordIndex.add(wordRectangles[wordIndex].width() /
+                                                     word.text().codePointCount(0,
+                                                             word.text().length()));
+                wordIndex++;
+            }
+            sortedWordRectangles.sort(Comparator.comparingInt(Rectangle::x));
+            Rectangle ocrLineRectangle = Rectangle.union(sortedWordRectangles);
+            int ocrLineBackgroundColor = mostFrequentColor(edgeColors(capture, ocrLineRectangle));
+            ocrLineRectangles[ocrLineIndex] = ocrLineRectangle;
+            medianWordGapByOcrLineIndex[ocrLineIndex] = medianWordGap(sortedWordRectangles);
+            topBorderYs[ocrLineIndex] =
+                    borderY(capture, ocrLineRectangle, ocrLineBackgroundColor, true);
+            bottomBorderYs[ocrLineIndex] =
+                    borderY(capture, ocrLineRectangle, ocrLineBackgroundColor, false);
+        }
+        int characterWidth = Math.max(1, median(averageCharacterWidthByWordIndex));
+        // The rectangle of a word can be the one of its ink.
+        Rectangle[] ocrLineTallWordRectangles = new Rectangle[wordCount];
+        int[] wordBackgroundColors = new int[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            Rectangle wordRectangle = wordRectangles[wordIndex];
+            Rectangle ocrLineRectangle = ocrLineRectangles[ocrLineIndexByWordIndex[wordIndex]];
+            ocrLineTallWordRectangles[wordIndex] = new Rectangle(wordRectangle.x(),
+                    ocrLineRectangle.y(), wordRectangle.width(), ocrLineRectangle.height());
+            wordBackgroundColors[wordIndex] =
+                    mostFrequentColor(edgeColors(capture, wordRectangle));
+        }
+        boolean[] wordIsLineNumber = detectLineNumbers(words, wordRectangles, characterWidth);
+        List<List<Integer>> groups = new ArrayList<>();
+        int[] groupIndexByWordIndex = new int[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            groups.add(new ArrayList<>(List.of(wordIndex)));
+            groupIndexByWordIndex[wordIndex] = wordIndex;
+        }
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            for (int otherWordIndex = wordIndex + 1; otherWordIndex < wordCount;
+                 otherWordIndex++) {
+                int ocrLineIndex = ocrLineIndexByWordIndex[wordIndex];
+                int otherOcrLineIndex = ocrLineIndexByWordIndex[otherWordIndex];
+                int allowedWordGap = allowedWordGap(ocrLineIndex, otherOcrLineIndex,
+                        medianWordGapByOcrLineIndex, characterWidth);
+                if (groupIndexByWordIndex[wordIndex] != groupIndexByWordIndex[otherWordIndex] &&
+                    near(ocrLineTallWordRectangles[wordIndex],
+                            ocrLineTallWordRectangles[otherWordIndex], allowedWordGap,
+                            characterWidth) &&
+                    !colorsDiffer(wordBackgroundColors[wordIndex],
+                            wordBackgroundColors[otherWordIndex], backgroundColorTolerance) &&
+                    wordIsLineNumber[wordIndex] == wordIsLineNumber[otherWordIndex] &&
+                    !borderBetween(wordRectangles[wordIndex], topBorderYs[ocrLineIndex],
+                            bottomBorderYs[ocrLineIndex], wordRectangles[otherWordIndex],
+                            topBorderYs[otherOcrLineIndex], bottomBorderYs[otherOcrLineIndex]) &&
+                    !wordBetween(ocrLineTallWordRectangles, ocrLineTallWordRectangles[wordIndex],
+                            ocrLineTallWordRectangles[otherWordIndex]))
+                    joinGroups(groups, groupIndexByWordIndex, wordIndex, otherWordIndex);
+            }
+        }
+        joinHighlightedListItems(groups, groupIndexByWordIndex, ocrLineTallWordRectangles,
+                wordBackgroundColors, wordIsLineNumber, characterWidth);
+        groups.removeIf(List::isEmpty);
+        mergeInnerGroups(groups, wordRectangles, wordIsLineNumber);
+        Rectangle[] groupRectangles =
+                groups.stream()
+                      .map(group -> Rectangle.union(
+                              group.stream().map(wordIndex -> wordRectangles[wordIndex]).toList()))
+                      .toArray(Rectangle[]::new);
+        List<Integer> groupIndexes =
+                new ArrayList<>(IntStream.range(0, groups.size()).boxed().toList());
+        sortGroupIndexes(groupIndexes, groupRectangles);
+        List<TextContainer> containers = new ArrayList<>();
+        for (int groupIndex : groupIndexes)
+            containers.add(new TextContainer(
+                    lines(groups.get(groupIndex).stream().map(words::get).toList())));
+        return containers;
+    }
+
+    private static List<List<Word>> lines(List<Word> words) {
+        List<List<Word>> lines = new ArrayList<>();
+        List<Word> sortedWords = new ArrayList<>(words);
+        sortedWords.sort(Comparator.comparingDouble(word -> word.rectangle().center().y()));
+        for (Word word : sortedWords) {
+            if (!lines.isEmpty()) {
+                Rectangle lineRectangle =
+                        Rectangle.union(lines.getLast().stream().map(Word::rectangle).toList());
+                double centerY = word.rectangle().center().y();
+                if (centerY >= lineRectangle.y() &&
+                    centerY < lineRectangle.y() + lineRectangle.height()) {
+                    lines.getLast().add(word);
+                    continue;
+                }
+            }
+            lines.add(new ArrayList<>(List.of(word)));
+        }
+        for (List<Word> line : lines)
+            line.sort(Comparator.comparingInt(word -> word.rectangle().x()));
+        return lines;
+    }
+
+    /** Cuts into rows, else into columns, at each gap that no group crosses, and sorts each. */
+    private static void sortGroupIndexes(List<Integer> groupIndexes,
+                                         Rectangle[] groupRectangles) {
+        if (groupIndexes.size() < 2)
+            return;
+        for (boolean horizontal : List.of(false, true)) {
+            List<Integer> sortedGroupIndexes = new ArrayList<>(groupIndexes);
+            sortedGroupIndexes.sort(Comparator.comparingInt(
+                    groupIndex -> horizontal ? groupRectangles[groupIndex].x() :
+                            groupRectangles[groupIndex].y()));
+            List<List<Integer>> rowsOrColumns = new ArrayList<>();
+            int end = 0;
+            for (int groupIndex : sortedGroupIndexes) {
+                Rectangle groupRectangle = groupRectangles[groupIndex];
+                int start = horizontal ? groupRectangle.x() : groupRectangle.y();
+                if (rowsOrColumns.isEmpty() || start > end)
+                    rowsOrColumns.add(new ArrayList<>());
+                rowsOrColumns.getLast().add(groupIndex);
+                end = Math.max(end, start + (horizontal ? groupRectangle.width() :
+                        groupRectangle.height()));
+            }
+            if (rowsOrColumns.size() == 1)
+                continue;
+            groupIndexes.clear();
+            for (List<Integer> rowOrColumn : rowsOrColumns) {
+                sortGroupIndexes(rowOrColumn, groupRectangles);
+                groupIndexes.addAll(rowOrColumn);
+            }
+            return;
+        }
+        int topIndex = 0;
+        for (int i = 1; i < groupIndexes.size(); i++) {
+            Rectangle groupRectangle = groupRectangles[groupIndexes.get(i)];
+            Rectangle topGroupRectangle = groupRectangles[groupIndexes.get(topIndex)];
+            if (groupRectangle.y() < topGroupRectangle.y() ||
+                groupRectangle.y() == topGroupRectangle.y() &&
+                groupRectangle.x() < topGroupRectangle.x())
+                topIndex = i;
+        }
+        int topGroupIndex = groupIndexes.remove(topIndex);
+        sortGroupIndexes(groupIndexes, groupRectangles);
+        groupIndexes.addFirst(topGroupIndex);
+    }
+
+    private static Rectangle scaledRectangle(Rectangle rectangle, DesktopCapture capture) {
+        Rectangle bounds = capture.rectangle();
+        double xRatio = (double) capture.scaledWidth() / bounds.width();
+        double yRatio = (double) capture.scaledHeight() / bounds.height();
+        int x = (int) Math.floor((rectangle.x() - bounds.x()) * xRatio);
+        int y = (int) Math.floor((rectangle.y() - bounds.y()) * yRatio);
+        int right = (int) Math.ceil((rectangle.x() + rectangle.width() - bounds.x()) * xRatio);
+        int bottom =
+                (int) Math.ceil((rectangle.y() + rectangle.height() - bounds.y()) * yRatio);
+        return new Rectangle(x, y, right - x, bottom - y);
+    }
+
+    private static Integer medianWordGap(List<Rectangle> sortedWordRectangles) {
+        if (sortedWordRectangles.size() < medianWordGapMinWordCount)
+            return null;
+        List<Integer> gaps = new ArrayList<>();
+        for (int i = 1; i < sortedWordRectangles.size(); i++) {
+            Rectangle previousWordRectangle = sortedWordRectangles.get(i - 1);
+            gaps.add(sortedWordRectangles.get(i).x() - previousWordRectangle.x() -
+                     previousWordRectangle.width());
+        }
+        return median(gaps);
+    }
+
+    private static int median(List<Integer> values) {
+        return values.stream().sorted().toList().get(values.size() / 2);
+    }
+
+    private static int allowedWordGap(int ocrLineIndex, int otherOcrLineIndex,
+                                      Integer[] medianWordGapByOcrLineIndex, int characterWidth) {
+        int allowedWordGap = allowedWordGapCharacterCount * characterWidth;
+        if (ocrLineIndex == otherOcrLineIndex)
+            return allowedWordGap;
+        for (Integer medianWordGap : new Integer[]{medianWordGapByOcrLineIndex[ocrLineIndex],
+                medianWordGapByOcrLineIndex[otherOcrLineIndex]}) {
+            if (medianWordGap != null)
+                allowedWordGap = Math.min(allowedWordGap,
+                        allowedWordGapToMedianWordGapRatio * medianWordGap);
+        }
+        return allowedWordGap;
+    }
+
+    private static boolean near(Rectangle rectangle, Rectangle otherRectangle, int allowedWordGap,
+                                int characterWidth) {
+        int wordGap = Math.max(rectangle.x(), otherRectangle.x()) -
+                   Math.min(rectangle.x() + rectangle.width(),
+                           otherRectangle.x() + otherRectangle.width());
+        int lineGap = Math.max(rectangle.y(), otherRectangle.y()) -
+                   Math.min(rectangle.y() + rectangle.height(),
+                           otherRectangle.y() + otherRectangle.height());
+        if (lineGap <= allowedSameRowLineGapToLineHeightRatio *
+                       Math.min(rectangle.height(), otherRectangle.height()))
+            return wordGap <= allowedWordGap;
+        Rectangle upper = rectangle.y() < otherRectangle.y() ? rectangle : otherRectangle;
+        Rectangle lower = upper == rectangle ? otherRectangle : rectangle;
+        return wordGap <= -Math.min(characterWidth, Math.min(upper.width(), lower.width())) &&
+               lineGap <=
+               allowedLineGapToLineHeightRatio * Math.max(upper.height(), lower.height()) &&
+               lower.height() <= allowedLowerToUpperLineHeightRatio * upper.height();
+    }
+
+    private static boolean colorsDiffer(int color, int otherColor, int tolerance) {
+        for (int shift = 0; shift <= 16; shift += 8)
+            if (Math.abs((color >> shift & 0xFF) - (otherColor >> shift & 0xFF)) > tolerance)
+                return true;
+        return false;
+    }
+
+    private static List<Integer> edgeColors(DesktopCapture capture, Rectangle rectangle) {
+        int left = Math.max(0, rectangle.x() - 1), top = Math.max(0, rectangle.y() - 1);
+        int right = Math.min(capture.scaledWidth(), rectangle.x() + rectangle.width() + 1);
+        int bottom = Math.min(capture.scaledHeight(), rectangle.y() + rectangle.height() + 1);
+        List<Integer> colors = new ArrayList<>();
+        for (int x = left; x < right; x++) {
+            colors.add(color(capture, x, top));
+            colors.add(color(capture, x, bottom - 1));
+        }
+        for (int y = top; y < bottom; y++) {
+            colors.add(color(capture, left, y));
+            colors.add(color(capture, right - 1, y));
+        }
+        return colors;
+    }
+
+    private static int color(DesktopCapture capture, int x, int y) {
+        int pixelIndex = (y * capture.scaledWidth() + x) * 3;
+        byte[] rgb = capture.scaledRgb();
+        return (rgb[pixelIndex] & 0xFF) << 16 | (rgb[pixelIndex + 1] & 0xFF) << 8 |
+               rgb[pixelIndex + 2] & 0xFF;
+    }
+
+    private static int mostFrequentColor(List<Integer> colors) {
+        Map<Integer, Integer> countByColor = new HashMap<>();
+        for (int color : colors)
+            countByColor.merge(color, 1, Integer::sum);
+        int mostFrequentColor = 0, maxCount = 0;
+        for (Map.Entry<Integer, Integer> entry : countByColor.entrySet()) {
+            if (entry.getValue() > maxCount ||
+                entry.getValue() == maxCount && entry.getKey() < mostFrequentColor) {
+                mostFrequentColor = entry.getKey();
+                maxCount = entry.getValue();
+            }
+        }
+        return mostFrequentColor;
+    }
+
+    private static int borderY(DesktopCapture capture, Rectangle ocrLineRectangle,
+                               int backgroundColor, boolean top) {
+        int left = Math.max(0, ocrLineRectangle.x());
+        int right = Math.min(capture.scaledWidth(), ocrLineRectangle.x() + ocrLineRectangle.width());
+        int sampleStep = Math.max(1, (right - left) / borderSampleCount);
+        double allowedBorderDistance = allowedLineGapToLineHeightRatio *
+                                       allowedLowerToUpperLineHeightRatio *
+                                       ocrLineRectangle.height();
+        for (int distance = 1; distance <= allowedBorderDistance; distance++) {
+            int y = top ? ocrLineRectangle.y() - distance :
+                    ocrLineRectangle.y() + ocrLineRectangle.height() - 1 + distance;
+            if (y < 0 || y >= capture.scaledHeight())
+                break;
+            int sampleCount = 0, borderColorSampleCount = 0, borderColor = -1;
+            for (int x = left; x < right; x += sampleStep) {
+                sampleCount++;
+                int color = color(capture, x, y);
+                if (!colorsDiffer(color, backgroundColor, borderContrast))
+                    continue;
+                if (borderColor == -1)
+                    borderColor = color;
+                if (!colorsDiffer(color, borderColor, borderContrast))
+                    borderColorSampleCount++;
+            }
+            if (sampleCount > 0 &&
+                borderColorSampleCount >= borderMinColorSamplePercent * sampleCount)
+                return y;
+        }
+        return top ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+    }
+
+    private static boolean borderBetween(Rectangle rectangle, int topBorderY,
+                                         int bottomBorderY, Rectangle otherRectangle,
+                                         int otherTopBorderY, int otherBottomBorderY) {
+        boolean rectangleUpper = rectangle.y() < otherRectangle.y();
+        Rectangle upper = rectangleUpper ? rectangle : otherRectangle;
+        Rectangle lower = rectangleUpper ? otherRectangle : rectangle;
+        int upperBottom = upper.y() + upper.height();
+        if (lower.y() < upperBottom)
+            return false;
+        return (rectangleUpper ? bottomBorderY : otherBottomBorderY) < lower.y() ||
+               (rectangleUpper ? otherTopBorderY : topBorderY) >= upperBottom;
+    }
+
+    private static boolean wordBetween(Rectangle[] ocrLineTallWordRectangles,
+                                       Rectangle rectangle, Rectangle otherRectangle) {
+        Rectangle upper = rectangle.y() < otherRectangle.y() ? rectangle : otherRectangle;
+        Rectangle lower = upper == rectangle ? otherRectangle : rectangle;
+        int upperBottom = upper.y() + upper.height();
+        int left = Math.max(upper.x(), lower.x());
+        int right = Math.min(upper.x() + upper.width(), lower.x() + lower.width());
+        if (upperBottom > lower.y() || left >= right)
+            return false;
+        for (Rectangle candidate : ocrLineTallWordRectangles)
+            if (candidate.y() >= upperBottom && candidate.y() + candidate.height() <= lower.y() &&
+                candidate.x() < right && candidate.x() + candidate.width() > left)
+                return true;
+        return false;
+    }
+
+    private static boolean[] detectLineNumbers(List<Word> words, Rectangle[] wordRectangles,
+                                               int characterWidth) {
+        int wordCount = words.size();
+        boolean[] wordIsNumber = new boolean[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++)
+            wordIsNumber[wordIndex] =
+                    words.get(wordIndex).text().chars().allMatch(Character::isDigit);
+        boolean[] wordStartsRow = new boolean[wordCount];
+        boolean[] wordStartsText = new boolean[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            Rectangle wordRectangle = wordRectangles[wordIndex];
+            wordStartsRow[wordIndex] = wordStartsText[wordIndex] = true;
+            for (int otherWordIndex = 0; otherWordIndex < wordCount; otherWordIndex++) {
+                Rectangle otherWordRectangle = wordRectangles[otherWordIndex];
+                if (otherWordRectangle.x() + otherWordRectangle.width() <= wordRectangle.x() &&
+                    sameRow(otherWordRectangle, wordRectangle)) {
+                    wordStartsRow[wordIndex] = false;
+                    if (!wordIsNumber[otherWordIndex])
+                        wordStartsText[wordIndex] = false;
+                }
+            }
+        }
+        boolean[] wordIsNumberBeforeAlignedText = new boolean[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            if (!wordIsNumber[wordIndex] || !wordStartsRow[wordIndex])
+                continue;
+            Rectangle wordRectangle = wordRectangles[wordIndex];
+            int right = wordRectangle.x() + wordRectangle.width();
+            Rectangle nextWordRectangle = null;
+            for (Rectangle candidate : wordRectangles)
+                if (candidate.x() > right && sameRow(candidate, wordRectangle) &&
+                    (nextWordRectangle == null || candidate.x() < nextWordRectangle.x()))
+                    nextWordRectangle = candidate;
+            if (nextWordRectangle == null ||
+                nextWordRectangle.x() - right < lineNumberMinGapCharacterCount * characterWidth)
+                continue;
+            int alignedLineCount = 0;
+            for (int otherWordIndex = 0; otherWordIndex < wordCount; otherWordIndex++)
+                if (wordStartsText[otherWordIndex] &&
+                    Math.abs(wordRectangles[otherWordIndex].x() - nextWordRectangle.x()) <=
+                    allowedAlignmentGapToCharacterWidthRatio * characterWidth &&
+                    !sameRow(wordRectangles[otherWordIndex], wordRectangle))
+                    alignedLineCount++;
+            wordIsNumberBeforeAlignedText[wordIndex] =
+                    alignedLineCount >= lineNumberMinAlignedLineCount;
+        }
+        boolean[] wordIsLineNumber = new boolean[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            if (!wordIsNumber[wordIndex] || !wordStartsRow[wordIndex])
+                continue;
+            Rectangle wordRectangle = wordRectangles[wordIndex];
+            for (int otherWordIndex = 0; otherWordIndex < wordCount; otherWordIndex++) {
+                Rectangle otherWordRectangle = wordRectangles[otherWordIndex];
+                if (wordIsNumberBeforeAlignedText[otherWordIndex] &&
+                    Math.abs(wordRectangle.x() + wordRectangle.width() - otherWordRectangle.x() -
+                             otherWordRectangle.width()) <=
+                    allowedAlignmentGapToCharacterWidthRatio * characterWidth)
+                    wordIsLineNumber[wordIndex] = true;
+            }
+        }
+        return wordIsLineNumber;
+    }
+
+    private static boolean sameRow(Rectangle rectangle, Rectangle otherRectangle) {
+        return Math.min(rectangle.y() + rectangle.height(),
+                otherRectangle.y() + otherRectangle.height()) >
+               Math.max(rectangle.y(), otherRectangle.y());
+    }
+
+    private static void joinHighlightedListItems(List<List<Integer>> groups,
+                                                 int[] groupIndexByWordIndex,
+                                                 Rectangle[] ocrLineTallWordRectangles,
+                                                 int[] wordBackgroundColors,
+                                                 boolean[] wordIsLineNumber, int characterWidth) {
+        for (int itemWordIndex = 0; itemWordIndex < ocrLineTallWordRectangles.length;
+             itemWordIndex++) {
+            Rectangle ocrLineTallItemRectangle = ocrLineTallWordRectangles[itemWordIndex];
+            List<Integer> aboveWordIndexes = new ArrayList<>(), belowWordIndexes = new ArrayList<>();
+            for (int wordIndex = 0; wordIndex < ocrLineTallWordRectangles.length; wordIndex++) {
+                Rectangle ocrLineTallWordRectangle = ocrLineTallWordRectangles[wordIndex];
+                if (wordIndex == itemWordIndex ||
+                    wordIsLineNumber[wordIndex] != wordIsLineNumber[itemWordIndex] ||
+                    sameRow(ocrLineTallWordRectangle, ocrLineTallItemRectangle) ||
+                    Math.abs(ocrLineTallWordRectangle.x() - ocrLineTallItemRectangle.x()) >
+                    allowedAlignmentGapToCharacterWidthRatio * characterWidth ||
+                    !near(ocrLineTallWordRectangle, ocrLineTallItemRectangle,
+                            allowedWordGapCharacterCount * characterWidth, characterWidth))
+                    continue;
+                (ocrLineTallWordRectangle.y() < ocrLineTallItemRectangle.y() ? aboveWordIndexes :
+                        belowWordIndexes).add(wordIndex);
+            }
+            for (int aboveWordIndex : aboveWordIndexes)
+                for (int belowWordIndex : belowWordIndexes)
+                    if (!colorsDiffer(wordBackgroundColors[aboveWordIndex],
+                            wordBackgroundColors[belowWordIndex], backgroundColorTolerance) &&
+                        colorsDiffer(wordBackgroundColors[aboveWordIndex],
+                                wordBackgroundColors[itemWordIndex], backgroundColorTolerance)) {
+                        joinGroups(groups, groupIndexByWordIndex, aboveWordIndex, itemWordIndex);
+                        joinGroups(groups, groupIndexByWordIndex, itemWordIndex, belowWordIndex);
+                    }
+        }
+    }
+
+    private static void mergeInnerGroups(List<List<Integer>> groups, Rectangle[] wordRectangles,
+                                         boolean[] wordIsLineNumber) {
+        boolean merged = true;
+        while (merged) {
+            merged = false;
+            search:
+            for (int groupIndex = 0; groupIndex < groups.size(); groupIndex++) {
+                for (int otherGroupIndex = groupIndex + 1; otherGroupIndex < groups.size();
+                     otherGroupIndex++) {
+                    List<Integer> group = groups.get(groupIndex);
+                    List<Integer> otherGroup = groups.get(otherGroupIndex);
+                    if (wordIsLineNumber[group.getFirst()] ==
+                        wordIsLineNumber[otherGroup.getFirst()] &&
+                        isInnerGroup(group, otherGroup, wordRectangles)) {
+                        group.addAll(groups.remove(otherGroupIndex));
+                        merged = true;
+                        break search;
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isInnerGroup(List<Integer> group, List<Integer> otherGroup,
+                                        Rectangle[] wordRectangles) {
+        Rectangle groupRectangle = Rectangle.union(
+                group.stream().map(wordIndex -> wordRectangles[wordIndex]).toList());
+        Rectangle otherGroupRectangle = Rectangle.union(
+                otherGroup.stream().map(wordIndex -> wordRectangles[wordIndex]).toList());
+        boolean groupInner = groupRectangle.width() * groupRectangle.height() <=
+                             otherGroupRectangle.width() * otherGroupRectangle.height();
+        Rectangle inner = groupInner ? groupRectangle : otherGroupRectangle;
+        Rectangle outer = groupInner ? otherGroupRectangle : groupRectangle;
+        Rectangle intersection = inner.intersection(outer);
+        if (intersection.width() * intersection.height() <
+            innerGroupMinAreaPercent * inner.width() * inner.height())
+            return false;
+        int innerRight = inner.x() + inner.width(), innerBottom = inner.y() + inner.height();
+        boolean above = false, below = false, left = false, right = false;
+        for (int wordIndex : groupInner ? otherGroup : group) {
+            Rectangle wordRectangle = wordRectangles[wordIndex];
+            int wordRectangleRight = wordRectangle.x() + wordRectangle.width();
+            int wordRectangleBottom = wordRectangle.y() + wordRectangle.height();
+            boolean inColumns = wordRectangle.x() < innerRight && wordRectangleRight > inner.x();
+            boolean inRows = wordRectangle.y() < innerBottom && wordRectangleBottom > inner.y();
+            above |= inColumns && wordRectangleBottom <= inner.y();
+            below |= inColumns && wordRectangle.y() >= innerBottom;
+            left |= inRows && wordRectangleRight <= inner.x();
+            right |= inRows && wordRectangle.x() >= innerRight;
+        }
+        return above && below || left && right;
+    }
+
+    private static void joinGroups(List<List<Integer>> groups, int[] groupIndexByWordIndex,
+                                   int wordIndex, int otherWordIndex) {
+        int groupIndex = groupIndexByWordIndex[wordIndex];
+        int otherGroupIndex = groupIndexByWordIndex[otherWordIndex];
+        if (groupIndex == otherGroupIndex)
+            return;
+        List<Integer> otherGroup = groups.get(otherGroupIndex);
+        for (int otherGroupWordIndex : otherGroup)
+            groupIndexByWordIndex[otherGroupWordIndex] = groupIndex;
+        groups.get(groupIndex).addAll(otherGroup);
+        otherGroup.clear();
+    }
+
+}

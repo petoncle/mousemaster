@@ -27,10 +27,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TextHintTest {
 
     private final List<Locale> readLanguages = new ArrayList<>();
-    private List<List<Word>> lines = List.of(
+    private List<TextContainer> containers = List.of(new TextContainer(List.of(
             List.of(new Word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
                     new Word("qux", new Rectangle(130, 0, 30, 20))),
-            List.of(new Word("next", new Rectangle(0, 30, 40, 20))));
+            List.of(new Word("next", new Rectangle(0, 30, 40, 20))))));
     private Mode mode;
 
     @Test
@@ -50,14 +50,15 @@ class TextHintTest {
     }
 
     @Test
-    void aLineHasTheWordsOfALineOfTheReader() throws IOException {
+    void aLineHasTheWordsOfARowOfAContainer() throws IOException {
         assertEquals(List.of(new Rectangle(0, 0, 160, 20), new Rectangle(0, 30, 40, 20)),
                 hintRectangles(textHintMode("line")));
     }
 
     @Test
     void aLetterAndItsCombiningMarkAreOneCharacter() throws IOException {
-        lines = List.of(List.of(new Word("éx", new Rectangle(0, 0, 20, 20))));
+        containers = List.of(new TextContainer(
+                List.of(List.of(new Word("éx", new Rectangle(0, 0, 20, 20))))));
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(10, 0, 10, 20)),
                 hintRectangles(textHintMode("character")));
     }
@@ -65,14 +66,11 @@ class TextHintTest {
     @Test
     void aNudgeByCellGoesToTheNextCharacterAndKeepsTheColumnAcrossAShortLine()
             throws IOException {
-        lines = List.of(List.of(new Word("abcd", new Rectangle(0, 0, 40, 20))),
+        containers = List.of(new TextContainer(List.of(
+                List.of(new Word("abcd", new Rectangle(0, 0, 40, 20))),
                 List.of(new Word("ab", new Rectangle(0, 30, 20, 20))),
-                List.of(new Word("abcd", new Rectangle(0, 60, 40, 20))));
-        HintManager hintManager = hintManager(textHintMode("character") + """
-                text-hint-mode.mouse.nudge-unit=cell
-                text-hint-mode.overlay.visible=false
-                text-hint-mode.target-indicator.area=target-cell
-                """);
+                List.of(new Word("abcd", new Rectangle(0, 60, 40, 20))))));
+        HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(35, 10);
         hintManager.nudgeTargetDown();
         assertEquals(new Point(15, 40), hintManager.target());
@@ -90,6 +88,24 @@ class TextHintTest {
     }
 
     @Test
+    void aNudgeByCellGoesThroughTheLinesInTheOrderOfTheText() throws IOException {
+        containers = List.of(
+                new TextContainer(List.of(List.of(new Word("ab", new Rectangle(0, 0, 20, 20))),
+                        List.of(new Word("ab", new Rectangle(0, 30, 20, 20))))),
+                new TextContainer(List.of(List.of(new Word("cd", new Rectangle(200, 0, 20, 20))),
+                        List.of(new Word("cd", new Rectangle(200, 30, 20, 20))))),
+                new TextContainer(List.of(List.of(new Word("ef", new Rectangle(0, 60, 20, 20))))));
+        HintManager hintManager = hintManager(characterNudgeMode());
+        hintManager.mouseMoved(15, 40);
+        hintManager.nudgeTargetRight();
+        assertEquals(new Point(15, 40), hintManager.target());
+        hintManager.nudgeTargetDown();
+        assertEquals(new Point(205, 10), hintManager.target());
+        hintManager.nudgeTargetUp();
+        assertEquals(new Point(15, 40), hintManager.target());
+    }
+
+    @Test
     void nextWordStartMovesTheTargetToTheNextWord() throws IOException {
         HintManager hintManager = hintManager(textHintMode("character"));
         hintManager.mouseMoved(5, 10);
@@ -100,7 +116,8 @@ class TextHintTest {
     @Test
     void aScanRecognizesTheTextAgain() throws IOException {
         HintManager hintManager = hintManager(textHintMode("long-word"));
-        lines = List.of(List.of(new Word("new", new Rectangle(0, 60, 30, 20))));
+        containers = List.of(new TextContainer(
+                List.of(List.of(new Word("new", new Rectangle(0, 60, 30, 20))))));
         hintManager.scan();
         assertTrue(hintManager.waitingForUiElements());
         while (hintManager.waitingForUiElements())
@@ -121,6 +138,14 @@ class TextHintTest {
     void aOcrLanguageIsALanguageTag() {
         assertThrows(IllegalArgumentException.class, () -> hintRectangles(
                 textHintMode("word") + "text-hint-mode.overlay.ocr-language=fr_FR\n"));
+    }
+
+    private static String characterNudgeMode() {
+        return textHintMode("character") + """
+                text-hint-mode.mouse.nudge-unit=cell
+                text-hint-mode.overlay.visible=false
+                text-hint-mode.target-indicator.area=target-cell
+                """;
     }
 
     private static String textHintMode(String ocrUnit) {
@@ -161,7 +186,7 @@ class TextHintTest {
                     public RecognizedText recognize(List<DesktopCapture> captures,
                                                     Locale language) {
                         readLanguages.add(language);
-                        return new RecognizedText(lines);
+                        return new RecognizedText(containers);
                     }
 
                     @Override

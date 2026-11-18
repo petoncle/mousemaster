@@ -1,6 +1,7 @@
 package mousemaster.platform.windows;
 
 import mousemaster.Rectangle;
+import mousemaster.TextContainer;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer.Word;
 import org.junit.jupiter.api.Test;
@@ -10,8 +11,14 @@ import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,8 +28,8 @@ class WindowsTextRecognizerTest {
 
     @Test
     void aWordHasItsBoxInDesktopCoordinates() throws IOException {
-        List<Word> firstLine =
-                recognizer.recognize(List.of(capture("hn.png")), null).lines().getFirst();
+        List<Word> firstLine = recognizer.recognize(List.of(capture("hn.png")), null)
+                                         .containers().getFirst().lines().getFirst();
         assertTrue(firstLine.stream().anyMatch(word -> word.text().equals("News") &&
                                                        word.rectangle().contains(624, 61)));
     }
@@ -30,13 +37,40 @@ class WindowsTextRecognizerTest {
     @Test
     void aLanguageThatIsNotTheFirstOfTheProfileReads() throws IOException {
         assertFalse(recognizer.recognize(List.of(capture("hn.png")), Locale.forLanguageTag("fr-FR"))
-                .lines().isEmpty());
+                .containers().isEmpty());
     }
 
     @Test
     void aLanguageWithNoOpticalCharacterRecognitionReadsNothing() throws IOException {
         assertEquals(List.of(),
-                recognizer.recognize(List.of(capture("hn.png")), Locale.JAPANESE).lines());
+                recognizer.recognize(List.of(capture("hn.png")), Locale.JAPANESE).containers());
+    }
+
+    @Test
+    void theContainersOfAPageAreItsBlocksInOrder() throws IOException {
+        List<Rectangle> blocks = new ArrayList<>();
+        for (String row : Files.readAllLines(
+                Path.of("src/test/resources/vision/containers-containers.tsv"))) {
+            String[] parts = row.split("\t");
+            int x = Integer.parseInt(parts[0]), y = Integer.parseInt(parts[1]);
+            blocks.add(new Rectangle(x, y, Integer.parseInt(parts[2]) - x,
+                    Integer.parseInt(parts[3]) - y));
+        }
+        List<Set<Integer>> blockIndexesOfContainers = new ArrayList<>();
+        for (TextContainer container : recognizer.recognize(
+                List.of(capture("containers.png")), null).containers()) {
+            Set<Integer> blockIndexes = new TreeSet<>();
+            for (List<Word> line : container.lines())
+                for (Word word : line)
+                    for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++)
+                        if (blocks.get(blockIndex).contains(word.rectangle().center().x(),
+                                word.rectangle().center().y()))
+                            blockIndexes.add(blockIndex);
+            if (!blockIndexes.isEmpty())
+                blockIndexesOfContainers.add(blockIndexes);
+        }
+        assertEquals(IntStream.range(0, blocks.size()).mapToObj(Set::of).toList(),
+                blockIndexesOfContainers);
     }
 
     /** At half resolution, as Vision reads a screen at 300%. */

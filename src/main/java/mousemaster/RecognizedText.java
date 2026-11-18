@@ -9,9 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The lines of words that a TextRecognizer finds, and their characters in the order of the text.
- * Each character gets an equal part of the width of its word. A place is the center of a
- * character, from the character nearest to the point.
+ * The containers of the words that a TextRecognizer finds, and their characters in the order of
+ * the text. Each character gets an equal part of the width of its word. A place is the center of
+ * a character, from the character nearest to the point.
  */
 public class RecognizedText {
 
@@ -19,11 +19,13 @@ public class RecognizedText {
                                  boolean keyword) {
     }
 
+    private final List<TextContainer> containers;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
 
-    public RecognizedText(List<List<Word>> lines) {
-        this.lines = lines;
+    public RecognizedText(List<TextContainer> containers) {
+        this.containers = containers;
+        lines = containers.stream().flatMap(container -> container.lines().stream()).toList();
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             for (Word word : lines.get(lineIndex)) {
                 String text = word.text();
@@ -48,8 +50,8 @@ public class RecognizedText {
         }
     }
 
-    public List<List<Word>> lines() {
-        return lines;
+    public List<TextContainer> containers() {
+        return containers;
     }
 
     /** A word is letters, digits and _, or other characters. */

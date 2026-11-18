@@ -274,6 +274,8 @@ normal-mode.wheel.max-velocity=2000
   - A horizontal nudge goes to the next cell of the row.
   - A vertical nudge goes to the next row. In a series of vertical nudges, it goes to the cell
     nearest to the column where the series started.
+  - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. The next row is the next
+    line in the order of the text.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.
@@ -1125,6 +1127,14 @@ text-hint-mode.overlay.ocr-unit=word
 ```
 
 - The capture rules of [vision UI hints](#vision-ui-hints) apply.
+- The words that are together on the screen, such as a column, a sidebar or a card, are in one
+  container. Two words are in the same container if they are near, they have the same
+  background, and no line is between them. A highlighted item of a list stays in the container of
+  the list. Line numbers are a container of their own.
+- The order of the text is container by container, then line by line. The gaps that go fully
+  across the screen give the order of the containers. The gaps from left to right give rows.
+  Without them, the gaps from top to bottom give columns. Each row or column gets its order in the
+  same way.
 - On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
   scan is faster, and the text stays at 150% of its size or more.
 - OCR UI hints are not available on macOS.
@@ -1136,7 +1146,7 @@ text-hint-mode.overlay.ocr-unit=word
 | `character` | One character: a letter with its combining marks. Each character of a long word gets an equal part of its width. |
 | `word` | Letters, digits and `_`, or other characters that are not a space. `foo.bar` has three words: `foo`, `.` and `bar`. The cell of a word goes from its first character to its last character. |
 | `long-word` | The characters between two spaces. `foo.bar` is one long word. |
-| `line` | A line of text. |
+| `line` | The words of one row of a container. |
 
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
 Default: none, which is the first language of the Windows profile that has its OCR installed. If

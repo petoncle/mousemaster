@@ -35,6 +35,7 @@ public class CaptureCorpus {
             {"hn", "https://news.ycombinator.com/"},
             {"vscode", "https://vscode.dev/"},
             {"wikipedia", "https://en.wikipedia.org/wiki/Computer_vision"},
+            {"containers", "containers.html"},
     };
 
     private static final String targetsScript = """
@@ -67,6 +68,13 @@ public class CaptureCorpus {
             })()
             """;
 
+    private static final String containersScript = """
+            [...document.querySelectorAll('[data-container]')].map(element => {
+              const box = element.getBoundingClientRect();
+              return [box.left, box.top, box.width, box.height].join('\\t');
+            }).join('\\n')
+            """;
+
     private static final Gson gson = new Gson();
 
     private final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
@@ -80,6 +88,8 @@ public class CaptureCorpus {
         Process chrome = launchChrome();
         try {
             for (String[] page : pages) {
+                if (args.length > 0 && !List.of(args).contains(page[0]))
+                    continue;
                 CaptureCorpus capture = new CaptureCorpus();
                 try {
                     capture.open(newTabSocketUrl());
@@ -223,11 +233,11 @@ public class CaptureCorpus {
                 params("width", viewportWidth, "height", viewportHeight,
                         "deviceScaleFactor", scale, "mobile", false));
         send("Page.enable", params());
-        send("Page.navigate", params("url", url));
+        send("Page.navigate", params("url",
+                url.startsWith("https:") ? url : directory.resolve(url).toUri().toString()));
         Thread.sleep(settleMillis);
-        String rows = send("Runtime.evaluate",
-                params("expression", targetsScript, "returnByValue", true))
-                .getAsJsonObject("result").get("value").getAsString();
+        String rows = evaluate(targetsScript);
+        String containerRows = evaluate(containersScript);
         byte[] png = Base64.getDecoder().decode(
                 send("Page.captureScreenshot", params("format", "png")).get("data")
                         .getAsString());
@@ -235,18 +245,32 @@ public class CaptureCorpus {
         List<String> targets = new ArrayList<>();
         for (String row : rows.isEmpty() ? new String[0] : rows.split("\n")) {
             String[] parts = row.split("\t", -1);
-            int x = (int) Math.round(Double.parseDouble(parts[0]) * scale);
-            int y = (int) Math.round(Double.parseDouble(parts[1]) * scale);
-            int right = x + (int) Math.round(Double.parseDouble(parts[2]) * scale);
-            int bottom = y + (int) Math.round(Double.parseDouble(parts[3]) * scale);
-            String target = x + "\t" + y + "\t" + right + "\t" + bottom + "\t" + parts[4]
-                            + "\t" + parts[5];
+            String target = pixelRectangle(parts) + "\t" + parts[4] + "\t" + parts[5];
             if (targets.stream().noneMatch(kept -> nearlySame(kept, target)))
                 targets.add(target);
         }
         Files.write(directory.resolve(name + ".tsv"), targets);
+        if (!containerRows.isEmpty()) {
+            List<String> containers = new ArrayList<>();
+            for (String row : containerRows.split("\n"))
+                containers.add(pixelRectangle(row.split("\t")));
+            Files.write(directory.resolve(name + "-containers.tsv"), containers);
+        }
         System.out.printf("%-12s %d targets, %d KB%n", name, targets.size(),
                 png.length / 1024);
+    }
+
+    private String evaluate(String script) throws Exception {
+        return send("Runtime.evaluate", params("expression", script, "returnByValue", true))
+                .getAsJsonObject("result").get("value").getAsString();
+    }
+
+    private static String pixelRectangle(String[] parts) {
+        int x = (int) Math.round(Double.parseDouble(parts[0]) * scale);
+        int y = (int) Math.round(Double.parseDouble(parts[1]) * scale);
+        int right = x + (int) Math.round(Double.parseDouble(parts[2]) * scale);
+        int bottom = y + (int) Math.round(Double.parseDouble(parts[3]) * scale);
+        return x + "\t" + y + "\t" + right + "\t" + bottom;
     }
 
     private static boolean nearlySame(String kept, String target) {
