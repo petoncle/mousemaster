@@ -18,12 +18,16 @@ public class WindowsActiveAppFinder implements ActiveAppFinder {
     private IntByReference processId = new IntByReference();
     private byte[] executableNameBytes = new byte[1024];
     String lastExecutableName;
+    private WinDef.HWND lastHwnd;
     private String lastIgnoredExecutableName;
     private boolean lastAttemptFailed;
 
     @Override
     public App activeApp() {
         WinDef.HWND hwnd = User32.INSTANCE.GetForegroundWindow();
+        if (hwnd != null && hwnd.equals(lastHwnd))
+            return new App(lastExecutableName);
+        lastHwnd = null;
         User32.INSTANCE.GetWindowThreadProcessId(hwnd, processId);
         WinNT.HANDLE processHandle = Kernel32.INSTANCE.OpenProcess(
                 Kernel32.PROCESS_QUERY_INFORMATION | Kernel32.PROCESS_VM_READ,
@@ -83,6 +87,7 @@ public class WindowsActiveAppFinder implements ActiveAppFinder {
                     executableName) + ", window " + windowSizeAndPosition(windowRect));
             lastExecutableName = executableName;
         }
+        lastHwnd = hwnd;
         return new App(executableName);
     }
 
