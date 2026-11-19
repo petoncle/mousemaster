@@ -40,7 +40,11 @@ public class QtManager {
     );
 
 
+    private static boolean initialized;
+
     public static void initialize() throws IOException {
+        if (initialized)
+            return;
         if (!Os.macos) {
             File extractDirectory = createExtractDirectory(
                     MousemasterApplication.tempDirectory);
@@ -84,6 +88,7 @@ public class QtManager {
         // Default font engine on Windows is directwrite. Antialiasing seems better with gdi.
         QApplication.initialize(Os.macos ? new String[] {} :
                 new String[] { "-platform", "windows:fontengine=gdi" });
+        initialized = true;
     }
 
     /**

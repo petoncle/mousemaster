@@ -1,0 +1,348 @@
+package mousemaster;
+
+import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.Console;
+import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.KeyboardController;
+import mousemaster.platform.MouseController;
+import mousemaster.platform.Overlay;
+import mousemaster.platform.TextRecognizer;
+import mousemaster.platform.TextRecognizer.Word;
+import mousemaster.platform.UiAutomation;
+import mousemaster.platform.UiAutomation.UiElement;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+
+/**
+ * Runs keys through the loop of Mousemaster, in turns of 16 ms or 1 ms, on a platform whose text
+ * recognizer always recognizes the same containers. It keeps the key events that mousemaster did
+ * not eat, and the commands that ran, except the noops and the macro commands: the commands of a
+ * macro are kept when they run.
+ */
+class MousemasterHarness {
+
+    static final int columnWidth = 10;
+    static final int lineHeight = 20;
+    private static final Rectangle screenRectangle = new Rectangle(0, 0, 1920, 1080);
+
+    private final List<Command> ranCommands = new ArrayList<>();
+    private final List<KeyEvent> passedKeyEvents = new ArrayList<>();
+    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    private final List<TextContainer> containers;
+    private Rectangle activeWindowRectangle = screenRectangle;
+    private long activeWindowId = 1;
+    private int mouseX = screenRectangle.width() / 2;
+    private int mouseY = screenRectangle.height() / 2;
+    private int notifiedMouseX = mouseX;
+    private int notifiedMouseY = mouseY;
+    private final Mousemaster mousemaster;
+    private KeyboardManager keyboardManager;
+    private HintManager hintManager;
+    private MouseManager mouseManager;
+    private IndicatorManager indicatorManager;
+    private ZoomManager zoomManager;
+    private MacroPlayer macroPlayer;
+    private List<MousePositionListener> mousePositionListeners = List.of();
+
+    MousemasterHarness(Path configurationPath, List<TextContainer> containers) throws IOException {
+        this.containers = containers;
+        MousemasterApplication.tempDirectory =
+                System.getProperty("java.io.tmpdir") + "/mousemaster-harness";
+        Path workPath = Files.createTempDirectory("mousemaster-harness");
+        Path harnessConfigurationPath = workPath.resolve(configurationPath.getFileName());
+        Files.copy(configurationPath, harnessConfigurationPath);
+        mousemaster = new Mousemaster(harnessConfigurationPath, platform(), false, true);
+    }
+
+    /**
+     * The lines of a container whose top left corner is at x and y. Each character has a cell
+     * of 10 by 20 pixels, a wide character has two, and a space has a cell with no character.
+     */
+    static TextContainer container(int x, int y, String... lines) {
+        List<List<Word>> words = new ArrayList<>();
+        for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+            List<Word> lineWords = new ArrayList<>();
+            StringBuilder text = new StringBuilder();
+            List<Rectangle> characterRectangles = new ArrayList<>();
+            int characterX = x;
+            for (int codePoint : (lines[lineIndex] + " ").codePoints().toArray()) {
+                int width = (Character.isIdeographic(codePoint) ? 2 : 1) * columnWidth;
+                if (codePoint != ' ') {
+                    text.appendCodePoint(codePoint);
+                    characterRectangles.add(new Rectangle(characterX,
+                            y + lineIndex * lineHeight, width, lineHeight));
+                }
+                else if (!text.isEmpty()) {
+                    lineWords.add(new Word(text.toString(),
+                            Rectangle.union(characterRectangles), characterRectangles));
+                    text = new StringBuilder();
+                    characterRectangles = new ArrayList<>();
+                }
+                characterX += width;
+            }
+            words.add(lineWords);
+        }
+        return new TextContainer(words);
+    }
+
+    /**
+     * A token is +key, -key, a bare key for a tap, or wait-N to wait N milliseconds, as a combo
+     * waits, so that a digit is a key. Each key token takes one turn.
+     */
+    void keys(String keys) {
+        for (String token : keys.trim().split("\\s+")) {
+            if (token.matches("wait-\\d+")) {
+                Instant end = now.plusMillis(Integer.parseInt(token.substring("wait-".length())));
+                while (now.isBefore(end))
+                    turn(List.of());
+                continue;
+            }
+            boolean press = !token.startsWith("-");
+            boolean tap = !token.startsWith("+") && !token.startsWith("-");
+            Key key = Key.ofName(tap ? token : token.substring(1));
+            List<KeyEvent> keyEvents = new ArrayList<>();
+            keyEvents.add(press ? new KeyEvent.PressKeyEvent(now, key) :
+                    new KeyEvent.ReleaseKeyEvent(now, key));
+            if (tap)
+                keyEvents.add(new KeyEvent.ReleaseKeyEvent(now, key));
+            turn(keyEvents);
+        }
+    }
+
+    /** The OS keeps the mouse on the screen. */
+    void moveMouse(int x, int y) {
+        mouseX = Math.clamp(x, 0, screenRectangle.width() - 1);
+        mouseY = Math.clamp(y, 0, screenRectangle.height() - 1);
+    }
+
+    void activateWindow(Rectangle rectangle, long id) {
+        activeWindowRectangle = rectangle;
+        activeWindowId = id;
+    }
+
+    Point target() {
+        return hintManager.target();
+    }
+
+    Point mouse() {
+        return new Point(mouseX, mouseY);
+    }
+
+    String modeName() {
+        return modeController().currentMode().name();
+    }
+
+    @SuppressWarnings("unchecked")
+    Set<Key> pressedKeys() {
+        return (Set<Key>) field(field(keyboardManager, "comboWatcher"), "currentlyPressedComboKeys");
+    }
+
+    List<Command> ranCommands() {
+        return ranCommands;
+    }
+
+    List<KeyEvent> passedKeyEvents() {
+        return passedKeyEvents;
+    }
+
+    /** The order of Mousemaster.run. */
+    private void turn(List<KeyEvent> keyEvents) {
+        // The loop turns every 1 ms while a macro plays the moves of a parallel.
+        long turnMillis = macroPlayer.playingParallel() ? 1 : 16;
+        double delta = turnMillis / 1000d;
+        now = now.plusMillis(turnMillis);
+        animationPlayer().update(delta);
+        for (KeyEvent keyEvent : keyEvents)
+            if (!keyboardManager.keyEvent(keyEvent))
+                passedKeyEvents.add(keyEvent);
+        ModeController modeController = modeController();
+        modeController.update(delta);
+        keyboardManager.runEntryCombos();
+        mouseManager.update(delta);
+        hintManager.update(delta);
+        keyboardManager.update(delta);
+        modeController.updateBuiltInVirtualKeys();
+        indicatorManager.update(delta);
+        zoomManager.update(delta);
+        macroPlayer.update(delta);
+        if (mouseX != notifiedMouseX || mouseY != notifiedMouseY) {
+            notifiedMouseX = mouseX;
+            notifiedMouseY = mouseY;
+            for (MousePositionListener listener : mousePositionListeners)
+                listener.mouseMoved(mouseX, mouseY);
+        }
+    }
+
+    private ModeController modeController() {
+        return (ModeController) field(mousemaster, "modeController");
+    }
+
+    private AnimationPlayer animationPlayer() {
+        return (AnimationPlayer) field(mousemaster, "animationPlayer");
+    }
+
+    private static Object field(Object target, String name) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(target);
+        }
+        catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        }
+        catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Platform platform() {
+        Overlay overlay = proxy(Overlay.class, (method, args) -> switch (method.getName()) {
+            case "activeWindowRectangle" -> activeWindowRectangle;
+            case "activeWindowId" -> activeWindowId;
+            case "canZoom" -> true;
+            default -> defaultValue(method);
+        });
+        MouseController mouse = proxy(MouseController.class, (method, args) -> {
+            switch (method.getName()) {
+                case "moveBy" -> moveMouse(
+                        mouseX + (int) ((boolean) args[0] ? (double) args[1] : -(double) args[1]),
+                        mouseY + (int) ((boolean) args[2] ? (double) args[3] : -(double) args[3]));
+                case "synchronousMoveTo" -> moveMouse((int) args[0], (int) args[1]);
+                case "supportsRenderAsCursor" -> {
+                    return true;
+                }
+                default -> {
+                }
+            }
+            return defaultValue(method);
+        });
+        KeyboardController keyboard =
+                proxy(KeyboardController.class, (method, args) -> defaultValue(method));
+        UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) ->
+                method.getReturnType() == Future.class ?
+                        CompletableFuture.completedFuture(List.of()) : defaultValue(method));
+        TextRecognizer textRecognizer = new TextRecognizer() {
+            @Override
+            public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
+                return new RecognizedText(containers);
+            }
+
+            @Override
+            public int allowedCaptureWidthAndHeight() {
+                return 10000;
+            }
+        };
+        // The scan ends before the turn that starts it ends: the next turn gets its hints.
+        Vision vision = new Vision(overlay, textRecognizer) {
+            @Override
+            public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
+                                                         HintMeshType.OcrUnit ocrUnit,
+                                                         Locale ocrLanguage) {
+                Future<List<UiElement>> elements =
+                        super.startReadText(screens, area, ocrUnit, ocrLanguage);
+                try {
+                    elements.get();
+                }
+                catch (InterruptedException | ExecutionException e) {
+                    throw new IllegalStateException(e);
+                }
+                return elements;
+            }
+        };
+        Console console = proxy(Console.class, (method, args) -> defaultValue(method));
+        ActiveAppFinder activeAppFinder = () -> new App("test.exe");
+        Clock clock = () -> now;
+        KeyboardLayout keyboardLayout = KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty");
+        Set<Screen> screens = Set.of(new Screen(screenRectangle, 96, 1));
+        return proxy(Platform.class, (method, args) -> switch (method.getName()) {
+            case "clock" -> clock;
+            case "activeKeyboardLayout" -> keyboardLayout;
+            case "keyboard" -> keyboard;
+            case "mouse" -> mouse;
+            case "screens" -> screens;
+            case "overlay" -> overlay;
+            case "uiAutomation" -> uiAutomation;
+            case "vision" -> vision;
+            case "activeAppFinder" -> activeAppFinder;
+            case "console" -> console;
+            case "reset" -> {
+                reset(args);
+                yield null;
+            }
+            default -> defaultValue(method);
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void reset(Object[] args) {
+        mouseManager = (MouseManager) args[0];
+        keyboardManager = (KeyboardManager) args[1];
+        macroPlayer = (MacroPlayer) args[2];
+        zoomManager = (ZoomManager) args[6];
+        indicatorManager = (IndicatorManager) args[7];
+        hintManager = (HintManager) args[8];
+        mousePositionListeners = (List<MousePositionListener>) args[9];
+        for (MousePositionListener listener : mousePositionListeners)
+            listener.mouseMoved(mouseX, mouseY);
+        Object comboWatcher = field(keyboardManager, "comboWatcher");
+        CommandRunner commandRunner = (CommandRunner) field(comboWatcher, "commandRunner");
+        setField(comboWatcher, "commandRunner", new CommandRunner(null, null, null) {
+            @Override
+            public boolean mouseJumping() {
+                return commandRunner.mouseJumping();
+            }
+
+            @Override
+            public void run(Command command, Key eventKey) {
+                if (!(command instanceof Command.Noop) && !(command instanceof Command.MacroCommand))
+                    ranCommands.add(command);
+                commandRunner.run(command, eventKey);
+            }
+        });
+    }
+
+    private interface Call {
+        Object call(Method method, Object[] args);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T proxy(Class<T> type, Call call) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> call.call(method, args));
+    }
+
+    private static Object defaultValue(Method method) {
+        Class<?> type = method.getReturnType();
+        if (type == boolean.class)
+            return false;
+        if (type == int.class)
+            return 0;
+        if (type == long.class)
+            return 0L;
+        if (type == double.class)
+            return 0d;
+        return null;
+    }
+
+}
