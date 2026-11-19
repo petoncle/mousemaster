@@ -148,6 +148,23 @@ class VimModeKeyTest {
     }
 
     @Test
+    void theOverlayAreaIsScannedAgain100MillisecondsAfterItStopsMoving() {
+        moveOverlayArea();
+        moveOverlayArea();
+        assertEquals(List.of(), ranCommands);
+        tick();
+        assertEquals(List.of(new Scan()), ranCommands);
+    }
+
+    /** The area moves for 80 ms, then stays for 80 ms. */
+    private void moveOverlayArea() {
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING, true);
+        tick();
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING, false);
+        tick();
+    }
+
+    @Test
     void shiftZTwiceLeavesTheMode() {
         press("rightshift");
         tap("z", "z");

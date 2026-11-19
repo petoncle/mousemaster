@@ -51,6 +51,8 @@ public interface CoreFoundation extends Library {
 
     Pointer CFRetain(Pointer ref);
 
+    long CFHash(Pointer ref);
+
     void CFRelease(Pointer ref);
 
     Pointer CFMachPortCreateRunLoopSource(Pointer allocator, Pointer port, long order);

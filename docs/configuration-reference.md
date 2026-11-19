@@ -1586,6 +1586,8 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   screen.
 - **`scan`**: Scans the area of a [UI hint](#ui-hints) overlay again, for example after a click
   changed the window. The hints of the new scan replace the hints of the overlay.
+  `scan=-isoverlayareamoving wait-100` scans again 100 ms after the overlay area stops. With
+  `area=active-window`, a switch to another window moves the area.
 - **`move-target-to.<point>`** / **`move-to.<point>`**: See [Hint selection](#hint-selection).
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with

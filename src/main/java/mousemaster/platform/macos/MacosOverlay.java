@@ -203,6 +203,11 @@ public class MacosOverlay implements Overlay {
     }
 
     @Override
+    public long activeWindowId() {
+        return MacosAccessibility.focusedWindowHash();
+    }
+
+    @Override
     public void setIndicator(IndicatorConfiguration indicator,
                              Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
                              Set<String> layerNamesToAnchor,

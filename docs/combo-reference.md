@@ -510,6 +510,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isoverlayempty`           | The current mode's overlay has been computed and holds no hint. Only [accessibility UI hints](configuration-reference.md#accessibility-ui-hints), [vision UI hints](configuration-reference.md#vision-ui-hints) and [OCR UI hints](configuration-reference.md#ocr-ui-hints) can be empty. |
 | `isscanning`               | A scan for the UI hints of the current mode's overlay runs: from the start of the scan until its hints show. |
 | `ismovefailed`             | A move had no place to go. The move is a nudge with `nudge-unit=cell` or a move of the target to a point of the text. It stays pressed until the next press or release of a key of the keyboard: usually the release of the key of the move. |
+| `isoverlayareamoving`      | The overlay area of the current mode moves: an edge of the area moves or, with `area=active-window`, another window becomes active. A change of the content of the area does not press it. |
 | `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. |
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |

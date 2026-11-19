@@ -175,6 +175,12 @@ public class WindowsOverlay implements Overlay {
         return window;
     }
 
+    @Override
+    public long activeWindowId() {
+        WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
+        return foregroundWindow == null ? 0 : Pointer.nativeValue(foregroundWindow.getPointer());
+    }
+
     static WinDef.RECT windowRectExcludingShadow(WinDef.HWND hwnd) {
         // On Windows 10+, DwmGetWindowAttribute() returns the extended frame bounds excluding shadow.
         WinDef.RECT rect = new WinDef.RECT();

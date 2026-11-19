@@ -41,6 +41,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point lastVerticalNudgePoint;
     private double verticalNudgeColumnX;
     private boolean moveFailed;
+    private boolean overlayAreaMovingUsed;
+    private boolean overlayAreaMoving;
+    private Rectangle lastUpdateOverlayArea;
+    private long lastUpdateActiveWindowId;
     private Mode currentMode;
     private Zoom currentZoom;
     private PositionHistory currentPositionHistory;
@@ -65,6 +69,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private double hotspotXOffset;
     private double hotspotYOffset;
     private double hotspotFrameDelta;
+    private double overlayAreaFrameDelta;
 
     private record CellGridLevel(String modeName, Rectangle cell, Point hotspot, Rectangle area) {
     }
@@ -800,6 +805,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                 moveHotspots(hotspotMove.x(), hotspotMove.y());
         }
         centerGridOnAreaCenterPoint();
+        if (!overlayAreaMovingUsed)
+            return;
+        overlayAreaFrameDelta += delta;
+        if (overlayAreaFrameDelta >= Mousemaster.FRAME_INTERVAL) {
+            overlayAreaFrameDelta = 0;
+            updateOverlayAreaMoving();
+        }
     }
 
     private void moveToNearestCellEdge(boolean horizontal, boolean forward) {
@@ -967,8 +979,12 @@ public class HintManager implements ModeListener, MousePositionListener {
         boolean hintWasJustSelected = hintJustSelected;
         boolean sameMode =
                 currentMode != null && newMode.name().equals(currentMode.name());
-        if (!sameMode)
+        if (!sameMode) {
             lastOverlayArea = overlayArea();
+            overlayAreaMovingUsed = modeUsesKey(newMode, BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING);
+            overlayAreaMoving = false;
+            lastUpdateOverlayArea = null;
+        }
         if (newMode.hintMesh().mouseFollowsTarget())
             detachedTarget = null;
         else if (detachedTarget == null)
@@ -1277,6 +1293,40 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveFailed = false;
     }
 
+    public boolean overlayAreaMoving() {
+        return overlayAreaMoving;
+    }
+
+    private static boolean modeUsesKey(Mode mode, Key key) {
+        for (Combo combo : mode.comboMap().commandsByCombo().keySet()) {
+            ComboPrecondition.ComboKeyPrecondition keyPrecondition =
+                    combo.precondition().keyPrecondition();
+            if (combo.sequence().allKeys().contains(key) ||
+                keyPrecondition.pressedKeyPrecondition().allKeys().contains(key) ||
+                keyPrecondition.unpressedKeySet().contains(key))
+                return true;
+        }
+        return false;
+    }
+
+    private void updateOverlayAreaMoving() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        if (!hintMeshConfiguration.enabled()) {
+            overlayAreaMoving = false;
+            lastUpdateOverlayArea = null;
+            return;
+        }
+        Area area = hintMeshConfiguration.type().area();
+        Rectangle overlayArea = areaOverride != null ? areaOverride : areaRectangle(area);
+        long activeWindowId = area.size().source() == AreaSizeSource.ACTIVE_WINDOW ?
+                overlay.activeWindowId() : 0;
+        overlayAreaMoving = lastUpdateOverlayArea != null &&
+                            (!overlayArea.equals(lastUpdateOverlayArea) ||
+                             activeWindowId != lastUpdateActiveWindowId);
+        lastUpdateOverlayArea = overlayArea;
+        lastUpdateActiveWindowId = activeWindowId;
+    }
+
     public boolean hintMeshEmpty() {
         return pendingUiHintQuery == null && hintMesh != null &&
                hintMesh.hints().isEmpty();
@@ -1417,7 +1467,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             default -> screenManager.activeScreen().rectangle();
         };
         return scaledArea(sourceRectangle, area.size(),
-                areaCenterPoint(area.centerOrDefault()),
+                area.centerOrDefault() == Area.defaultCenter(area.size().source()) ?
+                        sourceRectangle.center() : areaCenterPoint(area.centerOrDefault()),
                 screenManager.activeScreen().scale());
     }
 

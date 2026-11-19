@@ -34,6 +34,8 @@ class TextHintTest {
                     word("qux", new Rectangle(130, 0, 30, 20))),
             List.of(word("next", new Rectangle(0, 30, 40, 20))))));
     private Mode mode;
+    private Rectangle activeWindowRectangle = new Rectangle(0, 0, 1920, 1080);
+    private long activeWindowId = 1;
 
     @Test
     void aWordIsLettersDigitsAndUnderscoresOrOtherCharacters() throws IOException {
@@ -175,6 +177,35 @@ class TextHintTest {
     }
 
     @Test
+    void theOverlayAreaMovesWithTheActiveWindowAndToAnotherWindow() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word") + """
+                text-hint-mode.overlay.area=active-window
+                text-hint-mode.scan=-isoverlayareamoving wait-100
+                """);
+        hintManager.update(Mousemaster.FRAME_INTERVAL);
+        assertFalse(hintManager.overlayAreaMoving());
+        activeWindowRectangle = new Rectangle(100, 0, 1820, 1080);
+        hintManager.update(Mousemaster.FRAME_INTERVAL);
+        assertTrue(hintManager.overlayAreaMoving());
+        hintManager.update(Mousemaster.FRAME_INTERVAL);
+        assertFalse(hintManager.overlayAreaMoving());
+        activeWindowId = 2;
+        hintManager.update(Mousemaster.FRAME_INTERVAL);
+        assertTrue(hintManager.overlayAreaMoving());
+    }
+
+    @Test
+    void theOverlayAreaIsNotWatchedInAModeWithNoComboOnIsoverlayareamoving()
+            throws IOException {
+        HintManager hintManager = hintManager(
+                textHintMode("word") + "text-hint-mode.overlay.area=active-window\n");
+        hintManager.update(Mousemaster.FRAME_INTERVAL);
+        activeWindowRectangle = new Rectangle(100, 0, 1820, 1080);
+        hintManager.update(Mousemaster.FRAME_INTERVAL);
+        assertFalse(hintManager.overlayAreaMoving());
+    }
+
+    @Test
     void theReaderReadsTheLanguageOfOcrLanguage() throws IOException {
         hintRectangles(textHintMode("word"));
         hintRectangles(textHintMode("word") + "text-hint-mode.overlay.ocr-language=fr-FR\n");
@@ -219,8 +250,11 @@ class TextHintTest {
                 "text-hint-mode");
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
-                        method.getName().equals("activeWindowRectangle") ?
-                                new Rectangle(0, 0, 1920, 1080) : null);
+                        switch (method.getName()) {
+                            case "activeWindowRectangle" -> activeWindowRectangle;
+                            case "activeWindowId" -> activeWindowId;
+                            default -> null;
+                        });
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         MouseManager mouseManager =

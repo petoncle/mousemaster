@@ -113,6 +113,19 @@ public final class MacosAccessibility {
         }
     }
 
+    /** Two elements of one window are equal, so they have the same hash. */
+    public static long focusedWindowHash() {
+        Pointer window = focusedWindow();
+        if (window == null)
+            return 0;
+        try {
+            return coreFoundation.CFHash(window);
+        }
+        finally {
+            coreFoundation.CFRelease(window);
+        }
+    }
+
     /** The window, then whatever scrolls inside it: a row scrolled out of view is still reported. */
     private static void collect(Pointer element, int depth, Rectangle clip,
                                 List<Rectangle> frames) {

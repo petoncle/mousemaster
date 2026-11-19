@@ -34,6 +34,8 @@ public interface Overlay {
 
     Rectangle activeWindowRectangle();
 
+    long activeWindowId();
+
     void setIndicator(IndicatorConfiguration indicator,
                       Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
                       Set<String> layerNamesToAnchor,
