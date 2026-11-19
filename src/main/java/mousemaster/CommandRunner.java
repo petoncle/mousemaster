@@ -134,6 +134,9 @@ public class CommandRunner {
             case MoveTargetToPreviousSentenceStart moveTargetToPreviousSentenceStart -> hintManager.moveTargetToPreviousSentenceStart();
             case MoveTargetToNextGapStart moveTargetToNextGapStart -> hintManager.moveTargetToNextGapStart();
             case MoveTargetToPreviousGapEnd moveTargetToPreviousGapEnd -> hintManager.moveTargetToPreviousGapEnd();
+            case MoveTargetToMatchingBracket moveTargetToMatchingBracket -> hintManager.moveTargetToMatchingBracket();
+            case MoveTargetToOuterStart moveTargetToOuterStart -> hintManager.moveTargetToOuterStart(moveTargetToOuterStart.bracketPair());
+            case MoveTargetToOuterEnd moveTargetToOuterEnd -> hintManager.moveTargetToOuterEnd(moveTargetToOuterEnd.bracketPair());
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp();
             case NudgeDown nudgeDown -> hintManager.nudgeDown();

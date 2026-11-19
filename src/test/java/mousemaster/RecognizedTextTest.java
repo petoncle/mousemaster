@@ -9,11 +9,12 @@ import java.util.function.UnaryOperator;
 import static mousemaster.HintMeshType.OcrUnit.CHARACTER;
 import static mousemaster.HintMeshType.OcrUnit.LINE;
 import static mousemaster.HintMeshType.OcrUnit.WORD;
+import static mousemaster.RecognizedText.BracketPair.SQUARE_BRACKETS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The expected places come from vim 9.2 on the same text: foo.bar(baz) qux, then next line.
+ * The expected places come from vim 9.2 on the same text.
  */
 class RecognizedTextTest {
 
@@ -105,6 +106,17 @@ class RecognizedTextTest {
     void zeroAndDollarGoToTheStartAndTheEndOfTheLine() {
         assertEquals(vimPlace(1, 1), recognizedText.lineStartCenter(vimPlace(1, 15)));
         assertEquals(vimPlace(1, 16), recognizedText.lineEndCenter(vimPlace(1, 4)));
+    }
+
+    /** vim has no key for these points: the places are the ends of va[ from the c. */
+    @Test
+    void squareBracketsOuterStartAndEndSkipTheParentheses() {
+        RecognizedText squareBracketText = new RecognizedText(List.of(new TextContainer(List.of(
+                List.of(TextHintTest.word("a[b(c)d]e", new Rectangle(0, 0, 90, 20)))))));
+        assertEquals(new Point(15, 10),
+                squareBracketText.outerStartCenter(SQUARE_BRACKETS, new Point(45, 10)));
+        assertEquals(new Point(75, 10),
+                squareBracketText.outerEndCenter(SQUARE_BRACKETS, new Point(45, 10)));
     }
 
 }

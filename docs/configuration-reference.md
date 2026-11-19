@@ -1242,6 +1242,12 @@ The commands:
       sentence, `next-sentence-start` goes to the last character.
     - `next-gap-start`: the first empty line of the next gap, or else the last character.
     - `previous-gap-end`: the last empty line of the gap before, or else the first character.
+    - `matching-bracket`: the bracket that pairs with the first bracket of the line from the target
+      on: `()`, `[]` or `{}`.
+    - `parentheses-outer-start`, `square-brackets-outer-start` and `braces-outer-start`: the `(`,
+      the `[` or the `{` of the nearest pair around the target.
+    - `parentheses-outer-end`, `square-brackets-outer-end` and `braces-outer-end`: the `)`, the
+      `]` or the `}` of the nearest pair around the target.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

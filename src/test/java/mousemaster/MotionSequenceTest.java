@@ -30,6 +30,10 @@ class MotionSequenceTest {
     private static final List<String> wide = List.of(
             "ab中cd ef",
             "abcdefgh");
+    private static final List<String> brackets = List.of(
+            "if (a(b) && c) {",
+            "    call(x, [y, z]);",
+            "}");
     private static final List<String> paragraphs = List.of(
             "First line of one.",
             "Second line here.",
@@ -310,6 +314,46 @@ class MotionSequenceTest {
         assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "backspace"));
         assertEquals(middle(paragraphs, 4, 1),
                 targetAfter(paragraphs, 1, 5, "+leftshift m -leftshift"));
+    }
+
+    @Test
+    void percentGoesToThePairOfTheNextBracketOfTheLine() throws IOException {
+        assertEquals(middle(brackets, 1, 14),
+                targetAfter(brackets, 1, 1, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 1, 4),
+                targetAfter(brackets, 1, 14, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 3, 1),
+                targetAfter(brackets, 1, 16, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 1, 16),
+                targetAfter(brackets, 3, 1, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 2, 18),
+                targetAfter(brackets, 2, 13, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 2, 19),
+                targetAfter(brackets, 2, 5, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 2, 20),
+                targetAfter(brackets, 2, 20, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 1, 4),
+                targetAfter(brackets, 1, 10, "+leftshift 5 -leftshift"));
+    }
+
+    @Test
+    void bracketKeysGoToTheOpeningAndTheClosingBracketAroundTheTarget() throws IOException {
+        assertEquals(middle(brackets, 1, 6),
+                targetAfter(brackets, 1, 7, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 1, 8),
+                targetAfter(brackets, 1, 7, "] +leftshift 0 -leftshift"));
+        assertEquals(middle(brackets, 1, 16),
+                targetAfter(brackets, 2, 6, "[ +leftshift [ -leftshift"));
+        assertEquals(middle(brackets, 3, 1),
+                targetAfter(brackets, 2, 6, "] +leftshift ] -leftshift"));
+        assertEquals(middle(brackets, 2, 9),
+                targetAfter(brackets, 2, 10, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 2, 19),
+                targetAfter(brackets, 2, 10, "] +leftshift 0 -leftshift"));
+        assertEquals(middle(brackets, 1, 2),
+                targetAfter(brackets, 1, 2, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 2, 9),
+                targetAfter(brackets, 2, 14, "[ +leftshift 9 -leftshift"));
     }
 
     @Test

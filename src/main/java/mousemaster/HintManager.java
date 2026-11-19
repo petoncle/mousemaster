@@ -5,6 +5,7 @@ import mousemaster.HintMeshType.HintMeshTypeType;
 import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.PositionHistoryIsolationKey.ActiveAppPositionHistoryIsolationKey;
 import mousemaster.PositionHistoryIsolationKey.NonePositionHistoryIsolationKey;
+import mousemaster.RecognizedText.BracketPair;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Overlay;
@@ -508,6 +509,18 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void moveTargetToPreviousGapEnd() {
         moveTargetToCharacterCenter(recognizedText.previousGapEndCenter(target()));
+    }
+
+    public void moveTargetToMatchingBracket() {
+        moveTargetToCharacterCenter(recognizedText.matchingBracketCenter(target()));
+    }
+
+    public void moveTargetToOuterStart(BracketPair bracketPair) {
+        moveTargetToCharacterCenter(recognizedText.outerStartCenter(bracketPair, target()));
+    }
+
+    public void moveTargetToOuterEnd(BracketPair bracketPair) {
+        moveTargetToCharacterCenter(recognizedText.outerEndCenter(bracketPair, target()));
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {

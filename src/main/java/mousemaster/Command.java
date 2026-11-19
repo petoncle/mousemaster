@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.RecognizedText.BracketPair;
 
 public sealed interface Command {
 
@@ -101,6 +102,9 @@ public sealed interface Command {
     record MoveTargetToPreviousSentenceStart() implements Command {}
     record MoveTargetToNextGapStart() implements Command {}
     record MoveTargetToPreviousGapEnd() implements Command {}
+    record MoveTargetToMatchingBracket() implements Command {}
+    record MoveTargetToOuterStart(BracketPair bracketPair) implements Command {}
+    record MoveTargetToOuterEnd(BracketPair bracketPair) implements Command {}
 
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}

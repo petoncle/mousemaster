@@ -4377,6 +4377,19 @@ public class ConfigurationParser {
                 case "previous-sentence-start" -> new MoveTargetToPreviousSentenceStart();
                 case "next-gap-start" -> new MoveTargetToNextGapStart();
                 case "previous-gap-end" -> new MoveTargetToPreviousGapEnd();
+                case "matching-bracket" -> new MoveTargetToMatchingBracket();
+                case "parentheses-outer-start" ->
+                        new MoveTargetToOuterStart(RecognizedText.BracketPair.PARENTHESES);
+                case "square-brackets-outer-start" ->
+                        new MoveTargetToOuterStart(RecognizedText.BracketPair.SQUARE_BRACKETS);
+                case "braces-outer-start" ->
+                        new MoveTargetToOuterStart(RecognizedText.BracketPair.BRACES);
+                case "parentheses-outer-end" ->
+                        new MoveTargetToOuterEnd(RecognizedText.BracketPair.PARENTHESES);
+                case "square-brackets-outer-end" ->
+                        new MoveTargetToOuterEnd(RecognizedText.BracketPair.SQUARE_BRACKETS);
+                case "braces-outer-end" ->
+                        new MoveTargetToOuterEnd(RecognizedText.BracketPair.BRACES);
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-target-to property key");
             };

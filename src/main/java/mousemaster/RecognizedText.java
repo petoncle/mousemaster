@@ -25,6 +25,22 @@ public class RecognizedText {
 
     }
 
+    public enum BracketPair {
+
+        PARENTHESES("(", ")"),
+        SQUARE_BRACKETS("[", "]"),
+        BRACES("{", "}");
+
+        private final String opening;
+        private final String closing;
+
+        BracketPair(String opening, String closing) {
+            this.opening = opening;
+            this.closing = closing;
+        }
+
+    }
+
     private static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
 
     private final List<TextContainer> containers;
@@ -257,6 +273,51 @@ public class RecognizedText {
 
     public Point lastCharacterCenter() {
         return characterCenter(characters.size() - 1);
+    }
+
+    public Point matchingBracketCenter(Point point) {
+        int characterIndex = nearestCharacterIndex(point);
+        int lineEndCharacterIndex = lineEndCharacterIndex(characterIndex);
+        for (; characterIndex <= lineEndCharacterIndex && characterIndex < characters.size();
+             characterIndex++) {
+            String text = characters.get(characterIndex).text();
+            for (BracketPair bracketPair : BracketPair.values()) {
+                if (text.equals(bracketPair.opening))
+                    return characterCenter(
+                            unmatchedBracketCharacterIndex(characterIndex + 1, bracketPair, true));
+                if (text.equals(bracketPair.closing))
+                    return characterCenter(
+                            unmatchedBracketCharacterIndex(characterIndex - 1, bracketPair, false));
+            }
+        }
+        return null;
+    }
+
+    public Point outerStartCenter(BracketPair bracketPair, Point point) {
+        return characterCenter(unmatchedBracketCharacterIndex(nearestCharacterIndex(point) - 1,
+                bracketPair, false));
+    }
+
+    public Point outerEndCenter(BracketPair bracketPair, Point point) {
+        return characterCenter(unmatchedBracketCharacterIndex(nearestCharacterIndex(point) + 1,
+                bracketPair, true));
+    }
+
+    private int unmatchedBracketCharacterIndex(int characterIndex, BracketPair bracketPair,
+                                               boolean forward) {
+        String bracket = forward ? bracketPair.closing : bracketPair.opening;
+        String otherBracket = forward ? bracketPair.opening : bracketPair.closing;
+        int direction = forward ? 1 : -1;
+        int depth = 0;
+        for (; characterIndex >= 0 && characterIndex < characters.size();
+             characterIndex += direction) {
+            String text = characters.get(characterIndex).text();
+            if (text.equals(otherBracket))
+                depth++;
+            else if (text.equals(bracket) && depth-- == 0)
+                return characterIndex;
+        }
+        return -1;
     }
 
     /** As } of vim: the first empty line of the next gap, or else the last character. */
