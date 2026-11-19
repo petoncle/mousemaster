@@ -1231,6 +1231,10 @@ The commands:
     - `first-line`, `middle-line` and `last-line`: the first character of the first, the middle or
       the last line of the overlay. Of four lines, the middle line is the second.
     - `last-character`: the last character of the overlay.
+    - `next-sentence-start` and `previous-sentence-start`: the first character of a sentence. A
+      sentence ends at a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after
+      them. A sentence does not go out of its container. From the last sentence,
+      `next-sentence-start` goes to the last character.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

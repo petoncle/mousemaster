@@ -30,6 +30,11 @@ class MotionSequenceTest {
     private static final List<String> wide = List.of(
             "ab中cd ef",
             "abcdefgh");
+    private static final List<String> sentences = List.of(
+            "Hi there. This is fine! Is it? Yes.",
+            "One more line.",
+            "A sentence that goes",
+            "over two lines. End");
 
     @Test
     void ctrlShiftVPutsTheTargetOnTheCharacterNearestToTheMouse() throws IOException {
@@ -226,6 +231,32 @@ class MotionSequenceTest {
     void gjAndGkAreJAndK() throws IOException {
         assertEquals(middle(prose, 3, 9), targetAfter(prose, 2, 10, "g j"));
         assertEquals(middle(prose, 1, 9), targetAfter(prose, 2, 9, "g k"));
+    }
+
+    @Test
+    void closingAndOpeningParenthesesGoToTheStartOfTheNextAndOfThePreviousSentence()
+            throws IOException {
+        assertEquals(middle(sentences, 1, 11),
+                targetAfter(sentences, 1, 1, "+leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 1, 25),
+                targetAfter(sentences, 1, 1, "+leftshift 0 0 -leftshift"));
+        assertEquals(middle(sentences, 1, 32),
+                targetAfter(sentences, 1, 1, "+leftshift 0 0 0 -leftshift"));
+        assertEquals(middle(sentences, 2, 1),
+                targetAfter(sentences, 1, 1, "+leftshift 0 0 0 0 -leftshift"));
+        assertEquals(middle(sentences, 4, 17),
+                targetAfter(sentences, 3, 5, "+leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 4, 19),
+                targetAfter(sentences, 4, 18, "+leftshift 0 -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 10, "+leftshift 0 -leftshift"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 10, "+leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 1, 11),
+                targetAfter(sentences, 1, 15, "+leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 3, 1),
+                targetAfter(sentences, 4, 10, "+leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 4, 17),
+                targetAfter(sentences, 4, 18, "+leftshift 9 -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 4, 1, "+leftshift 9 -leftshift"));
     }
 
     @Test

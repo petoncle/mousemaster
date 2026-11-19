@@ -7,6 +7,7 @@ import mousemaster.platform.UiAutomation.UiElement;
 import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The containers of the words that a TextRecognizer finds, and their characters in the order of
@@ -15,8 +16,10 @@ import java.util.List;
 public class RecognizedText {
 
     public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
-                                boolean longWordStart, boolean keyword) {
+                                boolean longWordStart, boolean keyword, boolean sentenceStart) {
     }
+
+    private static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
 
     private final List<TextContainer> containers;
     private final List<List<Word>> lines;
@@ -25,22 +28,29 @@ public class RecognizedText {
     public RecognizedText(List<TextContainer> containers) {
         this.containers = containers;
         lines = containers.stream().flatMap(container -> container.lines().stream()).toList();
-        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
-            for (Word word : lines.get(lineIndex)) {
-                BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-                characterBreaks.setText(word.text());
-                int characterStart = characterBreaks.first();
-                for (int characterIndex = 0; characterIndex < word.characterRectangles().size();
-                     characterIndex++) {
-                    int characterEnd = characterBreaks.next();
-                    int codePoint = word.text().codePointAt(characterStart);
-                    characters.add(new TextCharacter(
-                            word.text().substring(characterStart, characterEnd),
-                            word.characterRectangles().get(characterIndex), lineIndex,
-                            characterIndex == 0,
-                            Character.isLetterOrDigit(codePoint) || codePoint == '_'));
-                    characterStart = characterEnd;
+        int lineIndex = 0;
+        for (TextContainer container : containers) {
+            boolean sentenceStart = true;
+            for (List<Word> line : container.lines()) {
+                for (Word word : line) {
+                    BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
+                    characterBreaks.setText(word.text());
+                    int characterStart = characterBreaks.first();
+                    for (int characterIndex = 0;
+                         characterIndex < word.characterRectangles().size(); characterIndex++) {
+                        int characterEnd = characterBreaks.next();
+                        int codePoint = word.text().codePointAt(characterStart);
+                        characters.add(new TextCharacter(
+                                word.text().substring(characterStart, characterEnd),
+                                word.characterRectangles().get(characterIndex), lineIndex,
+                                characterIndex == 0,
+                                Character.isLetterOrDigit(codePoint) || codePoint == '_',
+                                characterIndex == 0 && sentenceStart));
+                        characterStart = characterEnd;
+                    }
+                    sentenceStart = sentenceEnd.matcher(word.text()).find();
                 }
+                lineIndex++;
             }
         }
     }
@@ -184,6 +194,25 @@ public class RecognizedText {
 
     public Point lastCharacterCenter() {
         return characterCenter(characters.size() - 1);
+    }
+
+    /** As ) of vim: the first character of the next sentence, or else the last character. */
+    public Point nextSentenceStartCenter(Point point) {
+        int nearestCharacterIndex = nearestCharacterIndex(point);
+        for (int characterIndex = nearestCharacterIndex + 1; characterIndex < characters.size();
+             characterIndex++)
+            if (characters.get(characterIndex).sentenceStart())
+                return characterCenter(characterIndex);
+        return nearestCharacterIndex < characters.size() - 1 ?
+                characterCenter(characters.size() - 1) : null;
+    }
+
+    public Point previousSentenceStartCenter(Point point) {
+        for (int characterIndex = nearestCharacterIndex(point) - 1; characterIndex >= 0;
+             characterIndex--)
+            if (characters.get(characterIndex).sentenceStart())
+                return characterCenter(characterIndex);
+        return null;
     }
 
     private int lineStartCharacterIndex(int characterIndex) {
