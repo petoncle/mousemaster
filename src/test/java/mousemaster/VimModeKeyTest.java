@@ -103,6 +103,13 @@ class VimModeKeyTest {
     }
 
     @Test
+    void ctrlJAndCtrlNGoDownCtrlPGoesUpAndCtrlHGoesToThePreviousCharacter() {
+        press("leftctrl");
+        assertEquals(List.of(new NudgeTargetDown(), new NudgeTargetDown(), new NudgeTargetUp(),
+                new MoveTargetToPreviousCharacter()), tap("j", "n", "p", "h"));
+    }
+
+    @Test
     void gThenEGoesToTheEndOfThePreviousWordOnly() {
         assertEquals(List.of(new MoveTargetToPreviousWordEnd()), tap("g", "e"));
     }
