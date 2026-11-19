@@ -91,6 +91,7 @@ class ComboPreparationTest {
     @Test
     void interleavedEvent_breaksTheMatch() {
         assertFalse(prep("+a +z +b").match(parseCombo("+a +b", Map.of())).complete());
+        assertFalse(prep("+a -a +b").match(parseCombo("+a +b", Map.of())).complete());
     }
 
     @Test
