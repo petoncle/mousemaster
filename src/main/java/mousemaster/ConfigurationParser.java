@@ -4375,6 +4375,8 @@ public class ConfigurationParser {
                 case "last-character" -> new MoveTargetToLastCharacter();
                 case "next-sentence-start" -> new MoveTargetToNextSentenceStart();
                 case "previous-sentence-start" -> new MoveTargetToPreviousSentenceStart();
+                case "next-gap-start" -> new MoveTargetToNextGapStart();
+                case "previous-gap-end" -> new MoveTargetToPreviousGapEnd();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-target-to property key");
             };

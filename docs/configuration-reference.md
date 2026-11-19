@@ -1164,6 +1164,11 @@ text-hint-mode.overlay.ocr-unit=word
 A switch between two modes that differ only by `ocr-unit` builds the hints from the text of the last
 scan: it does not scan again.
 
+A gap between two lines of a container that has room for one line or more is empty lines. With
+`ocr-unit=character`, each empty line is a cell at the left edge of the container. The number of
+empty lines is the height of the gap divided by the pitch of the lines. The pitch is the height of
+a line plus the smallest gap between two lines of the container.
+
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
 Default: none, which is the first language of the Windows profile that has its OCR installed. If
 the OCR of the language is not installed, the overlay is empty. On macOS, the default finds the
@@ -1213,9 +1218,9 @@ The commands:
     to the nearest edge of that type: for `cell-left`, the nearest left edge of a cell. A right or
     bottom edge is the last pixel of its cell, so the point stays in the cell.
   - The points of the text (`move-target-to` only), in a [`ui-ocr`](#ocr-ui-hints) overlay: the
-    center of a character. They start from the character nearest to the target, and go across lines
-    in the order of the text. A `next-` point is the nearest such place after the target, and a
-    `previous-` point is the nearest such place before it.
+    center of a character or of an empty line. They start from the character nearest to the target,
+    and go across lines in the order of the text. A `next-` point is the nearest such place after
+    the target, and a `previous-` point is the nearest such place before it.
     - `next-character` and `previous-character`: the next and the previous character.
     - `next-word-start`, `previous-word-start`, `next-word-end` and `previous-word-end`: the first
       or the last character of a word of `ocr-unit=word`. From the last word, `next-word-start` goes
@@ -1233,8 +1238,10 @@ The commands:
     - `last-character`: the last character of the overlay.
     - `next-sentence-start` and `previous-sentence-start`: the first character of a sentence. A
       sentence ends at a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after
-      them. A sentence does not go out of its container. From the last sentence,
-      `next-sentence-start` goes to the last character.
+      them. A sentence does not go out of its container. An empty line is a sentence. From the last
+      sentence, `next-sentence-start` goes to the last character.
+    - `next-gap-start`: the first empty line of the next gap, or else the last character.
+    - `previous-gap-end`: the last empty line of the gap before, or else the first character.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

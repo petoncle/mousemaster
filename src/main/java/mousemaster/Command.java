@@ -99,6 +99,8 @@ public sealed interface Command {
     record MoveTargetToLastCharacter() implements Command {}
     record MoveTargetToNextSentenceStart() implements Command {}
     record MoveTargetToPreviousSentenceStart() implements Command {}
+    record MoveTargetToNextGapStart() implements Command {}
+    record MoveTargetToPreviousGapEnd() implements Command {}
 
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}

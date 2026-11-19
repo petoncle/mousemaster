@@ -502,6 +502,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToCharacterCenter(recognizedText.previousSentenceStartCenter(target()));
     }
 
+    public void moveTargetToNextGapStart() {
+        moveTargetToCharacterCenter(recognizedText.nextGapStartCenter(target()));
+    }
+
+    public void moveTargetToPreviousGapEnd() {
+        moveTargetToCharacterCenter(recognizedText.previousGapEndCenter(target()));
+    }
+
     private void moveTargetToCharacterCenter(Point characterCenter) {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;
@@ -575,10 +583,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
                                boolean forward, double columnX) {
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
-            List<Rectangle> lines = recognizedText.elements(OcrUnit.LINE)
-                                                  .stream()
-                                                  .map(UiElement::rectangle)
-                                                  .toList();
+            List<Rectangle> lines = recognizedText.lineRectangles();
             if (lines.isEmpty())
                 return null;
             int lineIndex = lines.indexOf(nearestCell(lines, cell.center())) +

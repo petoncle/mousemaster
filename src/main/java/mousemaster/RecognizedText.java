@@ -15,8 +15,14 @@ import java.util.regex.Pattern;
  */
 public class RecognizedText {
 
+    /** An empty line has no text: a gap between two paragraphs of a container has room for it. */
     public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
                                 boolean longWordStart, boolean keyword, boolean sentenceStart) {
+
+        public boolean emptyLine() {
+            return text.isEmpty();
+        }
+
     }
 
     private static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
@@ -24,14 +30,46 @@ public class RecognizedText {
     private final List<TextContainer> containers;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
+    private int lineCount;
 
     public RecognizedText(List<TextContainer> containers) {
         this.containers = containers;
-        lines = containers.stream().flatMap(container -> container.lines().stream()).toList();
-        int lineIndex = 0;
+        lines = containers.stream()
+                          .flatMap(container -> container.lines().stream())
+                          .filter(line -> !line.isEmpty())
+                          .toList();
         for (TextContainer container : containers) {
+            List<List<Word>> containerLines =
+                    container.lines().stream().filter(line -> !line.isEmpty()).toList();
+            List<Rectangle> lineRectangles = containerLines.stream()
+                                                           .map(line -> Rectangle.union(
+                                                                   line.stream()
+                                                                       .map(Word::rectangle)
+                                                                       .toList()))
+                                                           .toList();
+            int smallestLineGap = Integer.MAX_VALUE;
+            for (int lineIndex = 1; lineIndex < lineRectangles.size(); lineIndex++)
+                smallestLineGap = Math.min(smallestLineGap, Math.max(0,
+                        lineGap(lineRectangles.get(lineIndex - 1), lineRectangles.get(lineIndex))));
+            int containerLeft = lineRectangles.stream().mapToInt(Rectangle::x).min().orElse(0);
             boolean sentenceStart = true;
-            for (List<Word> line : container.lines()) {
+            for (int containerLineIndex = 0; containerLineIndex < containerLines.size();
+                 containerLineIndex++) {
+                List<Word> line = containerLines.get(containerLineIndex);
+                if (containerLineIndex > 0) {
+                    Rectangle above = lineRectangles.get(containerLineIndex - 1);
+                    int pitch = above.height() + smallestLineGap;
+                    int emptyLineCount = lineGap(above, lineRectangles.get(containerLineIndex)) /
+                                         Math.max(1, pitch);
+                    for (int emptyLineIndex = 1; emptyLineIndex <= emptyLineCount;
+                         emptyLineIndex++)
+                        characters.add(new TextCharacter("", new Rectangle(containerLeft,
+                                above.y() + emptyLineIndex * pitch,
+                                line.getFirst().characterRectangles().getFirst().width(),
+                                above.height()), lineCount++, true, false, true));
+                    if (emptyLineCount > 0)
+                        sentenceStart = true;
+                }
                 for (Word word : line) {
                     BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
                     characterBreaks.setText(word.text());
@@ -42,7 +80,7 @@ public class RecognizedText {
                         int codePoint = word.text().codePointAt(characterStart);
                         characters.add(new TextCharacter(
                                 word.text().substring(characterStart, characterEnd),
-                                word.characterRectangles().get(characterIndex), lineIndex,
+                                word.characterRectangles().get(characterIndex), lineCount,
                                 characterIndex == 0,
                                 Character.isLetterOrDigit(codePoint) || codePoint == '_',
                                 characterIndex == 0 && sentenceStart));
@@ -50,16 +88,23 @@ public class RecognizedText {
                     }
                     sentenceStart = sentenceEnd.matcher(word.text()).find();
                 }
-                lineIndex++;
+                lineCount++;
             }
         }
+    }
+
+    private static int lineGap(Rectangle above, Rectangle below) {
+        return below.y() - above.y() - above.height();
     }
 
     public List<TextContainer> containers() {
         return containers;
     }
 
-    /** A word is letters, digits and _, or other characters. */
+    /**
+     * A word is letters, digits and _, or other characters. With the character unit, each empty
+     * line is an element too.
+     */
     public List<UiElement> elements(OcrUnit ocrUnit) {
         List<UiElement> elements = new ArrayList<>();
         switch (ocrUnit) {
@@ -75,8 +120,9 @@ public class RecognizedText {
                         continue;
                     Rectangle first = characters.get(wordStartCharacterIndex).rectangle();
                     Rectangle last = characters.get(characterIndex).rectangle();
-                    elements.add(new UiElement(new Rectangle(first.x(), first.y(),
-                            last.x() + last.width() - first.x(), first.height())));
+                    if (!characters.get(characterIndex).emptyLine())
+                        elements.add(new UiElement(new Rectangle(first.x(), first.y(),
+                                last.x() + last.width() - first.x(), first.height())));
                     wordStartCharacterIndex = characterIndex + 1;
                 }
             }
@@ -92,6 +138,19 @@ public class RecognizedText {
             }
         }
         return elements;
+    }
+
+    public List<Rectangle> lineRectangles() {
+        List<Rectangle> lineRectangles = new ArrayList<>();
+        int lineStartCharacterIndex = 0;
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            if (nextCharacterInSameLine(characterIndex))
+                continue;
+            lineRectangles.add(Rectangle.union(characters.subList(lineStartCharacterIndex,
+                    characterIndex + 1).stream().map(TextCharacter::rectangle).toList()));
+            lineStartCharacterIndex = characterIndex + 1;
+        }
+        return lineRectangles;
     }
 
     /** The characters of the unit of the character nearest to the point. */
@@ -129,6 +188,10 @@ public class RecognizedText {
 
     public Point nextUnitEndCenter(OcrUnit ocrUnit, Point point) {
         int characterIndex = pointEndCharacterIndex(ocrUnit, point) + 1;
+        // As in vim, e goes over an empty line.
+        while (ocrUnit != OcrUnit.LINE && characterIndex < characters.size() &&
+               characters.get(characterIndex).emptyLine())
+            characterIndex++;
         while (nextCharacterInSameUnit(ocrUnit, characterIndex))
             characterIndex++;
         return characterCenter(characterIndex);
@@ -181,7 +244,7 @@ public class RecognizedText {
 
     /** The first character of the middle line, as M of vim: the second of four lines. */
     public Point middleLineStartCenter() {
-        int middleLineIndex = (lines.size() - 1) / 2;
+        int middleLineIndex = (lineCount - 1) / 2;
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++)
             if (characters.get(characterIndex).lineIndex() == middleLineIndex)
                 return characterCenter(characterIndex);
@@ -194,6 +257,29 @@ public class RecognizedText {
 
     public Point lastCharacterCenter() {
         return characterCenter(characters.size() - 1);
+    }
+
+    /** As } of vim: the first empty line of the next gap, or else the last character. */
+    public Point nextGapStartCenter(Point point) {
+        int nearestCharacterIndex = nearestCharacterIndex(point);
+        for (int characterIndex = nearestCharacterIndex + 1; characterIndex < characters.size();
+             characterIndex++)
+            if (characters.get(characterIndex).emptyLine() &&
+                !characters.get(characterIndex - 1).emptyLine())
+                return characterCenter(characterIndex);
+        return nearestCharacterIndex < characters.size() - 1 ?
+                characterCenter(characters.size() - 1) : null;
+    }
+
+    /** As { of vim: the last empty line of the gap before, or else the first character. */
+    public Point previousGapEndCenter(Point point) {
+        int nearestCharacterIndex = nearestCharacterIndex(point);
+        for (int characterIndex = nearestCharacterIndex - 1; characterIndex >= 0;
+             characterIndex--)
+            if (characters.get(characterIndex).emptyLine() &&
+                !characters.get(characterIndex + 1).emptyLine())
+                return characterCenter(characterIndex);
+        return nearestCharacterIndex > 0 ? characterCenter(0) : null;
     }
 
     /** As ) of vim: the first character of the next sentence, or else the last character. */

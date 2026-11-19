@@ -30,6 +30,14 @@ class MotionSequenceTest {
     private static final List<String> wide = List.of(
             "ab中cd ef",
             "abcdefgh");
+    private static final List<String> paragraphs = List.of(
+            "First line of one.",
+            "Second line here.",
+            "",
+            "Next paragraph starts.",
+            "Its last line.",
+            "",
+            "Final words.");
     private static final List<String> sentences = List.of(
             "Hi there. This is fine! Is it? Yes.",
             "One more line.",
@@ -260,6 +268,51 @@ class MotionSequenceTest {
     }
 
     @Test
+    void closingAndOpeningBracesGoToTheEmptyLineAfterAndBeforeTheParagraph() throws IOException {
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 1, 5, "+leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 6, 1),
+                targetAfter(paragraphs, 1, 5, "+leftshift ] ] -leftshift"));
+        assertEquals(middle(paragraphs, 7, 12),
+                targetAfter(paragraphs, 1, 5, "+leftshift ] ] ] -leftshift"));
+        assertEquals(middle(paragraphs, 6, 1),
+                targetAfter(paragraphs, 4, 3, "+leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 6, 1),
+                targetAfter(paragraphs, 7, 3, "+leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 4, 3, "+leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 7, 3, "+leftshift [ [ -leftshift"));
+        assertEquals(middle(paragraphs, 1, 1),
+                targetAfter(paragraphs, 1, 5, "+leftshift [ -leftshift"));
+    }
+
+    @Test
+    void anEmptyLineStopsTheMotionsOfVimButEAndCapitalE() throws IOException {
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 4, "j"));
+        assertEquals(middle(paragraphs, 4, 4), targetAfter(paragraphs, 2, 4, "j j"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 5, "k"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 17, "w"));
+        assertEquals(middle(paragraphs, 4, 1), targetAfter(paragraphs, 3, 1, "w"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "b"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "g e"));
+        assertEquals(middle(paragraphs, 4, 4), targetAfter(paragraphs, 2, 17, "e"));
+        assertEquals(middle(paragraphs, 4, 4),
+                targetAfter(paragraphs, 2, 17, "+leftshift e -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 1, 1, "+leftshift 0 0 -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 4, 1, "+leftshift 9 -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 2, 5, "+leftshift = -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 5, "minus"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 17, "space"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "backspace"));
+        assertEquals(middle(paragraphs, 4, 1),
+                targetAfter(paragraphs, 1, 5, "+leftshift m -leftshift"));
+    }
+
+    @Test
     void zeroAndHomeGoToTheStartOfTheLineAndDollarAndEndToItsEnd() throws IOException {
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "0"));
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "home"));
@@ -408,9 +461,9 @@ class MotionSequenceTest {
         return harness.target();
     }
 
-    /** The middle of the cell of the character. */
+    /** The middle of the cell of the character: an empty line has a character wide cell. */
     private static Point middle(List<String> lines, int lineNumber, int characterNumber) {
-        int[] codePoints = lines.get(lineNumber - 1).codePoints().toArray();
+        int[] codePoints = (lines.get(lineNumber - 1) + "x").codePoints().toArray();
         int x = 0;
         for (int characterIndex = 0; characterIndex < characterNumber - 1; characterIndex++)
             x += width(codePoints[characterIndex]);
