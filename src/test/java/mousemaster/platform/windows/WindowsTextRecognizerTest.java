@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -71,6 +72,51 @@ class WindowsTextRecognizerTest {
         }
         assertEquals(IntStream.range(0, blocks.size()).mapToObj(Set::of).toList(),
                 blockIndexesOfContainers);
+    }
+
+    @Test
+    void fewerThan2PercentOfTheCharactersOfThePagesAreOnePlaceOff() throws IOException {
+        int characterCount = 0, offCharacterCount = 0;
+        for (String page : List.of("characters", "containers")) {
+            List<String[]> pageCharacters = Files.readAllLines(
+                    Path.of("src/test/resources/vision/" + page + "-characters.tsv")).stream()
+                                                 .map(row -> row.split("\t", -1))
+                                                 .toList();
+            for (TextContainer container : recognizer.recognize(
+                    List.of(capture(page + ".png")), null).containers()) {
+                for (List<Word> line : container.lines()) {
+                    for (Word word : line) {
+                        List<String[]> wordCharacters = new ArrayList<>();
+                        for (String[] pageCharacter : pageCharacters)
+                            if (word.rectangle().contains(
+                                    (Integer.parseInt(pageCharacter[0]) +
+                                     Integer.parseInt(pageCharacter[2])) / 2.0,
+                                    (Integer.parseInt(pageCharacter[1]) +
+                                     Integer.parseInt(pageCharacter[3])) / 2.0))
+                                wordCharacters.add(pageCharacter);
+                        wordCharacters.sort(
+                                Comparator.comparingInt(wordCharacter -> Integer.parseInt(
+                                        wordCharacter[0])));
+                        if (!word.text().equals(String.join("", wordCharacters.stream()
+                                .map(wordCharacter -> wordCharacter[4]).toList())) ||
+                            wordCharacters.size() != word.characterRectangles().size())
+                            continue;
+                        for (int characterIndex = 0; characterIndex < wordCharacters.size();
+                             characterIndex++) {
+                            double centerX = word.characterRectangles()
+                                                 .get(characterIndex).center().x();
+                            String[] wordCharacter = wordCharacters.get(characterIndex);
+                            characterCount++;
+                            if (centerX < Integer.parseInt(wordCharacter[0]) ||
+                                centerX >= Integer.parseInt(wordCharacter[2]))
+                                offCharacterCount++;
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(offCharacterCount * 50 < characterCount,
+                offCharacterCount + " of " + characterCount);
     }
 
     /** At half resolution, as Vision reads a screen at 300%. */

@@ -300,7 +300,7 @@ public class WindowsTextRecognizer implements TextRecognizer {
         int right = (int) Math.ceil(bounds.x() + (rect.getFloat(0) + rect.getFloat(8)) * xRatio);
         int bottom =
                 (int) Math.ceil(bounds.y() + (rect.getFloat(4) + rect.getFloat(12)) * yRatio);
-        return new Word(text, new Rectangle(x, y, right - x, bottom - y));
+        return new Word(text, new Rectangle(x, y, right - x, bottom - y), List.of());
     }
 
 }

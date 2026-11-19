@@ -1143,7 +1143,7 @@ text-hint-mode.overlay.ocr-unit=word
 
 | Value | Piece |
 |-------|-------|
-| `character` | One character: a letter with its combining marks. Each character of a long word gets an equal part of its width. |
+| `character` | One character: a letter with its combining marks. The gaps in the ink of a word give the cells of its characters. Characters whose ink touches get equal parts of that ink. |
 | `word` | Letters, digits and `_`, or other characters that are not a space. `foo.bar` has three words: `foo`, `.` and `bar`. The cell of a word goes from its first character to its last character. |
 | `long-word` | The characters between two spaces. `foo.bar` is one long word. |
 | `line` | The words of one row of a container. |

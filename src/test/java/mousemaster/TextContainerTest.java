@@ -40,7 +40,7 @@ class TextContainerTest {
     void aLineJoinsTheLineAboveItIfItIsNotTallerThan1Point5Times() {
         assertEquals(List.of("aaaa / bbbb", "CCCC / dddd"), containerTexts(
                 List.of(word("aaaa", 0, 0)), List.of(word("bbbb", 0, 50)),
-                List.of(new Word("CCCC", new Rectangle(0, 100, 80, 40))),
+                List.of(new Word("CCCC", new Rectangle(0, 100, 80, 40), List.of())),
                 List.of(word("dddd", 0, 170))));
     }
 
@@ -112,8 +112,27 @@ class TextContainerTest {
     void aWordIsInTheLineWhoseSpanHasItsCenter() {
         assertEquals(List.of("aaa (b) / ccc"), containerTexts(
                 List.of(word("aaa", 0, 0)),
-                List.of(new Word("(b)", new Rectangle(40, 8, 30, 20))),
+                List.of(new Word("(b)", new Rectangle(40, 8, 30, 20), List.of())),
                 List.of(word("ccc", 0, 30))));
+    }
+
+    @Test
+    void aWordIsDividedIntoItsCharactersAtTheGapsInItsInk() {
+        fill(Color.BLACK, 0, 2, 18, 16);
+        fill(Color.BLACK, 22, 2, 4, 16);
+        fill(Color.BLACK, 30, 2, 4, 16);
+        assertEquals(List.of(new Rectangle(0, 0, 20, 20), new Rectangle(20, 0, 8, 20),
+                        new Rectangle(28, 0, 6, 20)),
+                characterRectangles(new Word("mil", new Rectangle(0, 0, 34, 20), List.of())));
+    }
+
+    @Test
+    void charactersWhoseInkTouchesDivideItInEqualParts() {
+        fill(Color.BLACK, 0, 2, 36, 16);
+        fill(Color.BLACK, 40, 2, 4, 16);
+        assertEquals(List.of(new Rectangle(0, 0, 19, 20), new Rectangle(19, 0, 19, 20),
+                        new Rectangle(38, 0, 6, 20)),
+                characterRectangles(new Word("mmi", new Rectangle(0, 0, 44, 20), List.of())));
     }
 
     private void fill(Color color, int x, int y, int width, int height) {
@@ -122,11 +141,15 @@ class TextContainerTest {
     }
 
     private static Word word(String text, int x, int y) {
-        return new Word(text, new Rectangle(x, y, 10 * text.length(), 20));
+        return new Word(text, new Rectangle(x, y, 10 * text.length(), 20), List.of());
     }
 
-    @SafeVarargs
-    private List<String> containerTexts(List<Word>... ocrLines) {
+    private List<Rectangle> characterRectangles(Word word) {
+        return TextContainer.containers(List.of(List.of(word)), capture())
+                            .getFirst().lines().getFirst().getFirst().characterRectangles();
+    }
+
+    private DesktopCapture capture() {
         byte[] rgb = new byte[image.getWidth() * image.getHeight() * 3];
         for (int y = 0, i = 0; y < image.getHeight(); y++)
             for (int x = 0; x < image.getWidth(); x++) {
@@ -135,11 +158,14 @@ class TextContainerTest {
                 rgb[i++] = (byte) (pixel >> 8);
                 rgb[i++] = (byte) pixel;
             }
-        DesktopCapture capture = new DesktopCapture(
-                new Rectangle(0, 0, image.getWidth(), image.getHeight()), rgb, image.getWidth(),
-                image.getHeight());
+        return new DesktopCapture(new Rectangle(0, 0, image.getWidth(), image.getHeight()), rgb,
+                image.getWidth(), image.getHeight());
+    }
+
+    @SafeVarargs
+    private List<String> containerTexts(List<Word>... ocrLines) {
         List<String> containerTexts = new ArrayList<>();
-        for (TextContainer container : TextContainer.containers(List.of(ocrLines), capture))
+        for (TextContainer container : TextContainer.containers(List.of(ocrLines), capture()))
             containerTexts.add(String.join(" / ", container.lines()
                                                            .stream()
                                                            .map(line -> String.join(" ",

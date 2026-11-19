@@ -13,7 +13,7 @@ public interface TextRecognizer {
 
     int allowedCaptureWidthAndHeight();
 
-    record Word(String text, Rectangle rectangle) {
+    record Word(String text, Rectangle rectangle, List<Rectangle> characterRectangles) {
     }
 
 }

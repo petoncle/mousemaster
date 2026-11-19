@@ -10,8 +10,7 @@ import java.util.List;
 
 /**
  * The containers of the words that a TextRecognizer finds, and their characters in the order of
- * the text. Each character gets an equal part of the width of its word. A place is the center of
- * a character, from the character nearest to the point.
+ * the text. A place is the center of a character, from the character nearest to the point.
  */
 public class RecognizedText {
 
@@ -28,23 +27,17 @@ public class RecognizedText {
         lines = containers.stream().flatMap(container -> container.lines().stream()).toList();
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             for (Word word : lines.get(lineIndex)) {
-                String text = word.text();
                 BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-                characterBreaks.setText(text);
-                List<Integer> characterStarts = new ArrayList<>();
-                for (int start = characterBreaks.first(); start != BreakIterator.DONE;
-                     start = characterBreaks.next())
-                    characterStarts.add(start);
-                int characterCount = characterStarts.size() - 1;
-                Rectangle rectangle = word.rectangle();
-                for (int characterIndex = 0; characterIndex < characterCount; characterIndex++) {
-                    int x = rectangle.x() + rectangle.width() * characterIndex / characterCount;
-                    int codePoint = text.codePointAt(characterStarts.get(characterIndex));
-                    characters.add(new TextCharacter(new Rectangle(x, rectangle.y(),
-                            rectangle.x() + rectangle.width() * (characterIndex + 1) /
-                                            characterCount - x, rectangle.height()),
-                            lineIndex, characterIndex == 0,
+                characterBreaks.setText(word.text());
+                int characterStart = characterBreaks.first();
+                for (int characterIndex = 0; characterIndex < word.characterRectangles().size();
+                     characterIndex++) {
+                    int codePoint = word.text().codePointAt(characterStart);
+                    characters.add(new TextCharacter(
+                            word.characterRectangles().get(characterIndex), lineIndex,
+                            characterIndex == 0,
                             Character.isLetterOrDigit(codePoint) || codePoint == '_'));
+                    characterStart = characterBreaks.next();
                 }
             }
         }

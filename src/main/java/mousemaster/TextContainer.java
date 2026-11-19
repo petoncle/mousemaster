@@ -3,7 +3,9 @@ package mousemaster;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer.Word;
 
+import java.text.BreakIterator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -27,10 +29,11 @@ public record TextContainer(List<List<Word>> lines) {
     private static final int borderSampleCount = 64;
     private static final double borderMinColorSamplePercent = 0.9;
     private static final int borderContrast = 4;
+    private static final double inkMinContrastPercent = 0.7;
 
     public static List<TextContainer> containers(List<List<Word>> ocrLines,
                                                  DesktopCapture capture) {
-        List<Word> words = ocrLines.stream().flatMap(List::stream).toList();
+        List<Word> words = new ArrayList<>(ocrLines.stream().flatMap(List::stream).toList());
         if (words.isEmpty())
             return List.of();
         int wordCount = words.size();
@@ -74,6 +77,10 @@ public record TextContainer(List<List<Word>> lines) {
                     ocrLineRectangle.y(), wordRectangle.width(), ocrLineRectangle.height());
             wordBackgroundColors[wordIndex] =
                     mostFrequentColor(edgeColors(capture, wordRectangle));
+            Word word = words.get(wordIndex);
+            words.set(wordIndex, new Word(word.text(), word.rectangle(),
+                    characterRectangles(word, wordRectangle, wordBackgroundColors[wordIndex],
+                            capture)));
         }
         boolean[] wordIsLineNumber = detectLineNumbers(words, wordRectangles, characterWidth);
         List<List<Integer>> groups = new ArrayList<>();
@@ -93,8 +100,8 @@ public record TextContainer(List<List<Word>> lines) {
                     near(ocrLineTallWordRectangles[wordIndex],
                             ocrLineTallWordRectangles[otherWordIndex], allowedWordGap,
                             characterWidth) &&
-                    !colorsDiffer(wordBackgroundColors[wordIndex],
-                            wordBackgroundColors[otherWordIndex], backgroundColorTolerance) &&
+                    colorDifference(wordBackgroundColors[wordIndex],
+                            wordBackgroundColors[otherWordIndex]) <= backgroundColorTolerance &&
                     wordIsLineNumber[wordIndex] == wordIsLineNumber[otherWordIndex] &&
                     !borderBetween(wordRectangles[wordIndex], topBorderYs[ocrLineIndex],
                             bottomBorderYs[ocrLineIndex], wordRectangles[otherWordIndex],
@@ -143,6 +150,114 @@ public record TextContainer(List<List<Word>> lines) {
         for (List<Word> line : lines)
             line.sort(Comparator.comparingInt(word -> word.rectangle().x()));
         return lines;
+    }
+
+    /** Divides the word at the widest gaps in its ink. */
+    private static List<Rectangle> characterRectangles(Word word, Rectangle wordRectangle,
+                                                       int wordBackgroundColor,
+                                                       DesktopCapture capture) {
+        int characterCount = characterCount(word.text());
+        List<Rectangle> ink = ink(wordRectangle, wordBackgroundColor, capture);
+        joinNarrowestGaps(ink, characterCount);
+        List<Integer> characterEdgeXs = characterEdgeXs(word, wordRectangle, ink,
+                characterCountByInkIndex(ink, characterCount));
+        List<Rectangle> characterRectangles = new ArrayList<>();
+        for (int characterIndex = 0; characterIndex < characterCount; characterIndex++)
+            characterRectangles.add(new Rectangle(characterEdgeXs.get(characterIndex),
+                    word.rectangle().y(), characterEdgeXs.get(characterIndex + 1) -
+                                          characterEdgeXs.get(characterIndex),
+                    word.rectangle().height()));
+        return characterRectangles;
+    }
+
+    private static int characterCount(String text) {
+        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
+        characterBreaks.setText(text);
+        int characterCount = 0;
+        while (characterBreaks.next() != BreakIterator.DONE)
+            characterCount++;
+        return characterCount;
+    }
+
+    private static List<Rectangle> ink(Rectangle wordRectangle, int wordBackgroundColor,
+                                       DesktopCapture capture) {
+        int wordRight = wordRectangle.x() + wordRectangle.width();
+        int[] columnContrasts = new int[wordRectangle.width()];
+        for (int x = wordRectangle.x(); x < wordRight; x++)
+            for (int y = wordRectangle.y(); y < wordRectangle.y() + wordRectangle.height(); y++)
+                columnContrasts[x - wordRectangle.x()] =
+                        Math.max(columnContrasts[x - wordRectangle.x()],
+                                colorDifference(color(capture, x, y), wordBackgroundColor));
+        int wordContrast = Arrays.stream(columnContrasts).max().orElse(0);
+        List<Rectangle> ink = new ArrayList<>();
+        for (int x = wordRectangle.x(); x < wordRight; x++) {
+            if (columnContrasts[x - wordRectangle.x()] <= inkMinContrastPercent * wordContrast)
+                continue;
+            if (!ink.isEmpty() && ink.getLast().x() + ink.getLast().width() == x)
+                ink.set(ink.size() - 1, new Rectangle(ink.getLast().x(), wordRectangle.y(),
+                        ink.getLast().width() + 1, wordRectangle.height()));
+            else
+                ink.add(new Rectangle(x, wordRectangle.y(), 1, wordRectangle.height()));
+        }
+        if (ink.isEmpty())
+            ink.add(wordRectangle);
+        return ink;
+    }
+
+    private static void joinNarrowestGaps(List<Rectangle> ink, int characterCount) {
+        while (ink.size() > characterCount) {
+            int narrowestGapInkIndex = 0, narrowestGap = Integer.MAX_VALUE;
+            for (int inkIndex = 0; inkIndex < ink.size() - 1; inkIndex++) {
+                int gap = ink.get(inkIndex + 1).x() - ink.get(inkIndex).x() -
+                          ink.get(inkIndex).width();
+                if (gap < narrowestGap) {
+                    narrowestGapInkIndex = inkIndex;
+                    narrowestGap = gap;
+                }
+            }
+            ink.set(narrowestGapInkIndex, Rectangle.union(List.of(ink.get(narrowestGapInkIndex),
+                    ink.remove(narrowestGapInkIndex + 1))));
+        }
+    }
+
+    private static int[] characterCountByInkIndex(List<Rectangle> ink, int characterCount) {
+        int[] characterCountByInkIndex = new int[ink.size()];
+        Arrays.fill(characterCountByInkIndex, 1);
+        for (int sharedCharacterCount = ink.size(); sharedCharacterCount < characterCount;
+             sharedCharacterCount++) {
+            int widestCharacterInkIndex = 0;
+            for (int inkIndex = 1; inkIndex < ink.size(); inkIndex++)
+                if (ink.get(inkIndex).width() * characterCountByInkIndex[widestCharacterInkIndex] >
+                    ink.get(widestCharacterInkIndex).width() * characterCountByInkIndex[inkIndex])
+                    widestCharacterInkIndex = inkIndex;
+            characterCountByInkIndex[widestCharacterInkIndex]++;
+        }
+        return characterCountByInkIndex;
+    }
+
+    private static List<Integer> characterEdgeXs(Word word, Rectangle wordRectangle,
+                                                 List<Rectangle> ink,
+                                                 int[] characterCountByInkIndex) {
+        int wordRight = wordRectangle.x() + wordRectangle.width();
+        List<Integer> characterEdgeXs = new ArrayList<>();
+        for (int inkIndex = 0; inkIndex < ink.size(); inkIndex++) {
+            Rectangle inkRectangle = ink.get(inkIndex);
+            double left = inkIndex == 0 ? wordRectangle.x() :
+                    (ink.get(inkIndex - 1).x() + ink.get(inkIndex - 1).width() +
+                     inkRectangle.x()) / 2.0;
+            double right = inkIndex == ink.size() - 1 ? wordRight :
+                    (inkRectangle.x() + inkRectangle.width() + ink.get(inkIndex + 1).x()) / 2.0;
+            for (int characterIndex = 0; characterIndex < characterCountByInkIndex[inkIndex];
+                 characterIndex++) {
+                double characterEdgeX = left + (right - left) * characterIndex /
+                                               characterCountByInkIndex[inkIndex];
+                characterEdgeXs.add((int) Math.round(word.rectangle().x() +
+                        (characterEdgeX - wordRectangle.x()) * word.rectangle().width() /
+                        wordRectangle.width()));
+            }
+        }
+        characterEdgeXs.add(word.rectangle().x() + word.rectangle().width());
+        return characterEdgeXs;
     }
 
     /** Cuts into rows, else into columns, at each gap that no group crosses, and sorts each. */
@@ -250,11 +365,12 @@ public record TextContainer(List<List<Word>> lines) {
                lower.height() <= allowedLowerToUpperLineHeightRatio * upper.height();
     }
 
-    private static boolean colorsDiffer(int color, int otherColor, int tolerance) {
+    private static int colorDifference(int color, int otherColor) {
+        int colorDifference = 0;
         for (int shift = 0; shift <= 16; shift += 8)
-            if (Math.abs((color >> shift & 0xFF) - (otherColor >> shift & 0xFF)) > tolerance)
-                return true;
-        return false;
+            colorDifference = Math.max(colorDifference,
+                    Math.abs((color >> shift & 0xFF) - (otherColor >> shift & 0xFF)));
+        return colorDifference;
     }
 
     private static List<Integer> edgeColors(DesktopCapture capture, Rectangle rectangle) {
@@ -312,11 +428,11 @@ public record TextContainer(List<List<Word>> lines) {
             for (int x = left; x < right; x += sampleStep) {
                 sampleCount++;
                 int color = color(capture, x, y);
-                if (!colorsDiffer(color, backgroundColor, borderContrast))
+                if (colorDifference(color, backgroundColor) <= borderContrast)
                     continue;
                 if (borderColor == -1)
                     borderColor = color;
-                if (!colorsDiffer(color, borderColor, borderContrast))
+                if (colorDifference(color, borderColor) <= borderContrast)
                     borderColorSampleCount++;
             }
             if (sampleCount > 0 &&
@@ -448,10 +564,10 @@ public record TextContainer(List<List<Word>> lines) {
             }
             for (int aboveWordIndex : aboveWordIndexes)
                 for (int belowWordIndex : belowWordIndexes)
-                    if (!colorsDiffer(wordBackgroundColors[aboveWordIndex],
-                            wordBackgroundColors[belowWordIndex], backgroundColorTolerance) &&
-                        colorsDiffer(wordBackgroundColors[aboveWordIndex],
-                                wordBackgroundColors[itemWordIndex], backgroundColorTolerance)) {
+                    if (colorDifference(wordBackgroundColors[aboveWordIndex],
+                            wordBackgroundColors[belowWordIndex]) <= backgroundColorTolerance &&
+                        colorDifference(wordBackgroundColors[aboveWordIndex],
+                                wordBackgroundColors[itemWordIndex]) > backgroundColorTolerance) {
                         joinGroups(groups, groupIndexByWordIndex, aboveWordIndex, itemWordIndex);
                         joinGroups(groups, groupIndexByWordIndex, itemWordIndex, belowWordIndex);
                     }

@@ -1,6 +1,5 @@
 package mousemaster;
 
-import mousemaster.platform.TextRecognizer.Word;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -16,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class RecognizedTextTest {
 
     private final RecognizedText recognizedText = new RecognizedText(List.of(new TextContainer(
-            List.of(List.of(new Word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
-                            new Word("qux", new Rectangle(130, 0, 30, 20))),
-                    List.of(new Word("next", new Rectangle(0, 30, 40, 20)),
-                            new Word("line", new Rectangle(50, 30, 40, 20)))))));
+            List.of(List.of(TextHintTest.word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
+                            TextHintTest.word("qux", new Rectangle(130, 0, 30, 20))),
+                    List.of(TextHintTest.word("next", new Rectangle(0, 30, 40, 20)),
+                            TextHintTest.word("line", new Rectangle(50, 30, 40, 20)))))));
 
     /** The center of the character at that line and column of vim. Each character is 10 wide. */
     private static Point vimPlace(int line, int column) {

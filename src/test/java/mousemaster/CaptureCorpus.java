@@ -36,6 +36,7 @@ public class CaptureCorpus {
             {"vscode", "https://vscode.dev/"},
             {"wikipedia", "https://en.wikipedia.org/wiki/Computer_vision"},
             {"containers", "containers.html"},
+            {"characters", "characters.html"},
     };
 
     private static final String targetsScript = """
@@ -73,6 +74,27 @@ public class CaptureCorpus {
               const box = element.getBoundingClientRect();
               return [box.left, box.top, box.width, box.height].join('\\t');
             }).join('\\n')
+            """;
+
+    private static final String charactersScript = """
+            (() => {
+              const rows = [];
+              const segmenter = new Intl.Segmenter('en', {granularity: 'grapheme'});
+              for (const element of document.querySelectorAll('[data-characters]')) {
+                const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                  for (const {segment, index} of segmenter.segment(node.data)) {
+                    if (!segment.trim()) continue;
+                    const range = document.createRange();
+                    range.setStart(node, index);
+                    range.setEnd(node, index + segment.length);
+                    const box = range.getBoundingClientRect();
+                    rows.push([box.left, box.top, box.width, box.height, segment].join('\\t'));
+                  }
+                }
+              }
+              return rows.join('\\n');
+            })()
             """;
 
     private static final Gson gson = new Gson();
@@ -238,6 +260,7 @@ public class CaptureCorpus {
         Thread.sleep(settleMillis);
         String rows = evaluate(targetsScript);
         String containerRows = evaluate(containersScript);
+        String characterRows = evaluate(charactersScript);
         byte[] png = Base64.getDecoder().decode(
                 send("Page.captureScreenshot", params("format", "png")).get("data")
                         .getAsString());
@@ -255,6 +278,14 @@ public class CaptureCorpus {
             for (String row : containerRows.split("\n"))
                 containers.add(pixelRectangle(row.split("\t")));
             Files.write(directory.resolve(name + "-containers.tsv"), containers);
+        }
+        if (!characterRows.isEmpty()) {
+            List<String> characters = new ArrayList<>();
+            for (String row : characterRows.split("\n")) {
+                String[] parts = row.split("\t", -1);
+                characters.add(pixelRectangle(parts) + "\t" + parts[4]);
+            }
+            Files.write(directory.resolve(name + "-characters.tsv"), characters);
         }
         System.out.printf("%-12s %d targets, %d KB%n", name, targets.size(),
                 png.length / 1024);

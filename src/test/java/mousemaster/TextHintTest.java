@@ -13,6 +13,7 @@ import java.io.StringReader;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -28,9 +29,9 @@ class TextHintTest {
 
     private final List<Locale> readLanguages = new ArrayList<>();
     private List<TextContainer> containers = List.of(new TextContainer(List.of(
-            List.of(new Word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
-                    new Word("qux", new Rectangle(130, 0, 30, 20))),
-            List.of(new Word("next", new Rectangle(0, 30, 40, 20))))));
+            List.of(word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
+                    word("qux", new Rectangle(130, 0, 30, 20))),
+            List.of(word("next", new Rectangle(0, 30, 40, 20))))));
     private Mode mode;
 
     @Test
@@ -58,7 +59,7 @@ class TextHintTest {
     @Test
     void aLetterAndItsCombiningMarkAreOneCharacter() throws IOException {
         containers = List.of(new TextContainer(
-                List.of(List.of(new Word("éx", new Rectangle(0, 0, 20, 20))))));
+                List.of(List.of(word("éx", new Rectangle(0, 0, 20, 20))))));
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(10, 0, 10, 20)),
                 hintRectangles(textHintMode("character")));
     }
@@ -67,9 +68,9 @@ class TextHintTest {
     void aNudgeByCellGoesToTheNextCharacterAndKeepsTheColumnAcrossAShortLine()
             throws IOException {
         containers = List.of(new TextContainer(List.of(
-                List.of(new Word("abcd", new Rectangle(0, 0, 40, 20))),
-                List.of(new Word("ab", new Rectangle(0, 30, 20, 20))),
-                List.of(new Word("abcd", new Rectangle(0, 60, 40, 20))))));
+                List.of(word("abcd", new Rectangle(0, 0, 40, 20))),
+                List.of(word("ab", new Rectangle(0, 30, 20, 20))),
+                List.of(word("abcd", new Rectangle(0, 60, 40, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(35, 10);
         hintManager.nudgeTargetDown();
@@ -90,11 +91,11 @@ class TextHintTest {
     @Test
     void aNudgeByCellGoesThroughTheLinesInTheOrderOfTheText() throws IOException {
         containers = List.of(
-                new TextContainer(List.of(List.of(new Word("ab", new Rectangle(0, 0, 20, 20))),
-                        List.of(new Word("ab", new Rectangle(0, 30, 20, 20))))),
-                new TextContainer(List.of(List.of(new Word("cd", new Rectangle(200, 0, 20, 20))),
-                        List.of(new Word("cd", new Rectangle(200, 30, 20, 20))))),
-                new TextContainer(List.of(List.of(new Word("ef", new Rectangle(0, 60, 20, 20))))));
+                new TextContainer(List.of(List.of(word("ab", new Rectangle(0, 0, 20, 20))),
+                        List.of(word("ab", new Rectangle(0, 30, 20, 20))))),
+                new TextContainer(List.of(List.of(word("cd", new Rectangle(200, 0, 20, 20))),
+                        List.of(word("cd", new Rectangle(200, 30, 20, 20))))),
+                new TextContainer(List.of(List.of(word("ef", new Rectangle(0, 60, 20, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(15, 40);
         hintManager.nudgeTargetRight();
@@ -117,7 +118,7 @@ class TextHintTest {
     void aScanRecognizesTheTextAgain() throws IOException {
         HintManager hintManager = hintManager(textHintMode("long-word"));
         containers = List.of(new TextContainer(
-                List.of(List.of(new Word("new", new Rectangle(0, 60, 30, 20))))));
+                List.of(List.of(word("new", new Rectangle(0, 60, 30, 20))))));
         hintManager.scan();
         assertTrue(hintManager.waitingForUiElements());
         while (hintManager.waitingForUiElements())
@@ -199,6 +200,23 @@ class TextHintTest {
         while (hintManager.hintMesh() == null)
             hintManager.completePendingUiHintQuery();
         return hintManager;
+    }
+
+    /** Each character gets an equal part of the width of the word. */
+    static Word word(String text, Rectangle rectangle) {
+        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
+        characterBreaks.setText(text);
+        int characterCount = 0;
+        while (characterBreaks.next() != BreakIterator.DONE)
+            characterCount++;
+        List<Rectangle> characterRectangles = new ArrayList<>();
+        for (int characterIndex = 0; characterIndex < characterCount; characterIndex++) {
+            int x = rectangle.x() + rectangle.width() * characterIndex / characterCount;
+            characterRectangles.add(new Rectangle(x, rectangle.y(),
+                    rectangle.x() + rectangle.width() * (characterIndex + 1) / characterCount -
+                    x, rectangle.height()));
+        }
+        return new Word(text, rectangle, characterRectangles);
     }
 
     @SuppressWarnings("unchecked")
