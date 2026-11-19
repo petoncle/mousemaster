@@ -217,6 +217,15 @@ class MotionSequenceTest {
     }
 
     @Test
+    void aWordMotionWhileAScanRunsMovesOnTheTextOfTheScanBefore() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("enter wait-80");
+        assertEquals(new Scan(), harness.ranCommands().getLast());
+        harness.keys("w");
+        assertEquals(middle(prose, 1, 11), harness.target());
+    }
+
+    @Test
     void gThenRAndGThenMClickWithTheRightAndTheMiddleButton() throws IOException {
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("g r");

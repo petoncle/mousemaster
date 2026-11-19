@@ -85,6 +85,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private PendingUiHintQuery pendingUiHintQuery;
     private List<UiElement> lastUiElements = List.of();
+    private RecognizedText recognizedText = new RecognizedText(List.of());
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
 
@@ -446,45 +447,43 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void moveTargetToNextCharacter() {
-        moveTargetToCharacterCenter(vision.recognizedText().nextCharacterCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.nextCharacterCenter(target()));
     }
 
     public void moveTargetToPreviousCharacter() {
-        moveTargetToCharacterCenter(vision.recognizedText().previousCharacterCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.previousCharacterCenter(target()));
     }
 
     public void moveTargetToNextWordStart() {
-        moveTargetToCharacterCenter(vision.recognizedText().nextWordStartCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.nextWordStartCenter(target()));
     }
 
     public void moveTargetToPreviousWordStart() {
-        moveTargetToCharacterCenter(vision.recognizedText().previousWordStartCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.previousWordStartCenter(target()));
     }
 
     public void moveTargetToNextWordEnd() {
-        moveTargetToCharacterCenter(vision.recognizedText().nextWordEndCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.nextWordEndCenter(target()));
     }
 
     public void moveTargetToPreviousWordEnd() {
-        moveTargetToCharacterCenter(vision.recognizedText().previousWordEndCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.previousWordEndCenter(target()));
     }
 
     public void moveTargetToLineStart() {
-        moveTargetToCharacterCenter(vision.recognizedText().lineStartCenter(target()));
+        moveTargetToCharacterCenter(recognizedText.lineStartCenter(target()));
     }
 
     /** The vertical nudges after it go to the end of each line, as j and k after $ of vim do. */
     public void moveTargetToLineEnd() {
-        Point lineEndCenter = vision.recognizedText().lineEndCenter(target());
+        Point lineEndCenter = recognizedText.lineEndCenter(target());
         moveTargetToCharacterCenter(lineEndCenter);
         if (lineEndCenter != null)
             keepVerticalNudgeColumn(lineEndCenter, Integer.MAX_VALUE);
     }
 
-    /** The recognized text of Vision is the text of a ui-ocr overlay once its query completes. */
     private void moveTargetToCharacterCenter(Point characterCenter) {
-        if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR ||
-            pendingUiHintQuery != null)
+        if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;
         if (characterCenter == null)
             moveFailed = true;
@@ -556,11 +555,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
                                boolean forward, double columnX) {
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
-            List<Rectangle> lines = vision.recognizedText()
-                                          .elements(OcrUnit.LINE)
-                                          .stream()
-                                          .map(UiElement::rectangle)
-                                          .toList();
+            List<Rectangle> lines = recognizedText.elements(OcrUnit.LINE)
+                                                  .stream()
+                                                  .map(UiElement::rectangle)
+                                                  .toList();
             if (lines.isEmpty())
                 return null;
             int lineIndex = lines.indexOf(nearestCell(lines, cell.center())) +
@@ -1282,7 +1280,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public List<TextCharacter> targetUnitCharacters(OcrUnit ocrUnit) {
-        return vision.recognizedText().unitCharacters(ocrUnit, target());
+        return recognizedText.unitCharacters(ocrUnit, target());
     }
 
     public boolean moveFailed() {
@@ -1350,10 +1348,12 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         lastUiElements = uiElements;
+        HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
+        if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR)
+            recognizedText = vision.recognizedText();
         // The query found other elements, which get other hints.
         if (hintMesh != null)
             hintMesh = hintMesh.builder().selectedKeySequence(List.of()).build();
-        HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
         ScreenFilter screenFilter = pending.screenFilter();
         ZoomConfiguration zoom = currentMode.zoom();
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration,
