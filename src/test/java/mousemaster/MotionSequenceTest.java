@@ -1,0 +1,331 @@
+package mousemaster;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+import static mousemaster.Command.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The keys of the vim mode of configuration/vim.properties, from a character of fixed lines of
+ * text. The expected characters are the characters that src/test/vim-oracle.sh gets from vim 9.2,
+ * except where vim puts its cursor on a blank: the target is always on a character, so it goes
+ * to the next character in the direction of the key.
+ */
+class MotionSequenceTest {
+
+    private static final List<String> prose = List.of(
+            "The quick brown fox jumps over the lazy dog.",
+            "It was the best of times, it was the worst",
+            "of times.",
+            "A short line sits between two long lines here.");
+    private static final List<String> code = List.of(
+            "total = sum(a, b) + foo_bar.baz();",
+            "if (total > 10) return;");
+    private static final List<String> wide = List.of(
+            "ab中cd ef",
+            "abcdefgh");
+
+    @Test
+    void ctrlShiftVPutsTheTargetOnTheCharacterNearestToTheMouse() throws IOException {
+        MousemasterHarness harness = openContainers(List.of(container(prose)), 33, 10);
+        harness.keys("l");
+        assertEquals(middle(prose, 1, 5), harness.target());
+        harness = openContainers(List.of(container(prose)), 33, 10);
+        harness.keys("g h");
+        assertEquals(middle(prose, 1, 3), harness.mouse());
+    }
+
+    @Test
+    void hAndLGoToTheCharacterBeforeAndAfter() throws IOException {
+        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 1, "l"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "h"));
+        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 1, "rightarrow"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "leftarrow"));
+        assertEquals(middle(wide, 1, 4), targetAfter(wide, 1, 2, "l l"));
+        assertEquals(middle(wide, 1, 3), targetAfter(wide, 1, 5, "h h"));
+    }
+
+    @Test
+    void hAndLGoOverABlankToTheNextCharacter() throws IOException {
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 3, "l"));
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "h"));
+    }
+
+    @Test
+    void lAtTheEndOfALineAndHAtItsStartDoNotMoveAndPressIsmovefailedUntilTheNextKeyEvent()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 1, 44);
+        harness.keys("+l");
+        assertEquals(middle(prose, 1, 44), harness.target());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        harness.keys("-l");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        harness = open(prose, 2, 1);
+        harness.keys("+h");
+        assertEquals(middle(prose, 2, 1), harness.target());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+    }
+
+    @Test
+    void jAndKKeepTheColumnAcrossAShortLine() throws IOException {
+        assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "j"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 2, 28, "j"));
+        assertEquals(middle(prose, 4, 28), targetAfter(prose, 2, 28, "j j"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 4, 28, "k"));
+        assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "k k"));
+        assertEquals(middle(prose, 4, 28), targetAfter(prose, 2, 28, "downarrow downarrow"));
+        assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "uparrow uparrow"));
+        assertEquals(middle(wide, 2, 3), targetAfter(wide, 1, 3, "j"));
+        assertEquals(middle(wide, 1, 3), targetAfter(wide, 2, 3, "k"));
+        assertEquals(middle(wide, 1, 3), targetAfter(wide, 2, 4, "k"));
+    }
+
+    @Test
+    void jAndKAfterDollarGoToTheEndOfTheLine() throws IOException {
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 3, 1, "$ j"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 1, "$ j j"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 3, 1, "end k k"));
+    }
+
+    @Test
+    void jAtTheLastLineAndKAtTheFirstDoNotMove() throws IOException {
+        assertEquals(middle(prose, 4, 28), targetAfter(prose, 4, 28, "j"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "k"));
+    }
+
+    @Test
+    void ctrlJAndCtrlNGoDownAndCtrlPGoesUp() throws IOException {
+        assertEquals(middle(prose, 4, 28), targetAfter(prose, 2, 28, "+leftctrl j n -leftctrl"));
+        assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "+leftctrl p p -leftctrl"));
+    }
+
+    @Test
+    void jAtTheLastLineOfAContainerGoesToTheFirstLineOfTheNextContainer() throws IOException {
+        MousemasterHarness harness = openContainers(
+                List.of(MousemasterHarness.container(0, 0, "left one", "left two"),
+                        MousemasterHarness.container(400, 0, "right one", "right two")), 5, 30);
+        harness.keys("j");
+        assertEquals(new Point(405, 10), harness.target());
+    }
+
+    @Test
+    void spaceAndBackspaceGoToTheNextAndThePreviousCharacterAcrossALineEnd()
+            throws IOException {
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 44, "space"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "backspace"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "+leftctrl h -leftctrl"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "+leftctrl h -leftctrl"));
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 3, "space"));
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "backspace"));
+    }
+
+    @Test
+    void spaceAtTheLastCharacterAndBackspaceAtTheFirstDoNotMove() throws IOException {
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 46, "space"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "backspace"));
+    }
+
+    @Test
+    void wGoesToTheStartOfTheNextWord() throws IOException {
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "w"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 1, 41, "w"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 44, "w"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 41, "w w"));
+        assertEquals(middle(code, 1, 32), targetAfter(code, 1, 1, "w w w w w w w w w w w w"));
+    }
+
+    @Test
+    void bGoesToTheStartOfThePreviousWord() throws IOException {
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "b"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "b"));
+        assertEquals(middle(code, 2, 4), targetAfter(code, 2, 23, "b b b b b b"));
+    }
+
+    @Test
+    void eGoesToTheEndOfTheWord() throws IOException {
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 1, "e"));
+        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 3, "e"));
+        assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 44, "e"));
+        assertEquals(middle(code, 1, 31), targetAfter(code, 1, 1, "e e e e e e e e e e e e"));
+    }
+
+    @Test
+    void geGoesToTheEndOfThePreviousWord() throws IOException {
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "g e"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "g e"));
+    }
+
+    @Test
+    void zeroAndHomeGoToTheStartOfTheLineAndDollarAndEndToItsEnd() throws IOException {
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "0"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "home"));
+        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 1, "+leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 1, "end"));
+    }
+
+    @Test
+    void aSecondPrefixKeyAnEscapeOrAKeyWithNoLineOnlyEndsThePrefix() throws IOException {
+        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "g g e"));
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("g esc e");
+        assertEquals(middle(prose, 1, 9), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "g x e"));
+    }
+
+    @Test
+    void gAndEThatOverlapGoToTheEndOfThePreviousWord() throws IOException {
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "+g +e -g -e"));
+    }
+
+    @Test
+    void shiftAndGRunNoLineAndStartNoPrefix() throws IOException {
+        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "+leftshift g g -leftshift e"));
+    }
+
+    @Test
+    void enterAndGThenCClickTheMiddleOfTheCharacterAndScan80MillisecondsAfterTheRelease()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("enter wait-64");
+        assertEquals(List.of(new MoveTargetToCellCenter(), new PressLeft(), new ReleaseLeft()),
+                harness.ranCommands());
+        harness.keys("wait-16");
+        assertEquals(new Scan(), harness.ranCommands().getLast());
+        harness = open(prose, 1, 5);
+        harness.keys("g c wait-64");
+        assertEquals(List.of(new MoveTargetToCellCenter(), new PressLeft(), new ReleaseLeft()),
+                harness.ranCommands());
+        harness.keys("wait-16");
+        assertEquals(new Scan(), harness.ranCommands().getLast());
+    }
+
+    /** The cells of a scan come in the turn after the scan starts, after the keys of that turn. */
+    @Test
+    void aMotionKeyWhileAScanRunsMovesOnTheCellsOfTheScanBefore() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("enter wait-80");
+        assertEquals(new Scan(), harness.ranCommands().getLast());
+        harness.keys("l");
+        assertEquals(middle(prose, 1, 6), harness.target());
+    }
+
+    @Test
+    void gThenRAndGThenMClickWithTheRightAndTheMiddleButton() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("g r");
+        assertEquals(List.of(new MoveTargetToCellCenter(), new PressRight(), new ReleaseRight()),
+                harness.ranCommands());
+        harness = open(prose, 1, 5);
+        harness.keys("g m");
+        assertEquals(List.of(new MoveTargetToCellCenter(), new PressMiddle(), new ReleaseMiddle()),
+                harness.ranCommands());
+    }
+
+    @Test
+    void escapeZzAndZqLeaveTheMode() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("esc");
+        assertEquals("idle-mode", harness.modeName());
+        harness = open(prose, 1, 5);
+        harness.keys("+leftshift z z");
+        assertEquals("idle-mode", harness.modeName());
+        harness = open(prose, 1, 5);
+        harness.keys("+leftshift z q");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
+    void anEmptyPageLeavesTheMode() throws IOException {
+        assertEquals("idle-mode", openContainers(List.of(), 5, 10).modeName());
+    }
+
+    @Test
+    void ctrlLScans() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("+leftctrl l -leftctrl");
+        assertEquals(List.of(new Scan()), harness.ranCommands());
+    }
+
+    @Test
+    void aSwitchToAnotherWindowScans100MillisecondsAfterTheLastSwitch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
+        harness.keys("wait-128");
+        assertEquals(List.of(), harness.ranCommands());
+        harness.keys("wait-16");
+        assertEquals(List.of(new Scan()), harness.ranCommands());
+        harness = open(prose, 1, 5);
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
+        harness.keys("wait-80");
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 3);
+        harness.keys("wait-128");
+        assertEquals(List.of(), harness.ranCommands());
+        harness.keys("wait-16");
+        assertEquals(List.of(new Scan()), harness.ranCommands());
+    }
+
+    @Test
+    void theAppGetsNoLetterNoShiftNoCtrlAndNoAltGr() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("x +leftshift -leftshift +leftctrl -leftctrl +rightalt -rightalt tab");
+        assertEquals(List.of(Key.tab, Key.tab),
+                harness.passedKeyEvents().stream().map(KeyEvent::key).toList());
+    }
+
+    /** The target after the keys, in a harness that opens on the character. */
+    private static Point targetAfter(List<String> lines, int lineNumber, int characterNumber,
+                                     String keys) throws IOException {
+        MousemasterHarness harness = open(lines, lineNumber, characterNumber);
+        harness.keys(keys);
+        return harness.target();
+    }
+
+    /** The middle of the cell of the character. */
+    private static Point middle(List<String> lines, int lineNumber, int characterNumber) {
+        int[] codePoints = lines.get(lineNumber - 1).codePoints().toArray();
+        int x = 0;
+        for (int characterIndex = 0; characterIndex < characterNumber - 1; characterIndex++)
+            x += width(codePoints[characterIndex]);
+        return new Point(x + width(codePoints[characterNumber - 1]) / 2,
+                (lineNumber - 1) * MousemasterHarness.lineHeight +
+                MousemasterHarness.lineHeight / 2);
+    }
+
+    /** A harness after Ctrl+Shift+V with the mouse on the middle of the character. */
+    private static MousemasterHarness open(List<String> lines, int lineNumber,
+                                           int characterNumber) throws IOException {
+        Point middle = middle(lines, lineNumber, characterNumber);
+        return openContainers(List.of(container(lines)), (int) middle.x(), (int) middle.y());
+    }
+
+    private static TextContainer container(List<String> lines) {
+        return MousemasterHarness.container(0, 0, lines.toArray(String[]::new));
+    }
+
+    /**
+     * A harness after Ctrl+Shift+V with the mouse at x and y. Its commands and its key events
+     * start after Ctrl+Shift+V.
+     */
+    private static MousemasterHarness openContainers(List<TextContainer> containers, int x, int y)
+            throws IOException {
+        MousemasterHarness harness =
+                new MousemasterHarness(Path.of("configuration/vim.properties"), containers);
+        harness.moveMouse(x, y);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
+        harness.ranCommands().clear();
+        harness.passedKeyEvents().clear();
+        return harness;
+    }
+
+    private static int width(int codePoint) {
+        return (Character.isIdeographic(codePoint) ? 2 : 1) * MousemasterHarness.columnWidth;
+    }
+
+}
