@@ -52,6 +52,10 @@ public interface ObjectiveC extends Library {
     Pointer objc_msgSend(Pointer receiver, Pointer selector,
                          CoreGraphics.CGRect.ByValue argument);
 
+    /** An NSRange argument is passed as its location and its length. */
+    Pointer objc_msgSend(Pointer receiver, Pointer selector, long location, long length,
+                         Pointer argument);
+
     @Structure.FieldOrder({"width", "height"})
     class CGSize extends Structure {
         public double width;

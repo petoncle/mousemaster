@@ -32,6 +32,8 @@ public interface CoreFoundation extends Library {
 
     Pointer CFDataGetBytePtr(Pointer data);
 
+    Pointer CFDataCreate(Pointer allocator, byte[] bytes, long length);
+
     /** Global variables, not functions. */
     NativeLibrary library = NativeLibrary.getInstance("CoreFoundation");
 

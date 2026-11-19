@@ -1,9 +1,11 @@
-package mousemaster.platform.windows;
+package mousemaster.platform;
 
+import mousemaster.Os;
 import mousemaster.Rectangle;
 import mousemaster.TextContainer;
-import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer.Word;
+import mousemaster.platform.macos.MacosTextRecognizer;
+import mousemaster.platform.windows.WindowsTextRecognizer;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -22,14 +24,18 @@ import java.util.TreeSet;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-class WindowsTextRecognizerTest {
+/** The text recognizer of the OS on the corpus. */
+class TextRecognizerTest {
 
-    private final WindowsTextRecognizer recognizer = new WindowsTextRecognizer();
+    private final TextRecognizer recognizer =
+            Os.macos ? new MacosTextRecognizer() : new WindowsTextRecognizer();
 
     @Test
     void aWordHasItsBoxInDesktopCoordinates() throws IOException {
-        List<Word> firstLine = recognizer.recognize(List.of(capture("hn.png")), null)
+        List<Word> firstLine = recognizer.recognize(List.of(capture("hn.png", 2)), null)
                                          .containers().getFirst().lines().getFirst();
         assertTrue(firstLine.stream().anyMatch(word -> word.text().equals("News") &&
                                                        word.rectangle().contains(624, 61)));
@@ -37,18 +43,46 @@ class WindowsTextRecognizerTest {
 
     @Test
     void aLanguageThatIsNotTheFirstOfTheProfileReads() throws IOException {
-        assertFalse(recognizer.recognize(List.of(capture("hn.png")), Locale.forLanguageTag("fr-FR"))
+        assertFalse(recognizer.recognize(List.of(capture("hn.png", 2)),
+                        Locale.forLanguageTag("fr-FR"))
                 .containers().isEmpty());
     }
 
     @Test
     void aLanguageWithNoOpticalCharacterRecognitionReadsNothing() throws IOException {
+        assumeFalse(Os.macos, "Apple Vision reads Japanese");
         assertEquals(List.of(),
-                recognizer.recognize(List.of(capture("hn.png")), Locale.JAPANESE).containers());
+                recognizer.recognize(List.of(capture("hn.png", 2)), Locale.JAPANESE).containers());
+    }
+
+    /** Apple Vision puts the title of this window half a pixel above the capture. */
+    @Test
+    void eachWordIsInsideItsCapture() throws IOException {
+        DesktopCapture capture = capture("textedit.png", 1);
+        for (TextContainer container : recognizer.recognize(List.of(capture), null).containers())
+            for (List<Word> line : container.lines())
+                for (Word word : line)
+                    assertEquals(word.rectangle(), word.rectangle().intersection(capture.rectangle()));
+    }
+
+    /** The words of a line are in their order on the screen, from the left. */
+    @Test
+    void appleVisionReadsEachLineInItsScript() throws IOException {
+        assumeTrue(Os.macos);
+        List<String> lines = new ArrayList<>();
+        for (TextContainer container : recognizer.recognize(
+                List.of(capture("scripts.png", 2)), null).containers())
+            for (List<Word> line : container.lines())
+                lines.add(String.join(" ", line.stream().map(Word::text).toList()));
+        assertEquals(List.of("The quick brown fox jumps over the lazy dog.",
+                "我们今天去公园散步，天气很好。", "東京は日本の首都です。ひらがなとカタカナ。",
+                "오늘은 날씨가 정말 좋습니다.", "Съешь же ещё этих мягких французских булок.",
+                "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
     }
 
     @Test
     void theContainersOfAPageAreItsBlocksInOrder() throws IOException {
+        assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
         List<Rectangle> blocks = new ArrayList<>();
         for (String row : Files.readAllLines(
                 Path.of("src/test/resources/vision/containers-containers.tsv"))) {
@@ -59,7 +93,7 @@ class WindowsTextRecognizerTest {
         }
         List<Set<Integer>> blockIndexesOfContainers = new ArrayList<>();
         for (TextContainer container : recognizer.recognize(
-                List.of(capture("containers.png")), null).containers()) {
+                List.of(capture("containers.png", 2)), null).containers()) {
             Set<Integer> blockIndexes = new TreeSet<>();
             for (List<Word> line : container.lines())
                 for (Word word : line)
@@ -83,7 +117,7 @@ class WindowsTextRecognizerTest {
                                                  .map(row -> row.split("\t", -1))
                                                  .toList();
             for (TextContainer container : recognizer.recognize(
-                    List.of(capture(page + ".png")), null).containers()) {
+                    List.of(capture(page + ".png", 2)), null).containers()) {
                 for (List<Word> line : container.lines()) {
                     for (Word word : line) {
                         List<String[]> wordCharacters = new ArrayList<>();
@@ -119,10 +153,10 @@ class WindowsTextRecognizerTest {
                 offCharacterCount + " of " + characterCount);
     }
 
-    /** At half resolution, as Vision reads a screen at 300%. */
-    private static DesktopCapture capture(String name) throws IOException {
+    /** Scaled down as Vision does: by 2 for a screen at 300%, not for a screen at 100%. */
+    private static DesktopCapture capture(String name, int downscale) throws IOException {
         BufferedImage source = ImageIO.read(new File("src/test/resources/vision/" + name));
-        int width = source.getWidth() / 2, height = source.getHeight() / 2;
+        int width = source.getWidth() / downscale, height = source.getHeight() / downscale;
         BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         scaled.getGraphics().drawImage(
                 source.getScaledInstance(width, height, Image.SCALE_AREA_AVERAGING), 0, 0, null);

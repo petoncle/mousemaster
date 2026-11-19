@@ -107,6 +107,17 @@ public interface CoreGraphics extends Library {
 
     long CGImageGetHeight(Pointer image);
 
+    int alphaNone = 0;
+    int renderingIntentDefault = 0;
+
+    Pointer CGDataProviderCreateWithCFData(Pointer data);
+
+    void CGDataProviderRelease(Pointer provider);
+
+    Pointer CGImageCreate(long width, long height, long bitsPerComponent, long bitsPerPixel,
+                          long bytesPerRow, Pointer colorSpace, int bitmapInfo, Pointer provider,
+                          Pointer decode, boolean shouldInterpolate, int intent);
+
     int windowListOnScreenOnly = 1;
     int windowListOnScreenBelowWindow = 4;
     int windowListExcludeDesktopElements = 16;
