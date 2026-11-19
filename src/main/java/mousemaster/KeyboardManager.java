@@ -269,6 +269,7 @@ public class KeyboardManager {
     /** Returns whether the key event is eaten. */
     private boolean singleKeyEvent(KeyEvent keyEvent) {
         macroPlayer.newKeyEvent();
+        hintManager.resetMoveFailed();
         Key key = keyEvent.key();
         PressKeyEventProcessingSet processingSet = currentlyPressedKeys.get(key);
         if (keyEvent instanceof KeyEvent.PressKeyEvent pressEvent) {

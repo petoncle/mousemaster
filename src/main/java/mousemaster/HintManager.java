@@ -39,6 +39,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private int mouseX, mouseY;
     private Point lastVerticalNudgePoint;
     private double verticalNudgeColumnX;
+    private boolean moveFailed;
     private Mode currentMode;
     private Zoom currentZoom;
     private PositionHistory currentPositionHistory;
@@ -477,9 +478,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** The recognized text of Vision is the text of a ui-ocr overlay once its query completes. */
     private void moveTargetToCharacterCenter(Point characterCenter) {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR ||
-            pendingUiHintQuery != null || characterCenter == null)
+            pendingUiHintQuery != null)
             return;
-        moveTargetTo(characterCenter);
+        if (characterCenter == null)
+            moveFailed = true;
+        else
+            moveTargetTo(characterCenter);
     }
 
     public void nudgeTargetUp() {
@@ -517,14 +521,19 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point cellNudgedPoint(Point point, int cellCount, boolean horizontal,
                                   boolean forward) {
         List<Rectangle> cells = cells();
-        if (cells == null || cells.isEmpty())
+        if (cells == null || cells.isEmpty()) {
+            moveFailed = true;
             return point;
+        }
         double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
         Rectangle cell = nearestCell(cells, point);
         for (int nudge = 0; nudge < cellCount; nudge++) {
             Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
-            if (nextCell == null)
+            if (nextCell == null) {
+                if (nudge == 0)
+                    moveFailed = true;
                 break;
+            }
             cell = nextCell;
         }
         Point nudgedPoint = cell.center();
@@ -1253,6 +1262,14 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public boolean waitingForUiElements() {
         return pendingUiHintQuery != null;
+    }
+
+    public boolean moveFailed() {
+        return moveFailed;
+    }
+
+    public void resetMoveFailed() {
+        moveFailed = false;
     }
 
     public boolean hintMeshEmpty() {

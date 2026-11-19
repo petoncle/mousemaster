@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -104,6 +105,21 @@ class TextHintTest {
         assertEquals(new Point(205, 10), hintManager.target());
         hintManager.nudgeTargetUp();
         assertEquals(new Point(15, 40), hintManager.target());
+    }
+
+    @Test
+    void aMoveThatHasNoPlaceToGoFailsUntilTheNextKeyEvent() throws IOException {
+        HintManager hintManager = hintManager(characterNudgeMode());
+        hintManager.mouseMoved(35, 40);
+        hintManager.nudgeTargetLeft();
+        assertFalse(hintManager.moveFailed());
+        hintManager.nudgeTargetRight();
+        hintManager.nudgeTargetRight();
+        assertTrue(hintManager.moveFailed());
+        hintManager.resetMoveFailed();
+        assertFalse(hintManager.moveFailed());
+        hintManager.moveTargetToNextCharacter();
+        assertTrue(hintManager.moveFailed());
     }
 
     @Test
