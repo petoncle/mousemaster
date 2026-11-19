@@ -474,6 +474,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             keepVerticalNudgeColumn(lineEndCenter, Integer.MAX_VALUE);
     }
 
+    public void moveTargetToLineMiddle() {
+        moveTargetToCharacterCenter(recognizedText.lineMiddleCenter(target()));
+    }
+
     private void moveTargetToCharacterCenter(Point characterCenter) {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;

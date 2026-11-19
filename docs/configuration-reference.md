@@ -1223,6 +1223,11 @@ The commands:
     - `next-long-word-start`, `previous-long-word-start`, `next-long-word-end` and
       `previous-long-word-end`: the same, with a word of `ocr-unit=long-word`.
     - `line-start` and `line-end`: the first and the last character of the line of the target.
+    - `line-middle`: the first character of the line of the target that ends past the horizontal
+      middle of the line.
+    - `next-line-start`, `previous-line-start`, `next-line-end` and `previous-line-end`: the first
+      or the last character of the next or the previous line. The place of the target in its line
+      does not count: from the middle of a line, `previous-line-start` goes to the line before.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

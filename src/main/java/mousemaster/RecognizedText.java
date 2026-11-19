@@ -100,53 +100,92 @@ public class RecognizedText {
     }
 
     public Point nextUnitStartCenter(OcrUnit ocrUnit, Point point) {
-        int nearestCharacterIndex = nearestCharacterIndex(point);
-        int characterIndex = nearestCharacterIndex;
+        int pointEndCharacterIndex = pointEndCharacterIndex(ocrUnit, point);
+        int characterIndex = pointEndCharacterIndex;
         while (nextCharacterInSameUnit(ocrUnit, characterIndex))
             characterIndex++;
         // As in vim, w on the last word goes to its last character.
-        if (characterIndex == characters.size() - 1 && characterIndex > nearestCharacterIndex)
+        if (characterIndex == characters.size() - 1 && characterIndex > pointEndCharacterIndex)
             return characterCenter(characterIndex);
         return characterCenter(characterIndex + 1);
     }
 
     public Point previousUnitStartCenter(OcrUnit ocrUnit, Point point) {
-        int characterIndex = nearestCharacterIndex(point) - 1;
+        int characterIndex = pointStartCharacterIndex(ocrUnit, point) - 1;
         while (characterIndex > 0 && nextCharacterInSameUnit(ocrUnit, characterIndex - 1))
             characterIndex--;
         return characterCenter(characterIndex);
     }
 
     public Point nextUnitEndCenter(OcrUnit ocrUnit, Point point) {
-        int characterIndex = nearestCharacterIndex(point) + 1;
+        int characterIndex = pointEndCharacterIndex(ocrUnit, point) + 1;
         while (nextCharacterInSameUnit(ocrUnit, characterIndex))
             characterIndex++;
         return characterCenter(characterIndex);
     }
 
     public Point previousUnitEndCenter(OcrUnit ocrUnit, Point point) {
-        int nearestCharacterIndex = nearestCharacterIndex(point);
-        int characterIndex = nearestCharacterIndex;
+        int pointStartCharacterIndex = pointStartCharacterIndex(ocrUnit, point);
+        int characterIndex = pointStartCharacterIndex;
         while (characterIndex > 0 && nextCharacterInSameUnit(ocrUnit, characterIndex - 1))
             characterIndex--;
         // As in vim, ge on the first word goes to its first character.
-        if (characterIndex == 0 && nearestCharacterIndex > 0)
+        if (characterIndex == 0 && pointStartCharacterIndex > 0)
             return characterCenter(0);
         return characterCenter(characterIndex - 1);
     }
 
     public Point lineStartCenter(Point point) {
-        int characterIndex = nearestCharacterIndex(point);
-        while (characterIndex > 0 && nextCharacterInSameLine(characterIndex - 1))
-            characterIndex--;
-        return characterCenter(characterIndex);
+        return characterCenter(lineStartCharacterIndex(nearestCharacterIndex(point)));
     }
 
     public Point lineEndCenter(Point point) {
-        int characterIndex = nearestCharacterIndex(point);
+        return characterCenter(lineEndCharacterIndex(nearestCharacterIndex(point)));
+    }
+
+    /**
+     * The first character of the line that ends past the horizontal middle of the line: the
+     * middle column of a line of a fixed width font, as gM of vim.
+     */
+    public Point lineMiddleCenter(Point point) {
+        if (characters.isEmpty())
+            return null;
+        int lineStartCharacterIndex = lineStartCharacterIndex(nearestCharacterIndex(point));
+        int lineEndCharacterIndex = lineEndCharacterIndex(lineStartCharacterIndex);
+        Rectangle first = characters.get(lineStartCharacterIndex).rectangle();
+        Rectangle last = characters.get(lineEndCharacterIndex).rectangle();
+        double middleX = (first.x() + last.x() + last.width()) / 2.0;
+        int characterIndex = lineStartCharacterIndex;
+        while (characterIndex < lineEndCharacterIndex) {
+            Rectangle rectangle = characters.get(characterIndex).rectangle();
+            if (rectangle.x() + rectangle.width() > middleX)
+                break;
+            characterIndex++;
+        }
+        return characterCenter(characterIndex);
+    }
+
+    private int lineStartCharacterIndex(int characterIndex) {
+        while (characterIndex > 0 && nextCharacterInSameLine(characterIndex - 1))
+            characterIndex--;
+        return characterIndex;
+    }
+
+    private int lineEndCharacterIndex(int characterIndex) {
         while (nextCharacterInSameLine(characterIndex))
             characterIndex++;
-        return characterCenter(characterIndex);
+        return characterIndex;
+    }
+
+    /** With the line unit, the point is its whole line. */
+    private int pointStartCharacterIndex(OcrUnit ocrUnit, Point point) {
+        int characterIndex = nearestCharacterIndex(point);
+        return ocrUnit == OcrUnit.LINE ? lineStartCharacterIndex(characterIndex) : characterIndex;
+    }
+
+    private int pointEndCharacterIndex(OcrUnit ocrUnit, Point point) {
+        int characterIndex = nearestCharacterIndex(point);
+        return ocrUnit == OcrUnit.LINE ? lineEndCharacterIndex(characterIndex) : characterIndex;
     }
 
     private int nearestCharacterIndex(Point point) {

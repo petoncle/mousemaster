@@ -191,6 +191,44 @@ class MotionSequenceTest {
     }
 
     @Test
+    void plusAndCtrlMGoToTheStartOfTheNextLineAndMinusToTheStartOfThePreviousLine()
+            throws IOException {
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 2, 10, "+leftshift = -leftshift"));
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 2, 10, "+leftctrl m -leftctrl"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 3, 5, "+leftshift = -leftshift"));
+        assertEquals(middle(prose, 4, 11), targetAfter(prose, 4, 11, "+leftshift = -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 10, "minus"));
+        assertEquals(middle(prose, 1, 11), targetAfter(prose, 1, 11, "minus"));
+    }
+
+    @Test
+    void caretUnderscoreBarG0AndGCaretGoToTheLineStartAndGUnderscoreAndGDollarToItsEnd()
+            throws IOException {
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "+leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "+leftshift minus -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "+leftshift \\ -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "g 0"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "g +leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 2, 42),
+                targetAfter(prose, 2, 10, "g +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 10, "g +leftshift 4 -leftshift"));
+    }
+
+    @Test
+    void gMGoesToTheMiddleOfTheLine() throws IOException {
+        assertEquals(middle(prose, 2, 22), targetAfter(prose, 2, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 23), targetAfter(prose, 1, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 3, 5), targetAfter(prose, 3, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(code, 1, 19), targetAfter(code, 1, 1, "g +leftshift m -leftshift"));
+    }
+
+    @Test
+    void gjAndGkAreJAndK() throws IOException {
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 2, 10, "g j"));
+        assertEquals(middle(prose, 1, 9), targetAfter(prose, 2, 9, "g k"));
+    }
+
+    @Test
     void zeroAndHomeGoToTheStartOfTheLineAndDollarAndEndToItsEnd() throws IOException {
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "0"));
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "home"));

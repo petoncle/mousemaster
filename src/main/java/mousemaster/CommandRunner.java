@@ -125,6 +125,7 @@ public class CommandRunner {
             case MoveTargetToPreviousUnitEnd moveTargetToPreviousUnitEnd -> hintManager.moveTargetToPreviousUnitEnd(moveTargetToPreviousUnitEnd.ocrUnit());
             case MoveTargetToLineStart moveTargetToLineStart -> hintManager.moveTargetToLineStart();
             case MoveTargetToLineEnd moveTargetToLineEnd -> hintManager.moveTargetToLineEnd();
+            case MoveTargetToLineMiddle moveTargetToLineMiddle -> hintManager.moveTargetToLineMiddle();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp();
             case NudgeDown nudgeDown -> hintManager.nudgeDown();

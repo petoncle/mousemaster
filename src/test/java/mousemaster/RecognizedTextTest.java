@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 import static mousemaster.HintMeshType.OcrUnit.CHARACTER;
+import static mousemaster.HintMeshType.OcrUnit.LINE;
 import static mousemaster.HintMeshType.OcrUnit.WORD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -88,6 +89,16 @@ class RecognizedTextTest {
     @Test
     void geOnTheFirstWordGoesToItsFirstCharacter() {
         assertEquals(vimPlace(1, 1), recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 3)));
+    }
+
+    @Test
+    void aLinePointDoesNotDependOnThePlaceInTheLine() {
+        assertEquals(vimPlace(2, 1), recognizedText.nextUnitStartCenter(LINE, vimPlace(1, 5)));
+        assertEquals(vimPlace(1, 1), recognizedText.previousUnitStartCenter(LINE, vimPlace(2, 6)));
+        assertEquals(vimPlace(2, 9), recognizedText.nextUnitEndCenter(LINE, vimPlace(1, 5)));
+        assertEquals(vimPlace(1, 16), recognizedText.previousUnitEndCenter(LINE, vimPlace(2, 6)));
+        assertNull(recognizedText.nextUnitStartCenter(LINE, vimPlace(2, 1)));
+        assertNull(recognizedText.previousUnitEndCenter(LINE, vimPlace(1, 16)));
     }
 
     @Test

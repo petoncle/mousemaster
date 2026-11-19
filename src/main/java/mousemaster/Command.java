@@ -92,6 +92,7 @@ public sealed interface Command {
     record MoveTargetToPreviousUnitEnd(OcrUnit ocrUnit) implements Command {}
     record MoveTargetToLineStart() implements Command {}
     record MoveTargetToLineEnd() implements Command {}
+    record MoveTargetToLineMiddle() implements Command {}
 
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}

@@ -4362,6 +4362,13 @@ public class ConfigurationParser {
                         new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.WORD);
                 case "previous-long-word-end" ->
                         new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.LONG_WORD);
+                case "line-middle" -> new MoveTargetToLineMiddle();
+                case "next-line-start" -> new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.LINE);
+                case "previous-line-start" ->
+                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.LINE);
+                case "next-line-end" -> new MoveTargetToNextUnitEnd(HintMeshType.OcrUnit.LINE);
+                case "previous-line-end" ->
+                        new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.LINE);
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-target-to property key");
             };
