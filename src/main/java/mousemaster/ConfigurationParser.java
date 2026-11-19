@@ -4342,14 +4342,26 @@ public class ConfigurationParser {
                 case "cell-bottom" -> new MoveTargetToCellBottom();
                 case "cell-left" -> new MoveTargetToCellLeft();
                 case "cell-right" -> new MoveTargetToCellRight();
-                case "next-character" -> new MoveTargetToNextCharacter();
-                case "previous-character" -> new MoveTargetToPreviousCharacter();
-                case "next-word-start" -> new MoveTargetToNextWordStart();
-                case "previous-word-start" -> new MoveTargetToPreviousWordStart();
-                case "next-word-end" -> new MoveTargetToNextWordEnd();
-                case "previous-word-end" -> new MoveTargetToPreviousWordEnd();
                 case "line-start" -> new MoveTargetToLineStart();
                 case "line-end" -> new MoveTargetToLineEnd();
+                case "next-character" ->
+                        new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.CHARACTER);
+                case "previous-character" ->
+                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.CHARACTER);
+                case "next-word-start" -> new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.WORD);
+                case "next-long-word-start" ->
+                        new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.LONG_WORD);
+                case "previous-word-start" ->
+                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.WORD);
+                case "previous-long-word-start" ->
+                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.LONG_WORD);
+                case "next-word-end" -> new MoveTargetToNextUnitEnd(HintMeshType.OcrUnit.WORD);
+                case "next-long-word-end" ->
+                        new MoveTargetToNextUnitEnd(HintMeshType.OcrUnit.LONG_WORD);
+                case "previous-word-end" ->
+                        new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.WORD);
+                case "previous-long-word-end" ->
+                        new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.LONG_WORD);
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-target-to property key");
             };

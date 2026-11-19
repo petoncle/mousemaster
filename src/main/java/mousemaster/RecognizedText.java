@@ -99,18 +99,10 @@ public class RecognizedText {
         return characters.subList(startCharacterIndex, endCharacterIndex + 1);
     }
 
-    public Point nextCharacterCenter(Point point) {
-        return characterCenter(nearestCharacterIndex(point) + 1);
-    }
-
-    public Point previousCharacterCenter(Point point) {
-        return characterCenter(nearestCharacterIndex(point) - 1);
-    }
-
-    public Point nextWordStartCenter(Point point) {
+    public Point nextUnitStartCenter(OcrUnit ocrUnit, Point point) {
         int nearestCharacterIndex = nearestCharacterIndex(point);
         int characterIndex = nearestCharacterIndex;
-        while (nextCharacterInSameWord(characterIndex))
+        while (nextCharacterInSameUnit(ocrUnit, characterIndex))
             characterIndex++;
         // As in vim, w on the last word goes to its last character.
         if (characterIndex == characters.size() - 1 && characterIndex > nearestCharacterIndex)
@@ -118,24 +110,24 @@ public class RecognizedText {
         return characterCenter(characterIndex + 1);
     }
 
-    public Point previousWordStartCenter(Point point) {
+    public Point previousUnitStartCenter(OcrUnit ocrUnit, Point point) {
         int characterIndex = nearestCharacterIndex(point) - 1;
-        while (characterIndex > 0 && nextCharacterInSameWord(characterIndex - 1))
+        while (characterIndex > 0 && nextCharacterInSameUnit(ocrUnit, characterIndex - 1))
             characterIndex--;
         return characterCenter(characterIndex);
     }
 
-    public Point nextWordEndCenter(Point point) {
+    public Point nextUnitEndCenter(OcrUnit ocrUnit, Point point) {
         int characterIndex = nearestCharacterIndex(point) + 1;
-        while (nextCharacterInSameWord(characterIndex))
+        while (nextCharacterInSameUnit(ocrUnit, characterIndex))
             characterIndex++;
         return characterCenter(characterIndex);
     }
 
-    public Point previousWordEndCenter(Point point) {
+    public Point previousUnitEndCenter(OcrUnit ocrUnit, Point point) {
         int nearestCharacterIndex = nearestCharacterIndex(point);
         int characterIndex = nearestCharacterIndex;
-        while (characterIndex > 0 && nextCharacterInSameWord(characterIndex - 1))
+        while (characterIndex > 0 && nextCharacterInSameUnit(ocrUnit, characterIndex - 1))
             characterIndex--;
         // As in vim, ge on the first word goes to its first character.
         if (characterIndex == 0 && nearestCharacterIndex > 0)

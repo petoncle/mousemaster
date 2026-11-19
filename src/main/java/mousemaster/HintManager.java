@@ -446,28 +446,20 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToNearestCellEdge(true, true);
     }
 
-    public void moveTargetToNextCharacter() {
-        moveTargetToCharacterCenter(recognizedText.nextCharacterCenter(target()));
+    public void moveTargetToNextUnitStart(OcrUnit ocrUnit) {
+        moveTargetToCharacterCenter(recognizedText.nextUnitStartCenter(ocrUnit, target()));
     }
 
-    public void moveTargetToPreviousCharacter() {
-        moveTargetToCharacterCenter(recognizedText.previousCharacterCenter(target()));
+    public void moveTargetToPreviousUnitStart(OcrUnit ocrUnit) {
+        moveTargetToCharacterCenter(recognizedText.previousUnitStartCenter(ocrUnit, target()));
     }
 
-    public void moveTargetToNextWordStart() {
-        moveTargetToCharacterCenter(recognizedText.nextWordStartCenter(target()));
+    public void moveTargetToNextUnitEnd(OcrUnit ocrUnit) {
+        moveTargetToCharacterCenter(recognizedText.nextUnitEndCenter(ocrUnit, target()));
     }
 
-    public void moveTargetToPreviousWordStart() {
-        moveTargetToCharacterCenter(recognizedText.previousWordStartCenter(target()));
-    }
-
-    public void moveTargetToNextWordEnd() {
-        moveTargetToCharacterCenter(recognizedText.nextWordEndCenter(target()));
-    }
-
-    public void moveTargetToPreviousWordEnd() {
-        moveTargetToCharacterCenter(recognizedText.previousWordEndCenter(target()));
+    public void moveTargetToPreviousUnitEnd(OcrUnit ocrUnit) {
+        moveTargetToCharacterCenter(recognizedText.previousUnitEndCenter(ocrUnit, target()));
     }
 
     public void moveTargetToLineStart() {

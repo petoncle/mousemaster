@@ -1220,6 +1220,8 @@ The commands:
     - `next-word-start`, `previous-word-start`, `next-word-end` and `previous-word-end`: the first
       or the last character of a word of `ocr-unit=word`. From the last word, `next-word-start` goes
       to its last character. From the first word, `previous-word-end` goes to its first character.
+    - `next-long-word-start`, `previous-long-word-start`, `next-long-word-end` and
+      `previous-long-word-end`: the same, with a word of `ocr-unit=long-word`.
     - `line-start` and `line-end`: the first and the last character of the line of the target.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then

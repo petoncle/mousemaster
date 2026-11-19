@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.HintMeshType.OcrUnit;
+
 public sealed interface Command {
 
     record SwitchMode(String modeName) implements Command {}
@@ -84,12 +86,10 @@ public sealed interface Command {
     record MoveTargetToCellBottom() implements Command {}
     record MoveTargetToCellLeft() implements Command {}
     record MoveTargetToCellRight() implements Command {}
-    record MoveTargetToNextCharacter() implements Command {}
-    record MoveTargetToPreviousCharacter() implements Command {}
-    record MoveTargetToNextWordStart() implements Command {}
-    record MoveTargetToPreviousWordStart() implements Command {}
-    record MoveTargetToNextWordEnd() implements Command {}
-    record MoveTargetToPreviousWordEnd() implements Command {}
+    record MoveTargetToNextUnitStart(OcrUnit ocrUnit) implements Command {}
+    record MoveTargetToPreviousUnitStart(OcrUnit ocrUnit) implements Command {}
+    record MoveTargetToNextUnitEnd(OcrUnit ocrUnit) implements Command {}
+    record MoveTargetToPreviousUnitEnd(OcrUnit ocrUnit) implements Command {}
     record MoveTargetToLineStart() implements Command {}
     record MoveTargetToLineEnd() implements Command {}
 

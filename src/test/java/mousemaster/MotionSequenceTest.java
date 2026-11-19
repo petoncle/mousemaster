@@ -162,6 +162,35 @@ class MotionSequenceTest {
     }
 
     @Test
+    void capitalWBEAndGEGoOverTheWordsThatOnlySpacesDivide() throws IOException {
+        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 1, "+leftshift w -leftshift"));
+        assertEquals(middle(code, 1, 21),
+                targetAfter(code, 1, 1, "+leftshift w w w w w -leftshift"));
+        assertEquals(middle(code, 1, 16), targetAfter(code, 1, 9, "+leftshift w -leftshift"));
+        assertEquals(middle(code, 2, 1), targetAfter(code, 1, 30, "+leftshift w -leftshift"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 41, "+leftshift w w -leftshift"));
+        assertEquals(middle(code, 1, 21), targetAfter(code, 2, 1, "+leftshift b -leftshift"));
+        assertEquals(middle(code, 2, 4), targetAfter(code, 2, 9, "+leftshift b -leftshift"));
+        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 9, "+leftshift b -leftshift"));
+        assertEquals(middle(code, 1, 5), targetAfter(code, 1, 1, "+leftshift e -leftshift"));
+        assertEquals(middle(code, 1, 14), targetAfter(code, 1, 9, "+leftshift e -leftshift"));
+        assertEquals(middle(code, 2, 2), targetAfter(code, 1, 34, "+leftshift e -leftshift"));
+        assertEquals(middle(code, 1, 34), targetAfter(code, 2, 1, "g +leftshift e -leftshift"));
+        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 13, "g +leftshift e -leftshift"));
+        assertEquals(middle(code, 2, 15), targetAfter(code, 2, 23, "g +leftshift e -leftshift"));
+    }
+
+    @Test
+    void shiftWithAnArrowIsWOrBAndCtrlWithAnArrowIsCapitalWOrB() throws IOException {
+        assertEquals(middle(prose, 1, 11),
+                targetAfter(prose, 1, 7, "+leftshift rightarrow -leftshift"));
+        assertEquals(middle(prose, 1, 5),
+                targetAfter(prose, 1, 7, "+leftshift leftarrow -leftshift"));
+        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 1, "+leftctrl rightarrow -leftctrl"));
+        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 9, "+leftctrl leftarrow -leftctrl"));
+    }
+
+    @Test
     void zeroAndHomeGoToTheStartOfTheLineAndDollarAndEndToItsEnd() throws IOException {
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "0"));
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "home"));

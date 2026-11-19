@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
+import static mousemaster.HintMeshType.OcrUnit.CHARACTER;
+import static mousemaster.HintMeshType.OcrUnit.WORD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -41,48 +43,51 @@ class RecognizedTextTest {
     void wGoesToTheStartOfTheNextWordAndToTheNextLine() {
         assertEquals(List.of(vimPlace(1, 4), vimPlace(1, 5), vimPlace(1, 8), vimPlace(1, 9),
                         vimPlace(1, 12), vimPlace(1, 14), vimPlace(2, 1)),
-                places(recognizedText::nextWordStartCenter, vimPlace(1, 1), 7));
+                places(point -> recognizedText.nextUnitStartCenter(WORD, point),
+                        vimPlace(1, 1), 7));
     }
 
     @Test
     void eGoesToTheEndOfTheWord() {
         assertEquals(List.of(vimPlace(1, 3), vimPlace(1, 4), vimPlace(1, 7)),
-                places(recognizedText::nextWordEndCenter, vimPlace(1, 1), 3));
-        assertNull(recognizedText.nextWordEndCenter(vimPlace(2, 9)));
+                places(point -> recognizedText.nextUnitEndCenter(WORD, point), vimPlace(1, 1), 3));
+        assertNull(recognizedText.nextUnitEndCenter(WORD, vimPlace(2, 9)));
     }
 
     @Test
     void bGoesToTheStartOfThePreviousWordAndToThePreviousLine() {
-        assertEquals(vimPlace(1, 9), recognizedText.previousWordStartCenter(vimPlace(1, 12)));
-        assertEquals(vimPlace(1, 14), recognizedText.previousWordStartCenter(vimPlace(2, 1)));
+        assertEquals(vimPlace(1, 9), recognizedText.previousUnitStartCenter(WORD, vimPlace(1, 12)));
+        assertEquals(vimPlace(1, 14), recognizedText.previousUnitStartCenter(WORD, vimPlace(2, 1)));
     }
 
     @Test
     void spaceAndBackspaceGoToTheNextAndThePreviousCharacterAcrossLines() {
-        assertEquals(vimPlace(1, 2), recognizedText.nextCharacterCenter(vimPlace(1, 1)));
-        assertEquals(vimPlace(2, 1), recognizedText.nextCharacterCenter(vimPlace(1, 16)));
-        assertEquals(vimPlace(1, 16), recognizedText.previousCharacterCenter(vimPlace(2, 1)));
+        assertEquals(vimPlace(1, 2), recognizedText.nextUnitStartCenter(CHARACTER, vimPlace(1, 1)));
+        assertEquals(vimPlace(2, 1), recognizedText.nextUnitStartCenter(CHARACTER, vimPlace(1, 16)));
+        assertEquals(vimPlace(1, 16),
+                recognizedText.previousUnitStartCenter(CHARACTER, vimPlace(2, 1)));
     }
 
     @Test
     void geGoesToTheEndOfThePreviousWordAndToThePreviousLine() {
         assertEquals(List.of(vimPlace(1, 4), vimPlace(1, 3)),
-                places(recognizedText::previousWordEndCenter, vimPlace(1, 7), 2));
-        assertEquals(vimPlace(1, 4), recognizedText.previousWordEndCenter(vimPlace(1, 5)));
-        assertEquals(vimPlace(1, 12), recognizedText.previousWordEndCenter(vimPlace(1, 14)));
-        assertEquals(vimPlace(1, 16), recognizedText.previousWordEndCenter(vimPlace(2, 1)));
-        assertNull(recognizedText.previousWordEndCenter(vimPlace(1, 1)));
+                places(point -> recognizedText.previousUnitEndCenter(WORD, point),
+                        vimPlace(1, 7), 2));
+        assertEquals(vimPlace(1, 4), recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 5)));
+        assertEquals(vimPlace(1, 12), recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 14)));
+        assertEquals(vimPlace(1, 16), recognizedText.previousUnitEndCenter(WORD, vimPlace(2, 1)));
+        assertNull(recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 1)));
     }
 
     @Test
     void wOnTheLastWordGoesToItsLastCharacter() {
-        assertEquals(vimPlace(2, 9), recognizedText.nextWordStartCenter(vimPlace(2, 6)));
-        assertNull(recognizedText.nextWordStartCenter(vimPlace(2, 9)));
+        assertEquals(vimPlace(2, 9), recognizedText.nextUnitStartCenter(WORD, vimPlace(2, 6)));
+        assertNull(recognizedText.nextUnitStartCenter(WORD, vimPlace(2, 9)));
     }
 
     @Test
     void geOnTheFirstWordGoesToItsFirstCharacter() {
-        assertEquals(vimPlace(1, 1), recognizedText.previousWordEndCenter(vimPlace(1, 3)));
+        assertEquals(vimPlace(1, 1), recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 3)));
     }
 
     @Test
