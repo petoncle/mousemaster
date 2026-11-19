@@ -1132,8 +1132,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                     new HintMeshKey(hintMeshConfiguration.type(), selectionKeys, newMode.zoom()));
             boolean backToShownHints = hintMeshState != null && sameUiElementQueryArea &&
                     buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
-                            newScreenFilter, lastUiElements, uiElementQueryArea,
-                            uiElementQueryOrderPoint, screenManager.activeScreen())
+                            newScreenFilter, hintUiElements(hintMeshConfiguration.type()),
+                            uiElementQueryArea, uiElementQueryOrderPoint,
+                            screenManager.activeScreen())
                             .hints().equals(hintMeshState.hintMesh.hints());
             if (!sameUiElementQuery && !backToShownHints) {
                 AreaCenter orderCenter = hintMeshConfiguration.type().order().center();
@@ -1159,8 +1160,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             }
             else {
                 newHintMesh = buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
-                        newScreenFilter, lastUiElements, uiElementQueryArea,
-                        uiElementQueryOrderPoint, screenManager.activeScreen());
+                        newScreenFilter, hintUiElements(hintMeshConfiguration.type()),
+                        uiElementQueryArea, uiElementQueryOrderPoint,
+                        screenManager.activeScreen());
             }
         }
         else {
@@ -1358,8 +1360,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         ZoomConfiguration zoom = currentMode.zoom();
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration,
                 zoom, pending.zoom(), screenFilter,
-                uiElements, uiElementQueryArea, uiElementQueryOrderPoint,
-                screenManager.activeScreen());
+                hintUiElements(hintMeshConfiguration.type()), uiElementQueryArea,
+                uiElementQueryOrderPoint, screenManager.activeScreen());
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
@@ -1405,11 +1407,19 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY)
             return true;
         if (type.type() == HintMeshTypeType.UI_OCR)
-            return type.unit() == currentType.unit() &&
-                   Objects.equals(type.language(), currentType.language());
+            return Objects.equals(type.language(), currentType.language());
         return type.type() == HintMeshTypeType.UI_VISION &&
                type.density() == currentType.density() &&
                type.minSize() == currentType.minSize();
+    }
+
+    /**
+     * The elements that the hints are built from. A ui-ocr overlay cuts the text of its last scan
+     * into the unit of the type, so a mode with another unit needs no new scan.
+     */
+    private List<UiElement> hintUiElements(HintMeshType type) {
+        return type.type() == HintMeshTypeType.UI_OCR ? recognizedText.elements(type.unit()) :
+                lastUiElements;
     }
 
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {

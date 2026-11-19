@@ -1161,6 +1161,9 @@ text-hint-mode.overlay.ocr-unit=word
 | `long-word` | The characters between two spaces. `foo.bar` is one long word. |
 | `line` | The words of one row of a container. |
 
+A switch between two modes that differ only by `ocr-unit` builds the hints from the text of the last
+scan: it does not scan again.
+
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
 Default: none, which is the first language of the Windows profile that has its OCR installed. If
 the OCR of the language is not installed, the overlay is empty. On macOS, the default finds the

@@ -33,6 +33,7 @@ class TextHintTest {
             List.of(word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
                     word("qux", new Rectangle(130, 0, 30, 20))),
             List.of(word("next", new Rectangle(0, 30, 40, 20))))));
+    private ModeMap modeMap;
     private Mode mode;
     private Rectangle activeWindowRectangle = new Rectangle(0, 0, 1920, 1080);
     private long activeWindowId = 1;
@@ -177,6 +178,19 @@ class TextHintTest {
     }
 
     @Test
+    void aSwitchToAModeWithAnotherOcrUnitBuildsItsHintsFromTheLastScan() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("long-word") + """
+                text-hint-mode.to.character-mode=+c
+                character-mode=text-hint-mode
+                character-mode.overlay.ocr-unit=character
+                """);
+        hintManager.modeChanged(modeMap.get("character-mode"));
+        assertFalse(hintManager.waitingForUiElements());
+        assertEquals(1, readLanguages.size());
+        assertEquals(19, hintManager.hintMesh().hints().size());
+    }
+
+    @Test
     void theOverlayAreaMovesWithTheActiveWindowAndToAnotherWindow() throws IOException {
         HintManager hintManager = hintManager(textHintMode("word") + """
                 text-hint-mode.overlay.area=active-window
@@ -243,11 +257,11 @@ class TextHintTest {
     }
 
     private HintManager hintManager(String properties) throws IOException {
-        mode = ConfigurationParser.parse(
+        modeMap = ConfigurationParser.parse(
                 PropertiesReader.readPropertiesFile(
                         new BufferedReader(new StringReader(properties))),
-                KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty")).modeMap().get(
-                "text-hint-mode");
+                KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty")).modeMap();
+        mode = modeMap.get("text-hint-mode");
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         switch (method.getName()) {
