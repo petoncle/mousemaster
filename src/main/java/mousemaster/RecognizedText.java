@@ -165,6 +165,27 @@ public class RecognizedText {
         return characterCenter(characterIndex);
     }
 
+    public Point firstLineStartCenter() {
+        return characterCenter(0);
+    }
+
+    /** The first character of the middle line, as M of vim: the second of four lines. */
+    public Point middleLineStartCenter() {
+        int middleLineIndex = (lines.size() - 1) / 2;
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++)
+            if (characters.get(characterIndex).lineIndex() == middleLineIndex)
+                return characterCenter(characterIndex);
+        return null;
+    }
+
+    public Point lastLineStartCenter() {
+        return characterCenter(lineStartCharacterIndex(characters.size() - 1));
+    }
+
+    public Point lastCharacterCenter() {
+        return characterCenter(characters.size() - 1);
+    }
+
     private int lineStartCharacterIndex(int characterIndex) {
         while (characterIndex > 0 && nextCharacterInSameLine(characterIndex - 1))
             characterIndex--;

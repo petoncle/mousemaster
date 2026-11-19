@@ -126,6 +126,10 @@ public class CommandRunner {
             case MoveTargetToLineStart moveTargetToLineStart -> hintManager.moveTargetToLineStart();
             case MoveTargetToLineEnd moveTargetToLineEnd -> hintManager.moveTargetToLineEnd();
             case MoveTargetToLineMiddle moveTargetToLineMiddle -> hintManager.moveTargetToLineMiddle();
+            case MoveTargetToFirstLine moveTargetToFirstLine -> hintManager.moveTargetToFirstLine();
+            case MoveTargetToMiddleLine moveTargetToMiddleLine -> hintManager.moveTargetToMiddleLine();
+            case MoveTargetToLastLine moveTargetToLastLine -> hintManager.moveTargetToLastLine();
+            case MoveTargetToLastCharacter moveTargetToLastCharacter -> hintManager.moveTargetToLastCharacter();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp();
             case NudgeDown nudgeDown -> hintManager.nudgeDown();

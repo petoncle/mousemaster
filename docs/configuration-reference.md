@@ -1228,6 +1228,9 @@ The commands:
     - `next-line-start`, `previous-line-start`, `next-line-end` and `previous-line-end`: the first
       or the last character of the next or the previous line. The place of the target in its line
       does not count: from the middle of a line, `previous-line-start` goes to the line before.
+    - `first-line`, `middle-line` and `last-line`: the first character of the first, the middle or
+      the last line of the overlay. Of four lines, the middle line is the second.
+    - `last-character`: the last character of the overlay.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

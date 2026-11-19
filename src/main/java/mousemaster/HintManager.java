@@ -478,6 +478,22 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToCharacterCenter(recognizedText.lineMiddleCenter(target()));
     }
 
+    public void moveTargetToFirstLine() {
+        moveTargetToCharacterCenter(recognizedText.firstLineStartCenter());
+    }
+
+    public void moveTargetToMiddleLine() {
+        moveTargetToCharacterCenter(recognizedText.middleLineStartCenter());
+    }
+
+    public void moveTargetToLastLine() {
+        moveTargetToCharacterCenter(recognizedText.lastLineStartCenter());
+    }
+
+    public void moveTargetToLastCharacter() {
+        moveTargetToCharacterCenter(recognizedText.lastCharacterCenter());
+    }
+
     private void moveTargetToCharacterCenter(Point characterCenter) {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;

@@ -238,7 +238,7 @@ class MotionSequenceTest {
 
     @Test
     void aSecondPrefixKeyAnEscapeOrAKeyWithNoLineOnlyEndsThePrefix() throws IOException {
-        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "g g e"));
+        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "g +leftshift z -leftshift e"));
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("g esc e");
         assertEquals(middle(prose, 1, 9), harness.target());
@@ -252,8 +252,22 @@ class MotionSequenceTest {
     }
 
     @Test
-    void shiftAndGRunNoLineAndStartNoPrefix() throws IOException {
-        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "+leftshift g g -leftshift e"));
+    void shiftAndGGoToTheLastLineAndStartNoPrefix() throws IOException {
+        assertEquals(middle(prose, 4, 7), targetAfter(prose, 1, 5, "+leftshift g -leftshift e"));
+    }
+
+    @Test
+    void ggHGoAndCtrlHomeGoToTheFirstLineMToTheMiddleLineAndGAndLToTheLastLine()
+            throws IOException {
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "g g"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 10, "+leftshift h -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 10, "g o"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "+leftctrl home -leftctrl"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 4, 10, "+leftshift m -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 10, "+leftshift g -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 10, "+leftshift l -leftshift"));
+        assertEquals(middle(code, 2, 1), targetAfter(code, 2, 9, "+leftshift g -leftshift"));
+        assertEquals(middle(code, 2, 23), targetAfter(code, 1, 5, "+leftctrl end -leftctrl"));
     }
 
     @Test
