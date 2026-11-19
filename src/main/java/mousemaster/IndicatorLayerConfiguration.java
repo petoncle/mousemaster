@@ -1,10 +1,12 @@
 package mousemaster;
 
 import mousemaster.Area.AreaBuilder;
+import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.IndicatorStroke.IndicatorStrokeBuilder;
 import mousemaster.Shadow.ShadowBuilder;
 
 import java.util.List;
+import java.util.Map;
 
 public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           IndicatorShape shape, double size,
@@ -22,6 +24,10 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           PositionAnchor endPositionAnchor,
                                           Area area, boolean follow) {
 
+    public static final Map<String, OcrUnit> ocrUnitByPlaceholder = Map.of(
+            "{targetcharacter}", OcrUnit.CHARACTER, "{targetword}", OcrUnit.WORD,
+            "{targetlongword}", OcrUnit.LONG_WORD, "{targetline}", OcrUnit.LINE);
+
     public List<IndicatorPosition> positions() {
         return endPosition == null ? List.of(position) : List.of(position, endPosition);
     }
@@ -30,6 +36,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         List<IndicatorPosition> positions = positions();
         return follow && area.size().source() == null &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.TARGET) &&
+               positions.stream().noneMatch(IndicatorPosition.targetCellPositions::contains) &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.LAST_SELECTED_HINT) &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_CENTER) &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER) &&

@@ -2522,12 +2522,14 @@ public class ConfigurationParser {
     }
 
     /** Replaces each {alias} with the names of the alias's keys, except the unresolved
-     *  placeholders, which are replaced by the keys the combo matches. */
+     *  placeholders, which are replaced by the keys the combo matches, and the placeholders of
+     *  an OCR unit, which are replaced by the text at the target. */
     private static String parseText(String text, Map<String, KeyAlias> keyAliases,
                                     Set<String> unresolvedPlaceholders) {
         Matcher placeholders = UnresolvedAliasComboPropertyValue.placeholderPattern.matcher(text);
         return placeholders.replaceAll(match -> {
-            if (unresolvedPlaceholders.contains(match.group()))
+            if (unresolvedPlaceholders.contains(match.group()) ||
+                IndicatorLayerConfiguration.ocrUnitByPlaceholder.containsKey(match.group()))
                 return match.group();
             if (!match.group(1).isEmpty())
                 throw new IllegalArgumentException("Invalid text " + text + ": " +
@@ -3796,7 +3798,7 @@ public class ConfigurationParser {
                                     Map.of();
                     parsedValue = new UnresolvedAliasComboPropertyValue(
                             parseText(comboPropertyValue.valueString(), keyAliases,
-                                    unresolvedPlaceholders), remap);
+                                    unresolvedPlaceholders), unresolvedPlaceholders, remap);
                 }
                 else if (isTimeline(comboPropertyValue.valueString())) {
                     for (ModePropertyPath comboMutationPath : comboMutationPaths)

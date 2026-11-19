@@ -14,8 +14,8 @@ import java.util.List;
  */
 public class RecognizedText {
 
-    private record TextCharacter(Rectangle rectangle, int lineIndex, boolean longWordStart,
-                                 boolean keyword) {
+    public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
+                                boolean longWordStart, boolean keyword) {
     }
 
     private final List<TextContainer> containers;
@@ -32,12 +32,14 @@ public class RecognizedText {
                 int characterStart = characterBreaks.first();
                 for (int characterIndex = 0; characterIndex < word.characterRectangles().size();
                      characterIndex++) {
+                    int characterEnd = characterBreaks.next();
                     int codePoint = word.text().codePointAt(characterStart);
                     characters.add(new TextCharacter(
+                            word.text().substring(characterStart, characterEnd),
                             word.characterRectangles().get(characterIndex), lineIndex,
                             characterIndex == 0,
                             Character.isLetterOrDigit(codePoint) || codePoint == '_'));
-                    characterStart = characterBreaks.next();
+                    characterStart = characterEnd;
                 }
             }
         }
@@ -80,6 +82,21 @@ public class RecognizedText {
             }
         }
         return elements;
+    }
+
+    /** The characters of the unit of the character nearest to the point. */
+    public List<TextCharacter> unitCharacters(OcrUnit ocrUnit, Point point) {
+        if (characters.isEmpty())
+            return List.of();
+        int nearestCharacterIndex = nearestCharacterIndex(point);
+        int startCharacterIndex = nearestCharacterIndex;
+        while (startCharacterIndex > 0 &&
+               nextCharacterInSameUnit(ocrUnit, startCharacterIndex - 1))
+            startCharacterIndex--;
+        int endCharacterIndex = nearestCharacterIndex;
+        while (nextCharacterInSameUnit(ocrUnit, endCharacterIndex))
+            endCharacterIndex++;
+        return characters.subList(startCharacterIndex, endCharacterIndex + 1);
     }
 
     public Point nextCharacterCenter(Point point) {
@@ -175,6 +192,16 @@ public class RecognizedText {
         return characterIndex + 1 < characters.size() &&
                characters.get(characterIndex + 1).lineIndex() ==
                characters.get(characterIndex).lineIndex();
+    }
+
+    private boolean nextCharacterInSameUnit(OcrUnit ocrUnit, int characterIndex) {
+        return switch (ocrUnit) {
+            case CHARACTER -> false;
+            case WORD -> nextCharacterInSameWord(characterIndex);
+            case LONG_WORD -> characterIndex + 1 < characters.size() &&
+                              !characters.get(characterIndex + 1).longWordStart();
+            case LINE -> nextCharacterInSameLine(characterIndex);
+        };
     }
 
 }

@@ -190,6 +190,14 @@ class AnimationTest {
     }
 
     @Test
+    void aTextFromAComboKeepsTheTextAtTheTargetForTheIndicator() {
+        load("key-alias.move=i j",
+                "idle-mode.indicator.text= | +move -> {move} {targetline}");
+        tap("j");
+        assertEquals("J {targetline}", text());
+    }
+
+    @Test
     void aRemapShowsAKeyAsAnything() {
         load("key-alias.move=i j",
                 "idle-mode.indicator.text= | +move -> move=up left -> {move} moves");

@@ -138,6 +138,60 @@ class IndicatorWindowImageTest {
     }
 
     @Test
+    void aSpanOfARichTextHasTheBackgroundColorAndTheFontWeightOfItsStyleSheet() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        int[] inkWidths = new int[2];
+        for (int boldIndex = 0; boldIndex < 2; boldIndex++) {
+            IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                    "idle-mode.indicator.text-style-sheet=td { color: #0000FF } " +
+                    ".target { background-color: #FF0000; " +
+                    (boldIndex == 0 ? "" : "font-weight: bold; ") + "}",
+                    "idle-mode.indicator.text=<table><tr><td>m<span class=target>mmm</span>m" +
+                    "</table>",
+                    "idle-mode.indicator.fill-opacity=0",
+                    "idle-mode.indicator.stroke-thickness=0");
+            IndicatorRenderer.IndicatorImage image = argb(render(new IndicatorRenderer(),
+                    indicator, Set.of(), 500));
+            boolean red = false;
+            for (int argb : image.argb())
+                red |= (argb >> 16 & 255) > 200 && (argb >> 8 & 255) < 50 && (argb & 255) < 50;
+            assertTrue(red);
+            inkWidths[boldIndex] = ink(image).width();
+        }
+        assertTrue(inkWidths[1] > inkWidths[0], inkWidths[0] + " " + inkWidths[1]);
+    }
+
+    @Test
+    void aLayerAtTheTopOfTheTargetCellIsAboveItOrBelowItWhereItDoesNotFitAbove() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.position=target-cell-top", "idle-mode.indicator.size=20",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-thickness=0");
+        assertEquals(new Rectangle(495, 480, 20, 20),
+                inkBox(render(indicator, new Rectangle(500, 500, 10, 30))));
+        assertEquals(new Rectangle(495, 35, 20, 20),
+                inkBox(render(indicator, new Rectangle(500, 5, 10, 30))));
+    }
+
+    @Test
+    void aLayerAtTheLeftOfTheTargetCellIsLeftOfItOrRightOfItWhereItDoesNotFitLeft() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.position=target-cell-left", "idle-mode.indicator.size=20",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-thickness=0");
+        assertEquals(new Rectangle(480, 505, 20, 20),
+                inkBox(render(indicator, new Rectangle(500, 500, 10, 30))));
+        assertEquals(new Rectangle(15, 505, 20, 20),
+                inkBox(render(indicator, new Rectangle(5, 500, 10, 30))));
+    }
+
+    private static WindowImage render(IndicatorConfiguration indicator, Rectangle targetCell) {
+        return new IndicatorRenderer().renderWindowImage(indicator, Set.of("indicator"), Map.of(),
+                Map.of(Area.TARGET_CELL, targetCell), Map.of(), new Rectangle(100, 100, 32, 32),
+                new Point(4, 4), Set.of(SCREEN), null, lastSelectedHintColors("#000000"));
+    }
+
+    @Test
     void aTextIsKeptOnTheScreenAndAShapeIsNot() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         String[] label = {"idle-mode.indicator.shape=text",

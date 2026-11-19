@@ -444,6 +444,18 @@ normal-mode.cheatsheet-indicator.fill-color=#1A1B26
 - The padding of an outer table is the margin between the text and its box. The width of the table
   is where the text wraps: `<table width=200>`.
 
+`{targetcharacter}`, `{targetword}`, `{targetlongword}` and `{targetline}` in a text show the
+text at the target of a `ui-ocr` overlay. They show the character, the word, the long word and the
+line (see [`ocr-unit`](#ocr-ui-hints)). Their characters show as text, `<` included. The character
+of the target is in `<span class=target>`, which the style sheet can style:
+
+```properties
+vim-mode.lens-indicator.shape=rectangle
+vim-mode.lens-indicator.position=target-cell-top
+vim-mode.lens-indicator.text-style-sheet=td { color: #C0CAF5; } .target { background-color: #7AA2F7; font-weight: bold; }
+vim-mode.lens-indicator.text=<table cellpadding=3><tr><td>{targetlongword}</table>
+```
+
 Keys in a text:
 
 - `{alias}` shows the names of the keys of a [key alias](#key-aliases): `{exit}` shows `q p`.
@@ -483,6 +495,7 @@ Keys in a text:
 | `active-screen-center` | The center of the screen with the cursor. |
 | `active-screen-top-left`, `active-screen-top-right`, `active-screen-bottom-left`, `active-screen-bottom-right` | That corner of the screen with the cursor. |
 | `target` | The [target](#target). |
+| `target-cell-top`, `target-cell-bottom`, `target-cell-left`, `target-cell-right` | Outside the cell of the overlay that has the target, or the nearest cell, centered on that edge of the cell. Without a cell, next to the target. If the layer does not fit on that side of the screen, it goes to the other side of the cell. |
 | `last-selected-hint` | The hotspot of the last selected hint. Before the first selection, the cursor. |
 | `active-window-center` | The center of the active window. |
 | `last-overlay-area-center` | The center of the area of the overlay of the previous mode. |

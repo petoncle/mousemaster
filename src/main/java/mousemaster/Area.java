@@ -2,6 +2,9 @@ package mousemaster;
 
 public record Area(AreaSize size, AreaCenter center) {
 
+    public static final Area TARGET_CELL =
+            new Area(new AreaSize(AreaSizeSource.TARGET_CELL, 1, 1, 0, 0, 0, 0), null);
+
     /** The center area-center sets, else the one of the area, which a mutation can change. */
     public AreaCenter centerOrDefault() {
         return center != null || size.source() == null ? center : defaultCenter(size.source());

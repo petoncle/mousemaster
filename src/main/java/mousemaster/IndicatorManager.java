@@ -1,7 +1,9 @@
 package mousemaster;
 
 import mousemaster.AnimationPlayer.RunningTimeline;
+import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.IndicatorPosition.PointIndicatorPosition;
+import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.platform.Overlay;
 
 import java.util.ArrayList;
@@ -157,6 +159,10 @@ public class IndicatorManager implements ModeListener, ComboListener {
             if (layer.enabled() && layer.area().size().source() != null)
                 newRectangleByArea.put(layer.area(),
                         hintManager.areaRectangleWithoutInsets(layer.area()));
+            else if (layer.enabled() && layer.positions().stream().anyMatch(
+                    IndicatorPosition.targetCellPositions::contains))
+                newRectangleByArea.put(Area.TARGET_CELL,
+                        hintManager.areaRectangleWithoutInsets(Area.TARGET_CELL));
         Map<Point, HintRectangles> newHintRectanglesByPoint = new HashMap<>();
         for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
             if (!layer.enabled() || layer.positionAnchor() == PositionAnchor.POINT &&
@@ -202,11 +208,37 @@ public class IndicatorManager implements ModeListener, ComboListener {
         updateCopies(delta, previousRunningTimelineByPropertyPath);
         Map<String, IndicatorLayerConfiguration> layerByName =
                 new LinkedHashMap<>(indicator.layerByName());
-        layerByName.replaceAll((layerName, layer) ->
-                layer.enabled() && shapeCount(layer) == 0 ?
-                        layer.builder().enabled(false).build() : layer);
+        layerByName.replaceAll((layerName, layer) -> {
+            if (layer.enabled() && shapeCount(layer) == 0)
+                return layer.builder().enabled(false).build();
+            String text = layer.text();
+            for (Map.Entry<String, OcrUnit> entry :
+                    IndicatorLayerConfiguration.ocrUnitByPlaceholder.entrySet())
+                if (text.contains(entry.getKey()))
+                    text = text.replace(entry.getKey(), targetText(entry.getValue()));
+            return text.equals(layer.text()) ? layer : layer.builder().text(text).build();
+        });
         return new IndicatorConfiguration(indicator.renderAsCursor(),
                 indicator.excludeFromCapture(), layerByName);
+    }
+
+    private String targetText(OcrUnit ocrUnit) {
+        List<TextCharacter> unitCharacters = hintManager.targetUnitCharacters(ocrUnit);
+        if (unitCharacters.isEmpty())
+            return "";
+        Rectangle targetCharacterRectangle = HintManager.nearestCell(
+                unitCharacters.stream().map(TextCharacter::rectangle).toList(),
+                hintManager.target());
+        StringBuilder text = new StringBuilder();
+        for (TextCharacter unitCharacter : unitCharacters) {
+            if (!text.isEmpty() && unitCharacter.longWordStart())
+                text.append(' ');
+            String characterText = unitCharacter.text().replace("&", "&amp;")
+                                                .replace("<", "&lt;").replace(">", "&gt;");
+            text.append(unitCharacter.rectangle().equals(targetCharacterRectangle) ?
+                    "<span class=target>" + characterText + "</span>" : characterText);
+        }
+        return text.toString();
     }
 
     private int shapeCount(IndicatorLayerConfiguration layer) {

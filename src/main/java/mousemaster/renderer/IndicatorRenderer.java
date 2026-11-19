@@ -731,6 +731,30 @@ public final class IndicatorRenderer {
         if (position == PointIndicatorPosition.ACTIVE_SCREEN_CENTER)
             return new Point(screen.x() + (screen.width() - layerSizeWithStroke.width()) / 2.0,
                     screen.y() + (screen.height() - layerSizeWithStroke.height()) / 2.0);
+        if (IndicatorPosition.targetCellPositions.contains(position)) {
+            Rectangle targetCell = anchor.rectangleByArea().get(Area.TARGET_CELL);
+            Rectangle targetCellScreen = ScreenManager.nearestScreenContaining(anchor.screens(),
+                    targetCell.center().x(), targetCell.center().y()).rectangle();
+            if (zoom != null)
+                targetCell = zoom.zoomedRectangle(targetCell);
+            double width = layerSizeWithStroke.width();
+            double height = layerSizeWithStroke.height();
+            if (position == PointIndicatorPosition.TARGET_CELL_TOP ||
+                position == PointIndicatorPosition.TARGET_CELL_BOTTOM) {
+                boolean above = position == PointIndicatorPosition.TARGET_CELL_TOP ?
+                        targetCell.y() - height >= targetCellScreen.y() :
+                        targetCell.y() + targetCell.height() + height >
+                        targetCellScreen.y() + targetCellScreen.height();
+                return new Point(targetCell.center().x() - width / 2,
+                        above ? targetCell.y() - height : targetCell.y() + targetCell.height());
+            }
+            boolean onLeft = position == PointIndicatorPosition.TARGET_CELL_LEFT ?
+                    targetCell.x() - width >= targetCellScreen.x() :
+                    targetCell.x() + targetCell.width() + width >
+                    targetCellScreen.x() + targetCellScreen.width();
+            return new Point(onLeft ? targetCell.x() - width : targetCell.x() + targetCell.width(),
+                    targetCell.center().y() - height / 2);
+        }
         boolean screenRight = position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT ||
                               position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT;
         boolean screenBottom = position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT ||

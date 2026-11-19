@@ -2,18 +2,21 @@ package mousemaster;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public record UnresolvedAliasComboPropertyValue(String text,
+public record UnresolvedAliasComboPropertyValue(String text, Set<String> unresolvedPlaceholders,
                                                 Map<String, AliasRemap<String>> remapByName) {
 
     static final Pattern placeholderPattern = Pattern.compile("\\{(!?)([^}]*)}");
 
     String resolve(AliasResolution resolution) {
         return placeholderPattern.matcher(text).replaceAll(match -> {
+            if (!unresolvedPlaceholders.contains(match.group()))
+                return match.group();
             String name = match.group(2);
             List<Key> keys = match.group(1).isEmpty() ?
                     resolution.keysByAlias().getOrDefault(name, List.of()) :

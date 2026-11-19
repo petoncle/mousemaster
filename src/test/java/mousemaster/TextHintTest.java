@@ -123,6 +123,36 @@ class TextHintTest {
     }
 
     @Test
+    void aLayerTextShowsEachUnitAtTheTargetWithItsCharacterInASpan() throws IOException {
+        containers = List.of(new TextContainer(List.of(List.of(
+                word("ab<cd", new Rectangle(0, 0, 50, 20)),
+                word("e", new Rectangle(60, 0, 10, 20))))));
+        HintManager hintManager = hintManager(characterNudgeMode() + """
+                text-hint-mode.lens-indicator.shape=rectangle
+                text-hint-mode.lens-indicator.text={targetcharacter}/{targetword}/{targetlongword}/{targetline}
+                """);
+        hintManager.mouseMoved(15, 10);
+        List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
+        IndicatorManager indicatorManager = new IndicatorManager((Overlay) Proxy.newProxyInstance(
+                Overlay.class.getClassLoader(), new Class<?>[] {Overlay.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("setIndicator"))
+                        drawnIndicators.add((IndicatorConfiguration) args[0]);
+                    return null;
+                }), new AnimationPlayer(Map.of()), hintManager, () -> new App("test.exe"));
+        indicatorManager.modeChanged(mode);
+        indicatorManager.update(0);
+        assertEquals("<span class=target>b</span>/a<span class=target>b</span>/" +
+                     "a<span class=target>b</span>&lt;cd/a<span class=target>b</span>&lt;cd e",
+                drawnIndicators.getLast().layerByName().get("lens-indicator").text());
+        hintManager.mouseMoved(65, 10);
+        indicatorManager.update(0);
+        assertEquals("<span class=target>e</span>/<span class=target>e</span>/" +
+                     "<span class=target>e</span>/ab&lt;cd <span class=target>e</span>",
+                drawnIndicators.getLast().layerByName().get("lens-indicator").text());
+    }
+
+    @Test
     void nextWordStartMovesTheTargetToTheNextWord() throws IOException {
         HintManager hintManager = hintManager(textHintMode("character"));
         hintManager.mouseMoved(5, 10);

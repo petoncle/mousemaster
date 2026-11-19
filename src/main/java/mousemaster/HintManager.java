@@ -5,6 +5,7 @@ import mousemaster.HintMeshType.HintMeshTypeType;
 import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.PositionHistoryIsolationKey.ActiveAppPositionHistoryIsolationKey;
 import mousemaster.PositionHistoryIsolationKey.NonePositionHistoryIsolationKey;
+import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
@@ -855,7 +856,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return nearestCell(cells, from).center();
     }
 
-    private static Rectangle nearestCell(List<Rectangle> cells, Point from) {
+    static Rectangle nearestCell(List<Rectangle> cells, Point from) {
         return cells.stream()
                     .min(Comparator.comparingDouble((Rectangle cell) -> {
                                        Point nearestPixel = cell.nearestPixel(from.x(), from.y());
@@ -1262,6 +1263,10 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public boolean waitingForUiElements() {
         return pendingUiHintQuery != null;
+    }
+
+    public List<TextCharacter> targetUnitCharacters(OcrUnit ocrUnit) {
+        return vision.recognizedText().unitCharacters(ocrUnit, target());
     }
 
     public boolean moveFailed() {
