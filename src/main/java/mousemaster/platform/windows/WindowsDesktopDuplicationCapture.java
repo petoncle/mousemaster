@@ -57,9 +57,6 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
     private static final int D3D11_CPU_ACCESS_READ = 0x20000;
     private static final int D3D11_MAP_READ = 1;
 
-    private static final List<int[]> wholeFrame =
-            List.of(new int[] {0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE});
-
     private Pointer duplication;
     private Pointer staging;
     private int width;
@@ -129,7 +126,7 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
     }
 
     /** Reads the areas that changed into a desktop kept across frames. */
-    private void readTexture(Pointer texture, List<int[]> changedRectangles) {
+    private void readTexture(Pointer texture, List<Rectangle> changedRectangles) {
         WindowsDesktopDuplication.Texture2DDesc desc = new WindowsDesktopDuplication.Texture2DDesc();
         callVoid(texture, ID3D11TEXTURE2D_GETDESC, desc.getPointer());
         desc.read();
@@ -145,10 +142,10 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
             int rowPitch = mapped.rowPitch;
             if (desktop == null || desktop.length != width * 4 * height) {
                 desktop = new byte[width * 4 * height];
-                readRectangle(mapped.pData, rowPitch, wholeFrame.getFirst());
+                readRectangle(mapped.pData, rowPitch, wholeFrame());
             }
             else {
-                for (int[] rectangle : changedRectangles)
+                for (Rectangle rectangle : changedRectangles)
                     readRectangle(mapped.pData, rowPitch, rectangle);
             }
         }
@@ -157,11 +154,11 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
         }
     }
 
-    private void readRectangle(Pointer pixels, int rowPitch, int[] rectangle) {
-        int left = Math.clamp(rectangle[0], 0, width);
-        int top = Math.clamp(rectangle[1], 0, height);
-        int right = Math.clamp(rectangle[2], left, width);
-        int bottom = Math.clamp(rectangle[3], top, height);
+    private void readRectangle(Pointer pixels, int rowPitch, Rectangle rectangle) {
+        int left = Math.clamp(rectangle.x(), 0, width);
+        int top = Math.clamp(rectangle.y(), 0, height);
+        int right = Math.clamp(rectangle.x() + rectangle.width(), left, width);
+        int bottom = Math.clamp(rectangle.y() + rectangle.height(), top, height);
         int pixelCount = right - left;
         if (pixelCount <= 0)
             return;
@@ -226,35 +223,42 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
      * desktop as of the last time it was written: areas that have not changed since are stale
      * in it. Those that changed are what moved, plus what was redrawn.
      */
-    private List<int[]> changedRectangles(Memory frameInfo) {
-        List<int[]> rectangles = new ArrayList<>();
+    private List<Rectangle> changedRectangles(Memory frameInfo) {
+        List<Rectangle> rectangles = new ArrayList<>();
         int metadataSize = frameInfo.getInt(TOTAL_METADATA_BUFFER_SIZE);
         if (metadataSize <= 0)
-            return wholeFrame;
+            return List.of(wholeFrame());
         Memory metadata = new Memory(metadataSize);
         IntByReference written = new IntByReference();
         HRESULT hr = call(duplication, IDXGIOUTPUTDUPLICATION_GETFRAMEMOVERECTS,
                 metadataSize, metadata, written);
         if (hr.intValue() != S_OK)
-            return wholeFrame;
+            return List.of(wholeFrame());
         int moved = written.getValue();
         for (int at = 0; at + MOVE_RECT_SIZE <= moved; at += MOVE_RECT_SIZE)
             rectangles.add(readRect(metadata, at + MOVE_RECT_DESTINATION));
         hr = call(duplication, IDXGIOUTPUTDUPLICATION_GETFRAMEDIRTYRECTS,
                 metadataSize - moved, metadata.share(moved), written);
         if (hr.intValue() != S_OK)
-            return wholeFrame;
+            return List.of(wholeFrame());
         for (int at = 0; at + RECT_SIZE <= written.getValue(); at += RECT_SIZE)
             rectangles.add(readRect(metadata.share(moved), at));
         logger.debug("Frame metadata " + metadataSize + " bytes, " + rectangles.size() +
                      " changed rectangles" + (rectangles.size() == 1 ?
-                " " + java.util.Arrays.toString(rectangles.getFirst()) : ""));
+                " " + rectangles.getFirst() : ""));
         return rectangles;
     }
 
-    private static int[] readRect(Pointer metadata, int at) {
-        return new int[] {metadata.getInt(at), metadata.getInt(at + 4),
-                          metadata.getInt(at + 8), metadata.getInt(at + 12)};
+    private static Rectangle readRect(Pointer metadata, int at) {
+        int left = metadata.getInt(at);
+        int top = metadata.getInt(at + 4);
+        int right = metadata.getInt(at + 8);
+        int bottom = metadata.getInt(at + 12);
+        return new Rectangle(left, top, right - left, bottom - top);
+    }
+
+    private Rectangle wholeFrame() {
+        return new Rectangle(0, 0, width, height);
     }
 
     @Override
