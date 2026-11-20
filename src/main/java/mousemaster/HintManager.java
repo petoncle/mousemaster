@@ -21,6 +21,7 @@ import java.util.concurrent.Future;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.IntStream;
 
 public class HintManager implements ModeListener, MousePositionListener {
 
@@ -1920,8 +1921,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .toList();
     }
 
-    private Map<List<Key>, Point> hotspotByKeySequence(PositionHistory savedPositionHistory,
-                                                     List<Hint> hints, Zoom zoom) {
+    private static Map<Rectangle, Point> savedPositionByHintCell(
+            PositionHistory savedPositionHistory) {
         Map<Rectangle, Point> savedPositionByHintCell = new HashMap<>();
         if (savedPositionHistory != null)
             for (Point position : savedPositionHistory.positions()) {
@@ -1929,6 +1930,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                 if (hintCell != null)
                     savedPositionByHintCell.put(hintCell, position);
             }
+        return savedPositionByHintCell;
+    }
+
+    private Map<List<Key>, Point> hotspotByKeySequence(PositionHistory savedPositionHistory,
+                                                     List<Hint> hints, Zoom zoom) {
+        Map<Rectangle, Point> savedPositionByHintCell =
+                savedPositionByHintCell(savedPositionHistory);
         boolean hotspotsCentered = hotspotsCentered();
         if (hotspotsCentered && savedPositionByHintCell.isEmpty())
             return Map.of();
@@ -1940,19 +1948,20 @@ public class HintManager implements ModeListener, MousePositionListener {
             Rectangle cell = unzoomedHintCell(hint, zoom);
             Point center = unzoomedHintCenter(hint, zoom);
             Point hotspot = savedPositionByHintCell.get(cell);
-            if (hotspot == null && !hotspotsCentered) {
-                Screen screen =
-                        ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
-                hotspot = screen.rectangle().nearestPoint(
-                        Math.round(hotspotCoordinate(cell, true) +
-                                   hotspotXOffset * screen.scale()),
-                        Math.round(hotspotCoordinate(cell, false) +
-                                   hotspotYOffset * screen.scale()));
-            }
+            if (hotspot == null && !hotspotsCentered)
+                hotspot = cellHotspot(cell, center, screens);
             if (hotspot != null && (!hotspotsCentered || !hotspot.equals(center)))
                 hotspotByKeySequence.put(hint.keySequence(), zoom.zoomedPoint(hotspot));
         }
         return hotspotByKeySequence;
+    }
+
+    /** The point that the hotspot settings give in the cell. */
+    private Point cellHotspot(Rectangle cell, Point center, Set<Screen> screens) {
+        Screen screen = ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
+        return screen.rectangle().nearestPoint(
+                Math.round(hotspotCoordinate(cell, true) + hotspotXOffset * screen.scale()),
+                Math.round(hotspotCoordinate(cell, false) + hotspotYOffset * screen.scale()));
     }
 
     private static boolean hasHotspot(Hint hint) {
@@ -2766,6 +2775,49 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void clearPositionHistory(String positionHistoryName) {
         positionHistory(positionHistoryName).clear();
         showSavedPositions(positionHistoryName);
+    }
+
+    /** The hotspots of the hints are a list in the order of the hints. The cell that the target
+     *  is in, or the nearest cell, and the side of its hotspot that the target is on give the
+     *  place of the target in the list. */
+    public void cycleHint(boolean forward, int multiplier) {
+        List<Hint> hints = hintMesh == null ? List.of() :
+                hintMesh.hints().stream().filter(HintManager::hasCell).toList();
+        if (hints.isEmpty()) {
+            moveFailed = true;
+            return;
+        }
+        Map<Rectangle, Point> savedPositionByHintCell =
+                savedPositionByHintCell(savedPositionHistory(currentMode.hintMesh()));
+        Set<Screen> screens = screenManager.screens();
+        List<Rectangle> cells = new ArrayList<>();
+        Map<Rectangle, Point> hotspotByCell = new HashMap<>();
+        for (Hint hint : hints) {
+            Rectangle cell = unzoomedHintCell(hint, currentZoom);
+            Point savedPosition = savedPositionByHintCell.get(cell);
+            cells.add(cell);
+            hotspotByCell.put(cell, savedPosition != null ? savedPosition :
+                    cellHotspot(cell, unzoomedHintCenter(hint, currentZoom), screens));
+        }
+        Point target = target();
+        int targetHintIndex = IntStream.range(0, cells.size()).boxed().min(
+                Comparator.comparingDouble(index -> {
+                    Point nearestPixel = cells.get(index).nearestPixel(target.x(), target.y());
+                    return Math.hypot(nearestPixel.x() - target.x(),
+                            nearestPixel.y() - target.y());
+                })).orElseThrow();
+        double targetHotspotX = hotspotByCell.get(cells.get(targetHintIndex)).x();
+        int offset = (forward ? 1 : -1) * Math.max(1, multiplier);
+        int cycledHintIndex = offset > 0 ?
+                (target.x() < targetHotspotX ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
+                (target.x() > targetHotspotX ? targetHintIndex : targetHintIndex - 1) + offset + 1;
+        if (currentMode.hintMesh().cycleWrapEnabled())
+            cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
+        else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size()) {
+            moveFailed = true;
+            return;
+        }
+        moveTargetTo(hotspotByCell.get(cells.get(cycledHintIndex)));
     }
 
     public void cyclePosition(String positionHistoryName, int offset) {

@@ -349,10 +349,73 @@ class TextHintTest {
         assertEquals(captureCountBeforeTheScan + 1, captureCount);
     }
 
+    @Test
+    void aCycleGoesToTheHotspotOfTheNextOrThePreviousHint() throws IOException {
+        HintManager hintManager = hintManager(filterMode("ba"));
+        hintManager.mouseMoved(5, 10);
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(90, 10), hintManager.target());
+        hintManager.cycleHint(false, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        hintManager.mouseMoved(55, 10);
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(90, 10), hintManager.target());
+        hintManager.mouseMoved(85, 10);
+        hintManager.cycleHint(false, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        hintManager.mouseMoved(45, 10);
+        hintManager.cycleHint(true, 2);
+        assertEquals(new Point(90, 10), hintManager.target());
+    }
+
+    @Test
+    void aCycleAfterTheLastHintFailsUnlessTheCycleWraps() throws IOException {
+        HintManager hintManager = hintManager(filterMode("ba"));
+        assertFalse(mode.hintMesh().cycleWrapEnabled());
+        hintManager.mouseMoved(95, 10);
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(95, 10), hintManager.target());
+        assertTrue(hintManager.moveFailed());
+        hintManager = hintManager(
+                filterMode("ba") + "text-hint-mode.overlay.cycle-wrap-enabled=true\n");
+        assertTrue(mode.hintMesh().cycleWrapEnabled());
+        hintManager.mouseMoved(95, 10);
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        hintManager.cycleHint(false, 1);
+        assertEquals(new Point(90, 10), hintManager.target());
+        assertFalse(hintManager.moveFailed());
+    }
+
+    @Test
+    void cycleNextHintOnAKeyTakesTheMultiplier() throws IOException {
+        Path configurationPath = Files.createTempFile("cycle-hint", ".properties");
+        Files.write(configurationPath, List.of(
+                "key-alias.digit=0 1 2 3 4 5 6 7 8 9",
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "search-register.text=ba",
+                "text-mode.overlay.match-register=search-register",
+                "text-mode.overlay.filter=matches",
+                "text-mode.write.multiplier=+digit",
+                "text-mode.cycle-next.hint=+n",
+                "text-mode.cycle-previous.hint=+p",
+                "text-mode.mouse.smooth-jump-enabled=false"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
+        harness.moveMouse(5, 10);
+        harness.keys("t wait-100 2 n");
+        assertEquals(new Point(90, 10), harness.target());
+        harness.keys("p");
+        assertEquals(new Point(50, 10), harness.target());
+    }
+
     private static String filterMode(String registerText) {
         return textHintMode("word") + "search-register.text=" + registerText + "\n" + """
                 text-hint-mode.overlay.match-register=search-register
                 text-hint-mode.overlay.filter=matches
+                text-hint-mode.mouse.smooth-jump-enabled=false
                 """;
     }
 

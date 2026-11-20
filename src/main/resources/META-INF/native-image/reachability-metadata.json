@@ -6624,6 +6624,7 @@
             "mousemaster.MatchCase",
             "mousemaster.MatchSyntax",
             "mousemaster.HintFilter",
+            "boolean",
             "int"
           ]
         },
@@ -6685,6 +6686,10 @@
         },
         {
           "name": "filter",
+          "parameterTypes": []
+        },
+        {
+          "name": "cycleWrapEnabled",
           "parameterTypes": []
         },
         {

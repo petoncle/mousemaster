@@ -20,6 +20,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     MatchCase matchCase,
                                     MatchSyntax matchSyntax,
                                     HintFilter filter,
+                                    boolean cycleWrapEnabled,
                                     int z) {
 
     public static class HintMeshConfigurationBuilder {
@@ -40,6 +41,7 @@ public record HintMeshConfiguration(boolean enabled,
         private MatchCase matchCase;
         private MatchSyntax matchSyntax;
         private HintFilter filter;
+        private Boolean cycleWrapEnabled;
         private Integer z;
 
         public HintMeshConfigurationBuilder enabled(Boolean enabled) {
@@ -120,6 +122,11 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
+        public HintMeshConfigurationBuilder cycleWrapEnabled(Boolean cycleWrapEnabled) {
+            this.cycleWrapEnabled = cycleWrapEnabled;
+            return this;
+        }
+
         public HintMeshConfigurationBuilder z(Integer z) {
             this.z = z;
             return this;
@@ -181,6 +188,10 @@ public record HintMeshConfiguration(boolean enabled,
             return filter;
         }
 
+        public Boolean cycleWrapEnabled() {
+            return cycleWrapEnabled;
+        }
+
         public Integer z() {
             return z;
         }
@@ -194,7 +205,7 @@ public record HintMeshConfiguration(boolean enabled,
                     modeAfterSelection,
                     savedPositionHistory,
                     eatUnusedSelectionKeys, matchRegister, matchCase, matchSyntax,
-                    filter, z);
+                    filter, cycleWrapEnabled, z);
         }
 
     }

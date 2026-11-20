@@ -313,6 +313,7 @@ public class ConfigurationParser {
         hintMesh.matchCase(MatchCase.LETTER);
         hintMesh.matchSyntax(MatchSyntax.LITERAL);
         hintMesh.filter(HintFilter.NONE);
+        hintMesh.cycleWrapEnabled(false);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -3405,6 +3406,7 @@ public class ConfigurationParser {
             case "match-case" -> ModePropertyHandler.of(prefix.append("matchCase"), v -> MatchCase.fromString(v), v -> hintMeshBuilder.matchCase(v));
             case "match-syntax" -> ModePropertyHandler.of(prefix.append("matchSyntax"), v -> MatchSyntax.fromString(v), v -> hintMeshBuilder.matchSyntax(v));
             case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
+            case "cycle-wrap-enabled" -> ModePropertyHandler.of(prefix.append("cycleWrapEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.cycleWrapEnabled(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -4540,9 +4542,9 @@ public class ConfigurationParser {
                     new ToggleSavePosition(checkedPositionHistoryName(propertyName, argument));
             case "clear" -> "multiplier".equals(argument) ? new ClearMultiplier() :
                     new ClearPositionHistory(checkedPositionHistoryName(propertyName, argument));
-            case "cycle-next" ->
+            case "cycle-next" -> "hint".equals(argument) ? new CycleNextHint() :
                     new CycleNextPosition(checkedPositionHistoryName(propertyName, argument));
-            case "cycle-previous" ->
+            case "cycle-previous" -> "hint".equals(argument) ? new CyclePreviousHint() :
                     new CyclePreviousPosition(checkedPositionHistoryName(propertyName, argument));
             case "start" -> new StartAnimation(
                     checkedAnimationName(propertyName, argument, animationConfigurationByName));
@@ -5207,6 +5209,8 @@ public class ConfigurationParser {
                     builder.matchSyntax(parent.matchSyntax());
                 if (builder.filter() == null)
                     builder.filter(parent.filter());
+                if (builder.cycleWrapEnabled() == null)
+                    builder.cycleWrapEnabled(parent.cycleWrapEnabled());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }

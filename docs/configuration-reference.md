@@ -340,6 +340,9 @@ normal-mode.nudge.down=+j
   while there is no multiplier.
 - `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
   distance.
+- `cycle-next.hint` and `cycle-previous.hint` take the multiplier: they go n hints further. If
+  fewer than n hints are left, the target does not move. With `overlay.cycle-wrap-enabled=true`,
+  the count continues at the other end of the hints.
 - The [points of the text](#points-of-the-text) take the multiplier, but `matching-bracket` does
   not.
 - A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
@@ -1752,6 +1755,14 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   `scan=-isoverlayareamoving wait-100` scans again 100 ms after the overlay area stops. With
   `area=active-window`, a switch to another window moves the area.
 - **`move-target-to.<point>`** / **`move-to.<point>`**: See [Hint selection](#hint-selection).
+- **`cycle-next.hint`** / **`cycle-previous.hint`**: Move the target to the hotspot of the next or
+  the previous hint, in the order of the hints.
+  - The place of the target is a cell, and the side of the hotspot of that cell that the target is
+    on. The cell is the cell that the target is in, or else the nearest cell.
+  - After the last hint, or before the first one, the target does not move, and `ismovefailed` is
+    pressed.
+  - **`overlay.cycle-wrap-enabled`**: If `true`, the hint after the last one is the first one, and
+    the hint before the first one is the last one. Default: `false`.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with
   the `mouse` speed. A switch to a mode where the mouse follows the target stops a move of the
