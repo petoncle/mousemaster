@@ -157,6 +157,7 @@ class HotspotBoxTest {
         hintMeshRenderer.hideHintMesh();
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();
+        QtManager.processEvents();
         return colors;
     }
 
