@@ -4,6 +4,8 @@ public record Area(AreaSize size, AreaCenter center) {
 
     public static final Area TARGET_CELL =
             new Area(new AreaSize(AreaSizeSource.TARGET_CELL, 1, 1, 0, 0, 0, 0), null);
+    public static final Area ACTIVE_WINDOW =
+            new Area(new AreaSize(AreaSizeSource.ACTIVE_WINDOW, 1, 1, 0, 0, 0, 0), null);
 
     /** The center area-center sets, else the one of the area, which a mutation can change. */
     public AreaCenter centerOrDefault() {

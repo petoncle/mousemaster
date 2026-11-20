@@ -83,6 +83,28 @@ class IndicatorWindowImageTest {
     }
 
     @Test
+    void aLayerAtACornerOfTheActiveWindowIsInsideTheWindowAtThatCorner() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle window = new Rectangle(200, 300, 800, 400);
+        for (String corner : List.of("top-left", "top-right", "bottom-left", "bottom-right")) {
+            IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                    "idle-mode.indicator.size=40",
+                    "idle-mode.indicator.position=active-window-" + corner);
+            WindowImage image = new IndicatorRenderer().renderWindowImage(indicator,
+                    Set.of("indicator"), Map.of(), Map.of(Area.ACTIVE_WINDOW, window), Map.of(),
+                    new Rectangle(100, 100, 32, 32), new Point(4, 4), Set.of(SCREEN), null,
+                    lastSelectedHintColors("#000000"));
+            int sizeWithStroke = 42;
+            int left = corner.endsWith("left") ? window.x() :
+                    window.x() + window.width() - sizeWithStroke;
+            int top = corner.startsWith("top") ? window.y() :
+                    window.y() + window.height() - sizeWithStroke;
+            assertTrue(inked(image, left + 5, top + 5), corner);
+            assertTrue(inked(image, left + sizeWithStroke - 6, top + sizeWithStroke - 6), corner);
+        }
+    }
+
+    @Test
     void aLayerSweptAcrossTheScreenIsDrawnAgainOnlyWhenItMoves() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         IndicatorConfiguration indicator = indicator("idle-mode.indicator.enabled=true",

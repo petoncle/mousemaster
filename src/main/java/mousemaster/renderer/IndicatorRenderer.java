@@ -755,17 +755,29 @@ public final class IndicatorRenderer {
             return new Point(onLeft ? targetCell.x() - width : targetCell.x() + targetCell.width(),
                     targetCell.center().y() - height / 2);
         }
-        boolean screenRight = position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT ||
-                              position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT;
-        boolean screenBottom = position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT ||
-                               position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT;
-        if (position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT || screenRight ||
-            screenBottom)
-            return new Point(screenRight ?
-                    screen.x() + screen.width() - layerSizeWithStroke.width() : screen.x(),
-                    screenBottom ?
-                            screen.y() + screen.height() - layerSizeWithStroke.height() :
-                            screen.y());
+        boolean right = position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT ||
+                        position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT ||
+                        position == PointIndicatorPosition.ACTIVE_WINDOW_TOP_RIGHT ||
+                        position == PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT;
+        boolean bottom = position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT ||
+                         position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT ||
+                         position == PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT ||
+                         position == PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT;
+        if (position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT ||
+            position == PointIndicatorPosition.ACTIVE_WINDOW_TOP_LEFT || right || bottom) {
+            Rectangle corners = screen;
+            if (IndicatorPosition.activeWindowCornerPositions.contains(position)) {
+                corners = anchor.rectangleByArea().get(Area.ACTIVE_WINDOW);
+                if (zoom != null)
+                    corners = zoom.zoomedRectangle(corners);
+            }
+            return new Point(right ?
+                    corners.x() + corners.width() - layerSizeWithStroke.width() :
+                    corners.x(),
+                    bottom ?
+                            corners.y() + corners.height() - layerSizeWithStroke.height() :
+                            corners.y());
+        }
         if (position == PointIndicatorPosition.MOUSE || position == PointIndicatorPosition.TARGET ||
             position == PointIndicatorPosition.LAST_SELECTED_HINT ||
             position == PointIndicatorPosition.ACTIVE_WINDOW_CENTER ||

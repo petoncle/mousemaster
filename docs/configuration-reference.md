@@ -571,6 +571,7 @@ Keys in a text:
 | `target-cell-top`, `target-cell-bottom`, `target-cell-left`, `target-cell-right` | Outside the cell of the overlay that has the target, or the nearest cell, centered on that edge of the cell. Without a cell, next to the target. If the layer does not fit on that side of the screen, it goes to the other side of the cell. |
 | `last-selected-hint` | The hotspot of the last selected hint. Before the first selection, the cursor. |
 | `active-window-center` | The center of the active window. |
+| `active-window-top-left`, `active-window-top-right`, `active-window-bottom-left`, `active-window-bottom-right` | That corner of the active window. |
 | `last-overlay-area-center` | The center of the area of the overlay of the previous mode. |
 | `position-history`, `<name>-position-history` | Each position of the [history](#position-history), in the order of the saves. With no position, the layer does not show. |
 

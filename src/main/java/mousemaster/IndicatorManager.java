@@ -159,14 +159,21 @@ public class IndicatorManager implements ModeListener, ComboListener {
                     newPointsByPosition.put(position, List.of(
                             hintManager.areaCenterPoint(AreaCenter.LAST_OVERLAY_AREA_CENTER)));
         Map<Area, Rectangle> newRectangleByArea = new HashMap<>();
-        for (IndicatorLayerConfiguration layer : indicator.layerByName().values())
-            if (layer.enabled() && layer.area().size().source() != null)
+        for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
+            if (!layer.enabled())
+                continue;
+            if (layer.area().size().source() != null)
                 newRectangleByArea.put(layer.area(),
                         hintManager.areaRectangleWithoutInsets(layer.area()));
-            else if (layer.enabled() && layer.positions().stream().anyMatch(
+            if (layer.positions().stream().anyMatch(
                     IndicatorPosition.targetCellPositions::contains))
                 newRectangleByArea.put(Area.TARGET_CELL,
                         hintManager.areaRectangleWithoutInsets(Area.TARGET_CELL));
+            if (layer.positions().stream().anyMatch(
+                    IndicatorPosition.activeWindowCornerPositions::contains))
+                newRectangleByArea.put(Area.ACTIVE_WINDOW,
+                        hintManager.areaRectangleWithoutInsets(Area.ACTIVE_WINDOW));
+        }
         Map<Point, HintRectangles> newHintRectanglesByPoint = new HashMap<>();
         for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
             if (!layer.enabled() || layer.positionAnchor() == PositionAnchor.POINT &&
