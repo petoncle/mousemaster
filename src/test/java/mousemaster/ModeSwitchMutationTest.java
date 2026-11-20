@@ -88,12 +88,12 @@ class ModeSwitchMutationTest {
             }
 
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
                 else if (command instanceof Command.MacroCommand(Macro macro,
                         AliasResolution aliasResolution))
-                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKey);
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent);
             }
         };
         comboWatcher =

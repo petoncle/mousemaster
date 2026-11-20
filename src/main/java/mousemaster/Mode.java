@@ -1,9 +1,11 @@
 package mousemaster;
 
+import java.util.List;
 import java.util.Map;
 
 public record Mode(String name, boolean pushModeToHistoryStack,
                    String modeAfterUnhandledKeyPress,
+                   List<Key> multiplierKeys,
                    ComboMap comboMap, MovementConfiguration mouse,
                    MovementConfiguration target, HotspotConfiguration hotspots,
                    Wheel wheel,

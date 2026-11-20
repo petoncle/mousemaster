@@ -43,7 +43,7 @@ class KeyAliasCharacterTest {
             }
 
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
             }
         };

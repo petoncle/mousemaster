@@ -53,6 +53,7 @@ class MousemasterHarness {
     private HintManager hintManager;
     private MouseManager mouseManager;
     private IndicatorManager indicatorManager;
+    private IndicatorConfiguration drawnIndicator;
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
     private List<MousePositionListener> mousePositionListeners = List.of();
@@ -145,6 +146,10 @@ class MousemasterHarness {
         return modeController().currentMode().name();
     }
 
+    IndicatorConfiguration drawnIndicator() {
+        return drawnIndicator;
+    }
+
     @SuppressWarnings("unchecked")
     Set<Key> pressedKeys() {
         return (Set<Key>) field(field(keyboardManager, "comboWatcher"), "currentlyPressedComboKeys");
@@ -221,6 +226,7 @@ class MousemasterHarness {
             case "activeWindowRectangle" -> activeWindowRectangle;
             case "activeWindowId" -> activeWindowId;
             case "canZoom" -> true;
+            case "setIndicator" -> drawnIndicator = (IndicatorConfiguration) args[0];
             default -> defaultValue(method);
         });
         MouseController mouse = proxy(MouseController.class, (method, args) -> {
@@ -314,10 +320,10 @@ class MousemasterHarness {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (!(command instanceof Command.Noop) && !(command instanceof Command.MacroCommand))
                     ranCommands.add(command);
-                commandRunner.run(command, eventKey);
+                commandRunner.run(command, comboCompletingKeyEvent, multiplier);
             }
         });
     }

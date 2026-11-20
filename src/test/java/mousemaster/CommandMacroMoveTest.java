@@ -62,10 +62,10 @@ class CommandMacroMoveTest {
                 overlay, null, () -> new App("test.exe"), keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (!(command instanceof Command.MacroCommand))
-                    timeline.add(new RanCommand(command, comboCompletingKey));
-                super.run(command, comboCompletingKey);
+                    timeline.add(new RanCommand(command, comboCompletingKeyEvent.key()));
+                super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager,
@@ -89,7 +89,7 @@ class CommandMacroMoveTest {
         AnimationPlayer animationPlayer =
                 new AnimationPlayer(configuration.animationConfigurationByName());
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
-                hintManager, comboWatcher::lastActiveApp);
+                hintManager, comboWatcher::lastActiveApp, comboWatcher::multiplier);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
         comboWatcher.setComboListeners(List.of(indicatorManager));
         ModeController modeController = new ModeController(modeMap, mouseManager,

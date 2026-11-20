@@ -34,7 +34,16 @@ public class CommandRunner {
         return mouseManager.jumping();
     }
 
-    public void run(Command command, Key comboCompletingKey) {
+    public static boolean takesMultiplier(Command command) {
+        return command instanceof NudgeUp || command instanceof NudgeDown ||
+               command instanceof NudgeLeft || command instanceof NudgeRight ||
+               command instanceof NudgeTargetUp || command instanceof NudgeTargetDown ||
+               command instanceof NudgeTargetLeft || command instanceof NudgeTargetRight ||
+               command instanceof NudgeHotspotsUp || command instanceof NudgeHotspotsDown ||
+               command instanceof NudgeHotspotsLeft || command instanceof NudgeHotspotsRight;
+    }
+
+    public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
         switch (command) {
             // @formatter:off
             case SwitchMode switchMode -> modeController.switchMode(switchMode.modeName());
@@ -138,20 +147,20 @@ public class CommandRunner {
             case MoveTargetToOuterStart moveTargetToOuterStart -> hintManager.moveTargetToOuterStart(moveTargetToOuterStart.bracketPair());
             case MoveTargetToOuterEnd moveTargetToOuterEnd -> hintManager.moveTargetToOuterEnd(moveTargetToOuterEnd.bracketPair());
 
-            case NudgeUp nudgeUp -> hintManager.nudgeUp();
-            case NudgeDown nudgeDown -> hintManager.nudgeDown();
-            case NudgeLeft nudgeLeft -> hintManager.nudgeLeft();
-            case NudgeRight nudgeRight -> hintManager.nudgeRight();
+            case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);
+            case NudgeDown nudgeDown -> hintManager.nudgeDown(multiplier);
+            case NudgeLeft nudgeLeft -> hintManager.nudgeLeft(multiplier);
+            case NudgeRight nudgeRight -> hintManager.nudgeRight(multiplier);
 
-            case NudgeTargetUp nudgeTargetUp -> hintManager.nudgeTargetUp();
-            case NudgeTargetDown nudgeTargetDown -> hintManager.nudgeTargetDown();
-            case NudgeTargetLeft nudgeTargetLeft -> hintManager.nudgeTargetLeft();
-            case NudgeTargetRight nudgeTargetRight -> hintManager.nudgeTargetRight();
+            case NudgeTargetUp nudgeTargetUp -> hintManager.nudgeTargetUp(multiplier);
+            case NudgeTargetDown nudgeTargetDown -> hintManager.nudgeTargetDown(multiplier);
+            case NudgeTargetLeft nudgeTargetLeft -> hintManager.nudgeTargetLeft(multiplier);
+            case NudgeTargetRight nudgeTargetRight -> hintManager.nudgeTargetRight(multiplier);
 
-            case NudgeHotspotsUp nudgeHotspotsUp -> hintManager.nudgeHotspotsUp();
-            case NudgeHotspotsDown nudgeHotspotsDown -> hintManager.nudgeHotspotsDown();
-            case NudgeHotspotsLeft nudgeHotspotsLeft -> hintManager.nudgeHotspotsLeft();
-            case NudgeHotspotsRight nudgeHotspotsRight -> hintManager.nudgeHotspotsRight();
+            case NudgeHotspotsUp nudgeHotspotsUp -> hintManager.nudgeHotspotsUp(multiplier);
+            case NudgeHotspotsDown nudgeHotspotsDown -> hintManager.nudgeHotspotsDown(multiplier);
+            case NudgeHotspotsLeft nudgeHotspotsLeft -> hintManager.nudgeHotspotsLeft(multiplier);
+            case NudgeHotspotsRight nudgeHotspotsRight -> hintManager.nudgeHotspotsRight(multiplier);
 
             case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName);
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName);
@@ -164,7 +173,7 @@ public class CommandRunner {
             case StopAnimation(String animationName) -> animationPlayer.stop(animationName);
 
             case MacroCommand(Macro macro, AliasResolution aliasResolution) ->
-                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKey);
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent);
 
             // Complex command that is manually handled by ComboWatcher and KeyManager.
             case BreakComboPreparation breakComboPreparation -> {}
@@ -177,6 +186,10 @@ public class CommandRunner {
             case UnsetVariable unsetVariable -> {}
             case ResetVariables resetVariables -> {}
 
+            // Handled by ComboWatcher directly (it holds the multiplier).
+            case WriteMultiplier writeMultiplier -> {}
+            case ClearMultiplier clearMultiplier -> {}
+
             case BreakMacro breakMacro -> macroPlayer.breakMacro();
             case StopCommands stopCommands -> {
                 mouseManager.stopCommands();
@@ -188,7 +201,8 @@ public class CommandRunner {
 
             case Noop noop -> {}
 
-            case SelectHintKey selectHintKey -> hintManager.selectHintKey(comboCompletingKey);
+            case SelectHintKey selectHintKey -> hintManager.selectHintKey(
+                    comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key());
             case DeselectHintKey deselectHintKey -> hintManager.deselectHintKey();
             case DeselectAllHintKeys deselectAllHintKeys -> hintManager.deselectAllHintKeys();
             // @formatter:on

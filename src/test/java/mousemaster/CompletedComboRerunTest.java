@@ -50,7 +50,7 @@ class CompletedComboRerunTest {
             }
 
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));

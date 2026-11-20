@@ -316,25 +316,25 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveToNearestCellEdge(true, true);
     }
 
-    public void nudgeUp() {
-        nudge(false, false);
+    public void nudgeUp(int multiplier) {
+        nudge(false, false, multiplier);
     }
 
-    public void nudgeDown() {
-        nudge(false, true);
+    public void nudgeDown(int multiplier) {
+        nudge(false, true, multiplier);
     }
 
-    public void nudgeLeft() {
-        nudge(true, false);
+    public void nudgeLeft(int multiplier) {
+        nudge(true, false, multiplier);
     }
 
-    public void nudgeRight() {
-        nudge(true, true);
+    public void nudgeRight(int multiplier) {
+        nudge(true, true, multiplier);
     }
 
-    private void nudge(boolean horizontal, boolean forward) {
+    private void nudge(boolean horizontal, boolean forward, int multiplier) {
         moveTo(nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse(), horizontal,
-                forward));
+                forward, multiplier));
     }
 
     public void shrinkOverlayUp() {
@@ -532,39 +532,41 @@ public class HintManager implements ModeListener, MousePositionListener {
             moveTargetTo(characterCenter);
     }
 
-    public void nudgeTargetUp() {
-        nudgeTarget(false, false);
+    public void nudgeTargetUp(int multiplier) {
+        nudgeTarget(false, false, multiplier);
     }
 
-    public void nudgeTargetDown() {
-        nudgeTarget(false, true);
+    public void nudgeTargetDown(int multiplier) {
+        nudgeTarget(false, true, multiplier);
     }
 
-    public void nudgeTargetLeft() {
-        nudgeTarget(true, false);
+    public void nudgeTargetLeft(int multiplier) {
+        nudgeTarget(true, false, multiplier);
     }
 
-    public void nudgeTargetRight() {
-        nudgeTarget(true, true);
+    public void nudgeTargetRight(int multiplier) {
+        nudgeTarget(true, true, multiplier);
     }
 
-    private void nudgeTarget(boolean horizontal, boolean forward) {
+    private void nudgeTarget(boolean horizontal, boolean forward, int multiplier) {
         MovementConfiguration movement = currentMode.hintMesh().mouseFollowsTarget() ?
                 currentMode.mouse() : currentMode.target();
-        moveTargetTo(nudgedPoint(target(), movement, horizontal, forward));
+        moveTargetTo(nudgedPoint(target(), movement, horizontal, forward, multiplier));
     }
 
     private Point nudgedPoint(Point point, MovementConfiguration movement, boolean horizontal,
-                              boolean forward) {
+                              boolean forward, int multiplier) {
+        long nudgeCount = Math.max(1, multiplier);
         if (movement.nudgeUnit() == NudgeUnit.CELL)
-            return cellNudgedPoint(point, (int) movement.nudgeDistance(), horizontal, forward);
-        long distance = (forward ? 1 : -1) * Math.round(movement.nudgeDistance() *
+            return cellNudgedPoint(point, nudgeCount * (long) movement.nudgeDistance(),
+                    horizontal, forward);
+        long distance = (forward ? 1 : -1) * Math.round(nudgeCount * movement.nudgeDistance() *
                 screenManager.nearestScreenContaining(point.x(), point.y()).scale());
         return screenManager.movedPoint(point, horizontal ? distance : 0,
                 horizontal ? 0 : distance);
     }
 
-    private Point cellNudgedPoint(Point point, int cellCount, boolean horizontal,
+    private Point cellNudgedPoint(Point point, long cellCount, boolean horizontal,
                                   boolean forward) {
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty()) {
@@ -573,7 +575,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
         Rectangle cell = nearestCell(cells, point);
-        for (int nudge = 0; nudge < cellCount; nudge++) {
+        for (long nudge = 0; nudge < cellCount; nudge++) {
             Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
             if (nextCell == null) {
                 if (nudge == 0)
@@ -668,20 +670,20 @@ public class HintManager implements ModeListener, MousePositionListener {
                hotspotYOffset == 0;
     }
 
-    public void nudgeHotspotsUp() {
-        nudgeHotspots(false, false);
+    public void nudgeHotspotsUp(int multiplier) {
+        nudgeHotspots(false, false, multiplier);
     }
 
-    public void nudgeHotspotsDown() {
-        nudgeHotspots(false, true);
+    public void nudgeHotspotsDown(int multiplier) {
+        nudgeHotspots(false, true, multiplier);
     }
 
-    public void nudgeHotspotsLeft() {
-        nudgeHotspots(true, false);
+    public void nudgeHotspotsLeft(int multiplier) {
+        nudgeHotspots(true, false, multiplier);
     }
 
-    public void nudgeHotspotsRight() {
-        nudgeHotspots(true, true);
+    public void nudgeHotspotsRight(int multiplier) {
+        nudgeHotspots(true, true, multiplier);
     }
 
     public void startMoveHotspotsUp() {
@@ -725,8 +727,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         hotspotMover.stopMoves();
     }
 
-    private void nudgeHotspots(boolean horizontal, boolean forward) {
-        double distance = (forward ? 1 : -1) * currentMode.hotspots().movement().nudgeDistance();
+    private void nudgeHotspots(boolean horizontal, boolean forward, int multiplier) {
+        double distance = (forward ? 1 : -1) * Math.max(1, multiplier) *
+                          currentMode.hotspots().movement().nudgeDistance();
         moveHotspots(horizontal ? distance : 0, horizontal ? 0 : distance);
     }
 

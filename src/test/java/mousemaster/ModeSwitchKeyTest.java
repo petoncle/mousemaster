@@ -59,9 +59,9 @@ class ModeSwitchKeyTest {
                 overlay, null, () -> new App("test.exe"), keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
-                super.run(command, comboCompletingKey);
+                super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
@@ -81,7 +81,7 @@ class ModeSwitchKeyTest {
         AnimationPlayer animationPlayer =
                 new AnimationPlayer(configuration.animationConfigurationByName());
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
-                hintManager, comboWatcher::lastActiveApp);
+                hintManager, comboWatcher::lastActiveApp, comboWatcher::multiplier);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
         comboWatcher.setComboListeners(List.of(indicatorManager));
         modeController = new ModeController(modeMap, mouseManager,

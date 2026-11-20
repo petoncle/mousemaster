@@ -68,11 +68,11 @@ class AnimationTest {
             }
 
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
                 else
-                    super.run(command, comboCompletingKey);
+                    super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,
@@ -83,7 +83,7 @@ class AnimationTest {
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         commandRunner.setAnimationPlayer(animationPlayer);
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                () -> new App("test.exe"));
+                () -> new App("test.exe"), comboWatcher::multiplier);
         comboWatcher.setModeListeners(List.of(hintManager, indicatorManager));
         comboWatcher.setComboListeners(List.of(indicatorManager));
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));

@@ -7376,6 +7376,7 @@
             "java.lang.String",
             "boolean",
             "java.lang.String",
+            "java.util.List",
             "mousemaster.ComboMap",
             "mousemaster.MovementConfiguration",
             "mousemaster.MovementConfiguration",
@@ -7415,6 +7416,10 @@
         },
         {
           "name": "mouse",
+          "parameterTypes": []
+        },
+        {
+          "name": "multiplierKeys",
           "parameterTypes": []
         },
         {

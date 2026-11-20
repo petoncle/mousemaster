@@ -183,4 +183,7 @@ public sealed interface Command {
     record UnsetVariable(String variableName) implements Command {}
     record ResetVariables() implements Command {}
 
+    record WriteMultiplier() implements Command {}
+    record ClearMultiplier() implements Command {}
+
 }

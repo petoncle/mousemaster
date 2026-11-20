@@ -27,6 +27,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final Map<String, OcrUnit> ocrUnitByPlaceholder = Map.of(
             "{targetcharacter}", OcrUnit.CHARACTER, "{targetword}", OcrUnit.WORD,
             "{targetlongword}", OcrUnit.LONG_WORD, "{targetline}", OcrUnit.LINE);
+    public static final String multiplierPlaceholder = "{multiplier}";
 
     public List<IndicatorPosition> positions() {
         return endPosition == null ? List.of(position) : List.of(position, endPosition);

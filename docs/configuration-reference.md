@@ -12,6 +12,7 @@ describes each property. For the combo syntax, see [combo-reference.md](combo-re
 - [Target](#target)
 - [Movement properties](#movement-properties)
 - [Mouse commands](#mouse-commands)
+- [Multiplier](#multiplier)
 - [Indicator properties](#indicator-properties)
 - [Animations](#animations)
 - [Cursor properties](#cursor-properties)
@@ -42,6 +43,7 @@ A combo can use the alias in place of a key. This combo completes when you press
 normal-mode.to.idle-mode=+exit
 ```
 
+- An alias can name other aliases: `key-alias.digit=0 nonzerodigit`.
 - `key-alias.<name>.<layout>` declares the alias for one keyboard layout:
   `key-alias.up.us-qwerty=w`. mousemaster uses the declaration of the active layout. If no
   declaration has the active layout, mousemaster uses the declaration without a layout. For the
@@ -303,6 +305,37 @@ normal-mode.stop-wheel.down=-n
   a mouse button. The buttons are `left`, `middle` and `right`.
 - **`start-wheel.<direction>`** / **`stop-wheel.<direction>`**: Start and stop a wheel scroll, with
   the `wheel` speed. The directions are `up`, `down`, `left` and `right`.
+
+## Multiplier
+
+A multiplier is a number that you type before a command: `3` then `j` nudges three times.
+
+```properties
+key-alias.nonzerodigit=1 2 3 4 5 6 7 8 9
+key-alias.digit=0 nonzerodigit
+normal-mode.write.multiplier=^{ismultiplying} +nonzerodigit | _{ismultiplying} +digit
+normal-mode.clear.multiplier=_{ismultiplying} +esc
+normal-mode.nudge.down=+j
+```
+
+- **`write.multiplier`**: Writes the digit of the key at the end of the number. A keyboard key that
+  runs commands, but no `write.multiplier`, ends the number. The next digit then starts a new
+  number. The multiplier is the product of the numbers: `2`, a key that goes to another mode, then
+  `3`, give 6.
+- **`multiplier-keys`**: The keys of the digits from 0 to 9. The digit of a key is its place in the
+  list modulo 10: the first key and the eleventh key write 0. Default: the keys `0` to `9`, then
+  `numpad0` to `numpad9`.
+- **`clear.multiplier`**: Removes the multiplier. If the same key runs other commands, they do not
+  take it.
+- `ismultiplying` is pressed while there is a multiplier. In the example, `0` is a digit only after
+  a digit.
+- `{multiplier}` in the [text](#text) of an indicator layer shows the multiplier. It shows nothing
+  while there is no multiplier.
+- `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
+  distance.
+- The multiplier is for the next command that takes it. That command removes it. If a key runs
+  more than one command that takes the multiplier, each one takes it. Only these commands and
+  `clear.multiplier` remove the multiplier.
 
 ## Indicator properties
 

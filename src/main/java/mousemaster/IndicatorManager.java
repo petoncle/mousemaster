@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 public class IndicatorManager implements ModeListener, ComboListener {
@@ -29,6 +30,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private final AnimationPlayer animationPlayer;
     private final HintManager hintManager;
     private final Supplier<App> activeApp;
+    private final IntSupplier multiplier;
     private Mode currentMode;
     private boolean drawPending;
     private IndicatorConfiguration resolvedIndicator;
@@ -45,11 +47,13 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private double frameWait;
 
     public IndicatorManager(Overlay overlay, AnimationPlayer animationPlayer,
-                            HintManager hintManager, Supplier<App> activeApp) {
+                            HintManager hintManager, Supplier<App> activeApp,
+                            IntSupplier multiplier) {
         this.overlay = overlay;
         this.animationPlayer = animationPlayer;
         this.hintManager = hintManager;
         this.activeApp = activeApp;
+        this.multiplier = multiplier;
     }
 
     public boolean animating() {
@@ -216,6 +220,9 @@ public class IndicatorManager implements ModeListener, ComboListener {
                     IndicatorLayerConfiguration.ocrUnitByPlaceholder.entrySet())
                 if (text.contains(entry.getKey()))
                     text = text.replace(entry.getKey(), targetText(entry.getValue()));
+            if (text.contains(IndicatorLayerConfiguration.multiplierPlaceholder))
+                text = text.replace(IndicatorLayerConfiguration.multiplierPlaceholder,
+                        multiplier.getAsInt() == 0 ? "" : String.valueOf(multiplier.getAsInt()));
             return text.equals(layer.text()) ? layer : layer.builder().text(text).build();
         });
         return new IndicatorConfiguration(indicator.renderAsCursor(),

@@ -513,6 +513,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isoverlayareamoving`      | The overlay area of the current mode moves: an edge of the area moves or, with `area=active-window`, another window becomes active. A change of the content of the area does not press it. |
 | `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. |
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
+| `ismultiplying`            | There is a [multiplier](configuration-reference.md#multiplier). |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |

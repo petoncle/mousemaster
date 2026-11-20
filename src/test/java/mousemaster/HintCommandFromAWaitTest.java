@@ -67,10 +67,11 @@ class HintCommandFromAWaitTest {
             }
 
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
                 switch (command) {
-                    case Command.SelectHintKey c -> hintManager.selectHintKey(comboCompletingKey);
+                    case Command.SelectHintKey c ->
+                            hintManager.selectHintKey(comboCompletingKeyEvent.key());
                     case Command.DeselectAllHintKeys c -> hintManager.deselectAllHintKeys();
                     case Command.SwitchMode switchMode ->
                             comboWatcher[0].modeChanged(modeMap.get(switchMode.modeName()));

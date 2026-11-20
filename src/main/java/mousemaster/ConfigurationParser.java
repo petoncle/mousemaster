@@ -49,6 +49,9 @@ public class ConfigurationParser {
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
         AtomicReference<String> modeAfterPressingUnhandledKeysOnly = new AtomicReference<>();
+        AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
+                "0 1 2 3 4 5 6 7 8 9 numpad0 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9"
+                        .split(" ")).map(Key::ofName).toList());
         MovementConfigurationBuilder mouse = new MovementConfigurationBuilder();
         mouse.velocity().initialVelocity(1000d)
                  .maxVelocity(2200d)
@@ -156,6 +159,7 @@ public class ConfigurationParser {
         return Stream.concat(Stream.<Property<?>>of( //
                 new Property<>("push-mode-to-history-stack", pushModeToHistoryStack),
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
+                new Property<>("multiplier-keys", multiplierKeys),
                 new Property<>("mouse", mouse),
                 new Property<>("target", target),
                 new Property<>("hotspots", hotspots),
@@ -660,6 +664,7 @@ public class ConfigurationParser {
             for (Property<?> property : List.of(
                     mode.pushModeToHistoryStack,
                     mode.modeAfterUnhandledKeyPress,
+                    mode.multiplierKeys,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
                     mode.hintMesh, mode.timeout, mode.indicator,
                     mode.hideCursor, mode.zoom)) {
@@ -1731,6 +1736,22 @@ public class ConfigurationParser {
                             },
                             childPropertiesByParentProperty,
                             nonRootPropertyKeys);
+            case "multiplier-keys" ->
+                    mode.multiplierKeys.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("multiplierKeys")),
+                                        v -> parseMultiplierKeys(v, keyAliases, keyResolver),
+                                        v -> builder.set(parseMultiplierKeys(v, keyAliases, keyResolver)),
+                                        mode.multiplierKeys.mutateModeCommands,
+                                        mode.multiplierKeys.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(parseMultiplierKeys(propertyValue, keyAliases,
+                                            keyResolver));
+                            },
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
             case "mode-after-unhandled-key-press" ->
                     mode.modeAfterUnhandledKeyPress.parseReferenceOr(propertyKey,
                             propertyValue, builder -> {
@@ -2522,14 +2543,15 @@ public class ConfigurationParser {
     }
 
     /** Replaces each {alias} with the names of the alias's keys, except the unresolved
-     *  placeholders, which are replaced by the keys the combo matches, and the placeholders of
-     *  an OCR unit, which are replaced by the text at the target. */
+     *  placeholders, which are replaced by the keys the combo matches, the placeholders of an OCR
+     *  unit, which are replaced by the text at the target, and {multiplier}. */
     private static String parseText(String text, Map<String, KeyAlias> keyAliases,
                                     Set<String> unresolvedPlaceholders) {
         Matcher placeholders = UnresolvedAliasComboPropertyValue.placeholderPattern.matcher(text);
         return placeholders.replaceAll(match -> {
             if (unresolvedPlaceholders.contains(match.group()) ||
-                IndicatorLayerConfiguration.ocrUnitByPlaceholder.containsKey(match.group()))
+                IndicatorLayerConfiguration.ocrUnitByPlaceholder.containsKey(match.group()) ||
+                match.group().equals(IndicatorLayerConfiguration.multiplierPlaceholder))
                 return match.group();
             if (!match.group(1).isEmpty())
                 throw new IllegalArgumentException("Invalid text " + text + ": " +
@@ -3902,6 +3924,17 @@ public class ConfigurationParser {
         return hintKeys;
     }
 
+    /** The digit of a key is its place in the list modulo 10. */
+    private static List<Key> parseMultiplierKeys(String propertyValue,
+                                                 Map<String, KeyAlias> keyAliases,
+                                                 KeyResolver keyResolver) {
+        List<Key> multiplierKeys = parseKeyList(propertyValue, keyAliases, keyResolver);
+        if (multiplierKeys.isEmpty() || multiplierKeys.size() % 10 != 0)
+            throw new IllegalArgumentException("Invalid multiplier keys " + propertyValue +
+                                               ": the number of keys must be a multiple of 10");
+        return multiplierKeys;
+    }
+
     private static String positionHistoryName(String propertyKey, String propertyValue,
                                               Set<String> positionHistoryNames) {
         if (!positionHistoryNames.contains(propertyValue))
@@ -4410,7 +4443,7 @@ public class ConfigurationParser {
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
             case "toggle-save" ->
                     new ToggleSavePosition(checkedPositionHistoryName(propertyName, argument));
-            case "clear" ->
+            case "clear" -> "multiplier".equals(argument) ? new ClearMultiplier() :
                     new ClearPositionHistory(checkedPositionHistoryName(propertyName, argument));
             case "cycle-next" ->
                     new CycleNextPosition(checkedPositionHistoryName(propertyName, argument));
@@ -4425,6 +4458,11 @@ public class ConfigurationParser {
             case "deselect-all" -> new DeselectAllHintKeys();
             case "break-combo-preparation" -> new BreakComboPreparation();
             case "scan" -> new Scan();
+            case "write" -> switch (argument) {
+                case "multiplier" -> new WriteMultiplier();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid write property key");
+            };
             case "break-macro" -> new BreakMacro();
             case "exit" -> new Exit();
             case "restart" -> new Restart();
@@ -4475,6 +4513,7 @@ public class ConfigurationParser {
         final String modeName;
         Property<AtomicReference<Boolean>> pushModeToHistoryStack;
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
+        Property<AtomicReference<List<Key>>> multiplierKeys;
         ComboMapConfigurationBuilder comboMap;
         Property<MovementConfigurationBuilder> mouse;
         Property<MovementConfigurationBuilder> target;
@@ -4491,6 +4530,15 @@ public class ConfigurationParser {
                             Map<PropertyKey, Property<?>> propertyByKey) {
             this.modeName = modeName;
             comboMap = new ComboMapConfigurationBuilder(modeName, propertyByKey);
+            multiplierKeys = new Property<>("multiplier-keys", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<List<Key>> parent = (AtomicReference<List<Key>>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
             pushModeToHistoryStack = new Property<>("push-mode-to-history-stack", modeName,
                     propertyByKey, new AtomicReference<>()) {
                 @Override
@@ -4599,7 +4647,7 @@ public class ConfigurationParser {
 
         public Mode build() {
             return new Mode(modeName, pushModeToHistoryStack.builder.get(),
-                    modeAfterUnhandledKeyPress.builder.get(),
+                    modeAfterUnhandledKeyPress.builder.get(), multiplierKeys.builder.get(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),
                     hotspots.builder.build(), wheel.builder.build(),
@@ -5245,8 +5293,9 @@ public class ConfigurationParser {
                 "nudge-target", "nudge-hotspots", "shrink-overlay", "move-overlay-to",
                 "move-target-to", "move-to", "press", "release", "toggle", "start-wheel",
                 "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
-                "cycle-previous", "start", "stop", "break-combo-preparation", "scan", "break-macro",
-                "exit", "restart", "noop", "set-variable", "unset-variable", "reset-variables");
+                "cycle-previous", "start", "stop", "break-combo-preparation", "scan", "write",
+                "break-macro", "exit", "restart", "noop", "set-variable", "unset-variable",
+                "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();
         Property<Map<Combo, List<Command>>> macro;

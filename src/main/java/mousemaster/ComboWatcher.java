@@ -56,6 +56,8 @@ public class ComboWatcher {
     private final Map<ModePropertyPath, ActiveModeMutation> activeMutations = new LinkedHashMap<>();
     private final Set<String> activeVariables;
     private final Set<String> initiallySetVariables;
+    private final List<Integer> multiplierNumbers = new ArrayList<>();
+    private boolean multiplierNumberEnded;
     private final Set<Key> virtualKeys;
     private final Map<Key, ScreenFilter> screenFilterByKey = new HashMap<>();
     private final Set<Key> builtInVirtualKeys;
@@ -284,6 +286,15 @@ public class ComboWatcher {
         return lastActiveApp;
     }
 
+    /** 0 when no number was written. */
+    public int multiplier() {
+        return multiplierNumbers.isEmpty() ? 0 : (int) product(multiplierNumbers);
+    }
+
+    private static long product(List<Integer> numbers) {
+        return numbers.stream().mapToLong(Integer::longValue).reduce(1, (a, b) -> a * b);
+    }
+
     /** Presses the built-in keys that follow the mouse, keyboard and hint state. The listeners
      *  are notified once all of them are set, so a click that grows the indicator and colors it
      *  through two different keys is not rendered half applied. */
@@ -317,6 +328,7 @@ public class ComboWatcher {
                 hintManager.hotspotsCentered());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_HOTSPOTS_MOVING,
                 hintManager.hotspotsMoving());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MULTIPLYING, !multiplierNumbers.isEmpty());
         for (String positionHistoryName : hintManager.positionHistoryNames())
             setVirtualKeyPressed(BuiltInVirtualKey.positionHistoryKey(positionHistoryName),
                     hintManager.positionHistory(positionHistoryName, () -> lastActiveApp)
@@ -424,7 +436,7 @@ public class ComboWatcher {
             runCommands(commands.stream()
                                 .distinct()
                                 .sorted(Comparator.comparing(ComboWatcher::commandOrder))
-                                .toList(), false, lastKeyEvent == null ? null : lastKeyEvent.key());
+                                .toList(), false, lastKeyEvent);
         return commands.stream().anyMatch(Command.BreakComboPreparation.class::isInstance);
     }
 
@@ -635,8 +647,7 @@ public class ComboWatcher {
                 commandsToRun.stream()
                              .anyMatch(command -> command instanceof Command.SwitchMode switchMode &&
                                                   switchMode.modeName().equals(baseMode.name()));
-        boolean switchedMode = runCommands(completedCombosCommands, false,
-                lastKeyEvent == null ? null : lastKeyEvent.key());
+        boolean switchedMode = runCommands(completedCombosCommands, false, lastKeyEvent);
         if (switchedMode)
             hasComboPreparationBreaker |= runLeavingModeCombos(activeApp);
         combosWaitingForLastMoveToComplete.removeAll(completedCombosWaitingForLastMoveToComplete);
@@ -1375,8 +1386,7 @@ public class ComboWatcher {
     private void runCommands(PassMatch passMatch, KeyEvent event) {
         long beforeRunCommandsNanos = System.nanoTime();
         lastPassSwitchedMode = runCommands(passMatch.completeCombosCommandsToRun(),
-                event != null,
-                event != null ? event.key() : lastKeyEvent == null ? null : lastKeyEvent.key());
+                event != null, event != null ? event : lastKeyEvent);
         long runCommandsMs = (long) ((System.nanoTime() - beforeRunCommandsNanos) / 1e6);
         if (runCommandsMs >= SLOW_COMMANDS_MS && logger.isDebugEnabled())
             logger.debug("Ran commands in " + runCommandsMs + "ms");
@@ -1385,7 +1395,8 @@ public class ComboWatcher {
 
     /** Returns whether one of these commands switched the mode. A switch by a macro that they
      *  start does not count. */
-    boolean runCommands(List<Command> newCommands, boolean ofKeyEvent, Key comboCompletingKey) {
+    boolean runCommands(List<Command> newCommands, boolean ofKeyEvent,
+                        KeyEvent comboCompletingKeyEvent) {
         List<Command> commands = new ArrayList<>(commandsWaitingForJump);
         commandsWaitingForJump.clear();
         int waitingCommandCount = commands.size();
@@ -1402,7 +1413,7 @@ public class ComboWatcher {
                 command instanceof Command.DeselectHintKey ||
                 command instanceof Command.DeselectAllHintKeys) {
                 notifyPendingMutatedMode();
-                commandRunner.run(command, comboCompletingKey);
+                commandRunner.run(command, comboCompletingKeyEvent, multiplier());
                 commands.remove(i);
                 i--;
                 if (hintManager.pollLastHintCommandSupercedesOtherCommands() && ofKeyEvent) {
@@ -1415,6 +1426,15 @@ public class ComboWatcher {
                 }
             }
         }
+        if (commands.stream().anyMatch(Command.ClearMultiplier.class::isInstance))
+            multiplierNumbers.clear();
+        if (commands.stream().anyMatch(Command.WriteMultiplier.class::isInstance))
+            writeMultiplier(comboCompletingKeyEvent);
+        else if (ofKeyEvent && !newCommands.isEmpty() &&
+                 !virtualKeys.contains(comboCompletingKeyEvent.key()))
+            multiplierNumberEnded = true;
+        int multiplier = multiplier();
+        boolean takesMultiplier = commands.stream().anyMatch(CommandRunner::takesMultiplier);
         // Batch all mutations so the mode is rebuilt only once.
         boolean anyMutation = false;
         boolean anyStateChange = false;
@@ -1445,10 +1465,10 @@ public class ComboWatcher {
             else if (command instanceof Command.StartAnimation(String animationName)) {
                 anyStateChange |=
                         currentlyPressedComboKeys.add(new Key(animationName, null, null));
-                commandRunner.run(command, comboCompletingKey);
+                commandRunner.run(command, comboCompletingKeyEvent, multiplier);
             }
             else if (command instanceof Command.StopAnimation) {
-                commandRunner.run(command, comboCompletingKey);
+                commandRunner.run(command, comboCompletingKeyEvent, multiplier);
             }
         }
         commands.removeIf(c -> c instanceof Command.SetVariable ||
@@ -1482,7 +1502,7 @@ public class ComboWatcher {
             Mode modeBeforeCommand = baseMode;
             if (needsPendingMode(command))
                 notifyPendingMutatedMode();
-            commandRunner.run(command, comboCompletingKey);
+            commandRunner.run(command, comboCompletingKeyEvent, multiplier);
             switchedMode |= command instanceof Command.SwitchMode && baseMode != modeBeforeCommand;
             long commandMs = (System.nanoTime() - commandBefore) / 1_000_000;
             if (commandMs > 1)
@@ -1497,7 +1517,7 @@ public class ComboWatcher {
                 Mode modeBeforeCommand = baseMode;
                 if (needsPendingMode(command))
                     notifyPendingMutatedMode();
-                commandRunner.run(command, comboCompletingKey);
+                commandRunner.run(command, comboCompletingKeyEvent, multiplier);
                 switchedMode |= command instanceof Command.SwitchMode &&
                                 baseMode != modeBeforeCommand;
                 long commandMs = (System.nanoTime() - commandBefore) / 1_000_000;
@@ -1507,8 +1527,29 @@ public class ComboWatcher {
                 commandIndex--;
             }
         }
+        if (takesMultiplier)
+            multiplierNumbers.clear();
         commandsWaitingForJump.addAll(commands);
         return switchedMode;
+    }
+
+    private void writeMultiplier(KeyEvent comboCompletingKeyEvent) {
+        List<Key> multiplierKeys = mutatedMode.multiplierKeys();
+        int keyIndex = multiplierKeys.indexOf(comboCompletingKeyEvent.key());
+        if (keyIndex < 0 && comboCompletingKeyEvent.modifiedTypedKey() != null)
+            keyIndex = multiplierKeys.indexOf(comboCompletingKeyEvent.modifiedTypedKey());
+        if (keyIndex < 0)
+            return;
+        boolean startsNumber = multiplierNumbers.isEmpty() || multiplierNumberEnded;
+        List<Integer> earlierNumbers = startsNumber ? multiplierNumbers :
+                multiplierNumbers.subList(0, multiplierNumbers.size() - 1);
+        long number = (startsNumber ? 0 : multiplierNumbers.getLast() * 10L) + keyIndex % 10;
+        if (number == 0 || number * product(earlierNumbers) > Integer.MAX_VALUE)
+            return;
+        if (!startsNumber)
+            multiplierNumbers.removeLast();
+        multiplierNumbers.add((int) number);
+        multiplierNumberEnded = false;
     }
 
     /**

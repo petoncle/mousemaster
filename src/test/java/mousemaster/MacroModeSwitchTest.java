@@ -60,10 +60,10 @@ class MacroModeSwitchTest {
                 keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
-            public void run(Command command, Key comboCompletingKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (!(command instanceof Command.MacroCommand))
                     timeline.add("ran " + command);
-                super.run(command, comboCompletingKey);
+                super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
@@ -82,7 +82,7 @@ class MacroModeSwitchTest {
         keyboardManager.setMacroPlayer(macroPlayer);
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                comboWatcher::lastActiveApp);
+                comboWatcher::lastActiveApp, comboWatcher::multiplier);
         ModeListener modeRecorder = new ModeListener() {
             @Override
             public void modeChanged(Mode newMode) {

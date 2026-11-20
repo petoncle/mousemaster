@@ -71,7 +71,7 @@ public class MacroPlayer {
 
     private static class MacroInProgress {
         private final ResolvedMacro macro;
-        private final Key comboCompletingKey;
+        private final KeyEvent comboCompletingKeyEvent;
         private int currentIndex = -1;
         private double remainingWait;
         private boolean advanced;
@@ -85,9 +85,9 @@ public class MacroPlayer {
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
 
-        private MacroInProgress(ResolvedMacro macro, Key comboCompletingKey) {
+        private MacroInProgress(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent) {
             this.macro = macro;
-            this.comboCompletingKey = comboCompletingKey;
+            this.comboCompletingKeyEvent = comboCompletingKeyEvent;
         }
 
         public ResolvedMacroParallel currentParallel() {
@@ -97,8 +97,8 @@ public class MacroPlayer {
 
     /** Plays the moves before the first wait now: they can complete combos and run commands
      *  before this returns. */
-    public void submit(ResolvedMacro macro, Key comboCompletingKey) {
-        MacroInProgress started = new MacroInProgress(macro, comboCompletingKey);
+    public void submit(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent) {
+        MacroInProgress started = new MacroInProgress(macro, comboCompletingKeyEvent);
         // A macro that sends nothing to the OS does not wait for its turn and does not hold back
         // the others. Pressing it again starts it over.
         // A macro that restarts itself plays again at the next update.
@@ -430,7 +430,7 @@ public class MacroPlayer {
                         osMovesSent = true;
                     }
                     if (comboWatcher.runCommands(List.of(commandMove.command()), false,
-                            inProgress.comboCompletingKey))
+                            inProgress.comboCompletingKeyEvent))
                         comboWatcher.runLeavingModeCombos();
                     if (stopped(inProgress))
                         return;

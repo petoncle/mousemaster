@@ -77,16 +77,16 @@ class TextHintTest {
                 List.of(word("abcd", new Rectangle(0, 60, 40, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(35, 10);
-        hintManager.nudgeTargetDown();
+        hintManager.nudgeTargetDown(1);
         assertEquals(new Point(15, 40), hintManager.target());
-        hintManager.nudgeTargetDown();
+        hintManager.nudgeTargetDown(1);
         assertEquals(new Point(35, 70), hintManager.target());
-        hintManager.nudgeTargetLeft();
+        hintManager.nudgeTargetLeft(1);
         assertEquals(new Point(25, 70), hintManager.target());
-        hintManager.nudgeTargetUp();
+        hintManager.nudgeTargetUp(1);
         assertEquals(new Point(15, 40), hintManager.target());
-        hintManager.nudgeTargetRight();
-        hintManager.nudgeTargetRight();
+        hintManager.nudgeTargetRight(1);
+        hintManager.nudgeTargetRight(1);
         assertEquals(new Point(15, 40), hintManager.target());
         assertEquals(new Rectangle(10, 30, 10, 20), hintManager.areaRectangleWithoutInsets(
                 mode.indicator().layerByName().get("target-indicator").area()));
@@ -102,11 +102,11 @@ class TextHintTest {
                 new TextContainer(List.of(List.of(word("ef", new Rectangle(0, 60, 20, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(15, 40);
-        hintManager.nudgeTargetRight();
+        hintManager.nudgeTargetRight(1);
         assertEquals(new Point(15, 40), hintManager.target());
-        hintManager.nudgeTargetDown();
+        hintManager.nudgeTargetDown(1);
         assertEquals(new Point(205, 10), hintManager.target());
-        hintManager.nudgeTargetUp();
+        hintManager.nudgeTargetUp(1);
         assertEquals(new Point(15, 40), hintManager.target());
     }
 
@@ -114,10 +114,10 @@ class TextHintTest {
     void aMoveThatHasNoPlaceToGoFailsUntilTheNextKeyEvent() throws IOException {
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(35, 40);
-        hintManager.nudgeTargetLeft();
+        hintManager.nudgeTargetLeft(1);
         assertFalse(hintManager.moveFailed());
-        hintManager.nudgeTargetRight();
-        hintManager.nudgeTargetRight();
+        hintManager.nudgeTargetRight(1);
+        hintManager.nudgeTargetRight(1);
         assertTrue(hintManager.moveFailed());
         hintManager.resetMoveFailed();
         assertFalse(hintManager.moveFailed());
@@ -142,7 +142,8 @@ class TextHintTest {
                     if (method.getName().equals("setIndicator"))
                         drawnIndicators.add((IndicatorConfiguration) args[0]);
                     return null;
-                }), new AnimationPlayer(Map.of()), hintManager, () -> new App("test.exe"));
+                }), new AnimationPlayer(Map.of()), hintManager, () -> new App("test.exe"),
+                () -> 0);
         indicatorManager.modeChanged(mode);
         indicatorManager.update(0);
         assertEquals("<span class=target>b</span>/a<span class=target>b</span>/" +

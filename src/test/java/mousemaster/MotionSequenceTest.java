@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static mousemaster.Command.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,6 +48,8 @@ class MotionSequenceTest {
             "One more line.",
             "A sentence that goes",
             "over two lines. End");
+    private static final List<String> numberedLines =
+            IntStream.rangeClosed(1, 15).mapToObj(number -> "line " + number).toList();
 
     @Test
     void ctrlShiftVPutsTheTargetOnTheCharacterNearestToTheMouse() throws IOException {
@@ -460,6 +463,47 @@ class MotionSequenceTest {
     }
 
     @Test
+    void aMultiplierBeforeANudgeKeyNudgesThatManyTimes() throws IOException {
+        assertEquals(middle(numberedLines, 13, 3), targetAfter(numberedLines, 1, 3, "1 2 j"));
+        assertEquals(middle(numberedLines, 11, 3), targetAfter(numberedLines, 1, 3, "1 0 j"));
+        assertEquals(middle(prose, 1, 8), targetAfter(prose, 1, 5, "3 l"));
+        assertEquals(middle(prose, 1, 6), targetAfter(prose, 1, 9, "3 h"));
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 4, 5, "3 k"));
+        assertEquals(middle(prose, 4, 5), targetAfter(prose, 1, 5, "3 downarrow"));
+        assertEquals(middle(prose, 4, 5), targetAfter(prose, 1, 5, "3 +leftctrl j -leftctrl"));
+        assertEquals(middle(prose, 4, 5), targetAfter(prose, 1, 5, "3 g j"));
+    }
+
+    @Test
+    void aMultiplierLargerThanTheTextGoesToTheLastCell() throws IOException {
+        assertEquals(middle(prose, 4, 5), targetAfter(prose, 2, 5, "9 9 9 9 9 j"));
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 3, 5, "9 9 k"));
+        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 5, "9 9 l"));
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 3, 5, "9 9 h"));
+    }
+
+    @Test
+    void escapeWithAMultiplierRemovesItAndStaysInTheMode() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("3 esc j");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(prose, 2, 5), harness.target());
+    }
+
+    @Test
+    void ctrlLAndGhRemoveTheMultiplier() throws IOException {
+        assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "3 +leftctrl l -leftctrl j"));
+        assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "3 g h j"));
+    }
+
+    @Test
+    void theAppGetsNoDigitOfAMultiplier() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("1 0 j");
+        assertEquals(List.of(), harness.passedKeyEvents());
+    }
+
+    @Test
     void anEmptyPageLeavesTheMode() throws IOException {
         assertEquals("idle-mode", openContainers(List.of(), 5, 10).modeName());
     }
@@ -468,7 +512,7 @@ class MotionSequenceTest {
     void ctrlLScans() throws IOException {
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("+leftctrl l -leftctrl");
-        assertEquals(List.of(new Scan()), harness.ranCommands());
+        assertEquals(List.of(new ClearMultiplier(), new Scan()), harness.ranCommands());
     }
 
     @Test
