@@ -38,6 +38,7 @@ class TextHintTest {
     private Mode mode;
     private Rectangle activeWindowRectangle = new Rectangle(0, 0, 1920, 1080);
     private long activeWindowId = 1;
+    private int captureCount;
 
     @Test
     void aWordIsLettersDigitsAndUnderscoresOrOtherCharacters() throws IOException {
@@ -335,6 +336,19 @@ class TextHintTest {
         assertEquals(1, readLanguages.size());
     }
 
+    @Test
+    void aScanThatCapturesTheScreenStartsTwoTurnsAfterItsCommand() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word"));
+        int captureCountBeforeTheScan = captureCount;
+        hintManager.scan();
+        assertTrue(hintManager.waitingForUiElements());
+        assertEquals(captureCountBeforeTheScan, captureCount);
+        hintManager.completePendingUiHintQuery();
+        assertEquals(captureCountBeforeTheScan, captureCount);
+        hintManager.completePendingUiHintQuery();
+        assertEquals(captureCountBeforeTheScan + 1, captureCount);
+    }
+
     private static String filterMode(String registerText) {
         return textHintMode("word") + "search-register.text=" + registerText + "\n" + """
                 text-hint-mode.overlay.match-register=search-register
@@ -378,6 +392,10 @@ class TextHintTest {
                         switch (method.getName()) {
                             case "activeWindowRectangle" -> activeWindowRectangle;
                             case "activeWindowId" -> activeWindowId;
+                            case "captureDesktop" -> {
+                                captureCount++;
+                                yield null;
+                            }
                             default -> null;
                         });
         ScreenManager screenManager = new ScreenManager(

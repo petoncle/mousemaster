@@ -736,10 +736,34 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theStatusBarShowsReadingWhenTheCaptureOfAScanStarts() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("+leftctrl l -leftctrl wait-100");
+        assertEquals(2, harness.indicatorsAtCaptures().size());
+        for (IndicatorConfiguration indicator : harness.indicatorsAtCaptures())
+            assertTrue(indicator.layerByName().get("reading-indicator").enabled());
+    }
+
+    @Test
+    void noDrawOfAScanShowsTheLensOfTheLastScan() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("wait-200");
+        assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
+        harness.keys("esc wait-100 +leftctrl +leftshift");
+        List<IndicatorConfiguration> draws = harness.drawnIndicators();
+        int drawCount = draws.size();
+        harness.keys("v");
+        assertTrue(draws.size() > drawCount);
+        for (IndicatorConfiguration indicator : draws.subList(drawCount, draws.size()))
+            assertFalse(indicator.layerByName().get("lens-indicator").enabled());
+    }
+
+    @Test
     void ctrlLScans() throws IOException {
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("+leftctrl l -leftctrl");
-        assertEquals(List.of(new ClearMultiplier(), new Scan()), harness.ranCommands());
+        assertEquals(List.of(new ClearMultiplier(), new Scan()),
+                harness.ranCommands().subList(0, 2));
     }
 
     @Test

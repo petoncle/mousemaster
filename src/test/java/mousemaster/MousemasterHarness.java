@@ -59,7 +59,8 @@ class MousemasterHarness {
     private HintManager hintManager;
     private MouseManager mouseManager;
     private IndicatorManager indicatorManager;
-    private IndicatorConfiguration drawnIndicator;
+    private final List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
+    private final List<IndicatorConfiguration> indicatorsAtCaptures = new ArrayList<>();
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
     private List<MousePositionListener> mousePositionListeners = List.of();
@@ -156,8 +157,17 @@ class MousemasterHarness {
         return modeController().currentMode().name();
     }
 
+    /** The indicator that is on the screen when each capture of a scan starts. */
+    List<IndicatorConfiguration> indicatorsAtCaptures() {
+        return indicatorsAtCaptures;
+    }
+
     IndicatorConfiguration drawnIndicator() {
-        return drawnIndicator;
+        return drawnIndicators.getLast();
+    }
+
+    List<IndicatorConfiguration> drawnIndicators() {
+        return drawnIndicators;
     }
 
     @SuppressWarnings("unchecked")
@@ -245,7 +255,12 @@ class MousemasterHarness {
             case "activeWindowId" -> activeWindowId;
             case "canZoom" -> true;
             case "darkTheme" -> darkTheme;
-            case "setIndicator" -> drawnIndicator = (IndicatorConfiguration) args[0];
+            case "setIndicator" -> drawnIndicators.add((IndicatorConfiguration) args[0]);
+            case "captureDesktop" -> {
+                indicatorsAtCaptures.add(drawnIndicators.isEmpty() ? null :
+                        drawnIndicators.getLast());
+                yield null;
+            }
             default -> defaultValue(method);
         });
         MouseController mouse = proxy(MouseController.class, (method, args) -> {

@@ -79,8 +79,10 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private boolean lastHintCommandSupercedesOtherCommands;
 
+    /** A capture starts two turns late: the combos get isscanning, then its layers are drawn. */
     private record PendingUiHintQuery(
             Future<List<UiElement>> future,
+            int turnsBeforeStart,
             HintMeshConfiguration hintMeshConfiguration,
             Zoom zoom,
             ScreenFilter screenFilter) {
@@ -409,9 +411,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             type != HintMeshTypeType.UI_ACCESSIBILITY && type != HintMeshTypeType.UI_VISION &&
             type != HintMeshTypeType.UI_OCR)
             return;
-        pendingUiHintQuery = new PendingUiHintQuery(
-                startUiElementQuery(hintMeshConfiguration.type()), hintMeshConfiguration,
-                currentZoom, screenFilter);
+        pendingUiHintQuery =
+                pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter);
     }
 
     public void moveTargetToMouse() {
@@ -1068,7 +1069,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                                              currentMode.hintMesh().type()) &&
                                      sameUiElementQueryArea;
         if (pendingUiHintQuery != null && !sameUiElementQuery) {
-            pendingUiHintQuery.future().cancel(false);
+            if (pendingUiHintQuery.future() != null)
+                pendingUiHintQuery.future().cancel(false);
             pendingUiHintQuery = null;
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
@@ -1192,9 +1194,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 AreaCenter orderCenter = hintMeshConfiguration.type().order().center();
                 uiElementQueryOrderPoint = orderCenter == null ? null :
                         areaCenterPoint(orderCenter);
-                pendingUiHintQuery = new PendingUiHintQuery(
-                        startUiElementQuery(hintMeshConfiguration.type()),
-                        hintMeshConfiguration, newZoom, newScreenFilter);
+                pendingUiHintQuery =
+                        pendingUiHintQuery(hintMeshConfiguration, newZoom, newScreenFilter);
                 currentMode = newMode;
                 currentZoom = newZoom;
                 screenFilter = newScreenFilter;
@@ -1206,7 +1207,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 screenFilter = newScreenFilter;
                 // Future unchanged.
                 pendingUiHintQuery = new PendingUiHintQuery(pendingUiHintQuery.future,
-                        hintMeshConfiguration, newZoom, newScreenFilter);
+                        pendingUiHintQuery.turnsBeforeStart, hintMeshConfiguration, newZoom,
+                        newScreenFilter);
                 // completePendingUiHintQuery() will use the new mode's configuration/zoom/screenFilter.
                 return;
             }
@@ -1390,7 +1392,17 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void completePendingUiHintQuery() {
-        if (pendingUiHintQuery == null || !pendingUiHintQuery.future().isDone())
+        if (pendingUiHintQuery == null)
+            return;
+        if (pendingUiHintQuery.turnsBeforeStart() > 0) {
+            int turnsBeforeStart = pendingUiHintQuery.turnsBeforeStart() - 1;
+            pendingUiHintQuery = new PendingUiHintQuery(turnsBeforeStart > 0 ? null :
+                    startUiElementQuery(pendingUiHintQuery.hintMeshConfiguration().type()),
+                    turnsBeforeStart, pendingUiHintQuery.hintMeshConfiguration(),
+                    pendingUiHintQuery.zoom(), pendingUiHintQuery.screenFilter());
+            return;
+        }
+        if (!pendingUiHintQuery.future().isDone())
             return;
         PendingUiHintQuery pending = pendingUiHintQuery;
         pendingUiHintQuery = null;
@@ -1496,6 +1508,19 @@ public class HintManager implements ModeListener, MousePositionListener {
                 type.type() == HintMeshTypeType.UI_VISION ||
                 type.type() == HintMeshTypeType.UI_OCR) &&
                type.area().size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL;
+    }
+
+    private PendingUiHintQuery pendingUiHintQuery(HintMeshConfiguration hintMeshConfiguration,
+                                                  Zoom zoom, ScreenFilter screenFilter) {
+        return capturesTheScreen(hintMeshConfiguration.type()) ?
+                new PendingUiHintQuery(null, 2, hintMeshConfiguration, zoom, screenFilter) :
+                new PendingUiHintQuery(startUiElementQuery(hintMeshConfiguration.type()), 0,
+                        hintMeshConfiguration, zoom, screenFilter);
+    }
+
+    private static boolean capturesTheScreen(HintMeshType type) {
+        return type.type() == HintMeshTypeType.UI_VISION ||
+               type.type() == HintMeshTypeType.UI_OCR;
     }
 
     private Future<List<UiElement>> startUiElementQuery(HintMeshType type) {
