@@ -687,6 +687,29 @@ class MotionSequenceTest {
         assertEquals("idle-mode", harness.modeName());
     }
 
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text();
+    }
+
+    @Test
+    void theStatusTextShowsTheMultiplierAndThePrefixKeyOfACommandThatIsNotComplete()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+        harness.keys("3");
+        assertEquals("<table cellpadding=3><tr><td>3</table>", statusText(harness));
+        harness.keys("g");
+        assertEquals("<table cellpadding=3><tr><td>3g</table>", statusText(harness));
+        harness.keys("j");
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+        harness.keys("+leftshift z -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>Z</table>", statusText(harness));
+        harness.keys("esc [");
+        assertEquals("<table cellpadding=3><tr><td>[</table>", statusText(harness));
+        harness.keys("esc ]");
+        assertEquals("<table cellpadding=3><tr><td>]</table>", statusText(harness));
+    }
+
     @Test
     void aHeldMotionKeyMovesAtEachRepeatAndStopsAtTheRelease() throws IOException {
         assertEquals(middle(numberedLines, 4, 3),
