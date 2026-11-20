@@ -6,15 +6,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
-import static mousemaster.HintMeshType.OcrUnit.CHARACTER;
-import static mousemaster.HintMeshType.OcrUnit.LINE;
-import static mousemaster.HintMeshType.OcrUnit.WORD;
 import static mousemaster.RecognizedText.BracketPair.SQUARE_BRACKETS;
+import static mousemaster.RecognizedText.TextObject.CHARACTER;
+import static mousemaster.RecognizedText.TextObject.GAP;
+import static mousemaster.RecognizedText.TextObject.LINE;
+import static mousemaster.RecognizedText.TextObject.SENTENCE;
+import static mousemaster.RecognizedText.TextObject.WORD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The expected places come from vim 9.2 on the same text.
+ * The expected centers come from vim 9.2 on the same text.
  */
 class RecognizedTextTest {
 
@@ -24,125 +26,184 @@ class RecognizedTextTest {
                     List.of(TextHintTest.word("next", new Rectangle(0, 30, 40, 20)),
                             TextHintTest.word("line", new Rectangle(50, 30, 40, 20)))))));
 
+    /** Two sentences, one empty line and a last line. vim has no key for these points. */
+    private final RecognizedText paragraphText = new RecognizedText(List.of(new TextContainer(
+            List.of(List.of(TextHintTest.word("One", new Rectangle(0, 0, 30, 20)),
+                            TextHintTest.word("two.", new Rectangle(40, 0, 40, 20))),
+                    List.of(TextHintTest.word("Three.", new Rectangle(0, 30, 60, 20))),
+                    List.of(TextHintTest.word("Four", new Rectangle(0, 90, 40, 20)),
+                            TextHintTest.word("five", new Rectangle(50, 90, 40, 20)))))));
+
     /** The center of the character at that line and column of vim. Each character is 10 wide. */
-    private static Point vimPlace(int line, int column) {
+    private static Point vimCenter(int line, int column) {
         int x = line == 1 ? (column <= 12 ? 10 * (column - 1) : 130 + 10 * (column - 14)) :
                 (column <= 4 ? 10 * (column - 1) : 50 + 10 * (column - 6));
         return new Point(x + 5, line == 1 ? 10 : 40);
     }
 
-    private static List<Point> places(UnaryOperator<Point> place, Point from, int count) {
-        List<Point> places = new ArrayList<>();
+    private static List<Point> centers(UnaryOperator<Point> move, Point from, int count) {
+        List<Point> centers = new ArrayList<>();
         Point point = from;
-        for (int move = 0; move < count; move++) {
-            point = place.apply(point);
-            places.add(point);
+        for (int moveIndex = 0; moveIndex < count; moveIndex++) {
+            point = move.apply(point);
+            centers.add(point);
         }
-        return places;
+        return centers;
     }
 
     @Test
     void wGoesToTheStartOfTheNextWordAndToTheNextLine() {
-        assertEquals(List.of(vimPlace(1, 4), vimPlace(1, 5), vimPlace(1, 8), vimPlace(1, 9),
-                        vimPlace(1, 12), vimPlace(1, 14), vimPlace(2, 1)),
-                places(point -> recognizedText.nextUnitStartCenter(WORD, point, 1),
-                        vimPlace(1, 1), 7));
+        assertEquals(List.of(vimCenter(1, 4), vimCenter(1, 5), vimCenter(1, 8), vimCenter(1, 9),
+                        vimCenter(1, 12), vimCenter(1, 14), vimCenter(2, 1)),
+                centers(point -> recognizedText.nextObjectStartCenter(WORD, point, 1),
+                        vimCenter(1, 1), 7));
     }
 
     @Test
     void eGoesToTheEndOfTheWord() {
-        assertEquals(List.of(vimPlace(1, 3), vimPlace(1, 4), vimPlace(1, 7)),
-                places(point -> recognizedText.nextUnitEndCenter(WORD, point, 1), vimPlace(1, 1),
+        assertEquals(List.of(vimCenter(1, 3), vimCenter(1, 4), vimCenter(1, 7)),
+                centers(point -> recognizedText.nextObjectEndCenter(WORD, point, 1), vimCenter(1, 1),
                         3));
-        assertNull(recognizedText.nextUnitEndCenter(WORD, vimPlace(2, 9), 1));
+        assertNull(recognizedText.nextObjectEndCenter(WORD, vimCenter(2, 9), 1));
     }
 
     @Test
     void bGoesToTheStartOfThePreviousWordAndToThePreviousLine() {
-        assertEquals(vimPlace(1, 9),
-                recognizedText.previousUnitStartCenter(WORD, vimPlace(1, 12), 1));
-        assertEquals(vimPlace(1, 14),
-                recognizedText.previousUnitStartCenter(WORD, vimPlace(2, 1), 1));
+        assertEquals(vimCenter(1, 9),
+                recognizedText.previousObjectStartCenter(WORD, vimCenter(1, 12), 1));
+        assertEquals(vimCenter(1, 14),
+                recognizedText.previousObjectStartCenter(WORD, vimCenter(2, 1), 1));
     }
 
     @Test
     void spaceAndBackspaceGoToTheNextAndThePreviousCharacterAcrossLines() {
-        assertEquals(vimPlace(1, 2),
-                recognizedText.nextUnitStartCenter(CHARACTER, vimPlace(1, 1), 1));
-        assertEquals(vimPlace(2, 1),
-                recognizedText.nextUnitStartCenter(CHARACTER, vimPlace(1, 16), 1));
-        assertEquals(vimPlace(1, 16),
-                recognizedText.previousUnitStartCenter(CHARACTER, vimPlace(2, 1), 1));
+        assertEquals(vimCenter(1, 2),
+                recognizedText.nextObjectStartCenter(CHARACTER, vimCenter(1, 1), 1));
+        assertEquals(vimCenter(2, 1),
+                recognizedText.nextObjectStartCenter(CHARACTER, vimCenter(1, 16), 1));
+        assertEquals(vimCenter(1, 16),
+                recognizedText.previousObjectStartCenter(CHARACTER, vimCenter(2, 1), 1));
     }
 
     @Test
     void geGoesToTheEndOfThePreviousWordAndToThePreviousLine() {
-        assertEquals(List.of(vimPlace(1, 4), vimPlace(1, 3)),
-                places(point -> recognizedText.previousUnitEndCenter(WORD, point, 1),
-                        vimPlace(1, 7), 2));
-        assertEquals(vimPlace(1, 4), recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 5), 1));
-        assertEquals(vimPlace(1, 12),
-                recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 14), 1));
-        assertEquals(vimPlace(1, 16),
-                recognizedText.previousUnitEndCenter(WORD, vimPlace(2, 1), 1));
-        assertNull(recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 1), 1));
+        assertEquals(List.of(vimCenter(1, 4), vimCenter(1, 3)),
+                centers(point -> recognizedText.previousObjectEndCenter(WORD, point, 1),
+                        vimCenter(1, 7), 2));
+        assertEquals(vimCenter(1, 4), recognizedText.previousObjectEndCenter(WORD, vimCenter(1, 5), 1));
+        assertEquals(vimCenter(1, 12),
+                recognizedText.previousObjectEndCenter(WORD, vimCenter(1, 14), 1));
+        assertEquals(vimCenter(1, 16),
+                recognizedText.previousObjectEndCenter(WORD, vimCenter(2, 1), 1));
+        assertNull(recognizedText.previousObjectEndCenter(WORD, vimCenter(1, 1), 1));
     }
 
     @Test
     void wOnTheLastWordGoesToItsLastCharacter() {
-        assertEquals(vimPlace(2, 9), recognizedText.nextUnitStartCenter(WORD, vimPlace(2, 6), 1));
-        assertNull(recognizedText.nextUnitStartCenter(WORD, vimPlace(2, 9), 1));
+        assertEquals(vimCenter(2, 9), recognizedText.nextObjectStartCenter(WORD, vimCenter(2, 6), 1));
+        assertNull(recognizedText.nextObjectStartCenter(WORD, vimCenter(2, 9), 1));
     }
 
     @Test
     void geOnTheFirstWordGoesToItsFirstCharacter() {
-        assertEquals(vimPlace(1, 1), recognizedText.previousUnitEndCenter(WORD, vimPlace(1, 3), 1));
+        assertEquals(vimCenter(1, 1), recognizedText.previousObjectEndCenter(WORD, vimCenter(1, 3), 1));
     }
 
     @Test
-    void aLinePointDoesNotDependOnThePlaceInTheLine() {
-        assertEquals(vimPlace(2, 1), recognizedText.nextUnitStartCenter(LINE, vimPlace(1, 5), 1));
-        assertEquals(vimPlace(1, 1),
-                recognizedText.previousUnitStartCenter(LINE, vimPlace(2, 6), 1));
-        assertEquals(vimPlace(2, 9), recognizedText.nextUnitEndCenter(LINE, vimPlace(1, 5), 1));
-        assertEquals(vimPlace(1, 16),
-                recognizedText.previousUnitEndCenter(LINE, vimPlace(2, 6), 1));
-        assertNull(recognizedText.nextUnitStartCenter(LINE, vimPlace(2, 1), 1));
-        assertNull(recognizedText.previousUnitEndCenter(LINE, vimPlace(1, 16), 1));
+    void aLinePointGoesFromTheWholeLineOfTheTarget() {
+        assertEquals(vimCenter(2, 1), recognizedText.nextObjectStartCenter(LINE, vimCenter(1, 5), 1));
+        assertEquals(vimCenter(1, 1),
+                recognizedText.previousObjectStartCenter(LINE, vimCenter(2, 6), 1));
+        assertEquals(vimCenter(2, 9), recognizedText.nextObjectEndCenter(LINE, vimCenter(1, 5), 1));
+        assertEquals(vimCenter(1, 16),
+                recognizedText.previousObjectEndCenter(LINE, vimCenter(2, 6), 1));
+        assertNull(recognizedText.nextObjectStartCenter(LINE, vimCenter(2, 1), 1));
+        assertNull(recognizedText.previousObjectEndCenter(LINE, vimCenter(1, 16), 1));
     }
 
     @Test
     void zeroAndDollarGoToTheStartAndTheEndOfTheLine() {
-        assertEquals(vimPlace(1, 1), recognizedText.lineStartCenter(vimPlace(1, 15), 1));
-        assertEquals(vimPlace(1, 16), recognizedText.lineEndCenter(vimPlace(1, 4), 1));
+        assertEquals(vimCenter(1, 1), recognizedText.objectStartCenter(LINE, vimCenter(1, 15), 1));
+        assertEquals(vimCenter(1, 16), recognizedText.objectEndCenter(LINE, vimCenter(1, 4), 1));
     }
 
     /** vim has no key for middle-character and last-character: they count as go does. */
     @Test
     void firstMiddleAndLastCharacterTakeTheMultiplierAsTheLinePointsDo() {
-        assertEquals(vimPlace(1, 1), recognizedText.firstCharacterCenter(0));
-        assertEquals(vimPlace(1, 14), recognizedText.firstCharacterCenter(13));
-        assertEquals(vimPlace(1, 16), recognizedText.firstCharacterCenter(16));
-        assertEquals(vimPlace(2, 1), recognizedText.firstCharacterCenter(17));
-        assertEquals(vimPlace(2, 9), recognizedText.firstCharacterCenter(99));
-        assertEquals(vimPlace(1, 14), recognizedText.middleCharacterCenter(0));
-        assertEquals(vimPlace(2, 9), recognizedText.middleCharacterCenter(100));
-        assertNull(recognizedText.middleCharacterCenter(101));
-        assertEquals(vimPlace(2, 9), recognizedText.lastCharacterCenter(0));
-        assertEquals(vimPlace(2, 6), recognizedText.lastCharacterCenter(4));
-        assertEquals(vimPlace(2, 4), recognizedText.lastCharacterCenter(5));
-        assertEquals(vimPlace(1, 1), recognizedText.lastCharacterCenter(99));
+        assertEquals(vimCenter(1, 1), recognizedText.firstObjectCenter(CHARACTER, 0));
+        assertEquals(vimCenter(1, 14), recognizedText.firstObjectCenter(CHARACTER, 13));
+        assertEquals(vimCenter(1, 16), recognizedText.firstObjectCenter(CHARACTER, 16));
+        assertEquals(vimCenter(2, 1), recognizedText.firstObjectCenter(CHARACTER, 17));
+        assertEquals(vimCenter(2, 9), recognizedText.firstObjectCenter(CHARACTER, 99));
+        assertEquals(vimCenter(1, 14), recognizedText.middleObjectCenter(CHARACTER, 0));
+        assertEquals(vimCenter(2, 9), recognizedText.middleObjectCenter(CHARACTER, 100));
+        assertNull(recognizedText.middleObjectCenter(CHARACTER, 101));
+        assertEquals(vimCenter(2, 9), recognizedText.lastObjectCenter(CHARACTER, 0));
+        assertEquals(vimCenter(2, 6), recognizedText.lastObjectCenter(CHARACTER, 4));
+        assertEquals(vimCenter(2, 4), recognizedText.lastObjectCenter(CHARACTER, 5));
+        assertEquals(vimCenter(1, 1), recognizedText.lastObjectCenter(CHARACTER, 99));
     }
 
-    /** vim has no key for these points: the places are the ends of va[ from the c. */
+    /** vim has no key for these points: the centers are the ends of va[ from the c. */
     @Test
     void squareBracketsOuterStartAndEndSkipTheParentheses() {
         RecognizedText squareBracketText = new RecognizedText(List.of(new TextContainer(List.of(
                 List.of(TextHintTest.word("a[b(c)d]e", new Rectangle(0, 0, 90, 20)))))));
         assertEquals(new Point(15, 10),
-                squareBracketText.outerStartCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
+                squareBracketText.bracketOuterStartCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
         assertEquals(new Point(75, 10),
-                squareBracketText.outerEndCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
+                squareBracketText.bracketOuterEndCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
+    }
+
+    @Test
+    void theStartTheEndTheMiddleAndTheColumnAreOfTheObjectAtTheTarget() {
+        assertEquals(new Point(5, 10),
+                paragraphText.objectStartCenter(SENTENCE, new Point(55, 10), 1));
+        assertEquals(new Point(75, 10),
+                paragraphText.objectEndCenter(SENTENCE, new Point(55, 10), 1));
+        assertEquals(new Point(55, 40),
+                paragraphText.objectEndCenter(SENTENCE, new Point(55, 10), 2));
+        assertEquals(new Point(45, 10),
+                paragraphText.objectMiddleCenter(SENTENCE, new Point(5, 10), 0));
+        assertEquals(new Point(25, 40), paragraphText.objectMiddleCenter(WORD, new Point(15, 40), 0));
+        assertEquals(new Point(15, 40), paragraphText.objectColumnCenter(WORD, new Point(45, 40), 2));
+        assertNull(paragraphText.objectStartCenter(GAP, new Point(55, 10), 1));
+        assertEquals(new Point(5, 70), paragraphText.objectStartCenter(GAP, new Point(5, 70), 1));
+    }
+
+    @Test
+    void eachObjectHasANextAndAPreviousStartAndEnd() {
+        assertEquals(new Point(75, 10),
+                paragraphText.nextObjectEndCenter(SENTENCE, new Point(5, 10), 1));
+        assertEquals(new Point(55, 40),
+                paragraphText.nextObjectEndCenter(SENTENCE, new Point(5, 10), 2));
+        assertEquals(new Point(5, 70),
+                paragraphText.previousObjectEndCenter(SENTENCE, new Point(5, 100), 1));
+        assertEquals(new Point(5, 10),
+                paragraphText.previousObjectStartCenter(SENTENCE, new Point(55, 10), 1));
+        assertEquals(new Point(5, 70), paragraphText.nextObjectEndCenter(GAP, new Point(5, 10), 1));
+        assertEquals(new Point(5, 70),
+                paragraphText.previousObjectStartCenter(GAP, new Point(5, 100), 1));
+    }
+
+    @Test
+    void eachObjectHasAFirstAMiddleAndALastOne() {
+        assertEquals(new Point(45, 10), paragraphText.firstObjectCenter(WORD, 2));
+        assertEquals(new Point(5, 40), paragraphText.middleObjectCenter(WORD, 0));
+        assertEquals(new Point(55, 100), paragraphText.lastObjectCenter(WORD, 0));
+        assertEquals(new Point(5, 100), paragraphText.lastObjectCenter(WORD, 2));
+        assertEquals(new Point(5, 40), paragraphText.middleObjectCenter(SENTENCE, 0));
+        assertEquals(new Point(5, 70), paragraphText.firstObjectCenter(GAP, 2));
+    }
+
+    @Test
+    void withNoStartOrEndAfterOrBeforeTheTargetAPointGoesToTheLastOrTheFirstCharacter() {
+        assertEquals(new Point(85, 100),
+                paragraphText.nextObjectStartCenter(GAP, new Point(5, 100), 1));
+        assertEquals(new Point(85, 100),
+                paragraphText.nextObjectStartCenter(SENTENCE, new Point(5, 10), 9));
+        assertEquals(new Point(5, 10),
+                paragraphText.previousObjectEndCenter(WORD, new Point(15, 10), 1));
     }
 
 }

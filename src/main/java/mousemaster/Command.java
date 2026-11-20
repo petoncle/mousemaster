@@ -1,7 +1,7 @@
 package mousemaster;
 
-import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.RecognizedText.BracketPair;
+import mousemaster.RecognizedText.TextObject;
 
 public sealed interface Command {
 
@@ -87,27 +87,20 @@ public sealed interface Command {
     record MoveTargetToCellBottom() implements Command {}
     record MoveTargetToCellLeft() implements Command {}
     record MoveTargetToCellRight() implements Command {}
-    record MoveTargetToNextUnitStart(OcrUnit ocrUnit) implements Command {}
-    record MoveTargetToPreviousUnitStart(OcrUnit ocrUnit) implements Command {}
-    record MoveTargetToNextUnitEnd(OcrUnit ocrUnit) implements Command {}
-    record MoveTargetToPreviousUnitEnd(OcrUnit ocrUnit) implements Command {}
-    record MoveTargetToLineStart() implements Command {}
-    record MoveTargetToLineEnd() implements Command {}
-    record MoveTargetToLineMiddle() implements Command {}
-    record MoveTargetToLineColumn() implements Command {}
-    record MoveTargetToFirstLine() implements Command {}
-    record MoveTargetToMiddleLine() implements Command {}
-    record MoveTargetToLastLine() implements Command {}
-    record MoveTargetToFirstCharacter() implements Command {}
-    record MoveTargetToMiddleCharacter() implements Command {}
-    record MoveTargetToLastCharacter() implements Command {}
-    record MoveTargetToNextSentenceStart() implements Command {}
-    record MoveTargetToPreviousSentenceStart() implements Command {}
-    record MoveTargetToNextGapStart() implements Command {}
-    record MoveTargetToPreviousGapEnd() implements Command {}
+    record MoveTargetToNextObjectStart(TextObject textObject) implements Command {}
+    record MoveTargetToPreviousObjectStart(TextObject textObject) implements Command {}
+    record MoveTargetToNextObjectEnd(TextObject textObject) implements Command {}
+    record MoveTargetToPreviousObjectEnd(TextObject textObject) implements Command {}
+    record MoveTargetToObjectStart(TextObject textObject) implements Command {}
+    record MoveTargetToObjectEnd(TextObject textObject) implements Command {}
+    record MoveTargetToObjectMiddle(TextObject textObject) implements Command {}
+    record MoveTargetToObjectColumn(TextObject textObject) implements Command {}
+    record MoveTargetToFirstObject(TextObject textObject) implements Command {}
+    record MoveTargetToMiddleObject(TextObject textObject) implements Command {}
+    record MoveTargetToLastObject(TextObject textObject) implements Command {}
     record MoveTargetToMatchingBracket() implements Command {}
-    record MoveTargetToOuterStart(BracketPair bracketPair) implements Command {}
-    record MoveTargetToOuterEnd(BracketPair bracketPair) implements Command {}
+    record MoveTargetToBracketOuterStart(BracketPair bracketPair) implements Command {}
+    record MoveTargetToBracketOuterEnd(BracketPair bracketPair) implements Command {}
 
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}

@@ -7,6 +7,7 @@ import mousemaster.platform.UiAutomation.UiElement;
 import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Pattern;
 
@@ -42,15 +43,22 @@ public class RecognizedText {
 
     }
 
+    /** A gap is the empty lines between two paragraphs. */
+    public enum TextObject {
+
+        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, GAP
+
+    }
+
     private static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
 
     private final List<TextContainer> containers;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
-    private int lineCount;
 
     public RecognizedText(List<TextContainer> containers) {
         this.containers = containers;
+        int lineCount = 0;
         lines = containers.stream()
                           .flatMap(container -> container.lines().stream())
                           .filter(line -> !line.isEmpty())
@@ -186,123 +194,122 @@ public class RecognizedText {
         return lineRectangles;
     }
 
-    /** The characters of the unit of the character nearest to the point. */
-    public List<TextCharacter> unitCharacters(OcrUnit ocrUnit, Point point) {
-        if (characters.isEmpty())
-            return List.of();
-        int nearestCharacterIndex = nearestCharacterIndex(point);
-        int startCharacterIndex = nearestCharacterIndex;
-        while (startCharacterIndex > 0 &&
-               nextCharacterInSameUnit(ocrUnit, startCharacterIndex - 1))
-            startCharacterIndex--;
-        int endCharacterIndex = nearestCharacterIndex;
-        while (nextCharacterInSameUnit(ocrUnit, endCharacterIndex))
-            endCharacterIndex++;
-        return characters.subList(startCharacterIndex, endCharacterIndex + 1);
+    public List<TextCharacter> objectCharacters(TextObject textObject, Point point) {
+        int characterIndex = objectCharacterIndex(textObject, point, 1);
+        return characterIndex < 0 ? List.of() :
+                characters.subList(objectStartCharacterIndex(textObject, characterIndex),
+                        objectEndCharacterIndex(textObject, characterIndex) + 1);
     }
 
     public Point lineCharacterCenter(Point point, long characterCount, boolean forward) {
         return movedCharacterCenter(point, characterCount, forward, false);
     }
 
-    public Point nextUnitStartCenter(OcrUnit ocrUnit, Point point, int multiplier) {
-        if (ocrUnit == OcrUnit.CHARACTER)
+    public Point nextObjectStartCenter(TextObject textObject, Point point, int multiplier) {
+        if (textObject == TextObject.CHARACTER)
             return movedCharacterCenter(point, Math.max(1, multiplier), true, true);
         return centerAfterSteps(point, Math.max(1, multiplier),
-                characterIndex -> nextUnitStartCharacterIndex(ocrUnit, characterIndex));
+                characterIndex -> foundOrLastCharacterIndex(
+                        nextStartCharacterIndex(textObject, characterIndex),
+                        pointEndCharacterIndex(textObject, characterIndex)));
     }
 
-    public Point previousUnitStartCenter(OcrUnit ocrUnit, Point point, int multiplier) {
-        if (ocrUnit == OcrUnit.CHARACTER)
+    public Point previousObjectStartCenter(TextObject textObject, Point point, int multiplier) {
+        if (textObject == TextObject.CHARACTER)
             return movedCharacterCenter(point, Math.max(1, multiplier), false, true);
         return centerAfterSteps(point, Math.max(1, multiplier),
-                characterIndex -> previousUnitStartCharacterIndex(ocrUnit, characterIndex));
+                characterIndex -> foundOrFirstCharacterIndex(
+                        previousStartCharacterIndex(textObject, characterIndex),
+                        pointStartCharacterIndex(textObject, characterIndex)));
     }
 
-    public Point nextUnitEndCenter(OcrUnit ocrUnit, Point point, int multiplier) {
+    public Point nextObjectEndCenter(TextObject textObject, Point point, int multiplier) {
         return centerAfterSteps(point, Math.max(1, multiplier),
-                characterIndex -> nextUnitEndCharacterIndex(ocrUnit, characterIndex));
+                characterIndex -> foundOrLastCharacterIndex(
+                        nextEndCharacterIndex(textObject, characterIndex),
+                        pointEndCharacterIndex(textObject, characterIndex)));
     }
 
-    public Point previousUnitEndCenter(OcrUnit ocrUnit, Point point, int multiplier) {
+    public Point previousObjectEndCenter(TextObject textObject, Point point, int multiplier) {
         return centerAfterSteps(point, Math.max(1, multiplier),
-                characterIndex -> previousUnitEndCharacterIndex(ocrUnit, characterIndex));
+                characterIndex -> foundOrFirstCharacterIndex(
+                        previousEndCharacterIndex(textObject, characterIndex),
+                        pointStartCharacterIndex(textObject, characterIndex)));
     }
 
-    /** The line of the point is the first line: with a multiplier of 3, the line 2 lines after. */
-    public Point lineStartCenter(Point point, int multiplier) {
-        return characterCenter(lineStartCharacterIndex(characterIndexAfterSteps(
-                nearestCharacterIndex(point), multiplier - 1,
-                characterIndex -> nextUnitStartCharacterIndex(OcrUnit.LINE, characterIndex))));
+    /** The multiplier counts the object at the point as the first. */
+    public Point objectStartCenter(TextObject textObject, Point point, int multiplier) {
+        int characterIndex = objectCharacterIndex(textObject, point, multiplier);
+        return characterIndex < 0 ? null :
+                characterCenter(objectStartCharacterIndex(textObject, characterIndex));
     }
 
-    public Point lineEndCenter(Point point, int multiplier) {
-        return characterCenter(lineEndCharacterIndex(characterIndexAfterSteps(
-                nearestCharacterIndex(point), multiplier - 1,
-                characterIndex -> nextUnitStartCharacterIndex(OcrUnit.LINE, characterIndex))));
+    public Point objectEndCenter(TextObject textObject, Point point, int multiplier) {
+        int characterIndex = objectCharacterIndex(textObject, point, multiplier);
+        return characterIndex < 0 ? null :
+                characterCenter(objectEndCharacterIndex(textObject, characterIndex));
     }
 
-    /** As gM of vim: the character at a percent of the columns of the line, 50 by default. */
-    public Point lineMiddleCenter(Point point, int multiplier) {
+    /** The multiplier is a percent of the columns of the object. */
+    public Point objectMiddleCenter(TextObject textObject, Point point, int multiplier) {
+        int characterIndex = objectCharacterIndex(textObject, point, 1);
+        if (characterIndex < 0)
+            return null;
+        int startCharacterIndex = objectStartCharacterIndex(textObject, characterIndex);
+        int endCharacterIndex = objectEndCharacterIndex(textObject, characterIndex);
+        int columnIndex = percentIndex(multiplier,
+                columnCount(textObject, startCharacterIndex, endCharacterIndex));
+        return columnIndex < 0 ? null : characterCenter(columnCharacterIndex(textObject,
+                startCharacterIndex, endCharacterIndex, columnIndex + 1));
+    }
+
+    /** The multiplier is a column of the object. */
+    public Point objectColumnCenter(TextObject textObject, Point point, int multiplier) {
+        int characterIndex = objectCharacterIndex(textObject, point, 1);
+        return characterIndex < 0 ? null : characterCenter(columnCharacterIndex(textObject,
+                objectStartCharacterIndex(textObject, characterIndex),
+                objectEndCharacterIndex(textObject, characterIndex), multiplier));
+    }
+
+    /** The multiplier gives the n-th object. */
+    public Point firstObjectCenter(TextObject textObject, int multiplier) {
         if (characters.isEmpty())
             return null;
-        int lineStartCharacterIndex = lineStartCharacterIndex(nearestCharacterIndex(point));
-        TextCharacter last = characters.get(lineEndCharacterIndex(lineStartCharacterIndex));
-        int columnIndex =
-                percentIndex(multiplier, last.lastColumn());
-        return columnIndex < 0 ? null :
-                characterCenter(columnCharacterIndex(lineStartCharacterIndex, columnIndex + 1));
+        if (textObject == TextObject.CHARACTER)
+            return characterCenter(
+                    movedCharacterIndex(0, Math.max(1, multiplier) - 1, true, true));
+        List<Integer> startCharacterIndexes = objectStartCharacterIndexes(textObject);
+        return startCharacterIndexes.isEmpty() ? null : characterCenter(startCharacterIndexes.get(
+                Math.min(Math.max(1, multiplier), startCharacterIndexes.size()) - 1));
     }
 
-    /** As | of vim: the character at a column of the line, the first one by default. */
-    public Point lineColumnCenter(Point point, int multiplier) {
-        return characterCenter(columnCharacterIndex(
-                lineStartCharacterIndex(nearestCharacterIndex(point)), multiplier));
-    }
-
-    public Point firstLineStartCenter(int multiplier) {
-        return characterCenter(characterIndexAfterSteps(0, multiplier - 1,
-                characterIndex -> nextUnitStartCharacterIndex(OcrUnit.LINE, characterIndex)));
-    }
-
-    /**
-     * As M of vim, and as % of vim with a multiplier: the first character of the line at a percent
-     * of the lines, 50 by default. Of four lines, 50 percent is the second.
-     */
-    public Point middleLineStartCenter(int multiplier) {
-        int lineIndex = percentIndex(multiplier, lineCount);
-        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++)
-            if (characters.get(characterIndex).lineIndex() == lineIndex)
-                return characterCenter(characterIndex);
-        return null;
-    }
-
-    public Point lastLineStartCenter(int multiplier) {
-        return characterCenter(lineStartCharacterIndex(characterIndexAfterSteps(
-                characters.size() - 1, multiplier - 1,
-                characterIndex -> previousUnitStartCharacterIndex(OcrUnit.LINE, characterIndex))));
-    }
-
-    /** As go of vim: the character n, the first one by default. */
-    public Point firstCharacterCenter(int multiplier) {
-        return characters.isEmpty() ? null : characterCenter(
-                movedCharacterIndex(0, Math.max(1, multiplier) - 1, true, true));
-    }
-
-    public Point middleCharacterCenter(int multiplier) {
+    /** The multiplier is a percent of the objects. */
+    public Point middleObjectCenter(TextObject textObject, int multiplier) {
         if (characters.isEmpty())
             return null;
-        int characterCount = 1;
-        for (int characterIndex = 0; characterIndex < characters.size() - 1; characterIndex++)
-            characterCount += characterStepCount(characterIndex);
-        int stepCount = percentIndex(multiplier, characterCount);
-        return stepCount < 0 ? null :
-                characterCenter(movedCharacterIndex(0, stepCount, true, true));
+        if (textObject == TextObject.CHARACTER) {
+            int characterCount = 1;
+            for (int characterIndex = 0; characterIndex < characters.size() - 1; characterIndex++)
+                characterCount += characterStepCount(characterIndex);
+            int stepCount = percentIndex(multiplier, characterCount);
+            return stepCount < 0 ? null :
+                    characterCenter(movedCharacterIndex(0, stepCount, true, true));
+        }
+        List<Integer> startCharacterIndexes = objectStartCharacterIndexes(textObject);
+        int objectIndex = percentIndex(multiplier, startCharacterIndexes.size());
+        return objectIndex < 0 ? null : characterCenter(startCharacterIndexes.get(objectIndex));
     }
 
-    public Point lastCharacterCenter(int multiplier) {
-        return characters.isEmpty() ? null : characterCenter(movedCharacterIndex(
-                characters.size() - 1, Math.max(1, multiplier) - 1, false, true));
+    public Point lastObjectCenter(TextObject textObject, int multiplier) {
+        if (characters.isEmpty())
+            return null;
+        if (textObject == TextObject.CHARACTER)
+            return characterCenter(movedCharacterIndex(characters.size() - 1,
+                    Math.max(1, multiplier) - 1, false, true));
+        List<Integer> startCharacterIndexes = objectStartCharacterIndexes(textObject);
+        return startCharacterIndexes.isEmpty() ? null : characterCenter(startCharacterIndexes.get(
+                startCharacterIndexes.size() -
+                Math.min(Math.max(1, multiplier), startCharacterIndexes.size())));
     }
 
     private static int percentIndex(int multiplier, int count) {
@@ -311,10 +318,11 @@ public class RecognizedText {
     }
 
     public Point matchingBracketCenter(Point point) {
+        if (characters.isEmpty())
+            return null;
         int characterIndex = nearestCharacterIndex(point);
-        int lineEndCharacterIndex = lineEndCharacterIndex(characterIndex);
-        for (; characterIndex <= lineEndCharacterIndex && characterIndex < characters.size();
-             characterIndex++) {
+        int lineEndCharacterIndex = objectEndCharacterIndex(TextObject.LINE, characterIndex);
+        for (; characterIndex <= lineEndCharacterIndex; characterIndex++) {
             String text = characters.get(characterIndex).text();
             for (BracketPair bracketPair : BracketPair.values()) {
                 if (text.equals(bracketPair.opening))
@@ -328,40 +336,20 @@ public class RecognizedText {
         return null;
     }
 
-    public Point outerStartCenter(BracketPair bracketPair, Point point, int multiplier) {
+    public Point bracketOuterStartCenter(BracketPair bracketPair, Point point, int multiplier) {
         return centerAfterSteps(point, Math.max(1, multiplier),
                 characterIndex -> unmatchedBracketCharacterIndex(characterIndex - 1, bracketPair,
                         false));
     }
 
-    public Point outerEndCenter(BracketPair bracketPair, Point point, int multiplier) {
+    public Point bracketOuterEndCenter(BracketPair bracketPair, Point point, int multiplier) {
         return centerAfterSteps(point, Math.max(1, multiplier),
                 characterIndex -> unmatchedBracketCharacterIndex(characterIndex + 1, bracketPair,
                         true));
     }
 
-    /** As } of vim: the first empty line of the next gap, or else the last character. */
-    public Point nextGapStartCenter(Point point, int multiplier) {
-        return centerAfterAllSteps(point, Math.max(1, multiplier), this::nextGapStartCharacterIndex);
-    }
-
-    /** As { of vim: the last empty line of the gap before, or else the first character. */
-    public Point previousGapEndCenter(Point point, int multiplier) {
-        return centerAfterAllSteps(point, Math.max(1, multiplier), this::previousGapEndCharacterIndex);
-    }
-
-    /** As ) of vim: the first character of the next sentence, or else the last character. */
-    public Point nextSentenceStartCenter(Point point, int multiplier) {
-        return centerAfterAllSteps(point, Math.max(1, multiplier),
-                this::nextSentenceStartCharacterIndex);
-    }
-
-    public Point previousSentenceStartCenter(Point point, int multiplier) {
-        return centerAfterAllSteps(point, Math.max(1, multiplier),
-                this::previousSentenceStartCharacterIndex);
-    }
-
-    private int characterIndexAfterSteps(int characterIndex, int stepCount, IntUnaryOperator step) {
+    private int characterIndexAfterSteps(int characterIndex, int stepCount,
+                                         IntUnaryOperator step) {
         for (int stepIndex = 0; stepIndex < stepCount; stepIndex++) {
             int nextCharacterIndex = step.applyAsInt(characterIndex);
             if (nextCharacterIndex < 0)
@@ -373,23 +361,160 @@ public class RecognizedText {
 
     /** Null if the first step finds no character. */
     private Point centerAfterSteps(Point point, int stepCount, IntUnaryOperator step) {
+        if (characters.isEmpty())
+            return null;
         int characterIndex = nearestCharacterIndex(point);
         int steppedCharacterIndex = characterIndexAfterSteps(characterIndex, stepCount, step);
         return steppedCharacterIndex == characterIndex ? null :
                 characterCenter(steppedCharacterIndex);
     }
 
-    /** As ) of vim with a count: null if a step finds no character. */
-    private Point centerAfterAllSteps(Point point, int stepCount, IntUnaryOperator step) {
+    private int nextStartCharacterIndex(TextObject textObject, int characterIndex) {
+        return firstCharacterIndexAfter(pointEndCharacterIndex(textObject, characterIndex),
+                startCharacterIndex -> objectStart(textObject, startCharacterIndex));
+    }
+
+    private int nextEndCharacterIndex(TextObject textObject, int characterIndex) {
+        return firstCharacterIndexAfter(pointEndCharacterIndex(textObject, characterIndex),
+                endCharacterIndex -> objectEnd(textObject, endCharacterIndex));
+    }
+
+    private int previousStartCharacterIndex(TextObject textObject, int characterIndex) {
+        return lastCharacterIndexBefore(pointStartCharacterIndex(textObject, characterIndex),
+                startCharacterIndex -> objectStart(textObject, startCharacterIndex));
+    }
+
+    private int previousEndCharacterIndex(TextObject textObject, int characterIndex) {
+        return lastCharacterIndexBefore(pointStartCharacterIndex(textObject, characterIndex),
+                endCharacterIndex -> objectEnd(textObject, endCharacterIndex));
+    }
+
+    /** -1 if no character after it passes the test. */
+    private int firstCharacterIndexAfter(int characterIndex, IntPredicate test) {
+        for (int nextCharacterIndex = characterIndex + 1; nextCharacterIndex < characters.size();
+             nextCharacterIndex++)
+            if (test.test(nextCharacterIndex))
+                return nextCharacterIndex;
+        return -1;
+    }
+
+    /** -1 if no character before it passes the test. */
+    private int lastCharacterIndexBefore(int characterIndex, IntPredicate test) {
+        for (int previousCharacterIndex = characterIndex - 1; previousCharacterIndex >= 0;
+             previousCharacterIndex--)
+            if (test.test(previousCharacterIndex))
+                return previousCharacterIndex;
+        return -1;
+    }
+
+    private int foundOrLastCharacterIndex(int foundCharacterIndex, int pointEndCharacterIndex) {
+        return foundCharacterIndex >= 0 || pointEndCharacterIndex == characters.size() - 1 ?
+                foundCharacterIndex : characters.size() - 1;
+    }
+
+    private int foundOrFirstCharacterIndex(int foundCharacterIndex, int pointStartCharacterIndex) {
+        return foundCharacterIndex >= 0 || pointStartCharacterIndex == 0 ? foundCharacterIndex : 0;
+    }
+
+    private int pointStartCharacterIndex(TextObject textObject, int characterIndex) {
+        return textObject == TextObject.LINE ?
+                objectStartCharacterIndex(textObject, characterIndex) : characterIndex;
+    }
+
+    private int pointEndCharacterIndex(TextObject textObject, int characterIndex) {
+        return textObject == TextObject.LINE ?
+                objectEndCharacterIndex(textObject, characterIndex) : characterIndex;
+    }
+
+    private int objectCharacterIndex(TextObject textObject, Point point, int multiplier) {
+        if (characters.isEmpty())
+            return -1;
         int characterIndex = nearestCharacterIndex(point);
-        for (int stepIndex = 0; stepIndex < stepCount && characterIndex >= 0; stepIndex++)
-            characterIndex = step.applyAsInt(characterIndex);
-        return characterCenter(characterIndex);
+        if (!inObject(textObject, characterIndex))
+            return -1;
+        return characterIndexAfterSteps(characterIndex, multiplier - 1,
+                nextCharacterIndex -> nextStartCharacterIndex(textObject, nextCharacterIndex));
+    }
+
+    private int objectStartCharacterIndex(TextObject textObject, int characterIndex) {
+        while (characterIndex > 0 && nextCharacterInSameObject(textObject, characterIndex - 1))
+            characterIndex--;
+        return characterIndex;
+    }
+
+    private int objectEndCharacterIndex(TextObject textObject, int characterIndex) {
+        while (nextCharacterInSameObject(textObject, characterIndex))
+            characterIndex++;
+        return characterIndex;
+    }
+
+    private List<Integer> objectStartCharacterIndexes(TextObject textObject) {
+        List<Integer> startCharacterIndexes = new ArrayList<>();
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++)
+            if (objectStart(textObject, characterIndex))
+                startCharacterIndexes.add(characterIndex);
+        return startCharacterIndexes;
+    }
+
+    private boolean objectStart(TextObject textObject, int characterIndex) {
+        return inObject(textObject, characterIndex) && (characterIndex == 0 ||
+                !nextCharacterInSameObject(textObject, characterIndex - 1));
+    }
+
+    private boolean objectEnd(TextObject textObject, int characterIndex) {
+        return inObject(textObject, characterIndex) &&
+               !nextCharacterInSameObject(textObject, characterIndex);
+    }
+
+    private boolean inObject(TextObject textObject, int characterIndex) {
+        return textObject != TextObject.GAP || characters.get(characterIndex).emptyLine();
+    }
+
+    /** A line starts at the left edge of its container, so that its indent counts. */
+    private int columnCount(TextObject textObject, int startCharacterIndex,
+                            int endCharacterIndex) {
+        int columnCount =
+                objectFirstColumn(textObject, startCharacterIndex) - 1 +
+                columnWidth(endCharacterIndex);
+        for (int characterIndex = startCharacterIndex; characterIndex < endCharacterIndex;
+             characterIndex++)
+            columnCount += columnStepCount(characterIndex);
+        return columnCount;
+    }
+
+    private int columnCharacterIndex(TextObject textObject, int startCharacterIndex,
+                                     int endCharacterIndex, long column) {
+        int characterIndex = startCharacterIndex;
+        long characterColumn = objectFirstColumn(textObject, startCharacterIndex);
+        while (characterIndex < endCharacterIndex &&
+               characterColumn + columnWidth(characterIndex) <= column) {
+            characterColumn += columnStepCount(characterIndex);
+            characterIndex++;
+        }
+        return characterIndex;
+    }
+
+    private int objectFirstColumn(TextObject textObject, int startCharacterIndex) {
+        return textObject == TextObject.LINE ?
+                characters.get(startCharacterIndex).firstColumn() : 1;
+    }
+
+    private int columnWidth(int characterIndex) {
+        TextCharacter character = characters.get(characterIndex);
+        return character.lastColumn() - character.firstColumn() + 1;
+    }
+
+    private int columnStepCount(int characterIndex) {
+        return nextCharacterInSameLine(characterIndex) ?
+                characters.get(characterIndex + 1).firstColumn() -
+                characters.get(characterIndex).firstColumn() : columnWidth(characterIndex);
     }
 
     /** Null if the character does not move. */
     private Point movedCharacterCenter(Point point, long characterCount, boolean forward,
                                        boolean acrossLines) {
+        if (characters.isEmpty())
+            return null;
         int characterIndex = nearestCharacterIndex(point);
         int movedCharacterIndex =
                 movedCharacterIndex(characterIndex, characterCount, forward, acrossLines);
@@ -418,62 +543,6 @@ public class RecognizedText {
                 next.firstColumn() - character.lastColumn() : 1;
     }
 
-    /** The character of the line at the column, or the character after a blank there. */
-    private int columnCharacterIndex(int lineStartCharacterIndex, long column) {
-        int characterIndex = lineStartCharacterIndex;
-        while (nextCharacterInSameLine(characterIndex)) {
-            TextCharacter character = characters.get(characterIndex);
-            if (character.lastColumn() >= column)
-                break;
-            characterIndex++;
-        }
-        return characterIndex;
-    }
-
-    /** -1 past the last character. */
-    private int nextUnitStartCharacterIndex(OcrUnit ocrUnit, int characterIndex) {
-        int pointEndCharacterIndex = pointEndCharacterIndex(ocrUnit, characterIndex);
-        int unitEndCharacterIndex = pointEndCharacterIndex;
-        while (nextCharacterInSameUnit(ocrUnit, unitEndCharacterIndex))
-            unitEndCharacterIndex++;
-        // As in vim, w on the last word goes to its last character.
-        if (unitEndCharacterIndex == characters.size() - 1 &&
-            unitEndCharacterIndex > pointEndCharacterIndex)
-            return unitEndCharacterIndex;
-        return unitEndCharacterIndex + 1 < characters.size() ? unitEndCharacterIndex + 1 : -1;
-    }
-
-    private int previousUnitStartCharacterIndex(OcrUnit ocrUnit, int characterIndex) {
-        int unitStartCharacterIndex = pointStartCharacterIndex(ocrUnit, characterIndex) - 1;
-        while (unitStartCharacterIndex > 0 &&
-               nextCharacterInSameUnit(ocrUnit, unitStartCharacterIndex - 1))
-            unitStartCharacterIndex--;
-        return unitStartCharacterIndex;
-    }
-
-    private int nextUnitEndCharacterIndex(OcrUnit ocrUnit, int characterIndex) {
-        int unitEndCharacterIndex = pointEndCharacterIndex(ocrUnit, characterIndex) + 1;
-        // As in vim, e goes over an empty line.
-        while (ocrUnit != OcrUnit.LINE && unitEndCharacterIndex < characters.size() &&
-               characters.get(unitEndCharacterIndex).emptyLine())
-            unitEndCharacterIndex++;
-        while (nextCharacterInSameUnit(ocrUnit, unitEndCharacterIndex))
-            unitEndCharacterIndex++;
-        return unitEndCharacterIndex < characters.size() ? unitEndCharacterIndex : -1;
-    }
-
-    private int previousUnitEndCharacterIndex(OcrUnit ocrUnit, int characterIndex) {
-        int pointStartCharacterIndex = pointStartCharacterIndex(ocrUnit, characterIndex);
-        int unitStartCharacterIndex = pointStartCharacterIndex;
-        while (unitStartCharacterIndex > 0 &&
-               nextCharacterInSameUnit(ocrUnit, unitStartCharacterIndex - 1))
-            unitStartCharacterIndex--;
-        // As in vim, ge on the first word goes to its first character.
-        if (unitStartCharacterIndex == 0 && pointStartCharacterIndex > 0)
-            return 0;
-        return unitStartCharacterIndex - 1;
-    }
-
     private int unmatchedBracketCharacterIndex(int characterIndex, BracketPair bracketPair,
                                                boolean forward) {
         String bracket = forward ? bracketPair.closing : bracketPair.opening;
@@ -489,60 +558,6 @@ public class RecognizedText {
                 return characterIndex;
         }
         return -1;
-    }
-
-    private int nextGapStartCharacterIndex(int characterIndex) {
-        for (int gapCharacterIndex = characterIndex + 1; gapCharacterIndex < characters.size();
-             gapCharacterIndex++)
-            if (characters.get(gapCharacterIndex).emptyLine() &&
-                !characters.get(gapCharacterIndex - 1).emptyLine())
-                return gapCharacterIndex;
-        return characterIndex < characters.size() - 1 ? characters.size() - 1 : -1;
-    }
-
-    private int previousGapEndCharacterIndex(int characterIndex) {
-        for (int gapCharacterIndex = characterIndex - 1; gapCharacterIndex >= 0;
-             gapCharacterIndex--)
-            if (characters.get(gapCharacterIndex).emptyLine() &&
-                !characters.get(gapCharacterIndex + 1).emptyLine())
-                return gapCharacterIndex;
-        return characterIndex > 0 ? 0 : -1;
-    }
-
-    private int nextSentenceStartCharacterIndex(int characterIndex) {
-        for (int startCharacterIndex = characterIndex + 1;
-             startCharacterIndex < characters.size(); startCharacterIndex++)
-            if (characters.get(startCharacterIndex).sentenceStart())
-                return startCharacterIndex;
-        return characterIndex < characters.size() - 1 ? characters.size() - 1 : -1;
-    }
-
-    private int previousSentenceStartCharacterIndex(int characterIndex) {
-        for (int startCharacterIndex = characterIndex - 1; startCharacterIndex >= 0;
-             startCharacterIndex--)
-            if (characters.get(startCharacterIndex).sentenceStart())
-                return startCharacterIndex;
-        return -1;
-    }
-
-    private int lineStartCharacterIndex(int characterIndex) {
-        while (characterIndex > 0 && nextCharacterInSameLine(characterIndex - 1))
-            characterIndex--;
-        return characterIndex;
-    }
-
-    private int lineEndCharacterIndex(int characterIndex) {
-        while (nextCharacterInSameLine(characterIndex))
-            characterIndex++;
-        return characterIndex;
-    }
-
-    private int pointStartCharacterIndex(OcrUnit ocrUnit, int characterIndex) {
-        return ocrUnit == OcrUnit.LINE ? lineStartCharacterIndex(characterIndex) : characterIndex;
-    }
-
-    private int pointEndCharacterIndex(OcrUnit ocrUnit, int characterIndex) {
-        return ocrUnit == OcrUnit.LINE ? lineEndCharacterIndex(characterIndex) : characterIndex;
     }
 
     private int nearestCharacterIndex(Point point) {
@@ -568,6 +583,20 @@ public class RecognizedText {
         return characters.get(characterIndex).rectangle().center();
     }
 
+    private boolean nextCharacterInSameObject(TextObject textObject, int characterIndex) {
+        if (characterIndex + 1 >= characters.size())
+            return false;
+        TextCharacter nextCharacter = characters.get(characterIndex + 1);
+        return switch (textObject) {
+            case CHARACTER -> false;
+            case WORD -> nextCharacterInSameWord(characterIndex);
+            case LONG_WORD -> !nextCharacter.longWordStart();
+            case LINE -> nextCharacterInSameLine(characterIndex);
+            case SENTENCE -> !nextCharacter.sentenceStart();
+            case GAP -> characters.get(characterIndex).emptyLine() && nextCharacter.emptyLine();
+        };
+    }
+
     private boolean nextCharacterInSameWord(int characterIndex) {
         if (characterIndex + 1 >= characters.size())
             return false;
@@ -580,16 +609,6 @@ public class RecognizedText {
         return characterIndex + 1 < characters.size() &&
                characters.get(characterIndex + 1).lineIndex() ==
                characters.get(characterIndex).lineIndex();
-    }
-
-    private boolean nextCharacterInSameUnit(OcrUnit ocrUnit, int characterIndex) {
-        return switch (ocrUnit) {
-            case CHARACTER -> false;
-            case WORD -> nextCharacterInSameWord(characterIndex);
-            case LONG_WORD -> characterIndex + 1 < characters.size() &&
-                              !characters.get(characterIndex + 1).longWordStart();
-            case LINE -> nextCharacterInSameLine(characterIndex);
-        };
     }
 
 }

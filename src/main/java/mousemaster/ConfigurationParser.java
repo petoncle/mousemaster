@@ -45,6 +45,7 @@ public class ConfigurationParser {
     private static final Pattern modeKeyPattern =
             Pattern.compile("([^.]+-mode)(\\.([^.]+)(\\.([^.]+))?(\\.([^.]+))?)?");
     private static final Map<String, Property<?>> defaultPropertyByName = defaultPropertyByName();
+    private static final Map<String, Command> textPointCommandByName = textPointCommandByName();
 
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
@@ -2543,14 +2544,14 @@ public class ConfigurationParser {
     }
 
     /** Replaces each {alias} with the names of the alias's keys, except the unresolved
-     *  placeholders, which are replaced by the keys the combo matches, the placeholders of an OCR
-     *  unit, which are replaced by the text at the target, and {multiplier}. */
+     *  placeholders, which are replaced by the keys the combo matches, the placeholders of a text
+     *  object, which are replaced by the text at the target, and {multiplier}. */
     private static String parseText(String text, Map<String, KeyAlias> keyAliases,
                                     Set<String> unresolvedPlaceholders) {
         Matcher placeholders = UnresolvedAliasComboPropertyValue.placeholderPattern.matcher(text);
         return placeholders.replaceAll(match -> {
             if (unresolvedPlaceholders.contains(match.group()) ||
-                IndicatorLayerConfiguration.ocrUnitByPlaceholder.containsKey(match.group()) ||
+                IndicatorLayerConfiguration.textObjectByPlaceholder.containsKey(match.group()) ||
                 match.group().equals(IndicatorLayerConfiguration.multiplierPlaceholder))
                 return match.group();
             if (!match.group(1).isEmpty())
@@ -3978,6 +3979,42 @@ public class ConfigurationParser {
         }
     }
 
+    private static Map<String, Command> textPointCommandByName() {
+        Map<String, Command> commandByName = new HashMap<>();
+        for (RecognizedText.TextObject textObject : RecognizedText.TextObject.values()) {
+            String objectName = switch (textObject) {
+                case CHARACTER -> "character";
+                case WORD -> "word";
+                case LONG_WORD -> "long-word";
+                case LINE -> "line";
+                case SENTENCE -> "sentence";
+                case GAP -> "gap";
+            };
+            commandByName.put("first-" + objectName, new MoveTargetToFirstObject(textObject));
+            commandByName.put("middle-" + objectName, new MoveTargetToMiddleObject(textObject));
+            commandByName.put("last-" + objectName, new MoveTargetToLastObject(textObject));
+            if (textObject == RecognizedText.TextObject.CHARACTER) {
+                commandByName.put("next-character", new MoveTargetToNextObjectStart(textObject));
+                commandByName.put("previous-character",
+                        new MoveTargetToPreviousObjectStart(textObject));
+                continue;
+            }
+            commandByName.put("next-" + objectName + "-start",
+                    new MoveTargetToNextObjectStart(textObject));
+            commandByName.put("previous-" + objectName + "-start",
+                    new MoveTargetToPreviousObjectStart(textObject));
+            commandByName.put("next-" + objectName + "-end",
+                    new MoveTargetToNextObjectEnd(textObject));
+            commandByName.put("previous-" + objectName + "-end",
+                    new MoveTargetToPreviousObjectEnd(textObject));
+            commandByName.put(objectName + "-start", new MoveTargetToObjectStart(textObject));
+            commandByName.put(objectName + "-end", new MoveTargetToObjectEnd(textObject));
+            commandByName.put(objectName + "-middle", new MoveTargetToObjectMiddle(textObject));
+            commandByName.put(objectName + "-column", new MoveTargetToObjectColumn(textObject));
+        }
+        return commandByName;
+    }
+
     private static HintMeshType.OcrUnit parseOcrUnit(String propertyKey,
                                                        String propertyValue) {
         return switch (propertyValue) {
@@ -4375,59 +4412,26 @@ public class ConfigurationParser {
                 case "cell-bottom" -> new MoveTargetToCellBottom();
                 case "cell-left" -> new MoveTargetToCellLeft();
                 case "cell-right" -> new MoveTargetToCellRight();
-                case "line-start" -> new MoveTargetToLineStart();
-                case "line-end" -> new MoveTargetToLineEnd();
-                case "next-character" ->
-                        new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.CHARACTER);
-                case "previous-character" ->
-                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.CHARACTER);
-                case "next-word-start" -> new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.WORD);
-                case "next-long-word-start" ->
-                        new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.LONG_WORD);
-                case "previous-word-start" ->
-                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.WORD);
-                case "previous-long-word-start" ->
-                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.LONG_WORD);
-                case "next-word-end" -> new MoveTargetToNextUnitEnd(HintMeshType.OcrUnit.WORD);
-                case "next-long-word-end" ->
-                        new MoveTargetToNextUnitEnd(HintMeshType.OcrUnit.LONG_WORD);
-                case "previous-word-end" ->
-                        new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.WORD);
-                case "previous-long-word-end" ->
-                        new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.LONG_WORD);
-                case "line-middle" -> new MoveTargetToLineMiddle();
-                case "next-line-start" -> new MoveTargetToNextUnitStart(HintMeshType.OcrUnit.LINE);
-                case "previous-line-start" ->
-                        new MoveTargetToPreviousUnitStart(HintMeshType.OcrUnit.LINE);
-                case "next-line-end" -> new MoveTargetToNextUnitEnd(HintMeshType.OcrUnit.LINE);
-                case "previous-line-end" ->
-                        new MoveTargetToPreviousUnitEnd(HintMeshType.OcrUnit.LINE);
-                case "first-line" -> new MoveTargetToFirstLine();
-                case "middle-line" -> new MoveTargetToMiddleLine();
-                case "last-line" -> new MoveTargetToLastLine();
-                case "last-character" -> new MoveTargetToLastCharacter();
-                case "next-sentence-start" -> new MoveTargetToNextSentenceStart();
-                case "previous-sentence-start" -> new MoveTargetToPreviousSentenceStart();
-                case "next-gap-start" -> new MoveTargetToNextGapStart();
-                case "previous-gap-end" -> new MoveTargetToPreviousGapEnd();
                 case "matching-bracket" -> new MoveTargetToMatchingBracket();
                 case "parentheses-outer-start" ->
-                        new MoveTargetToOuterStart(RecognizedText.BracketPair.PARENTHESES);
+                        new MoveTargetToBracketOuterStart(RecognizedText.BracketPair.PARENTHESES);
                 case "square-brackets-outer-start" ->
-                        new MoveTargetToOuterStart(RecognizedText.BracketPair.SQUARE_BRACKETS);
+                        new MoveTargetToBracketOuterStart(
+                                RecognizedText.BracketPair.SQUARE_BRACKETS);
                 case "braces-outer-start" ->
-                        new MoveTargetToOuterStart(RecognizedText.BracketPair.BRACES);
+                        new MoveTargetToBracketOuterStart(RecognizedText.BracketPair.BRACES);
                 case "parentheses-outer-end" ->
-                        new MoveTargetToOuterEnd(RecognizedText.BracketPair.PARENTHESES);
+                        new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.PARENTHESES);
                 case "square-brackets-outer-end" ->
-                        new MoveTargetToOuterEnd(RecognizedText.BracketPair.SQUARE_BRACKETS);
+                        new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.SQUARE_BRACKETS);
                 case "braces-outer-end" ->
-                        new MoveTargetToOuterEnd(RecognizedText.BracketPair.BRACES);
-                case "line-column" -> new MoveTargetToLineColumn();
-                case "first-character" -> new MoveTargetToFirstCharacter();
-                case "middle-character" -> new MoveTargetToMiddleCharacter();
-                case null, default -> throw new IllegalArgumentException(
-                        "Invalid move-target-to property key");
+                        new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.BRACES);
+                case null, default -> {
+                    Command textPointCommand = textPointCommandByName.get(argument);
+                    if (textPointCommand == null)
+                        throw new IllegalArgumentException("Invalid move-target-to property key");
+                    yield textPointCommand;
+                }
             };
             case "move-to" -> switch (argument) {
                 case "target" -> new MoveToTarget();

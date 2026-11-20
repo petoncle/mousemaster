@@ -38,25 +38,19 @@ public class CommandRunner {
     public static boolean takesMultiplier(Command command) {
         if (command instanceof MacroCommand macroCommand)
             return macroCommand.macro().sendsOnlyToOs();
-        return command instanceof MoveTargetToNextUnitStart ||
-               command instanceof MoveTargetToPreviousUnitStart ||
-               command instanceof MoveTargetToNextUnitEnd ||
-               command instanceof MoveTargetToPreviousUnitEnd ||
-               command instanceof MoveTargetToLineStart || command instanceof MoveTargetToLineEnd ||
-               command instanceof MoveTargetToLineMiddle ||
-               command instanceof MoveTargetToLineColumn ||
-               command instanceof MoveTargetToFirstLine ||
-               command instanceof MoveTargetToMiddleLine ||
-               command instanceof MoveTargetToLastLine ||
-               command instanceof MoveTargetToFirstCharacter ||
-               command instanceof MoveTargetToMiddleCharacter ||
-               command instanceof MoveTargetToLastCharacter ||
-               command instanceof MoveTargetToNextSentenceStart ||
-               command instanceof MoveTargetToPreviousSentenceStart ||
-               command instanceof MoveTargetToNextGapStart ||
-               command instanceof MoveTargetToPreviousGapEnd ||
-               command instanceof MoveTargetToOuterStart ||
-               command instanceof MoveTargetToOuterEnd ||
+        return command instanceof MoveTargetToNextObjectStart ||
+               command instanceof MoveTargetToPreviousObjectStart ||
+               command instanceof MoveTargetToNextObjectEnd ||
+               command instanceof MoveTargetToPreviousObjectEnd ||
+               command instanceof MoveTargetToObjectStart ||
+               command instanceof MoveTargetToObjectEnd ||
+               command instanceof MoveTargetToObjectMiddle ||
+               command instanceof MoveTargetToObjectColumn ||
+               command instanceof MoveTargetToFirstObject ||
+               command instanceof MoveTargetToMiddleObject ||
+               command instanceof MoveTargetToLastObject ||
+               command instanceof MoveTargetToBracketOuterStart ||
+               command instanceof MoveTargetToBracketOuterEnd ||
                command instanceof NudgeUp || command instanceof NudgeDown ||
                command instanceof NudgeLeft || command instanceof NudgeRight ||
                command instanceof NudgeTargetUp || command instanceof NudgeTargetDown ||
@@ -150,27 +144,20 @@ public class CommandRunner {
             case MoveTargetToCellBottom moveTargetToCellBottom -> hintManager.moveTargetToCellBottom();
             case MoveTargetToCellLeft moveTargetToCellLeft -> hintManager.moveTargetToCellLeft();
             case MoveTargetToCellRight moveTargetToCellRight -> hintManager.moveTargetToCellRight();
-            case MoveTargetToNextUnitStart moveTargetToNextUnitStart -> hintManager.moveTargetToNextUnitStart(moveTargetToNextUnitStart.ocrUnit(), multiplier);
-            case MoveTargetToPreviousUnitStart moveTargetToPreviousUnitStart -> hintManager.moveTargetToPreviousUnitStart(moveTargetToPreviousUnitStart.ocrUnit(), multiplier);
-            case MoveTargetToNextUnitEnd moveTargetToNextUnitEnd -> hintManager.moveTargetToNextUnitEnd(moveTargetToNextUnitEnd.ocrUnit(), multiplier);
-            case MoveTargetToPreviousUnitEnd moveTargetToPreviousUnitEnd -> hintManager.moveTargetToPreviousUnitEnd(moveTargetToPreviousUnitEnd.ocrUnit(), multiplier);
-            case MoveTargetToLineStart moveTargetToLineStart -> hintManager.moveTargetToLineStart(multiplier);
-            case MoveTargetToLineEnd moveTargetToLineEnd -> hintManager.moveTargetToLineEnd(multiplier);
-            case MoveTargetToLineMiddle moveTargetToLineMiddle -> hintManager.moveTargetToLineMiddle(multiplier);
-            case MoveTargetToLineColumn moveTargetToLineColumn -> hintManager.moveTargetToLineColumn(multiplier);
-            case MoveTargetToFirstLine moveTargetToFirstLine -> hintManager.moveTargetToFirstLine(multiplier);
-            case MoveTargetToMiddleLine moveTargetToMiddleLine -> hintManager.moveTargetToMiddleLine(multiplier);
-            case MoveTargetToLastLine moveTargetToLastLine -> hintManager.moveTargetToLastLine(multiplier);
-            case MoveTargetToFirstCharacter moveTargetToFirstCharacter -> hintManager.moveTargetToFirstCharacter(multiplier);
-            case MoveTargetToMiddleCharacter moveTargetToMiddleCharacter -> hintManager.moveTargetToMiddleCharacter(multiplier);
-            case MoveTargetToLastCharacter moveTargetToLastCharacter -> hintManager.moveTargetToLastCharacter(multiplier);
-            case MoveTargetToNextSentenceStart moveTargetToNextSentenceStart -> hintManager.moveTargetToNextSentenceStart(multiplier);
-            case MoveTargetToPreviousSentenceStart moveTargetToPreviousSentenceStart -> hintManager.moveTargetToPreviousSentenceStart(multiplier);
-            case MoveTargetToNextGapStart moveTargetToNextGapStart -> hintManager.moveTargetToNextGapStart(multiplier);
-            case MoveTargetToPreviousGapEnd moveTargetToPreviousGapEnd -> hintManager.moveTargetToPreviousGapEnd(multiplier);
+            case MoveTargetToNextObjectStart moveTargetToNextObjectStart -> hintManager.moveTargetToNextObjectStart(moveTargetToNextObjectStart.textObject(), multiplier);
+            case MoveTargetToPreviousObjectStart moveTargetToPreviousObjectStart -> hintManager.moveTargetToPreviousObjectStart(moveTargetToPreviousObjectStart.textObject(), multiplier);
+            case MoveTargetToNextObjectEnd moveTargetToNextObjectEnd -> hintManager.moveTargetToNextObjectEnd(moveTargetToNextObjectEnd.textObject(), multiplier);
+            case MoveTargetToPreviousObjectEnd moveTargetToPreviousObjectEnd -> hintManager.moveTargetToPreviousObjectEnd(moveTargetToPreviousObjectEnd.textObject(), multiplier);
+            case MoveTargetToObjectStart moveTargetToObjectStart -> hintManager.moveTargetToObjectStart(moveTargetToObjectStart.textObject(), multiplier);
+            case MoveTargetToObjectEnd moveTargetToObjectEnd -> hintManager.moveTargetToObjectEnd(moveTargetToObjectEnd.textObject(), multiplier);
+            case MoveTargetToObjectMiddle moveTargetToObjectMiddle -> hintManager.moveTargetToObjectMiddle(moveTargetToObjectMiddle.textObject(), multiplier);
+            case MoveTargetToObjectColumn moveTargetToObjectColumn -> hintManager.moveTargetToObjectColumn(moveTargetToObjectColumn.textObject(), multiplier);
+            case MoveTargetToFirstObject moveTargetToFirstObject -> hintManager.moveTargetToFirstObject(moveTargetToFirstObject.textObject(), multiplier);
+            case MoveTargetToMiddleObject moveTargetToMiddleObject -> hintManager.moveTargetToMiddleObject(moveTargetToMiddleObject.textObject(), multiplier);
+            case MoveTargetToLastObject moveTargetToLastObject -> hintManager.moveTargetToLastObject(moveTargetToLastObject.textObject(), multiplier);
             case MoveTargetToMatchingBracket moveTargetToMatchingBracket -> hintManager.moveTargetToMatchingBracket();
-            case MoveTargetToOuterStart moveTargetToOuterStart -> hintManager.moveTargetToOuterStart(moveTargetToOuterStart.bracketPair(), multiplier);
-            case MoveTargetToOuterEnd moveTargetToOuterEnd -> hintManager.moveTargetToOuterEnd(moveTargetToOuterEnd.bracketPair(), multiplier);
+            case MoveTargetToBracketOuterStart moveTargetToBracketOuterStart -> hintManager.moveTargetToBracketOuterStart(moveTargetToBracketOuterStart.bracketPair(), multiplier);
+            case MoveTargetToBracketOuterEnd moveTargetToBracketOuterEnd -> hintManager.moveTargetToBracketOuterEnd(moveTargetToBracketOuterEnd.bracketPair(), multiplier);
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);
             case NudgeDown nudgeDown -> hintManager.nudgeDown(multiplier);

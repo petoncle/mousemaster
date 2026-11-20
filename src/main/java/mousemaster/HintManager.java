@@ -7,6 +7,7 @@ import mousemaster.PositionHistoryIsolationKey.ActiveAppPositionHistoryIsolation
 import mousemaster.PositionHistoryIsolationKey.NonePositionHistoryIsolationKey;
 import mousemaster.RecognizedText.BracketPair;
 import mousemaster.RecognizedText.TextCharacter;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
@@ -447,99 +448,79 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToNearestCellEdge(true, true);
     }
 
-    public void moveTargetToNextUnitStart(OcrUnit ocrUnit, int multiplier) {
+    public void moveTargetToNextObjectStart(TextObject textObject, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.nextUnitStartCenter(ocrUnit, target(), multiplier));
+                recognizedText.nextObjectStartCenter(textObject, target(), multiplier));
     }
 
-    public void moveTargetToPreviousUnitStart(OcrUnit ocrUnit, int multiplier) {
+    public void moveTargetToPreviousObjectStart(TextObject textObject, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.previousUnitStartCenter(ocrUnit, target(), multiplier));
+                recognizedText.previousObjectStartCenter(textObject, target(), multiplier));
     }
 
-    public void moveTargetToNextUnitEnd(OcrUnit ocrUnit, int multiplier) {
+    public void moveTargetToNextObjectEnd(TextObject textObject, int multiplier) {
+        moveTargetToObjectEndCenter(textObject,
+                recognizedText.nextObjectEndCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToPreviousObjectEnd(TextObject textObject, int multiplier) {
+        moveTargetToObjectEndCenter(textObject,
+                recognizedText.previousObjectEndCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToObjectStart(TextObject textObject, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.nextUnitEndCenter(ocrUnit, target(), multiplier));
+                recognizedText.objectStartCenter(textObject, target(), multiplier));
     }
 
-    public void moveTargetToPreviousUnitEnd(OcrUnit ocrUnit, int multiplier) {
+    public void moveTargetToObjectEnd(TextObject textObject, int multiplier) {
+        moveTargetToObjectEndCenter(textObject,
+                recognizedText.objectEndCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToObjectMiddle(TextObject textObject, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.previousUnitEndCenter(ocrUnit, target(), multiplier));
+                recognizedText.objectMiddleCenter(textObject, target(), multiplier));
     }
 
-    public void moveTargetToLineStart(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.lineStartCenter(target(), multiplier));
-    }
-
-    /** The vertical nudges after it go to the end of each line, as j and k after $ of vim do. */
-    public void moveTargetToLineEnd(int multiplier) {
-        Point lineEndCenter = recognizedText.lineEndCenter(target(), multiplier);
-        moveTargetToCharacterCenter(lineEndCenter);
-        if (lineEndCenter != null)
-            keepVerticalNudgeColumn(lineEndCenter, Integer.MAX_VALUE);
-    }
-
-    public void moveTargetToLineMiddle(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.lineMiddleCenter(target(), multiplier));
-    }
-
-    public void moveTargetToLineColumn(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.lineColumnCenter(target(), multiplier));
-    }
-
-    public void moveTargetToFirstLine(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.firstLineStartCenter(multiplier));
-    }
-
-    public void moveTargetToMiddleLine(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.middleLineStartCenter(multiplier));
-    }
-
-    public void moveTargetToLastLine(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.lastLineStartCenter(multiplier));
-    }
-
-    public void moveTargetToFirstCharacter(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.firstCharacterCenter(multiplier));
-    }
-
-    public void moveTargetToMiddleCharacter(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.middleCharacterCenter(multiplier));
-    }
-
-    public void moveTargetToLastCharacter(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.lastCharacterCenter(multiplier));
-    }
-
-    public void moveTargetToNextSentenceStart(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.nextSentenceStartCenter(target(), multiplier));
-    }
-
-    public void moveTargetToPreviousSentenceStart(int multiplier) {
+    public void moveTargetToObjectColumn(TextObject textObject, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.previousSentenceStartCenter(target(), multiplier));
+                recognizedText.objectColumnCenter(textObject, target(), multiplier));
     }
 
-    public void moveTargetToNextGapStart(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.nextGapStartCenter(target(), multiplier));
+    public void moveTargetToFirstObject(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.firstObjectCenter(textObject, multiplier));
     }
 
-    public void moveTargetToPreviousGapEnd(int multiplier) {
-        moveTargetToCharacterCenter(recognizedText.previousGapEndCenter(target(), multiplier));
+    public void moveTargetToMiddleObject(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.middleObjectCenter(textObject, multiplier));
+    }
+
+    public void moveTargetToLastObject(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.lastObjectCenter(textObject, multiplier));
+    }
+
+    private void moveTargetToObjectEndCenter(TextObject textObject, Point objectEndCenter) {
+        moveTargetToCharacterCenter(objectEndCenter);
+        if (textObject == TextObject.LINE && objectEndCenter != null)
+            keepVerticalNudgeColumn(objectEndCenter, Integer.MAX_VALUE);
     }
 
     public void moveTargetToMatchingBracket() {
         moveTargetToCharacterCenter(recognizedText.matchingBracketCenter(target()));
     }
 
-    public void moveTargetToOuterStart(BracketPair bracketPair, int multiplier) {
+    public void moveTargetToBracketOuterStart(BracketPair bracketPair, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.outerStartCenter(bracketPair, target(), multiplier));
+                recognizedText.bracketOuterStartCenter(bracketPair, target(), multiplier));
     }
 
-    public void moveTargetToOuterEnd(BracketPair bracketPair, int multiplier) {
+    public void moveTargetToBracketOuterEnd(BracketPair bracketPair, int multiplier) {
         moveTargetToCharacterCenter(
-                recognizedText.outerEndCenter(bracketPair, target(), multiplier));
+                recognizedText.bracketOuterEndCenter(bracketPair, target(), multiplier));
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {
@@ -1349,8 +1330,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         return pendingUiHintQuery != null;
     }
 
-    public List<TextCharacter> targetUnitCharacters(OcrUnit ocrUnit) {
-        return recognizedText.unitCharacters(ocrUnit, target());
+    public List<TextCharacter> targetObjectCharacters(TextObject textObject) {
+        return recognizedText.objectCharacters(textObject, target());
     }
 
     public boolean moveFailed() {

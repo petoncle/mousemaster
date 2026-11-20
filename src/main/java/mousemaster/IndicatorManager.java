@@ -1,9 +1,9 @@
 package mousemaster;
 
 import mousemaster.AnimationPlayer.RunningTimeline;
-import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.IndicatorPosition.PointIndicatorPosition;
 import mousemaster.RecognizedText.TextCharacter;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.Overlay;
 
 import java.util.ArrayList;
@@ -216,8 +216,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
             if (layer.enabled() && shapeCount(layer) == 0)
                 return layer.builder().enabled(false).build();
             String text = layer.text();
-            for (Map.Entry<String, OcrUnit> entry :
-                    IndicatorLayerConfiguration.ocrUnitByPlaceholder.entrySet())
+            for (Map.Entry<String, TextObject> entry :
+                    IndicatorLayerConfiguration.textObjectByPlaceholder.entrySet())
                 if (text.contains(entry.getKey()))
                     text = text.replace(entry.getKey(), targetText(entry.getValue()));
             if (text.contains(IndicatorLayerConfiguration.multiplierPlaceholder))
@@ -229,20 +229,20 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 indicator.excludeFromCapture(), layerByName);
     }
 
-    private String targetText(OcrUnit ocrUnit) {
-        List<TextCharacter> unitCharacters = hintManager.targetUnitCharacters(ocrUnit);
-        if (unitCharacters.isEmpty())
+    private String targetText(TextObject textObject) {
+        List<TextCharacter> objectCharacters = hintManager.targetObjectCharacters(textObject);
+        if (objectCharacters.isEmpty())
             return "";
         Rectangle targetCharacterRectangle = HintManager.nearestCell(
-                unitCharacters.stream().map(TextCharacter::rectangle).toList(),
+                objectCharacters.stream().map(TextCharacter::rectangle).toList(),
                 hintManager.target());
         StringBuilder text = new StringBuilder();
-        for (TextCharacter unitCharacter : unitCharacters) {
-            if (!text.isEmpty() && unitCharacter.longWordStart())
+        for (TextCharacter objectCharacter : objectCharacters) {
+            if (!text.isEmpty() && objectCharacter.longWordStart())
                 text.append(' ');
-            String characterText = unitCharacter.text().replace("&", "&amp;")
+            String characterText = objectCharacter.text().replace("&", "&amp;")
                                                 .replace("<", "&lt;").replace(">", "&gt;");
-            text.append(unitCharacter.rectangle().equals(targetCharacterRectangle) ?
+            text.append(objectCharacter.rectangle().equals(targetCharacterRectangle) ?
                     "<span class=target>" + characterText + "</span>" : characterText);
         }
         return text.toString();

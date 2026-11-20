@@ -1,7 +1,7 @@
 package mousemaster;
 
 import mousemaster.Area.AreaBuilder;
-import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.IndicatorStroke.IndicatorStrokeBuilder;
 import mousemaster.Shadow.ShadowBuilder;
 
@@ -24,9 +24,10 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           PositionAnchor endPositionAnchor,
                                           Area area, boolean follow) {
 
-    public static final Map<String, OcrUnit> ocrUnitByPlaceholder = Map.of(
-            "{targetcharacter}", OcrUnit.CHARACTER, "{targetword}", OcrUnit.WORD,
-            "{targetlongword}", OcrUnit.LONG_WORD, "{targetline}", OcrUnit.LINE);
+    public static final Map<String, TextObject> textObjectByPlaceholder = Map.of(
+            "{targetcharacter}", TextObject.CHARACTER, "{targetword}", TextObject.WORD,
+            "{targetlongword}", TextObject.LONG_WORD, "{targetline}", TextObject.LINE,
+            "{targetsentence}", TextObject.SENTENCE);
     public static final String multiplierPlaceholder = "{multiplier}";
 
     public List<IndicatorPosition> positions() {

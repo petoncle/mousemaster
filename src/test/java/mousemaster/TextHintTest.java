@@ -121,7 +121,7 @@ class TextHintTest {
         assertTrue(hintManager.moveFailed());
         hintManager.resetMoveFailed();
         assertFalse(hintManager.moveFailed());
-        hintManager.moveTargetToNextUnitStart(HintMeshType.OcrUnit.CHARACTER, 1);
+        hintManager.moveTargetToNextObjectStart(RecognizedText.TextObject.CHARACTER, 1);
         assertTrue(hintManager.moveFailed());
     }
 
@@ -160,7 +160,7 @@ class TextHintTest {
     void nextWordStartMovesTheTargetToTheNextWord() throws IOException {
         HintManager hintManager = hintManager(textHintMode("character"));
         hintManager.mouseMoved(5, 10);
-        hintManager.moveTargetToNextUnitStart(HintMeshType.OcrUnit.WORD, 1);
+        hintManager.moveTargetToNextObjectStart(RecognizedText.TextObject.WORD, 1);
         assertEquals(new Point(35, 10), hintManager.target());
     }
 

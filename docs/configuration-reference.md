@@ -339,7 +339,8 @@ normal-mode.nudge.down=+j
   while there is no multiplier.
 - `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
   distance.
-- The [points of the text](#hint-selection) take the multiplier, but `matching-bracket` does not.
+- The [points of the text](#points-of-the-text) take the multiplier, but `matching-bracket` does
+  not.
 - A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
   the OS. It then plays n times, one play after the other. Another macro plays one time, and the
   commands of the keys that it presses take the multiplier.
@@ -487,10 +488,10 @@ normal-mode.cheatsheet-indicator.fill-color=#1A1B26
 - The padding of an outer table is the margin between the text and its box. The width of the table
   is where the text wraps: `<table width=200>`.
 
-`{targetcharacter}`, `{targetword}`, `{targetlongword}` and `{targetline}` in a text show the
-text at the target of a `ui-ocr` overlay. They show the character, the word, the long word and the
-line (see [`ocr-unit`](#ocr-ui-hints)). Their characters show as text, `<` included. The character
-of the target is in `<span class=target>`, which the style sheet can style:
+`{targetcharacter}`, `{targetword}`, `{targetlongword}`, `{targetline}` and `{targetsentence}` in
+a text show the [object](#points-of-the-text) at the target of a `ui-ocr` overlay. Their
+characters show as text, `<` included. The character of the target is in `<span class=target>`,
+which the style sheet can style:
 
 ```properties
 vim-mode.lens-indicator.shape=rectangle
@@ -1195,14 +1196,12 @@ text-hint-mode.overlay.ocr-unit=word
   scan is faster, and the text stays at 150% of its size or more.
 - On macOS, Apple Vision can miss a column of line numbers.
 
-**`ocr-unit`**: The piece of text that gets a hint. Default: `word`.
+**`ocr-unit`**: The [object of the text](#points-of-the-text) that gets a hint: `character`,
+`word`, `long-word` or `line`. Default: `word`.
 
-| Value | Piece |
-|-------|-------|
-| `character` | One character: a letter with its combining marks. The gaps in the ink of a word give the cells of its characters. Characters whose ink touches get equal parts of that ink. |
-| `word` | Letters, digits and `_`, or other characters that are not a space. `foo.bar` has three words: `foo`, `.` and `bar`. The cell of a word goes from its first character to its last character. |
-| `long-word` | The characters between two spaces. `foo.bar` is one long word. |
-| `line` | The words of one row of a container. |
+- The gaps in the ink of a word give the cells of its characters. Characters whose ink touches
+  get equal parts of that ink.
+- The cell of a word goes from its first character to its last character.
 
 A switch between two modes that differ only by `ocr-unit` builds the hints from the text of the last
 scan: it does not scan again.
@@ -1260,59 +1259,7 @@ The commands:
     cell as for `cell-center`. If it is in no cell and no cell edge is on that side, it goes back
     to the nearest edge of that type: for `cell-left`, the nearest left edge of a cell. A right or
     bottom edge is the last pixel of its cell, so the point stays in the cell.
-  - The points of the text (`move-target-to` only), in a [`ui-ocr`](#ocr-ui-hints) overlay: the
-    center of a character or of an empty line. They start from the character nearest to the target,
-    and go across lines in the order of the text. A `next-` point is the nearest such place after
-    the target, and a `previous-` point is the nearest such place before it. With a
-    [multiplier](#multiplier) n, a `next-` or a `previous-` point is the n-th such place. If there
-    are fewer, it is the farthest one.
-    - A column has the median width of the characters of the container, from its left edge. A wide
-      character takes two columns, and a blank between two words takes one column.
-    - `next-character` and `previous-character`: the next and the previous character. With a
-      multiplier, each blank column between two characters of a line counts as a character. A move
-      that ends on a blank continues to the next character.
-    - `next-word-start`, `previous-word-start`, `next-word-end` and `previous-word-end`: the first
-      or the last character of a word of `ocr-unit=word`. From the last word, `next-word-start` goes
-      to its last character. From the first word, `previous-word-end` goes to its first character.
-    - `next-long-word-start`, `previous-long-word-start`, `next-long-word-end` and
-      `previous-long-word-end`: the same, with a word of `ocr-unit=long-word`.
-    - `line-start` and `line-end`: the first and the last character of the line of the target. With
-      a multiplier n, they are on the line n − 1 lines after it. If there are fewer lines after
-      it, they are on the last line.
-    - `line-middle`: the character at 50 percent of the columns of the line of the target, rounded
-      up. With a multiplier n, at n percent. More than 100 percent does not move the target.
-    - `line-column`: the character at the first column of the line of the target. With a multiplier
-      n, at column n. A blank at the column gives the character after it, and a column past the end
-      gives the last character.
-    - `next-line-start`, `previous-line-start`, `next-line-end` and `previous-line-end`: the first
-      or the last character of the next or the previous line. The place of the target in its line
-      does not count: from the middle of a line, `previous-line-start` goes to the line before.
-    - `first-line`: the first character of the first line of the overlay. With a multiplier n, of
-      the line n. If there are fewer lines, of the last line.
-    - `middle-line`: the first character of the middle line of the overlay. Of four lines, the
-      middle line is the second. With a multiplier n, of the line at n percent of the lines,
-      rounded up. More than 100 percent does not move the target.
-    - `last-line`: the first character of the last line of the overlay. With a multiplier n, of the
-      n-th line from the end. If there are fewer lines, of the first line.
-    - `first-character`, `middle-character` and `last-character`: the same rules, with the
-      characters of the overlay instead of its lines. They count the characters as `next-character`
-      does, and an empty line counts as a character.
-    - `next-sentence-start` and `previous-sentence-start`: the first character of a sentence. A
-      sentence ends at a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after
-      them. A sentence does not go out of its container. An empty line is a sentence. From the last
-      sentence, `next-sentence-start` goes to the last character.
-    - `next-gap-start`: the first empty line of the next gap, or else the last character.
-    - `previous-gap-end`: the last empty line of the gap before, or else the first character.
-    - With a multiplier n, the sentence points and the gap points take n steps. If a step has no
-      place, the target does not move.
-    - `matching-bracket`: the bracket that pairs with the first bracket of the line from the target
-      on: `()`, `[]` or `{}`.
-    - `parentheses-outer-start`, `square-brackets-outer-start` and `braces-outer-start`: the `(`,
-      the `[` or the `{` of the nearest pair around the target.
-    - `parentheses-outer-end`, `square-brackets-outer-end` and `braces-outer-end`: the `)`, the
-      `]` or the `}` of the nearest pair around the target.
-    - With a multiplier n, the outer points are of the n-th pair around the target. If there are
-      fewer pairs, they are of the outermost one.
+  - The [points of the text](#points-of-the-text) (`move-target-to` only).
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:
@@ -1324,6 +1271,55 @@ grid-mode.overlay.selection-keys=none | _{labels} -> selectionkey
 
 `target-follows=overlay-center` does nothing for a grid that follows the target: a grid with
 `area-center=target`, or with `area-center=mouse` while the mouse follows the target.
+
+### Points of the text
+
+In a [`ui-ocr`](#ocr-ui-hints) overlay, `move-target-to.<point>` also takes the points of the
+text. A point is the center of a character or of an empty line. The points start from the character
+nearest to the target, and go across lines in the order of the text. The name of each point has
+one object of the text:
+
+| Object | Text |
+|--------|------|
+| `character` | A letter with its combining marks, another character, or an empty line. A blank column between two characters of a line counts as a character. A move that ends on it continues to the next character. |
+| `word` | Letters, digits and `_`, or other characters that are not a blank. `foo.bar` has three words: `foo`, `.` and `bar`. An empty line is a word. |
+| `long-word` | The characters between two blanks. `foo.bar` is one long word. An empty line is a long word. |
+| `line` | The words of one row of a container, or an empty line. |
+| `sentence` | The words up to a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after them. A sentence does not go out of its container. An empty line is a sentence. |
+| `gap` | The empty lines between two paragraphs of a container. |
+
+| Point | Without a multiplier | With a [multiplier](#multiplier) n |
+|-------|----------------------|------------------------------------|
+| `next-<object>-start`, `next-<object>-end` | The nearest first or last character of an object, after the target. | The n-th one. |
+| `previous-<object>-start`, `previous-<object>-end` | The nearest first or last character of an object, before the target. | The n-th one. |
+| `next-character`, `previous-character` | The next or the previous character. | The n-th one. |
+| `<object>-start`, `<object>-end` | The first or the last character of the object at the target. | Of the n-th object, where the object at the target is the first. |
+| `<object>-middle` | The character at 50 percent of the columns of the object at the target. | At n percent. |
+| `<object>-column` | The first character of the object at the target. | The character at column n of the object. |
+| `first-<object>`, `last-<object>` | The first character of the first or the last object of the overlay. | Of the n-th object, or of the n-th object from the end. |
+| `middle-<object>` | The first character of the object at 50 percent of the objects of the overlay. | At n percent. |
+| `parentheses-outer-start`, `square-brackets-outer-start`, `braces-outer-start` | The `(`, the `[` or the `{` of the nearest pair around the target. | Of the n-th pair around the target. |
+| `parentheses-outer-end`, `square-brackets-outer-end`, `braces-outer-end` | The `)`, the `]` or the `}` of the nearest pair around the target. | Of the n-th pair around the target. |
+| `matching-bracket` | The bracket that pairs with the first bracket of the line from the target on: `()`, `[]` or `{}`. | – |
+
+- A character is its own start and end, so it has no `-start`, `-end`, `-middle` or `-column`.
+- If there are fewer than n, the point goes to the farthest one. A `next-` or `previous-` point then
+  continues to the last or the first character.
+- A `line` point goes from the whole line of the target: from the middle of a line,
+  `previous-line-start` goes to the line before.
+- When no start or end comes after the target, a `next-` point goes to the last character. From
+  the last word, `next-word-start` goes to the last character. When none comes before the target,
+  a `previous-` point goes to the first character.
+- A percent rounds up: of four lines, `middle-line` goes to the second. More than 100 percent does
+  not move the target.
+- A column has the median width of the characters of the container. A wide character takes two
+  columns, and a blank between two words takes one column. The columns of a line start at
+  the left edge of its container. A line end takes no column, and an empty line takes one. A blank
+  at the column gives the character after it, and a column past the end gives the last character.
+- A point that finds no character does not move the target: `gap-start` outside a gap, or
+  `first-gap` in a text with no gap.
+- After `line-end`, `next-line-end` or `previous-line-end`, a vertical nudge goes to the last
+  cell of each line.
 
 ### Hotspots
 

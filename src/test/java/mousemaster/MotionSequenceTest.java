@@ -297,8 +297,9 @@ class MotionSequenceTest {
                 targetAfter(paragraphs, 1, 5, "+leftshift [ -leftshift"));
     }
 
+    /** vim's e and E go over an empty line. */
     @Test
-    void anEmptyLineStopsTheMotionsOfVimButEAndCapitalE() throws IOException {
+    void anEmptyLineStopsEachMotion() throws IOException {
         assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 4, "j"));
         assertEquals(middle(paragraphs, 4, 4), targetAfter(paragraphs, 2, 4, "j j"));
         assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 5, "k"));
@@ -306,8 +307,8 @@ class MotionSequenceTest {
         assertEquals(middle(paragraphs, 4, 1), targetAfter(paragraphs, 3, 1, "w"));
         assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "b"));
         assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "g e"));
-        assertEquals(middle(paragraphs, 4, 4), targetAfter(paragraphs, 2, 17, "e"));
-        assertEquals(middle(paragraphs, 4, 4),
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 17, "e"));
+        assertEquals(middle(paragraphs, 3, 1),
                 targetAfter(paragraphs, 2, 17, "+leftshift e -leftshift"));
         assertEquals(middle(paragraphs, 3, 1),
                 targetAfter(paragraphs, 1, 1, "+leftshift 0 0 -leftshift"));
@@ -619,31 +620,32 @@ class MotionSequenceTest {
         assertEquals(middle(blanks, 2, 1), targetAfter(blanks, 1, 1, "6 g o"));
     }
 
+    /** vim does not move when a step has no place. */
     @Test
-    void aMultiplierLargerThanTheSentencesOrTheParagraphsDoesNotMove() throws IOException {
+    void aMultiplierLargerThanTheSentencesOrTheGapsGoesToTheFarthestPlace() throws IOException {
         assertEquals(middle(sentences, 1, 32),
                 targetAfter(sentences, 1, 1, "3 +leftshift 0 -leftshift"));
         assertEquals(middle(sentences, 4, 19),
                 targetAfter(sentences, 1, 1, "7 +leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 1, 1),
+        assertEquals(middle(sentences, 4, 19),
                 targetAfter(sentences, 1, 1, "8 +leftshift 0 -leftshift"));
         assertEquals(middle(sentences, 1, 32),
                 targetAfter(sentences, 4, 1, "3 +leftshift 9 -leftshift"));
         assertEquals(middle(sentences, 1, 1),
                 targetAfter(sentences, 4, 19, "7 +leftshift 9 -leftshift"));
-        assertEquals(middle(sentences, 4, 19),
+        assertEquals(middle(sentences, 1, 1),
                 targetAfter(sentences, 4, 19, "8 +leftshift 9 -leftshift"));
         assertEquals(middle(paragraphs, 6, 1),
                 targetAfter(paragraphs, 1, 1, "2 +leftshift ] -leftshift"));
         assertEquals(middle(paragraphs, 7, 12),
                 targetAfter(paragraphs, 1, 1, "3 +leftshift ] -leftshift"));
-        assertEquals(middle(paragraphs, 1, 1),
+        assertEquals(middle(paragraphs, 7, 12),
                 targetAfter(paragraphs, 1, 1, "4 +leftshift ] -leftshift"));
         assertEquals(middle(paragraphs, 3, 1),
                 targetAfter(paragraphs, 7, 5, "2 +leftshift [ -leftshift"));
         assertEquals(middle(paragraphs, 1, 1),
                 targetAfter(paragraphs, 7, 5, "3 +leftshift [ -leftshift"));
-        assertEquals(middle(paragraphs, 7, 5),
+        assertEquals(middle(paragraphs, 1, 1),
                 targetAfter(paragraphs, 7, 5, "4 +leftshift [ -leftshift"));
     }
 
