@@ -7290,7 +7290,8 @@
             "double",
             "double",
             "double",
-            "mousemaster.StrokeCap"
+            "mousemaster.StrokeCap",
+            "java.util.Set"
           ]
         },
         {
@@ -7315,6 +7316,10 @@
         },
         {
           "name": "dashOffset",
+          "parameterTypes": []
+        },
+        {
+          "name": "edges",
           "parameterTypes": []
         },
         {

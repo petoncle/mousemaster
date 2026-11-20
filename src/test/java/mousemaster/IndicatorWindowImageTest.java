@@ -82,6 +82,105 @@ class IndicatorWindowImageTest {
         return argb(image).argb()[(y - image.y()) * image.image().width() + x - image.x()] >>> 24 != 0;
     }
 
+    private static WindowImage renderInWindow(IndicatorConfiguration indicator,
+                                              Map<Area, Rectangle> rectangleByArea) {
+        return new IndicatorRenderer().renderWindowImage(indicator, Set.of("indicator"), Map.of(),
+                rectangleByArea, Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
+                Set.of(SCREEN), null, lastSelectedHintColors("#000000"));
+    }
+
+    private static int inkedHeight(WindowImage image, int x) {
+        int inkedHeight = 0;
+        for (int y = image.y(); y < image.y() + image.image().height(); y++)
+            if (inked(image, x, y))
+                inkedHeight++;
+        return inkedHeight;
+    }
+
+    @Test
+    void aLayerBetweenTheTwoBottomCornersOfTheWindowIsAStripInsideItAsHighAsItsText() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle window = new Rectangle(200, 300, 800, 400);
+        String text = "idle-mode.indicator.text=<table cellpadding=6><tr><td>&nbsp;</table>";
+        WindowImage strip = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.position=active-window-bottom-left",
+                "idle-mode.indicator.end-position=active-window-bottom-right", text),
+                Map.of(Area.ACTIVE_WINDOW, window));
+        WindowImage textAtAPoint = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.position=active-window-bottom-left", text),
+                Map.of(Area.ACTIVE_WINDOW, window));
+        int bottom = window.y() + window.height();
+        assertTrue(inked(strip, window.x(), bottom - 1));
+        assertTrue(inked(strip, window.x() + window.width() - 1, bottom - 1));
+        assertFalse(inked(strip, window.x() + window.width() / 2, bottom));
+        assertEquals(inkedHeight(textAtAPoint, window.x() + 1),
+                inkedHeight(strip, window.x() + window.width() / 2));
+    }
+
+    @Test
+    void aRectangleHasTheStrokeOnlyOnItsStrokeEdges() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        WindowImage image = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.size=40", "idle-mode.indicator.fill-opacity=0",
+                        "idle-mode.indicator.stroke-thickness=2",
+                        "idle-mode.indicator.stroke-edges=top",
+                        "idle-mode.indicator.position=active-window-top-left"),
+                Map.of(Area.ACTIVE_WINDOW, new Rectangle(200, 300, 800, 400)));
+        assertTrue(inked(image, 222, 302));
+        assertFalse(inked(image, 202, 322));
+        assertFalse(inked(image, 242, 322));
+        assertFalse(inked(image, 222, 342));
+    }
+
+    /** A box gradient spans the rectangle, also when only its top edge has the stroke. */
+    @Test
+    void aBoxGradientOfTheStrokeEdgesSpansTheWholeRectangle() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        WindowImage image = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.size=40", "idle-mode.indicator.fill-opacity=0",
+                        "idle-mode.indicator.stroke-thickness=2",
+                        "idle-mode.indicator.stroke-edges=top",
+                        "idle-mode.indicator.stroke-color=" +
+                        "across-box left-to-right #FF0000 #0000FF",
+                        "idle-mode.indicator.position=active-window-top-left"),
+                Map.of(Area.ACTIVE_WINDOW, new Rectangle(200, 300, 800, 400)));
+        int[] argb = argb(image).argb();
+        int left = argb[(302 - image.y()) * image.image().width() + 203 - image.x()];
+        int right = argb[(302 - image.y()) * image.image().width() + 237 - image.x()];
+        assertTrue((left >> 16 & 0xFF) > (left & 0xFF), Integer.toHexString(left));
+        assertTrue((right & 0xFF) > (right >> 16 & 0xFF), Integer.toHexString(right));
+    }
+
+    /** A strip with a stroke on its top edge only reaches the bottom of the window. */
+    @Test
+    void aStripOnTheBottomEdgeOfTheWindowReachesItsBottom() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        WindowImage image = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.position=active-window-bottom-left",
+                        "idle-mode.indicator.end-position=active-window-bottom-right",
+                        "idle-mode.indicator.text=a", "idle-mode.indicator.fill-opacity=1",
+                        "idle-mode.indicator.stroke-thickness=2",
+                        "idle-mode.indicator.stroke-edges=top"),
+                Map.of(Area.ACTIVE_WINDOW, new Rectangle(0, 0, 1920, 1080)));
+        assertTrue(inked(image, 960, 1079));
+    }
+
+    @Test
+    void aLayerWithAnAreaAndATextCoversTheArea() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.area=active-window", "idle-mode.indicator.text=a");
+        Rectangle window = new Rectangle(200, 300, 800, 400);
+        WindowImage image = renderInWindow(indicator,
+                Map.of(indicator.layerByName().get("indicator").area(), window));
+        assertTrue(inked(image, window.x() + 1, window.y() + 1));
+        assertTrue(inked(image, window.x() + window.width() - 2,
+                window.y() + window.height() - 2));
+    }
+
     @Test
     void aLayerAtACornerOfTheActiveWindowIsInsideTheWindowAtThatCorner() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");

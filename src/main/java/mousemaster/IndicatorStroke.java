@@ -1,9 +1,11 @@
 package mousemaster;
 
+import java.util.Set;
+
 public record IndicatorStroke(double thickness, Color color, double opacity,
                               double startAngle, double lengthPercent, StrokeAnchor anchor,
                               double dashLength, double dashGap, double dashOffset,
-                              StrokeCap cap) {
+                              StrokeCap cap, Set<RectangleEdge> edges) {
 
     public static class IndicatorStrokeBuilder {
 
@@ -17,6 +19,7 @@ public record IndicatorStroke(double thickness, Color color, double opacity,
         private Double dashGap;
         private Double dashOffset;
         private StrokeCap cap;
+        private Set<RectangleEdge> edges;
 
         public IndicatorStrokeBuilder() {
         }
@@ -32,6 +35,7 @@ public record IndicatorStroke(double thickness, Color color, double opacity,
             this.dashGap = stroke.dashGap;
             this.dashOffset = stroke.dashOffset;
             this.cap = stroke.cap;
+            this.edges = stroke.edges;
         }
 
         public Double thickness() {
@@ -72,6 +76,10 @@ public record IndicatorStroke(double thickness, Color color, double opacity,
 
         public StrokeCap cap() {
             return cap;
+        }
+
+        public Set<RectangleEdge> edges() {
+            return edges;
         }
 
         public IndicatorStrokeBuilder thickness(double thickness) {
@@ -124,6 +132,11 @@ public record IndicatorStroke(double thickness, Color color, double opacity,
             return this;
         }
 
+        public IndicatorStrokeBuilder edges(Set<RectangleEdge> edges) {
+            this.edges = edges;
+            return this;
+        }
+
         public void extend(IndicatorStrokeBuilder parent) {
             if (thickness == null) thickness = parent.thickness;
             if (color == null) color = parent.color;
@@ -135,11 +148,12 @@ public record IndicatorStroke(double thickness, Color color, double opacity,
             if (dashGap == null) dashGap = parent.dashGap;
             if (dashOffset == null) dashOffset = parent.dashOffset;
             if (cap == null) cap = parent.cap;
+            if (edges == null) edges = parent.edges;
         }
 
         public IndicatorStroke build() {
             return new IndicatorStroke(thickness, color, opacity, startAngle, lengthPercent,
-                    anchor, dashLength, dashGap, dashOffset, cap);
+                    anchor, dashLength, dashGap, dashOffset, cap, edges);
         }
 
     }

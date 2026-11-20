@@ -472,6 +472,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `stroke-dash-gap`       | `0`       | The gap between two dashes. The dashes show only if the length and the gap are more than `0`. |
 | `stroke-dash-offset`    | `0`       | The offset of the dashes along the stroke. |
 | `stroke-cap`            | `flat`    | The ends of the stroke and of the dashes: `flat`, `round` or `square`. |
+| `stroke-edges`          | `top right bottom left` | The edges of a `rectangle` that have the stroke. With a `border-radius`, a corner has the stroke if its two edges have it. With fewer than four edges, `stroke-length-percent`, `stroke-start-angle` and `stroke-anchor` do not apply. |
 
 - For a second stroke, add a second layer.
 - A `line`, a `cross` and the letters of a `text` always have their full stroke.
@@ -496,9 +497,9 @@ typing-mode.text-indicator.font-name=Consolas | _{ismacos} -> Menlo
 ```
 
 With another shape, the text is rich text: the HTML subset that Qt draws. The text shows over the
-shape. The shape takes the size of the text: `size` and `aspect-ratio` do not apply. The fill, the
-stroke and `border-radius` style the box around the text. `text-style-sheet` styles the text with
-CSS:
+shape. Without an `area` or an `end-position`, the shape takes the size of the text: `size` and
+`aspect-ratio` do not apply. The fill, the stroke and `border-radius` style the box around the text.
+`text-style-sheet` styles the text with CSS:
 
 ```properties
 normal-mode.cheatsheet-indicator.shape=rectangle
@@ -579,12 +580,14 @@ While the mouse follows the target, the target is at the cursor. mousemaster dra
 `target` again at each mouse move. To draw at the cursor, use `mouse`.
 
 **`end-position`**: The layer starts at `position` and stops at `end-position`. `size` is its
-thickness, and the two points give its length. `rotation` turns it from the line between the two
-points. `aspect-ratio` cannot be set.
+thickness, and the two points give its length. A layer with a text has the height of the text as
+its thickness. `rotation` turns it from the line between the two points. `aspect-ratio` cannot be
+set.
 
 - The layer runs from each point of `position` to each point of `end-position`.
 - From a position to the same position, the layer runs from each point to the next point.
 - Without two points, the layer does not show.
+- Between two corners on one side of the screen or of the active window, the layer is inside it.
 - When its two points are on different screens, the layer stops at the edge of the first screen
   and starts again at the edge of the other screen. Each part takes the scale of its screen.
 
@@ -598,6 +601,12 @@ ui-hint-mode.save.click-position-history=+f1
 ui-hint-mode.line-indicator.shape=line
 ui-hint-mode.line-indicator.position=click-position-history
 ui-hint-mode.line-indicator.end-position=click-position-history
+# A strip along the bottom of the active window, as high as its text, with a line on its top.
+normal-mode.bar-indicator.shape=rectangle
+normal-mode.bar-indicator.position=active-window-bottom-left
+normal-mode.bar-indicator.end-position=active-window-bottom-right
+normal-mode.bar-indicator.text=<table cellpadding=6><tr><td>&nbsp;</table>
+normal-mode.bar-indicator.stroke-edges=top
 ```
 
 **`position-anchor`** and **`end-position-anchor`**: Some positions have a hint.

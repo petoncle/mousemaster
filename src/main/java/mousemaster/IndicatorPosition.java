@@ -14,6 +14,28 @@ public sealed interface IndicatorPosition {
             PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT,
             PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT);
 
+    Set<IndicatorPosition> cornerPositions = Set.of(
+            PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT,
+            PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT,
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT,
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT,
+            PointIndicatorPosition.ACTIVE_WINDOW_TOP_LEFT,
+            PointIndicatorPosition.ACTIVE_WINDOW_TOP_RIGHT,
+            PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT,
+            PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT);
+
+    Set<IndicatorPosition> rightCornerPositions = Set.of(
+            PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT,
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT,
+            PointIndicatorPosition.ACTIVE_WINDOW_TOP_RIGHT,
+            PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT);
+
+    Set<IndicatorPosition> bottomCornerPositions = Set.of(
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT,
+            PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT,
+            PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT,
+            PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT);
+
     enum PointIndicatorPosition implements IndicatorPosition {
         MOUSE,
         MOUSE_TOP_LEFT,

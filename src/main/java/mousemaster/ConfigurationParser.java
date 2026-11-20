@@ -132,7 +132,8 @@ public class ConfigurationParser {
              .dashLength(0)
              .dashGap(0)
              .dashOffset(0)
-             .cap(StrokeCap.FLAT);
+             .cap(StrokeCap.FLAT)
+             .edges(Set.of(RectangleEdge.values()));
         layer.shadow()
              .blurRadius(10d)
              .color(Color.parse("#000000"))
@@ -3248,6 +3249,7 @@ public class ConfigurationParser {
             case "stroke-dash-gap" -> ModePropertyHandler.of(prefix.append("stroke").append("dashGap"), v -> parseDouble(v, true, 0, 10_000), v -> layer.stroke().dashGap(v));
             case "stroke-dash-offset" -> ModePropertyHandler.of(prefix.append("stroke").append("dashOffset"), v -> parseDouble(v, true, -1_000_000, 1_000_000), v -> layer.stroke().dashOffset(v));
             case "stroke-cap" -> ModePropertyHandler.of(prefix.append("stroke").append("cap"), v -> StrokeCap.fromString(v), v -> layer.stroke().cap(v));
+            case "stroke-edges" -> ModePropertyHandler.of(prefix.append("stroke").append("edges"), v -> Arrays.stream(v.split("\\s+")).map(RectangleEdge::fromString).collect(Collectors.toUnmodifiableSet()), v -> layer.stroke().edges(v));
             case "shadow-blur-radius" -> ModePropertyHandler.of(prefix.append("shadow").append("blurRadius"), v -> parseDouble(v, true, 0, 1000), v -> layer.shadow().blurRadius(v));
             case "shadow-color" -> ModePropertyHandler.of(prefix.append("shadow").append("color"), v -> parseIndicatorColor(v, colorAliases), v -> layer.shadow().color(v));
             case "shadow-opacity" -> ModePropertyHandler.of(prefix.append("shadow").append("opacity"), v -> parseDouble(v, true, 0, 1), v -> layer.shadow().opacity(v));

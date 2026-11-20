@@ -301,8 +301,20 @@ public final class IndicatorRenderer {
                 sweep.direction().start(sweepArea), sweep.direction().end(sweepArea));
     }
 
+    /** A box gradient of a stroke spans the whole shape, also on a part of its outline. */
+    private static QBrush shapeBoxBrush(QPainterPath shape, QColor color, GradientColor sweep) {
+        QRectF bounds = shape.boundingRect();
+        QBrush brush = QtColorUtil.qBrush(sweep, color.alphaF(),
+                new Rectangle((int) Math.round(bounds.x()), (int) Math.round(bounds.y()),
+                        (int) Math.round(bounds.width()), (int) Math.round(bounds.height())));
+        bounds.dispose();
+        return brush;
+    }
+
     private double layerSize(IndicatorLayerConfiguration layer, double screenScale) {
-        if (layer.shape() != IndicatorShape.TEXT && layer.text().isEmpty())
+        if (layer.shape() != IndicatorShape.TEXT &&
+            (layer.text().isEmpty() || layer.area().size().source() != null ||
+             layer.endPosition() != null))
             return layer.size() * screenScale;
         QRectF bounds = textBox(layer, screenScale);
         double layerSize = 2 * Math.max(
@@ -386,14 +398,14 @@ public final class IndicatorRenderer {
     }
 
     private double aspectRatio(IndicatorLayerConfiguration layer, double scale) {
+        if (layer.area().size().source() != null || layer.endPosition() != null)
+            return layer.aspectRatio();
         if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
             QRectF box = textBox(layer, scale);
             double aspectRatio = box.width() / box.height();
             box.dispose();
             return aspectRatio;
         }
-        if (layer.area().size().source() != null || layer.endPosition() != null)
-            return layer.aspectRatio();
         return switch (layer.shape()) {
             case TRIANGLE, STAR, PATH -> {
                 List<Point> points = DrawnLayer.points(layer);
@@ -553,30 +565,52 @@ public final class IndicatorRenderer {
                         positionPoints(anchor, zoom, layer.position(), layer.positionAnchor());
                 List<PositionPoint> endPoints = positionPoints(anchor, zoom,
                         layer.endPosition(), layer.endPositionAnchor());
+                RectangleEdge sharedEdge = sharedEdge(layer.position(), layer.endPosition());
                 if (layer.endPosition().equals(layer.position()))
                     for (int i = 1; i < points.size(); i++)
-                        add(positionedLayers, layer, points.get(i - 1), endPoints.get(i));
+                        add(positionedLayers, layer, points.get(i - 1), endPoints.get(i),
+                                sharedEdge);
                 else
                     for (PositionPoint point : points)
                         for (PositionPoint endPoint : endPoints)
-                            add(positionedLayers, layer, point, endPoint);
+                            add(positionedLayers, layer, point, endPoint, sharedEdge);
             }
         }
         return positionedLayers;
     }
 
+    /** Null when the two corners are not on one edge of the screen or of the window. */
+    private static RectangleEdge sharedEdge(IndicatorPosition position,
+                                            IndicatorPosition endPosition) {
+        if (!IndicatorPosition.cornerPositions.contains(position) ||
+            !IndicatorPosition.cornerPositions.contains(endPosition) ||
+            IndicatorPosition.activeWindowCornerPositions.contains(position) !=
+            IndicatorPosition.activeWindowCornerPositions.contains(endPosition))
+            return null;
+        boolean right = IndicatorPosition.rightCornerPositions.contains(position);
+        boolean bottom = IndicatorPosition.bottomCornerPositions.contains(position);
+        boolean endRight = IndicatorPosition.rightCornerPositions.contains(endPosition);
+        boolean endBottom = IndicatorPosition.bottomCornerPositions.contains(endPosition);
+        if (bottom == endBottom && right != endRight)
+            return bottom ? RectangleEdge.BOTTOM : RectangleEdge.TOP;
+        if (right == endRight && bottom != endBottom)
+            return right ? RectangleEdge.RIGHT : RectangleEdge.LEFT;
+        return null;
+    }
+
     private void add(List<PositionedLayer> positionedLayers, IndicatorLayerConfiguration layer,
-                     PositionPoint from, PositionPoint to) {
+                     PositionPoint from, PositionPoint to, RectangleEdge sharedEdge) {
         Screen screen = from.screen();
         if (!to.screen().equals(screen)) {
             Point toPoint = ScreenManager.inOtherScreen(to.point(), to.screen(), screen);
             double exit = screen.rectangle().exit(from.point(), toPoint);
             Point edgePoint = new Point(from.point().x() + exit * (toPoint.x() - from.point().x()),
                     from.point().y() + exit * (toPoint.y() - from.point().y()));
-            add(positionedLayers, layer, from, new PositionPoint(edgePoint, null, screen));
+            add(positionedLayers, layer, from, new PositionPoint(edgePoint, null, screen),
+                    sharedEdge);
             add(positionedLayers, layer, new PositionPoint(
                     ScreenManager.inOtherScreen(edgePoint, screen, to.screen()), null,
-                    to.screen()), to);
+                    to.screen()), to, sharedEdge);
             return;
         }
         double fromExit = rectangleExit(from, to);
@@ -587,15 +621,33 @@ public final class IndicatorRenderer {
         double deltaY = to.point().y() - from.point().y();
         double length =
                 (1 - fromExit - toExit) * Math.hypot(deltaX, deltaY) / screen.scale();
+        double thickness = layer.size();
+        if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
+            QRectF box = textBox(layer, screen.scale());
+            thickness = box.height() / screen.scale();
+            box.dispose();
+        }
+        double shift = thickness * screen.scale() / 2;
+        double shiftX = switch (sharedEdge) {
+            case LEFT -> shift;
+            case RIGHT -> -shift;
+            case null, default -> 0;
+        };
+        double shiftY = switch (sharedEdge) {
+            case TOP -> shift;
+            case BOTTOM -> -shift;
+            case null, default -> 0;
+        };
         add(positionedLayers, layer.builder()
-                                   .size(Math.max(length, layer.size()))
-                                   .aspectRatio(length / layer.size())
+                                   .size(Math.max(length, thickness))
+                                   .aspectRatio(length / thickness)
                                    .rotation(layer.rotation() +
                                              Math.toDegrees(Math.atan2(deltaY, deltaX)))
                                    .build(),
-                new Point(from.point().x() + fromExit * deltaX,
-                        from.point().y() + fromExit * deltaY),
-                new Point(to.point().x() - toExit * deltaX, to.point().y() - toExit * deltaY),
+                new Point(from.point().x() + fromExit * deltaX + shiftX,
+                        from.point().y() + fromExit * deltaY + shiftY),
+                new Point(to.point().x() - toExit * deltaX + shiftX,
+                        to.point().y() - toExit * deltaY + shiftY),
                 screen);
     }
 
@@ -654,24 +706,30 @@ public final class IndicatorRenderer {
 
     private Point keptOnScreen(Point topLeft, LayerSize layerSizeWithStroke,
                                IndicatorLayerConfiguration layer, double scale, Screen screen) {
-        double halfWidth, halfHeight;
+        // The reach of the drawing from the center of the layer on each side. With its
+        // antialiasing, a stroke reaches up to its thickness beyond its edge.
+        double left, right, top, bottom;
         if (layer.rotation() % 360 == 0) {
             QRectF box = textBox(layer, scale);
-            halfWidth = Math.max(-box.left(), box.right()) + layer.stroke().thickness() * scale;
-            halfHeight = Math.max(-box.top(), box.bottom()) + layer.stroke().thickness() * scale;
+            double strokeReach = layer.stroke().thickness() * scale;
+            Set<RectangleEdge> edges = layer.stroke().edges();
+            left = -box.left() + (edges.contains(RectangleEdge.LEFT) ? strokeReach : 0);
+            right = box.right() + (edges.contains(RectangleEdge.RIGHT) ? strokeReach : 0);
+            top = -box.top() + (edges.contains(RectangleEdge.TOP) ? strokeReach : 0);
+            bottom = box.bottom() + (edges.contains(RectangleEdge.BOTTOM) ? strokeReach : 0);
             box.dispose();
         }
         else {
-            halfWidth = layerSizeWithStroke.width() / 2.0;
-            halfHeight = layerSizeWithStroke.height() / 2.0;
+            left = right = layerSizeWithStroke.width() / 2.0;
+            top = bottom = layerSizeWithStroke.height() / 2.0;
         }
         Rectangle rectangle = screen.rectangle();
-        double centerX = Math.max(rectangle.x() + halfWidth, Math.min(
+        double centerX = Math.max(rectangle.x() + left, Math.min(
                 topLeft.x() + layerSizeWithStroke.width() / 2.0,
-                rectangle.x() + rectangle.width() - halfWidth));
-        double centerY = Math.max(rectangle.y() + halfHeight, Math.min(
+                rectangle.x() + rectangle.width() - right));
+        double centerY = Math.max(rectangle.y() + top, Math.min(
                 topLeft.y() + layerSizeWithStroke.height() / 2.0,
-                rectangle.y() + rectangle.height() - halfHeight));
+                rectangle.y() + rectangle.height() - bottom));
         return new Point(centerX - layerSizeWithStroke.width() / 2.0,
                 centerY - layerSizeWithStroke.height() / 2.0);
     }
@@ -755,16 +813,9 @@ public final class IndicatorRenderer {
             return new Point(onLeft ? targetCell.x() - width : targetCell.x() + targetCell.width(),
                     targetCell.center().y() - height / 2);
         }
-        boolean right = position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT ||
-                        position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT ||
-                        position == PointIndicatorPosition.ACTIVE_WINDOW_TOP_RIGHT ||
-                        position == PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT;
-        boolean bottom = position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT ||
-                         position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT ||
-                         position == PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT ||
-                         position == PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_RIGHT;
-        if (position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT ||
-            position == PointIndicatorPosition.ACTIVE_WINDOW_TOP_LEFT || right || bottom) {
+        if (IndicatorPosition.cornerPositions.contains(position)) {
+            boolean right = IndicatorPosition.rightCornerPositions.contains(position);
+            boolean bottom = IndicatorPosition.bottomCornerPositions.contains(position);
             Rectangle corners = screen;
             if (IndicatorPosition.activeWindowCornerPositions.contains(position)) {
                 corners = anchor.rectangleByArea().get(Area.ACTIVE_WINDOW);
@@ -1462,6 +1513,45 @@ public final class IndicatorRenderer {
                     from.y() + fraction * (to.y() - from.y()));
         }
 
+        private QPainterPath edgesPath(QPainterPath path, Set<RectangleEdge> edges) {
+            QRectF box = path.boundingRect();
+            double left = box.left();
+            double top = box.top();
+            double right = box.right();
+            double bottom = box.bottom();
+            box.dispose();
+            double radius = Math.min(layer.borderRadius() * scale,
+                    Math.min(right - left, bottom - top) / 2);
+            List<Point> starts = List.of(new Point(left + radius, top),
+                    new Point(right, top + radius), new Point(right - radius, bottom),
+                    new Point(left, bottom - radius));
+            List<Point> ends = List.of(new Point(right - radius, top),
+                    new Point(right, bottom - radius), new Point(left + radius, bottom),
+                    new Point(left, top + radius));
+            List<Point> cornerTopLefts = List.of(new Point(right - 2 * radius, top),
+                    new Point(right - 2 * radius, bottom - 2 * radius),
+                    new Point(left, bottom - 2 * radius), new Point(left, top));
+            RectangleEdge[] clockwiseEdges = RectangleEdge.values();
+            int first = 0;
+            while (!edges.contains(clockwiseEdges[first]) ||
+                   edges.contains(clockwiseEdges[(first + 3) % 4]))
+                first++;
+            QPainterPath edgesPath = new QPainterPath();
+            for (int step = 0; step < 4; step++) {
+                int index = (first + step) % 4;
+                if (!edges.contains(clockwiseEdges[index]))
+                    continue;
+                if (step == 0 || !edges.contains(clockwiseEdges[(index + 3) % 4]))
+                    edgesPath.moveTo(starts.get(index).x(), starts.get(index).y());
+                edgesPath.lineTo(ends.get(index).x(), ends.get(index).y());
+                if (step < 3 && edges.contains(clockwiseEdges[(index + 1) % 4]))
+                    edgesPath.arcTo(cornerTopLefts.get(index).x(),
+                            cornerTopLefts.get(index).y(), 2 * radius, 2 * radius,
+                            90 - 90 * index, -90);
+            }
+            return edgesPath;
+        }
+
         private void drawShape(QPainter painter, QColor fillColor, QColor strokeColor) {
             painter.save();
             painter.translate(subPixelOffset.x(), subPixelOffset.y());
@@ -1479,7 +1569,9 @@ public final class IndicatorRenderer {
             if (strokeThickness > 0 && strokeColor.alpha() != 0 && stroke.lengthPercent() != 0) {
                 QPen pen = new QPen(strokeColor);
                 if (strokeSweep != null)
-                    pen.setBrush(brush(strokeColor, strokeSweep));
+                    pen.setBrush(strokeSweep.span() == GradientSpan.BOX ?
+                            shapeBoxBrush(path, strokeColor, strokeSweep) :
+                            brush(strokeColor, strokeSweep));
                 pen.setWidthF(strokeThickness);
                 pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin);
                 pen.setCapStyle(switch (stroke.cap()) {
@@ -1494,20 +1586,19 @@ public final class IndicatorRenderer {
                     pen.setDashOffset(stroke.dashOffset() * scale / strokeThickness);
                 }
                 painter.setBrush(Qt.BrushStyle.NoBrush);
-                if (Math.abs(stroke.lengthPercent()) >= 1 || !layer.shape().hasOneOutline()) {
+                if (layer.shape() == IndicatorShape.RECTANGLE &&
+                    stroke.edges().size() < RectangleEdge.values().length) {
+                    painter.setPen(pen);
+                    QPainterPath edgesPath = edgesPath(path, stroke.edges());
+                    painter.drawPath(edgesPath);
+                    edgesPath.dispose();
+                }
+                else if (Math.abs(stroke.lengthPercent()) >= 1 ||
+                         !layer.shape().hasOneOutline()) {
                     painter.setPen(pen);
                     painter.drawPath(path);
                 }
                 else {
-                    if (strokeSweep != null && strokeSweep.span() == GradientSpan.BOX) {
-                        QRectF bounds = path.boundingRect();
-                        pen.setBrush(QtColorUtil.qBrush(strokeSweep, strokeColor.alphaF(),
-                                new Rectangle((int) Math.round(bounds.x()),
-                                        (int) Math.round(bounds.y()),
-                                        (int) Math.round(bounds.width()),
-                                        (int) Math.round(bounds.height()))));
-                        bounds.dispose();
-                    }
                     painter.setPen(pen);
                     QPainterPath strokePath = partialPath(path, width() / 2.0, height() / 2.0,
                             stroke.startAngle(), stroke.lengthPercent(), stroke.anchor());
