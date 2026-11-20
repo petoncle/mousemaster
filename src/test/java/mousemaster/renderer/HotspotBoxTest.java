@@ -68,8 +68,8 @@ class HotspotBoxTest {
     /** Paints into its pixels as the layered window on Windows does. */
     private static class BufferLayeredWindow implements LayeredWindow {
 
-        private final ByteBuffer pixels = ByteBuffer.allocateDirect(
-                4 * screen.rectangle().width() * screen.rectangle().height());
+        private final ByteBuffer pixels = ByteBuffer.wrap(
+                new byte[4 * screen.rectangle().width() * screen.rectangle().height()]);
 
         @Override
         public void draw(Rectangle rectangle, Rectangle dirty,
@@ -135,7 +135,7 @@ class HotspotBoxTest {
         image.fill(0);
         QPainter painter = new QPainter(image);
         for (BufferLayeredWindow layeredWindow : layeredWindows) {
-            QImage layeredWindowImage = new QImage(layeredWindow.pixels,
+            QImage layeredWindowImage = new QImage(layeredWindow.pixels.array(),
                     screen.rectangle().width(), screen.rectangle().height(),
                     QImage.Format.Format_ARGB32_Premultiplied);
             painter.drawImage(0, 0, layeredWindowImage);
