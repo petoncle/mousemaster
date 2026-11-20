@@ -18,6 +18,8 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           IndicatorStroke stroke, Shadow shadow,
                                           String text, String fontName, double fontSize,
                                           FontWeight fontWeight, String textStyleSheet,
+                                          Double textMaxWidth, TextEllipsis textEllipsis,
+                                          String textEllipsisText,
                                           IndicatorPosition position,
                                           PositionAnchor positionAnchor,
                                           IndicatorPosition endPosition,
@@ -74,6 +76,9 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private Double fontSize;
         private FontWeight fontWeight;
         private String textStyleSheet;
+        private Double textMaxWidth;
+        private TextEllipsis textEllipsis;
+        private String textEllipsisText;
         private IndicatorPosition position;
         private PositionAnchor positionAnchor;
         private IndicatorPosition endPosition;
@@ -106,6 +111,9 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             this.fontSize = layer.fontSize;
             this.fontWeight = layer.fontWeight;
             this.textStyleSheet = layer.textStyleSheet;
+            this.textMaxWidth = layer.textMaxWidth;
+            this.textEllipsis = layer.textEllipsis;
+            this.textEllipsisText = layer.textEllipsisText;
             this.position = layer.position;
             this.positionAnchor = layer.positionAnchor;
             this.endPosition = layer.endPosition;
@@ -293,6 +301,33 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return textStyleSheet;
         }
 
+        public IndicatorLayerConfigurationBuilder textMaxWidth(Double textMaxWidth) {
+            this.textMaxWidth = textMaxWidth;
+            return this;
+        }
+
+        public Double textMaxWidth() {
+            return textMaxWidth;
+        }
+
+        public IndicatorLayerConfigurationBuilder textEllipsis(TextEllipsis textEllipsis) {
+            this.textEllipsis = textEllipsis;
+            return this;
+        }
+
+        public TextEllipsis textEllipsis() {
+            return textEllipsis;
+        }
+
+        public IndicatorLayerConfigurationBuilder textEllipsisText(String textEllipsisText) {
+            this.textEllipsisText = textEllipsisText;
+            return this;
+        }
+
+        public String textEllipsisText() {
+            return textEllipsisText;
+        }
+
         public IndicatorLayerConfigurationBuilder position(IndicatorPosition position) {
             this.position = position;
             return this;
@@ -365,6 +400,9 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             if (fontSize == null) fontSize = parent.fontSize;
             if (fontWeight == null) fontWeight = parent.fontWeight;
             if (textStyleSheet == null) textStyleSheet = parent.textStyleSheet;
+            if (textMaxWidth == null) textMaxWidth = parent.textMaxWidth;
+            if (textEllipsis == null) textEllipsis = parent.textEllipsis;
+            if (textEllipsisText == null) textEllipsisText = parent.textEllipsisText;
             if (position == null) position = parent.position;
             if (positionAnchor == null) positionAnchor = parent.positionAnchor;
             if (endPosition == null) endPosition = parent.endPosition;
@@ -377,7 +415,9 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return new IndicatorLayerConfiguration(enabled, z, shape, size, aspectRatio,
                     borderRadius, points, x, y, distance, angle, rotation, fillColor, fillOpacity,
                     stroke.build(), shadow.build(),
-                    text, fontName, fontSize, fontWeight, textStyleSheet, position,
+                    text, fontName, fontSize, fontWeight, textStyleSheet, textMaxWidth, textEllipsis,
+                    textEllipsisText,
+                    position,
                     positionAnchor, endPosition, endPositionAnchor, area.build(), follow);
         }
     }

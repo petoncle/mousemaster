@@ -145,7 +145,9 @@ public class ConfigurationParser {
              .fontName("Arial")
              .fontSize(8)
              .fontWeight(FontWeight.NORMAL)
-             .textStyleSheet("");
+             .textStyleSheet("")
+             .textEllipsis(TextEllipsis.NONE)
+             .textEllipsisText("…");
         HideCursorBuilder hideCursor =
                 new HideCursorBuilder().enabled(false).idleDuration(Duration.ZERO);
         KeyRepeatConfigurationBuilder keyRepeat =
@@ -3262,6 +3264,9 @@ public class ConfigurationParser {
             case "font-size" -> ModePropertyHandler.of(prefix.append("fontSize"), v -> parseDouble(v, false, 0, 1000), v -> layer.fontSize(v));
             case "font-weight" -> ModePropertyHandler.of(prefix.append("fontWeight"), v -> FontWeight.of(v), v -> layer.fontWeight(v));
             case "text-style-sheet" -> ModePropertyHandler.of(prefix.append("textStyleSheet"), v -> v, v -> layer.textStyleSheet(v));
+            case "text-max-width" -> ModePropertyHandler.of(prefix.append("textMaxWidth"), v -> parseDouble(v, false, 0, 100_000), v -> layer.textMaxWidth(v));
+            case "text-ellipsis" -> ModePropertyHandler.of(prefix.append("textEllipsis"), v -> TextEllipsis.fromString(v), v -> layer.textEllipsis(v));
+            case "text-ellipsis-text" -> ModePropertyHandler.of(prefix.append("textEllipsisText"), v -> v, v -> layer.textEllipsisText(v));
             case "position" -> ModePropertyHandler.of(prefix.append("position"), v -> IndicatorPosition.fromString(v, positionHistoryNames), v -> layer.position(v));
             case "position-anchor" -> ModePropertyHandler.of(prefix.append("positionAnchor"), v -> PositionAnchor.fromString(v), v -> layer.positionAnchor(v));
             case "end-position" -> ModePropertyHandler.of(prefix.append("endPosition"), v -> IndicatorPosition.fromString(v, positionHistoryNames), v -> layer.endPosition(v));

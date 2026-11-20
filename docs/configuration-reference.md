@@ -479,13 +479,16 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 
 ### Text
 
-| Property           | Default  | Description |
-|--------------------|----------|-------------|
-| `text`             | –        | The text. |
-| `font-name`        | `Arial`  | The font. |
-| `font-size`        | `8`      | The size of the font, in points. |
-| `font-weight`      | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
-| `text-style-sheet` | –        | CSS for a rich text (see below). |
+| Property             | Default  | Description |
+|----------------------|----------|-------------|
+| `text`               | –        | The text. |
+| `font-name`          | `Arial`  | The font. |
+| `font-size`          | `8`      | The size of the font, in points. |
+| `font-weight`        | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
+| `text-style-sheet`   | –        | CSS for a rich text (see below). |
+| `text-max-width`     | –        | The largest width of a rich text, with the padding of its outer table. |
+| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width` is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. |
+| `text-ellipsis-text` | `…`      | The rich text in place of the cut characters. `<span></span>` cuts with no mark. |
 
 With `shape=text`, the letters are the shape. The fill colors them and the stroke draws their edges.
 The font sets their size: `size` does not apply. An `aspect-ratio` other than `1` cuts the letters.

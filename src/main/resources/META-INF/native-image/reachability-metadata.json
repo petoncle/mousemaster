@@ -7157,6 +7157,9 @@
             "double",
             "mousemaster.FontWeight",
             "java.lang.String",
+            "java.lang.Double",
+            "mousemaster.TextEllipsis",
+            "java.lang.String",
             "mousemaster.IndicatorPosition",
             "mousemaster.PositionAnchor",
             "mousemaster.IndicatorPosition",
@@ -7243,6 +7246,18 @@
         },
         {
           "name": "textStyleSheet",
+          "parameterTypes": []
+        },
+        {
+          "name": "textMaxWidth",
+          "parameterTypes": []
+        },
+        {
+          "name": "textEllipsis",
+          "parameterTypes": []
+        },
+        {
+          "name": "textEllipsisText",
           "parameterTypes": []
         },
         {

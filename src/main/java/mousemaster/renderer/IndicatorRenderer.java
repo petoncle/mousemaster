@@ -22,6 +22,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Cross-platform Qt rendering of the mouse indicator: paints the layers and their shadows into
@@ -325,7 +328,9 @@ public final class IndicatorRenderer {
     }
 
     private record TextKey(String text, String fontName, double fontSize, FontWeight fontWeight,
-                           String textStyleSheet, double scale) {
+                           String textStyleSheet, Double textMaxWidth, TextEllipsis textEllipsis,
+                           String textEllipsisText,
+                           double scale) {
     }
 
     /** The layers are placed in the image, so that the image holds while they move together,
@@ -337,7 +342,8 @@ public final class IndicatorRenderer {
 
     private static TextKey textKey(IndicatorLayerConfiguration layer, double scale) {
         return new TextKey(layer.text(), layer.fontName(), layer.fontSize(), layer.fontWeight(),
-                layer.textStyleSheet(), scale);
+                layer.textStyleSheet(), layer.textMaxWidth(), layer.textEllipsis(),
+                layer.textEllipsisText(), scale);
     }
 
     private boolean drawn(TextKey key) {
@@ -385,9 +391,70 @@ public final class IndicatorRenderer {
             document.setDefaultStyleSheet(key.textStyleSheet());
             document.setHtml(key.text());
             document.setTextWidth(1 << 24);
+            if (key.textMaxWidth() != null && document.idealWidth() > key.textMaxWidth()) {
+                if (key.textEllipsis() == TextEllipsis.NONE)
+                    document.setTextWidth(key.textMaxWidth());
+                else
+                    cutWithEllipsis(document, key);
+            }
             document.setTextWidth(document.idealWidth());
             return document;
         });
+    }
+
+    private static final Pattern characterPattern =
+            Pattern.compile("(<[^>]*>)|&[#a-zA-Z0-9]+;|.", Pattern.DOTALL);
+
+    private static void cutWithEllipsis(QTextDocument document, TextKey key) {
+        int low = 1;
+        int high = characterCount(key.text());
+        while (low < high) {
+            int cutCount = (low + high) / 2;
+            document.setHtml(textWithEllipsis(key, cutCount));
+            if (document.idealWidth() > key.textMaxWidth())
+                low = cutCount + 1;
+            else
+                high = cutCount;
+        }
+        document.setHtml(textWithEllipsis(key, low));
+    }
+
+    private static String textWithEllipsis(TextKey key, int cutCount) {
+        int characterCount = characterCount(key.text());
+        int keptCount = characterCount - cutCount;
+        int first = switch (key.textEllipsis()) {
+            case START -> 0;
+            case MIDDLE -> keptCount / 2;
+            default -> keptCount;
+        };
+        return cut(key.text(), first, first + cutCount, key.textEllipsisText());
+    }
+
+    /** A {@code <td>} between two cut characters stays. */
+    private static String cut(String text, int start, int end, String ellipsisText) {
+        Matcher matcher = characterPattern.matcher(text);
+        StringBuilder cutText = new StringBuilder();
+        int index = 0;
+        while (matcher.find()) {
+            if (!isCharacter(matcher))
+                continue;
+            if (index >= start && index < end) {
+                matcher.appendReplacement(cutText, "");
+                if (index == start)
+                    cutText.append(ellipsisText);
+            }
+            index++;
+        }
+        return matcher.appendTail(cutText).toString();
+    }
+
+    private static int characterCount(String text) {
+        return (int) characterPattern.matcher(text).results()
+                .filter(IndicatorRenderer::isCharacter).count();
+    }
+
+    private static boolean isCharacter(MatchResult match) {
+        return match.group(1) == null && !match.group().isBlank();
     }
 
     /** A point is 1/72 inch, and a screen at scale 1 has 96 dots per inch. */

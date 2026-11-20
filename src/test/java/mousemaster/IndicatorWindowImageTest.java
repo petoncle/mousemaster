@@ -97,6 +97,59 @@ class IndicatorWindowImageTest {
         return inkedHeight;
     }
 
+    private static int inkedRowCount(WindowImage image) {
+        int[] argb = argb(image).argb();
+        int width = image.image().width();
+        int inkedRowCount = 0;
+        for (int y = 0; y < image.image().height(); y++)
+            for (int x = 0; x < width; x++)
+                if (argb[y * width + x] >>> 24 != 0) {
+                    inkedRowCount++;
+                    break;
+                }
+        return inkedRowCount;
+    }
+
+    private static WindowImage renderText(String text, String... lines) {
+        List<String> layer = new ArrayList<>(List.of("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=0", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.text=" + text));
+        layer.addAll(List.of(lines));
+        return render(indicator(layer.toArray(String[]::new)), Map.of());
+    }
+
+    /** An l is higher than an o, and a … is no higher than an o. */
+    @Test
+    void aTextWiderThanItsMaxWidthGoesOnMoreLinesOrIsCutWithItsEllipsis() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        String lFirst = "ll ll ll ll oo oo oo oo";
+        String oFirst = "oo oo oo oo ll ll ll ll";
+        String textMaxWidth = "idle-mode.indicator.text-max-width=60";
+        WindowImage wide = renderText(lFirst);
+        WindowImage moreLines = renderText(lFirst, textMaxWidth);
+        assertTrue(moreLines.image().width() < wide.image().width());
+        assertTrue(moreLines.image().height() > wide.image().height());
+        WindowImage cutAtStart =
+                renderText(lFirst, textMaxWidth, "idle-mode.indicator.text-ellipsis=start");
+        assertTrue(cutAtStart.image().width() < wide.image().width());
+        assertEquals(wide.image().height(), cutAtStart.image().height());
+        for (String text : List.of(lFirst, oFirst))
+            assertEquals(text.equals(oFirst), inkedRowCount(renderText(text, textMaxWidth,
+                    "idle-mode.indicator.text-ellipsis=start")) == inkedRowCount(wide), text);
+        for (String text : List.of(lFirst, oFirst))
+            assertEquals(text.equals(lFirst), inkedRowCount(renderText(text, textMaxWidth,
+                    "idle-mode.indicator.text-ellipsis=end")) == inkedRowCount(wide), text);
+        for (String text : List.of(lFirst, oFirst))
+            assertEquals(inkedRowCount(wide), inkedRowCount(renderText(text, textMaxWidth,
+                    "idle-mode.indicator.text-ellipsis=middle")), text);
+        assertTrue(inkedRowCount(renderText(lFirst, textMaxWidth,
+                "idle-mode.indicator.text-ellipsis=start",
+                "idle-mode.indicator.text-ellipsis-text=L")) > inkedRowCount(cutAtStart));
+        assertTrue(renderText(lFirst, textMaxWidth, "idle-mode.indicator.text-ellipsis=start",
+                "idle-mode.indicator.text-ellipsis-text=<span></span>").image().width() <
+                   wide.image().width());
+    }
+
     @Test
     void aLayerBetweenTheTwoBottomCornersOfTheWindowIsAStripInsideItAsHighAsItsText() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
