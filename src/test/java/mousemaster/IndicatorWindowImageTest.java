@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -116,6 +117,18 @@ class IndicatorWindowImageTest {
                 "idle-mode.indicator.text=" + text));
         layer.addAll(List.of(lines));
         return render(indicator(layer.toArray(String[]::new)), Map.of());
+    }
+
+    @Test
+    void aLayerOnAnAreaWithNoRectangleDoesNotShow() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.area=target-line",
+                "idle-mode.indicator.fill-opacity=1");
+        Map<Area, Rectangle> rectangleByArea = new HashMap<>();
+        rectangleByArea.put(indicator.layerByName().get("indicator").area(), null);
+        WindowImage image = renderInWindow(indicator, rectangleByArea);
+        assertTrue(image == null ||
+                   Arrays.stream(argb(image).argb()).allMatch(pixel -> pixel >>> 24 == 0));
     }
 
     /** An l is higher than an o, and a … is no higher than an o. */

@@ -18,7 +18,8 @@ public record Area(AreaSize size, AreaCenter center) {
             case ACTIVE_WINDOW -> AreaCenter.ACTIVE_WINDOW_CENTER;
             case LAST_SELECTED_HINT_CELL -> AreaCenter.LAST_SELECTED_HINT;
             case LAST_OVERLAY_AREA -> AreaCenter.LAST_OVERLAY_AREA_CENTER;
-            case TARGET_CELL -> AreaCenter.TARGET;
+            case TARGET_CELL, TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH ->
+                    AreaCenter.TARGET;
         };
     }
 

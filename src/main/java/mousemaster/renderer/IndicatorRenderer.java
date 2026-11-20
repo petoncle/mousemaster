@@ -593,6 +593,8 @@ public final class IndicatorRenderer {
             LayerAnchor anchor = anchor(layerName, layer, mouseAnchor);
             if (layer.area().size().source() != null) {
                 Rectangle area = anchor.rectangleByArea().get(layer.area());
+                if (area == null)
+                    continue;
                 Point areaCenter = area.center();
                 addLayerOverRectangle(positionedLayers, layer,
                         new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),

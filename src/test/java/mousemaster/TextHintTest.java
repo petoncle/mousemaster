@@ -411,6 +411,63 @@ class TextHintTest {
         assertEquals(new Point(50, 10), harness.target());
     }
 
+    @Test
+    void aModeWithTheTargetLineAsItsAreaKeepsTheHintsOfTheLastScanOnThatLine()
+            throws IOException {
+        HintManager hintManager = hintManager(textHintMode("long-word") + """
+                text-hint-mode.to.line-mode=+l
+                line-mode=text-hint-mode
+                line-mode.overlay.area=target-line
+                """);
+        hintManager.mouseMoved(5, 10);
+        hintManager.modeChanged(modeMap.get("line-mode"));
+        assertEquals(List.of(new Rectangle(0, 0, 120, 20), new Rectangle(130, 0, 30, 20)),
+                hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
+        hintManager.modeChanged(modeMap.get("text-hint-mode"));
+        assertEquals(3, hintManager.hintMesh().hints().size());
+        assertEquals(1, readLanguages.size());
+    }
+
+    @Test
+    void theFilterWithTheTargetLineAsItsAreaKeepsTheMatchesOnThatLine() throws IOException {
+        HintManager hintManager =
+                hintManager(filterMode("x") + "text-hint-mode.overlay.area=target-line\n");
+        hintManager.mouseMoved(5, 40);
+        hintManager.modeChanged(modeMap.get("text-hint-mode"));
+        assertEquals(List.of(new Rectangle(20, 30, 10, 20)),
+                hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
+    }
+
+    @Test
+    void anAreaOfTheTextAtTheTargetIsThatUnitOfTheLastRead() throws IOException {
+        containers = List.of(new TextContainer(List.of(
+                List.of(word("ab", new Rectangle(0, 0, 20, 20)),
+                        word("cd", new Rectangle(30, 0, 20, 20))),
+                List.of(word("ef", new Rectangle(0, 30, 20, 20))),
+                List.of(word("gh", new Rectangle(0, 90, 20, 20))))));
+        HintManager hintManager = hintManager(textHintMode("word") + """
+                text-hint-mode.character-indicator.area=target-character
+                text-hint-mode.word-indicator.area=target-word
+                text-hint-mode.line-indicator.area=target-line
+                text-hint-mode.paragraph-indicator.area=target-paragraph
+                """);
+        hintManager.mouseMoved(35, 10);
+        assertEquals(new Rectangle(30, 0, 10, 20), areaOf(hintManager, "character-indicator"));
+        assertEquals(new Rectangle(30, 0, 20, 20), areaOf(hintManager, "word-indicator"));
+        assertEquals(new Rectangle(0, 0, 50, 20), areaOf(hintManager, "line-indicator"));
+        assertEquals(new Rectangle(0, 0, 50, 50), areaOf(hintManager, "paragraph-indicator"));
+        hintManager.mouseMoved(5, 65);
+        assertEquals(new Rectangle(0, 60, 10, 20), areaOf(hintManager, "paragraph-indicator"));
+        containers = List.of();
+        assertNull(areaOf(hintManager(textHintMode("word") +
+                "text-hint-mode.line-indicator.area=target-line\n"), "line-indicator"));
+    }
+
+    private Rectangle areaOf(HintManager hintManager, String layerName) {
+        return hintManager.areaRectangleWithoutInsets(
+                mode.indicator().layerByName().get(layerName).area());
+    }
+
     private static String filterMode(String registerText) {
         return textHintMode("word") + "search-register.text=" + registerText + "\n" + """
                 text-hint-mode.overlay.match-register=search-register

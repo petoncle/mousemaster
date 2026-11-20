@@ -919,6 +919,7 @@ hint-mode.overlay.group-column-count=5
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
 | `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
+| `target-character`, `target-word`, `target-line`, `target-paragraph` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line or the paragraph. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ui-order` point. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.

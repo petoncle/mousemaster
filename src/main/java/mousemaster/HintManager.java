@@ -94,6 +94,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private RecognizedText recognizedText = new RecognizedText(List.of());
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
+    private Area lastScannedArea;
 
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
@@ -1188,7 +1189,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             boolean backToShownHints = hintMeshState != null && sameUiElementQueryArea &&
                     buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
                             newScreenFilter, hintUiElements(hintMeshConfiguration),
-                            uiElementQueryArea, uiElementQueryOrderPoint,
+                            uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
                             screenManager.activeScreen())
                             .hints().equals(hintMeshState.hintMesh.hints());
             if (!sameUiElementQuery && !backToShownHints) {
@@ -1216,7 +1217,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             else {
                 newHintMesh = buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
                         newScreenFilter, hintUiElements(hintMeshConfiguration),
-                        uiElementQueryArea, uiElementQueryOrderPoint,
+                        uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
                         screenManager.activeScreen());
             }
         }
@@ -1430,7 +1431,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         ZoomConfiguration zoom = currentMode.zoom();
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration,
                 zoom, pending.zoom(), screenFilter,
-                hintUiElements(hintMeshConfiguration), uiElementQueryArea,
+                hintUiElements(hintMeshConfiguration), uiHintArea(hintMeshConfiguration),
                 uiElementQueryOrderPoint, screenManager.activeScreen());
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
@@ -1456,7 +1457,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private ScreenFilter screenFilter(Area area) {
         return switch (area.size().source()) {
-            case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL ->
+            case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
+                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -1470,8 +1472,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                 areaCenter.x(), areaCenter.y()));
     }
 
-    private static boolean sameUiElementQuery(HintMeshType type, HintMeshType currentType) {
-        if (type.type() != currentType.type() || !type.area().equals(currentType.area()) ||
+    private boolean sameUiElementQuery(HintMeshType type, HintMeshType currentType) {
+        if (type.type() != currentType.type() ||
+            !Objects.equals(scannedArea(type.area()), scannedArea(currentType.area())) ||
             type.order().center() != currentType.order().center())
             return false;
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY)
@@ -1486,11 +1489,19 @@ public class HintManager implements ModeListener, MousePositionListener {
     private List<UiElement> hintUiElements(HintMeshConfiguration hintMeshConfiguration) {
         if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
             return lastUiElements;
-        return hintsOnMatches(hintMeshConfiguration) ?
+        List<UiElement> elements = hintsOnMatches(hintMeshConfiguration) ?
                 recognizedText.matchElements(new MatchPattern(
                         matchRegisterText(hintMeshConfiguration),
                         hintMeshConfiguration.matchCase())) :
                 recognizedText.elements(hintMeshConfiguration.type().unit());
+        Area area = hintMeshConfiguration.type().area();
+        if (!isTargetText(area.size().source()))
+            return elements;
+        Rectangle areaRectangle = areaRectangle(area);
+        return elements.stream()
+                       .filter(element -> areaRectangle.contains(element.centerX(),
+                               element.centerY()))
+                       .toList();
     }
 
     private boolean hintsOnMatches(HintMeshConfiguration hintMeshConfiguration) {
@@ -1519,6 +1530,35 @@ public class HintManager implements ModeListener, MousePositionListener {
                         hintMeshConfiguration, zoom, screenFilter);
     }
 
+    private Area scannedArea(Area area) {
+        return isTargetText(area.size().source()) ? lastScannedArea : area;
+    }
+
+    private static boolean isTargetText(AreaSizeSource source) {
+        return source == AreaSizeSource.TARGET_CHARACTER ||
+               source == AreaSizeSource.TARGET_WORD ||
+               source == AreaSizeSource.TARGET_LINE ||
+               source == AreaSizeSource.TARGET_PARAGRAPH;
+    }
+
+    /** Null when the last scan found no text. */
+    private Rectangle targetTextRectangle(AreaSizeSource source) {
+        Point target = target();
+        List<TextCharacter> unitCharacters = switch (source) {
+            case TARGET_CHARACTER -> recognizedText.objectCharacters(TextObject.CHARACTER, target);
+            case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
+            case TARGET_LINE -> recognizedText.objectCharacters(TextObject.LINE, target);
+            default -> recognizedText.paragraphCharacters(target);
+        };
+        return unitCharacters.isEmpty() ? null : Rectangle.union(
+                unitCharacters.stream().map(TextCharacter::rectangle).toList());
+    }
+
+    private Rectangle uiHintArea(HintMeshConfiguration hintMeshConfiguration) {
+        Area area = hintMeshConfiguration.type().area();
+        return isTargetText(area.size().source()) ? areaRectangle(area) : uiElementQueryArea;
+    }
+
     private static boolean capturesTheScreen(HintMeshType type) {
         return type.type() == HintMeshTypeType.UI_VISION ||
                type.type() == HintMeshTypeType.UI_OCR;
@@ -1527,6 +1567,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Future<List<UiElement>> startUiElementQuery(HintMeshType type) {
         Area area = type.area();
         uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
+        lastScannedArea = area;
         if (type.type() == HintMeshTypeType.UI_VISION)
             return vision.startFindElements(screenManager.screens(), uiElementQueryArea,
                     type.density(), type.minSize());
@@ -1539,9 +1580,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                 uiAutomation.startFindUiElementsInArea(uiElementQueryArea);
     }
 
-    /** An indicator layer applies the insets itself, to a fraction of a pixel. */
+    /** Null for an area of the text at the target before a scan. An indicator layer applies the
+     *  insets itself, to a fraction of a pixel. */
     public Rectangle areaRectangleWithoutInsets(Area area) {
         AreaSize size = area.size();
+        if (isTargetText(size.source()) && recognizedText.empty())
+            return null;
         return areaRectangle(new Area(new AreaSize(size.source(),
                 size.widthPercent(), size.heightPercent(), 0, 0, 0, 0), area.center()));
     }
@@ -1560,6 +1604,13 @@ public class HintManager implements ModeListener, MousePositionListener {
             return cellGridArea(cells == null || cells.isEmpty() ?
                             new Rectangle((int) target.x(), (int) target.y(), 0, 0) :
                             nearestCell(cells, target),
+                    area.size(), area.centerOrDefault());
+        }
+        if (isTargetText(area.size().source())) {
+            Rectangle targetTextRectangle = targetTextRectangle(area.size().source());
+            Point target = target();
+            return cellGridArea(targetTextRectangle != null ? targetTextRectangle :
+                            new Rectangle((int) target.x(), (int) target.y(), 0, 0),
                     area.size(), area.centerOrDefault());
         }
         if (area.size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL)

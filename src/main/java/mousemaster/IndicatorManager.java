@@ -270,8 +270,10 @@ public class IndicatorManager implements ModeListener, ComboListener {
     }
 
     private List<Point> points(IndicatorLayerConfiguration layer) {
-        if (layer.area().size().source() != null)
-            return List.of(hintManager.areaRectangleWithoutInsets(layer.area()).center());
+        if (layer.area().size().source() != null) {
+            Rectangle area = hintManager.areaRectangleWithoutInsets(layer.area());
+            return area == null ? List.of() : List.of(area.center());
+        }
         List<Point> points = new ArrayList<>();
         for (IndicatorPosition position : layer.positions())
             points.addAll(pointsByPosition.getOrDefault(position, List.of(

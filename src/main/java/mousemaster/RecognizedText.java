@@ -180,12 +180,11 @@ public class RecognizedText {
         List<UiElement> elements = new ArrayList<>();
         for (int paragraphIndex = 0; paragraphIndex < paragraphStartCharacterIndexes.size();
              paragraphIndex++) {
-            int paragraphEnd = paragraphIndex + 1 < paragraphStartCharacterIndexes.size() ?
-                    paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
             TreeMap<Integer, TextCharacter> characterByParagraphTextIndex = new TreeMap<>();
             StringBuilder paragraphText = new StringBuilder();
             for (TextCharacter character : characters.subList(
-                    paragraphStartCharacterIndexes.get(paragraphIndex), paragraphEnd)) {
+                    paragraphStartCharacterIndexes.get(paragraphIndex),
+                    paragraphEndCharacterIndex(paragraphIndex))) {
                 if (character.emptyLine())
                     continue;
                 if (character.longWordStart() && !paragraphText.isEmpty())
@@ -206,6 +205,28 @@ public class RecognizedText {
             }
         }
         return elements;
+    }
+
+    public List<TextCharacter> paragraphCharacters(Point point) {
+        if (characters.isEmpty())
+            return List.of();
+        int characterIndex = nearestCharacterIndex(point);
+        if (characters.get(characterIndex).emptyLine())
+            return objectCharacters(TextObject.GAP, point);
+        int paragraphIndex = 0;
+        while (paragraphIndex + 1 < paragraphStartCharacterIndexes.size() &&
+               paragraphStartCharacterIndexes.get(paragraphIndex + 1) <= characterIndex)
+            paragraphIndex++;
+        return characters.subList(paragraphStartCharacterIndexes.get(paragraphIndex),
+                                 paragraphEndCharacterIndex(paragraphIndex))
+                         .stream()
+                         .filter(character -> !character.emptyLine())
+                         .toList();
+    }
+
+    private int paragraphEndCharacterIndex(int paragraphIndex) {
+        return paragraphIndex + 1 < paragraphStartCharacterIndexes.size() ?
+                paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
     }
 
     public boolean empty() {

@@ -4126,11 +4126,17 @@ public class ConfigurationParser {
             case "last-selected-hint-cell" -> AreaSizeSource.LAST_SELECTED_HINT_CELL;
             case "last-overlay-area" -> AreaSizeSource.LAST_OVERLAY_AREA;
             case "target-cell" -> AreaSizeSource.TARGET_CELL;
+            case "target-character" -> AreaSizeSource.TARGET_CHARACTER;
+            case "target-word" -> AreaSizeSource.TARGET_WORD;
+            case "target-line" -> AreaSizeSource.TARGET_LINE;
+            case "target-paragraph" -> AreaSizeSource.TARGET_PARAGRAPH;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
                     List.of("active-screen", "active-window", "all-screens",
-                            "last-selected-hint-cell", "last-overlay-area", "target-cell"));
+                            "last-selected-hint-cell", "last-overlay-area", "target-cell",
+                            "target-character", "target-word", "target-line",
+                            "target-paragraph"));
         };
     }
 
