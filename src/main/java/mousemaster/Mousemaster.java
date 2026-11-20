@@ -100,8 +100,7 @@ public class Mousemaster {
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
             modeController.updateBuiltInVirtualKeys();
-            if (!hintManager.waitingForUiElements())
-                indicatorManager.update(delta);
+            indicatorManager.update(delta);
             timeAfterOp = System.nanoTime();
             long indicatorManagerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
             platform.pumpEvents();

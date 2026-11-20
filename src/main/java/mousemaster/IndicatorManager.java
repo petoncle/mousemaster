@@ -101,7 +101,7 @@ public class IndicatorManager implements ModeListener {
     /** Not in modeChanged: a mode that the combos replace at once is not drawn. */
     @Override
     public void combosRan() {
-        if (drawPending && !hintManager.waitingForUiElements())
+        if (drawPending)
             draw(resolve(0));
     }
 
