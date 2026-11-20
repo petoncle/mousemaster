@@ -56,8 +56,9 @@ class UnhandledKeyTest {
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);
         keyboardManager = new KeyboardManager(comboWatcher,
-                new HintManager(configuration.positionHistoryConfigurationByName(), null, null,
-                        overlay, null, null, null, null),
+                new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.textByRegisterName(), null, null, overlay, null, null,
+                        null, null),
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
                 () -> now);

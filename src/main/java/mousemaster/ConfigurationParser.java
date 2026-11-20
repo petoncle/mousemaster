@@ -310,6 +310,9 @@ public class ConfigurationParser {
                       .horizontalOffset(0d).verticalOffset(0d).stackCount(1);
         }
         hintMesh.eatUnusedSelectionKeys(true);
+        hintMesh.matchCase(MatchCase.LETTER);
+        hintMesh.matchSyntax(MatchSyntax.LITERAL);
+        hintMesh.filter(HintFilter.NONE);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -432,6 +435,7 @@ public class ConfigurationParser {
         Map<PropertyKey, Set<PropertyKey>> childPropertiesByParentProperty =
                 new HashMap<>();
         Map<String, List<String>> parentModesByChildMode = new HashMap<>();
+        Map<String, String> textByRegisterName = new HashMap<>();
         Set<String> visitedPropertyKeys = new HashSet<>();
         for (String property : properties) {
             checkPropertyLineCorrectness(property, visitedPropertyKeys);
@@ -516,6 +520,16 @@ public class ConfigurationParser {
             else if (propertyKey.equals("virtual-keys") ||
                      propertyKey.startsWith("virtual-key.")) {
                 // Read by parseDeclaredVirtualKeyNames, before the keys are resolved.
+                continue;
+            }
+            else if (isRegisterProperty(propertyKey)) {
+                int dotIndex = propertyKey.indexOf('.');
+                switch (propertyKey.substring(dotIndex + 1)) {
+                    case "text" -> textByRegisterName.put(propertyKey.substring(0, dotIndex),
+                            propertyValue);
+                    default -> throw new IllegalArgumentException(
+                            "Invalid register property key " + propertyKey);
+                }
                 continue;
             }
             Matcher keyMatcher = modeKeyPattern.matcher(propertyKey);
@@ -772,7 +786,7 @@ public class ConfigurationParser {
         allComboAndMacroKeys.stream()
                             .filter(key -> BuiltInVirtualKey.screenFilter(key) != null)
                             .forEach(virtualKeys::add);
-        return new Configuration(positionHistoryConfigurationByName,
+        return new Configuration(positionHistoryConfigurationByName, textByRegisterName,
                 animationConfigurationByName,
                 new ModeMap(modes), logLevel, keyRedaction, logLastKeyEventsOnExit,
                 logToFile, hideConsole, activeKeyboardLayout,
@@ -2614,7 +2628,7 @@ public class ConfigurationParser {
         return List.of("key-alias", "app-alias", "screen-alias", "color-alias").contains(name) ||
                List.of("configuration-keyboard-layout", "forced-active-keyboard-layout",
                        "keyboard-layout").contains(propertyKey) ||
-               isPositionHistoryName(name) || isAnimationName(name);
+               isPositionHistoryName(name) || isAnimationName(name) || isRegisterName(name);
     }
 
     private static String checkedPositionHistoryName(String propertyName,
@@ -2638,6 +2652,24 @@ public class ConfigurationParser {
     private static boolean isPositionHistoryName(String name) {
         return name.equals("position-history") ||
                name.endsWith("-position-history");
+    }
+
+    private static boolean isRegisterName(String name) {
+        return name.endsWith("-register");
+    }
+
+    private static boolean isRegisterProperty(String propertyKey) {
+        int dotIndex = propertyKey.indexOf('.');
+        return dotIndex != -1 && propertyKey.indexOf('.', dotIndex + 1) == -1 &&
+               isRegisterName(propertyKey.substring(0, dotIndex));
+    }
+
+    private static String registerName(String propertyKey, String propertyValue) {
+        if (!isRegisterName(propertyValue))
+            throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": a register name ends with -register");
+        return propertyValue;
     }
 
     /**
@@ -3369,6 +3401,10 @@ public class ConfigurationParser {
             case "target-follows" -> ModePropertyHandler.of(prefix.append("targetFollowsOverlayCenter"), v -> parseTargetFollows("overlay.target-follows", v), v -> hintMeshBuilder.targetFollowsOverlayCenter(v));
             case "saved-hints" -> ModePropertyHandler.of(prefix.append("savedPositionHistory"), v -> positionHistoryName("overlay.saved-hints", v, positionHistoryNames), v -> hintMeshBuilder.savedPositionHistory(v));
             case "eat-unused-selection-keys" -> ModePropertyHandler.of(prefix.append("eatUnusedSelectionKeys"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.eatUnusedSelectionKeys(v));
+            case "match-register" -> ModePropertyHandler.of(prefix.append("matchRegister"), v -> registerName("overlay.match-register", v), v -> hintMeshBuilder.matchRegister(v));
+            case "match-case" -> ModePropertyHandler.of(prefix.append("matchCase"), v -> MatchCase.fromString(v), v -> hintMeshBuilder.matchCase(v));
+            case "match-syntax" -> ModePropertyHandler.of(prefix.append("matchSyntax"), v -> MatchSyntax.fromString(v), v -> hintMeshBuilder.matchSyntax(v));
+            case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5163,6 +5199,14 @@ public class ConfigurationParser {
                     builder.savedPositionHistory(parent.savedPositionHistory());
                 if (builder.eatUnusedSelectionKeys() == null)
                     builder.eatUnusedSelectionKeys(parent.eatUnusedSelectionKeys());
+                if (builder.matchRegister() == null)
+                    builder.matchRegister(parent.matchRegister());
+                if (builder.matchCase() == null)
+                    builder.matchCase(parent.matchCase());
+                if (builder.matchSyntax() == null)
+                    builder.matchSyntax(parent.matchSyntax());
+                if (builder.filter() == null)
+                    builder.filter(parent.filter());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }

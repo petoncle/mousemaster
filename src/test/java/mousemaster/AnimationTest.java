@@ -57,7 +57,8 @@ class AnimationTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager,
+                configuration.positionHistoryConfigurationByName(),
+                configuration.textByRegisterName(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
                 new KeyRedactor(KeyRedaction.NONE), null);

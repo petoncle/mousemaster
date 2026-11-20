@@ -175,7 +175,7 @@ class LastSelectedHintCellZoomTest {
                         lastHideAnimated = (Boolean) args[0];
                     return method.getName().equals("canZoom") ? true : null;
                 });
-        hintManager = new HintManager(Map.of(), screenManager, null, overlay, null, null,
+        hintManager = new HintManager(Map.of(), Map.of(), screenManager, null, overlay, null, null,
                 new KeyRedactor(KeyRedaction.NONE), null);
         zoomManager = new ZoomManager(screenManager, hintManager, overlay);
     }

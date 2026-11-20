@@ -23,6 +23,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -233,6 +234,114 @@ class TextHintTest {
                 textHintMode("word") + "text-hint-mode.overlay.ocr-language=fr_FR\n"));
     }
 
+    @Test
+    void theMatchSettingsHaveTheirDefaultsAndReadEachValue() throws IOException {
+        hintManager(textHintMode("word"));
+        assertNull(mode.hintMesh().matchRegister());
+        assertEquals(MatchCase.LETTER, mode.hintMesh().matchCase());
+        assertEquals(MatchSyntax.LITERAL, mode.hintMesh().matchSyntax());
+        assertEquals(HintFilter.NONE, mode.hintMesh().filter());
+        for (Map.Entry<String, MatchCase> entry : Map.of("letter", MatchCase.LETTER, "exact",
+                MatchCase.EXACT, "ignore", MatchCase.IGNORE).entrySet()) {
+            hintManager(textHintMode("word") + "text-hint-mode.overlay.match-case=" +
+                        entry.getKey() + "\n");
+            assertEquals(entry.getValue(), mode.hintMesh().matchCase());
+        }
+        hintManager(textHintMode("word") + """
+                text-hint-mode.overlay.match-register=search-register
+                text-hint-mode.overlay.match-syntax=literal
+                text-hint-mode.overlay.filter=matches
+                """);
+        assertEquals("search-register", mode.hintMesh().matchRegister());
+        assertEquals(MatchSyntax.LITERAL, mode.hintMesh().matchSyntax());
+        assertEquals(HintFilter.MATCHES, mode.hintMesh().filter());
+        assertThrows(IllegalArgumentException.class, () -> hintManager(
+                textHintMode("word") + "text-hint-mode.overlay.match-case=upper\n"));
+        assertThrows(IllegalArgumentException.class, () -> hintManager(
+                textHintMode("word") + "text-hint-mode.overlay.match-syntax=regex\n"));
+        assertThrows(IllegalArgumentException.class, () -> hintManager(
+                textHintMode("word") + "text-hint-mode.overlay.match-register=search\n"));
+        assertThrows(IllegalArgumentException.class, () -> hintManager(
+                textHintMode("word") + "search-register.size=1\n"));
+    }
+
+    @Test
+    void theFilterPutsOneHintOnEachMatchWithTheMatchedCharactersAsItsCell()
+            throws IOException {
+        assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(80, 0, 20, 20)),
+                hintRectangles(filterMode("ba")));
+    }
+
+    @Test
+    void aMatchOnTwoLinesHasTheCellOfItsCharactersOnTheFirstLine() throws IOException {
+        assertEquals(List.of(new Rectangle(150, 0, 10, 20)), hintRectangles(filterMode("x n")));
+    }
+
+    @Test
+    void aMatchIsInOneParagraphOfOneContainer() throws IOException {
+        containers = List.of(new TextContainer(List.of(
+                        List.of(word("ab", new Rectangle(0, 0, 20, 20))),
+                        List.of(word("xy", new Rectangle(0, 30, 20, 20))),
+                        List.of(word("cd", new Rectangle(0, 90, 20, 20))))),
+                new TextContainer(List.of(List.of(word("ef", new Rectangle(200, 0, 20, 20))))));
+        assertEquals(List.of(new Rectangle(10, 0, 10, 20)), hintRectangles(filterMode("b x")));
+        assertEquals(List.of(), hintRectangles(filterMode("y c")));
+        assertEquals(List.of(), hintRectangles(filterMode("d e")));
+        assertEquals(List.of(new Rectangle(210, 0, 10, 20)), hintRectangles(filterMode("f")));
+    }
+
+    @Test
+    void anUppercaseLetterMatchesOnlyItselfUnlessTheMatchCaseIsIgnore() throws IOException {
+        assertEquals(List.of(), hintRectangles(filterMode("QUX")));
+        assertEquals(List.of(new Rectangle(130, 0, 30, 20)), hintRectangles(
+                filterMode("QUX") + "text-hint-mode.overlay.match-case=ignore\n"));
+    }
+
+    @Test
+    void anEmptyMatchRegisterOrNoFilterGivesTheHintsOfTheOcrUnit() throws IOException {
+        List<Rectangle> words = hintRectangles(textHintMode("long-word"));
+        assertEquals(words, hintRectangles(textHintMode("long-word") + """
+                text-hint-mode.overlay.match-register=undeclared-register
+                text-hint-mode.overlay.filter=matches
+                """));
+        assertEquals(words, hintRectangles(textHintMode("long-word") + """
+                search-register.text=qux
+                text-hint-mode.overlay.match-register=search-register
+                """));
+    }
+
+    @Test
+    void aFilterThatMatchesNothingLeavesTheOverlayNotEmpty() throws IOException {
+        HintManager hintManager = hintManager(filterMode("zzz"));
+        assertEquals(List.of(), hintManager.hintMesh().hints());
+        assertFalse(hintManager.hintMeshEmpty());
+        containers = List.of();
+        assertTrue(hintManager(filterMode("zzz")).hintMeshEmpty());
+    }
+
+    @Test
+    void aSwitchToAModeWithTheFilterBuildsItsHintsFromTheLastScan() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("long-word") + """
+                search-register.text=qux
+                text-hint-mode.to.filter-hint-mode=+f
+                filter-hint-mode=text-hint-mode
+                filter-hint-mode.overlay.match-register=search-register
+                filter-hint-mode.overlay.filter=matches
+                """);
+        assertEquals(3, hintManager.hintMesh().hints().size());
+        hintManager.modeChanged(modeMap.get("filter-hint-mode"));
+        assertEquals(List.of(new Rectangle(130, 0, 30, 20)),
+                hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
+        assertEquals(1, readLanguages.size());
+    }
+
+    private static String filterMode(String registerText) {
+        return textHintMode("word") + "search-register.text=" + registerText + "\n" + """
+                text-hint-mode.overlay.match-register=search-register
+                text-hint-mode.overlay.filter=matches
+                """;
+    }
+
     private static String characterNudgeMode() {
         return textHintMode("character") + """
                 text-hint-mode.mouse.nudge-unit=cell
@@ -258,10 +367,11 @@ class TextHintTest {
     }
 
     private HintManager hintManager(String properties) throws IOException {
-        modeMap = ConfigurationParser.parse(
+        Configuration configuration = ConfigurationParser.parse(
                 PropertiesReader.readPropertiesFile(
                         new BufferedReader(new StringReader(properties))),
-                KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty")).modeMap();
+                KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
+        modeMap = configuration.modeMap();
         mode = modeMap.get("text-hint-mode");
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
@@ -274,8 +384,8 @@ class TextHintTest {
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         MouseManager mouseManager =
                 new MouseManager(screenManager, proxy(MouseController.class));
-        HintManager hintManager = new HintManager(Map.of(), screenManager, mouseManager,
-                overlay, null,
+        HintManager hintManager = new HintManager(Map.of(), configuration.textByRegisterName(),
+                screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
                 new Vision(overlay, new TextRecognizer() {
                     @Override

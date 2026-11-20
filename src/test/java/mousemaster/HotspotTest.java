@@ -72,6 +72,7 @@ class HotspotTest {
                             return null;
                         }));
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.textByRegisterName(),
                 screenManager, mouseManager,
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class}, (proxy, method, args) -> {

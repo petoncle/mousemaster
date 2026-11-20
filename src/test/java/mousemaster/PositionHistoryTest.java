@@ -133,7 +133,8 @@ public class PositionHistoryTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         HintManager hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager,
+                configuration.positionHistoryConfigurationByName(),
+                configuration.textByRegisterName(), screenManager,
                 new MouseManager(screenManager, null),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class},

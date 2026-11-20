@@ -53,7 +53,7 @@ class StopCommandsTest {
                 }));
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
-                screenManager, mouseManager, proxy(Overlay.class), null,
+                configuration.textByRegisterName(), screenManager, mouseManager, proxy(Overlay.class), null,
                 () -> new App("test.exe"), keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();

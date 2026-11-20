@@ -234,6 +234,7 @@ public class Mousemaster {
         KeyRedactor keyRedactor = new KeyRedactor(configuration.keyRedaction());
         hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.textByRegisterName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
                         keyRedactor, platform.vision());

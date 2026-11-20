@@ -1262,6 +1262,35 @@ language of each line.
 text-hint-mode.overlay.ocr-language=fr-FR
 ```
 
+### The match
+
+A `ui-ocr` overlay can find the text of a [register](#registers) in its text. Each place where it
+finds the text is a match.
+
+```properties
+search-register.text=save as
+search-mode.overlay.type=ui-ocr
+search-mode.overlay.match-register=search-register
+search-mode.overlay.filter=matches
+```
+
+| Property         | Default   | Description |
+|------------------|-----------|-------------|
+| `match-register` | –         | The register whose text the overlay matches. |
+| `match-case`     | `letter`  | `letter`: a lowercase letter without a diacritic matches each form of the letter: `e` finds `E` and `é`. Each other character matches only itself: `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
+| `match-syntax`   | `literal` | How the overlay reads the text of the register. `literal`: as it is. |
+| `filter`         | `none`    | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`, if the text of the register is not empty. Else, the hints of the `ocr-unit`, without labels. |
+
+- The match is on the text of a paragraph: its words in order, with one space between two words.
+  A match can continue on the next line, but not across an empty line or out of its container.
+  Matches do not overlap: the next match starts after the end of a match. `aa` finds one match
+  in `aaa`.
+- The cell of the hint of a match is the matched characters on the line of the first one.
+- While the hints are on the matches, `isoverlayempty` is pressed only if the scan found no text:
+  no match leaves it released.
+- A switch between two modes that differ only by these properties builds the hints from the text
+  of the last scan.
+
 ### Hint selection
 
 ```properties
@@ -1957,6 +1986,16 @@ grid-mode.overlay.visible=true | _{drilling} -> false
 ```
 
 For more, see [virtual keys](combo-reference.md#virtual-keys).
+
+## Registers
+
+A register is a text with a name that ends with `-register`. Declare its text with `text`:
+
+```properties
+search-register.text=save as
+```
+
+An overlay can [match](#the-match) the text of a register.
 
 ## Console window, exit and restart
 

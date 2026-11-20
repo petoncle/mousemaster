@@ -51,6 +51,7 @@ class PreWarmScreensTest {
                 });
         HintManager hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.textByRegisterName(),
                         screenManager, null, overlay, null, () -> new App("test.exe"),
                         new KeyRedactor(KeyRedaction.NONE), null);
         hintManager.preWarmHintMeshes(configuration.modeMap());

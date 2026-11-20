@@ -6620,6 +6620,10 @@
             "java.lang.String",
             "java.lang.String",
             "boolean",
+            "java.lang.String",
+            "mousemaster.MatchCase",
+            "mousemaster.MatchSyntax",
+            "mousemaster.HintFilter",
             "int"
           ]
         },
@@ -6665,6 +6669,22 @@
         },
         {
           "name": "savedPositionHistory",
+          "parameterTypes": []
+        },
+        {
+          "name": "matchRegister",
+          "parameterTypes": []
+        },
+        {
+          "name": "matchCase",
+          "parameterTypes": []
+        },
+        {
+          "name": "matchSyntax",
+          "parameterTypes": []
+        },
+        {
+          "name": "filter",
           "parameterTypes": []
         },
         {

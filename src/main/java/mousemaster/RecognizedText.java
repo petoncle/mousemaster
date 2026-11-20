@@ -8,6 +8,7 @@ import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Pattern;
@@ -56,6 +57,7 @@ public class RecognizedText {
     private final List<TextContainer> containers;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
+    private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
 
     public RecognizedText(List<TextContainer> containers) {
         this.containers = containers;
@@ -87,6 +89,7 @@ public class RecognizedText {
                                   .toArray();
             double columnWidth = Math.max(1, characterWidths[characterWidths.length / 2]);
             boolean sentenceStart = true;
+            paragraphStartCharacterIndexes.add(characters.size());
             for (int containerLineIndex = 0; containerLineIndex < containerLines.size();
                  containerLineIndex++) {
                 List<Word> line = containerLines.get(containerLineIndex);
@@ -101,8 +104,10 @@ public class RecognizedText {
                                 above.y() + emptyLineIndex * pitch,
                                 line.getFirst().characterRectangles().getFirst().width(),
                                 above.height()), lineCount++, true, false, true, 1, 1));
-                    if (emptyLineCount > 0)
+                    if (emptyLineCount > 0) {
                         sentenceStart = true;
+                        paragraphStartCharacterIndexes.add(characters.size());
+                    }
                 }
                 int nextColumn = 1;
                 for (Word word : line) {
@@ -169,6 +174,42 @@ public class RecognizedText {
                     }));
         }
         return elements;
+    }
+
+    public List<UiElement> matchElements(MatchPattern matchPattern) {
+        List<UiElement> elements = new ArrayList<>();
+        for (int paragraphIndex = 0; paragraphIndex < paragraphStartCharacterIndexes.size();
+             paragraphIndex++) {
+            int paragraphEnd = paragraphIndex + 1 < paragraphStartCharacterIndexes.size() ?
+                    paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
+            TreeMap<Integer, TextCharacter> characterByParagraphTextIndex = new TreeMap<>();
+            StringBuilder paragraphText = new StringBuilder();
+            for (TextCharacter character : characters.subList(
+                    paragraphStartCharacterIndexes.get(paragraphIndex), paragraphEnd)) {
+                if (character.emptyLine())
+                    continue;
+                if (character.longWordStart() && !paragraphText.isEmpty())
+                    paragraphText.append(' ');
+                characterByParagraphTextIndex.put(paragraphText.length(), character);
+                paragraphText.append(character.text());
+            }
+            for (MatchPattern.Match match : matchPattern.matches(paragraphText.toString())) {
+                List<TextCharacter> matchedCharacters = List.copyOf(characterByParagraphTextIndex
+                        .subMap(match.startIndex(), match.endIndex())
+                        .values());
+                int lineIndex = matchedCharacters.getFirst().lineIndex();
+                elements.add(new UiElement(Rectangle.union(matchedCharacters
+                        .stream()
+                        .filter(character -> character.lineIndex() == lineIndex)
+                        .map(TextCharacter::rectangle)
+                        .toList())));
+            }
+        }
+        return elements;
+    }
+
+    public boolean empty() {
+        return characters.isEmpty();
     }
 
     public List<Rectangle> lineRectangles() {

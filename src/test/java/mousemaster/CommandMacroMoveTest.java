@@ -58,8 +58,9 @@ class CommandMacroMoveTest {
                 });
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         HintManager hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager, mouseManager,
-                overlay, null, () -> new App("test.exe"), keyRedactor, null);
+                configuration.positionHistoryConfigurationByName(),
+                configuration.textByRegisterName(), screenManager, mouseManager, overlay, null,
+                () -> new App("test.exe"), keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {

@@ -43,7 +43,7 @@ class PreconditionOnlyMutationTest {
             }
         }
         HintManager hintManager =
-                new HintManager(Map.of(), null, null, null, null, noApp,
+                new HintManager(Map.of(), Map.of(), null, null, null, null, noApp,
                         new KeyRedactor(KeyRedaction.NONE), null) {
                     @Override
                     public boolean targetMoving() {
