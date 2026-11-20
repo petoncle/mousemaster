@@ -136,7 +136,7 @@ class OverlayEmptyVirtualKeyTest {
         return (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
                     overlayCalls.add(method.getName());
-                    return null;
+                    return method.getReturnType() == boolean.class ? false : null;
                 });
     }
 

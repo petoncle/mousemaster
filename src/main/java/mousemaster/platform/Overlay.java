@@ -1,5 +1,7 @@
 package mousemaster.platform;
 
+import io.qt.core.Qt;
+import io.qt.gui.QGuiApplication;
 import mousemaster.Hint;
 import mousemaster.Area;
 import mousemaster.HintMesh;
@@ -75,6 +77,10 @@ public interface Overlay {
     void stopHintMatchAnimation();
 
     boolean canZoom(Rectangle screenRectangle);
+
+    default boolean darkTheme() {
+        return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark;
+    }
 
     void setZoom(Zoom zoom);
 }

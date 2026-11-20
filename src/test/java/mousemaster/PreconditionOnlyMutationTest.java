@@ -49,6 +49,11 @@ class PreconditionOnlyMutationTest {
                     public boolean targetMoving() {
                         return false;
                     }
+
+                    @Override
+                    public boolean darkTheme() {
+                        return false;
+                    }
                 };
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
             @Override

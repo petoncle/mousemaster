@@ -2836,6 +2836,59 @@
       ]
     },
     {
+      "type": "io.qt.gui.QStyleHints",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "colorSchemeChanged"
+        },
+        {
+          "name": "contextMenuTriggerChanged"
+        },
+        {
+          "name": "cursorFlashTimeChanged"
+        },
+        {
+          "name": "keyboardInputIntervalChanged"
+        },
+        {
+          "name": "mouseDoubleClickIntervalChanged"
+        },
+        {
+          "name": "mousePressAndHoldIntervalChanged"
+        },
+        {
+          "name": "mouseQuickSelectionThresholdChanged"
+        },
+        {
+          "name": "showShortcutsInContextMenusChanged"
+        },
+        {
+          "name": "startDragDistanceChanged"
+        },
+        {
+          "name": "startDragTimeChanged"
+        },
+        {
+          "name": "tabFocusBehaviorChanged"
+        },
+        {
+          "name": "useHoverEffectsChanged"
+        },
+        {
+          "name": "wheelScrollLinesChanged"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QSurface",
       "jniAccessible": true
     },

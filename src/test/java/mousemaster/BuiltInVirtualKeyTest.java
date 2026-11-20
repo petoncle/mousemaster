@@ -2,6 +2,9 @@ package mousemaster;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,7 +24,12 @@ class BuiltInVirtualKeyTest {
                     BuiltInVirtualKey.IS_SCANNING,
                     BuiltInVirtualKey.IS_MOVE_FAILED,
                     BuiltInVirtualKey.IS_HOTSPOTS_CENTERED,
-                    BuiltInVirtualKey.IS_HOTSPOTS_MOVING);
+                    BuiltInVirtualKey.IS_HOTSPOTS_MOVING,
+                    BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING,
+                    BuiltInVirtualKey.IS_MULTIPLYING,
+                    BuiltInVirtualKey.IS_COMMAND_RUNNING,
+                    BuiltInVirtualKey.IS_KEY_REPEATING,
+                    BuiltInVirtualKey.IS_DARK_THEME);
 
     private static Configuration parse(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
@@ -73,6 +81,22 @@ class BuiltInVirtualKeyTest {
                     () -> parse("idle-mode.macro.x=+a -> #" + key.name()));
             assertTrue(e.getMessage().contains("built-in"), e.getMessage());
         }
+    }
+
+    @Test
+    void isdarkthemeIsPressedWhileTheOsHasItsDarkTheme() throws IOException {
+        Path configurationPath = Files.createTempFile("dark-theme", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.indicator.fill-color=#FFFFFF | _{isdarktheme} -> #000000"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.keys("wait-16");
+        assertEquals(Color.parse("#FFFFFF"),
+                harness.drawnIndicator().layerByName().get("indicator").fillColor());
+        harness.setDarkTheme(true);
+        harness.keys("wait-16");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_DARK_THEME));
+        assertEquals(Color.parse("#000000"),
+                harness.drawnIndicator().layerByName().get("indicator").fillColor());
     }
 
     @Test

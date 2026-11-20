@@ -517,6 +517,10 @@
   "fields":[{"name":"availableGeometryChanged"}, {"name":"geometryChanged"}, {"name":"logicalDotsPerInchChanged"}, {"name":"orientationChanged"}, {"name":"physicalDotsPerInchChanged"}, {"name":"physicalSizeChanged"}, {"name":"primaryOrientationChanged"}, {"name":"refreshRateChanged"}, {"name":"virtualGeometryChanged"}]
 },
 {
+  "name":"io.qt.gui.QStyleHints",
+  "fields":[{"name":"colorSchemeChanged"}, {"name":"contextMenuTriggerChanged"}, {"name":"cursorFlashTimeChanged"}, {"name":"keyboardInputIntervalChanged"}, {"name":"mouseDoubleClickIntervalChanged"}, {"name":"mousePressAndHoldIntervalChanged"}, {"name":"mouseQuickSelectionThresholdChanged"}, {"name":"showShortcutsInContextMenusChanged"}, {"name":"startDragDistanceChanged"}, {"name":"startDragTimeChanged"}, {"name":"tabFocusBehaviorChanged"}, {"name":"useHoverEffectsChanged"}, {"name":"wheelScrollLinesChanged"}]
+},
+{
   "name":"io.qt.gui.QtJambi_LibraryUtilities",
   "methods":[{"name":"initialize","parameterTypes":[] }]
 },

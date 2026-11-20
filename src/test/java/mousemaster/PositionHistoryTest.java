@@ -136,7 +136,8 @@ public class PositionHistoryTest {
                 configuration.positionHistoryConfigurationByName(), screenManager,
                 new MouseManager(screenManager, null),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
-                        new Class<?>[] {Overlay.class}, (proxy, method, args) -> null),
+                        new Class<?>[] {Overlay.class},
+                        (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null),
                 null, () -> activeApp[0], new KeyRedactor(KeyRedaction.NONE), null);
         hintManager.modeChanged(configuration.modeMap().get(Mode.IDLE_MODE_NAME));
         return hintManager;

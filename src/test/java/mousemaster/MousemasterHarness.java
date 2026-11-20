@@ -49,6 +49,7 @@ class MousemasterHarness {
     private final List<TextContainer> containers;
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
+    private boolean darkTheme;
     private int mouseX = screenRectangle.width() / 2;
     private int mouseY = screenRectangle.height() / 2;
     private int notifiedMouseX = mouseX;
@@ -132,6 +133,10 @@ class MousemasterHarness {
     void moveMouse(int x, int y) {
         mouseX = Math.clamp(x, 0, screenRectangle.width() - 1);
         mouseY = Math.clamp(y, 0, screenRectangle.height() - 1);
+    }
+
+    void setDarkTheme(boolean darkTheme) {
+        this.darkTheme = darkTheme;
     }
 
     void activateWindow(Rectangle rectangle, long id) {
@@ -239,6 +244,7 @@ class MousemasterHarness {
             case "activeWindowRectangle" -> activeWindowRectangle;
             case "activeWindowId" -> activeWindowId;
             case "canZoom" -> true;
+            case "darkTheme" -> darkTheme;
             case "setIndicator" -> drawnIndicator = (IndicatorConfiguration) args[0];
             default -> defaultValue(method);
         });

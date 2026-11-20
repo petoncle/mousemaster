@@ -113,8 +113,7 @@ class CommandsDuringAJumpTest {
     @SuppressWarnings("unchecked")
     private static <T> T proxy(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
-                (proxy, method, args) ->
-                        method.getReturnType() == boolean.class ? false : null);
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
     }
 
     /** One iteration of the main loop: the platform reports the move after the managers ran. */

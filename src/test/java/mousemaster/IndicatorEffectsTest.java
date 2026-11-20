@@ -55,7 +55,7 @@ class IndicatorEffectsTest {
                         drawnIndicator = null;
                         hidden = true;
                     }
-                    return null;
+                    return method.getReturnType() == boolean.class ? false : null;
                 });
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));

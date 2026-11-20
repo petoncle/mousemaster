@@ -1342,6 +1342,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveFailed = false;
     }
 
+    public boolean darkTheme() {
+        return overlay.darkTheme();
+    }
+
     public boolean overlayAreaMoving() {
         return overlayAreaMoving;
     }

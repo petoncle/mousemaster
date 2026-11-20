@@ -52,7 +52,7 @@ class AnimationTest {
                     }
                     else if (method.getName().equals("hideIndicator"))
                         drawn.add(null);
-                    return null;
+                    return method.getReturnType() == boolean.class ? false : null;
                 });
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));

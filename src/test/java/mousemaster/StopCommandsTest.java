@@ -106,8 +106,7 @@ class StopCommandsTest {
     @SuppressWarnings("unchecked")
     private static <T> T proxy(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
-                (proxy, method, args) ->
-                        method.getReturnType() == boolean.class ? false : null);
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
     }
 
     private void tick() {
