@@ -198,8 +198,7 @@ public class MacosPlatform implements Platform {
                 keyboardManager.keyEvent(keyEvent);
         if (keyRegurgitationEnabled) {
             for (KeyboardManager.Regurgitate regurgitate : eatAndRegurgitates.regurgitates())
-                keyRegurgitator.regurgitate(regurgitate,
-                        !regurgitate.alsoRelease() && !keyEvent.isRelease());
+                keyRegurgitator.regurgitate(regurgitate);
         }
         if (!eatAndRegurgitates.mustBeEaten())
             keyboard.send(keyEvent.key(), keyEvent.isPress());

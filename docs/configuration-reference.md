@@ -1667,6 +1667,9 @@ The output sends keys to the OS or to mousemaster:
 | `wait-N` | Wait N milliseconds.                                                | `wait-50`   |
 | `key`    | Tap: `#key ~key`.                                                   | `rightalt`  |
 
+A key that `+key` presses repeats until its release, as a held key does, at the repeat delay and the
+repeat rate of the OS.
+
 For the full output syntax, see [combo-reference.md](combo-reference.md#macro-output-syntax).
 
 ```properties

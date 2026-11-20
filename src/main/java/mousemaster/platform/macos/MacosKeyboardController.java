@@ -27,46 +27,34 @@ public class MacosKeyboardController implements KeyboardController {
     public KeyboardLayout activeKeyboardLayout;
     public KeyRedactor keyRedactor;
 
-    private record SendInputMove(ResolvedMacroMove move, boolean startRepeat) {}
-
-    private final List<SendInputMove> sendInputQueue = new ArrayList<>();
+    private final List<ResolvedMacroMove> sendInputQueue = new ArrayList<>();
     private final Set<Key> earlyReleasedQueuedKeys = new HashSet<>();
     private int hidSystemConnect;
-    private Key pressedKeyToRepeat;
-    private double durationUntilNextKeyPressRepeat;
-    private boolean repeatStartedDuringCurrentTick;
 
     @Override
     public void reset() {
         sendInputQueue.clear();
         earlyReleasedQueuedKeys.clear();
-        pressedKeyToRepeat = null;
-        durationUntilNextKeyPressRepeat = 0;
-        repeatStartedDuringCurrentTick = false;
     }
 
+    /** The OS repeats a key that the virtual keyboard holds. */
     @Override
     public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
-        for (ResolvedMacroMove move : moves)
-            sendInputQueue.add(new SendInputMove(move, startRepeat));
+        sendInputQueue.addAll(moves);
     }
 
     @Override
     public void keyPressedNotEaten(Key key) {
-        if (!repeatStartedDuringCurrentTick || !key.equals(pressedKeyToRepeat))
-            pressedKeyToRepeat = null;
     }
 
     @Override
     public void keyReleasedNotEaten(Key key) {
-        if (key.equals(pressedKeyToRepeat))
-            pressedKeyToRepeat = null;
     }
 
     @Override
     public void recordEarlyReleaseForQueuedPress(Key key) {
-        for (SendInputMove sendInputMove : sendInputQueue) {
-            if (sendInputMove.move instanceof ResolvedKeyMacroMove keyMove &&
+        for (ResolvedMacroMove move : sendInputQueue) {
+            if (move instanceof ResolvedKeyMacroMove keyMove &&
                 keyMove.press() && keyMove.key().equals(key) &&
                 keyMove.destination() == MacroMoveDestination.OS) {
                 earlyReleasedQueuedKeys.add(key);
@@ -83,41 +71,22 @@ public class MacosKeyboardController implements KeyboardController {
 
     @Override
     public void update(double delta) {
-        repeatStartedDuringCurrentTick = false;
-        for (SendInputMove sendInputMove : sendInputQueue)
-            send(sendInputMove);
+        for (ResolvedMacroMove move : sendInputQueue)
+            send(move);
         sendInputQueue.clear();
-        if (pressedKeyToRepeat == null)
-            return;
-        durationUntilNextKeyPressRepeat -= delta;
-        if (durationUntilNextKeyPressRepeat <= 0) {
-            send(new SendInputMove(new ResolvedKeyMacroMove(pressedKeyToRepeat, true,
-                    MacroMoveDestination.OS), true));
-            durationUntilNextKeyPressRepeat = 0.025d;
-        }
     }
 
-    private void send(SendInputMove sendInputMove) {
-        if (sendInputMove.move instanceof StringMacroMove stringMove) {
+    private void send(ResolvedMacroMove move) {
+        if (move instanceof StringMacroMove stringMove) {
             type(stringMove.string());
             return;
         }
-        ResolvedKeyMacroMove move = (ResolvedKeyMacroMove) sendInputMove.move;
-        if (!send(move.key(), move.press()))
-            return;
+        ResolvedKeyMacroMove keyMove = (ResolvedKeyMacroMove) move;
+        send(keyMove.key(), keyMove.press());
         // The user released the key while its press was still queued, so send the release
-        // too: the key is tapped instead of left held down, and nothing repeats it.
-        if (move.press() && earlyReleasedQueuedKeys.remove(move.key())) {
-            send(move.key(), false);
-            return;
-        }
-        if (sendInputMove.startRepeat && move.press()) {
-            pressedKeyToRepeat = move.key();
-            durationUntilNextKeyPressRepeat = 0.025d;
-            repeatStartedDuringCurrentTick = true;
-        }
-        else if (!move.press() && move.key().equals(pressedKeyToRepeat))
-            pressedKeyToRepeat = null;
+        // too: the key is tapped instead of left held down.
+        if (keyMove.press() && earlyReleasedQueuedKeys.remove(keyMove.key()))
+            send(keyMove.key(), false);
     }
 
     /**
@@ -185,16 +154,15 @@ public class MacosKeyboardController implements KeyboardController {
         return hidSystemConnect = connect.getValue();
     }
 
-    /** False when no usage was sent, so nothing is left held that could repeat. */
-    public boolean send(Key key, boolean press) {
+    public void send(Key key, boolean press) {
         if (key.equals(Key.capslock) && setCapsLock(press))
-            return false;
+            return;
         MacosHidUsage hidUsage =
                 MacosHidUsage.hidUsageFromKey(key, activeKeyboardLayout);
         if (hidUsage == null) {
             logger.debug("Unable to map key " + key + " to a hid usage using " +
                          activeKeyboardLayout);
-            return false;
+            return;
         }
         Driverkit.DKEvent event = new Driverkit.DKEvent();
         event.value = press ? 1 : 0;
@@ -205,7 +173,6 @@ public class MacosKeyboardController implements KeyboardController {
             logger.debug("Unable to send " + (press ? "+" : "-") +
                          keyRedactor.key(key) +
                          ", send_key returned " + result);
-        return result == 0;
     }
 
 }

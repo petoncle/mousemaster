@@ -89,7 +89,7 @@ public class KeyboardManager {
             List<Regurgitate> deadComboRegurgitates =
                     handleDeadEatingCombos(watcherUpdateResult.expiredCombos(), null);
             for (Regurgitate regurgitate : deadComboRegurgitates) {
-                keyRegurgitator.regurgitate(regurgitate, !regurgitate.alsoRelease());
+                keyRegurgitator.regurgitate(regurgitate);
             }
         }
         if (watcherUpdateResult.preparationIsNotPrefixAnymore()) {
@@ -133,12 +133,12 @@ public class KeyboardManager {
         EatAndRegurgitates eatAndRegurgitates = keyEvent(
                 new KeyEvent.ReleaseKeyEvent(clock.now(), lastOsAutoRepeat.key()));
         for (Regurgitate regurgitate : eatAndRegurgitates.regurgitates())
-            keyRegurgitator.regurgitate(regurgitate, !regurgitate.alsoRelease());
+            keyRegurgitator.regurgitate(regurgitate);
     }
 
     public void regurgitatePressedKeys() {
         for (Regurgitate regurgitate : buildRegurgitates(null, null, Set.of())) {
-            keyRegurgitator.regurgitate(regurgitate, !regurgitate.alsoRelease());
+            keyRegurgitator.regurgitate(regurgitate);
         }
     }
 

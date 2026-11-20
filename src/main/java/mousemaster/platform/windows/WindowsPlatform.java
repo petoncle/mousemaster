@@ -794,13 +794,7 @@ public class WindowsPlatform implements Platform {
                     regurgitate.key().equals(keyEvent.key()) && keyEvent.isRelease()) {
                     eventKeyReleasedByRegurgitation = true;
                 }
-                // If the following combo is defined: +leftwin-0 +e,
-                // Then, when pressing leftwin + v,
-                // And if non-eaten key (v) is pressed then regurgitation should not start repeating.
-                boolean startRepeat = !regurgitate.alsoRelease() &&
-                                      !keyEvent.isRelease() &&
-                                      currentlyPressedNotEatenKeys.isEmpty();
-                keyRegurgitator.regurgitate(regurgitate, startRepeat);
+                keyRegurgitator.regurgitate(regurgitate);
                 if (!regurgitate.alsoRelease()) {
                     // Press-only regurgitation: the key is now visible to the OS,
                     // so track it as not-eaten for stuck-key diagnostics.

@@ -99,6 +99,7 @@ public class WindowsKeyboardController implements KeyboardController {
 
     private Key pressedKeyToRepeat;
     private double durationUntilNextKeyPressRepeat;
+    private double keyPressRepeatInterval;
     /**
      * Used to prevent keyPressedNotEaten from killing a repeat that was just
      * started by a macro during the same event processing (e.g. combo triggers
@@ -257,8 +258,8 @@ public class WindowsKeyboardController implements KeyboardController {
             return;
         durationUntilNextKeyPressRepeat -= delta;
         if (durationUntilNextKeyPressRepeat <= 0) {
-            sendInputMoves(List.of(new ResolvedKeyMacroMove(pressedKeyToRepeat, true, MacroMoveDestination.OS)), true);
-            durationUntilNextKeyPressRepeat = 0.025d;
+            sendInputMoves(List.of(new ResolvedKeyMacroMove(pressedKeyToRepeat, true, MacroMoveDestination.OS)), false);
+            durationUntilNextKeyPressRepeat = keyPressRepeatInterval;
         }
     }
 
@@ -332,7 +333,12 @@ public class WindowsKeyboardController implements KeyboardController {
             if (move.press()) {
                 if (triggerKeyRepeating) {
                     pressedKeyToRepeat = move.key();
-                    durationUntilNextKeyPressRepeat = 0.5d;
+                    // The OS delay is 0 (250 ms) to 3 (1 s), and the OS speed is 0 (2.5 repeats
+                    // each second) to 31 (30 repeats each second).
+                    durationUntilNextKeyPressRepeat =
+                            (systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) * 0.25;
+                    keyPressRepeatInterval = 1 / (2.5 +
+                            systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) * 27.5 / 31);
                     repeatStartedDuringCurrentTick = true;
                 }
             }
@@ -378,6 +384,13 @@ public class WindowsKeyboardController implements KeyboardController {
         WinDef.DWORD sendInput =
                 User32.INSTANCE.SendInput(new WinDef.DWORD(moves.size()), pInputs,
                         pInputs[0].size());
+    }
+
+    private static int systemParameter(int action) {
+        WinDef.DWORD[] value = {new WinDef.DWORD(0)};
+        ExtendedUser32.INSTANCE.SystemParametersInfoA(new WinDef.UINT(action),
+                new WinDef.UINT(0), value, new WinDef.UINT(0));
+        return value[0].intValue();
     }
 
     public void sendInputString(String string) {

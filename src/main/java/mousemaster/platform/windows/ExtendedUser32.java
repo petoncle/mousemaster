@@ -133,6 +133,8 @@ public interface ExtendedUser32 extends User32 {
     int SPI_SETCURSORS = 0x0057;
     int SPI_GETMOUSESPEED = 0x0070;
     int SPI_SETMOUSESPEED = 0x0071;
+    int SPI_GETKEYBOARDSPEED = 0x000A;
+    int SPI_GETKEYBOARDDELAY = 0x0016;
     // Constants for mouse thresholds and acceleration.
     int SPI_GETMOUSE = 0x0003;
     int SPI_SETMOUSE = 0x0004;

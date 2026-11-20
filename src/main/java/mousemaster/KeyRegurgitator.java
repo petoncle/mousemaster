@@ -17,18 +17,17 @@ public class KeyRegurgitator {
         this.keyRedactor = keyRedactor;
     }
 
-    public void regurgitate(KeyboardManager.Regurgitate regurgitate, boolean startRepeat) {
+    public void regurgitate(KeyboardManager.Regurgitate regurgitate) {
         logger.debug("Regurgitating +" + keyRedactor.key(regurgitate.key()) +
                      (regurgitate.alsoRelease() ?
-                             " -" + keyRedactor.key(regurgitate.key()) : "") +
-                     (startRepeat ? ", starting repeat" : ""));
+                             " -" + keyRedactor.key(regurgitate.key()) : ""));
         Key key = regurgitate.key();
         keyboard.sendInputMoves(
                 !regurgitate.alsoRelease()
                         ? List.of(new ResolvedKeyMacroMove(key, true, MacroMoveDestination.OS))
                         : List.of(new ResolvedKeyMacroMove(key, true, MacroMoveDestination.OS),
                         new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS)),
-                startRepeat);
+                false);
     }
 
 }
