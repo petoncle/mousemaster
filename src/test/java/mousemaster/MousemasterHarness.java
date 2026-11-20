@@ -40,6 +40,8 @@ class MousemasterHarness {
 
     private final List<Command> ranCommands = new ArrayList<>();
     private final List<KeyEvent> passedKeyEvents = new ArrayList<>();
+    private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
+    private int leftReleaseCount;
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private final List<TextContainer> containers;
     private Rectangle activeWindowRectangle = screenRectangle;
@@ -163,6 +165,14 @@ class MousemasterHarness {
         return passedKeyEvents;
     }
 
+    List<ResolvedMacroMove> sentMacroMoves() {
+        return sentMacroMoves;
+    }
+
+    int leftReleaseCount() {
+        return leftReleaseCount;
+    }
+
     /** The order of Mousemaster.run. */
     private void turn(List<KeyEvent> keyEvents) {
         // The loop turns every 1 ms while a macro plays the moves of a parallel.
@@ -235,6 +245,7 @@ class MousemasterHarness {
                         mouseX + (int) ((boolean) args[0] ? (double) args[1] : -(double) args[1]),
                         mouseY + (int) ((boolean) args[2] ? (double) args[3] : -(double) args[3]));
                 case "synchronousMoveTo" -> moveMouse((int) args[0], (int) args[1]);
+                case "releaseLeft" -> leftReleaseCount++;
                 case "supportsRenderAsCursor" -> {
                     return true;
                 }
@@ -243,8 +254,11 @@ class MousemasterHarness {
             }
             return defaultValue(method);
         });
-        KeyboardController keyboard =
-                proxy(KeyboardController.class, (method, args) -> defaultValue(method));
+        KeyboardController keyboard = proxy(KeyboardController.class, (method, args) -> {
+            if (method.getName().equals("sendMovesInOrder"))
+                sentMacroMoves.addAll((List<ResolvedMacroMove>) args[0]);
+            return defaultValue(method);
+        });
         UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) ->
                 method.getReturnType() == Future.class ?
                         CompletableFuture.completedFuture(List.of()) : defaultValue(method));

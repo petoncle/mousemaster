@@ -109,6 +109,11 @@ class OverlayEmptyVirtualKeyTest {
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
                     }
+
+                    @Override
+                    public boolean macroPlaying() {
+                        return false;
+                    }
                 }, new AnimationPlayer(Map.of()));
         comboWatcher.update(0.01);
     }

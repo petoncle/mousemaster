@@ -536,6 +536,10 @@ public class KeyboardManager {
         }
     }
 
+    public boolean macroPlaying() {
+        return macroPlayer.playing();
+    }
+
     public boolean pressingUnhandledKey() {
         for (PressKeyEventProcessingSet processingSet : currentlyPressedKeys.values()) {
             if (!processingSet.handled())

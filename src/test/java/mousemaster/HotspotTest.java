@@ -724,6 +724,11 @@ class HotspotTest {
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
                     }
+
+                    @Override
+                    public boolean macroPlaying() {
+                        return false;
+                    }
                 }, new AnimationPlayer(Map.of()));
         comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
         now = now.plusMillis(50);

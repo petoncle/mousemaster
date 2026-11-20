@@ -165,6 +165,8 @@ hint2-mode.to.previous-mode-from-history-stack=+rightalt -rightalt
 
 ```properties
 idle-mode.stop.commands=+isenteringmode
+normal-mode.stop.commands=_{leftctrl iscommandrunning} +c
+normal-mode.break-macro=_{leftctrl iscommandrunning} +c
 normal-mode.mode-after-unhandled-key-press=idle-mode
 ```
 
@@ -172,7 +174,9 @@ normal-mode.mode-after-unhandled-key-press=idle-mode
   scrolls, and releases the mouse buttons. A macro plays on.
   `idle-mode.stop.commands=+isenteringmode` runs it at each switch to `idle-mode`. Without it, a move
   that a held key started in another mode goes on, because the release of that key comes in
-  `idle-mode`, where no combo stops the move.
+  `idle-mode`, where no combo stops the move. `iscommandrunning` is pressed while one of these
+  commands or a macro runs. In the example, Ctrl+C stops them all: [`break-macro`](#macros) stops
+  the macros.
 - **`mode-after-unhandled-key-press`**: The mode to switch to when you press a key that no combo of
   the mode can use at that time.
 
@@ -336,6 +340,9 @@ normal-mode.nudge.down=+j
 - `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
   distance.
 - The [points of the text](#hint-selection) take the multiplier, but `matching-bracket` does not.
+- A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
+  the OS. It then plays n times, one play after the other. Another macro plays one time, and the
+  commands of the keys that it presses take the multiplier.
 - The multiplier is for the next command that takes it. That command removes it. If a key runs
   more than one command that takes the multiplier, each one takes it. Only these commands and
   `clear.multiplier` remove the multiplier.

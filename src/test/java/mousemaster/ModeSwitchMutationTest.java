@@ -93,7 +93,7 @@ class ModeSwitchMutationTest {
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
                 else if (command instanceof Command.MacroCommand(Macro macro,
                         AliasResolution aliasResolution))
-                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent);
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent, 1);
             }
         };
         comboWatcher =

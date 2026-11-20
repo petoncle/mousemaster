@@ -170,7 +170,7 @@ class TypedKeyKeyboardTest {
                              .map(command -> ((Command.MacroCommand) command).macro())
                              .findFirst()
                              .orElseThrow();
-        macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null);
+        macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null, 1);
         for (int updateIndex = 0; updateIndex < 3; updateIndex++)
             macroPlayer.update(0.01);
         assertEquals("[+leftshift, +/, -/, -leftshift]", sentMoves.toString());

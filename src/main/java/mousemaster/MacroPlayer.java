@@ -97,13 +97,13 @@ public class MacroPlayer {
 
     /** Plays the moves before the first wait now: they can complete combos and run commands
      *  before this returns. */
-    public void submit(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent) {
-        MacroInProgress started = new MacroInProgress(macro, comboCompletingKeyEvent);
+    public void submit(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent, int playCount) {
         // A macro that sends nothing to the OS does not wait for its turn and does not hold back
         // the others. Pressing it again starts it over.
         // A macro that restarts itself plays again at the next update.
         comboWatcher.suspendMutatedModeNotification();
         if (!sendsToOs(macro)) {
+            MacroInProgress started = new MacroInProgress(macro, comboCompletingKeyEvent);
             macrosSendingNothingToOs.removeIf(
                     inProgress -> inProgress.macro.name().equals(macro.name()));
             macrosSendingNothingToOs.add(started);
@@ -111,7 +111,8 @@ public class MacroPlayer {
                 macrosSendingNothingToOs.remove(started);
         }
         else {
-            macrosToExecute.add(started);
+            for (int playIndex = 0; playIndex < playCount; playIndex++)
+                macrosToExecute.add(new MacroInProgress(macro, comboCompletingKeyEvent));
             if (macroSendingToOs == null) {
                 startNextMacro();
                 playDueParallels(macroSendingToOs, false);
@@ -147,6 +148,11 @@ public class MacroPlayer {
 
     public boolean macroSendingToOs() {
         return macroSendingToOs != null;
+    }
+
+    public boolean playing() {
+        return macroSendingToOs != null || !macrosToExecute.isEmpty() ||
+               !macrosSendingNothingToOs.isEmpty();
     }
 
     /** A macro waits before moves to the OS, or waits for its turn. */

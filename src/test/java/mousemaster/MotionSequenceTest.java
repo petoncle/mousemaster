@@ -679,6 +679,13 @@ class MotionSequenceTest {
     }
 
     @Test
+    void ctrlCIsEscapeWhileNothingRuns() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("enter +leftctrl c -leftctrl");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
     void theAppGetsNoDigitOfAMultiplier() throws IOException {
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("1 0 j");

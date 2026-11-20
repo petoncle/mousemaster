@@ -106,6 +106,11 @@ class AnimationTest {
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
                     }
+
+                    @Override
+                    public boolean macroPlaying() {
+                        return false;
+                    }
                 }, animationPlayer);
         indicatorManager.update(delta);
     }

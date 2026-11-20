@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -151,6 +152,49 @@ class MultiplierTest {
                 "other-mode.write.multiplier=+numpad1 | +numpad2",
                 "other-mode.nudge.right=+l");
         assertEquals(12, nudgedDistance(harness, "n numpad1 numpad2 l"));
+    }
+
+    private static int zPressCount(MousemasterHarness harness) {
+        return Collections.frequency(harness.sentMacroMoves(),
+                new ResolvedKeyMacroMove(Key.ofName("z"), true, MacroMoveDestination.OS));
+    }
+
+    @Test
+    void aMacroThatSendsKeysOnlyToTheOsPlaysTheMultiplierTimes() throws IOException {
+        MousemasterHarness harness =
+                open("idle-mode.macro.undo=+u -> +leftctrl +z -z -leftctrl");
+        harness.keys("3 u wait-100");
+        assertEquals(3, zPressCount(harness));
+    }
+
+    @Test
+    void breakMacroStopsTheMacrosThatPlay() throws IOException {
+        MousemasterHarness harness =
+                open("idle-mode.macro.undo=+u -> +leftctrl +z -z -leftctrl",
+                        "idle-mode.break-macro=+s");
+        harness.keys("9 9 u wait-48");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
+        harness.keys("s");
+        int zPressCount = zPressCount(harness);
+        harness.keys("wait-48");
+        assertTrue(zPressCount < 99);
+        assertEquals(zPressCount, zPressCount(harness));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
+    }
+
+    @Test
+    void stopCommandsStopsTheMovesAndReleasesTheMouseButtons() throws IOException {
+        MousemasterHarness harness = open("idle-mode.start-move.right=+m",
+                "idle-mode.press.left=+p",
+                "idle-mode.stop.commands=+s");
+        harness.keys("+m +p wait-48");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
+        harness.keys("s");
+        double x = harness.mouse().x();
+        harness.keys("wait-48");
+        assertEquals(x, harness.mouse().x());
+        assertEquals(1, harness.leftReleaseCount());
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
     }
 
 }

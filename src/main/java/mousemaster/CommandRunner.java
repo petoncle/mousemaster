@@ -34,7 +34,10 @@ public class CommandRunner {
         return mouseManager.jumping();
     }
 
+    /** A macro plays n times when nothing in it takes the multiplier: all its keys go to the OS. */
     public static boolean takesMultiplier(Command command) {
+        if (command instanceof MacroCommand macroCommand)
+            return macroCommand.macro().sendsOnlyToOs();
         return command instanceof MoveTargetToNextUnitStart ||
                command instanceof MoveTargetToPreviousUnitStart ||
                command instanceof MoveTargetToNextUnitEnd ||
@@ -195,7 +198,8 @@ public class CommandRunner {
             case StopAnimation(String animationName) -> animationPlayer.stop(animationName);
 
             case MacroCommand(Macro macro, AliasResolution aliasResolution) ->
-                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent);
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent,
+                            takesMultiplier(command) ? Math.max(1, multiplier) : 1);
 
             // Complex command that is manually handled by ComboWatcher and KeyManager.
             case BreakComboPreparation breakComboPreparation -> {}

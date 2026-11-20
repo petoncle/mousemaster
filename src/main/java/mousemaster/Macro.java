@@ -16,6 +16,12 @@ public record Macro(String name, MacroSequence output,
                      .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
     }
 
+    public boolean sendsOnlyToOs() {
+        return output.parallels().stream()
+                     .flatMap(parallel -> parallel.moves().stream())
+                     .allMatch(move -> move.destination() == MacroMoveDestination.OS);
+    }
+
     /**
      * - +key = press key, send to OS
      * - -key = release key, send to OS

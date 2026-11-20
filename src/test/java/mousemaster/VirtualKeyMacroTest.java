@@ -4,7 +4,10 @@ import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.KeyboardController;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -85,7 +88,7 @@ class VirtualKeyMacroTest {
 
     private void submit(String macroName) {
         macroPlayer.submit(macroByName.get(macroName).resolve(new AliasResolution(Map.of())),
-                null);
+                null, 1);
     }
 
     private Color color() {
@@ -237,6 +240,18 @@ class VirtualKeyMacroTest {
         macroPlayer.update(0.01);
         macroPlayer.update(0.2);
         assertEquals(List.of(), sentMoves);
+    }
+
+    @Test
+    void aMacroThatSwitchesToIdleModeWithItsOwnKeyPlaysOn() throws IOException {
+        Path configurationPath = Files.createTempFile("virtual-key-macro", ".properties");
+        Files.write(configurationPath, List.of("idle-mode.stop.commands=+isenteringmode",
+                "idle-mode.macro.x=+f6 -> f13 wait-100 esc +esc -esc",
+                "idle-mode.to.other-mode=+f13", "other-mode.to.idle-mode=+esc"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.keys("+f6 wait-200");
+        assertEquals(List.of(osMove(Key.esc, true), osMove(Key.esc, false)),
+                harness.sentMacroMoves());
     }
 
     private static ResolvedKeyMacroMove osMove(Key key, boolean press) {
