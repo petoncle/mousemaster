@@ -688,6 +688,19 @@ class MotionSequenceTest {
     }
 
     @Test
+    void aHeldMotionKeyMovesAtEachRepeatAndStopsAtTheRelease() throws IOException {
+        assertEquals(middle(numberedLines, 4, 3),
+                targetAfter(numberedLines, 1, 3, "+j wait-650 -j wait-500"));
+    }
+
+    @Test
+    void aHeldEnterClicksOneTime() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 5);
+        harness.keys("+enter wait-1000 -enter");
+        assertEquals(1, harness.leftReleaseCount());
+    }
+
+    @Test
     void theAppGetsNoDigitOfAMultiplier() throws IOException {
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("1 0 j");

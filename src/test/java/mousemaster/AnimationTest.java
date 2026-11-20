@@ -68,6 +68,11 @@ class AnimationTest {
             }
 
             @Override
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
@@ -104,11 +109,6 @@ class AnimationTest {
                 new KeyboardState(null) {
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
-                        return false;
-                    }
-
-                    @Override
-                    public boolean macroPlaying() {
                         return false;
                     }
                 }, animationPlayer);

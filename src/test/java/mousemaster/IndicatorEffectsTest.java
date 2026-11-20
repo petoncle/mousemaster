@@ -69,6 +69,11 @@ class IndicatorEffectsTest {
             public boolean mouseJumping() {
                 return false;
             }
+
+            @Override
+            public boolean commandRunning() {
+                return false;
+            }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,
                 () -> now, Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
@@ -106,11 +111,6 @@ class IndicatorEffectsTest {
                 new KeyboardState(null) {
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
-                        return false;
-                    }
-
-                    @Override
-                    public boolean macroPlaying() {
                         return false;
                     }
                 }, animationPlayer);

@@ -58,7 +58,9 @@ class UnhandledKeyTest {
         keyboardManager = new KeyboardManager(comboWatcher,
                 new HintManager(configuration.positionHistoryConfigurationByName(), null, null,
                         overlay, null, null, null, null),
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true), () -> now);
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
+                () -> now);
         MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager,
                 keyboard, new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());

@@ -50,7 +50,13 @@ class PreconditionOnlyMutationTest {
                         return false;
                     }
                 };
-        comboWatcher = new ComboWatcher(null, hintManager, noApp, null, clock,
+        CommandRunner commandRunner = new CommandRunner(null, null, null) {
+            @Override
+            public boolean commandRunning() {
+                return false;
+            }
+        };
+        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, clock,
                 unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),
@@ -115,11 +121,6 @@ class PreconditionOnlyMutationTest {
         comboWatcher.updateBuiltInVirtualKeys(mouseState, new KeyboardState(null) {
             @Override
             public boolean pressingUnhandledKeyInCurrentMode() {
-                return false;
-            }
-
-            @Override
-            public boolean macroPlaying() {
                 return false;
             }
         }, new AnimationPlayer(Map.of()));

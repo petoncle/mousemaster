@@ -330,9 +330,7 @@ public class ComboWatcher {
                 hintManager.hotspotsMoving());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MULTIPLYING, !multiplierNumbers.isEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_RUNNING,
-                mouseState.moving() || mouseState.wheeling() || mouseState.pressing() ||
-                hintManager.targetMoving() || hintManager.hotspotsMoving() ||
-                keyboardState.macroPlaying());
+                commandRunner.commandRunning());
         for (String positionHistoryName : hintManager.positionHistoryNames())
             setVirtualKeyPressed(BuiltInVirtualKey.positionHistoryKey(positionHistoryName),
                     hintManager.positionHistory(positionHistoryName, () -> lastActiveApp)

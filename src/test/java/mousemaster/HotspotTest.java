@@ -695,6 +695,11 @@ class HotspotTest {
         }
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
@@ -722,11 +727,6 @@ class HotspotTest {
                 new KeyboardState(null) {
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
-                        return false;
-                    }
-
-                    @Override
-                    public boolean macroPlaying() {
                         return false;
                     }
                 }, new AnimationPlayer(Map.of()));

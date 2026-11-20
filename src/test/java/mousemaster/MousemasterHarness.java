@@ -17,6 +17,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +44,8 @@ class MousemasterHarness {
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
     private int leftReleaseCount;
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    private static final Duration keyRepeatDelay = Duration.ofMillis(500);
+    private static final Duration keyRepeatInterval = Duration.ofMillis(100);
     private final List<TextContainer> containers;
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
@@ -255,8 +258,18 @@ class MousemasterHarness {
             return defaultValue(method);
         });
         KeyboardController keyboard = proxy(KeyboardController.class, (method, args) -> {
-            if (method.getName().equals("sendMovesInOrder"))
-                sentMacroMoves.addAll((List<ResolvedMacroMove>) args[0]);
+            switch (method.getName()) {
+                case "sendMovesInOrder" ->
+                        sentMacroMoves.addAll((List<ResolvedMacroMove>) args[0]);
+                case "keyRepeatDelay" -> {
+                    return keyRepeatDelay;
+                }
+                case "keyRepeatInterval" -> {
+                    return keyRepeatInterval;
+                }
+                default -> {
+                }
+            }
             return defaultValue(method);
         });
         UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) ->
@@ -331,6 +344,11 @@ class MousemasterHarness {
             @Override
             public boolean mouseJumping() {
                 return commandRunner.mouseJumping();
+            }
+
+            @Override
+            public boolean commandRunning() {
+                return commandRunner.commandRunning();
             }
 
             @Override

@@ -9,6 +9,7 @@ import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.*;
 
 public class WindowsKeyboardController implements KeyboardController {
@@ -334,12 +335,8 @@ public class WindowsKeyboardController implements KeyboardController {
             if (move.press()) {
                 if (triggerKeyRepeating) {
                     pressedKeyToRepeat = move.key();
-                    // The OS delay is 0 (250 ms) to 3 (1 s), and the OS speed is 0 (2.5 repeats
-                    // each second) to 31 (30 repeats each second).
-                    durationUntilNextKeyPressRepeat =
-                            (systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) * 0.25;
-                    keyPressRepeatInterval = 1 / (2.5 +
-                            systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) * 27.5 / 31);
+                    durationUntilNextKeyPressRepeat = keyRepeatDelay().toNanos() / 1e9;
+                    keyPressRepeatInterval = keyRepeatInterval().toNanos() / 1e9;
                     repeatStartedDuringCurrentTick = true;
                 }
             }
@@ -383,6 +380,20 @@ public class WindowsKeyboardController implements KeyboardController {
         moveWaitingForKeyboardHookCallbackAcknowledgment = moves.getLast();
         ticksWaitingForAcknowledgment = 0;
         WindowsInput.sendInOrder(pInputs);
+    }
+
+    /** SPI_GETKEYBOARDDELAY goes from 0 (250 ms) to 3 (1 s). */
+    @Override
+    public Duration keyRepeatDelay() {
+        return Duration.ofMillis(
+                (systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) * 250L);
+    }
+
+    /** SPI_GETKEYBOARDSPEED goes from 0 (2.5 repeats each second) to 31 (30). */
+    @Override
+    public Duration keyRepeatInterval() {
+        return Duration.ofNanos((long) (1e9 /
+                (2.5 + systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) * 27.5 / 31)));
     }
 
     private static int systemParameter(int action) {

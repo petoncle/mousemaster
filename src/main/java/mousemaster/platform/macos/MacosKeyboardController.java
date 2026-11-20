@@ -14,6 +14,7 @@ import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,11 @@ public class MacosKeyboardController implements KeyboardController {
 
     private static final Logger logger =
             LoggerFactory.getLogger(MacosKeyboardController.class);
+
+    private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
+    private static final Pointer keyRepeatDelay = objectiveC.sel_registerName("keyRepeatDelay");
+    private static final Pointer keyRepeatInterval =
+            objectiveC.sel_registerName("keyRepeatInterval");
 
     public KeyboardLayout activeKeyboardLayout;
     public KeyRedactor keyRedactor;
@@ -67,6 +73,18 @@ public class MacosKeyboardController implements KeyboardController {
     @Override
     public void clearEarlyReleaseForQueuedPress(Key key) {
         earlyReleasedQueuedKeys.remove(key);
+    }
+
+    @Override
+    public Duration keyRepeatDelay() {
+        return Duration.ofNanos((long) (ObjectiveC.ReturningDouble.INSTANCE.objc_msgSend(
+                objectiveC.objc_getClass("NSEvent"), keyRepeatDelay) * 1e9));
+    }
+
+    @Override
+    public Duration keyRepeatInterval() {
+        return Duration.ofNanos((long) (ObjectiveC.ReturningDouble.INSTANCE.objc_msgSend(
+                objectiveC.objc_getClass("NSEvent"), keyRepeatInterval) * 1e9));
     }
 
     @Override

@@ -151,7 +151,13 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("notepad.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, hintManager, () -> activeApp[0], null, Instant::now,
+                new ComboWatcher(new CommandRunner(null, null, null) {
+                    @Override
+                    public boolean commandRunning() {
+                        return false;
+                    }
+                }, hintManager, () -> activeApp[0], null,
+                        Instant::now,
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
@@ -169,11 +175,6 @@ public class PositionHistoryTest {
                     new KeyboardState(null) {
                         @Override
                         public boolean pressingUnhandledKeyInCurrentMode() {
-                            return false;
-                        }
-
-                        @Override
-                        public boolean macroPlaying() {
                             return false;
                         }
                     }, new AnimationPlayer(Map.of()));

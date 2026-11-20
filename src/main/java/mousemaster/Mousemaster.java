@@ -264,6 +264,8 @@ public class Mousemaster {
         KeyRegurgitator keyRegurgitator =
                 new KeyRegurgitator(platform.keyboard(), keyRedactor, keyRegurgitationEnabled);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager, keyRegurgitator,
+                new KeyRepeat(comboWatcher, commandRunner, hintManager, platform.keyboard(),
+                        platform.clock()),
                 platform.clock());
         macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, keyboardManager,
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());

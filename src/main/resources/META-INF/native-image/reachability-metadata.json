@@ -6321,6 +6321,31 @@
       ]
     },
     {
+      "type": "mousemaster.KeyRepeatConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "java.time.Duration",
+            "java.time.Duration"
+          ]
+        },
+        {
+          "name": "delay",
+          "parameterTypes": []
+        },
+        {
+          "name": "enabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "interval",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "mousemaster.HideCursor",
       "methods": [
         {
@@ -7377,6 +7402,7 @@
             "boolean",
             "java.lang.String",
             "java.util.List",
+            "mousemaster.KeyRepeatConfiguration",
             "mousemaster.ComboMap",
             "mousemaster.MovementConfiguration",
             "mousemaster.MovementConfiguration",
@@ -7408,6 +7434,10 @@
         },
         {
           "name": "indicator",
+          "parameterTypes": []
+        },
+        {
+          "name": "keyRepeat",
           "parameterTypes": []
         },
         {

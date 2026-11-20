@@ -23,6 +23,7 @@ public class KeyboardManager {
     private final ComboWatcher comboWatcher;
     private final HintManager hintManager;
     private final KeyRegurgitator keyRegurgitator;
+    private final KeyRepeat keyRepeat;
     private final Clock clock;
     private static final Duration maxOsAutoRepeatDelay = Duration.ofSeconds(1);
     private KeyEvent lastOsAutoRepeat;
@@ -60,10 +61,12 @@ public class KeyboardManager {
     }
 
     public KeyboardManager(ComboWatcher comboWatcher, HintManager hintManager,
-                           KeyRegurgitator keyRegurgitator, Clock clock) {
+                           KeyRegurgitator keyRegurgitator, KeyRepeat keyRepeat,
+                           Clock clock) {
         this.comboWatcher = comboWatcher;
         this.hintManager = hintManager;
         this.keyRegurgitator = keyRegurgitator;
+        this.keyRepeat = keyRepeat;
         this.clock = clock;
     }
 
@@ -82,6 +85,7 @@ public class KeyboardManager {
         }
         else {
             replayBufferedKeyEvents();
+            keyRepeat.update();
             updateCombos(delta);
             runEntryCombos();
         }
@@ -141,6 +145,7 @@ public class KeyboardManager {
         eatenKeys.clear();
         lastOsAutoRepeat = null;
         unhandledKeyJustPressedInCurrentMode = false;
+        keyRepeat.reset();
         comboWatcher.reset();
         macroPlayer.reset();
         bufferedKeyEvents.clear();
@@ -239,6 +244,10 @@ public class KeyboardManager {
         lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;
         boolean eaten = singleKeyEvent(keyEvent);
         if (!osAutoRepeat) {
+            if (keyEvent.isPress())
+                keyRepeat.press(keyEvent.key(), eaten);
+            else
+                keyRepeat.stop(keyEvent.key());
             lastKeyEvents.add(new KeyEventAndEaten(keyEvent, eaten));
             Instant cutoff = keyEvent.time().minus(lastKeyEventsRetainDuration);
             while (lastKeyEvents.size() > lastKeyEventsMinRetainCount &&
@@ -515,8 +524,10 @@ public class KeyboardManager {
                                 KeyEvent.ReleaseKeyEvent release) {
         // One of the combo is mustBeEaten, and there is no mustBeEaten combo that is completed.
         if (processingSet.mustBeEaten() && !processingSet.isPartOfCompletedComboSequenceAndMustBeEaten()) {
-            if (press != null)
+            if (press != null) {
                 regurgitates.add(press);
+                keyRepeat.stop(press.key());
+            }
             if (release != null)
                 regurgitates.add(release);
             // Change the key's processing to must not be eaten
@@ -534,10 +545,6 @@ public class KeyboardManager {
                                                  false));
             }
         }
-    }
-
-    public boolean macroPlaying() {
-        return macroPlayer.playing();
     }
 
     public boolean pressingUnhandledKey() {

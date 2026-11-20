@@ -515,6 +515,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
 | `ismultiplying`            | There is a [multiplier](configuration-reference.md#multiplier). |
 | `iscommandrunning`         | One of these runs: a move of the mouse, the target or the hotspots, a wheel scroll, a pressed mouse button, or a macro. [`stop.commands`](configuration-reference.md#other-mode-properties) and [`break-macro`](configuration-reference.md#macros) stop them. |
+| `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |

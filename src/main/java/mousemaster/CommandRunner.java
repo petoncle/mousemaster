@@ -34,6 +34,13 @@ public class CommandRunner {
         return mouseManager.jumping();
     }
 
+    public boolean commandRunning() {
+        return mouseManager.moving() || mouseManager.wheeling() ||
+               mouseManager.leftPressing() || mouseManager.middlePressing() ||
+               mouseManager.rightPressing() || hintManager.targetMoving() ||
+               hintManager.hotspotsMoving() || macroPlayer.playing();
+    }
+
     /** A macro plays n times when nothing in it takes the multiplier: all its keys go to the OS. */
     public static boolean takesMultiplier(Command command) {
         if (command instanceof MacroCommand macroCommand)

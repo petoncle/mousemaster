@@ -69,6 +69,7 @@ class VirtualKeyMacroTest {
                 });
         KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, null,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, Instant::now),
                 Instant::now);
         macroPlayer = new MacroPlayer(Instant::now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE),

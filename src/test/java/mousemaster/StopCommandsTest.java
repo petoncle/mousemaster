@@ -82,7 +82,9 @@ class StopCommandsTest {
                     return null;
                 });
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
-                new KeyRegurgitator(keyboard, keyRedactor, true), () -> now);
+                new KeyRegurgitator(keyboard, keyRedactor, true),
+                new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
+                () -> now);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);

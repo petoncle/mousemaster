@@ -10,6 +10,7 @@ import mousemaster.HintMeshKeys.HintMeshKeysBuilder;
 import mousemaster.HintMeshStyle.HintMeshStyleBuilder;
 import mousemaster.HotspotConfiguration.HotspotConfigurationBuilder;
 import mousemaster.IndicatorConfiguration.IndicatorConfigurationBuilder;
+import mousemaster.KeyRepeatConfiguration.KeyRepeatConfigurationBuilder;
 import mousemaster.IndicatorLayerConfiguration.IndicatorLayerConfigurationBuilder;
 import mousemaster.ModeTimeout.ModeTimeoutBuilder;
 import mousemaster.MovementConfiguration.MovementConfigurationBuilder;
@@ -146,6 +147,8 @@ public class ConfigurationParser {
              .textStyleSheet("");
         HideCursorBuilder hideCursor =
                 new HideCursorBuilder().enabled(false).idleDuration(Duration.ZERO);
+        KeyRepeatConfigurationBuilder keyRepeat =
+                new KeyRepeatConfigurationBuilder().enabled(false);
         ZoomConfigurationBuilder zoom = new ZoomConfigurationBuilder();
         zoom.percent(1.0)
             .areaSizeSource(ZoomAreaSizeSource.PERCENT)
@@ -161,6 +164,7 @@ public class ConfigurationParser {
                 new Property<>("push-mode-to-history-stack", pushModeToHistoryStack),
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
                 new Property<>("multiplier-keys", multiplierKeys),
+                new Property<>("key-repeat", keyRepeat),
                 new Property<>("mouse", mouse),
                 new Property<>("target", target),
                 new Property<>("hotspots", hotspots),
@@ -666,6 +670,7 @@ public class ConfigurationParser {
                     mode.pushModeToHistoryStack,
                     mode.modeAfterUnhandledKeyPress,
                     mode.multiplierKeys,
+                    mode.keyRepeat,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
                     mode.hintMesh, mode.timeout, mode.indicator,
                     mode.hideCursor, mode.zoom)) {
@@ -2014,6 +2019,33 @@ public class ConfigurationParser {
                         handler.modeBuilderSetter().accept(propertyValue);
                 }
             }
+            case "key-repeat" -> {
+                if (keyMatcher.group(group3) == null)
+                    mode.keyRepeat.parsePropertyReference(propertyKey, propertyValue,
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
+                else if (keyMatcher.group(group4) == null)
+                    throw new IllegalArgumentException(
+                            "Invalid key-repeat property key");
+                else {
+                    if (mode.keyRepeat.builder.enabled() == null)
+                        mode.keyRepeat.builder.enabled(true);
+                    ModePropertyHandler handler = keyRepeatHandler(
+                            new ModePropertyPath(List.of("keyRepeat")),
+                            mode.keyRepeat.builder, keyMatcher.group(group4));
+                    if (handler == null)
+                        throw new IllegalArgumentException(
+                                "Invalid key-repeat property key");
+                    if (!tryParseComboProperty(propertyValue, modeName,
+                            handler.propertyPath(), handler.valueParser(),
+                            handler.modeBuilderSetter(),
+                            mode.keyRepeat.mutateModeCommands,
+                            mode.keyRepeat.setPropertyPaths,
+                            defaultComboMoveDuration, keyAliases, appAliases,
+                            keyResolver, allVariableNames, null))
+                        handler.modeBuilderSetter().accept(propertyValue);
+                }
+            }
             case "hide-cursor" -> {
                 if (keyMatcher.group(group3) == null)
                     mode.hideCursor.parsePropertyReference(propertyKey, propertyValue,
@@ -3130,6 +3162,19 @@ public class ConfigurationParser {
             // @formatter:off
             case "enabled" -> ModePropertyHandler.of(prefix.append("enabled"), v -> Boolean.parseBoolean(v), v -> hideCursor.enabled(v));
             case "idle-duration-millis" -> ModePropertyHandler.of(prefix.append("idleDuration"), v -> parseDuration(v), v -> hideCursor.idleDuration(v));
+            // @formatter:on
+            default -> null;
+        };
+    }
+
+    private static ModePropertyHandler keyRepeatHandler(
+            ModePropertyPath prefix,
+            KeyRepeatConfigurationBuilder keyRepeat, String key) {
+        return switch (key) {
+            // @formatter:off
+            case "enabled" -> ModePropertyHandler.of(prefix.append("enabled"), v -> Boolean.parseBoolean(v), v -> keyRepeat.enabled(v));
+            case "delay-millis" -> ModePropertyHandler.of(prefix.append("delay"), v -> parseDuration(v), v -> keyRepeat.delay(v));
+            case "interval-millis" -> ModePropertyHandler.of(prefix.append("interval"), v -> parseDuration(v), v -> keyRepeat.interval(v));
             // @formatter:on
             default -> null;
         };
@@ -4521,6 +4566,7 @@ public class ConfigurationParser {
         Property<AtomicReference<Boolean>> pushModeToHistoryStack;
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
         Property<AtomicReference<List<Key>>> multiplierKeys;
+        Property<KeyRepeatConfigurationBuilder> keyRepeat;
         ComboMapConfigurationBuilder comboMap;
         Property<MovementConfigurationBuilder> mouse;
         Property<MovementConfigurationBuilder> target;
@@ -4544,6 +4590,19 @@ public class ConfigurationParser {
                     AtomicReference<List<Key>> parent = (AtomicReference<List<Key>>) parent_;
                     if (builder.get() == null)
                         builder.set(parent.get());
+                }
+            };
+            keyRepeat = new Property<>("key-repeat", modeName, propertyByKey,
+                    new KeyRepeatConfigurationBuilder()) {
+                @Override
+                void extend(Object parent_) {
+                    KeyRepeatConfigurationBuilder parent = (KeyRepeatConfigurationBuilder) parent_;
+                    if (builder.enabled() == null)
+                        builder.enabled(parent.enabled());
+                    if (builder.delay() == null)
+                        builder.delay(parent.delay());
+                    if (builder.interval() == null)
+                        builder.interval(parent.interval());
                 }
             };
             pushModeToHistoryStack = new Property<>("push-mode-to-history-stack", modeName,
@@ -4655,6 +4714,7 @@ public class ConfigurationParser {
         public Mode build() {
             return new Mode(modeName, pushModeToHistoryStack.builder.get(),
                     modeAfterUnhandledKeyPress.builder.get(), multiplierKeys.builder.get(),
+                    keyRepeat.builder.build(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),
                     hotspots.builder.build(), wheel.builder.build(),

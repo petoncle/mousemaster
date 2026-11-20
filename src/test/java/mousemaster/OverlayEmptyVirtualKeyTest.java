@@ -61,6 +61,11 @@ class OverlayEmptyVirtualKeyTest {
                 new KeyRedactor(KeyRedaction.NONE), null);
         CommandRunner commandRunner = new CommandRunner(null, hintManager, null) {
             @Override
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
             public boolean mouseJumping() {
                 return false;
             }
@@ -107,11 +112,6 @@ class OverlayEmptyVirtualKeyTest {
                 new KeyboardState(null) {
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
-                        return false;
-                    }
-
-                    @Override
-                    public boolean macroPlaying() {
                         return false;
                     }
                 }, new AnimationPlayer(Map.of()));

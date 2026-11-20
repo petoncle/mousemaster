@@ -20,8 +20,4 @@ public class KeyboardState {
     public boolean pollUnhandledKeyJustPressedInCurrentMode() {
         return keyboardManager.pollUnhandledKeyJustPressedInCurrentMode();
     }
-
-    public boolean macroPlaying() {
-        return keyboardManager.macroPlaying();
-    }
 }

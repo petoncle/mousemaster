@@ -5,6 +5,7 @@ import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -86,6 +87,16 @@ class TypedKeyKeyboardTest {
             @Override
             public void clearEarlyReleaseForQueuedPress(Key key) {
             }
+
+            @Override
+            public Duration keyRepeatDelay() {
+                return null;
+            }
+
+            @Override
+            public Duration keyRepeatInterval() {
+                return null;
+            }
         };
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
@@ -93,7 +104,9 @@ class TypedKeyKeyboardTest {
         keyboardManager = new KeyboardManager(comboWatcher,
                 new HintManager(configuration.positionHistoryConfigurationByName(), null, null,
                         overlay, null, null, null, null),
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true), () -> now);
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
+                () -> now);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
