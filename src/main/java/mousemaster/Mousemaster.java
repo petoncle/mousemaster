@@ -16,7 +16,6 @@ public class Mousemaster {
 
     private final Path configurationPath;
     private final Platform platform;
-    private final WatchService watchService;
     private Configuration configuration;
     private MouseManager mouseManager;
     private CommandRunner commandRunner;
@@ -42,13 +41,13 @@ public class Mousemaster {
         this.activeKeyboardLayout = platform.activeKeyboardLayout();
         QtManager.initialize();
         loadConfiguration(true);
-        watchService = FileSystems.getDefault().newWatchService();
+    }
+
+    public void run() throws IOException, InterruptedException {
+        WatchService watchService = FileSystems.getDefault().newWatchService();
         configurationPath.toAbsolutePath()
                          .getParent()
                          .register(watchService, StandardWatchEventKinds.ENTRY_MODIFY);
-    }
-
-    public void run() throws InterruptedException {
         long previousIterationBeginTime = System.nanoTime();
         long previousMacroPlayerUpdateTime = previousIterationBeginTime;
         while (true) {
@@ -59,7 +58,7 @@ public class Mousemaster {
             animationPlayer.update(delta);
             long timeBeforeOp = iterationBeginTime;
             long pumpEventsNanos = 0;
-            updateConfiguration();
+            updateConfiguration(watchService);
             long timeAfterOp = System.nanoTime();
             long updateConfigurationDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
             platform.pumpEvents();
@@ -150,7 +149,7 @@ public class Mousemaster {
         }
     }
 
-    private void updateConfiguration() {
+    private void updateConfiguration(WatchService watchService) {
         WatchKey key = watchService.poll();
         if (key == null)
             return;
