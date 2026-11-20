@@ -48,6 +48,9 @@ class MotionSequenceTest {
             "One more line.",
             "A sentence that goes",
             "over two lines. End");
+    private static final List<String> blanks = List.of(
+            "a  b    c",
+            "x");
     private static final List<String> numberedLines =
             IntStream.rangeClosed(1, 15).mapToObj(number -> "line " + number).toList();
 
@@ -236,10 +239,10 @@ class MotionSequenceTest {
 
     @Test
     void gMGoesToTheMiddleOfTheLine() throws IOException {
-        assertEquals(middle(prose, 2, 22), targetAfter(prose, 2, 1, "g +leftshift m -leftshift"));
-        assertEquals(middle(prose, 1, 23), targetAfter(prose, 1, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 2, 21), targetAfter(prose, 2, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 22), targetAfter(prose, 1, 1, "g +leftshift m -leftshift"));
         assertEquals(middle(prose, 3, 5), targetAfter(prose, 3, 1, "g +leftshift m -leftshift"));
-        assertEquals(middle(code, 1, 19), targetAfter(code, 1, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(code, 1, 17), targetAfter(code, 1, 1, "g +leftshift m -leftshift"));
     }
 
     @Test
@@ -494,6 +497,185 @@ class MotionSequenceTest {
     void ctrlLAndGhRemoveTheMultiplier() throws IOException {
         assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "3 +leftctrl l -leftctrl j"));
         assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "3 g h j"));
+    }
+
+    @Test
+    void aMultiplierRepeatsAWordMotion() throws IOException {
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "3 w"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "3 +leftshift w -leftshift"));
+        assertEquals(middle(prose, 1, 15), targetAfter(prose, 1, 1, "3 e"));
+        assertEquals(middle(prose, 1, 15), targetAfter(prose, 1, 1, "3 +leftshift e -leftshift"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 30, "3 b"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 30, "3 +leftshift b -leftshift"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 10, "3 g e"));
+        assertEquals(middle(prose, 1, 44),
+                targetAfter(prose, 2, 10, "3 g +leftshift e -leftshift"));
+        assertEquals(middle(prose, 1, 17),
+                targetAfter(prose, 1, 1, "3 +leftshift rightarrow -leftshift"));
+        assertEquals(middle(prose, 1, 17),
+                targetAfter(prose, 1, 30, "3 +leftshift leftarrow -leftshift"));
+        assertEquals(middle(prose, 1, 17),
+                targetAfter(prose, 1, 1, "3 +leftctrl rightarrow -leftctrl"));
+        assertEquals(middle(prose, 1, 17),
+                targetAfter(prose, 1, 30, "3 +leftctrl leftarrow -leftctrl"));
+    }
+
+    @Test
+    void aMultiplierBeforeHLSpaceOrBackspaceCountsEachBlankAsACharacter() throws IOException {
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "3 l"));
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "4 l"));
+        assertEquals(middle(prose, 1, 6), targetAfter(prose, 1, 1, "5 l"));
+        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 6, "4 h"));
+        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "2 l"));
+        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "4 l"));
+        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "8 l"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 43, "2 space"));
+        assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 43, "3 space"));
+        assertEquals(middle(prose, 1, 43), targetAfter(prose, 2, 2, "3 backspace"));
+        assertEquals(middle(prose, 1, 43), targetAfter(prose, 2, 2, "3 +leftctrl h -leftctrl"));
+        assertEquals(middle(blanks, 2, 1), targetAfter(blanks, 1, 9, "3 space"));
+    }
+
+    @Test
+    void aMultiplierBeforeALineKeyCountsTheLineOfTheTargetAsTheFirst() throws IOException {
+        assertEquals(middle(prose, 3, 1),
+                targetAfter(prose, 1, 21, "3 +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 end"));
+        assertEquals(middle(prose, 3, 9),
+                targetAfter(prose, 1, 21, "3 g +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 g +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 1, 21, "3 +leftshift = -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 1, 21, "3 +leftctrl m -leftctrl"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 4, 20, "3 minus"));
+    }
+
+    @Test
+    void caretHomeG0GCaretAndMDoNotUseTheMultiplier() throws IOException {
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 +leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 home"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 g 0"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 g +leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 5, "3 +leftshift m -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 21, "3 home j"));
+    }
+
+    @Test
+    void barGoesToAColumnAndGmToAPercentOfTheColumnsOfTheLine() throws IOException {
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 21, "3 +leftshift \\ -leftshift"));
+        assertEquals(middle(prose, 1, 44),
+                targetAfter(prose, 1, 1, "2 0 0 +leftshift \\ -leftshift"));
+        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "6 +leftshift \\ -leftshift"));
+        assertEquals(middle(wide, 1, 3), targetAfter(wide, 1, 1, "4 +leftshift \\ -leftshift"));
+        assertEquals(middle(wide, 1, 4), targetAfter(wide, 1, 1, "5 +leftshift \\ -leftshift"));
+        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 21, "3 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 22),
+                targetAfter(prose, 1, 1, "5 0 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 11),
+                targetAfter(prose, 1, 1, "2 5 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 21),
+                targetAfter(prose, 1, 21, "1 0 1 g +leftshift m -leftshift"));
+        assertEquals(middle(wide, 1, 4), targetAfter(wide, 1, 1, "5 0 g +leftshift m -leftshift"));
+    }
+
+    @Test
+    void aMultiplierBeforeGgGHLCtrlHomeOrCtrlEndGoesToThatLine() throws IOException {
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 1, 21, "3 g g"));
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 4, 20, "3 +leftshift g -leftshift"));
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 1, 21, "3 +leftctrl home -leftctrl"));
+        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 +leftctrl end -leftctrl"));
+        assertEquals(middle(prose, 3, 1), targetAfter(prose, 2, 5, "3 +leftshift h -leftshift"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 5, "3 +leftshift l -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 +leftshift g -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 g g"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 +leftctrl end -leftctrl"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 +leftshift h -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 5, "9 9 +leftshift l -leftshift"));
+    }
+
+    @Test
+    void aMultiplierBeforePercentGoesToThatPercentOfTheLines() throws IOException {
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 21, "5 0 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 1, 21, "9 9 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 4, 1),
+                targetAfter(prose, 1, 21, "1 0 0 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 1, 21),
+                targetAfter(prose, 1, 21, "1 0 1 +leftshift 5 -leftshift"));
+    }
+
+    /** A blank column counts as a character, and a line end does not: vim counts its byte. */
+    @Test
+    void goGoesToACharacterOfTheText() throws IOException {
+        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 1, "3 g o"));
+        assertEquals(middle(prose, 1, 21), targetAfter(prose, 1, 1, "2 0 g o"));
+        assertEquals(middle(prose, 1, 44), targetAfter(prose, 1, 1, "4 4 g o"));
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 1, "4 5 g o"));
+        assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 1, "4 6 g o"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 1, 1, "9 9 9 g o"));
+        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 1, 1, "3 6 g o"));
+        assertEquals(middle(paragraphs, 4, 1), targetAfter(paragraphs, 1, 1, "3 7 g o"));
+        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "5 g o"));
+        assertEquals(middle(blanks, 2, 1), targetAfter(blanks, 1, 1, "6 g o"));
+    }
+
+    @Test
+    void aMultiplierLargerThanTheSentencesOrTheParagraphsDoesNotMove() throws IOException {
+        assertEquals(middle(sentences, 1, 32),
+                targetAfter(sentences, 1, 1, "3 +leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 4, 19),
+                targetAfter(sentences, 1, 1, "7 +leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 1, 1),
+                targetAfter(sentences, 1, 1, "8 +leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 1, 32),
+                targetAfter(sentences, 4, 1, "3 +leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 1, 1),
+                targetAfter(sentences, 4, 19, "7 +leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 4, 19),
+                targetAfter(sentences, 4, 19, "8 +leftshift 9 -leftshift"));
+        assertEquals(middle(paragraphs, 6, 1),
+                targetAfter(paragraphs, 1, 1, "2 +leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 7, 12),
+                targetAfter(paragraphs, 1, 1, "3 +leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 1, 1),
+                targetAfter(paragraphs, 1, 1, "4 +leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 3, 1),
+                targetAfter(paragraphs, 7, 5, "2 +leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 1, 1),
+                targetAfter(paragraphs, 7, 5, "3 +leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 7, 5),
+                targetAfter(paragraphs, 7, 5, "4 +leftshift [ -leftshift"));
+    }
+
+    @Test
+    void aMultiplierBeforeABracketKeyGoesToThatPairAroundTheTarget() throws IOException {
+        assertEquals(middle(brackets, 1, 4),
+                targetAfter(brackets, 1, 7, "2 [ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 1, 14),
+                targetAfter(brackets, 1, 7, "2 ] +leftshift 0 -leftshift"));
+        assertEquals(middle(brackets, 1, 16),
+                targetAfter(brackets, 2, 14, "2 [ +leftshift [ -leftshift"));
+        assertEquals(middle(brackets, 3, 1),
+                targetAfter(brackets, 2, 14, "2 ] +leftshift ] -leftshift"));
+        assertEquals(middle(brackets, 1, 4),
+                targetAfter(brackets, 1, 7, "9 [ +leftshift 9 -leftshift"));
+    }
+
+    @Test
+    void aMultiplierLargerThanTheTextGoesToItsEnd() throws IOException {
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 w"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 +leftshift w -leftshift"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 e"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 space"));
+        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 +leftshift = -leftshift"));
+        assertEquals(middle(prose, 4, 1),
+                targetAfter(prose, 2, 5, "9 9 +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 b"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 +leftshift b -leftshift"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 g e"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 backspace"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 minus"));
     }
 
     @Test

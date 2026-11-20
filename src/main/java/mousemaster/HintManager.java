@@ -447,80 +447,99 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToNearestCellEdge(true, true);
     }
 
-    public void moveTargetToNextUnitStart(OcrUnit ocrUnit) {
-        moveTargetToCharacterCenter(recognizedText.nextUnitStartCenter(ocrUnit, target()));
+    public void moveTargetToNextUnitStart(OcrUnit ocrUnit, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.nextUnitStartCenter(ocrUnit, target(), multiplier));
     }
 
-    public void moveTargetToPreviousUnitStart(OcrUnit ocrUnit) {
-        moveTargetToCharacterCenter(recognizedText.previousUnitStartCenter(ocrUnit, target()));
+    public void moveTargetToPreviousUnitStart(OcrUnit ocrUnit, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.previousUnitStartCenter(ocrUnit, target(), multiplier));
     }
 
-    public void moveTargetToNextUnitEnd(OcrUnit ocrUnit) {
-        moveTargetToCharacterCenter(recognizedText.nextUnitEndCenter(ocrUnit, target()));
+    public void moveTargetToNextUnitEnd(OcrUnit ocrUnit, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.nextUnitEndCenter(ocrUnit, target(), multiplier));
     }
 
-    public void moveTargetToPreviousUnitEnd(OcrUnit ocrUnit) {
-        moveTargetToCharacterCenter(recognizedText.previousUnitEndCenter(ocrUnit, target()));
+    public void moveTargetToPreviousUnitEnd(OcrUnit ocrUnit, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.previousUnitEndCenter(ocrUnit, target(), multiplier));
     }
 
-    public void moveTargetToLineStart() {
-        moveTargetToCharacterCenter(recognizedText.lineStartCenter(target()));
+    public void moveTargetToLineStart(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.lineStartCenter(target(), multiplier));
     }
 
     /** The vertical nudges after it go to the end of each line, as j and k after $ of vim do. */
-    public void moveTargetToLineEnd() {
-        Point lineEndCenter = recognizedText.lineEndCenter(target());
+    public void moveTargetToLineEnd(int multiplier) {
+        Point lineEndCenter = recognizedText.lineEndCenter(target(), multiplier);
         moveTargetToCharacterCenter(lineEndCenter);
         if (lineEndCenter != null)
             keepVerticalNudgeColumn(lineEndCenter, Integer.MAX_VALUE);
     }
 
-    public void moveTargetToLineMiddle() {
-        moveTargetToCharacterCenter(recognizedText.lineMiddleCenter(target()));
+    public void moveTargetToLineMiddle(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.lineMiddleCenter(target(), multiplier));
     }
 
-    public void moveTargetToFirstLine() {
-        moveTargetToCharacterCenter(recognizedText.firstLineStartCenter());
+    public void moveTargetToLineColumn(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.lineColumnCenter(target(), multiplier));
     }
 
-    public void moveTargetToMiddleLine() {
-        moveTargetToCharacterCenter(recognizedText.middleLineStartCenter());
+    public void moveTargetToFirstLine(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.firstLineStartCenter(multiplier));
     }
 
-    public void moveTargetToLastLine() {
-        moveTargetToCharacterCenter(recognizedText.lastLineStartCenter());
+    public void moveTargetToMiddleLine(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.middleLineStartCenter(multiplier));
     }
 
-    public void moveTargetToLastCharacter() {
-        moveTargetToCharacterCenter(recognizedText.lastCharacterCenter());
+    public void moveTargetToLastLine(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.lastLineStartCenter(multiplier));
     }
 
-    public void moveTargetToNextSentenceStart() {
-        moveTargetToCharacterCenter(recognizedText.nextSentenceStartCenter(target()));
+    public void moveTargetToFirstCharacter(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.firstCharacterCenter(multiplier));
     }
 
-    public void moveTargetToPreviousSentenceStart() {
-        moveTargetToCharacterCenter(recognizedText.previousSentenceStartCenter(target()));
+    public void moveTargetToMiddleCharacter(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.middleCharacterCenter(multiplier));
     }
 
-    public void moveTargetToNextGapStart() {
-        moveTargetToCharacterCenter(recognizedText.nextGapStartCenter(target()));
+    public void moveTargetToLastCharacter(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.lastCharacterCenter(multiplier));
     }
 
-    public void moveTargetToPreviousGapEnd() {
-        moveTargetToCharacterCenter(recognizedText.previousGapEndCenter(target()));
+    public void moveTargetToNextSentenceStart(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.nextSentenceStartCenter(target(), multiplier));
+    }
+
+    public void moveTargetToPreviousSentenceStart(int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.previousSentenceStartCenter(target(), multiplier));
+    }
+
+    public void moveTargetToNextGapStart(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.nextGapStartCenter(target(), multiplier));
+    }
+
+    public void moveTargetToPreviousGapEnd(int multiplier) {
+        moveTargetToCharacterCenter(recognizedText.previousGapEndCenter(target(), multiplier));
     }
 
     public void moveTargetToMatchingBracket() {
         moveTargetToCharacterCenter(recognizedText.matchingBracketCenter(target()));
     }
 
-    public void moveTargetToOuterStart(BracketPair bracketPair) {
-        moveTargetToCharacterCenter(recognizedText.outerStartCenter(bracketPair, target()));
+    public void moveTargetToOuterStart(BracketPair bracketPair, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.outerStartCenter(bracketPair, target(), multiplier));
     }
 
-    public void moveTargetToOuterEnd(BracketPair bracketPair) {
-        moveTargetToCharacterCenter(recognizedText.outerEndCenter(bracketPair, target()));
+    public void moveTargetToOuterEnd(BracketPair bracketPair, int multiplier) {
+        moveTargetToCharacterCenter(
+                recognizedText.outerEndCenter(bracketPair, target(), multiplier));
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {
@@ -575,6 +594,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
         Rectangle cell = nearestCell(cells, point);
+        if (horizontal && currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+            currentMode.hintMesh().type().unit() == OcrUnit.CHARACTER) {
+            Point lineCharacterCenter =
+                    recognizedText.lineCharacterCenter(point, cellCount, forward);
+            if (lineCharacterCenter == null)
+                moveFailed = true;
+            return lineCharacterCenter == null ? cell.center() : lineCharacterCenter;
+        }
         for (long nudge = 0; nudge < cellCount; nudge++) {
             Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
             if (nextCell == null) {

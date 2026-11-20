@@ -278,6 +278,8 @@ normal-mode.wheel.max-velocity=2000
     nearest to the column where the series started.
   - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. The next row is the next
     line in the order of the text.
+  - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
+    cell. A nudge that ends on a blank continues to the next character.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.
@@ -333,6 +335,7 @@ normal-mode.nudge.down=+j
   while there is no multiplier.
 - `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
   distance.
+- The [points of the text](#hint-selection) take the multiplier, but `matching-bracket` does not.
 - The multiplier is for the next command that takes it. That command removes it. If a key runs
   more than one command that takes the multiplier, each one takes it. Only these commands and
   `clear.multiplier` remove the multiplier.
@@ -1253,34 +1256,56 @@ The commands:
   - The points of the text (`move-target-to` only), in a [`ui-ocr`](#ocr-ui-hints) overlay: the
     center of a character or of an empty line. They start from the character nearest to the target,
     and go across lines in the order of the text. A `next-` point is the nearest such place after
-    the target, and a `previous-` point is the nearest such place before it.
-    - `next-character` and `previous-character`: the next and the previous character.
+    the target, and a `previous-` point is the nearest such place before it. With a
+    [multiplier](#multiplier) n, a `next-` or a `previous-` point is the n-th such place. If there
+    are fewer, it is the farthest one.
+    - A column has the median width of the characters of the container, from its left edge. A wide
+      character takes two columns, and a blank between two words takes one column.
+    - `next-character` and `previous-character`: the next and the previous character. With a
+      multiplier, each blank column between two characters of a line counts as a character. A move
+      that ends on a blank continues to the next character.
     - `next-word-start`, `previous-word-start`, `next-word-end` and `previous-word-end`: the first
       or the last character of a word of `ocr-unit=word`. From the last word, `next-word-start` goes
       to its last character. From the first word, `previous-word-end` goes to its first character.
     - `next-long-word-start`, `previous-long-word-start`, `next-long-word-end` and
       `previous-long-word-end`: the same, with a word of `ocr-unit=long-word`.
-    - `line-start` and `line-end`: the first and the last character of the line of the target.
-    - `line-middle`: the first character of the line of the target that ends past the horizontal
-      middle of the line.
+    - `line-start` and `line-end`: the first and the last character of the line of the target. With
+      a multiplier n, they are on the line n − 1 lines after it. If there are fewer lines after
+      it, they are on the last line.
+    - `line-middle`: the character at 50 percent of the columns of the line of the target, rounded
+      up. With a multiplier n, at n percent. More than 100 percent does not move the target.
+    - `line-column`: the character at the first column of the line of the target. With a multiplier
+      n, at column n. A blank at the column gives the character after it, and a column past the end
+      gives the last character.
     - `next-line-start`, `previous-line-start`, `next-line-end` and `previous-line-end`: the first
       or the last character of the next or the previous line. The place of the target in its line
       does not count: from the middle of a line, `previous-line-start` goes to the line before.
-    - `first-line`, `middle-line` and `last-line`: the first character of the first, the middle or
-      the last line of the overlay. Of four lines, the middle line is the second.
-    - `last-character`: the last character of the overlay.
+    - `first-line`: the first character of the first line of the overlay. With a multiplier n, of
+      the line n. If there are fewer lines, of the last line.
+    - `middle-line`: the first character of the middle line of the overlay. Of four lines, the
+      middle line is the second. With a multiplier n, of the line at n percent of the lines,
+      rounded up. More than 100 percent does not move the target.
+    - `last-line`: the first character of the last line of the overlay. With a multiplier n, of the
+      n-th line from the end. If there are fewer lines, of the first line.
+    - `first-character`, `middle-character` and `last-character`: the same rules, with the
+      characters of the overlay instead of its lines. They count the characters as `next-character`
+      does, and an empty line counts as a character.
     - `next-sentence-start` and `previous-sentence-start`: the first character of a sentence. A
       sentence ends at a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after
       them. A sentence does not go out of its container. An empty line is a sentence. From the last
       sentence, `next-sentence-start` goes to the last character.
     - `next-gap-start`: the first empty line of the next gap, or else the last character.
     - `previous-gap-end`: the last empty line of the gap before, or else the first character.
+    - With a multiplier n, the sentence points and the gap points take n steps. If a step has no
+      place, the target does not move.
     - `matching-bracket`: the bracket that pairs with the first bracket of the line from the target
       on: `()`, `[]` or `{}`.
     - `parentheses-outer-start`, `square-brackets-outer-start` and `braces-outer-start`: the `(`,
       the `[` or the `{` of the nearest pair around the target.
     - `parentheses-outer-end`, `square-brackets-outer-end` and `braces-outer-end`: the `)`, the
       `]` or the `}` of the nearest pair around the target.
+    - With a multiplier n, the outer points are of the n-th pair around the target. If there are
+      fewer pairs, they are of the outermost one.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

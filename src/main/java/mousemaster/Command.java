@@ -94,9 +94,12 @@ public sealed interface Command {
     record MoveTargetToLineStart() implements Command {}
     record MoveTargetToLineEnd() implements Command {}
     record MoveTargetToLineMiddle() implements Command {}
+    record MoveTargetToLineColumn() implements Command {}
     record MoveTargetToFirstLine() implements Command {}
     record MoveTargetToMiddleLine() implements Command {}
     record MoveTargetToLastLine() implements Command {}
+    record MoveTargetToFirstCharacter() implements Command {}
+    record MoveTargetToMiddleCharacter() implements Command {}
     record MoveTargetToLastCharacter() implements Command {}
     record MoveTargetToNextSentenceStart() implements Command {}
     record MoveTargetToPreviousSentenceStart() implements Command {}

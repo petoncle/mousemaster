@@ -35,7 +35,26 @@ public class CommandRunner {
     }
 
     public static boolean takesMultiplier(Command command) {
-        return command instanceof NudgeUp || command instanceof NudgeDown ||
+        return command instanceof MoveTargetToNextUnitStart ||
+               command instanceof MoveTargetToPreviousUnitStart ||
+               command instanceof MoveTargetToNextUnitEnd ||
+               command instanceof MoveTargetToPreviousUnitEnd ||
+               command instanceof MoveTargetToLineStart || command instanceof MoveTargetToLineEnd ||
+               command instanceof MoveTargetToLineMiddle ||
+               command instanceof MoveTargetToLineColumn ||
+               command instanceof MoveTargetToFirstLine ||
+               command instanceof MoveTargetToMiddleLine ||
+               command instanceof MoveTargetToLastLine ||
+               command instanceof MoveTargetToFirstCharacter ||
+               command instanceof MoveTargetToMiddleCharacter ||
+               command instanceof MoveTargetToLastCharacter ||
+               command instanceof MoveTargetToNextSentenceStart ||
+               command instanceof MoveTargetToPreviousSentenceStart ||
+               command instanceof MoveTargetToNextGapStart ||
+               command instanceof MoveTargetToPreviousGapEnd ||
+               command instanceof MoveTargetToOuterStart ||
+               command instanceof MoveTargetToOuterEnd ||
+               command instanceof NudgeUp || command instanceof NudgeDown ||
                command instanceof NudgeLeft || command instanceof NudgeRight ||
                command instanceof NudgeTargetUp || command instanceof NudgeTargetDown ||
                command instanceof NudgeTargetLeft || command instanceof NudgeTargetRight ||
@@ -128,24 +147,27 @@ public class CommandRunner {
             case MoveTargetToCellBottom moveTargetToCellBottom -> hintManager.moveTargetToCellBottom();
             case MoveTargetToCellLeft moveTargetToCellLeft -> hintManager.moveTargetToCellLeft();
             case MoveTargetToCellRight moveTargetToCellRight -> hintManager.moveTargetToCellRight();
-            case MoveTargetToNextUnitStart moveTargetToNextUnitStart -> hintManager.moveTargetToNextUnitStart(moveTargetToNextUnitStart.ocrUnit());
-            case MoveTargetToPreviousUnitStart moveTargetToPreviousUnitStart -> hintManager.moveTargetToPreviousUnitStart(moveTargetToPreviousUnitStart.ocrUnit());
-            case MoveTargetToNextUnitEnd moveTargetToNextUnitEnd -> hintManager.moveTargetToNextUnitEnd(moveTargetToNextUnitEnd.ocrUnit());
-            case MoveTargetToPreviousUnitEnd moveTargetToPreviousUnitEnd -> hintManager.moveTargetToPreviousUnitEnd(moveTargetToPreviousUnitEnd.ocrUnit());
-            case MoveTargetToLineStart moveTargetToLineStart -> hintManager.moveTargetToLineStart();
-            case MoveTargetToLineEnd moveTargetToLineEnd -> hintManager.moveTargetToLineEnd();
-            case MoveTargetToLineMiddle moveTargetToLineMiddle -> hintManager.moveTargetToLineMiddle();
-            case MoveTargetToFirstLine moveTargetToFirstLine -> hintManager.moveTargetToFirstLine();
-            case MoveTargetToMiddleLine moveTargetToMiddleLine -> hintManager.moveTargetToMiddleLine();
-            case MoveTargetToLastLine moveTargetToLastLine -> hintManager.moveTargetToLastLine();
-            case MoveTargetToLastCharacter moveTargetToLastCharacter -> hintManager.moveTargetToLastCharacter();
-            case MoveTargetToNextSentenceStart moveTargetToNextSentenceStart -> hintManager.moveTargetToNextSentenceStart();
-            case MoveTargetToPreviousSentenceStart moveTargetToPreviousSentenceStart -> hintManager.moveTargetToPreviousSentenceStart();
-            case MoveTargetToNextGapStart moveTargetToNextGapStart -> hintManager.moveTargetToNextGapStart();
-            case MoveTargetToPreviousGapEnd moveTargetToPreviousGapEnd -> hintManager.moveTargetToPreviousGapEnd();
+            case MoveTargetToNextUnitStart moveTargetToNextUnitStart -> hintManager.moveTargetToNextUnitStart(moveTargetToNextUnitStart.ocrUnit(), multiplier);
+            case MoveTargetToPreviousUnitStart moveTargetToPreviousUnitStart -> hintManager.moveTargetToPreviousUnitStart(moveTargetToPreviousUnitStart.ocrUnit(), multiplier);
+            case MoveTargetToNextUnitEnd moveTargetToNextUnitEnd -> hintManager.moveTargetToNextUnitEnd(moveTargetToNextUnitEnd.ocrUnit(), multiplier);
+            case MoveTargetToPreviousUnitEnd moveTargetToPreviousUnitEnd -> hintManager.moveTargetToPreviousUnitEnd(moveTargetToPreviousUnitEnd.ocrUnit(), multiplier);
+            case MoveTargetToLineStart moveTargetToLineStart -> hintManager.moveTargetToLineStart(multiplier);
+            case MoveTargetToLineEnd moveTargetToLineEnd -> hintManager.moveTargetToLineEnd(multiplier);
+            case MoveTargetToLineMiddle moveTargetToLineMiddle -> hintManager.moveTargetToLineMiddle(multiplier);
+            case MoveTargetToLineColumn moveTargetToLineColumn -> hintManager.moveTargetToLineColumn(multiplier);
+            case MoveTargetToFirstLine moveTargetToFirstLine -> hintManager.moveTargetToFirstLine(multiplier);
+            case MoveTargetToMiddleLine moveTargetToMiddleLine -> hintManager.moveTargetToMiddleLine(multiplier);
+            case MoveTargetToLastLine moveTargetToLastLine -> hintManager.moveTargetToLastLine(multiplier);
+            case MoveTargetToFirstCharacter moveTargetToFirstCharacter -> hintManager.moveTargetToFirstCharacter(multiplier);
+            case MoveTargetToMiddleCharacter moveTargetToMiddleCharacter -> hintManager.moveTargetToMiddleCharacter(multiplier);
+            case MoveTargetToLastCharacter moveTargetToLastCharacter -> hintManager.moveTargetToLastCharacter(multiplier);
+            case MoveTargetToNextSentenceStart moveTargetToNextSentenceStart -> hintManager.moveTargetToNextSentenceStart(multiplier);
+            case MoveTargetToPreviousSentenceStart moveTargetToPreviousSentenceStart -> hintManager.moveTargetToPreviousSentenceStart(multiplier);
+            case MoveTargetToNextGapStart moveTargetToNextGapStart -> hintManager.moveTargetToNextGapStart(multiplier);
+            case MoveTargetToPreviousGapEnd moveTargetToPreviousGapEnd -> hintManager.moveTargetToPreviousGapEnd(multiplier);
             case MoveTargetToMatchingBracket moveTargetToMatchingBracket -> hintManager.moveTargetToMatchingBracket();
-            case MoveTargetToOuterStart moveTargetToOuterStart -> hintManager.moveTargetToOuterStart(moveTargetToOuterStart.bracketPair());
-            case MoveTargetToOuterEnd moveTargetToOuterEnd -> hintManager.moveTargetToOuterEnd(moveTargetToOuterEnd.bracketPair());
+            case MoveTargetToOuterStart moveTargetToOuterStart -> hintManager.moveTargetToOuterStart(moveTargetToOuterStart.bracketPair(), multiplier);
+            case MoveTargetToOuterEnd moveTargetToOuterEnd -> hintManager.moveTargetToOuterEnd(moveTargetToOuterEnd.bracketPair(), multiplier);
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);
             case NudgeDown nudgeDown -> hintManager.nudgeDown(multiplier);

@@ -4423,6 +4423,9 @@ public class ConfigurationParser {
                         new MoveTargetToOuterEnd(RecognizedText.BracketPair.SQUARE_BRACKETS);
                 case "braces-outer-end" ->
                         new MoveTargetToOuterEnd(RecognizedText.BracketPair.BRACES);
+                case "line-column" -> new MoveTargetToLineColumn();
+                case "first-character" -> new MoveTargetToFirstCharacter();
+                case "middle-character" -> new MoveTargetToMiddleCharacter();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-target-to property key");
             };
