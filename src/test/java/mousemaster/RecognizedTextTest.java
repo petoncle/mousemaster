@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -153,6 +155,22 @@ class RecognizedTextTest {
                 squareBracketText.bracketOuterStartCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
         assertEquals(new Point(75, 10),
                 squareBracketText.bracketOuterEndCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
+    }
+
+    @Test
+    void anEmptyLineIsAnElementOfEachOcrUnit() {
+        Rectangle emptyLine = new Rectangle(0, 60, 10, 20);
+        List<UiElement> characters = paragraphText.elements(OcrUnit.CHARACTER);
+        List<UiElement> words = paragraphText.elements(OcrUnit.WORD);
+        List<UiElement> longWords = paragraphText.elements(OcrUnit.LONG_WORD);
+        List<UiElement> lines = paragraphText.elements(OcrUnit.LINE);
+        assertEquals(List.of(22, 8, 6, 4),
+                List.of(characters.size(), words.size(), longWords.size(), lines.size()));
+        assertEquals(emptyLine, characters.get(13).rectangle());
+        assertEquals(emptyLine, words.get(5).rectangle());
+        assertEquals(emptyLine, longWords.get(3).rectangle());
+        assertEquals(emptyLine, lines.get(2).rectangle());
+        assertEquals(new Rectangle(0, 90, 40, 20), longWords.get(4).rectangle());
     }
 
     @Test

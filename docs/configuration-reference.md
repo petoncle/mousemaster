@@ -1206,10 +1206,10 @@ text-hint-mode.overlay.ocr-unit=word
 A switch between two modes that differ only by `ocr-unit` builds the hints from the text of the last
 scan: it does not scan again.
 
-A gap between two lines of a container that has room for one line or more is empty lines. With
-`ocr-unit=character`, each empty line is a cell at the left edge of the container. The number of
-empty lines is the height of the gap divided by the pitch of the lines. The pitch is the height of
-a line plus the smallest gap between two lines of the container.
+A gap between two lines of a container that has room for one line or more is empty lines. Each
+empty line is a cell at the left edge of the container, with each `ocr-unit`. The number of empty
+lines is the height of the gap divided by the pitch of the lines. The pitch is the height of a
+line plus the smallest gap between two lines of the container.
 
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
 Default: none, which is the first language of the Windows profile that has its OCR installed. If

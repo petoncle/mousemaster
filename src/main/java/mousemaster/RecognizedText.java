@@ -6,6 +6,7 @@ import mousemaster.platform.UiAutomation.UiElement;
 
 import java.text.BreakIterator;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
@@ -142,41 +143,30 @@ public class RecognizedText {
         return containers;
     }
 
-    /**
-     * A word is letters, digits and _, or other characters. With the character unit, each empty
-     * line is an element too.
-     */
     public List<UiElement> elements(OcrUnit ocrUnit) {
+        TextObject textObject = switch (ocrUnit) {
+            case CHARACTER -> TextObject.CHARACTER;
+            case WORD -> TextObject.WORD;
+            case LONG_WORD -> TextObject.LONG_WORD;
+            case LINE -> TextObject.LINE;
+        };
+        Iterator<Word> words = lines.stream().flatMap(List::stream).iterator();
+        Iterator<List<Word>> wordLines = lines.iterator();
         List<UiElement> elements = new ArrayList<>();
-        switch (ocrUnit) {
-            case CHARACTER -> {
-                for (TextCharacter character : characters)
-                    elements.add(new UiElement(character.rectangle()));
-            }
-            case WORD -> {
-                int wordStartCharacterIndex = 0;
-                for (int characterIndex = 0; characterIndex < characters.size();
-                     characterIndex++) {
-                    if (nextCharacterInSameWord(characterIndex))
-                        continue;
-                    Rectangle first = characters.get(wordStartCharacterIndex).rectangle();
-                    Rectangle last = characters.get(characterIndex).rectangle();
-                    if (!characters.get(characterIndex).emptyLine())
-                        elements.add(new UiElement(new Rectangle(first.x(), first.y(),
-                                last.x() + last.width() - first.x(), first.height())));
-                    wordStartCharacterIndex = characterIndex + 1;
-                }
-            }
-            case LONG_WORD -> {
-                for (List<Word> line : lines)
-                    for (Word word : line)
-                        elements.add(new UiElement(word.rectangle()));
-            }
-            case LINE -> {
-                for (List<Word> line : lines)
-                    elements.add(new UiElement(Rectangle.union(
-                            line.stream().map(Word::rectangle).toList())));
-            }
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            if (!objectStart(textObject, characterIndex))
+                continue;
+            Rectangle first = characters.get(characterIndex).rectangle();
+            Rectangle last = characters.get(objectEndCharacterIndex(textObject, characterIndex))
+                                       .rectangle();
+            elements.add(new UiElement(characters.get(characterIndex).emptyLine() ? first :
+                    switch (ocrUnit) {
+                        case CHARACTER, WORD -> new Rectangle(first.x(), first.y(),
+                                last.x() + last.width() - first.x(), first.height());
+                        case LONG_WORD -> words.next().rectangle();
+                        case LINE -> Rectangle.union(
+                                wordLines.next().stream().map(Word::rectangle).toList());
+                    }));
         }
         return elements;
     }
