@@ -619,7 +619,7 @@ The commands:
 
 - **`start.<name>-animation`**: Starts the animation. A start of an animation that runs starts it
   again. To start an animation on each switch to the mode, use
-  `<mode>.start.<name>-animation=#{*}-0`.
+  `<mode>.start.<name>-animation=+isenteringmode`.
 - **`stop.<name>-animation`**: Stops the animation. A `loop` runs until you stop it.
 
 Rules:

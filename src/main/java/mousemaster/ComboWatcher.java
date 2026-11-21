@@ -49,6 +49,7 @@ public class ComboWatcher {
     private Set<Key> currentModeSequenceKeys = Set.of();
     private List<ModeListener> modeListeners;
     private Mode baseMode;
+    private Mode leavingMode;
     private Mode mutatedMode;
     private record ActiveModeMutation(Object newPropertyValue, Combo combo) {}
     private final Map<ModePropertyPath, ActiveModeMutation> activeMutations = new LinkedHashMap<>();
@@ -359,6 +360,48 @@ public class ComboWatcher {
                     new KeyEvent.ReleaseKeyEvent(clock.now(), key));
     }
 
+    /**
+     * The +isleavingmode combos of the mode left run first, then the +isenteringmode combos
+     * of the mode entered. No key event reaches the combos: the other keys match as before.
+     */
+    private void runModeSwitchCombos() {
+        App activeApp = activeAppFinder.activeApp();
+        if (runLeavingModeCombos(activeApp))
+            breakComboPreparation();
+        runModeSwitchCombos(baseMode, BuiltInVirtualKey.IS_ENTERING_MODE, activeApp);
+    }
+
+    /**
+     * The +isleavingmode combos of the mode left, if they have not run yet: a switch that a
+     * combo makes runs them at once, before the mode entered sees the key event of the switch.
+     * Returns whether one of them breaks the combo preparation.
+     */
+    private boolean runLeavingModeCombos(App activeApp) {
+        if (leavingMode == null)
+            return false;
+        Mode mode = leavingMode;
+        leavingMode = null;
+        return runModeSwitchCombos(mode, BuiltInVirtualKey.IS_LEAVING_MODE, activeApp);
+    }
+
+    private boolean runModeSwitchCombos(Mode mode, Key key, App activeApp) {
+        List<Command> commands = new ArrayList<>();
+        for (Map.Entry<Combo, List<Command>> entry : mode.comboMap().commandsByCombo().entrySet()) {
+            Combo combo = entry.getKey();
+            if (combo.sequence().isPressOf(key) &&
+                combo.precondition().appPrecondition().satisfied(activeApp) &&
+                comboPreconditionSatisfied(combo, currentlyPressedComboKeys,
+                        ComboSequenceMatch.noMatch()))
+                commands.addAll(entry.getValue());
+        }
+        if (!commands.isEmpty())
+            runCommands(commands.stream()
+                                .distinct()
+                                .sorted(Comparator.comparing(ComboWatcher::commandOrder))
+                                .toList(), false);
+        return commands.stream().anyMatch(Command.BreakComboPreparation.class::isInstance);
+    }
+
     public record ComboWatcherUpdateResult(List<ComboAndMatch> completedCombos,
                                            boolean preparationIsNotPrefixAnymore,
                                            boolean hasComboPreparationBreaker,
@@ -369,6 +412,8 @@ public class ComboWatcher {
     }
 
     public ComboWatcherUpdateResult update(double delta) {
+        if (entryCombosPending)
+            runModeSwitchCombos();
         entryCombosPending = false;
         List<ComboAndCommands> completedComboAndCommands = new ArrayList<>();
         updateScreenFilterKeys();
@@ -559,6 +604,8 @@ public class ComboWatcher {
                                                   switchMode.modeName().equals(baseMode.name()));
         Mode beforeMode = baseMode;
         runCommands(completedCombosCommands, false);
+        if (baseMode != beforeMode)
+            hasComboPreparationBreaker |= runLeavingModeCombos(activeApp);
         combosWaitingForLastMoveToComplete.removeAll(completedCombosWaitingForLastMoveToComplete);
         boolean comboPreparationAlreadyBroken = false;
         if (hasAsyncSelfSwitch) {
@@ -796,6 +843,12 @@ public class ComboWatcher {
         Mode beforeMode = baseMode;
         PressKeyEventProcessingSet processingSet =
                 processKeyEventForCurrentMode(event, false, LogTrigger.KEY_EVENT, activeApp);
+        // A break of the mode left acts as if the combos of the switch had it.
+        if (baseMode != beforeMode && runLeavingModeCombos(activeApp))
+            processingSet.processingByCombo().replaceAll((combo, processing) ->
+                    processing.isPartOfCompletedComboSequence() ?
+                            PressKeyEventProcessing.comboPreparationBreaker(
+                                    processing.mustBeEaten()) : processing);
         if (baseMode != beforeMode && !processingSet.isComboPreparationBreaker()) {
             // Second pass to give a chance to new mode's combos to run now.
             PressKeyEventProcessingSet secondPass =
@@ -1785,6 +1838,8 @@ public class ComboWatcher {
 
     public void modeChanged(Mode newMode) {
         App activeApp = activeAppFinder.activeApp();
+        if (!entryCombosPending)
+            leavingMode = baseMode;
         entryCombosPending = true;
         baseMode = newMode;
         activeMutations.entrySet().removeIf(entry -> !mutates(newMode, entry.getKey(),

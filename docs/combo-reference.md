@@ -516,6 +516,23 @@ mode.mouse.smooth-jump-velocity=30000 | _{300%} -> 20000   slower jumps on a 300
 A hint property is the exception: a hint mesh can span several screens at once, so a screen
 there selects the screens the value applies to instead of being a condition on the active one.
 
+`isenteringmode` and `isleavingmode` are not pressed like the keys above: each one is a combo
+of its own. At each switch of mode, `+isleavingmode` runs in the mode that ends, at once: before
+the mode that starts sees the key event of the switch. Then `+isenteringmode` runs in the mode
+that starts, before its first key event. Such a combo has the key alone, after the
+preconditions, and a combo of `+isleavingmode` cannot switch to another mode.
+
+```properties
+idle-mode.stop.commands=+isenteringmode
+_indicator-mode.macro.indicating=_{indicating} +isleavingmode -> ~indicating
+search-mode.break-combo-preparation=+isleavingmode
+```
+
+The mode that starts sees the key event of the switch, so a combo can start in one mode and
+continue in the next. `break-combo-preparation` on `+isleavingmode` stops this at each switch out
+of the mode: the key of the switch runs no combo of the next mode, and the next mode does not see
+its release.
+
 ### Mode property mutation
 
 Properties can take different values depending on which virtual keys are pressed. `|` separates branches, `_{}` and `^{}` give the condition, and `->` points to the value:

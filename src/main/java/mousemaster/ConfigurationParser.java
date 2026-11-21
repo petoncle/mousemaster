@@ -774,6 +774,7 @@ public class ConfigurationParser {
                                     .stream()
                                     .map(ModeBuilder::build)
                                     .collect(Collectors.toSet());
+        modes.forEach(ConfigurationParser::checkModeSwitchCombos);
         Set<Key> virtualKeys = new HashSet<>(BuiltInVirtualKey.STATIC_KEYS);
         declaredVirtualKeyNames.names()
                                .forEach(name -> virtualKeys.add(keyResolver.resolve(name)));
@@ -1035,6 +1036,35 @@ public class ConfigurationParser {
             desugared.add(lineMatcher.group(1).strip() + "=" + value.strip());
         }
         return desugared;
+    }
+
+    /**
+     * isenteringmode and isleavingmode are never pressed: a combo is the press of one of them
+     * alone. A mode that ends cannot switch, it is already switching.
+     */
+    private static void checkModeSwitchCombos(Mode mode) {
+        mode.comboMap().commandsByCombo().forEach((combo, commands) -> {
+            for (Key key : List.of(BuiltInVirtualKey.IS_ENTERING_MODE,
+                    BuiltInVirtualKey.IS_LEAVING_MODE)) {
+                boolean inPrecondition = combo.precondition()
+                                              .keyPrecondition()
+                                              .pressedKeyPrecondition()
+                                              .allKeys()
+                                              .contains(key) ||
+                                         combo.precondition()
+                                              .keyPrecondition()
+                                              .unpressedKeySet()
+                                              .contains(key);
+                if (inPrecondition || combo.sequence().allKeys().contains(key) &&
+                                      !combo.sequence().isPressOf(key))
+                    throw new IllegalArgumentException("In " + mode.name() + ", a combo with " +
+                            key.name() + " must be +" + key.name() + " alone: " + combo);
+            }
+            if (combo.sequence().isPressOf(BuiltInVirtualKey.IS_LEAVING_MODE) &&
+                commands.stream().anyMatch(SwitchMode.class::isInstance))
+                throw new IllegalArgumentException("In " + mode.name() +
+                        ", +isleavingmode cannot switch to another mode: " + combo);
+        });
     }
 
     private static final Map<String, String> builtInVirtualKeyNameByDeprecatedName = Map.of(

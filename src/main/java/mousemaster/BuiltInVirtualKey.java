@@ -31,6 +31,9 @@ public final class BuiltInVirtualKey {
     public static final Key IS_HOTSPOTS_MOVING =
             new Key("ishotspotsmoving", null, null);
 
+    public static final Key IS_ENTERING_MODE = new Key("isenteringmode", null, null);
+    public static final Key IS_LEAVING_MODE = new Key("isleavingmode", null, null);
+
     public static final Key IS_WINDOWS = new Key("iswindows", null, null);
     public static final Key IS_MACOS = new Key("ismacos", null, null);
 
@@ -39,7 +42,7 @@ public final class BuiltInVirtualKey {
                     IS_LEFT_MOUSE_PRESSED, IS_MIDDLE_MOUSE_PRESSED,
                     IS_RIGHT_MOUSE_PRESSED, IS_UNHANDLED_KEY_PRESSED,
                     IS_OVERLAY_EMPTY, IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING,
-                    IS_WINDOWS, IS_MACOS);
+                    IS_ENTERING_MODE, IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
 
     public static final Set<String> STATIC_KEY_NAMES =
             STATIC_KEYS.stream().map(Key::name).collect(Collectors.toUnmodifiableSet());

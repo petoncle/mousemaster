@@ -37,6 +37,18 @@ public record ComboSequence(List<MoveSet> moveSets, Set<Key> modifierKeys) {
         return allKeys(moveSets);
     }
 
+    /** The sequence is the press of this key and nothing else. */
+    public boolean isPressOf(Key key) {
+        return moveSets.size() == 1 &&
+               moveSets.getFirst() instanceof KeyMoveSet keyMoveSet &&
+               keyMoveSet.requiredMoves().size() == 1 &&
+               keyMoveSet.optionalMoves().isEmpty() && keyMoveSet.waitMove() == null &&
+               keyMoveSet.requiredMoves().getFirst().isPress() &&
+               !keyMoveSet.requiredMoves().getFirst().negated() &&
+               keyMoveSet.requiredMoves().getFirst().keyOrAlias().possibleKeys()
+                         .equals(Set.of(key));
+    }
+
     static Set<Key> allKeys(List<MoveSet> moveSets) {
         Set<Key> keys = new HashSet<>();
         for (MoveSet moveSet : moveSets) {
