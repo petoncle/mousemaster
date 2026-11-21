@@ -53,6 +53,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PositionHistory currentPositionHistory;
     private final Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName;
     private final Map<String, String> textByRegisterName;
+    private String fieldRegister;
+    private FieldText fieldText;
+    private final List<FieldText> fieldUndoSteps = new ArrayList<>();
+    private final List<FieldText> fieldRedoSteps = new ArrayList<>();
+    private boolean lastFieldCommandWasWrite;
     private final Map<PositionHistoryKey, PositionHistory> positionHistoryByKey =
             new HashMap<>();
     private Point lastSelectedHotspot;
@@ -143,6 +148,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static final int minPreWarmedHintCount = 100;
     private static final int preWarmedUiElementCount = 500;
     private static final double maxBandGapUnzoomed = 6;
+    private static final int maxFieldUndoStepCount = 100;
 
     /** Builds and caches the meshes that are slow to build. */
     public void preWarmHintMeshes(ModeMap modeMap) {
@@ -1030,6 +1036,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     @Override
     public void modeChanged(Mode newMode) {
+        if (!Objects.equals(newMode.fieldRegister(), fieldRegister))
+            setFieldRegister(newMode.fieldRegister());
         boolean hintWasJustSelected = hintJustSelected;
         boolean sameMode =
                 currentMode != null && newMode.name().equals(currentMode.name());
@@ -1538,20 +1546,73 @@ public class HintManager implements ModeListener, MousePositionListener {
                 textByRegisterName.getOrDefault(hintMeshConfiguration.matchRegister(), "");
     }
 
-    /** Puts the text at the end of the register of the field of the mode. */
-    public void writeField(String text) {
-        String fieldRegister = currentMode.fieldRegister();
-        if (fieldRegister == null || text.isEmpty())
+    public void writeField(String typedText) {
+        if (fieldText == null || typedText.isEmpty())
             return;
-        updateRegisterText(fieldRegister,
-                textByRegisterName.getOrDefault(fieldRegister, "") + text);
+        setFieldText(fieldText.write(typedText), !lastFieldCommandWasWrite);
+        lastFieldCommandWasWrite = true;
     }
 
     public void clearField() {
-        String fieldRegister = currentMode.fieldRegister();
-        if (fieldRegister == null)
+        if (fieldText != null)
+            setFieldText(new FieldText("", 0, 0), true);
+    }
+
+    public void moveCaretTo(FieldPlace place) {
+        if (fieldText != null)
+            setFieldText(fieldText.moveCaretTo(place, currentMode.fieldRangeEnabled()), true);
+    }
+
+    public void moveFieldRangeToAll() {
+        if (fieldText != null)
+            setFieldText(new FieldText(fieldText.text(), fieldText.text().length(), 0), true);
+    }
+
+    public void deleteFieldTo(FieldPlace place) {
+        if (fieldText != null)
+            setFieldText(fieldText.deleteTo(place), true);
+    }
+
+    public void undoField() {
+        if (fieldText == null || fieldUndoSteps.isEmpty())
             return;
-        updateRegisterText(fieldRegister, "");
+        fieldRedoSteps.add(fieldText);
+        setFieldText(fieldUndoSteps.removeLast(), false);
+    }
+
+    public void redoField() {
+        if (fieldText == null || fieldRedoSteps.isEmpty())
+            return;
+        fieldUndoSteps.add(fieldText);
+        setFieldText(fieldRedoSteps.removeLast(), false);
+    }
+
+    private void setFieldRegister(String fieldRegister) {
+        this.fieldRegister = fieldRegister;
+        fieldUndoSteps.clear();
+        fieldRedoSteps.clear();
+        lastFieldCommandWasWrite = false;
+        if (fieldRegister == null) {
+            fieldText = null;
+            return;
+        }
+        String registerText = textByRegisterName.getOrDefault(fieldRegister, "");
+        fieldText = new FieldText(registerText, registerText.length(), registerText.length());
+    }
+
+    private void setFieldText(FieldText newFieldText, boolean saveStep) {
+        lastFieldCommandWasWrite = false;
+        boolean textChanged = !newFieldText.text().equals(fieldText.text());
+        if (textChanged && saveStep) {
+            fieldUndoSteps.add(fieldText);
+            if (fieldUndoSteps.size() > maxFieldUndoStepCount)
+                fieldUndoSteps.removeFirst();
+            fieldRedoSteps.clear();
+        }
+        fieldText = newFieldText;
+        if (!textChanged)
+            return;
+        updateRegisterText(fieldRegister, newFieldText.text());
     }
 
     private void updateRegisterText(String registerName, String text) {

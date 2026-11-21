@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The mode of these tests writes into the register that its overlay matches, and Enter goes
  * to the next match: the target tells what the field has. Each character of the text has a
- * cell of 10 by 20 pixels.
+ * cell of 10 by 20 pixels. F9 goes to other-mode, the same mode on other-register.
  */
 class FieldTest {
 
@@ -34,7 +34,16 @@ class FieldTest {
                 "search-mode.write.field=+characterkey",
                 "search-mode.cycle-next.hint=^{shift} +enter",
                 "search-mode.cycle-previous.hint=_{shift} +enter",
-                "search-mode.mouse.smooth-jump-enabled=false"), Stream.of(lines)).toList())
+                "search-mode.mouse.smooth-jump-enabled=false",
+                "search-mode.to.other-mode=+f9",
+                "other-mode.overlay.type=ui-ocr",
+                "other-mode.overlay.match-register=other-register",
+                "other-mode.overlay.match-case=exact",
+                "other-mode.overlay.filter=matches",
+                "other-mode.field-register=other-register",
+                "other-mode.write.field=+characterkey",
+                "other-mode.cycle-next.hint=+enter",
+                "other-mode.mouse.smooth-jump-enabled=false"), Stream.of(lines)).toList())
             lineByKey.put(line.substring(0, line.indexOf('=')), line);
         Path configurationPath = Files.createTempFile("field", ".properties");
         Files.write(configurationPath, lineByKey.values());
@@ -94,6 +103,62 @@ class FieldTest {
                 "search-mode.overlay.selection-keys=e z r s d");
         harness.keys("f ^ e e");
         assertEquals(new Point(180, 10), harness.target());
+    }
+
+    @Test
+    void aWriteGoesAtTheCaret() throws IOException {
+        MousemasterHarness harness = open("search-mode.move-caret-to.character-left=+leftarrow");
+        harness.keys("b r leftarrow a enter");
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
+    @Test
+    void aDeleteWithShiftRemovesTheRange() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.delete-field-to.character-left=+backspace");
+        harness.keys("b a z x +leftshift leftarrow -leftshift backspace enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void undoRemovesTheWritesThatCameOneAfterTheOther() throws IOException {
+        MousemasterHarness harness = open("search-mode.undo.field=_{leftctrl} +z");
+        harness.keys("x y +leftctrl z -leftctrl b a r enter");
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
+    @Test
+    void redoGivesBackTheTextThatUndoRemoved() throws IOException {
+        MousemasterHarness harness = open("search-mode.undo.field=_{leftctrl} +z",
+                "search-mode.redo.field=_{leftctrl} +y");
+        harness.keys("b a r +leftctrl z y -leftctrl enter");
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
+    /** The two registers have the same text. */
+    @Test
+    void aModeWithAnotherFieldRegisterPutsTheCaretAtTheEnd() throws IOException {
+        MousemasterHarness harness = open("search-register.text=ba", "other-register.text=ba",
+                "search-mode.move-caret-to.character-left=+leftarrow");
+        harness.keys("leftarrow f9 wait-100 z enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** The write of x in search-mode comes right before the writes of other-mode. */
+    @Test
+    void undoRemovesTheFirstWritesOfAModeWithAnotherFieldRegister() throws IOException {
+        MousemasterHarness harness = open("other-mode.undo.field=_{leftctrl} +z");
+        harness.keys("x f9 wait-100 b a r +leftctrl z -leftctrl b a z enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void aWriteAfterMoveFieldRangeToAllReplacesTheText() throws IOException {
+        MousemasterHarness harness = open("search-mode.move-field-range-to.all=_{leftctrl} +a");
+        harness.keys("x y z +leftctrl a -leftctrl b a r enter");
+        assertEquals(new Point(55, 10), harness.target());
     }
 
     @Test

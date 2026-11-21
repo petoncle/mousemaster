@@ -1499,14 +1499,14 @@ public class ComboWatcher {
         }
         // Before the other commands: a key can write and then go to a match of the new text.
         for (Command command : commands) {
-            if (command instanceof Command.WriteField && comboCompletingKeyEvent != null &&
-                comboCompletingKeyEvent.typedText() != null)
-                hintManager.writeField(comboCompletingKeyEvent.typedText());
-            else if (command instanceof Command.ClearField)
+            if (command instanceof Command.WriteField) {
+                if (comboCompletingKeyEvent != null && comboCompletingKeyEvent.typedText() != null)
+                    hintManager.writeField(comboCompletingKeyEvent.typedText());
+            }
+            else if (command instanceof Command.FieldCommand)
                 commandRunner.run(command, comboCompletingKeyEvent, multiplier());
         }
-        commands.removeIf(command -> command instanceof Command.WriteField ||
-                                     command instanceof Command.ClearField);
+        commands.removeIf(Command.FieldCommand.class::isInstance);
         if (commands.stream().anyMatch(Command.ClearMultiplier.class::isInstance))
             multiplierNumbers.clear();
         if (commands.stream().anyMatch(Command.WriteMultiplier.class::isInstance))

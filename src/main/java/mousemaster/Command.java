@@ -184,7 +184,14 @@ public sealed interface Command {
     record WriteMultiplier() implements Command {}
     record ClearMultiplier() implements Command {}
 
-    record WriteField() implements Command {}
-    record ClearField() implements Command {}
+    sealed interface FieldCommand extends Command {}
+
+    record WriteField() implements FieldCommand {}
+    record ClearField() implements FieldCommand {}
+    record MoveCaretTo(FieldPlace place) implements FieldCommand {}
+    record MoveFieldRangeToAll() implements FieldCommand {}
+    record DeleteFieldTo(FieldPlace place) implements FieldCommand {}
+    record UndoField() implements FieldCommand {}
+    record RedoField() implements FieldCommand {}
 
 }

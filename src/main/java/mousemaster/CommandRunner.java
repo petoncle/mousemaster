@@ -216,6 +216,11 @@ public class CommandRunner {
             // Handled by ComboWatcher directly (it holds the key event and the pressed keys).
             case WriteField writeField -> {}
             case ClearField clearField -> hintManager.clearField();
+            case MoveCaretTo moveCaretTo -> hintManager.moveCaretTo(moveCaretTo.place());
+            case MoveFieldRangeToAll moveFieldRangeToAll -> hintManager.moveFieldRangeToAll();
+            case DeleteFieldTo deleteFieldTo -> hintManager.deleteFieldTo(deleteFieldTo.place());
+            case UndoField undoField -> hintManager.undoField();
+            case RedoField redoField -> hintManager.redoField();
 
             case BreakMacro breakMacro -> macroPlayer.breakMacro();
             case StopCommands stopCommands -> {

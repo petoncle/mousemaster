@@ -52,6 +52,7 @@ public class ConfigurationParser {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
         AtomicReference<String> modeAfterPressingUnhandledKeysOnly = new AtomicReference<>();
         AtomicReference<String> fieldRegister = new AtomicReference<>();
+        AtomicReference<Boolean> fieldRangeEnabled = new AtomicReference<>(false);
         AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
                 "0 1 2 3 4 5 6 7 8 9 numpad0 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9"
                         .split(" ")).map(Key::ofName).toList());
@@ -169,6 +170,7 @@ public class ConfigurationParser {
                 new Property<>("push-mode-to-history-stack", pushModeToHistoryStack),
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
                 new Property<>("field-register", fieldRegister),
+                new Property<>("field-range-enabled", fieldRangeEnabled),
                 new Property<>("multiplier-keys", multiplierKeys),
                 new Property<>("key-repeat", keyRepeat),
                 new Property<>("mouse", mouse),
@@ -696,6 +698,7 @@ public class ConfigurationParser {
                     mode.pushModeToHistoryStack,
                     mode.modeAfterUnhandledKeyPress,
                     mode.fieldRegister,
+                    mode.fieldRangeEnabled,
                     mode.multiplierKeys,
                     mode.keyRepeat,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
@@ -1769,6 +1772,21 @@ public class ConfigurationParser {
                             },
                             childPropertiesByParentProperty,
                             nonRootPropertyKeys);
+            case "field-range-enabled" ->
+                    mode.fieldRangeEnabled.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("fieldRangeEnabled")),
+                                        v -> Boolean.parseBoolean(v),
+                                        v -> builder.set(Boolean.parseBoolean(v)),
+                                        mode.fieldRangeEnabled.mutateModeCommands,
+                                        mode.fieldRangeEnabled.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(Boolean.parseBoolean(propertyValue));
+                            },
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
             case "multiplier-keys" ->
                     mode.multiplierKeys.parseReferenceOr(propertyKey,
                             propertyValue, builder -> {
@@ -2660,6 +2678,12 @@ public class ConfigurationParser {
         if (positionHistoryName == null || !isPositionHistoryName(positionHistoryName))
             throw new IllegalArgumentException("Invalid " + propertyName + " property key");
         return positionHistoryName;
+    }
+
+    private static FieldPlace checkedFieldPlace(String propertyName, String placeName) {
+        if (placeName == null)
+            throw new IllegalArgumentException("Invalid " + propertyName + " property key");
+        return FieldPlace.fromString(placeName);
     }
 
     private static String checkedAnimationName(String propertyName, String animationName,
@@ -4594,6 +4618,23 @@ public class ConfigurationParser {
                         "Invalid write property key");
             };
             case "break-macro" -> new BreakMacro();
+            case "move-caret-to" -> new MoveCaretTo(checkedFieldPlace(propertyName, argument));
+            case "move-field-range-to" -> switch (argument) {
+                case "all" -> new MoveFieldRangeToAll();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid move-field-range-to property key");
+            };
+            case "delete-field-to" -> new DeleteFieldTo(checkedFieldPlace(propertyName, argument));
+            case "undo" -> switch (argument) {
+                case "field" -> new UndoField();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid undo property key");
+            };
+            case "redo" -> switch (argument) {
+                case "field" -> new RedoField();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid redo property key");
+            };
             case "exit" -> new Exit();
             case "restart" -> new Restart();
             case "noop" -> new Noop(argument == null ? "" : argument);
@@ -4644,6 +4685,7 @@ public class ConfigurationParser {
         Property<AtomicReference<Boolean>> pushModeToHistoryStack;
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
         Property<AtomicReference<String>> fieldRegister;
+        Property<AtomicReference<Boolean>> fieldRangeEnabled;
         Property<AtomicReference<List<Key>>> multiplierKeys;
         Property<KeyRepeatConfigurationBuilder> keyRepeat;
         ComboMapConfigurationBuilder comboMap;
@@ -4707,6 +4749,15 @@ public class ConfigurationParser {
                 @Override
                 void extend(Object parent_) {
                     AtomicReference<String> parent = (AtomicReference<String>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
+            fieldRangeEnabled = new Property<>("field-range-enabled", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<Boolean> parent = (AtomicReference<Boolean>) parent_;
                     if (builder.get() == null)
                         builder.set(parent.get());
                 }
@@ -4804,6 +4855,7 @@ public class ConfigurationParser {
         public Mode build() {
             return new Mode(modeName, pushModeToHistoryStack.builder.get(),
                     modeAfterUnhandledKeyPress.builder.get(), fieldRegister.builder.get(),
+                    fieldRangeEnabled.builder.get(),
                     multiplierKeys.builder.get(),
                     keyRepeat.builder.build(),
                     comboMap.build(),
@@ -5464,7 +5516,8 @@ public class ConfigurationParser {
                 "move-target-to", "move-to", "press", "release", "toggle", "start-wheel",
                 "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
                 "cycle-previous", "start", "stop", "break-combo-preparation", "scan", "write",
-                "break-macro", "exit", "restart", "noop", "set-variable", "unset-variable",
+                "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to", "undo",
+                "redo", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();

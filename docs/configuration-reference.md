@@ -1792,6 +1792,7 @@ The name of a command tells what it moves:
 | The target | `move-target-to` | `nudge-target` | `start-move-target`, `stop-move-target` |
 | The hotspots | – | `nudge-hotspots` | `start-move-hotspots`, `stop-move-hotspots` |
 | The overlay area | `move-overlay-to`, `shrink-overlay` | – | – |
+| The caret of a [field](#registers) | `move-caret-to` | – | – |
 
 After `shrink-overlay` or `move-overlay-to`, the overlay shows what is in its new area:
 
@@ -2030,12 +2031,45 @@ search-mode.write.field=+characterkey
 search-mode.clear.field=+backspace
 ```
 
+The field has a caret and a range. The range is the text between the caret and a second place in
+the text. While `field-range-enabled` is `false`, the second place moves with the caret, so the
+range is empty. With Shift, this example keeps the second place where it is when the caret moves,
+as a text field does:
+
+```properties
+key-alias.shift=leftshift rightshift
+search-mode.move-caret-to.character-left=+leftarrow
+search-mode.move-caret-to.character-right=+rightarrow
+search-mode.field-range-enabled=false | _{shift} -> true
+search-mode.delete-field-to.character-left=+backspace
+```
+
 - **`field-register`**: The register that the field commands of the mode change. Default: none,
-  and the field commands do nothing.
-- **`write.field`**: Writes the character that the key types at the end of the text, as
-  [`characterkey`](combo-reference.md#the-press-of-a-key-that-types-characterkey) gives it. A
-  key that types no character writes nothing.
+  and the field commands do nothing. When a mode switch changes the field register, the caret goes
+  to the end of the text, with no range. Undo and redo then have no step.
+- **`write.field`**: Writes the character that the key types at the caret, as
+  [`characterkey`](combo-reference.md#the-press-of-a-key-that-types-characterkey) gives it. The
+  character replaces the range. A key that types no character writes nothing.
+- **`move-caret-to.<place>`**: Moves the caret to the place. Without `field-range-enabled`, the
+  second place of the range moves with the caret. From a range, `character-left` and
+  `character-right` then go to the end of the range on that side.
+
+  | Place | Where |
+  |---|---|
+  | `character-left`, `character-right` | One character before or after the caret. A character is a letter with its combining marks. |
+  | `word-left` | The nearest start of a sequence of letters and digits before the caret. One `.`, `'`, `-` or `_` between two letters stays in the sequence, and so does one `.` or `,` between two digits: `foo-bar` and `3.14` are one sequence each. |
+  | `word-right` | The nearest end of such a sequence after the caret. |
+  | `start`, `end` | The start or the end of the text. |
+
+- **`field-range-enabled`**: If `true`, the second place of the range stays where it is when the
+  caret moves. Default: `false`.
+- **`move-field-range-to.all`**: Makes all the text the range, with the caret at the end.
+- **`delete-field-to.<place>`**: Removes the text between the caret and the place. With a range,
+  removes the range only.
 - **`clear.field`**: Removes all the text.
+- **`undo.field`**, **`redo.field`**: Go one step back or forward in the changes of the text.
+  Each command that changes the text is a step, and the writes that come one after the other are
+  one step. The field keeps its last 100 steps.
 - The field commands of a key run after its hint selection commands and before its other
   commands. With `overlay.filter=matches`, a key that writes and runs `cycle-next.hint` goes to a
   match of the new text.
