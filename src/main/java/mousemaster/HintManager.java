@@ -508,6 +508,11 @@ public class HintManager implements ModeListener, MousePositionListener {
         return hotspotMover.moving();
     }
 
+    public void stopCommands() {
+        targetMover.stopMoves();
+        hotspotMover.stopMoves();
+    }
+
     private void nudgeHotspots(boolean horizontal, boolean forward) {
         double distance = (forward ? 1 : -1) * currentMode.hotspots().movement().nudgeDistance();
         moveHotspots(horizontal ? distance : 0, horizontal ? 0 : distance);
@@ -794,8 +799,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             detachedTarget = null;
         else if (detachedTarget == null)
             detachedTarget = new Point(mouseX, mouseY);
-        targetMover.modeChanged(newMode.target(), newMode.stopCommandsFromPreviousMode() ||
-                newMode.hintMesh().mouseFollowsTarget());
+        targetMover.modeChanged(newMode.target());
+        if (newMode.hintMesh().mouseFollowsTarget())
+            targetMover.stopMoves();
         HintMeshConfiguration hintMeshConfiguration = newMode.hintMesh();
         boolean sameHintMeshType = currentMode != null &&
                                    hintMeshConfiguration.type()
@@ -811,8 +817,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             hotspotYOffset = 0;
         cellXPercent = hotspots.cellXPercent();
         cellYPercent = hotspots.cellYPercent();
-        hotspotMover.modeChanged(hotspots.movement(),
-                newMode.stopCommandsFromPreviousMode() || !hintMeshConfiguration.enabled());
+        hotspotMover.modeChanged(hotspots.movement());
+        if (!hintMeshConfiguration.enabled())
+            hotspotMover.stopMoves();
         boolean sameUiElementQueryArea =
                 areaOverride == null || areaOverride.equals(uiElementQueryArea);
         boolean sameUiElementQuery = hintMeshConfiguration.enabled() &&

@@ -364,15 +364,12 @@ public class MouseManager implements ModeListener, MousePositionListener {
 
     @Override
     public void modeChanged(Mode newMode) {
-        boolean sameMode =
-                currentMode != null && newMode.name().equals(currentMode.name());
-        boolean stopCommandsFromPreviousMode = !sameMode && newMode.stopCommandsFromPreviousMode();
         currentMode = newMode;
         if (mover.jumping() && !newMode.mouse().smoothJumpEnabled()) {
             mouseController.beginMove();
             mouseController.synchronousMoveTo(mover.jumpEndX(), mover.jumpEndY());
         }
-        mover.modeChanged(newMode.mouse(), stopCommandsFromPreviousMode);
+        mover.modeChanged(newMode.mouse());
         if (wheel != null && wheelDuration != 0 && activelyWheeling()) {
             double wheelVelocity = Mover.velocity(wheel.velocity(), wheelDuration);
             wheelDuration = Mover.inverseVelocityDuration(newMode.wheel().velocity(), wheelVelocity);
@@ -389,14 +386,16 @@ public class MouseManager implements ModeListener, MousePositionListener {
             }
         }
         setWheel(newMode.wheel());
-        if (stopCommandsFromPreviousMode) {
-            stopWheelDown();
-            stopWheelUp();
-            stopWheelLeft();
-            stopWheelRight();
-            wheelDecelerating = false;
-            releaseAll();
-        }
+    }
+
+    public void stopCommands() {
+        mover.stopMoves();
+        stopWheelDown();
+        stopWheelUp();
+        stopWheelLeft();
+        stopWheelRight();
+        wheelDecelerating = false;
+        releaseAll();
     }
 
     @Override

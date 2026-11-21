@@ -70,8 +70,9 @@ public class KeyboardManager {
         }
     }
 
-    /** The entry combos of a mode switched to run at once, before the indicator is drawn. */
-    private void runEntryCombos() {
+    /** The entry combos of a mode switched to run at once: before the mouse moves, the
+     *  indicator is drawn or the next key event comes. */
+    public void runEntryCombos() {
         if (comboWatcher.entryCombosPending())
             updateCombos(0);
     }
@@ -156,6 +157,7 @@ public class KeyboardManager {
             mustBeEatenOnly = new EatAndRegurgitates(true, List.of());
 
     public EatAndRegurgitates keyEvent(KeyEvent keyEvent) {
+        runEntryCombos();
         boolean osAutoRepeat = keyEvent.isPress() &&
                                currentlyPressedKeys.containsKey(keyEvent.key());
         lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;

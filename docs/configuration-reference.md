@@ -162,13 +162,15 @@ hint2-mode.to.previous-mode-from-history-stack=+rightalt -rightalt
 ### Other mode properties
 
 ```properties
-idle-mode.stop-commands-from-previous-mode=true
+idle-mode.stop.commands=+isenteringmode
 normal-mode.mode-after-unhandled-key-press=idle-mode
 ```
 
-- **`stop-commands-from-previous-mode`**: If `true`, a switch to the mode stops the commands of the
-  previous mode. The moves and the wheel scrolls stop, and mousemaster releases the mouse buttons.
-  Default: `true` for `idle-mode`, `false` for the other modes.
+- **`stop.commands`**: Stops the moves of the mouse, the target and the hotspots and the wheel
+  scrolls, and releases the mouse buttons. A macro plays on.
+  `idle-mode.stop.commands=+isenteringmode` runs it at each switch to `idle-mode`. Without it, a move
+  that a held key started in another mode goes on, because the release of that key comes in
+  `idle-mode`, where no combo stops the move.
 - **`mode-after-unhandled-key-press`**: The mode to switch to when you press a key that no combo of
   the mode can use at that time.
 

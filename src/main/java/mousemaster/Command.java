@@ -120,6 +120,8 @@ public sealed interface Command {
 
     record BreakMacro() implements Command {}
 
+    record StopCommands() implements Command {}
+
     record Exit() implements Command {}
 
     record Restart() implements Command {}

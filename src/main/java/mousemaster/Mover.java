@@ -440,8 +440,7 @@ public class Mover {
         return jumpEndY;
     }
 
-    public void modeChanged(MovementConfiguration newConfiguration,
-                            boolean stopCommandsFromPreviousMode) {
+    public void modeChanged(MovementConfiguration newConfiguration) {
         if (configuration != null && moveDuration != 0 && activelyMoving()) {
             double moveVelocity = moveVelocity();
             moveDuration = inverseVelocityDuration(newConfiguration.velocity(), moveVelocity);
@@ -463,13 +462,15 @@ public class Mover {
             jumping = false;
             jumpDuration = 0;
         }
-        if (stopCommandsFromPreviousMode) {
-            stopMoveDown();
-            stopMoveUp();
-            stopMoveLeft();
-            stopMoveRight();
-            decelerating = false; // Force instant stop when mode stops commands.
-        }
+    }
+
+    /** Without a deceleration. */
+    public void stopMoves() {
+        stopMoveDown();
+        stopMoveUp();
+        stopMoveLeft();
+        stopMoveRight();
+        decelerating = false;
     }
 
     public void moved(int x, int y) {

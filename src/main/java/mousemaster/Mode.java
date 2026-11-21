@@ -2,8 +2,7 @@ package mousemaster;
 
 import java.util.Map;
 
-public record Mode(String name, boolean stopCommandsFromPreviousMode,
-                   boolean pushModeToHistoryStack,
+public record Mode(String name, boolean pushModeToHistoryStack,
                    String modeAfterUnhandledKeyPress,
                    ComboMap comboMap, MovementConfiguration mouse,
                    MovementConfiguration target, HotspotConfiguration hotspots,

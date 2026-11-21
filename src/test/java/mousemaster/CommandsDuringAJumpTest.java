@@ -117,6 +117,7 @@ class CommandsDuringAJumpTest {
     private void tick() {
         now = now.plusMillis(10);
         modeController.update(0.01);
+        keyboardManager.runEntryCombos();
         mouseManager.update(0.01);
         hintManager.update(0.01);
         keyboardManager.update(0.01);

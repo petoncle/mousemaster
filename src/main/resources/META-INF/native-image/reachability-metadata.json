@@ -7338,7 +7338,6 @@
           "parameterTypes": [
             "java.lang.String",
             "boolean",
-            "boolean",
             "java.lang.String",
             "mousemaster.ComboMap",
             "mousemaster.MovementConfiguration",
@@ -7354,29 +7353,7 @@
           ]
         },
         {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "boolean",
-            "boolean",
-            "java.lang.String",
-            "mousemaster.ComboMap",
-            "mousemaster.MovementConfiguration",
-            "mousemaster.Wheel",
-            "mousemaster.HintMeshConfiguration",
-            "mousemaster.ModeTimeout",
-            "mousemaster.IndicatorConfiguration",
-            "mousemaster.HideCursor",
-            "mousemaster.ZoomConfiguration",
-            "double"
-          ]
-        },
-        {
           "name": "comboMap",
-          "parameterTypes": []
-        },
-        {
-          "name": "cursorScale",
           "parameterTypes": []
         },
         {
@@ -7409,10 +7386,6 @@
         },
         {
           "name": "pushModeToHistoryStack",
-          "parameterTypes": []
-        },
-        {
-          "name": "stopCommandsFromPreviousMode",
           "parameterTypes": []
         },
         {

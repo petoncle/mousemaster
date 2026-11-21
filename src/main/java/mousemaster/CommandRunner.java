@@ -159,6 +159,10 @@ public class CommandRunner {
             case ResetVariables resetVariables -> {}
 
             case BreakMacro breakMacro -> macroPlayer.breakMacro();
+            case StopCommands stopCommands -> {
+                mouseManager.stopCommands();
+                hintManager.stopCommands();
+            }
 
             case Exit exit -> platform.requestKillProcess();
             case Restart restart -> platform.requestRestartProcess();

@@ -48,7 +48,6 @@ public class ConfigurationParser {
 
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
-        AtomicReference<Boolean> stopCommandsFromPreviousMode = new AtomicReference<>(false);
         AtomicReference<String> modeAfterPressingUnhandledKeysOnly = new AtomicReference<>();
         MovementConfigurationBuilder mouse = new MovementConfigurationBuilder();
         mouse.velocity().initialVelocity(1000d)
@@ -154,7 +153,6 @@ public class ConfigurationParser {
             .easing(new Easing.Smootherstep());
         // @formatter:off
         return Stream.of( //
-                new Property<>("stop-commands-from-previous-mode", stopCommandsFromPreviousMode),
                 new Property<>("push-mode-to-history-stack", pushModeToHistoryStack),
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
                 new Property<>("mouse", mouse),
@@ -392,6 +390,7 @@ public class ConfigurationParser {
         properties = desugarMouseMovement(desugarGrid(properties));
         properties = desugarPositionHistoryAndAnimationCommands(properties);
         properties = desugarOverlaySelect(properties);
+        properties = desugarStopCommandsFromPreviousMode(properties);
         ForcedActiveAndConfigurationKeyboardLayouts
                 forcedActiveAndConfigurationKeyboardLayouts = parseForcedAndConfigurationLayouts(properties);
         KeyboardLayout activeKeyboardLayout =
@@ -588,10 +587,6 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException(
                         "Definition of mode " + modeNameReference + " is missing");
         }
-        ModeBuilder idleMode = modeByName.get(Mode.IDLE_MODE_NAME);
-        // Default stop-commands-from-previous-mode for idle mode is true.
-        if (idleMode.stopCommandsFromPreviousMode.builder.get() == null)
-            idleMode.stopCommandsFromPreviousMode.builder.set(true);
         for (Map.Entry<PropertyKey, Set<PropertyKey>> entry :
                 childPropertiesByParentProperty.entrySet())
             if (!propertyByKey.containsKey(entry.getKey()))
@@ -694,7 +689,6 @@ public class ConfigurationParser {
         // each mode's comboMap.mutateMode so they are included in the ComboMap.
         for (ModeBuilder mode : modeByName.values()) {
             for (Property<?> property : List.of(
-                    mode.stopCommandsFromPreviousMode,
                     mode.pushModeToHistoryStack,
                     mode.modeAfterUnhandledKeyPress,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
@@ -1103,6 +1097,42 @@ public class ConfigurationParser {
                 return name;
             });
             desugared.add(propertyKey + "=" + value);
+        }
+        return desugared;
+    }
+
+    private static final Pattern stopCommandsFromPreviousModeKeyPattern =
+            Pattern.compile("([^.]+-mode)\\.stop-commands-from-previous-mode");
+
+    /**
+     * Rewrites a-mode.stop-commands-from-previous-mode=true into
+     * a-mode.stop.commands=+isenteringmode, and drops it when it is false.
+     */
+    private static List<String> desugarStopCommandsFromPreviousMode(
+            List<String> properties) {
+        List<String> desugared = new ArrayList<>(properties.size());
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            Matcher keyMatcher = lineMatcher.matches() ?
+                    stopCommandsFromPreviousModeKeyPattern.matcher(lineMatcher.group(1).strip()) :
+                    null;
+            if (keyMatcher == null || !keyMatcher.matches()) {
+                desugared.add(property);
+                continue;
+            }
+            String propertyKey = keyMatcher.group();
+            String stopKey = keyMatcher.group(1) + ".stop.commands";
+            String value = lineMatcher.group(2).strip();
+            if (value.equals("false")) {
+                logger.warn(propertyKey + " has been deprecated: remove it");
+                continue;
+            }
+            String message = propertyKey + " has been deprecated: use " + stopKey +
+                             "=+isenteringmode instead";
+            if (!value.equals("true"))
+                throw new IllegalArgumentException(message);
+            logger.warn(message);
+            desugared.add(stopKey + "=+isenteringmode");
         }
         return desugared;
     }
@@ -1656,21 +1686,6 @@ public class ConfigurationParser {
         final int group4 = 5;
         final int group5 = 7;
         switch (group2) {
-            case "stop-commands-from-previous-mode" ->
-                    mode.stopCommandsFromPreviousMode.parseReferenceOr(propertyKey,
-                            propertyValue, builder -> {
-                                if (!tryParseComboProperty(propertyValue, modeName,
-                                        new ModePropertyPath(List.of("stopCommandsFromPreviousMode")),
-                                        v -> Boolean.parseBoolean(v),
-                                        v -> builder.set(Boolean.parseBoolean(v)),
-                                        mode.stopCommandsFromPreviousMode.mutateModeCommands,
-                                        mode.stopCommandsFromPreviousMode.setPropertyPaths,
-                                        defaultComboMoveDuration, keyAliases, appAliases,
-                                        keyResolver, allVariableNames, null))
-                                    builder.set(Boolean.parseBoolean(propertyValue));
-                            },
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
             case "push-mode-to-history-stack" ->
                     mode.pushModeToHistoryStack.parseReferenceOr(propertyKey,
                             propertyValue, builder -> {
@@ -2502,8 +2517,8 @@ public class ConfigurationParser {
             case "start" -> mode.comboMap.startAnimation.parseReferenceOr(propertyKey, propertyValue,
                     commandsByCombo -> setCommand(mode.comboMap.startAnimation.builder, propertyValue, new StartAnimation(checkedAnimationName(group2, keyMatcher.group(group4), animationConfigurationByName)), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
                     childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "stop" -> mode.comboMap.stopAnimation.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.stopAnimation.builder, propertyValue, new StopAnimation(checkedAnimationName(group2, keyMatcher.group(group4), animationConfigurationByName)), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
+            case "stop" -> mode.comboMap.stop.parseReferenceOr(propertyKey, propertyValue,
+                    commandsByCombo -> setCommand(mode.comboMap.stop.builder, propertyValue, "commands".equals(keyMatcher.group(group4)) ? new StopCommands() : new StopAnimation(checkedAnimationName(group2, keyMatcher.group(group4), animationConfigurationByName)), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
                     childPropertiesByParentProperty, nonRootPropertyKeys);
             case "select" -> mode.comboMap.select.parseReferenceOr(propertyKey, propertyValue,
                     commandsByCombo -> setCommand(mode.comboMap.select.builder, propertyValue, new SelectHintKey(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
@@ -4568,7 +4583,6 @@ public class ConfigurationParser {
     @SuppressWarnings("unchecked")
     private static final class ModeBuilder {
         final String modeName;
-        Property<AtomicReference<Boolean>> stopCommandsFromPreviousMode;
         Property<AtomicReference<Boolean>> pushModeToHistoryStack;
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
         ComboMapConfigurationBuilder comboMap;
@@ -4587,15 +4601,6 @@ public class ConfigurationParser {
                             Map<PropertyKey, Property<?>> propertyByKey) {
             this.modeName = modeName;
             comboMap = new ComboMapConfigurationBuilder(modeName, propertyByKey);
-            stopCommandsFromPreviousMode = new Property<>("stop-commands-from-previous-mode", modeName,
-                    propertyByKey, new AtomicReference<>()) {
-                @Override
-                void extend(Object parent_) {
-                    AtomicReference<Boolean> parent = (AtomicReference<Boolean>) parent_;
-                    if (builder.get() == null)
-                        builder.set(parent.get());
-                }
-            };
             pushModeToHistoryStack = new Property<>("push-mode-to-history-stack", modeName,
                     propertyByKey, new AtomicReference<>()) {
                 @Override
@@ -4703,8 +4708,7 @@ public class ConfigurationParser {
         }
 
         public Mode build() {
-            return new Mode(modeName, stopCommandsFromPreviousMode.builder.get(),
-                    pushModeToHistoryStack.builder.get(),
+            return new Mode(modeName, pushModeToHistoryStack.builder.get(),
                     modeAfterUnhandledKeyPress.builder.get(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),
@@ -5359,7 +5363,7 @@ public class ConfigurationParser {
         Property<Map<Combo, List<Command>>> cycleNextPosition;
         Property<Map<Combo, List<Command>>> cyclePreviousPosition;
         Property<Map<Combo, List<Command>>> startAnimation;
-        Property<Map<Combo, List<Command>>> stopAnimation;
+        Property<Map<Combo, List<Command>>> stop;
         Property<Map<Combo, List<Command>>> breakComboPreparation;
         Property<Map<Combo, List<Command>>> breakMacro;
         Property<Map<Combo, List<Command>>> exit;
@@ -5402,7 +5406,7 @@ public class ConfigurationParser {
             cycleNextPosition = new ComboMapProperty("cycle-next", modeName, propertyByKey);
             cyclePreviousPosition = new ComboMapProperty("cycle-previous", modeName, propertyByKey);
             startAnimation = new ComboMapProperty("start", modeName, propertyByKey);
-            stopAnimation = new ComboMapProperty("stop", modeName, propertyByKey);
+            stop = new ComboMapProperty("stop", modeName, propertyByKey);
             breakComboPreparation = new ComboMapProperty("break-combo-preparation", modeName, propertyByKey);
             breakMacro = new ComboMapProperty("break-macro", modeName, propertyByKey);
             exit = new ComboMapProperty("exit", modeName, propertyByKey);
@@ -5496,7 +5500,7 @@ public class ConfigurationParser {
             add(commandsByCombo, cycleNextPosition.builder);
             add(commandsByCombo, cyclePreviousPosition.builder);
             add(commandsByCombo, startAnimation.builder);
-            add(commandsByCombo, stopAnimation.builder);
+            add(commandsByCombo, stop.builder);
             add(commandsByCombo, breakComboPreparation.builder);
             add(commandsByCombo, breakMacro.builder);
             add(commandsByCombo, exit.builder);

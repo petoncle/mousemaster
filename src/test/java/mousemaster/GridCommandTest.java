@@ -447,7 +447,6 @@ class GridCommandTest {
     @Test
     void aGridCenteredOnTheTargetDoesNotStopTheTargetMove() throws IOException {
         start("""
-                grid-mode.stop-commands-from-previous-mode=true
                 grid-mode.overlay.mouse-follows-target=false
                 grid-mode.overlay.area-center=target
                 grid-mode.target.initial-velocity=1000

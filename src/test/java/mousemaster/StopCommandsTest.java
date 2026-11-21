@@ -1,0 +1,240 @@
+package mousemaster;
+
+import mousemaster.platform.KeyboardController;
+import mousemaster.platform.MouseController;
+import mousemaster.platform.Overlay;
+import org.junit.jupiter.api.Test;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.StringReader;
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class StopCommandsTest {
+
+    private static final String PROPERTIES = """
+            idle-mode.to.normal-mode=+f8
+            normal-mode.to.idle-mode=+f9
+            normal-mode.start-move.right=+f6
+            normal-mode.stop-move.right=-f6
+            normal-mode.press.left=+f7
+            """;
+
+    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    private final List<ResolvedMacroMove> sentMoves = new ArrayList<>();
+    private int mouseMoveCount;
+    private MouseManager mouseManager;
+    private HintManager hintManager;
+    private KeyboardManager keyboardManager;
+    private MacroPlayer macroPlayer;
+    private ModeController modeController;
+
+    private void start(String properties) throws IOException {
+        Configuration configuration = ConfigurationParser.parse(
+                PropertiesReader.readPropertiesFile(
+                        new BufferedReader(new StringReader(properties))),
+                KeyboardLayout.keyboardLayoutByShortName.get("uk-qwerty"));
+        ModeMap modeMap = configuration.modeMap();
+        ScreenManager screenManager = new ScreenManager(
+                () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
+        mouseManager = new MouseManager(screenManager, (MouseController) Proxy.newProxyInstance(
+                MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("moveBy"))
+                        mouseMoveCount++;
+                    return method.getReturnType() == boolean.class ? false : null;
+                }));
+        KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
+        hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
+                screenManager, mouseManager, proxy(Overlay.class), null,
+                () -> new App("test.exe"), keyRedactor, null);
+        CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
+        Set<Key> unpressedPreconditionKeys = new HashSet<>();
+        Set<Key> pressedPreconditionKeys = new HashSet<>();
+        for (Mode mode : modeMap.modes()) {
+            for (Combo combo : mode.comboMap().commandsByCombo().keySet()) {
+                unpressedPreconditionKeys.addAll(
+                        combo.precondition().keyPrecondition().unpressedKeySet());
+                pressedPreconditionKeys.addAll(combo.precondition()
+                                                    .keyPrecondition()
+                                                    .pressedKeyPrecondition()
+                                                    .allKeys());
+            }
+        }
+        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
+                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                pressedPreconditionKeys, keyRedactor, modeMap,
+                configuration.initiallySetVariables(), configuration.virtualKeys(),
+                configuration.initiallyPressedVirtualKeys(),
+                configuration.activeKeyboardLayout());
+        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
+                KeyboardController.class.getClassLoader(),
+                new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("sendInputMoves"))
+                        sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
+                    return null;
+                });
+        keyboardManager = new KeyboardManager(comboWatcher, hintManager,
+                new KeyRegurgitator(keyboard, keyRedactor), () -> now);
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
+                keyRedactor, configuration.activeKeyboardLayout());
+        keyboardManager.setMacroPlayer(macroPlayer);
+        AnimationPlayer animationPlayer =
+                new AnimationPlayer(configuration.animationConfigurationByName());
+        comboWatcher.setModeListeners(List.of(mouseManager, hintManager));
+        modeController = new ModeController(modeMap, mouseManager, new MouseState(mouseManager),
+                new KeyboardState(keyboardManager), hintManager, comboWatcher, animationPlayer);
+        commandRunner.setModeController(modeController);
+        commandRunner.setMacroPlayer(macroPlayer);
+        commandRunner.setAnimationPlayer(animationPlayer);
+        hintManager.setModeController(modeController);
+        modeController.switchMode(Mode.IDLE_MODE_NAME);
+        mouseManager.mouseMoved(100, 100);
+        hintManager.mouseMoved(100, 100);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T proxy(Class<T> type) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> null);
+    }
+
+    private void tick() {
+        now = now.plusMillis(10);
+        modeController.update(0.01);
+        keyboardManager.runEntryCombos();
+        mouseManager.update(0.01);
+        hintManager.update(0.01);
+        keyboardManager.update(0.01);
+        macroPlayer.update(0.01);
+    }
+
+    private void press(String keyName) {
+        keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
+        tick();
+    }
+
+    private void release(String keyName) {
+        keyboardManager.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName(keyName)));
+        tick();
+    }
+
+    private void tap(String keyName) {
+        press(keyName);
+        release(keyName);
+    }
+
+    @Test
+    void theStopAtEachSwitchToIdleModeStopsAMoveAndReleasesAButton() throws IOException {
+        start(PROPERTIES + "idle-mode.stop.commands=+isenteringmode\n");
+        tap("f8");
+        tap("f7");
+        press("f6");
+        assertTrue(mouseManager.moving());
+        assertTrue(mouseManager.leftPressing());
+        press("f9");
+        assertEquals(Mode.IDLE_MODE_NAME, modeController.currentMode().name());
+        assertFalse(mouseManager.moving());
+        assertFalse(mouseManager.leftPressing());
+    }
+
+    @Test
+    void theStopAfterASwitchForAnUnhandledKeyComesBeforeTheMouseMoves() throws IOException {
+        start(PROPERTIES + "idle-mode.stop.commands=+isenteringmode\n" +
+              "normal-mode.mode-after-unhandled-key-press=idle-mode\n");
+        tap("f8");
+        press("f6");
+        assertTrue(mouseMoveCount > 0);
+        mouseMoveCount = 0;
+        press("f12");
+        assertEquals(Mode.IDLE_MODE_NAME, modeController.currentMode().name());
+        assertFalse(mouseManager.moving());
+        assertEquals(0, mouseMoveCount);
+    }
+
+    @Test
+    void theStopAtEachSwitchToIdleModeDoesNotRunAgainAtTheKeysTypedThere() throws IOException {
+        start(PROPERTIES + "idle-mode.stop.commands=+isenteringmode\nidle-mode.press.left=+f7\n");
+        tap("f7");
+        assertTrue(mouseManager.leftPressing());
+        tap("a");
+        press("leftshift");
+        tap("b");
+        release("leftshift");
+        tap("f7");
+        assertTrue(mouseManager.leftPressing());
+    }
+
+    @Test
+    void withoutTheStopAMoveGoesOnInIdleMode() throws IOException {
+        start(PROPERTIES);
+        tap("f8");
+        press("f6");
+        press("f9");
+        release("f6");
+        assertEquals(Mode.IDLE_MODE_NAME, modeController.currentMode().name());
+        assertTrue(mouseManager.moving());
+    }
+
+    @Test
+    void stopCommandsAtAKeyStopsAMoveInTheMode() throws IOException {
+        start(PROPERTIES + "normal-mode.stop.commands=+f10\n");
+        tap("f8");
+        press("f6");
+        assertTrue(mouseManager.moving());
+        press("f10");
+        assertEquals("normal-mode", modeController.currentMode().name());
+        assertFalse(mouseManager.moving());
+    }
+
+    @Test
+    void aMacroPlaysOnAtTheStop() throws IOException {
+        start(PROPERTIES + "idle-mode.stop.commands=+isenteringmode\n" +
+              "normal-mode.macro.shift=+f11 -> +leftshift wait-100 -leftshift\n");
+        tap("f8");
+        tap("f11");
+        tap("f9");
+        assertEquals(List.of(osMove(Key.leftshift, true)), sentMoves);
+        for (int tickIndex = 0; tickIndex < 20; tickIndex++)
+            tick();
+        assertEquals(List.of(osMove(Key.leftshift, true), osMove(Key.leftshift, false)),
+                sentMoves);
+    }
+
+    @Test
+    void theDeprecatedPropertyBecomesAStopAtEachSwitchToTheMode() {
+        assertTrue(stopsAtEachSwitch(mode("grid-mode",
+                "grid-mode.stop-commands-from-previous-mode=true")));
+        assertFalse(stopsAtEachSwitch(mode(Mode.IDLE_MODE_NAME,
+                "idle-mode.stop-commands-from-previous-mode=false")));
+        assertFalse(stopsAtEachSwitch(mode(Mode.IDLE_MODE_NAME)));
+        assertThrows(IllegalArgumentException.class, () -> mode(Mode.IDLE_MODE_NAME,
+                "idle-mode.stop-commands-from-previous-mode=true | _{leftshift} -> false"));
+    }
+
+    private static Mode mode(String modeName, String... lines) {
+        List<String> properties = new ArrayList<>(List.of(lines));
+        properties.add("idle-mode.to.grid-mode=+g");
+        properties.add("grid-mode.to.idle-mode=+esc");
+        return ConfigurationParser.parse(properties,
+                                          KeyboardLayout.keyboardLayout("00000409", null))
+                                  .modeMap().get(modeName);
+    }
+
+    private static boolean stopsAtEachSwitch(Mode mode) {
+        return mode.comboMap().commandsByCombo().entrySet().stream().anyMatch(
+                entry -> entry.getKey().sequence().isPressOf(BuiltInVirtualKey.IS_ENTERING_MODE) &&
+                         entry.getValue().contains(new Command.StopCommands()));
+    }
+
+    private static ResolvedKeyMacroMove osMove(Key key, boolean press) {
+        return new ResolvedKeyMacroMove(key, press, MacroMoveDestination.OS);
+    }
+}
