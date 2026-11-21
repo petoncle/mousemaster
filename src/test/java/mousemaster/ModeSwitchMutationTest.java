@@ -97,7 +97,7 @@ class ModeSwitchMutationTest {
             }
         };
         comboWatcher =
-                new ComboWatcher(commandRunner, new HintManager(Map.of(), Map.of(), null,
+                new ComboWatcher(commandRunner, new HintManager(Map.of(), Map.of(), Map.of(), null,
                         null, null, null, () -> new App("test.exe"),
                         new KeyRedactor(KeyRedaction.NONE), null),
                         () -> new App("test.exe"), null, () -> now, Set.of(), Set.of(),

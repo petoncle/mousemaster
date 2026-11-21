@@ -13,7 +13,7 @@ public class PositionHistory {
 
     private static final Logger logger = LoggerFactory.getLogger(PositionHistory.class);
 
-    private final PositionHistoryKey key;
+    private final HistoryKey key;
     private final int maxSize;
     private final List<Point> positions = new ArrayList<>();
     /**
@@ -27,7 +27,7 @@ public class PositionHistory {
     private int cycleIndex = 0;
     private boolean cycleBetweenLastAndFirst;
 
-    public PositionHistory(PositionHistoryKey key, int maxSize) {
+    public PositionHistory(HistoryKey key, int maxSize) {
         this.key = key;
         this.maxSize = maxSize;
     }

@@ -162,6 +162,34 @@ class FieldTest {
     }
 
     @Test
+    void cyclePreviousPutsTheLastSavedTextInTheField() throws IOException {
+        MousemasterHarness harness = open("search-mode.save.search-field-history=+f3",
+                "search-mode.clear.field=+f2",
+                "search-mode.cycle-previous.search-field-history=+uparrow");
+        harness.keys("b a z f3 f2 f o o uparrow enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void cyclePreviousCompletionSkipsTheTextsThatDoNotStartWithTheTextOfTheField()
+            throws IOException {
+        MousemasterHarness harness = open("search-mode.save.search-field-history=+f3",
+                "search-mode.clear.field=+f2",
+                "search-mode.cycle-previous-completion.search-field-history=+uparrow");
+        harness.keys("b a z f3 f2 f o o f3 f2 b uparrow enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** f2 clears the text only while the history is empty: foo goes, and baz stays. */
+    @Test
+    void theIsEmptyKeyOfAFieldHistoryIsPressedWhileItHasNoText() throws IOException {
+        MousemasterHarness harness = open("search-mode.save.search-field-history=+f3",
+                "search-mode.clear.field=_{issearchfieldhistoryempty} +f2");
+        harness.keys("f o o f2 b a z f3 f2 enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
     void clearFieldRemovesTheText() throws IOException {
         MousemasterHarness harness = open("search-mode.clear.field=+backspace");
         harness.keys("b a backspace z enter");

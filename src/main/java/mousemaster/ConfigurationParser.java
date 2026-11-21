@@ -394,17 +394,20 @@ public class ConfigurationParser {
                         forcedActiveAndConfigurationKeyboardLayouts.configurationKeyboardLayout;
         Map<String, AnimationConfiguration> animationConfigurationByName =
                 parseAnimationConfigurations(properties);
-        Set<String> positionHistoryNames = parsePositionHistoryNames(properties);
-        Set<String> positionHistoryKeyNames = positionHistoryNames.stream()
-                .map(positionHistoryName -> BuiltInVirtualKey.positionHistoryKey(positionHistoryName).name())
+        Set<String> historyNames = parseHistoryNames(properties);
+        Set<String> positionHistoryNames = historyNames.stream()
+                .filter(ConfigurationParser::isPositionHistoryName)
+                .collect(Collectors.toSet());
+        Set<String> historyKeyNames = historyNames.stream()
+                .map(historyName -> BuiltInVirtualKey.historyIsEmptyKey(historyName).name())
                 .collect(Collectors.toSet());
         DeclaredVirtualKeyNames declaredVirtualKeyNames =
                 parseDeclaredVirtualKeyNames(properties, animationConfigurationByName.keySet(),
-                        positionHistoryKeyNames);
+                        historyKeyNames);
         KeyResolver keyResolver =
                 new KeyResolver(activeKeyboardLayout, configurationKeyboardLayout,
                         declaredVirtualKeyNames.names(), animationConfigurationByName.keySet(),
-                        positionHistoryKeyNames);
+                        historyKeyNames);
         Aliases configurationAliases = parseAliases(properties);
         Map<String, KeyAlias> keyAliases = buildKeyAliasesForActiveKeyboardLayout(
                 configurationAliases.layoutKeyAliasByName, activeKeyboardLayout,
@@ -431,12 +434,13 @@ public class ConfigurationParser {
         boolean hideConsole = false;
         ComboMoveDuration defaultComboMoveDuration =
                 new ComboMoveDuration(Duration.ZERO, null);
-        Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName =
+        Map<String, HistoryConfiguration> positionHistoryConfigurationByName =
                 new HashMap<>();
-        for (String positionHistoryName : positionHistoryNames)
-            positionHistoryConfigurationByName.put(positionHistoryName,
-                    new PositionHistoryConfiguration(16,
-                            PositionHistoryIsolation.NONE));
+        Map<String, HistoryConfiguration> fieldHistoryConfigurationByName = new HashMap<>();
+        for (String historyName : historyNames)
+            (isFieldHistoryName(historyName) ? fieldHistoryConfigurationByName :
+                    positionHistoryConfigurationByName).put(historyName,
+                    new HistoryConfiguration(16, HistoryIsolation.NONE));
         Set<String> initiallySetVariables = new HashSet<>();
         Map<String, ModeBuilder> modeByName = new HashMap<>();
         Map<PropertyKey, Property<?>> propertyByKey = new HashMap<>();
@@ -486,27 +490,30 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException(
                         "max-position-history-size has been deprecated and removed: use position-history.max-size instead");
             }
-            else if (isPositionHistoryProperty(propertyKey)) {
+            else if (isHistoryProperty(propertyKey)) {
                 int dotIndex = propertyKey.indexOf('.');
-                String positionHistoryName = propertyKey.substring(0, dotIndex);
-                PositionHistoryConfiguration positionHistory =
-                        positionHistoryConfigurationByName.get(positionHistoryName);
-                if (positionHistory == null)
+                String historyName = propertyKey.substring(0, dotIndex);
+                boolean fieldHistory = isFieldHistoryName(historyName);
+                Map<String, HistoryConfiguration> historyConfigurationByName = fieldHistory ?
+                        fieldHistoryConfigurationByName : positionHistoryConfigurationByName;
+                String historyKind = fieldHistory ? "field history" : "position history";
+                HistoryConfiguration history = historyConfigurationByName.get(historyName);
+                if (history == null)
                     throw new IllegalArgumentException(
                             "Invalid property key " + propertyKey +
-                            ": undefined position history " + positionHistoryName);
+                            ": undefined " + historyKind + " " + historyName);
                 switch (propertyKey.substring(dotIndex + 1)) {
-                    case "max-size" -> positionHistoryConfigurationByName.put(
-                            positionHistoryName, new PositionHistoryConfiguration(
+                    case "max-size" -> historyConfigurationByName.put(
+                            historyName, new HistoryConfiguration(
                                     parseUnsignedInteger(propertyValue, 1, 100),
-                                    positionHistory.isolation()));
-                    case "isolation" -> positionHistoryConfigurationByName.put(
-                            positionHistoryName, new PositionHistoryConfiguration(
-                                    positionHistory.maxSize(),
-                                    parsePositionHistoryIsolation(propertyKey,
+                                    history.isolation()));
+                    case "isolation" -> historyConfigurationByName.put(
+                            historyName, new HistoryConfiguration(
+                                    history.maxSize(),
+                                    parseHistoryIsolation(propertyKey,
                                             propertyValue)));
                     default -> throw new IllegalArgumentException(
-                            "Invalid position history property key " + propertyKey);
+                            "Invalid " + historyKind + " property key " + propertyKey);
                 }
                 continue;
             }
@@ -799,7 +806,8 @@ public class ConfigurationParser {
         allComboAndMacroKeys.stream()
                             .filter(key -> BuiltInVirtualKey.screenFilter(key) != null)
                             .forEach(virtualKeys::add);
-        return new Configuration(positionHistoryConfigurationByName, textByRegisterName,
+        return new Configuration(positionHistoryConfigurationByName,
+                fieldHistoryConfigurationByName, textByRegisterName,
                 animationConfigurationByName,
                 new ModeMap(modes), logLevel, keyRedaction, logLastKeyEventsOnExit,
                 logToFile, hideConsole, activeKeyboardLayout,
@@ -1756,6 +1764,8 @@ public class ConfigurationParser {
         String commandName = keyMatcher.group(group4) == null ? group2 :
                 group2 + "." + keyMatcher.group(group4);
         final int group5 = 7;
+        boolean fieldHistoryCommand =
+                keyMatcher.group(group4) != null && isFieldHistoryName(keyMatcher.group(group4));
         switch (group2) {
             case "push-mode-to-history-stack" ->
                     mode.pushModeToHistoryStack.parseReferenceOr(propertyKey,
@@ -2474,16 +2484,17 @@ public class ConfigurationParser {
         return variableNames;
     }
 
-    private static final List<String> POSITION_HISTORY_COMMAND_NAMES = List.of(
-            "save", "unsave", "toggle-save", "clear", "cycle-next", "cycle-previous");
+    private static final List<String> HISTORY_COMMAND_NAMES = List.of(
+            "save", "unsave", "toggle-save", "clear", "cycle-next", "cycle-previous",
+            "cycle-next-completion", "cycle-previous-completion");
 
     /**
-     * First pass: a position history exists as soon as a mode defines a command for it.
+     * First pass: a history exists as soon as a mode defines a command for it.
      */
-    static Set<String> parsePositionHistoryNames(List<String> properties) {
+    static Set<String> parseHistoryNames(List<String> properties) {
         Pattern commandPattern = Pattern.compile("[^.]+-mode\\.(?:" +
-                String.join("|", POSITION_HISTORY_COMMAND_NAMES) + ")\\.([^.]+)");
-        Set<String> positionHistoryNames = new HashSet<>();
+                String.join("|", HISTORY_COMMAND_NAMES) + ")\\.([^.]+)");
+        Set<String> historyNames = new HashSet<>();
         for (String line : properties) {
             Matcher lineMatcher = propertyLinePattern.matcher(line);
             if (!lineMatcher.matches())
@@ -2491,10 +2502,11 @@ public class ConfigurationParser {
             Matcher commandMatcher =
                     commandPattern.matcher(lineMatcher.group(1).strip());
             if (commandMatcher.matches() &&
-                isPositionHistoryName(commandMatcher.group(1)))
-                positionHistoryNames.add(commandMatcher.group(1));
+                (isPositionHistoryName(commandMatcher.group(1)) ||
+                 isFieldHistoryName(commandMatcher.group(1))))
+                historyNames.add(commandMatcher.group(1));
         }
-        return positionHistoryNames;
+        return historyNames;
     }
 
     private static Map<String, AnimationConfiguration> parseAnimationConfigurations(
@@ -2670,7 +2682,8 @@ public class ConfigurationParser {
         return List.of("key-alias", "app-alias", "screen-alias", "color-alias").contains(name) ||
                List.of("configuration-keyboard-layout", "forced-active-keyboard-layout",
                        "keyboard-layout").contains(propertyKey) ||
-               isPositionHistoryName(name) || isAnimationName(name) || isRegisterName(name);
+               isPositionHistoryName(name) || isFieldHistoryName(name) || isAnimationName(name) ||
+               isRegisterName(name);
     }
 
     private static String checkedPositionHistoryName(String propertyName,
@@ -2678,6 +2691,13 @@ public class ConfigurationParser {
         if (positionHistoryName == null || !isPositionHistoryName(positionHistoryName))
             throw new IllegalArgumentException("Invalid " + propertyName + " property key");
         return positionHistoryName;
+    }
+
+    private static String checkedFieldHistoryName(String propertyName,
+                                                  String fieldHistoryName) {
+        if (fieldHistoryName == null || !isFieldHistoryName(fieldHistoryName))
+            throw new IllegalArgumentException("Invalid " + propertyName + " property key");
+        return fieldHistoryName;
     }
 
     private static FieldPlace checkedFieldPlace(String propertyName, String placeName) {
@@ -2702,6 +2722,10 @@ public class ConfigurationParser {
                name.endsWith("-position-history");
     }
 
+    private static boolean isFieldHistoryName(String name) {
+        return name.equals("field-history") || name.endsWith("-field-history");
+    }
+
     private static boolean isRegisterName(String name) {
         return name.endsWith("-register");
     }
@@ -2721,12 +2745,13 @@ public class ConfigurationParser {
     }
 
     /**
-     * Matches a root position history property, e.g. browser-position-history.max-size.
+     * Matches a root history property, e.g. browser-position-history.max-size.
      */
-    private static boolean isPositionHistoryProperty(String propertyKey) {
+    private static boolean isHistoryProperty(String propertyKey) {
         int dotIndex = propertyKey.indexOf('.');
         return dotIndex != -1 && propertyKey.indexOf('.', dotIndex + 1) == -1 &&
-               isPositionHistoryName(propertyKey.substring(0, dotIndex));
+               (isPositionHistoryName(propertyKey.substring(0, dotIndex)) ||
+                isFieldHistoryName(propertyKey.substring(0, dotIndex)));
     }
 
     private static String checkedVariableName(String variableName,
@@ -4294,11 +4319,11 @@ public class ConfigurationParser {
         };
     }
 
-    private static PositionHistoryIsolation parsePositionHistoryIsolation(String propertyKey,
-                                                                         String propertyValue) {
+    private static HistoryIsolation parseHistoryIsolation(String propertyKey,
+                                                          String propertyValue) {
         return switch (propertyValue) {
-            case "none" -> PositionHistoryIsolation.NONE;
-            case "active-app" -> PositionHistoryIsolation.ACTIVE_APP;
+            case "none" -> HistoryIsolation.NONE;
+            case "active-app" -> HistoryIsolation.ACTIVE_APP;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": expected one of " + List.of("none", "active-app"));
@@ -4413,6 +4438,7 @@ public class ConfigurationParser {
         int dotIndex = commandName.indexOf('.');
         String propertyName = dotIndex < 0 ? commandName : commandName.substring(0, dotIndex);
         String argument = dotIndex < 0 ? null : commandName.substring(dotIndex + 1);
+        boolean fieldHistoryCommand = argument != null && isFieldHistoryName(argument);
         return switch (propertyName) {
             case "to" -> {
                 if (argument == null)
@@ -4587,21 +4613,29 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-to property key");
             };
-            case "save" -> new SavePosition(checkedPositionHistoryName(propertyName, argument));
-            case "unsave" ->
+            case "save" -> fieldHistoryCommand ? new SaveFieldText(argument) :
+                    new SavePosition(checkedPositionHistoryName(propertyName, argument));
+            case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
-            case "toggle-save" ->
+            case "toggle-save" -> fieldHistoryCommand ? new ToggleSaveFieldText(argument) :
                     new ToggleSavePosition(checkedPositionHistoryName(propertyName, argument));
             case "clear" -> switch (argument) {
                 case "multiplier" -> new ClearMultiplier();
                 case "field" -> new ClearField();
-                case null, default -> new ClearPositionHistory(
-                        checkedPositionHistoryName(propertyName, argument));
+                case null, default -> fieldHistoryCommand ? new ClearFieldHistory(argument) :
+                        new ClearPositionHistory(
+                                checkedPositionHistoryName(propertyName, argument));
             };
             case "cycle-next" -> "hint".equals(argument) ? new CycleNextHint() :
+                    fieldHistoryCommand ? new CycleNextFieldText(argument) :
                     new CycleNextPosition(checkedPositionHistoryName(propertyName, argument));
             case "cycle-previous" -> "hint".equals(argument) ? new CyclePreviousHint() :
+                    fieldHistoryCommand ? new CyclePreviousFieldText(argument) :
                     new CyclePreviousPosition(checkedPositionHistoryName(propertyName, argument));
+            case "cycle-next-completion" ->
+                    new CycleNextCompletion(checkedFieldHistoryName(propertyName, argument));
+            case "cycle-previous-completion" ->
+                    new CyclePreviousCompletion(checkedFieldHistoryName(propertyName, argument));
             case "start" -> new StartAnimation(
                     checkedAnimationName(propertyName, argument, animationConfigurationByName));
             case "stop" -> "commands".equals(argument) ? new StopCommands() : new StopAnimation(
@@ -5515,10 +5549,10 @@ public class ConfigurationParser {
                 "nudge-target", "nudge-hotspots", "shrink-overlay", "move-overlay-to",
                 "move-target-to", "move-to", "press", "release", "toggle", "start-wheel",
                 "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
-                "cycle-previous", "start", "stop", "break-combo-preparation", "scan", "write",
-                "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to", "undo",
-                "redo", "exit", "restart", "noop", "set-variable", "unset-variable",
-                "reset-variables");
+                "cycle-previous", "cycle-next-completion", "cycle-previous-completion", "start",
+                "stop", "break-combo-preparation", "scan", "write", "break-macro", "move-caret-to",
+                "move-field-range-to", "delete-field-to", "undo", "redo", "exit", "restart", "noop",
+                "set-variable", "unset-variable", "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();
         Property<Map<Combo, List<Command>>> macro;

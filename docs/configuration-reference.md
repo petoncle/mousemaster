@@ -2104,6 +2104,38 @@ The labels never take a letter that you type for the word:
 - No label starts with a character that comes right after a match. If the register has `ba`,
   which matches `bad` and `bag`, no label starts with `d` or `g`: `d` and `g` write.
 
+### Field history
+
+A field history keeps texts of a field, as a [position history](#position-history) keeps
+positions. In this example, Enter saves the text, and the arrows put a saved text back into the
+field:
+
+```properties
+search-mode.save.search-field-history=+enter
+search-mode.cycle-previous-completion.search-field-history=+uparrow
+search-mode.cycle-next-completion.search-field-history=+downarrow
+```
+
+The name of a field history ends with `-field-history`, or is `field-history`. It has the
+`max-size` and `isolation` of a position history, and its empty key: `issearchfieldhistoryempty`
+is pressed while `search-field-history` has no text.
+
+- **`save.<history>`**: Saves the text of the field. A text that is already in the history moves
+  to the newest place. An empty text is not saved.
+- **`unsave.<history>`**: Removes the saved text that is the text of the field.
+- **`toggle-save.<history>`**: Removes the saved text that is the text of the field. If the
+  history does not have it, saves it.
+- **`clear.<history>`**: Removes all the texts.
+- **`cycle-previous.<history>`** / **`cycle-next.<history>`**: Put the previous or the next text
+  of the cycle into the field, with the caret at the end. The cycle has the saved texts, from the
+  oldest to the newest, then the text that the field had before the cycle, and it wraps. So from
+  that text, `cycle-previous` gives the newest saved text.
+- **`cycle-previous-completion.<history>`** / **`cycle-next-completion.<history>`**: The same,
+  but only through the completions of that text: the saved texts that start with it.
+
+A text from the history is one step for `undo.field`. An edit of it starts a new cycle from the
+edited text: the saved text does not change.
+
 ## Console window, exit and restart
 
 ```properties

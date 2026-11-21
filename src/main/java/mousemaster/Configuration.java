@@ -4,7 +4,8 @@ import java.util.Map;
 import java.util.Set;
 
 public record Configuration(
-        Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName,
+        Map<String, HistoryConfiguration> positionHistoryConfigurationByName,
+        Map<String, HistoryConfiguration> fieldHistoryConfigurationByName,
         Map<String, String> textByRegisterName,
         Map<String, AnimationConfiguration> animationConfigurationByName,
         ModeMap modeMap, String logLevel, KeyRedaction keyRedaction,

@@ -120,11 +120,11 @@ public class PositionHistoryTest {
                 browser-position-history.isolation=active-app
                 """);
         assertEquals(Map.of("position-history",
-                        new PositionHistoryConfiguration(16,
-                                PositionHistoryIsolation.NONE),
+                        new HistoryConfiguration(16,
+                                HistoryIsolation.NONE),
                         "browser-position-history",
-                        new PositionHistoryConfiguration(4,
-                                PositionHistoryIsolation.ACTIVE_APP)),
+                        new HistoryConfiguration(4,
+                                HistoryIsolation.ACTIVE_APP)),
                 configuration.positionHistoryConfigurationByName());
     }
 
@@ -134,6 +134,7 @@ public class PositionHistoryTest {
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         HintManager hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
                 configuration.textByRegisterName(), screenManager,
                 new MouseManager(screenManager, null),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
@@ -334,9 +335,9 @@ public class PositionHistoryTest {
         Point first = new Point(10, 10);
         Point second = new Point(20, 20);
         Point third = new Point(30, 30);
-        PositionHistory positionHistory = new PositionHistory(new PositionHistoryKey(
+        PositionHistory positionHistory = new PositionHistory(new HistoryKey(
                 "position-history",
-                new PositionHistoryIsolationKey.NonePositionHistoryIsolationKey()), 10);
+                new HistoryIsolationKey.NoneHistoryIsolationKey()), 10);
         positionHistory.save(first, null);
         positionHistory.save(second, null);
         positionHistory.save(third, null);

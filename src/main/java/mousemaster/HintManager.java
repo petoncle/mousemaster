@@ -3,8 +3,8 @@ package mousemaster;
 import mousemaster.HintMesh.HintMeshBuilder;
 import mousemaster.HintMeshType.HintMeshTypeType;
 import mousemaster.HintMeshType.OcrUnit;
-import mousemaster.PositionHistoryIsolationKey.ActiveAppPositionHistoryIsolationKey;
-import mousemaster.PositionHistoryIsolationKey.NonePositionHistoryIsolationKey;
+import mousemaster.HistoryIsolationKey.ActiveAppHistoryIsolationKey;
+import mousemaster.HistoryIsolationKey.NoneHistoryIsolationKey;
 import mousemaster.RecognizedText.BracketPair;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
@@ -51,14 +51,16 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Mode currentMode;
     private Zoom currentZoom;
     private PositionHistory currentPositionHistory;
-    private final Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName;
+    private final Map<String, HistoryConfiguration> positionHistoryConfigurationByName;
+    private final Map<String, HistoryConfiguration> fieldHistoryConfigurationByName;
     private final Map<String, String> textByRegisterName;
     private String fieldRegister;
     private FieldText fieldText;
     private final List<FieldText> fieldUndoSteps = new ArrayList<>();
     private final List<FieldText> fieldRedoSteps = new ArrayList<>();
     private boolean lastFieldCommandWasWrite;
-    private final Map<PositionHistoryKey, PositionHistory> positionHistoryByKey =
+    private final Map<HistoryKey, FieldHistory> fieldHistoryByKey = new HashMap<>();
+    private final Map<HistoryKey, PositionHistory> positionHistoryByKey =
             new HashMap<>();
     private Point lastSelectedHotspot;
     private Rectangle lastSelectedHintCell;
@@ -123,13 +125,15 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public HintManager(
-            Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName,
+            Map<String, HistoryConfiguration> positionHistoryConfigurationByName,
+            Map<String, HistoryConfiguration> fieldHistoryConfigurationByName,
             Map<String, String> textByRegisterName,
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
             UiAutomation uiAutomation, ActiveAppFinder activeAppFinder,
             KeyRedactor keyRedactor, Vision vision) {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
+        this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
         this.textByRegisterName = new HashMap<>(textByRegisterName);
         this.screenManager = screenManager;
         this.mouseManager = mouseManager;
@@ -1587,6 +1591,34 @@ public class HintManager implements ModeListener, MousePositionListener {
         setFieldText(fieldRedoSteps.removeLast(), false);
     }
 
+    public void saveFieldText(String fieldHistoryName) {
+        if (fieldText != null)
+            fieldHistory(fieldHistoryName).save(fieldText.text());
+    }
+
+    public void unsaveFieldText(String fieldHistoryName) {
+        if (fieldText != null)
+            fieldHistory(fieldHistoryName).unsave(fieldText.text());
+    }
+
+    public void toggleSaveFieldText(String fieldHistoryName) {
+        if (fieldText == null)
+            return;
+        FieldHistory fieldHistory = fieldHistory(fieldHistoryName);
+        if (fieldHistory.texts().contains(fieldText.text()))
+            fieldHistory.unsave(fieldText.text());
+        else
+            fieldHistory.save(fieldText.text());
+    }
+
+    public void cycleFieldText(String fieldHistoryName, int offset, boolean completions) {
+        if (fieldText == null)
+            return;
+        String text = fieldHistory(fieldHistoryName).cycle(offset, fieldText.text(),
+                completions);
+        setFieldText(new FieldText(text, text.length(), text.length()), true);
+    }
+
     private void setFieldRegister(String fieldRegister) {
         this.fieldRegister = fieldRegister;
         fieldUndoSteps.clear();
@@ -2916,24 +2948,41 @@ public class HintManager implements ModeListener, MousePositionListener {
         return positionHistoryConfigurationByName.keySet();
     }
 
+    Set<String> fieldHistoryNames() {
+        return fieldHistoryConfigurationByName.keySet();
+    }
+
+    FieldHistory fieldHistory(String fieldHistoryName) {
+        return fieldHistory(fieldHistoryName, activeAppFinder::activeApp);
+    }
+
+    FieldHistory fieldHistory(String fieldHistoryName, Supplier<App> activeApp) {
+        HistoryConfiguration configuration =
+                fieldHistoryConfigurationByName.get(fieldHistoryName);
+        HistoryKey key = new HistoryKey(fieldHistoryName,
+                isolationKey(configuration.isolation(), activeApp));
+        return fieldHistoryByKey.computeIfAbsent(key,
+                historyKey -> new FieldHistory(configuration.maxSize()));
+    }
+
     PositionHistory positionHistory(String positionHistoryName) {
         return positionHistory(positionHistoryName, activeAppFinder::activeApp);
     }
 
     PositionHistory positionHistory(String positionHistoryName, Supplier<App> activeApp) {
-        PositionHistoryConfiguration configuration =
+        HistoryConfiguration configuration =
                 positionHistoryConfigurationByName.get(positionHistoryName);
-        PositionHistoryKey key = new PositionHistoryKey(positionHistoryName,
+        HistoryKey key = new HistoryKey(positionHistoryName,
                 isolationKey(configuration.isolation(), activeApp));
         return positionHistoryByKey.computeIfAbsent(key,
                 key1 -> new PositionHistory(key1, configuration.maxSize()));
     }
 
-    private static PositionHistoryIsolationKey isolationKey(PositionHistoryIsolation isolation,
-                                                            Supplier<App> activeApp) {
+    private static HistoryIsolationKey isolationKey(HistoryIsolation isolation,
+                                                    Supplier<App> activeApp) {
         return switch (isolation) {
-            case NONE -> new NonePositionHistoryIsolationKey();
-            case ACTIVE_APP -> new ActiveAppPositionHistoryIsolationKey(activeApp.get());
+            case NONE -> new NoneHistoryIsolationKey();
+            case ACTIVE_APP -> new ActiveAppHistoryIsolationKey(activeApp.get());
         };
     }
 

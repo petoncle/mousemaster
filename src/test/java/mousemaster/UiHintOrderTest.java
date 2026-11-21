@@ -203,7 +203,7 @@ public class UiHintOrderTest {
         Future<List<UiElement>> found = CompletableFuture.completedFuture(elements);
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        return new HintManager(Map.of(), Map.of(), screenManager,
+        return new HintManager(Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override

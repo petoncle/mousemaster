@@ -635,8 +635,8 @@ class TextHintTest {
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         MouseManager mouseManager =
                 new MouseManager(screenManager, proxy(MouseController.class));
-        HintManager hintManager = new HintManager(Map.of(), configuration.textByRegisterName(),
-                screenManager, mouseManager, overlay, null,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(),
+                configuration.textByRegisterName(), screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
                 new Vision(overlay, new TextRecognizer() {
                     @Override

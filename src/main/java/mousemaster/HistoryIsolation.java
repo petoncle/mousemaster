@@ -1,6 +1,6 @@
 package mousemaster;
 
-public enum PositionHistoryIsolation {
+public enum HistoryIsolation {
 
     NONE, ACTIVE_APP
 

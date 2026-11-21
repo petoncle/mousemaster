@@ -103,6 +103,7 @@ class TypedKeyKeyboardTest {
                         method.getReturnType() == boolean.class ? false : null);
         keyboardManager = new KeyboardManager(comboWatcher,
                 new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.fieldHistoryConfigurationByName(),
                         configuration.textByRegisterName(), null, null, overlay, null, null,
                         null, null),
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),

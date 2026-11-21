@@ -221,6 +221,24 @@ public class CommandRunner {
             case DeleteFieldTo deleteFieldTo -> hintManager.deleteFieldTo(deleteFieldTo.place());
             case UndoField undoField -> hintManager.undoField();
             case RedoField redoField -> hintManager.redoField();
+            case CycleNextFieldText cycleNextFieldText ->
+                    hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(), 1, false);
+            case CyclePreviousFieldText cyclePreviousFieldText ->
+                    hintManager.cycleFieldText(cyclePreviousFieldText.fieldHistoryName(), -1,
+                            false);
+            case CycleNextCompletion cycleNextCompletion ->
+                    hintManager.cycleFieldText(cycleNextCompletion.fieldHistoryName(), 1, true);
+            case CyclePreviousCompletion cyclePreviousCompletion ->
+                    hintManager.cycleFieldText(cyclePreviousCompletion.fieldHistoryName(), -1,
+                            true);
+            case SaveFieldText saveFieldText ->
+                    hintManager.saveFieldText(saveFieldText.fieldHistoryName());
+            case UnsaveFieldText unsaveFieldText ->
+                    hintManager.unsaveFieldText(unsaveFieldText.fieldHistoryName());
+            case ToggleSaveFieldText toggleSaveFieldText ->
+                    hintManager.toggleSaveFieldText(toggleSaveFieldText.fieldHistoryName());
+            case ClearFieldHistory clearFieldHistory ->
+                    hintManager.fieldHistory(clearFieldHistory.fieldHistoryName()).clear();
 
             case BreakMacro breakMacro -> macroPlayer.breakMacro();
             case StopCommands stopCommands -> {

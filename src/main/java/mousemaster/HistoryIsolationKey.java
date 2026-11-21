@@ -1,0 +1,17 @@
+package mousemaster;
+
+public sealed interface HistoryIsolationKey {
+
+    record NoneHistoryIsolationKey() implements HistoryIsolationKey {
+
+    }
+
+    record ActiveAppHistoryIsolationKey(App activeApp)
+            implements HistoryIsolationKey {
+        @Override
+        public String toString() {
+            return activeApp == null ? "null" : activeApp.executableName();
+        }
+    }
+
+}

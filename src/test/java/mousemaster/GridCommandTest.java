@@ -60,6 +60,7 @@ class GridCommandTest {
                             return null;
                         }));
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
                 configuration.textByRegisterName(),
                 screenManager, mouseManager,
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),

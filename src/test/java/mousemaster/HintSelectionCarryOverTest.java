@@ -46,7 +46,7 @@ class HintSelectionCarryOverTest {
                         shownHintMeshes.add((HintMesh) args[0]);
                     return null;
                 });
-        HintManager hintManager = new HintManager(Map.of(), Map.of(), screenManager,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 overlay, new UiAutomation() {
                     @Override
@@ -89,7 +89,7 @@ class HintSelectionCarryOverTest {
                 List.of(new UiElement(new Rectangle(10, 10, 40, 20)), new UiElement(new Rectangle(500, 300, 40, 20)), new UiElement(new Rectangle(900, 700, 40, 20))));
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        HintManager hintManager = new HintManager(Map.of(), Map.of(), screenManager,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
@@ -184,6 +184,7 @@ class HintSelectionCarryOverTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         return new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
                 configuration.textByRegisterName(),
                 screenManager, new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {

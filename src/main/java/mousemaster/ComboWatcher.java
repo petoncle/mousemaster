@@ -339,9 +339,13 @@ public class ComboWatcher {
                 commandRunner.commandRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
         for (String positionHistoryName : hintManager.positionHistoryNames())
-            setVirtualKeyPressed(BuiltInVirtualKey.positionHistoryKey(positionHistoryName),
+            setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(positionHistoryName),
                     hintManager.positionHistory(positionHistoryName, () -> lastActiveApp)
                                 .positions().isEmpty());
+        for (String fieldHistoryName : hintManager.fieldHistoryNames())
+            setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(fieldHistoryName),
+                    hintManager.fieldHistory(fieldHistoryName, () -> lastActiveApp)
+                                .texts().isEmpty());
         for (String animationName : animationPlayer.animationNames())
             setVirtualKeyPressed(new Key(animationName, null, null),
                     animationPlayer.running(animationName));

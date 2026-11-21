@@ -76,9 +76,8 @@ public final class BuiltInVirtualKey {
         return new Key(screenFilter.toString(), null, null);
     }
 
-    /** Pressed while the position history, of the active app, holds no position. */
-    public static Key positionHistoryKey(String positionHistoryName) {
-        return new Key("is" + positionHistoryName.replace("-", "") + "empty", null, null);
+    public static Key historyIsEmptyKey(String historyName) {
+        return new Key("is" + historyName.replace("-", "") + "empty", null, null);
     }
 
     /** The filter a screen filter key is pressed on, or null if the key is not one. */

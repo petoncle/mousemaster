@@ -41,7 +41,7 @@ class HintCommandFromAWaitTest {
         ModeMap modeMap = configuration.modeMap();
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        HintManager hintManager = new HintManager(Map.of(), Map.of(), screenManager,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), null, () -> new App("test.exe"),
                 new KeyRedactor(KeyRedaction.NONE), null);
