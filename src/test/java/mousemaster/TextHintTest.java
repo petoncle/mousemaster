@@ -390,6 +390,62 @@ class TextHintTest {
     }
 
     @Test
+    void theCellCharacterOffsetPutsTheHotspotOnACharacterBeforeOrAfterTheCell()
+            throws IOException {
+        assertEquals(List.of(new Point(50, 10), new Point(90, 10)), hotspots(filterMode("ba")));
+        assertEquals(0, mode.hotspots().cellCharacterOffset());
+        assertEquals(List.of(new Point(35, 10), new Point(75, 10)),
+                hotspots(filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
+        assertEquals(List.of(new Point(55, 10), new Point(95, 10)),
+                hotspots(filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=1\n"));
+        assertEquals(List.of(new Point(115, 10)),
+                hotspots(filterMode("q") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
+        assertEquals(List.of(new Point(155, 10)),
+                hotspots(filterMode("n") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
+        assertEquals(List.of(new Point(5, 10)),
+                hotspots(filterMode("f") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
+    }
+
+    @Test
+    void theCellCharacterOffsetDoesNotMoveTheHotspotsOfAGrid() throws IOException {
+        String properties = filterMode("ba") + """
+                text-hint-mode.to.grid-mode=+g
+                grid-mode.overlay.type=grid
+                grid-mode.overlay.selection-keys=a b c d
+                grid-mode.hotspots.cell-x-percent=0.25
+                """;
+        assertEquals(gridHotspots(properties), gridHotspots(
+                properties + "grid-mode.hotspots.cell-character-offset=-1\n"));
+    }
+
+    private List<Point> gridHotspots(String properties) throws IOException {
+        HintManager hintManager = hintManager(properties);
+        hintManager.modeChanged(modeMap.get("grid-mode"));
+        HintMesh hintMesh = hintManager.hintMesh();
+        return hintMesh.hints().stream().map(hintMesh::hotspot).toList();
+    }
+
+    @Test
+    void aCycleGoesToTheHotspotsThatTheCellCharacterOffsetMoves() throws IOException {
+        HintManager hintManager = hintManager(
+                filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=-1\n");
+        hintManager.mouseMoved(5, 10);
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(35, 10), hintManager.target());
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(75, 10), hintManager.target());
+        hintManager.cycleHint(true, 1);
+        assertTrue(hintManager.moveFailed());
+        hintManager = hintManager(
+                filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=1\n");
+        hintManager.mouseMoved(115, 10);
+        hintManager.cycleHint(false, 1);
+        assertEquals(new Point(95, 10), hintManager.target());
+        hintManager.cycleHint(false, 1);
+        assertEquals(new Point(55, 10), hintManager.target());
+    }
+
+    @Test
     void cycleNextHintOnAKeyTakesTheMultiplier() throws IOException {
         Path configurationPath = Files.createTempFile("cycle-hint", ".properties");
         Files.write(configurationPath, List.of(
@@ -498,6 +554,11 @@ class TextHintTest {
         for (Hint hint : hintManager(properties).hintMesh().hints())
             rectangles.add(hint.elementRectangle());
         return rectangles;
+    }
+
+    private List<Point> hotspots(String properties) throws IOException {
+        HintMesh hintMesh = hintManager(properties).hintMesh();
+        return hintMesh.hints().stream().map(hintMesh::hotspot).toList();
     }
 
     private HintManager hintManager(String properties) throws IOException {

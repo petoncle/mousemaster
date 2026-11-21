@@ -229,6 +229,18 @@ public class RecognizedText {
                 paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
     }
 
+    /** A move of a number of characters from the first character of the cell, back with a
+     *  negative number. A cell with no character stays. */
+    public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            Point center = characters.get(characterIndex).rectangle().center();
+            if (cell.contains(center.x(), center.y()))
+                return characters.get(movedCharacterIndex(characterIndex,
+                        Math.abs(characterCount), characterCount > 0, true)).rectangle();
+        }
+        return cell;
+    }
+
     public boolean empty() {
         return characters.isEmpty();
     }

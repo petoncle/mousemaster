@@ -829,7 +829,7 @@
 {
   "name":"mousemaster.HotspotConfiguration",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["double","double","mousemaster.MovementConfiguration"] }, {"name":"cellXPercent","parameterTypes":[] }, {"name":"cellYPercent","parameterTypes":[] }, {"name":"movement","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["double","double","int","mousemaster.MovementConfiguration"] }, {"name":"cellXPercent","parameterTypes":[] }, {"name":"cellCharacterOffset","parameterTypes":[] }, {"name":"cellYPercent","parameterTypes":[] }, {"name":"movement","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.IndicatorConfiguration",

@@ -70,6 +70,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Mover hotspotMover = new Mover();
     private double cellXPercent = 0.5;
     private double cellYPercent = 0.5;
+    private int cellCharacterOffset;
     private double hotspotXOffset;
     private double hotspotYOffset;
     private double hotspotFrameDelta;
@@ -680,8 +681,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean hotspotsCentered() {
-        return cellXPercent == 0.5 && cellYPercent == 0.5 && hotspotXOffset == 0 &&
-               hotspotYOffset == 0;
+        return cellXPercent == 0.5 && cellYPercent == 0.5 && cellCharacterOffset == 0 &&
+               hotspotXOffset == 0 && hotspotYOffset == 0;
     }
 
     public void nudgeHotspotsUp(int multiplier) {
@@ -1060,6 +1061,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             hotspotYOffset = 0;
         cellXPercent = hotspots.cellXPercent();
         cellYPercent = hotspots.cellYPercent();
+        cellCharacterOffset =
+                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR ?
+                        hotspots.cellCharacterOffset() : 0;
         hotspotMover.modeChanged(hotspots.movement());
         if (!hintMeshConfiguration.enabled())
             hotspotMover.stopMoves();
@@ -2007,12 +2011,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         return hotspotByKeySequence;
     }
 
-    /** The point that the hotspot settings give in the cell. */
     private Point cellHotspot(Rectangle cell, Point center, Set<Screen> screens) {
+        Rectangle hotspotCell = cellCharacterOffset == 0 ? cell :
+                recognizedText.movedCharacterRectangle(cell, cellCharacterOffset);
         Screen screen = ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
         return screen.rectangle().nearestPoint(
-                Math.round(hotspotCoordinate(cell, true) + hotspotXOffset * screen.scale()),
-                Math.round(hotspotCoordinate(cell, false) + hotspotYOffset * screen.scale()));
+                Math.round(hotspotCoordinate(hotspotCell, true) +
+                           hotspotXOffset * screen.scale()),
+                Math.round(hotspotCoordinate(hotspotCell, false) +
+                           hotspotYOffset * screen.scale()));
     }
 
     private static boolean hasHotspot(Hint hint) {

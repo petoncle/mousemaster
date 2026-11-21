@@ -70,7 +70,8 @@ public class ConfigurationParser {
         extendMovement(target, mouse);
         HotspotConfigurationBuilder hotspots = new HotspotConfigurationBuilder();
         hotspots.cellXPercent(0.5)
-                  .cellYPercent(0.5);
+                  .cellYPercent(0.5)
+                  .cellCharacterOffset(0);
         extendMovement(hotspots.movement(), target);
         WheelBuilder wheel = new WheelBuilder();
         wheel.velocity().initialVelocity(1000d)
@@ -3160,6 +3161,7 @@ public class ConfigurationParser {
         return switch (key) {
             case "cell-x-percent" -> ModePropertyHandler.of(prefix.append("cellXPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellXPercent(v));
             case "cell-y-percent" -> ModePropertyHandler.of(prefix.append("cellYPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellYPercent(v));
+            case "cell-character-offset" -> ModePropertyHandler.of(prefix.append("cellCharacterOffset"), v -> Integer.parseInt(v), v -> hotspots.cellCharacterOffset(v));
             default -> movementHandler(prefix.append("movement"), hotspots.movement(), key);
         };
     }
@@ -4695,6 +4697,8 @@ public class ConfigurationParser {
                         builder.cellXPercent(parent.cellXPercent());
                     if (builder.cellYPercent() == null)
                         builder.cellYPercent(parent.cellYPercent());
+                    if (builder.cellCharacterOffset() == null)
+                        builder.cellCharacterOffset(parent.cellCharacterOffset());
                     extendMovement(builder.movement(), parent.movement());
                 }
             };

@@ -1415,6 +1415,7 @@ presses nudge them. A press of `3` moves them a quarter across.
 |----------|---------|-------------|
 | `hotspots.cell-x-percent` | `0.5` | The place of the hotspot across its cell, from `0` to `1`. `1` is the last pixel of the cell. |
 | `hotspots.cell-y-percent` | `0.5` | The place of the hotspot down its cell, from `0` to `1`. |
+| `hotspots.cell-character-offset` | `0` | With a `ui-ocr` overlay, the hotspot is in the character that is this number of [characters](#points-of-the-text) after the first character of its cell. The count follows the order of the text. A negative number counts the characters before it. `-1` puts the hotspot of a match on the character before the match. |
 
 The speed and nudge properties of `hotspots` are in [Movement properties](#movement-properties).
 

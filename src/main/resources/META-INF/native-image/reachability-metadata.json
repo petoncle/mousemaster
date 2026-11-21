@@ -7166,11 +7166,16 @@
           "parameterTypes": [
             "double",
             "double",
+            "int",
             "mousemaster.MovementConfiguration"
           ]
         },
         {
           "name": "cellXPercent",
+          "parameterTypes": []
+        },
+        {
+          "name": "cellCharacterOffset",
           "parameterTypes": []
         },
         {

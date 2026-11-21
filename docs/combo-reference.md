@@ -511,7 +511,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isscanning`               | A scan for the UI hints of the current mode's overlay runs: from the start of the scan until its hints show. A `ui-vision` or `ui-ocr` scan draws the layers that `isscanning` shows, then starts its capture. |
 | `ismovefailed`             | A move had no place to go. The move is a nudge with `nudge-unit=cell`, a move of the target to a point of the text, or a cycle of the hints. It stays pressed until the next press or release of a key of the keyboard: usually the release of the key of the move. |
 | `isoverlayareamoving`      | The overlay area of the current mode moves: an edge of the area moves or, with `area=active-window`, another window becomes active. A change of the content of the area does not press it. |
-| `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. |
+| `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. The cell character offset is also 0. |
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
 | `ismultiplying`            | There is a [multiplier](configuration-reference.md#multiplier). |
 | `iscommandrunning`         | One of these runs: a move of the mouse, the target or the hotspots, a wheel scroll, a pressed mouse button, or a macro. [`stop.commands`](configuration-reference.md#other-mode-properties) and [`break-macro`](configuration-reference.md#macros) stop them. |
