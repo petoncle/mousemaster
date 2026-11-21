@@ -201,12 +201,12 @@ class PreconditionOnlyMutationTest {
         assertFalse(renderAsCursor(), "a tick must not re-apply a reverted mutation");
     }
 
-    /** ismousepressing and isleftmousepressing are set one after the other, so mutating on
+    /** ismousepressed and isleftmousepressed are set one after the other, so mutating on
      *  both must reach the listeners once, with everything the click changed. */
     @Test
     void aClickNotifiesOnceWithEveryMutationApplied() {
-        load("idle-mode.indicator.size=26 | +ismousepressing -> 50",
-                "idle-mode.indicator.fill-color=#FF0000 | +isleftmousepressing -> #00FF00");
+        load("idle-mode.indicator.size=26 | +ismousepressed -> 50",
+                "idle-mode.indicator.fill-color=#FF0000 | +isleftmousepressed -> #00FF00");
         notifiedModes.clear();
 
         leftClick();
@@ -219,8 +219,8 @@ class PreconditionOnlyMutationTest {
      *  read once an iteration, so the press has to outlive its release to be seen at all. */
     @Test
     void aClickReleasedWithinOneIterationIsStillPressing() {
-        load("idle-mode.indicator.size=26 | _{ismousepressing} -> 50",
-                "idle-mode.indicator.fill-color=#FF0000 | _{isleftmousepressing} -> #00FF00",
+        load("idle-mode.indicator.size=26 | _{ismousepressed} -> 50",
+                "idle-mode.indicator.fill-color=#FF0000 | _{isleftmousepressed} -> #00FF00",
                 "idle-mode.indicator.fill-opacity=1 | _{isidling} -> 0.5");
         MouseManager mouseManager = mouseManager();
         MouseState mouseState = new MouseState(mouseManager);
@@ -243,7 +243,7 @@ class PreconditionOnlyMutationTest {
 
     @Test
     void aMutationDoesNotStopTheCommandsOfTheMode() {
-        load("idle-mode.indicator.size=26 | _{isleftmousepressing} -> 50");
+        load("idle-mode.indicator.size=26 | _{isleftmousepressed} -> 50");
         MouseManager mouseManager = mouseManager();
         mouseManager.modeChanged(comboWatcher.getMutatedMode());
         mouseManager.pressLeft();

@@ -345,8 +345,8 @@ A [mutation](#mode-property-mutation) on a
 mouse state:
 
 ```properties
-normal-mode.indicator.fill-color=#FF0000 | _{iswheeling} -> #FFFF00 | _{ismousepressing} -> #00FF00
-normal-mode.indicator.fill-opacity=0 | _{isleftmousepressing ismoving} -> 1
+normal-mode.indicator.fill-color=#FF0000 | _{iswheeling} -> #FFFF00 | _{ismousepressed} -> #00FF00
+normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 ```
 
 ### Shape
@@ -604,8 +604,8 @@ stop it:
 
 ```properties
 click-burst-animation.duration-millis=500
-_indicator-mode.start.click-burst-animation=+isleftmousepressing | +isrightmousepressing
-_indicator-mode.stop.click-burst-animation=_{clickburstanimation ismousepressing} wait-250
+_indicator-mode.start.click-burst-animation=+isleftmousepressed | +isrightmousepressed
+_indicator-mode.stop.click-burst-animation=_{clickburstanimation ismousepressed} wait-250
 ```
 
 | Property                           | Default   | Description |

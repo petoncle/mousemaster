@@ -696,10 +696,10 @@ magenta arrow mode. **Mouse state overrides it**, applied identically to fill, i
 
 ```properties
 _indicator-mode.indicator.color=#FF0000 | _{iswheeling} -> #FFFF00 \
-  | _{isleftmousepressing | leftmouseanimation} -> #00FF00 \
-  | _{ismiddlemousepressing | middlemouseanimation} -> #FF00FF \
-  | _{isrightmousepressing | rightmouseanimation} -> #00FFFF
-_indicator-mode.indicator.shadow-opacity=0 | _{mouseburst} -> 1 | _{ismousepressing | iswheeling} ^{mouseanimation} -> 1
+  | _{isleftmousepressed | leftmouseanimation} -> #00FF00 \
+  | _{ismiddlemousepressed | middlemouseanimation} -> #FF00FF \
+  | _{isrightmousepressed | rightmouseanimation} -> #00FFFF
+_indicator-mode.indicator.shadow-opacity=0 | _{mouseburst} -> 1 | _{ismousepressed | iswheeling} ^{mouseanimation} -> 1
 ```
 
 Yellow wheeling, green/magenta/cyan for a held left/middle/right button — the same three colors the hint
@@ -708,7 +708,7 @@ boxes use for the same three things. The glow exists only while something is hap
 **A click plays a burst**, built out of three virtual keys pressed together and released in sequence:
 
 ```properties
-_indicator-mode.macro.clickanimation=+isleftmousepressing | +ismiddlemousepressing | +isrightmousepressing -> #mousefill #mouseburst #mouseanimation wait-0 \
+_indicator-mode.macro.clickanimation=+isleftmousepressed | +ismiddlemousepressed | +isrightmousepressed -> #mousefill #mouseburst #mouseanimation wait-0 \
   ~mousefill wait-55 ~mouseburst wait-150 wait-100 ~mouseanimation ~leftmouseanimation ~middlemouseanimation ~rightmouseanimation
 _indicator-mode.indicator.size=26 | _{mouseburst} -> 2 | _{mouseanimation} ^{mouseburst} -> 44
 _indicator-mode.indicator.transition-animation-duration-millis=80 | _{mousefill} -> 0 | _{mouseburst} ^{mousefill} -> 55 | _{mouseanimation} ^{mouseburst} -> 150
@@ -717,7 +717,7 @@ _indicator-mode.indicator.transition-animation-duration-millis=80 | _{mousefill}
 Each key is a stage, mutating `size`, `opacity` and `inner-outline-thickness`, and the matching
 `transition-animation-duration-millis` branch is that stage's length — so the animation is a chain of
 transitions rather than a frame loop. The three `*mouseanimation` keys hold the button's color for the
-whole burst, after `isleftmousepressing` is already gone; clicking again mid-burst restarts it.
+whole burst, after `isleftmousepressed` is already gone; clicking again mid-burst restarts it.
 `_hint-indicator-mode` overrides `opacity` and `inner-outline-thickness` to keep the burst but drop the
 resting disk, so over a hint mesh the indicator shows only while a click is ongoing.
 

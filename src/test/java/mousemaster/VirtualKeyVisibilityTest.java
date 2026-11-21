@@ -95,17 +95,17 @@ class VirtualKeyVisibilityTest {
 
     @Test
     void comboNamingTheBuiltInVirtualKeySeesIt() {
-        load("idle-mode.indicator.render-as-cursor=false | +ismousepressing -> true");
-        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_MOUSE_PRESSING, true);
+        load("idle-mode.indicator.render-as-cursor=false | +ismousepressed -> true");
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_MOUSE_PRESSED, true);
         assertTrue(fired());
     }
 
     @Test
     void builtInVirtualKeyBetweenTwoMovesDoesNotBreakTheCombo() {
-        // +ismousepressing +q names the key, so its event reaches the preparation.
-        load("idle-mode.indicator.render-as-cursor=false | +a +b -> true | +ismousepressing +q -> true");
+        // +ismousepressed +q names the key, so its event reaches the preparation.
+        load("idle-mode.indicator.render-as-cursor=false | +a +b -> true | +ismousepressed +q -> true");
         press("a");
-        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_MOUSE_PRESSING, true);
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_MOUSE_PRESSED, true);
         press("b");
         assertTrue(fired());
     }
@@ -113,10 +113,10 @@ class VirtualKeyVisibilityTest {
     @Test
     void builtInVirtualKeyDoesNotEvictAComboEventFromThePreparation() {
         load("idle-mode.indicator.render-as-cursor=false | +a -a -> true",
-                "idle-mode.indicator.fill-color=#FF0000 | +isleftmousepressing -> #00FF00");
+                "idle-mode.indicator.fill-color=#FF0000 | +isleftmousepressed -> #00FF00");
         press("a");
         advance(50);
-        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSING, true);
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSED, true);
         advance(50);
         comboWatcher.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName("a")));
         assertTrue(fired());

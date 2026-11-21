@@ -288,14 +288,14 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MOVING, mouseState.moving());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_TARGET_MOVING, hintManager.targetMoving());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_WHEELING, mouseState.wheeling());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_MOUSE_PRESSING, mouseState.pressing());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSING,
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MOUSE_PRESSED, mouseState.pressing());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSED,
                 mouseState.leftPressing());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSING,
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSED,
                 mouseState.middlePressing());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_RIGHT_MOUSE_PRESSING,
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_RIGHT_MOUSE_PRESSED,
                 mouseState.rightPressing());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_UNHANDLED_KEY_PRESSING,
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_UNHANDLED_KEY_PRESSED,
                 keyboardState.pressingUnhandledKeyInCurrentMode());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_EMPTY,
                 hintManager.hintMeshEmpty());

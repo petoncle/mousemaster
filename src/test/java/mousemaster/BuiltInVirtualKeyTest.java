@@ -12,11 +12,11 @@ class BuiltInVirtualKeyTest {
     private static final List<Key> KEYS =
             List.of(BuiltInVirtualKey.IS_IDLING, BuiltInVirtualKey.IS_MOVING,
                     BuiltInVirtualKey.IS_TARGET_MOVING,
-                    BuiltInVirtualKey.IS_WHEELING, BuiltInVirtualKey.IS_MOUSE_PRESSING,
-                    BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSING,
-                    BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSING,
-                    BuiltInVirtualKey.IS_RIGHT_MOUSE_PRESSING,
-                    BuiltInVirtualKey.IS_UNHANDLED_KEY_PRESSING,
+                    BuiltInVirtualKey.IS_WHEELING, BuiltInVirtualKey.IS_MOUSE_PRESSED,
+                    BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSED,
+                    BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSED,
+                    BuiltInVirtualKey.IS_RIGHT_MOUSE_PRESSED,
+                    BuiltInVirtualKey.IS_UNHANDLED_KEY_PRESSED,
                     BuiltInVirtualKey.IS_OVERLAY_EMPTY,
                     BuiltInVirtualKey.IS_HOTSPOTS_CENTERED,
                     BuiltInVirtualKey.IS_HOTSPOTS_MOVING);
@@ -41,6 +41,18 @@ class BuiltInVirtualKeyTest {
     void ishintmeshemptyIsTheDeprecatedNameOfIsoverlayempty() {
         assertTrue(parse("idle-mode.indicator.fill-color=#FF0000 | _{ishintmeshempty} -> #00FF00")
                 .virtualKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
+    }
+
+    @Test
+    void thePressingNamesAreTheDeprecatedNamesOfThePressedNames() {
+        assertTrue(parse("idle-mode.indicator.fill-color=#FF0000 | _{ismousepressing} -> " +
+                         "#00FF00 | _{isleftmousepressing isunhandledkeypressing} -> #0000FF",
+                "idle-mode.press.middle=-isrightmousepressing | +ismiddlemousepressing-0-250")
+                .virtualKeys().containsAll(List.of(BuiltInVirtualKey.IS_MOUSE_PRESSED,
+                        BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSED,
+                        BuiltInVirtualKey.IS_RIGHT_MOUSE_PRESSED,
+                        BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSED,
+                        BuiltInVirtualKey.IS_UNHANDLED_KEY_PRESSED)));
     }
 
     @Test

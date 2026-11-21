@@ -82,11 +82,11 @@ class DeprecatedIndicatorStateTest {
         String[] lines = {"idle-mode.indicator.mouse-press.fill-color=#00FF00",
                 "idle-mode.indicator.left-mouse-press.fill-color=#0000FF"};
         assertEquals(Color.parse("#00FF00"), mutatedColor(
-                Set.of(BuiltInVirtualKey.IS_MOUSE_PRESSING,
-                        BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSING), lines));
+                Set.of(BuiltInVirtualKey.IS_MOUSE_PRESSED,
+                        BuiltInVirtualKey.IS_MIDDLE_MOUSE_PRESSED), lines));
         assertEquals(Color.parse("#0000FF"), mutatedColor(
-                Set.of(BuiltInVirtualKey.IS_MOUSE_PRESSING,
-                        BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSING), lines));
+                Set.of(BuiltInVirtualKey.IS_MOUSE_PRESSED,
+                        BuiltInVirtualKey.IS_LEFT_MOUSE_PRESSED), lines));
     }
 
     @Test

@@ -15,15 +15,15 @@ public final class BuiltInVirtualKey {
     public static final Key IS_MOVING = new Key("ismoving", null, null);
     public static final Key IS_TARGET_MOVING = new Key("istargetmoving", null, null);
     public static final Key IS_WHEELING = new Key("iswheeling", null, null);
-    public static final Key IS_MOUSE_PRESSING = new Key("ismousepressing", null, null);
-    public static final Key IS_LEFT_MOUSE_PRESSING =
-            new Key("isleftmousepressing", null, null);
-    public static final Key IS_MIDDLE_MOUSE_PRESSING =
-            new Key("ismiddlemousepressing", null, null);
-    public static final Key IS_RIGHT_MOUSE_PRESSING =
-            new Key("isrightmousepressing", null, null);
-    public static final Key IS_UNHANDLED_KEY_PRESSING =
-            new Key("isunhandledkeypressing", null, null);
+    public static final Key IS_MOUSE_PRESSED = new Key("ismousepressed", null, null);
+    public static final Key IS_LEFT_MOUSE_PRESSED =
+            new Key("isleftmousepressed", null, null);
+    public static final Key IS_MIDDLE_MOUSE_PRESSED =
+            new Key("ismiddlemousepressed", null, null);
+    public static final Key IS_RIGHT_MOUSE_PRESSED =
+            new Key("isrightmousepressed", null, null);
+    public static final Key IS_UNHANDLED_KEY_PRESSED =
+            new Key("isunhandledkeypressed", null, null);
     public static final Key IS_OVERLAY_EMPTY =
             new Key("isoverlayempty", null, null);
     public static final Key IS_HOTSPOTS_CENTERED =
@@ -35,9 +35,9 @@ public final class BuiltInVirtualKey {
     public static final Key IS_MACOS = new Key("ismacos", null, null);
 
     public static final Set<Key> STATIC_KEYS =
-            Set.of(IS_IDLING, IS_MOVING, IS_TARGET_MOVING, IS_WHEELING, IS_MOUSE_PRESSING,
-                    IS_LEFT_MOUSE_PRESSING, IS_MIDDLE_MOUSE_PRESSING,
-                    IS_RIGHT_MOUSE_PRESSING, IS_UNHANDLED_KEY_PRESSING,
+            Set.of(IS_IDLING, IS_MOVING, IS_TARGET_MOVING, IS_WHEELING, IS_MOUSE_PRESSED,
+                    IS_LEFT_MOUSE_PRESSED, IS_MIDDLE_MOUSE_PRESSED,
+                    IS_RIGHT_MOUSE_PRESSED, IS_UNHANDLED_KEY_PRESSED,
                     IS_OVERLAY_EMPTY, IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING,
                     IS_WINDOWS, IS_MACOS);
 

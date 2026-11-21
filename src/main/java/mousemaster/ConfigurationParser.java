@@ -384,7 +384,7 @@ public class ConfigurationParser {
     public static Configuration parse(List<String> properties,
                                       KeyboardLayout platformActiveKeyboardLayout) {
         properties = desugarOverlayKeys(properties);
-        properties = desugarHintMeshEmpty(properties);
+        properties = desugarBuiltInVirtualKeyNames(properties);
         properties = desugarDeprecatedValues(properties);
         properties = desugarGradientKeywords(properties);
         properties = desugarIndicatorStates(properties);
@@ -842,11 +842,11 @@ public class ConfigurationParser {
     private static final List<Map.Entry<String, String>> INDICATOR_STATE_KEYS = List.of(
             Map.entry("move", "ismoving"),
             Map.entry("wheel", "iswheeling"),
-            Map.entry("mouse-press", "ismousepressing"),
-            Map.entry("right-mouse-press", "isrightmousepressing"),
-            Map.entry("middle-mouse-press", "ismiddlemousepressing"),
-            Map.entry("left-mouse-press", "isleftmousepressing"),
-            Map.entry("unhandled-key-press", "isunhandledkeypressing"));
+            Map.entry("mouse-press", "ismousepressed"),
+            Map.entry("right-mouse-press", "isrightmousepressed"),
+            Map.entry("middle-mouse-press", "ismiddlemousepressed"),
+            Map.entry("left-mouse-press", "isleftmousepressed"),
+            Map.entry("unhandled-key-press", "isunhandledkeypressed"));
 
     /**
      * Rewrites the deprecated per-state indicator properties as mutation branches:
@@ -1037,26 +1037,42 @@ public class ConfigurationParser {
         return desugared;
     }
 
-    private static final Pattern hintMeshEmptyPattern =
-            Pattern.compile("(?<![\\w-])ishintmeshempty(?![\\w-])");
+    private static final Map<String, String> builtInVirtualKeyNameByDeprecatedName = Map.of(
+            "ishintmeshempty", "isoverlayempty",
+            "ismousepressing", "ismousepressed",
+            "isleftmousepressing", "isleftmousepressed",
+            "ismiddlemousepressing", "ismiddlemousepressed",
+            "isrightmousepressing", "isrightmousepressed",
+            "isunhandledkeypressing", "isunhandledkeypressed");
+    private static final Pattern deprecatedBuiltInVirtualKeyNamePattern = Pattern.compile(
+            "(?<!\\w)(?<!\\w-)(" +
+            String.join("|", builtInVirtualKeyNameByDeprecatedName.keySet()) +
+            ")(?!\\w)(?!-[a-zA-Z])");
 
     /**
-     * Rewrites the deprecated ishintmeshempty as isoverlayempty:
+     * Rewrites the deprecated names of the built-in virtual keys:
      * a-mode.to.b-mode=_{ishintmeshempty} becomes a-mode.to.b-mode=_{isoverlayempty}.
      */
-    private static List<String> desugarHintMeshEmpty(List<String> properties) {
+    private static List<String> desugarBuiltInVirtualKeyNames(List<String> properties) {
         List<String> desugared = new ArrayList<>(properties.size());
         for (String property : properties) {
             Matcher lineMatcher = propertyLinePattern.matcher(property);
             if (!lineMatcher.matches() ||
-                !hintMeshEmptyPattern.matcher(lineMatcher.group(2)).find()) {
+                !deprecatedBuiltInVirtualKeyNamePattern.matcher(lineMatcher.group(2)).find()) {
                 desugared.add(property);
                 continue;
             }
-            logger.warn("ishintmeshempty in " + lineMatcher.group(1).strip() +
-                        " has been deprecated: use isoverlayempty instead");
-            desugared.add(lineMatcher.group(1).strip() + "=" + hintMeshEmptyPattern.matcher(
-                    lineMatcher.group(2).strip()).replaceAll("isoverlayempty"));
+            String propertyKey = lineMatcher.group(1).strip();
+            Set<String> warnedNames = new HashSet<>();
+            String value = deprecatedBuiltInVirtualKeyNamePattern.matcher(
+                    lineMatcher.group(2).strip()).replaceAll(match -> {
+                String name = builtInVirtualKeyNameByDeprecatedName.get(match.group(1));
+                if (warnedNames.add(match.group(1)))
+                    logger.warn(match.group(1) + " in " + propertyKey +
+                                " has been deprecated: use " + name + " instead");
+                return name;
+            });
+            desugared.add(propertyKey + "=" + value);
         }
         return desugared;
     }

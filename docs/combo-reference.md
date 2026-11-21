@@ -242,7 +242,7 @@ A wait with no ignored keys. Just enforces a time gap.
 ```
 
 A combo made only of a wait, as `#{*}-0`, runs at each switch to the mode. A key that its wait
-ignores without eating it is not part of the combo: `isunhandledkeypressing` and
+ignores without eating it is not part of the combo: `isunhandledkeypressed` and
 `mode-after-unhandled-key-press` still see that key.
 
 ### Wait inside any-order move sets
@@ -493,12 +493,12 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `ismoving`                 | mousemaster is moving the mouse.                                                                                 |
 | `istargetmoving`           | mousemaster is moving the target (`start-move-target`). When the mouse follows the target, it is pressed while the mouse moves. |
 | `iswheeling`               | mousemaster is wheeling.                                                                                         |
-| `ismousepressing`          | mousemaster is holding any mouse button.                                                                         |
-| `isleftmousepressing`      | mousemaster is holding the left mouse button.                                                                    |
-| `ismiddlemousepressing`    | mousemaster is holding the middle mouse button.                                                                  |
-| `isrightmousepressing`     | mousemaster is holding the right mouse button.                                                                   |
+| `ismousepressed`           | mousemaster is holding any mouse button.                                                                         |
+| `isleftmousepressed`       | mousemaster is holding the left mouse button.                                                                    |
+| `ismiddlemousepressed`     | mousemaster is holding the middle mouse button.                                                                  |
+| `isrightmousepressed`      | mousemaster is holding the right mouse button.                                                                   |
 | `isidling`                 | The mouse is neither moving, wheeling, nor pressing a button.                                                     |
-| `isunhandledkeypressing`   | A key that is not part of any combo of the current mode is held.                                                  |
+| `isunhandledkeypressed`    | A key that is not part of any combo of the current mode is held.                                                  |
 | `isoverlayempty`           | The current mode's overlay has been computed and holds no hint. Only [accessibility UI hints](configuration-reference.md#accessibility-ui-hints) and [vision UI hints](configuration-reference.md#vision-ui-hints) can come up empty. |
 | `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. |
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
