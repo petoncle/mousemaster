@@ -1508,6 +1508,25 @@ public class HintManager implements ModeListener, MousePositionListener {
                        .toList();
     }
 
+    /** No label starts with a key that types the character after a match: that key writes. */
+    private List<Key> labelStartKeys(HintMeshConfiguration hintMeshConfiguration,
+                                     List<Key> selectionKeys) {
+        if (hintMeshConfiguration.filter() != HintFilter.MATCHES ||
+            hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
+            return selectionKeys;
+        String matchRegisterText = matchRegisterText(hintMeshConfiguration);
+        if (matchRegisterText.isEmpty())
+            return List.of();
+        Set<String> charactersAfterMatches = recognizedText.charactersAfterMatches(
+                new MatchPattern(matchRegisterText, hintMeshConfiguration.matchCase()));
+        return selectionKeys.stream().filter(key -> {
+            String typedCharacter = key.equals(Key.space) ? " " : key.character();
+            return typedCharacter == null || charactersAfterMatches.stream().allMatch(
+                    character -> new MatchPattern(typedCharacter,
+                            hintMeshConfiguration.matchCase()).matches(character).isEmpty());
+        }).toList();
+    }
+
     private boolean hintsOnMatches(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.filter() == HintFilter.MATCHES &&
                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR &&
@@ -1923,9 +1942,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             List<Point> positions = currentPositionHistory.positions();
             int hintCount = positions.size();
             List<Hint> hints = new ArrayList<>(hintCount);
-            List<List<Key>> keySequences = keySequences(
-                    hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys(),
-                    hintCount, type.labelLength());
+            List<Key> selectionKeys =
+                    hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
+            List<List<Key>> keySequences =
+                    keySequences(selectionKeys, selectionKeys, hintCount, type.labelLength());
             for (Point point : positions) {
                 if (areaOverride != null && !areaOverride.contains(point.x(), point.y()))
                     continue;
@@ -2129,8 +2149,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void buildUiHints(HintMeshConfiguration hintMeshConfiguration,
                            ScreenFilter screenFilter,
                            List<UiElement> uiElements, List<Hint> hints) {
+        List<Key> selectionKeys =
+                hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
         List<List<Key>> keySequences = keySequences(
-                hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys(),
+                labelStartKeys(hintMeshConfiguration, selectionKeys), selectionKeys,
                 uiElements.size(), hintMeshConfiguration.type().labelLength());
         for (int i = 0; i < uiElements.size(); i++) {
             UiElement element = uiElements.get(i);
@@ -2139,26 +2161,29 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
-    private static List<List<Key>> keySequences(List<Key> keys, int hintCount,
-                                                LabelLength labelLength) {
-        if (keys.isEmpty())
+    private static List<List<Key>> keySequences(List<Key> startKeys, List<Key> keys,
+                                                int hintCount, LabelLength labelLength) {
+        if (startKeys.isEmpty())
             return Collections.nCopies(hintCount, List.of());
         return switch (labelLength) {
-            case SHORTEST -> shortestLengthKeySequences(keys, hintCount);
-            case EQUAL -> equalLengthKeySequences(keys, hintCount);
+            case SHORTEST -> shortestLengthKeySequences(startKeys, keys, hintCount);
+            case EQUAL -> equalLengthKeySequences(startKeys, keys, hintCount);
         };
     }
 
-    private static List<List<Key>> shortestLengthKeySequences(List<Key> keys, int hintCount) {
+    private static List<List<Key>> shortestLengthKeySequences(List<Key> startKeys,
+                                                              List<Key> keys,
+                                                              int hintCount) {
         List<List<Key>> keySequences = new ArrayList<>(hintCount);
         for (int hintIndex = 0; hintIndex < hintCount; hintIndex++)
-            keySequences.add(shortestLengthKeySequence(keys, hintCount, hintIndex));
+            keySequences.add(shortestLengthKeySequence(startKeys, keys, hintCount, hintIndex));
         return keySequences;
     }
 
-    private static List<List<Key>> equalLengthKeySequences(List<Key> keys, int hintCount) {
+    private static List<List<Key>> equalLengthKeySequences(List<Key> startKeys, List<Key> keys,
+                                                           int hintCount) {
         int length = 1;
-        for (long keySequenceCount = keys.size(); keySequenceCount < hintCount;
+        for (long keySequenceCount = startKeys.size(); keySequenceCount < hintCount;
              keySequenceCount *= keys.size())
             length++;
         List<List<Key>> keySequences = new ArrayList<>(hintCount);
@@ -2182,7 +2207,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             for (int[] keyIndexes : newKeyIndexSequences) {
                 if (keySequences.size() == hintCount)
                     break;
-                keySequences.add(Arrays.stream(keyIndexes).mapToObj(keys::get).toList());
+                if (startKeys.contains(keys.get(keyIndexes[0])))
+                    keySequences.add(Arrays.stream(keyIndexes).mapToObj(keys::get).toList());
             }
         }
         return keySequences;
@@ -2375,13 +2401,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         // Give up trying to have (column prefix)(row suffix).
         // Just try to minimize the hint length.
-        return shortestLengthKeySequence(keys, hintCount, hintIndex);
+        return shortestLengthKeySequence(keys, keys, hintCount, hintIndex);
     }
 
-    private static List<Key> shortestLengthKeySequence(List<Key> keys, int hintCount,
-                                                       int hintIndex) {
+    private static List<Key> shortestLengthKeySequence(List<Key> startKeys, List<Key> keys,
+                                                       int hintCount, int hintIndex) {
         int keyCount = keys.size();
-        int shortHintCount = keyCount;
+        int shortHintCount = startKeys.size();
         int firstKeyDivisor = 1;
         while ((long) shortHintCount * keyCount <= hintCount) {
             shortHintCount *= keyCount;
@@ -2391,7 +2417,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         int shortHintIndex = hintIndex < shortHintCount ? hintIndex :
                 shortHintCount + (hintIndex - shortHintCount) / keyCount;
         List<Key> keySequence = new ArrayList<>();
-        for (int divisor = firstKeyDivisor; divisor != 0; divisor /= keyCount)
+        keySequence.add(startKeys.get(shortHintIndex / firstKeyDivisor));
+        for (int divisor = firstKeyDivisor / keyCount; divisor != 0; divisor /= keyCount)
             keySequence.add(keys.get(shortHintIndex / divisor % keyCount));
         if (hintIndex >= shortHintCount)
             keySequence.add(keys.get((hintIndex - shortHintCount) % keyCount));
@@ -2753,6 +2780,14 @@ public class HintManager implements ModeListener, MousePositionListener {
                     hintMeshConfiguration, screenFilter, currentZoom, false, true);
             lastHintCommandSupercedesOtherCommands = true;
         }
+    }
+
+    public boolean labelContinuesWith(Key key) {
+        if (pendingUiHintQuery != null || hintMesh == null || hintJustSelected)
+            return false;
+        List<Key> keySequence = new ArrayList<>(hintMesh.selectedKeySequence());
+        keySequence.add(key);
+        return hintMesh.hints().stream().anyMatch(hint -> hint.startsWith(keySequence));
     }
 
     /**

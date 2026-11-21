@@ -2035,6 +2035,32 @@ search-mode.clear.field=+backspace
 - While the overlay matches the register of the field, a change of the text builds the hints again
   from the text of the last scan.
 
+A jump to a word of the screen takes a few keys: you type the start of the word, then the label
+of its hint. The same letters write into the field and select a hint:
+
+```properties
+jump-mode.overlay.type=ui-ocr
+jump-mode.overlay.match-register=jump-register
+jump-mode.overlay.filter=matches
+jump-mode.overlay.selection-keys=a s d f g h j k l
+jump-mode.field-register=jump-register
+jump-mode.clear.field=+isenteringmode
+jump-mode.write.field=+characterkey
+```
+
+At each key:
+
+- The key selects if it is the next key of a label: the first key, or the key after the label keys
+  that you typed.
+- Else it writes into the field, and its other commands do not run.
+  `eat-unused-selection-keys` does not apply to it.
+
+The labels never take a letter that you type for the word:
+
+- While the register is empty, the hints have no labels, so the first letter writes.
+- No label starts with a character that comes right after a match. If the register has `ba`,
+  which matches `bad` and `bag`, no label starts with `d` or `g`: `d` and `g` write.
+
 ## Console window, exit and restart
 
 ```properties

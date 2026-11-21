@@ -65,6 +65,18 @@ class FieldTest {
         assertEquals(new Point(155, 10), harness.target());
     }
 
+    /**
+     * The jump of vim: the letters write and select. An empty text gives no labels, so b writes.
+     * After "ba", r and z continue matches, so no label starts with them, and z writes. "baz"
+     * has one match, its label is b, and b selects it.
+     */
+    @Test
+    void aKeyThatWritesSelectsOnlyWhenALabelContinuesWithIt() throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.selection-keys=b z r s d");
+        harness.keys("b a z b");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
     @Test
     void aMacroWritesTheCharacterOfTheKeyThatStartedItAfterATap() throws IOException {
         MousemasterHarness harness = open("virtual-key.tapped=released",

@@ -1418,6 +1418,15 @@ public class ComboWatcher {
         if (commands.isEmpty())
             return false;
         boolean switchedMode = false;
+        // A key that selects and writes selects if it continues a label, else it only writes.
+        if (ofKeyEvent && commands.stream().anyMatch(Command.SelectHintKey.class::isInstance) &&
+            commands.stream().anyMatch(Command.WriteField.class::isInstance)) {
+            if (hintManager.labelContinuesWith(comboCompletingKeyEvent.key()))
+                commands.removeIf(Command.WriteField.class::isInstance);
+            else
+                commands.subList(waitingCommandCount, commands.size())
+                        .removeIf(command -> !(command instanceof Command.WriteField));
+        }
         // Run hint selection/deselection commands first, before variable and
         // mutation commands. If a hint command supersedes the other commands of
         // its key event, skip them: the commands still waiting from earlier events run.

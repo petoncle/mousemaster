@@ -6,8 +6,10 @@ import mousemaster.platform.UiAutomation.UiElement;
 
 import java.text.BreakIterator;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
@@ -181,18 +183,8 @@ public class RecognizedText {
         for (int paragraphIndex = 0; paragraphIndex < paragraphStartCharacterIndexes.size();
              paragraphIndex++) {
             TreeMap<Integer, TextCharacter> characterByParagraphTextIndex = new TreeMap<>();
-            StringBuilder paragraphText = new StringBuilder();
-            for (TextCharacter character : characters.subList(
-                    paragraphStartCharacterIndexes.get(paragraphIndex),
-                    paragraphEndCharacterIndex(paragraphIndex))) {
-                if (character.emptyLine())
-                    continue;
-                if (character.longWordStart() && !paragraphText.isEmpty())
-                    paragraphText.append(' ');
-                characterByParagraphTextIndex.put(paragraphText.length(), character);
-                paragraphText.append(character.text());
-            }
-            for (MatchPattern.Match match : matchPattern.matches(paragraphText.toString())) {
+            String paragraphText = paragraphText(paragraphIndex, characterByParagraphTextIndex);
+            for (MatchPattern.Match match : matchPattern.matches(paragraphText)) {
                 List<TextCharacter> matchedCharacters = List.copyOf(characterByParagraphTextIndex
                         .subMap(match.startIndex(), match.endIndex())
                         .values());
@@ -215,6 +207,38 @@ public class RecognizedText {
             }
         }
         return elements;
+    }
+
+    public Set<String> charactersAfterMatches(MatchPattern matchPattern) {
+        Set<String> charactersAfterMatches = new HashSet<>();
+        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
+        for (int paragraphIndex = 0; paragraphIndex < paragraphStartCharacterIndexes.size();
+             paragraphIndex++) {
+            String paragraphText = paragraphText(paragraphIndex, new TreeMap<>());
+            characterBreaks.setText(paragraphText);
+            for (MatchPattern.Match match : matchPattern.matches(paragraphText))
+                if (match.endIndex() < paragraphText.length())
+                    charactersAfterMatches.add(paragraphText.substring(match.endIndex(),
+                            characterBreaks.following(match.endIndex())));
+        }
+        return charactersAfterMatches;
+    }
+
+    /** Fills characterByParagraphTextIndex. */
+    private String paragraphText(int paragraphIndex,
+                                 TreeMap<Integer, TextCharacter> characterByParagraphTextIndex) {
+        StringBuilder paragraphText = new StringBuilder();
+        for (TextCharacter character : characters.subList(
+                paragraphStartCharacterIndexes.get(paragraphIndex),
+                paragraphEndCharacterIndex(paragraphIndex))) {
+            if (character.emptyLine())
+                continue;
+            if (character.longWordStart() && !paragraphText.isEmpty())
+                paragraphText.append(' ');
+            characterByParagraphTextIndex.put(paragraphText.length(), character);
+            paragraphText.append(character.text());
+        }
+        return paragraphText.toString();
     }
 
     public List<TextCharacter> paragraphCharacters(Point point) {
