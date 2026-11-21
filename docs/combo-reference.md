@@ -305,6 +305,20 @@ With `*`, the alias expands into individual moves for **each key** in the alias.
 {*directionkey}      equivalent to: {i k j l} (taps in any order)
 ```
 
+### The press of a key that types: `+characterkey`
+
+`characterkey` is a built-in alias: the press of a key that types a character, with the modifier
+keys that are pressed. The active keyboard layout gives the character of the key, with Shift or
+AltGr if one of them is pressed. Space types a space.
+
+```
++characterkey        press a, 9, or 9 with Shift, but not 9 with Ctrl, enter or leftarrow
++!characterkey       press a key that types no character
+```
+
+A Ctrl key, the left Alt key or a Windows key types no character. A configuration cannot
+declare an alias with this name, and a precondition cannot have it.
+
 ### Aliases in wait moves
 
 Aliases can be used in wait moves:

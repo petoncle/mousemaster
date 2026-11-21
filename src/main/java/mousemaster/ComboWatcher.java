@@ -45,6 +45,7 @@ public class ComboWatcher {
     private final KeyboardLayout activeKeyboardLayout;
     private final Set<Key> sequenceModifierKeys;
     private final Map<Key, Key> modifiedTypedKeyByModifiedKey = new HashMap<>();
+    private final Map<Key, String> typedTextByKey = new HashMap<>();
     private Set<Key> currentModePressedPreconditionKeys;
     private Set<Key> currentModeSequenceKeys = Set.of();
     private List<ModeListener> modeListeners;
@@ -740,6 +741,7 @@ public class ComboWatcher {
     /** For a key of the keyboard, or a virtual key that a sequence of the mode names. */
     public KeyEventMatch matchKeyEvent(KeyEvent event) {
         Key modifiedTypedKey;
+        String typedText;
         if (event.isPress()) {
             modifiedTypedKey = activeKeyboardLayout.modifiedTypedKeyFromPress(event.key(),
                     currentlyPressedComboKeys);
@@ -747,12 +749,21 @@ public class ComboWatcher {
                 modifiedTypedKeyByModifiedKey.remove(event.key());
             else
                 modifiedTypedKeyByModifiedKey.put(event.key(), modifiedTypedKey);
+            typedText = activeKeyboardLayout.typedText(event.key(), currentlyPressedComboKeys);
+            if (typedText == null)
+                typedTextByKey.remove(event.key());
+            else
+                typedTextByKey.put(event.key(), typedText);
         }
-        else
+        else {
             modifiedTypedKey = modifiedTypedKeyByModifiedKey.remove(event.key());
+            typedText = typedTextByKey.remove(event.key());
+        }
         return matchTypedKeyEvent(event.isPress() ?
-                new KeyEvent.PressKeyEvent(event.time(), event.key(), modifiedTypedKey) :
-                new KeyEvent.ReleaseKeyEvent(event.time(), event.key(), modifiedTypedKey));
+                new KeyEvent.PressKeyEvent(event.time(), event.key(), modifiedTypedKey,
+                        typedText) :
+                new KeyEvent.ReleaseKeyEvent(event.time(), event.key(), modifiedTypedKey,
+                        typedText));
     }
 
     private KeyEventMatch matchTypedKeyEvent(KeyEvent event) {
@@ -1964,6 +1975,7 @@ public class ComboWatcher {
         // virtual key has nothing there to reconcile with.
         currentlyPressedComboKeys.removeIf(key -> !virtualKeys.contains(key));
         modifiedTypedKeyByModifiedKey.clear();
+        typedTextByKey.clear();
     }
 
     public void reset(Key comboPreparationBreakerKey) {
@@ -1972,6 +1984,7 @@ public class ComboWatcher {
         currentlyPressedCompletedComboKeys.remove(comboPreparationBreakerKey);
         currentlyPressedComboKeys.remove(comboPreparationBreakerKey);
         modifiedTypedKeyByModifiedKey.remove(comboPreparationBreakerKey);
+        typedTextByKey.remove(comboPreparationBreakerKey);
         refreshPreconditionOnlyMutations();
         notifyCombosRan();
     }

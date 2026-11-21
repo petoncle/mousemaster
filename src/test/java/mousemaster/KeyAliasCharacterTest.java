@@ -80,6 +80,26 @@ class KeyAliasCharacterTest {
         assertEquals(PRESS, ranCommands);
     }
 
+    /** Enter types no character, and Ctrl+V runs only its own line. */
+    @Test
+    void characterkeyIsAPressThatTypesACharacter() {
+        load("us-qwerty", "idle-mode.press.middle=+characterkey",
+                "idle-mode.press.left=_{leftctrl} +v");
+        for (String keyName : List.of("a", "9", "space", "enter")) {
+            press(keyName);
+            release(keyName);
+        }
+        press("leftshift");
+        press("9");
+        release("9");
+        release("leftshift");
+        press("leftctrl");
+        press("v");
+        assertEquals(List.of(new Command.PressMiddle(), new Command.PressMiddle(),
+                new Command.PressMiddle(), new Command.PressMiddle(),
+                new Command.PressLeft()), ranCommands);
+    }
+
     @Test
     void theKeyAloneDoesNotTypeTheCharacter() {
         load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");

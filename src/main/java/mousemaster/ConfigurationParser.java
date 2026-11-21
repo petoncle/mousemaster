@@ -412,6 +412,10 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException("Screen alias " + aliasName +
                                                    " collides with a key alias name");
         });
+        if (keyAliases.put(KeyAlias.CHARACTER_KEY, new KeyAlias(KeyAlias.CHARACTER_KEY,
+                activeKeyboardLayout.characterKeys())) != null)
+            throw new IllegalArgumentException("Key alias " + KeyAlias.CHARACTER_KEY +
+                                               " is an alias of mousemaster");
         Map<String, AppAlias> appAliases = configurationAliases.appAliasByName;
         Set<String> allVariableNames = parseVariableNames(properties, keyAliases, keyResolver);
 

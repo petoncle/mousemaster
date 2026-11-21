@@ -191,6 +191,9 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
         KeyAlias alias = aliases.get(keyString);
         if (alias == null)
             return Set.of(keyResolver.resolve(keyString));
+        if (alias.name().equals(KeyAlias.CHARACTER_KEY))
+            throw new IllegalArgumentException(KeyAlias.CHARACTER_KEY +
+                                               " is a press that types a character, and not a key of a precondition");
         return Set.copyOf(alias.keys());
     }
 

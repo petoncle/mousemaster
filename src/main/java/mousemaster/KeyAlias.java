@@ -13,4 +13,7 @@ import java.util.List;
  * _{alias1 alias2} one or more keys of alias1 must be pressed, and same for alias2
  */
 public record KeyAlias(String name, List<Key> keys) {
+
+    public static final String CHARACTER_KEY = "characterkey";
+
 }

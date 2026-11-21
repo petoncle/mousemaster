@@ -9,7 +9,9 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStreamReader;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -204,20 +206,46 @@ public final class KeyboardLayout {
     public Key modifiedTypedKeyFromPress(Key candidateModifiedKey, Set<Key> candidateModifierKeys) {
         boolean shift = candidateModifierKeys.contains(Key.leftshift) ||
                         candidateModifierKeys.contains(Key.rightshift);
-        boolean altgr = candidateModifierKeys.contains(Key.rightalt);
-        if (shift == altgr || candidateModifierKeys.contains(Key.leftctrl) ||
-            candidateModifierKeys.contains(Key.rightctrl) ||
-            candidateModifierKeys.contains(Key.leftalt) ||
-            candidateModifierKeys.contains(Key.leftwin) ||
-            candidateModifierKeys.contains(Key.rightwin))
+        if (shift == candidateModifierKeys.contains(Key.rightalt) ||
+            candidateModifiedKey.equals(Key.space))
             return null;
+        String text = typedText(candidateModifiedKey, candidateModifierKeys);
+        return text == null ? null : Key.ofCharacter(text);
+    }
+
+    /** The text that the key types while the modifier keys are pressed, or null. A Ctrl key,
+     *  the left Alt key or a Windows key types no text. The layout gives space no text, and
+     *  it types a space. */
+    public String typedText(Key key, Set<Key> modifierKeys) {
+        boolean shift = modifierKeys.contains(Key.leftshift) ||
+                        modifierKeys.contains(Key.rightshift);
+        boolean altgr = modifierKeys.contains(Key.rightalt);
+        if (shift && altgr || modifierKeys.contains(Key.leftctrl) ||
+            modifierKeys.contains(Key.rightctrl) || modifierKeys.contains(Key.leftalt) ||
+            modifierKeys.contains(Key.leftwin) || modifierKeys.contains(Key.rightwin))
+            return null;
+        if (key.equals(Key.space))
+            return altgr ? null : " ";
         for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(candidateModifiedKey)) {
-                String text = shift ? keyboardLayoutKey.shiftText : keyboardLayoutKey.altgrText;
-                return text == null ? null : Key.ofCharacter(text);
+            if (keyboardLayoutKey.key.equals(key)) {
+                String text = shift ? keyboardLayoutKey.shiftText :
+                        altgr ? keyboardLayoutKey.altgrText : keyboardLayoutKey.text;
+                return text == null || text.isEmpty() ? null : text;
             }
         }
         return null;
+    }
+
+    public List<Key> characterKeys() {
+        Set<Key> characterKeys = new LinkedHashSet<>();
+        for (KeyboardLayoutKey keyboardLayoutKey : keys)
+            for (String text : Arrays.asList(keyboardLayoutKey.text, keyboardLayoutKey.shiftText,
+                    keyboardLayoutKey.altgrText))
+                if (text != null && !text.isEmpty())
+                    characterKeys.add(text.equals(keyboardLayoutKey.text) ?
+                            keyboardLayoutKey.key : Key.ofCharacter(text));
+        characterKeys.add(Key.space);
+        return List.copyOf(characterKeys);
     }
 
     public int scanCode(Key key) {
