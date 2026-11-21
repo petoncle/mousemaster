@@ -241,6 +241,10 @@ A wait with no ignored keys. Just enforces a time gap.
 #!{myalias}-0-2000   ignore non-myalias keys for up to 2000ms
 ```
 
+A combo made only of a wait, as `#{*}-0`, runs at each switch to the mode. A key that its wait
+ignores without eating it is not part of the combo: `isunhandledkeypressing` and
+`mode-after-unhandled-key-press` still see that key.
+
 ### Wait inside any-order move sets
 
 Inside braces, the wait applies to events interleaved between the other moves in the same set.

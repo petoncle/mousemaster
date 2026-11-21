@@ -824,6 +824,9 @@ public class ComboWatcher {
             if (event.isPress()) {
                 for (Combo combo : leadingWaitBeginTimeByCombo.keySet()) {
                     WaitComboMove waitMove = ((WaitMoveSet) combo.sequence().moveSets().getFirst()).waitMove();
+                    // A combo made only of a wait that lets the keys through uses no key.
+                    if (combo.sequence().allWaitMoveSets() && !waitMove.ignoredKeysEatEvents())
+                        continue;
                     if (waitMove.matchesEvent(event)) {
                         isIgnoredByLeadingWait = true;
                         if (waitMove.ignoredKeysEatEvents())
