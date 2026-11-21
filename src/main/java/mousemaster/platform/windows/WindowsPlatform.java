@@ -456,6 +456,21 @@ public class WindowsPlatform implements Platform {
         return console;
     }
 
+    @Override
+    public void setClipboardText(String text) {
+        if (!ExtendedUser32.INSTANCE.OpenClipboard(null)) {
+            logger.warn("Unable to open the clipboard (error " + Native.getLastError() + ")");
+            return;
+        }
+        ExtendedUser32.INSTANCE.EmptyClipboard();
+        Pointer memory = ExtendedKernel32.INSTANCE.GlobalAlloc(ExtendedKernel32.GMEM_MOVEABLE,
+                (text.length() + 1L) * Native.WCHAR_SIZE);
+        ExtendedKernel32.INSTANCE.GlobalLock(memory).setWideString(0, text);
+        ExtendedKernel32.INSTANCE.GlobalUnlock(memory);
+        ExtendedUser32.INSTANCE.SetClipboardData(ExtendedUser32.CF_UNICODETEXT, memory);
+        ExtendedUser32.INSTANCE.CloseClipboard();
+    }
+
     /**
      * A release is sometimes never received. Eating a press keeps it out of the key
      * state GetAsyncKeyState reads, so an eaten key always looks released and only not

@@ -547,6 +547,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isdarktheme`              | The OS has its dark theme. A change of the theme draws the layers again. |
 | `iscapslockon`             | Caps Lock is on. |
 | `iscomposing`              | A dead key waits for the key after it: from the press of the dead key to the press that ends it. |
+| `isfieldempty`             | The current mode has a [field](configuration-reference.md#registers), and the text of the field is empty. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |

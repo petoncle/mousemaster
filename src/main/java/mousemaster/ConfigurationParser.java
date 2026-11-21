@@ -4669,6 +4669,21 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid redo property key");
             };
+            case "copy" -> switch (argument) {
+                case "field" -> new CopyField();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid copy property key");
+            };
+            case "cut" -> switch (argument) {
+                case "field" -> new CutField();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid cut property key");
+            };
+            case "paste" -> switch (argument) {
+                case "field" -> new PasteField();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid paste property key");
+            };
             case "exit" -> new Exit();
             case "restart" -> new Restart();
             case "noop" -> new Noop(argument == null ? "" : argument);
@@ -5551,8 +5566,8 @@ public class ConfigurationParser {
                 "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
                 "cycle-previous", "cycle-next-completion", "cycle-previous-completion", "start",
                 "stop", "break-combo-preparation", "scan", "write", "break-macro", "move-caret-to",
-                "move-field-range-to", "delete-field-to", "undo", "redo", "exit", "restart", "noop",
-                "set-variable", "unset-variable", "reset-variables");
+                "move-field-range-to", "delete-field-to", "undo", "redo", "copy", "cut", "paste",
+                "exit", "restart", "noop", "set-variable", "unset-variable", "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();
         Property<Map<Combo, List<Command>>> macro;

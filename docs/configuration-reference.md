@@ -2067,12 +2067,20 @@ search-mode.delete-field-to.character-left=+backspace
 - **`delete-field-to.<place>`**: Removes the text between the caret and the place. With a range,
   removes the range only.
 - **`clear.field`**: Removes all the text.
+- **`copy.field`**: Copies the range to the clipboard. Without a range, copies all the text. An
+  empty text is not copied: the clipboard keeps its text.
+- **`cut.field`**: Does `copy.field`, then removes the text that it copied.
+- **`paste.field`**: Writes the text of the clipboard at the caret. The text replaces the range,
+  and each line break becomes a space. A clipboard with no text writes nothing.
 - **`undo.field`**, **`redo.field`**: Go one step back or forward in the changes of the text.
   Each command that changes the text is a step, and the writes that come one after the other are
   one step. The field keeps its last 100 steps.
 - The field commands of a key run after its hint selection commands and before its other
   commands. With `overlay.filter=matches`, a key that writes and runs `cycle-next.hint` goes to a
   match of the new text.
+- The built-in virtual key `isfieldempty` is pressed while the text of the field is empty:
+  `search-mode.to.idle-mode=_{isfieldempty} +backspace` leaves the mode on Backspace in an empty
+  field.
 - While the overlay matches the register of the field, a change of the text builds the hints again
   from the text of the last scan.
 

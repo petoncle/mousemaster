@@ -505,6 +505,10 @@
   "methods":[{"name":"initialize","parameterTypes":[] }]
 },
 {
+  "name":"io.qt.gui.QClipboard",
+  "fields":[{"name":"changed"}, {"name":"dataChanged"}, {"name":"findBufferChanged"}, {"name":"selectionChanged"}]
+},
+{
   "name":"io.qt.gui.QGuiApplication",
   "fields":[{"name":"applicationDisplayNameChanged"}, {"name":"applicationStateChanged"}, {"name":"commitDataRequest"}, {"name":"focusObjectChanged"}, {"name":"focusWindowChanged"}, {"name":"fontChanged"}, {"name":"fontDatabaseChanged"}, {"name":"lastWindowClosed"}, {"name":"layoutDirectionChanged"}, {"name":"paletteChanged"}, {"name":"primaryScreenChanged"}, {"name":"saveStateRequest"}, {"name":"screenAdded"}, {"name":"screenRemoved"}]
 },

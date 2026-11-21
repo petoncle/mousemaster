@@ -221,6 +221,9 @@ public class CommandRunner {
             case DeleteFieldTo deleteFieldTo -> hintManager.deleteFieldTo(deleteFieldTo.place());
             case UndoField undoField -> hintManager.undoField();
             case RedoField redoField -> hintManager.redoField();
+            case CopyField copyField -> hintManager.copyField(platform);
+            case CutField cutField -> hintManager.cutField(platform);
+            case PasteField pasteField -> hintManager.pasteField(platform);
             case CycleNextFieldText cycleNextFieldText ->
                     hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(), 1, false);
             case CyclePreviousFieldText cyclePreviousFieldText ->

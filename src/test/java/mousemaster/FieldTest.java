@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -194,6 +195,100 @@ class FieldTest {
         MousemasterHarness harness = open("search-mode.clear.field=+backspace");
         harness.keys("b a backspace z enter");
         assertEquals(new Point(155, 10), harness.target());
+    }
+
+    @Test
+    void copyFieldWithoutARangeCopiesAllTheText() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c");
+        harness.keys("b a z +leftctrl c -leftctrl");
+        assertEquals("baz", harness.clipboardText());
+    }
+
+    @Test
+    void copyFieldCopiesTheRange() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.copy.field=_{leftctrl} +c");
+        harness.keys("b a z +leftshift leftarrow -leftshift +leftctrl c -leftctrl");
+        assertEquals("z", harness.clipboardText());
+    }
+
+    @Test
+    void copyFieldOfAnEmptyTextKeepsTheClipboard() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c");
+        harness.setClipboardText("bar");
+        harness.keys("+leftctrl c -leftctrl");
+        assertEquals("bar", harness.clipboardText());
+    }
+
+    @Test
+    void cutFieldRemovesTheRangeThatItCopies() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.cut.field=_{leftctrl} +x");
+        harness.keys("b a z x y +leftshift leftarrow leftarrow -leftshift +leftctrl x -leftctrl "
+                     + "enter");
+        assertEquals("xy", harness.clipboardText());
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void cutFieldWithoutARangeRemovesAllTheText() throws IOException {
+        MousemasterHarness harness = open("search-mode.cut.field=_{leftctrl} +x");
+        harness.keys("x y +leftctrl x -leftctrl b a z enter");
+        assertEquals("xy", harness.clipboardText());
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void pasteFieldWritesTheTextOfTheClipboardAtTheCaret() throws IOException {
+        MousemasterHarness harness = open("search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.paste.field=_{leftctrl} +v");
+        harness.setClipboardText("a");
+        harness.keys("b r leftarrow +leftctrl v -leftctrl enter");
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
+    /** The copy of all the text tells what the field has. */
+    @Test
+    void pasteFieldWritesALineBreakAsASpace() throws IOException {
+        MousemasterHarness harness = open("search-mode.paste.field=_{leftctrl} +v",
+                "search-mode.copy.field=_{leftctrl} +c");
+        harness.setClipboardText("a\r\nb\nc");
+        harness.keys("+leftctrl v c -leftctrl");
+        assertEquals("a b c", harness.clipboardText());
+    }
+
+    /** A clipboard with an image has no text. The copy tells that the range is still there. */
+    @Test
+    void pasteFieldOfAClipboardWithNoTextKeepsTheRange() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.paste.field=_{leftctrl} +v",
+                "search-mode.copy.field=_{leftctrl} +c");
+        harness.keys("b a z +leftshift leftarrow -leftshift +leftctrl v c -leftctrl");
+        assertEquals("z", harness.clipboardText());
+    }
+
+    @Test
+    void isfieldemptyIsPressedWhileTheFieldHasNoText() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.delete-field-to.character-left=+backspace",
+                "search-mode.to.idle-mode=_{isfieldempty} +backspace");
+        harness.keys("b a backspace backspace");
+        assertEquals("search-mode", harness.modeName());
+        harness.keys("backspace");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
+    void isfieldemptyIsReleasedInAModeWithoutAField() throws IOException {
+        MousemasterHarness harness = open("search-mode.to.idle-mode=+esc");
+        harness.keys("esc");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_FIELD_EMPTY));
     }
 
     /**

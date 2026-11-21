@@ -199,4 +199,10 @@ public interface ExtendedUser32 extends User32 {
     int DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO = 9;
     int DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL = 11;
 
+    boolean OpenClipboard(HWND hWndNewOwner);
+    boolean EmptyClipboard();
+    Pointer SetClipboardData(int uFormat, Pointer hMem);
+    boolean CloseClipboard();
+    int CF_UNICODETEXT = 13;
+
 }

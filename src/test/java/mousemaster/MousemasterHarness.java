@@ -50,6 +50,7 @@ class MousemasterHarness {
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
     private boolean darkTheme;
+    private String clipboardText = "";
     private int mouseX = screenRectangle.width() / 2;
     private int mouseY = screenRectangle.height() / 2;
     private int notifiedMouseX = mouseX;
@@ -155,6 +156,14 @@ class MousemasterHarness {
 
     Point mouse() {
         return new Point(mouseX, mouseY);
+    }
+
+    String clipboardText() {
+        return clipboardText;
+    }
+
+    void setClipboardText(String clipboardText) {
+        this.clipboardText = clipboardText;
     }
 
     String modeName() {
@@ -344,6 +353,11 @@ class MousemasterHarness {
             case "vision" -> vision;
             case "activeAppFinder" -> activeAppFinder;
             case "console" -> console;
+            case "clipboardText" -> clipboardText;
+            case "setClipboardText" -> {
+                clipboardText = (String) args[0];
+                yield null;
+            }
             case "reset" -> {
                 reset(args);
                 yield null;

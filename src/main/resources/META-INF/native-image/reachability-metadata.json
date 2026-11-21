@@ -2543,6 +2543,32 @@
       "jniAccessible": true
     },
     {
+      "type": "io.qt.gui.QClipboard",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "changed"
+        },
+        {
+          "name": "dataChanged"
+        },
+        {
+          "name": "findBufferChanged"
+        },
+        {
+          "name": "selectionChanged"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QColor",
       "jniAccessible": true,
       "methods": [

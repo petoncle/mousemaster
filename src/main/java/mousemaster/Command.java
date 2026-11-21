@@ -193,6 +193,9 @@ public sealed interface Command {
     record DeleteFieldTo(FieldPlace place) implements FieldCommand {}
     record UndoField() implements FieldCommand {}
     record RedoField() implements FieldCommand {}
+    record CopyField() implements FieldCommand {}
+    record CutField() implements FieldCommand {}
+    record PasteField() implements FieldCommand {}
     record CycleNextFieldText(String fieldHistoryName) implements FieldCommand {}
     record CyclePreviousFieldText(String fieldHistoryName) implements FieldCommand {}
     record CycleNextCompletion(String fieldHistoryName) implements FieldCommand {}

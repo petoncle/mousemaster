@@ -1577,6 +1577,34 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(fieldText.deleteTo(place), true);
     }
 
+    /** An empty text is not copied: the clipboard keeps its text. */
+    public void copyField(Platform platform) {
+        if (fieldText == null || fieldText.text().isEmpty())
+            return;
+        String rangeText = fieldText.rangeText();
+        platform.setClipboardText(rangeText.isEmpty() ? fieldText.text() : rangeText);
+    }
+
+    public void cutField(Platform platform) {
+        copyField(platform);
+        if (fieldText == null)
+            return;
+        setFieldText(fieldText.rangeText().isEmpty() ? new FieldText("", 0, 0) :
+                fieldText.write(""), true);
+    }
+
+    public void pasteField(Platform platform) {
+        if (fieldText == null)
+            return;
+        String clipboardText = platform.clipboardText();
+        if (!clipboardText.isEmpty())
+            setFieldText(fieldText.write(clipboardText.replaceAll("\\R", " ")), true);
+    }
+
+    public boolean fieldEmpty() {
+        return fieldText != null && fieldText.text().isEmpty();
+    }
+
     public void undoField() {
         if (fieldText == null || fieldUndoSteps.isEmpty())
             return;

@@ -337,6 +337,11 @@
   "name":"io.qt.gui.QBrush"
 },
 {
+  "name":"io.qt.gui.QClipboard",
+  "fields":[{"name":"changed"}, {"name":"dataChanged"}, {"name":"findBufferChanged"}, {"name":"selectionChanged"}],
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
   "name":"io.qt.gui.QColor",
   "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },

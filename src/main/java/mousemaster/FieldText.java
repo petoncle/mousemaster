@@ -12,6 +12,11 @@ public record FieldText(String text, int caretIndex, int rangeOtherEndIndex) {
                 newCaretIndex, newCaretIndex);
     }
 
+    public String rangeText() {
+        return text.substring(Math.min(caretIndex, rangeOtherEndIndex),
+                Math.max(caretIndex, rangeOtherEndIndex));
+    }
+
     public FieldText deleteTo(FieldPlace place) {
         if (caretIndex != rangeOtherEndIndex)
             return write("");

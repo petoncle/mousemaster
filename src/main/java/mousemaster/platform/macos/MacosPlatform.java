@@ -581,6 +581,19 @@ public class MacosPlatform implements Platform {
     }
 
     @Override
+    public void setClipboardText(String text) {
+        Pointer pasteboard = objectiveC.objc_msgSend(objectiveC.objc_getClass("NSPasteboard"),
+                objectiveC.sel_registerName("generalPasteboard"));
+        objectiveC.objc_msgSend(pasteboard, objectiveC.sel_registerName("clearContents"));
+        Pointer string = MacosAccessibility.string(text);
+        objectiveC.objc_msgSend(pasteboard, objectiveC.sel_registerName("setString:forType:"),
+                string, NativeLibrary.getInstance("AppKit")
+                                     .getGlobalVariableAddress("NSPasteboardTypeString")
+                                     .getPointer(0));
+        CoreFoundation.INSTANCE.CFRelease(string);
+    }
+
+    @Override
     public void modeChanged(Mode newMode) {
     }
 

@@ -52,7 +52,7 @@ public final class MacosAccessibility {
     private MacosAccessibility() {
     }
 
-    private static Pointer string(String value) {
+    static Pointer string(String value) {
         return coreFoundation.CFStringCreateWithCString(null, value,
                 CoreFoundation.utf8Encoding);
     }
