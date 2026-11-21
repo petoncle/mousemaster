@@ -26,6 +26,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,6 +36,11 @@ public class KbdlayoutinfoParser {
     private static final Logger logger = LoggerFactory.getLogger(KbdlayoutinfoParser.class);
 
     private static final Key notImplementedKey = new Key(null, null, null);
+
+    private static final String shiftState = "VK_SHIFT";
+    private static final String altgrState = "VK_CONTROL VK_MENU";
+    private static final String capslockState = "VK_CAPITAL";
+    private static final String shiftCapslockState = "VK_SHIFT VK_CAPITAL";
 
     private static final Map<String, String> keyboardLayoutShortNameByIdentifier = Map.ofEntries(
             Map.entry("00000804", "zh-qwerty-pinyin"),
@@ -244,62 +250,41 @@ public class KbdlayoutinfoParser {
             log("Key: VK=" + vk + ", SC=" + Integer.toHexString(sc) + ", Name=" + name);
             NodeList children = pk.getChildNodes();
             boolean noText = children.getLength() == 0;
-            String text = null;
-            String shiftText = null;
-            String altgrText = null;
+            Map<String, String> textByState = new HashMap<>();
+            Map<String, Map<String, String>> deadKeyTableByState = new HashMap<>();
             for (int j = 0; j < children.getLength(); j++) {
                 Node child = children.item(j);
                 if (child.getNodeType() == Node.ELEMENT_NODE && child.getNodeName().equals("Result")) {
                     Element result = (Element) child;
-                    String with = result.getAttribute("With");
-//                    if (true)
-//                        continue;
-                    log("  Result With: " + (with.isEmpty() ? "(none)" : with));
-
-                    // Check if it has a DeadKeyTable
-                    NodeList innerNodes = result.getChildNodes();
-                    boolean hasDeadKey = false;
-                    for (int k = 0; k < innerNodes.getLength(); k++) {
-                        Node inner = innerNodes.item(k);
-                        if (inner.getNodeType() == Node.ELEMENT_NODE && inner.getNodeName().equals("DeadKeyTable")) {
-                            hasDeadKey = true;
-                            Element deadKeyTable = (Element) inner;
-                            String accent = deadKeyTable.getAttribute("Accent");
-                            String dkName = deadKeyTable.getAttribute("Name");
-                            log("    DeadKeyTable: Accent=" + accent + ", Name=" +
-                                dkName);
-
-                            NodeList dkResults = deadKeyTable.getElementsByTagName("Result");
-                            for (int m = 0; m < dkResults.getLength(); m++) {
-                                Element dkResult = (Element) dkResults.item(m);
-                                String dkText = dkResult.getAttribute("Text");
-                                String dkWith = dkResult.getAttribute("With");
-                                log("      DeadKey Result: " + dkWith + " -> " +
-                                    dkText);
-                                if (dkWith.isBlank() && with.isEmpty())
-                                    text = dkText;
-                            }
+                    String state = result.getAttribute("With");
+                    log("  Result With: " + (state.isEmpty() ? "(none)" : state));
+                    Element deadKeyTableElement =
+                            (Element) result.getElementsByTagName("DeadKeyTable").item(0);
+                    if (deadKeyTableElement != null) {
+                        Map<String, String> deadKeyTable = new LinkedHashMap<>();
+                        putDeadKeyTable(deadKeyTableElement, "", deadKeyTable);
+                        // The accent comes from the last blank: kbdgre2 has two blanks.
+                        String accent = null;
+                        for (Map.Entry<String, String> entry : deadKeyTable.entrySet())
+                            if (entry.getKey().isBlank())
+                                accent = entry.getValue();
+                        if (accent != null) {
+                            textByState.put(state, accent);
+                            deadKeyTableByState.put(state, deadKeyTable);
                         }
                     }
-
-                    if (!hasDeadKey) {
-                        // Just a regular Result (not a dead key).
+                    else {
                         String resultText = result.getAttribute("Text");
-                        String codepoints = result.getAttribute("TextCodepoints");
-                        if (with.isEmpty()) {
-                            if (resultText.isEmpty())
-                                noText = true;
-                            text = resultText;
-                        }
-                        else if (with.equals("VK_SHIFT") && !resultText.isBlank())
-                            shiftText = resultText;
-                        else if (with.equals("VK_CONTROL VK_MENU") && !resultText.isBlank())
-                            altgrText = resultText;
-                        log(
-                                "    Text=" + resultText + ", Codepoints=" + codepoints);
+                        if (state.isEmpty() && resultText.isEmpty())
+                            noText = true;
+                        if (state.isEmpty() || !resultText.isBlank())
+                            textByState.put(state, resultText);
+                        log("    Text=" + resultText + ", Codepoints=" +
+                            result.getAttribute("TextCodepoints"));
                     }
                 }
             }
+            String text = textByState.get("");
             if (noText) {
                 if (!vk.name().contains("_OEM_") && !vk.name().contains("_DBE_") &&
                     !vk.name().contains("_ABNT"))
@@ -319,7 +304,14 @@ public class KbdlayoutinfoParser {
                 keyboardLayout.keys()
                               .add(new KeyboardLayout.KeyboardLayoutKey(sc, vk, key,
                                       text == null || text.isBlank() ? null : text,
-                                      shiftText, altgrText,
+                                      textByState.get(shiftState), textByState.get(altgrState),
+                                      textByState.get(capslockState),
+                                      textByState.get(shiftCapslockState),
+                                      deadKeyTableByState.get(""),
+                                      deadKeyTableByState.get(shiftState),
+                                      deadKeyTableByState.get(altgrState),
+                                      deadKeyTableByState.get(capslockState),
+                                      deadKeyTableByState.get(shiftCapslockState),
                                       name.isBlank() ? null : name));
         }
         noTextVirtualKeys.addAll(
@@ -330,6 +322,24 @@ public class KbdlayoutinfoParser {
         log(new GsonBuilder().create().toJson(keyboardLayout));
         inputStream.close();
         conn.disconnect();
+    }
+
+    private static void putDeadKeyTable(Element deadKeyTableElement, String textAfterDeadKey,
+                                        Map<String, String> deadKeyTable) {
+        NodeList children = deadKeyTableElement.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node child = children.item(i);
+            if (child.getNodeType() != Node.ELEMENT_NODE || !child.getNodeName().equals("Result"))
+                continue;
+            Element result = (Element) child;
+            String resultTextAfterDeadKey = textAfterDeadKey + result.getAttribute("With");
+            Element resultDeadKeyTableElement =
+                    (Element) result.getElementsByTagName("DeadKeyTable").item(0);
+            if (resultDeadKeyTableElement == null)
+                deadKeyTable.put(resultTextAfterDeadKey, result.getAttribute("Text"));
+            else
+                putDeadKeyTable(resultDeadKeyTableElement, resultTextAfterDeadKey, deadKeyTable);
+        }
     }
 
     private static void addCustomKeyboardLayouts(List<KeyboardLayout> keyboardLayouts) {
@@ -377,6 +387,13 @@ public class KbdlayoutinfoParser {
                     sameCharacterUsQwertyKey.text(),
                     sameCharacterUsQwertyKey.shiftText(),
                     sameCharacterUsQwertyKey.altgrText(),
+                    sameCharacterUsQwertyKey.capslockText(),
+                    sameCharacterUsQwertyKey.shiftCapslockText(),
+                    sameCharacterUsQwertyKey.deadKeyTable(),
+                    sameCharacterUsQwertyKey.shiftDeadKeyTable(),
+                    sameCharacterUsQwertyKey.altgrDeadKeyTable(),
+                    sameCharacterUsQwertyKey.capslockDeadKeyTable(),
+                    sameCharacterUsQwertyKey.shiftCapslockDeadKeyTable(),
                     sameCharacterUsQwertyKey.name()
             );
             usHalmakKeys.add(usHalmakKey);
@@ -438,7 +455,8 @@ public class KbdlayoutinfoParser {
         koreanKeyboardLayout.keys()
                             .add(new KeyboardLayout.KeyboardLayoutKey(57400,
                                     WindowsVirtualKey.VK_RMENU, Key.rightalt, null, null,
-                                    null, "Right Alt"));
+                                    null, null, null, null, null, null, null, null,
+                                    "Right Alt"));
     }
 
     private static void separateNumpadEnter(List<KeyboardLayout> keyboardLayouts) {
@@ -447,6 +465,9 @@ public class KbdlayoutinfoParser {
             keyboardLayout.keys().replaceAll(key -> key.scanCode() != 0xE01C ? key :
                     new KeyboardLayout.KeyboardLayoutKey(key.scanCode(), key.virtualKey(),
                             Key.numpadenter, key.text(), key.shiftText(), key.altgrText(),
+                            key.capslockText(), key.shiftCapslockText(), key.deadKeyTable(),
+                            key.shiftDeadKeyTable(), key.altgrDeadKeyTable(),
+                            key.capslockDeadKeyTable(), key.shiftCapslockDeadKeyTable(),
                             key.name()));
         }
     }

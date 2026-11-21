@@ -87,6 +87,12 @@ public final class KeyboardLayout {
     // Gson deserializes the "virtualKey" JSON field into the enum by name automatically.
     public record KeyboardLayoutKey(int scanCode, WindowsVirtualKey virtualKey, Key key,
                                     String text, String shiftText, String altgrText,
+                                    String capslockText, String shiftCapslockText,
+                                    Map<String, String> deadKeyTable,
+                                    Map<String, String> shiftDeadKeyTable,
+                                    Map<String, String> altgrDeadKeyTable,
+                                    Map<String, String> capslockDeadKeyTable,
+                                    Map<String, String> shiftCapslockDeadKeyTable,
                                     String name) {
     }
 

@@ -855,7 +855,7 @@
 {
   "name":"mousemaster.KeyboardLayout$KeyboardLayoutKey",
   "allDeclaredFields":true,
-  "methods":[{"name":"<init>","parameterTypes":["int","mousemaster.platform.windows.WindowsVirtualKey","mousemaster.Key","java.lang.String","java.lang.String","java.lang.String","java.lang.String"] }, {"name":"altgrText","parameterTypes":[] }, {"name":"key","parameterTypes":[] }, {"name":"name","parameterTypes":[] }, {"name":"scanCode","parameterTypes":[] }, {"name":"shiftText","parameterTypes":[] }, {"name":"text","parameterTypes":[] }, {"name":"virtualKey","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["int","mousemaster.platform.windows.WindowsVirtualKey","mousemaster.Key","java.lang.String","java.lang.String","java.lang.String","java.lang.String","java.lang.String","java.util.Map","java.util.Map","java.util.Map","java.util.Map","java.util.Map","java.lang.String"] }, {"name":"altgrDeadKeyTable","parameterTypes":[] }, {"name":"altgrText","parameterTypes":[] }, {"name":"capslockDeadKeyTable","parameterTypes":[] }, {"name":"capslockText","parameterTypes":[] }, {"name":"deadKeyTable","parameterTypes":[] }, {"name":"key","parameterTypes":[] }, {"name":"name","parameterTypes":[] }, {"name":"scanCode","parameterTypes":[] }, {"name":"shiftCapslockDeadKeyTable","parameterTypes":[] }, {"name":"shiftCapslockText","parameterTypes":[] }, {"name":"shiftDeadKeyTable","parameterTypes":[] }, {"name":"shiftText","parameterTypes":[] }, {"name":"text","parameterTypes":[] }, {"name":"virtualKey","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.Mode",

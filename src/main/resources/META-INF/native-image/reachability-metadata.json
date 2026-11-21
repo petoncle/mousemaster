@@ -7462,11 +7462,34 @@
             "java.lang.String",
             "java.lang.String",
             "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.util.Map",
+            "java.util.Map",
+            "java.util.Map",
+            "java.util.Map",
+            "java.util.Map",
             "java.lang.String"
           ]
         },
         {
+          "name": "altgrDeadKeyTable",
+          "parameterTypes": []
+        },
+        {
           "name": "altgrText",
+          "parameterTypes": []
+        },
+        {
+          "name": "capslockDeadKeyTable",
+          "parameterTypes": []
+        },
+        {
+          "name": "capslockText",
+          "parameterTypes": []
+        },
+        {
+          "name": "deadKeyTable",
           "parameterTypes": []
         },
         {
@@ -7479,6 +7502,18 @@
         },
         {
           "name": "scanCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "shiftCapslockDeadKeyTable",
+          "parameterTypes": []
+        },
+        {
+          "name": "shiftCapslockText",
+          "parameterTypes": []
+        },
+        {
+          "name": "shiftDeadKeyTable",
           "parameterTypes": []
         },
         {
