@@ -3,6 +3,7 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -790,6 +791,62 @@ class MotionSequenceTest {
         harness.keys("x +leftshift -leftshift +leftctrl -leftctrl +rightalt -rightalt tab");
         assertEquals(List.of(Key.tab, Key.tab),
                 harness.passedKeyEvents().stream().map(KeyEvent::key).toList());
+    }
+
+    /** f f goes to the f of fox: the first f does not write itself. */
+    @Test
+    void fAndCapitalFGoToTheNextAndThePreviousCharacterOfTheLine() throws IOException {
+        assertEquals(middle(prose, 1, 13), targetAfter(prose, 1, 1, "f o"));
+        assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 1, "3 f o"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "f f"));
+        assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 44, "+leftshift f -leftshift o"));
+    }
+
+    /** vim's t does not move when the character comes right after the cursor. */
+    @Test
+    void tAndCapitalTGoNextToTheCharacter() throws IOException {
+        assertEquals(middle(prose, 1, 12), targetAfter(prose, 1, 1, "t o"));
+        assertEquals(middle(prose, 1, 12), targetAfter(prose, 1, 12, "t o"));
+        assertEquals(middle(prose, 1, 43), targetAfter(prose, 1, 44, "+leftshift t -leftshift o"));
+    }
+
+    /** ; after t skips the character right after the target, as vim does by default. */
+    @Test
+    void semicolonAndCommaRepeatTheLastSearchInItsDirectionAndTheOtherOne() throws IOException {
+        assertEquals(middle(prose, 1, 18), targetAfter(prose, 1, 1, "f o ;"));
+        assertEquals(middle(prose, 1, 18), targetAfter(prose, 1, 1, "f o ; ; ,"));
+        assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 1, "f o 3 ;"));
+        assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 44, "+leftshift f -leftshift o ;"));
+        assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 44, "+leftshift f -leftshift o ,"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 12, "t o ;"));
+        assertEquals(middle(prose, 1, 28), targetAfter(prose, 1, 44, "+leftshift t -leftshift o ;"));
+    }
+
+    @Test
+    void aCharacterThatIsNotOnTheLineMovesNothing() throws IOException {
+        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 1, "f z"));
+    }
+
+    @Test
+    void aKeyThatTypesNoCharacterEndsTheSearchAndTheMultiplier() throws IOException {
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "3 f esc w"));
+        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 5, "f leftarrow"));
+    }
+
+    /** On fr-azerty, ^ is a dead key: f, ^ and e go to ê. */
+    @Test
+    void fGoesToTheCharacterOfADeadKeyAndTheKeyAfterIt() throws IOException {
+        List<String> page = List.of("La fête est là.");
+        Path configurationPath = Files.createTempFile("vim", ".properties");
+        Files.writeString(configurationPath,
+                Files.readString(Path.of("configuration/vim.properties")) +
+                "\nforced-active-keyboard-layout=fr-azerty\n");
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(container(page)));
+        Point middle = middle(page, 1, 1);
+        harness.moveMouse((int) middle.x(), (int) middle.y());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl f ^ e");
+        assertEquals(middle(page, 1, 5), harness.target());
     }
 
     /** The target after the keys, in a harness that opens on the character. */

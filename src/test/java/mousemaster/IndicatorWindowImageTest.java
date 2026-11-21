@@ -9,6 +9,9 @@ import mousemaster.renderer.IndicatorRenderer.WindowImage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -1051,5 +1054,41 @@ class IndicatorWindowImageTest {
                     lastSelectedHintColors));
             assertEquals(0xFF00FF00, argb, Integer.toHexString(argb));
         }
+    }
+
+    /** The filled chip and the outlined chip, at 100% and at 200%. */
+    @Test
+    void theTwoModeChipsOfTheVimFileHaveTheSameInkedBounds() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        ModeMap modeMap = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
+                        Files.newBufferedReader(Path.of("configuration/vim.properties"))),
+                KeyboardLayout.keyboardLayout("00000409", null)).modeMap();
+        for (int scale : new int[]{1, 2})
+            assertEquals(modeChipInkedBounds(modeMap, "vim-mode", scale),
+                    modeChipInkedBounds(modeMap, "vim-character-search-mode", scale), "" + scale);
+    }
+
+    private static Rectangle modeChipInkedBounds(ModeMap modeMap, String modeName, int scale) {
+        IndicatorLayerConfiguration layer =
+                modeMap.get(modeName).indicator().layerByName().get("mode-indicator");
+        WindowImage image = new IndicatorRenderer().renderWindowImage(
+                new IndicatorConfiguration(false, false, Map.of("indicator", layer)),
+                Set.of("indicator"), Map.of(), Map.of(Area.ACTIVE_WINDOW,
+                        new Rectangle(0, 0, 800 * scale, 400 * scale)),
+                Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
+                Set.of(new Screen(new Rectangle(0, 0, 1920 * scale, 1080 * scale), 96 * scale,
+                        scale)), null, lastSelectedHintColors("#000000"));
+        int[] argb = argb(image).argb();
+        int width = image.image().width();
+        int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = -1, bottom = -1;
+        for (int index = 0; index < argb.length; index++) {
+            if (argb[index] >>> 24 == 0)
+                continue;
+            left = Math.min(left, index % width);
+            right = Math.max(right, index % width);
+            top = Math.min(top, index / width);
+            bottom = Math.max(bottom, index / width);
+        }
+        return new Rectangle(image.x() + left, image.y() + top, right - left + 1, bottom - top + 1);
     }
 }

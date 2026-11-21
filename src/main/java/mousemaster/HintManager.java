@@ -2902,8 +2902,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     /** The hotspots of the hints are a list in the order of the hints. The cell that the target
-     *  is in, or the nearest cell, and the side of its hotspot that the target is on give the
-     *  place of the target in the list. */
+     *  is in, or the nearest cell, and the side of its hotspot, or of the cell, that the target
+     *  is on give the place of the target in the list. */
     public void cycleHint(boolean forward, int multiplier) {
         List<Hint> hints = hintMesh == null ? List.of() :
                 hintMesh.hints().stream().filter(HintManager::hasCell).toList();
@@ -2930,11 +2930,18 @@ public class HintManager implements ModeListener, MousePositionListener {
                     return Math.hypot(nearestPixel.x() - target.x(),
                             nearestPixel.y() - target.y());
                 })).orElseThrow();
-        double targetHotspotX = hotspotByCell.get(cells.get(targetHintIndex)).x();
+        Rectangle targetCell = cells.get(targetHintIndex);
+        double targetHotspotX = hotspotByCell.get(targetCell).x();
+        boolean compareCells = currentMode.hintMesh().cycleComparison() == CycleComparison.CELL;
+        boolean hintAfterTarget = compareCells ? target.x() < targetCell.x() :
+                target.x() < targetHotspotX;
+        boolean hintBeforeTarget = compareCells ?
+                target.x() >= targetCell.x() + targetCell.width() :
+                target.x() > targetHotspotX;
         int offset = (forward ? 1 : -1) * Math.max(1, multiplier);
         int cycledHintIndex = offset > 0 ?
-                (target.x() < targetHotspotX ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
-                (target.x() > targetHotspotX ? targetHintIndex : targetHintIndex - 1) + offset + 1;
+                (hintAfterTarget ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
+                (hintBeforeTarget ? targetHintIndex : targetHintIndex - 1) + offset + 1;
         if (currentMode.hintMesh().cycleWrapEnabled())
             cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
         else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size()) {

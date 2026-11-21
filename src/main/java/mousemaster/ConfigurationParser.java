@@ -317,6 +317,7 @@ public class ConfigurationParser {
         hintMesh.matchSyntax(MatchSyntax.LITERAL);
         hintMesh.filter(HintFilter.NONE);
         hintMesh.cycleWrapEnabled(false);
+        hintMesh.cycleComparison(CycleComparison.HOTSPOT);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -3430,6 +3431,7 @@ public class ConfigurationParser {
             case "match-syntax" -> ModePropertyHandler.of(prefix.append("matchSyntax"), v -> MatchSyntax.fromString(v), v -> hintMeshBuilder.matchSyntax(v));
             case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
             case "cycle-wrap-enabled" -> ModePropertyHandler.of(prefix.append("cycleWrapEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.cycleWrapEnabled(v));
+            case "cycle-comparison" -> ModePropertyHandler.of(prefix.append("cycleComparison"), v -> CycleComparison.fromString(v), v -> hintMeshBuilder.cycleComparison(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5258,6 +5260,8 @@ public class ConfigurationParser {
                     builder.filter(parent.filter());
                 if (builder.cycleWrapEnabled() == null)
                     builder.cycleWrapEnabled(parent.cycleWrapEnabled());
+                if (builder.cycleComparison() == null)
+                    builder.cycleComparison(parent.cycleComparison());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }

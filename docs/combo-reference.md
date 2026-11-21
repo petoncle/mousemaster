@@ -329,6 +329,9 @@ A dead key, such as ^ on `fr-azerty`, types its character with the keys after it
 app does not get half a character. A press of Shift, AltGr or Caps Lock does not end the wait of
 the dead key: ^ then Shift+e types Ê. Another key that types no character cancels it.
 
+While a dead key waits, `iscomposing` is pressed. In a mode that waits for one character,
+`^{iscomposing} +characterkey` completes at the character, not at the dead key.
+
 ### Aliases in wait moves
 
 Aliases can be used in wait moves:
@@ -542,6 +545,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
 | `isdarktheme`              | The OS has its dark theme. A change of the theme draws the layers again. |
 | `iscapslockon`             | Caps Lock is on. |
+| `iscomposing`              | A dead key waits for the key after it: from the press of the dead key to the press that ends it. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |

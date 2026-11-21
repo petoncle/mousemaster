@@ -465,6 +465,27 @@ class TextHintTest {
         assertEquals(new Point(55, 10), hintManager.target());
     }
 
+    /** The hotspots are one character outside their cells, as for t and T of vim: from the
+     *  hotspot of a hint whose cell is after the target, the target stays. */
+    @Test
+    void aCycleThatComparesTheCellsGoesToTheHintOfTheNextCell() throws IOException {
+        HintManager hintManager = hintManager(filterMode("a") +
+                "text-hint-mode.hotspots.cell-character-offset=-1\n" +
+                "text-hint-mode.overlay.cycle-comparison=cell\n");
+        hintManager.mouseMoved(45, 10);
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(45, 10), hintManager.target());
+        assertFalse(hintManager.moveFailed());
+        hintManager = hintManager(filterMode("a") +
+                "text-hint-mode.hotspots.cell-character-offset=1\n" +
+                "text-hint-mode.overlay.cycle-comparison=cell\n");
+        hintManager.mouseMoved(105, 10);
+        hintManager.cycleHint(false, 1);
+        assertEquals(new Point(105, 10), hintManager.target());
+        hintManager = hintManager(filterMode("a"));
+        assertEquals(CycleComparison.HOTSPOT, mode.hintMesh().cycleComparison());
+    }
+
     @Test
     void cycleNextHintOnAKeyTakesTheMultiplier() throws IOException {
         Path configurationPath = Files.createTempFile("cycle-hint", ".properties");

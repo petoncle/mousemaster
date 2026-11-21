@@ -764,6 +764,7 @@ public class ComboWatcher {
                 typedTextByKey.remove(event.key());
             else
                 typedTextByKey.put(event.key(), typedText);
+            setVirtualKeyPressed(BuiltInVirtualKey.IS_COMPOSING, waitingDeadKeyTable != null);
         }
         else {
             modifiedTypedKey = modifiedTypedKeyByModifiedKey.remove(event.key());
@@ -778,6 +779,8 @@ public class ComboWatcher {
 
     /** A dead key types an empty text and waits for the text after it. */
     private String pressTypedText(Key key) {
+        if (!activeKeyboardLayout.containsKey(key))
+            return null;
         String typedText =
                 activeKeyboardLayout.typedText(key, currentlyPressedComboKeys, capslockOn);
         lastPressFollowedDeadKey = false;
@@ -796,8 +799,7 @@ public class ComboWatcher {
                 waitingDeadKeyTable = null;
             }
             else if (!key.equals(Key.leftshift) && !key.equals(Key.rightshift) &&
-                     !key.equals(Key.rightalt) && !key.equals(Key.capslock) &&
-                     activeKeyboardLayout.containsKey(key))
+                     !key.equals(Key.rightalt) && !key.equals(Key.capslock))
                 waitingDeadKeyTable = null;
             return typedText;
         }
@@ -2042,6 +2044,7 @@ public class ComboWatcher {
         modifiedTypedKeyByModifiedKey.clear();
         typedTextByKey.clear();
         waitingDeadKeyTable = null;
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_COMPOSING, false);
     }
 
     public void reset(Key comboPreparationBreakerKey) {

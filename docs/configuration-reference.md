@@ -1768,6 +1768,13 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
     pressed.
   - **`overlay.cycle-wrap-enabled`**: If `true`, the hint after the last one is the first one, and
     the hint before the first one is the last one. Default: `false`.
+  - **`overlay.cycle-comparison`**: What the cycle compares with the target: the hotspots of the
+    hints (`hotspot`) or their cells (`cell`). The target goes to the hotspot of the hint that the
+    cycle chooses. The two values differ for a place in a cell but not on its hotspot, and for a
+    hotspot outside its cell. From a place in a cell before its hotspot, `hotspot` goes to that
+    hotspot, and `cell` goes to the next hint. With `hotspots.cell-character-offset=-1`, the
+    hotspot of a match is on the character before the match. From that character, `cell` keeps
+    the target in place, and `hotspot` goes to the next hint. Default: `hotspot`.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with
   the `mouse` speed. A switch to a mode where the mouse follows the target stops a move of the

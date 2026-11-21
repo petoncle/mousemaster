@@ -6625,6 +6625,7 @@
             "mousemaster.MatchSyntax",
             "mousemaster.HintFilter",
             "boolean",
+            "mousemaster.CycleComparison",
             "int"
           ]
         },
@@ -6690,6 +6691,10 @@
         },
         {
           "name": "cycleWrapEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "cycleComparison",
           "parameterTypes": []
         },
         {
