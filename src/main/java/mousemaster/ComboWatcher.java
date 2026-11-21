@@ -46,6 +46,11 @@ public class ComboWatcher {
     private final Set<Key> sequenceModifierKeys;
     private final Map<Key, Key> modifiedTypedKeyByModifiedKey = new HashMap<>();
     private final Map<Key, String> typedTextByKey = new HashMap<>();
+    private boolean capslockOn;
+    private Map<String, String> waitingDeadKeyTable;
+    private String waitingDeadKeyAccent;
+    private String textAfterWaitingDeadKey;
+    private boolean lastPressFollowedDeadKey;
     private Set<Key> currentModePressedPreconditionKeys;
     private Set<Key> currentModeSequenceKeys = Set.of();
     private List<ModeListener> modeListeners;
@@ -379,6 +384,11 @@ public class ComboWatcher {
         activeScreen = newActiveScreen;
         for (Map.Entry<Key, ScreenFilter> entry : screenFilterByKey.entrySet())
             setVirtualKeyPressed(entry.getKey(), entry.getValue().matches(newActiveScreen));
+    }
+
+    public void setCapslockOn(boolean capslockOn) {
+        this.capslockOn = capslockOn;
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_CAPSLOCK_ON, capslockOn);
     }
 
     /** Precondition-only combos are refreshed only when the key actually changes. */
@@ -749,7 +759,7 @@ public class ComboWatcher {
                 modifiedTypedKeyByModifiedKey.remove(event.key());
             else
                 modifiedTypedKeyByModifiedKey.put(event.key(), modifiedTypedKey);
-            typedText = activeKeyboardLayout.typedText(event.key(), currentlyPressedComboKeys);
+            typedText = pressTypedText(event.key());
             if (typedText == null)
                 typedTextByKey.remove(event.key());
             else
@@ -764,6 +774,41 @@ public class ComboWatcher {
                         typedText) :
                 new KeyEvent.ReleaseKeyEvent(event.time(), event.key(), modifiedTypedKey,
                         typedText));
+    }
+
+    /** A dead key types an empty text and waits for the text after it. */
+    private String pressTypedText(Key key) {
+        String typedText =
+                activeKeyboardLayout.typedText(key, currentlyPressedComboKeys, capslockOn);
+        lastPressFollowedDeadKey = false;
+        if (waitingDeadKeyTable != null) {
+            if (typedText != null) {
+                lastPressFollowedDeadKey = true;
+                String textAfterDeadKey = textAfterWaitingDeadKey + typedText;
+                String deadKeyText = waitingDeadKeyTable.get(textAfterDeadKey);
+                if (deadKeyText == null && waitingDeadKeyTable.keySet().stream().anyMatch(
+                        tableText -> tableText.startsWith(textAfterDeadKey))) {
+                    textAfterWaitingDeadKey = textAfterDeadKey;
+                    return "";
+                }
+                typedText = deadKeyText != null ? deadKeyText :
+                        waitingDeadKeyAccent + textAfterDeadKey;
+                waitingDeadKeyTable = null;
+            }
+            else if (!key.equals(Key.leftshift) && !key.equals(Key.rightshift) &&
+                     !key.equals(Key.rightalt) && !key.equals(Key.capslock) &&
+                     activeKeyboardLayout.containsKey(key))
+                waitingDeadKeyTable = null;
+            return typedText;
+        }
+        Map<String, String> deadKeyTable =
+                activeKeyboardLayout.deadKeyTable(key, currentlyPressedComboKeys, capslockOn);
+        if (deadKeyTable == null)
+            return typedText;
+        waitingDeadKeyTable = deadKeyTable;
+        waitingDeadKeyAccent = typedText;
+        textAfterWaitingDeadKey = "";
+        return "";
     }
 
     private KeyEventMatch matchTypedKeyEvent(KeyEvent event) {
@@ -1421,7 +1466,8 @@ public class ComboWatcher {
         // A key that selects and writes selects if it continues a label, else it only writes.
         if (ofKeyEvent && commands.stream().anyMatch(Command.SelectHintKey.class::isInstance) &&
             commands.stream().anyMatch(Command.WriteField.class::isInstance)) {
-            if (hintManager.labelContinuesWith(comboCompletingKeyEvent.key()))
+            if (hintManager.labelContinuesWith(comboCompletingKeyEvent.key()) &&
+                !lastPressFollowedDeadKey)
                 commands.removeIf(Command.WriteField.class::isInstance);
             else
                 commands.subList(waitingCommandCount, commands.size())
@@ -1995,6 +2041,7 @@ public class ComboWatcher {
         currentlyPressedComboKeys.removeIf(key -> !virtualKeys.contains(key));
         modifiedTypedKeyByModifiedKey.clear();
         typedTextByKey.clear();
+        waitingDeadKeyTable = null;
     }
 
     public void reset(Key comboPreparationBreakerKey) {

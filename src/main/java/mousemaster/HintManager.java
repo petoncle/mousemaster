@@ -1541,7 +1541,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** Puts the text at the end of the register of the field of the mode. */
     public void writeField(String text) {
         String fieldRegister = currentMode.fieldRegister();
-        if (fieldRegister == null)
+        if (fieldRegister == null || text.isEmpty())
             return;
         updateRegisterText(fieldRegister,
                 textByRegisterName.getOrDefault(fieldRegister, "") + text);

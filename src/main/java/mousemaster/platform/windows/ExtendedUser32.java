@@ -77,6 +77,8 @@ public interface ExtendedUser32 extends User32 {
     LRESULT CallNextHookEx(HHOOK hhk, int nCode, WPARAM wParam, WinUser.KBDLLHOOKSTRUCT lParam);
     LRESULT CallNextHookEx(HHOOK hhk, int nCode, WPARAM wParam, WinUser.MSLLHOOKSTRUCT lParam);
 
+    short GetKeyState(int nVirtKey);
+
     boolean UpdateLayeredWindowIndirect(HWND hwnd, UPDATELAYEREDWINDOWINFO info);
 
     class UPDATELAYEREDWINDOWINFO extends Structure {

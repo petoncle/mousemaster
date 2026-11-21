@@ -101,6 +101,15 @@ class KeyAliasCharacterTest {
     }
 
     @Test
+    void capslockDoesNotChangeTheKeysOfACombo() {
+        load("us-qwerty", "idle-mode.press.middle=+A");
+        comboWatcher.setCapslockOn(true);
+        press("leftshift");
+        press("a");
+        assertEquals(PRESS, ranCommands);
+    }
+
+    @Test
     void theKeyAloneDoesNotTypeTheCharacter() {
         load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
         press("/");

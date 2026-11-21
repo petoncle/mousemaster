@@ -140,6 +140,10 @@ class MousemasterHarness {
         this.darkTheme = darkTheme;
     }
 
+    void setCapslockOn(boolean capslockOn) {
+        keyboardManager.setCapslockOn(capslockOn);
+    }
+
     void activateWindow(Rectangle rectangle, long id) {
         activeWindowRectangle = rectangle;
         activeWindowId = id;

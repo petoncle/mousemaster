@@ -114,6 +114,7 @@ public class WindowsPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         killProcessIfConsoleIsGone(delta);
+        updateCapslock();
         for (KeyEvent keyEvent; (keyEvent = keyEventQueue.poll()) != null;)
             keyEvent(keyEvent, 0);
         keyboard.update(delta);
@@ -791,9 +792,16 @@ public class WindowsPlatform implements Platform {
         return release ? new ReleaseKeyEvent(time, key) : new PressKeyEvent(time, key);
     }
 
+    /** In the hook, the press that toggles Caps Lock still reads the old state. */
+    private void updateCapslock() {
+        keyboardManager.setCapslockOn((ExtendedUser32.INSTANCE.GetKeyState(
+                WindowsVirtualKey.VK_CAPITAL.virtualKeyCode) & 1) != 0);
+    }
+
     private boolean keyEvent(KeyEvent keyEvent, int infoFlags) {
         if (!keyEvent.isPress())
             currentlyPressedNotEatenKeys.remove(keyEvent.key());
+        updateCapslock();
         boolean eaten = keyboardManager.keyEvent(keyEvent);
         if (keyEvent.isPress() && !eaten) {
             currentlyPressedNotEatenKeys.add(keyEvent.key());

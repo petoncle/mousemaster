@@ -215,14 +215,14 @@ public final class KeyboardLayout {
         if (shift == candidateModifierKeys.contains(Key.rightalt) ||
             candidateModifiedKey.equals(Key.space))
             return null;
-        String text = typedText(candidateModifiedKey, candidateModifierKeys);
+        String text = typedText(candidateModifiedKey, candidateModifierKeys, false);
         return text == null ? null : Key.ofCharacter(text);
     }
 
     /** The text that the key types while the modifier keys are pressed, or null. A Ctrl key,
      *  the left Alt key or a Windows key types no text. The layout gives space no text, and
      *  it types a space. */
-    public String typedText(Key key, Set<Key> modifierKeys) {
+    public String typedText(Key key, Set<Key> modifierKeys, boolean capslockOn) {
         boolean shift = modifierKeys.contains(Key.leftshift) ||
                         modifierKeys.contains(Key.rightshift);
         boolean altgr = modifierKeys.contains(Key.rightalt);
@@ -232,12 +232,39 @@ public final class KeyboardLayout {
             return null;
         if (key.equals(Key.space))
             return altgr ? null : " ";
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        if (keyboardLayoutKey == null)
+            return null;
+        String capslockText = shift ? keyboardLayoutKey.shiftCapslockText :
+                keyboardLayoutKey.capslockText;
+        String text = altgr ? keyboardLayoutKey.altgrText :
+                capslockOn && capslockText != null ? capslockText :
+                        shift ? keyboardLayoutKey.shiftText : keyboardLayoutKey.text;
+        return text == null || text.isEmpty() ? null : text;
+    }
+
+    /** Null for a key that is not a dead key. */
+    public Map<String, String> deadKeyTable(Key key, Set<Key> modifierKeys,
+                                            boolean capslockOn) {
+        if (typedText(key, modifierKeys, capslockOn) == null)
+            return null;
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        boolean shift = modifierKeys.contains(Key.leftshift) ||
+                        modifierKeys.contains(Key.rightshift);
+        String capslockText = shift ? keyboardLayoutKey.shiftCapslockText :
+                keyboardLayoutKey.capslockText;
+        if (modifierKeys.contains(Key.rightalt))
+            return keyboardLayoutKey.altgrDeadKeyTable;
+        if (capslockOn && capslockText != null)
+            return shift ? keyboardLayoutKey.shiftCapslockDeadKeyTable :
+                    keyboardLayoutKey.capslockDeadKeyTable;
+        return shift ? keyboardLayoutKey.shiftDeadKeyTable : keyboardLayoutKey.deadKeyTable;
+    }
+
+    private KeyboardLayoutKey keyboardLayoutKey(Key key) {
         for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(key)) {
-                String text = shift ? keyboardLayoutKey.shiftText :
-                        altgr ? keyboardLayoutKey.altgrText : keyboardLayoutKey.text;
-                return text == null || text.isEmpty() ? null : text;
-            }
+            if (keyboardLayoutKey.key.equals(key))
+                return keyboardLayoutKey;
         }
         return null;
     }
@@ -255,19 +282,13 @@ public final class KeyboardLayout {
     }
 
     public int scanCode(Key key) {
-        for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(key))
-                return keyboardLayoutKey.scanCode();
-        }
-        return -1;
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        return keyboardLayoutKey == null ? -1 : keyboardLayoutKey.scanCode();
     }
 
     public WindowsVirtualKey virtualKey(Key key) {
-        for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(key))
-                return keyboardLayoutKey.virtualKey();
-        }
-        return null;
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        return keyboardLayoutKey == null ? null : keyboardLayoutKey.virtualKey();
     }
 
     @Override

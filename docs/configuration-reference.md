@@ -2051,7 +2051,9 @@ jump-mode.write.field=+characterkey
 At each key:
 
 - The key selects if it is the next key of a label: the first key, or the key after the label keys
-  that you typed.
+  that you typed. A key after a
+  [dead key](combo-reference.md#the-press-of-a-key-that-types-characterkey) does not select:
+  ^ then a writes â.
 - Else it writes into the field, and its other commands do not run.
   `eat-unused-selection-keys` does not apply to it.
 

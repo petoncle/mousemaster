@@ -308,8 +308,9 @@ With `*`, the alias expands into individual moves for **each key** in the alias.
 ### The press of a key that types: `+characterkey`
 
 `characterkey` is a built-in alias: the press of a key that types a character, with the modifier
-keys that are pressed. The active keyboard layout gives the character of the key, with Shift or
-AltGr if one of them is pressed. Space types a space.
+keys that are pressed. The active keyboard layout gives the character of the key. Shift or AltGr
+changes the character if one of them is pressed, and Caps Lock changes it if it is on. Space types
+a space.
 
 ```
 +characterkey        press a, 9, or 9 with Shift, but not 9 with Ctrl, enter or leftarrow
@@ -318,6 +319,15 @@ AltGr if one of them is pressed. Space types a space.
 
 A Ctrl key, the left Alt key or a Windows key types no character. A configuration cannot
 declare an alias with this name, and a precondition cannot have it.
+
+Caps Lock changes only the character, not the keys of the combos: `+A` is still a press of a
+with Shift.
+
+A dead key, such as ^ on `fr-azerty`, types its character with the keys after it: ^ then e types
+ê, and ^ then x types ^x. On some layouts, it waits for two keys: on BÉPO, ´ then ´ then O types
+Ő. Its press is a `characterkey` press that types no character yet: when a combo eats it, the
+app does not get half a character. A press of Shift, AltGr or Caps Lock does not end the wait of
+the dead key: ^ then Shift+e types Ê. Another key that types no character cancels it.
 
 ### Aliases in wait moves
 
@@ -531,6 +541,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `iscommandrunning`         | One of these runs: a move of the mouse, the target or the hotspots, a wheel scroll, a pressed mouse button, or a macro. [`stop.commands`](configuration-reference.md#other-mode-properties) and [`break-macro`](configuration-reference.md#macros) stop them. |
 | `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
 | `isdarktheme`              | The OS has its dark theme. A change of the theme draws the layers again. |
+| `iscapslockon`             | Caps Lock is on. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |

@@ -78,6 +78,10 @@ public class KeyboardManager {
         this.modeController = modeController;
     }
 
+    public void setCapslockOn(boolean capslockOn) {
+        comboWatcher.setCapslockOn(capslockOn);
+    }
+
     public void update(double delta) {
         if (delta > 10) {
             logger.info("Tick took " + delta + "s, skipping update, clearing currentlyPressedKeys, and breaking combos");
