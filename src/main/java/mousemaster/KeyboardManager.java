@@ -38,6 +38,7 @@ public class KeyboardManager {
      */
     private final Map<Key, Eat> eatenKeys = new LinkedHashMap<>();
     private MacroPlayer macroPlayer;
+    private ModeController modeController;
     /**
      * Set when a key press is unhandled in the current mode. This persists across
      * key releases so that briefly-pressed unhandled keys are not missed by the
@@ -59,6 +60,10 @@ public class KeyboardManager {
         this.macroPlayer = macroPlayer;
     }
 
+    public void setModeController(ModeController modeController) {
+        this.modeController = modeController;
+    }
+
     public void update(double delta) {
         if (delta > 10) {
             logger.info("Tick took " + delta + "s, skipping update, clearing currentlyPressedKeys, and breaking combos");
@@ -71,10 +76,15 @@ public class KeyboardManager {
     }
 
     /** The entry combos of a mode switched to run at once: before the mouse moves, the
-     *  indicator is drawn or the next key event comes. */
+     *  indicator is drawn or the next key event comes. The built-in keys are updated first, so
+     *  that the combos and the first draw of the mode see what the switch changed. The
+     *  +isleavingmode combos that the switch did not run come before that update. */
     public void runEntryCombos() {
-        if (comboWatcher.entryCombosPending())
-            updateCombos(0);
+        if (!comboWatcher.entryCombosPending())
+            return;
+        comboWatcher.runLeavingModeCombos();
+        modeController.updateBuiltInVirtualKeys();
+        updateCombos(0);
     }
 
     private void updateCombos(double delta) {

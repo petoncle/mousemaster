@@ -365,10 +365,16 @@ public class ComboWatcher {
      * of the mode entered. No key event reaches the combos: the other keys match as before.
      */
     private void runModeSwitchCombos() {
-        App activeApp = activeAppFinder.activeApp();
-        if (runLeavingModeCombos(activeApp))
+        runLeavingModeCombos();
+        runModeSwitchCombos(baseMode, BuiltInVirtualKey.IS_ENTERING_MODE,
+                activeAppFinder.activeApp());
+    }
+
+    /** The +isleavingmode combos of a switch that no combo made, such as a timeout or an
+     *  unhandled key: before the built-in keys of the mode entered are set. */
+    public void runLeavingModeCombos() {
+        if (runLeavingModeCombos(activeAppFinder.activeApp()))
             breakComboPreparation();
-        runModeSwitchCombos(baseMode, BuiltInVirtualKey.IS_ENTERING_MODE, activeApp);
     }
 
     /**

@@ -92,6 +92,7 @@ class TypedKeyKeyboardTest {
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
+        keyboardManager.update(0);
     }
 
     private EatAndRegurgitates press(String keyName) {

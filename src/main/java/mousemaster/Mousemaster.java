@@ -286,6 +286,7 @@ public class Mousemaster {
                         hintManager,
                         comboWatcher, animationPlayer);
         commandRunner.setModeController(modeController);
+        keyboardManager.setModeController(modeController);
         commandRunner.setMacroPlayer(macroPlayer);
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);

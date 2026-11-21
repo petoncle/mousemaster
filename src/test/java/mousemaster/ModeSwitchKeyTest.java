@@ -1,6 +1,8 @@
 package mousemaster;
 
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.MouseController;
+import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -16,52 +18,85 @@ class ModeSwitchKeyTest {
 
     private final Instant now = Instant.parse("2020-01-01T00:00:00Z");
     private final List<Command> ranCommands = new ArrayList<>();
+    /** Whether each draw of the indicator shows it. */
+    private final List<Boolean> drawnEnabled = new ArrayList<>();
     private KeyboardManager keyboardManager;
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
                 KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
         ModeMap modeMap = configuration.modeMap();
+        Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
-        for (Mode mode : modeMap.modes())
-            for (Combo combo : mode.comboMap().commandsByCombo().keySet())
+        for (Mode mode : modeMap.modes()) {
+            for (Combo combo : mode.comboMap().commandsByCombo().keySet()) {
+                unpressedPreconditionKeys.addAll(
+                        combo.precondition().keyPrecondition().unpressedKeySet());
                 pressedPreconditionKeys.addAll(combo.precondition()
                                                     .keyPrecondition()
                                                     .pressedKeyPrecondition()
                                                     .allKeys());
-        ComboWatcher[] comboWatcher = new ComboWatcher[1];
-        CommandRunner commandRunner = new CommandRunner(null, null, null) {
-            @Override
-            public boolean mouseJumping() {
-                return false;
             }
-
+        }
+        ScreenManager screenManager = new ScreenManager(
+                () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
+        MouseManager mouseManager = new MouseManager(screenManager,
+                (MouseController) Proxy.newProxyInstance(MouseController.class.getClassLoader(),
+                        new Class<?>[] {MouseController.class}, (proxy, method, args) ->
+                                method.getReturnType() == boolean.class ? false : null));
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("setIndicator"))
+                        drawnEnabled.add(true);
+                    else if (method.getName().equals("hideIndicator"))
+                        drawnEnabled.add(false);
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
+        KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
+        HintManager hintManager = new HintManager(
+                configuration.positionHistoryConfigurationByName(), screenManager, mouseManager,
+                overlay, null, () -> new App("test.exe"), keyRedactor, null);
+        CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
             public void run(Command command, Key eventKey) {
                 ranCommands.add(command);
-                if (command instanceof Command.SwitchMode switchMode)
-                    comboWatcher[0].modeChanged(modeMap.get(switchMode.modeName()));
+                super.run(command, eventKey);
             }
         };
-        comboWatcher[0] = new ComboWatcher(commandRunner, null,
-                () -> new App("test.exe"), null, () -> now, Set.of(), pressedPreconditionKeys,
-                new KeyRedactor(KeyRedaction.NONE), modeMap,
+        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
+                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
-        comboWatcher[0].setModeListeners(List.of());
-        comboWatcher[0].modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> null);
-        keyboardManager = new KeyboardManager(comboWatcher[0], null,
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), () -> now);
-        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher[0], keyboardManager,
-                keyboard, new KeyRedactor(KeyRedaction.NONE),
-                configuration.activeKeyboardLayout());
+        keyboardManager = new KeyboardManager(comboWatcher, hintManager,
+                new KeyRegurgitator(keyboard, keyRedactor), () -> now);
+        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager,
+                keyboard, keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
-        keyboardManager.update(0);
+        AnimationPlayer animationPlayer =
+                new AnimationPlayer(configuration.animationConfigurationByName());
+        IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
+                hintManager, comboWatcher::lastActiveApp);
+        comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
+        ModeController modeController = new ModeController(modeMap, mouseManager,
+                new MouseState(mouseManager), new KeyboardState(keyboardManager), hintManager,
+                comboWatcher, animationPlayer);
+        commandRunner.setModeController(modeController);
+        commandRunner.setMacroPlayer(macroPlayer);
+        commandRunner.setAnimationPlayer(animationPlayer);
+        keyboardManager.setModeController(modeController);
+        hintManager.setModeController(modeController);
+        mouseManager.mouseMoved(100, 100);
+        hintManager.mouseMoved(100, 100);
+        modeController.switchMode(Mode.IDLE_MODE_NAME);
+        modeController.update(0);
+        keyboardManager.runEntryCombos();
         ranCommands.clear();
+        drawnEnabled.clear();
     }
 
     private void press(String keyName) {
@@ -140,6 +175,30 @@ class ModeSwitchKeyTest {
         press("leftshift");
         tap("f9");
         assertTrue(ranCommands.contains(new Command.PressLeft()));
+    }
+
+    /** The position history is empty in the mode left. The mode entered saves the position
+     *  into it when it starts. */
+    @Test
+    void theCombosOfASwitchSeeTheBuiltInKeysOfTheirMode() {
+        load("idle-mode.to.saved-mode=+f8", "idle-mode.save.position-history=+f1",
+                "saved-mode.overlay.type=position-history",
+                "saved-mode.overlay.selection-keys=a b c d",
+                "idle-mode.press.right=_{ispositionhistoryempty} +isleavingmode",
+                "saved-mode.press.middle=^{ispositionhistoryempty} +isenteringmode");
+        tap("f8");
+        assertEquals(List.of(new Command.SwitchMode("saved-mode"), new Command.PressRight(),
+                new Command.PressMiddle()), ranCommands);
+    }
+
+    @Test
+    void theFirstDrawOfAModeSeesItsBuiltInKeys() {
+        load("idle-mode.to.saved-mode=+f8", "idle-mode.save.position-history=+f1",
+                "saved-mode.overlay.type=position-history",
+                "saved-mode.overlay.selection-keys=a b c d",
+                "saved-mode.indicator.enabled=true | _{ispositionhistoryempty} -> false");
+        tap("f8");
+        assertEquals(List.of(true), drawnEnabled);
     }
 
     @Test

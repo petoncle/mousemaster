@@ -520,7 +520,9 @@ there selects the screens the value applies to instead of being a condition on t
 of its own. At each switch of mode, `+isleavingmode` runs in the mode that ends, at once: before
 the mode that starts sees the key event of the switch. Then `+isenteringmode` runs in the mode
 that starts, before its first key event. Such a combo has the key alone, after the
-preconditions, and a combo of `+isleavingmode` cannot switch to another mode.
+preconditions, and a combo of `+isleavingmode` cannot switch to another mode. It sees the
+built-in keys of its own mode: `+isleavingmode` those of the mode that ends, `+isenteringmode`
+those of the mode that starts.
 
 ```properties
 idle-mode.stop.commands=+isenteringmode

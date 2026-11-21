@@ -92,6 +92,7 @@ class StopCommandsTest {
         modeController = new ModeController(modeMap, mouseManager, new MouseState(mouseManager),
                 new KeyboardState(keyboardManager), hintManager, comboWatcher, animationPlayer);
         commandRunner.setModeController(modeController);
+        keyboardManager.setModeController(modeController);
         commandRunner.setMacroPlayer(macroPlayer);
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);
