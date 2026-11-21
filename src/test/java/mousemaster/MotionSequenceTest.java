@@ -837,16 +837,54 @@ class MotionSequenceTest {
     @Test
     void fGoesToTheCharacterOfADeadKeyAndTheKeyAfterIt() throws IOException {
         List<String> page = List.of("La fête est là.");
-        Path configurationPath = Files.createTempFile("vim", ".properties");
-        Files.writeString(configurationPath,
-                Files.readString(Path.of("configuration/vim.properties")) +
-                "\nforced-active-keyboard-layout=fr-azerty\n");
-        MousemasterHarness harness =
-                new MousemasterHarness(configurationPath, List.of(container(page)));
-        Point middle = middle(page, 1, 1);
-        harness.moveMouse((int) middle.x(), (int) middle.y());
-        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl f ^ e");
+        MousemasterHarness harness = openOnLayout("fr-azerty", page);
+        harness.keys("f ^ e");
         assertEquals(middle(page, 1, 5), harness.target());
+    }
+
+    /** On the macOS layout U.S., Option+2 is ™, Shift+Option+2 is €, Option+e is the dead key ´. */
+    @Test
+    void fGoesToACharacterThatOptionTypesOnMacos() throws IOException {
+        List<String> page = List.of("Price™ or 5€ for a café");
+        MousemasterHarness harness = openOnLayout("en-t-k0-osx", page);
+        harness.keys("f +leftalt 2 -leftalt");
+        assertEquals(middle(page, 1, 6), harness.target());
+        harness.keys("f +leftshift +leftalt 2 -leftalt -leftshift");
+        assertEquals(middle(page, 1, 12), harness.target());
+        harness.keys("f +leftalt e -leftalt e");
+        assertEquals(middle(page, 1, 23), harness.target());
+    }
+
+    /** On the macOS layout German, Shift+Option+e types ‰ and Option+l types @. */
+    @Test
+    void fGoesToACharacterThatOptionTypesOnTheMacosLayoutGerman() throws IOException {
+        List<String> page = List.of("Rate 5‰ an a@b");
+        MousemasterHarness harness = openOnLayout("de-t-k0-osx", page);
+        harness.keys("f +leftshift +leftalt e -leftalt -leftshift");
+        assertEquals(middle(page, 1, 7), harness.target());
+        harness.keys("f +leftalt l -leftalt");
+        assertEquals(middle(page, 1, 13), harness.target());
+    }
+
+    /** On the macOS layout U.S., Option+l types ¬, and Ò with Caps Lock on. */
+    @Test
+    void capslockChangesTheCharacterThatOptionTypes() throws IOException {
+        List<String> page = List.of("x ¬ or Ò");
+        MousemasterHarness harness = openOnLayout("en-t-k0-osx", page);
+        harness.keys("f +leftalt l -leftalt");
+        assertEquals(middle(page, 1, 3), harness.target());
+        harness.setCapslockOn(true);
+        harness.keys("f +leftalt l -leftalt");
+        assertEquals(middle(page, 1, 8), harness.target());
+    }
+
+    /** On macOS, AltGr is Option on either side: a left Option press keeps the dead key. */
+    @Test
+    void aLeftOptionPressKeepsADeadKeyWaitingOnMacos() throws IOException {
+        List<String> page = List.of("x é e");
+        MousemasterHarness harness = openOnLayout("en-t-k0-osx", page);
+        harness.keys("f +leftalt e -leftalt +leftalt -leftalt e");
+        assertEquals(middle(page, 1, 3), harness.target());
     }
 
     /** The target after the keys, in a harness that opens on the character. */
@@ -873,6 +911,21 @@ class MotionSequenceTest {
                                            int characterNumber) throws IOException {
         Point middle = middle(lines, lineNumber, characterNumber);
         return openContainers(List.of(container(lines)), (int) middle.x(), (int) middle.y());
+    }
+
+    /** A harness after Ctrl+Shift+V with the mouse on the first character of the page. */
+    private static MousemasterHarness openOnLayout(String keyboardLayout, List<String> page)
+            throws IOException {
+        Path configurationPath = Files.createTempFile("vim", ".properties");
+        Files.writeString(configurationPath,
+                Files.readString(Path.of("configuration/vim.properties")) +
+                "\nforced-active-keyboard-layout=" + keyboardLayout + "\n");
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(container(page)));
+        Point middle = middle(page, 1, 1);
+        harness.moveMouse((int) middle.x(), (int) middle.y());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
+        return harness;
     }
 
     private static TextContainer container(List<String> lines) {

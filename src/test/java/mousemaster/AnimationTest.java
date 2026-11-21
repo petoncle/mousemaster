@@ -31,7 +31,7 @@ class AnimationTest {
     @SuppressWarnings("unchecked")
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         modeMap = configuration.modeMap();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
         for (Mode mode : modeMap.modes())

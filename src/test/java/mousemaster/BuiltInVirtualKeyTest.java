@@ -33,7 +33,7 @@ class BuiltInVirtualKeyTest {
 
     private static Configuration parse(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
     }
 
     @Test

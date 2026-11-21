@@ -18,8 +18,8 @@ class ComboVariablePreconditionTest {
             new ComboMoveDuration(Duration.ZERO, null);
 
     static final KeyResolver identityKeyResolver = new KeyResolver(
-            new KeyboardLayout("test", "test", "test", "test", null, List.of()),
-            new KeyboardLayout("test", "test", "test", "test", null, List.of()), Set.of(),
+            new KeyboardLayout("test", "test", "test", "test", null, false, List.of()),
+            new KeyboardLayout("test", "test", "test", "test", null, false, List.of()), Set.of(),
             Set.of(), Set.of());
 
     private static List<Combo> parse(String comboString, Set<String> allVariableNames) {

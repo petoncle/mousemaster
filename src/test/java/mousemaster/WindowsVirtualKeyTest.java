@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class WindowsVirtualKeyTest {
 
     private static final KeyboardLayout usQwerty =
-            KeyboardLayout.keyboardLayout("00000409", null);
+            KeyboardLayout.keyboardLayoutFromName("00000409");
 
     @Test
     void aNumpadKeyIsANumpadKeyWithNumlockOnOnly() {

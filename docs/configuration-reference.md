@@ -2133,6 +2133,25 @@ The layout names are `de-qwertz`, `es-qwerty`, `fr-azerty`, `it-qwerty`, `jp-kan
 `us-qwerty` and `zh-qwerty-pinyin`. A layout can also be a Windows keyboard layout identifier, such
 as `00000409`.
 
+On macOS, ten names are macOS layouts, with the identifier and the name of the layout in the Unicode
+CLDR 43. The other names stay Windows layouts.
+
+| Name              | macOS layout                            |
+|-------------------|-----------------------------------------|
+| `de-qwertz`       | `de-t-k0-osx` (German)                  |
+| `es-qwerty`       | `es-t-k0-osx-extended` (Spanish - ISO)  |
+| `fr-azerty`       | `fr-t-k0-osx-qwerty` (French-PC)        |
+| `it-qwerty`       | `it-t-k0-osx-extended` (Italian - Pro)  |
+| `pt-qwerty-abnt2` | `pt-t-k0-osx-extended` (Brazilian-ABNT2) |
+| `ru-jcuken`       | `ru-t-k0-osx-extended` (RussianWin)     |
+| `sv-qwerty`       | `sv-t-k0-osx` (Swedish)                 |
+| `uk-qwerty`       | `en-GB-t-k0-osx` (British)              |
+| `us-dvorak`       | `en-t-k0-osx-dvorak` (Dvorak)           |
+| `us-qwerty`       | `en-t-k0-osx` (U.S.)                    |
+
+A layout can also be the CLDR identifier of a macOS layout, such as `de-CH-t-k0-osx` for Swiss
+German.
+
 `configuration-keyboard-layout` is the layout of the keys in the configuration. mousemaster changes
 each key to the key at the same place (the same scan code) on the active layout. For example, with
 `configuration-keyboard-layout=us-qwerty`, a combo with `0` completes on the `à` key of `fr-azerty`.

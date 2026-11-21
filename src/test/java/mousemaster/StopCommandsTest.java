@@ -227,7 +227,7 @@ class StopCommandsTest {
         properties.add("idle-mode.to.grid-mode=+g");
         properties.add("grid-mode.to.idle-mode=+esc");
         return ConfigurationParser.parse(properties,
-                                          KeyboardLayout.keyboardLayout("00000409", null))
+                                          KeyboardLayout.keyboardLayoutFromName("00000409"))
                                   .modeMap().get(modeName);
     }
 

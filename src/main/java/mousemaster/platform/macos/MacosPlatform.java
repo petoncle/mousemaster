@@ -180,6 +180,7 @@ public class MacosPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         updateGrabPaused(delta);
+        updateCapslock();
         for (Driverkit.DKEvent unmapped; (unmapped = unmappedEventQueue.poll()) != null;)
             Driverkit.INSTANCE.send_key(unmapped);
         for (KeyEvent keyEvent; (keyEvent = keyEventQueue.poll()) != null;)
@@ -211,9 +212,15 @@ public class MacosPlatform implements Platform {
         keyboardManager.reset();
     }
 
+    /** The press that toggles Caps Lock still reads the old state: the key reaches macOS after. */
+    private void updateCapslock() {
+        keyboardManager.setCapslockOn(keyboard.capslockOn());
+    }
+
     private void keyEvent(KeyEvent keyEvent, boolean injected) {
         // Whatever was already queued when the keyboard was released still has to reach the os.
         if (!grabPaused) {
+            updateCapslock();
             if (keyboardManager.keyEvent(keyEvent))
                 return;
         }

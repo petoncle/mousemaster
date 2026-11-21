@@ -49,7 +49,7 @@ class OverlayEmptyVirtualKeyTest {
         queries.addAll(List.of(uiElementQueries));
         Configuration configuration =
                 ConfigurationParser.parse(CONFIGURATION.lines().toList(),
-                        KeyboardLayout.keyboardLayout("00000409", null));
+                        KeyboardLayout.keyboardLayoutFromName("00000409"));
         modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");
         ScreenManager screenManager = new ScreenManager(

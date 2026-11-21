@@ -38,7 +38,7 @@ class PreWarmScreensTest {
                                         .toList();
         }
         Configuration configuration = ConfigurationParser.parse(properties,
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         Set<Screen> screenSet = new LinkedHashSet<>(List.of(screens));
         ScreenManager screenManager = new ScreenManager(() -> screenSet);
         List<HintMesh> preWarmed = new ArrayList<>();

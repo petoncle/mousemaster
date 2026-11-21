@@ -15,7 +15,7 @@ class WindowLayerGroupTest {
 
     private static ModeMap modeMap(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null)).modeMap();
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap();
     }
 
     private static IndicatorConfiguration indicator(String... lines) {

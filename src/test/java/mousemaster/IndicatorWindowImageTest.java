@@ -47,7 +47,7 @@ class IndicatorWindowImageTest {
 
     private static IndicatorConfiguration indicator(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null)).modeMap()
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap()
                 .get(Mode.IDLE_MODE_NAME).indicator();
     }
 
@@ -1062,7 +1062,7 @@ class IndicatorWindowImageTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         ModeMap modeMap = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
                         Files.newBufferedReader(Path.of("configuration/vim.properties"))),
-                KeyboardLayout.keyboardLayout("00000409", null)).modeMap();
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap();
         for (int scale : new int[]{1, 2})
             assertEquals(modeChipInkedBounds(modeMap, "vim-mode", scale),
                     modeChipInkedBounds(modeMap, "vim-character-search-mode", scale), "" + scale);

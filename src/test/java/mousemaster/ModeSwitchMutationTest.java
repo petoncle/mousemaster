@@ -22,7 +22,7 @@ class ModeSwitchMutationTest {
                         "one-mode.to.two-mode=+f3",
                         "two-mode=_base-mode",
                         "other-value-mode.text-indicator.text= | +isidling -> other"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ComboWatcher comboWatcher = comboWatcher(configuration);
         comboWatcher.modeChanged(modeMap.get("one-mode"));
@@ -45,7 +45,7 @@ class ModeSwitchMutationTest {
                         "one-mode.to.two-mode=+f3",
                         "two-mode.overlay.selection-keys=a b",
                         "two-mode.overlay.type=grid | +isidling -> ui-accessibility"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ComboWatcher comboWatcher = comboWatcher(configuration);
         comboWatcher.modeChanged(modeMap.get("one-mode"));
@@ -64,7 +64,7 @@ class ModeSwitchMutationTest {
                         "one-mode.macro.setheld=+f2-250 -> #held",
                         "one-mode.to.two-mode=+f2-250",
                         "two-mode.to.idle-mode=+f3"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher = comboWatcher(configuration);
         comboWatcher.modeChanged(configuration.modeMap().get("one-mode"));
         notifiedModes.clear();

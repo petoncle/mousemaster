@@ -12,7 +12,7 @@ class DeprecatedGridTest {
 
     private static HintMeshConfiguration hint(String modeName, String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                                          KeyboardLayout.keyboardLayout("00000409", null))
+                                          KeyboardLayout.keyboardLayoutFromName("00000409"))
                                   .modeMap().get(modeName).hintMesh();
     }
 

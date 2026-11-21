@@ -333,9 +333,12 @@
                         </goals>
                         <configuration>
                             <target>
-                                <gzip src="${project.build.outputDirectory}/keyboard-layouts.json"
-                                      destfile="${project.build.outputDirectory}/keyboard-layouts.json.gz"/>
-                                <delete file="${project.build.outputDirectory}/keyboard-layouts.json"/>
+                                <gzip src="${project.build.outputDirectory}/windows-keyboard-layouts.json"
+                                      destfile="${project.build.outputDirectory}/windows-keyboard-layouts.json.gz"/>
+                                <delete file="${project.build.outputDirectory}/windows-keyboard-layouts.json"/>
+                                <gzip src="${project.build.outputDirectory}/macos-keyboard-layouts.json"
+                                      destfile="${project.build.outputDirectory}/macos-keyboard-layouts.json.gz"/>
+                                <delete file="${project.build.outputDirectory}/macos-keyboard-layouts.json"/>
                             </target>
                         </configuration>
                     </execution>

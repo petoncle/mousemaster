@@ -15,10 +15,11 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The layout is identified by what its keys type: nothing maps an input source id like
- * com.apple.keylayout.German onto the Windows identifiers the shipped layouts are keyed by.
+ * com.apple.keylayout.German onto the CLDR identifiers the macOS layouts are keyed by.
  */
 public final class MacosKeyboardLayoutFinder {
 
@@ -32,6 +33,12 @@ public final class MacosKeyboardLayoutFinder {
 
     private static final Duration recheckInterval = Duration.ofMillis(500);
 
+    private static final Map<Set<Key>, Integer> modifierKeyStateByModifierKeys = Map.of(
+            Set.of(), 0,
+            Set.of(Key.leftshift), Carbon.shiftKeyState,
+            Set.of(Key.leftalt), Carbon.optionKeyState,
+            Set.of(Key.leftshift, Key.leftalt), Carbon.shiftKeyState | Carbon.optionKeyState);
+
     // Created once: this runs twice a second, and a CFString is owned by whoever created it.
     private static final Pointer inputSourceIdKey =
             cfString("AppleCurrentKeyboardLayoutInputSourceID");
@@ -44,7 +51,7 @@ public final class MacosKeyboardLayoutFinder {
     private static Pointer activeLayoutData;
     private static long lastCheckNanos;
 
-    /** Mousemaster asks once per loop iteration, and matching scores every shipped layout. */
+    /** Called once per loop iteration, and a match scores every macOS layout. */
     public static KeyboardLayout active() {
         long now = System.nanoTime();
         if (active != null && now - lastCheckNanos < recheckInterval.toNanos())
@@ -62,40 +69,16 @@ public final class MacosKeyboardLayoutFinder {
     }
 
     private static KeyboardLayout match(String sourceId) {
-        Map<Integer, String> typedByScanCode = typedCharactersByScanCode();
-        if (typedByScanCode.isEmpty()) {
+        Map<Set<Key>, Map<Integer, String>> typedTextByScanCodeByModifierKeys =
+                typedTextByScanCodeByModifierKeys();
+        if (typedTextByScanCodeByModifierKeys.isEmpty()) {
             logger.debug("Falling back to us-qwerty, no layout data for " + sourceId);
             return KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty");
         }
-        // us-qwerty and zh-qwerty-pinyin are the same keyboard, so the source id breaks the tie.
-        KeyboardLayout best = null;
-        int bestScore = -1;
-        boolean bestNamed = false;
-        for (KeyboardLayout layout : KeyboardLayout.keyboardLayoutByShortName.values()) {
-            int score = score(layout, typedByScanCode);
-            boolean named = namedBy(layout, sourceId);
-            if (score > bestScore || (score == bestScore &&
-                                      (named && !bestNamed ||
-                                       named == bestNamed && best != null &&
-                                       layout.shortName().compareTo(best.shortName()) < 0))) {
-                bestScore = score;
-                bestNamed = named;
-                best = layout;
-            }
-        }
-        logger.debug("Matched " + sourceId + " to the keyboard layout " + best.shortName() +
-                     " on " + bestScore + " of " + typedByScanCode.size() + " keys");
-        return best;
-    }
-
-    /** com.apple.keylayout.German against the German layout. */
-    private static boolean namedBy(KeyboardLayout layout, String sourceId) {
-        if (sourceId == null)
-            return false;
-        String name = sourceId.substring(sourceId.lastIndexOf('.') + 1).toLowerCase();
-        return layout.displayName() != null &&
-               layout.displayName().toLowerCase().startsWith(name) ||
-               layout.shortName().startsWith(name + "-");
+        // com.apple.keylayout.US gives the name US.
+        return KeyboardLayout.macosKeyboardLayoutFromTypedTexts(
+                sourceId.substring(sourceId.lastIndexOf('.') + 1),
+                typedTextByScanCodeByModifierKeys);
     }
 
     private static String consoleUser() {
@@ -141,29 +124,28 @@ public final class MacosKeyboardLayoutFinder {
         return Native.toString(buffer);
     }
 
-    private static int score(KeyboardLayout layout, Map<Integer, String> typedByScanCode) {
-        int score = 0;
-        for (Map.Entry<Integer, String> entry : typedByScanCode.entrySet()) {
-            Key key = layout.keyFromScanCode(entry.getKey());
-            if (key != null && entry.getValue().equals(key.character()))
-                score++;
+    /** What the active layout types on each character key, with each set of modifier keys. */
+    private static Map<Set<Key>, Map<Integer, String>> typedTextByScanCodeByModifierKeys() {
+        Map<Set<Key>, Map<Integer, String>> typedTextByScanCodeByModifierKeys =
+                new LinkedHashMap<>();
+        if (activeLayoutData == null)
+            return typedTextByScanCodeByModifierKeys;
+        for (Map.Entry<Set<Key>, Integer> modifierKeysEntry :
+                modifierKeyStateByModifierKeys.entrySet()) {
+            Map<Integer, String> typedTextByScanCode = new LinkedHashMap<>();
+            for (Map.Entry<Integer, MacosHidUsage> entry :
+                    MacosHidUsage.byVirtualKeyCode.entrySet()) {
+                if (entry.getValue().key != null)
+                    continue;
+                String typed = typedCharacters(entry.getKey(), modifierKeysEntry.getValue());
+                if (typed == null || typed.isEmpty())
+                    continue;
+                typedTextByScanCode.put(entry.getValue().scanCode, typed);
+            }
+            typedTextByScanCodeByModifierKeys.put(modifierKeysEntry.getKey(),
+                    typedTextByScanCode);
         }
-        return score;
-    }
-
-    /** What the active layout types on each character key, unmodified. */
-    private static Map<Integer, String> typedCharactersByScanCode() {
-        Map<Integer, String> typedByScanCode = new LinkedHashMap<>();
-        for (Map.Entry<Integer, MacosHidUsage> entry :
-                MacosHidUsage.byVirtualKeyCode.entrySet()) {
-            if (entry.getValue().key != null)
-                continue;
-            String typed = typedCharacters(entry.getKey(), 0);
-            if (typed == null || typed.isEmpty())
-                continue;
-            typedByScanCode.put(entry.getValue().scanCode, typed);
-        }
-        return typedByScanCode;
+        return typedTextByScanCodeByModifierKeys;
     }
 
     public static String typedCharacters(int virtualKeyCode, int modifierKeyState) {

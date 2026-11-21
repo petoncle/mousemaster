@@ -23,7 +23,7 @@ class ShippedConfigurationsTest {
         for (Path file : files) {
             Configuration configuration = ConfigurationParser.parse(
                     PropertiesReader.readPropertiesFile(Files.newBufferedReader(file)),
-                    KeyboardLayout.keyboardLayout("00000409", null));
+                    KeyboardLayout.keyboardLayoutFromName("00000409"));
             assertNotNull(configuration.modeMap(), file.getFileName().toString());
         }
     }
@@ -51,7 +51,8 @@ class ShippedConfigurationsTest {
         List<String> properties = new ArrayList<>(
                 List.of("idle-mode.to.hint-mode=+a", "hint-mode.overlay.type=grid"));
         properties.addAll(styleProperties);
-        return ConfigurationParser.parse(properties, KeyboardLayout.keyboardLayout("00000409", null))
+        return ConfigurationParser.parse(properties,
+                KeyboardLayout.keyboardLayoutFromName("00000409"))
                                   .modeMap().get("hint-mode").hintMesh();
     }
 }

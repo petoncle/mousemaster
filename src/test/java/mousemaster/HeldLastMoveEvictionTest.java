@@ -25,7 +25,7 @@ class HeldLastMoveEvictionTest {
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");
         comboWatcher = new ComboWatcher(null, null, noApp, null, () -> now, Set.of(), Set.of(),

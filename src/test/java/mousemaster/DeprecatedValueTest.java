@@ -13,7 +13,7 @@ class DeprecatedValueTest {
 
     private static Mode mode(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                                          KeyboardLayout.keyboardLayout("00000409", null))
+                                          KeyboardLayout.keyboardLayoutFromName("00000409"))
                                   .modeMap().get("hint-mode");
     }
 
@@ -40,7 +40,7 @@ class DeprecatedValueTest {
                                 "pulse-animation.duration-millis=100",
                                 "pulse-animation.overlap=false",
                                 "idle-mode.start.ripple-animation=+a"),
-                        KeyboardLayout.keyboardLayout("00000409", null))
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
                                    .animationConfigurationByName();
         assertEquals(AnimationOverlap.ANYWHERE,
                 animationConfigurationByName.get("rippleanimation").overlap());

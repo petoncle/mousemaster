@@ -308,17 +308,18 @@ With `*`, the alias expands into individual moves for **each key** in the alias.
 ### The press of a key that types: `+characterkey`
 
 `characterkey` is a built-in alias: the press of a key that types a character, with the modifier
-keys that are pressed. The active keyboard layout gives the character of the key. Shift or AltGr
-changes the character if one of them is pressed, and Caps Lock changes it if it is on. Space types
-a space.
+keys that are pressed. The active keyboard layout gives the character of the key. Shift and AltGr
+change the character if they are pressed, and Caps Lock changes it if it is on. On macOS, AltGr
+is Option, on either side. Space types a space.
 
 ```
 +characterkey        press a, 9, or 9 with Shift, but not 9 with Ctrl, enter or leftarrow
 +!characterkey       press a key that types no character
 ```
 
-A Ctrl key, the left Alt key or a Windows key types no character. A configuration cannot
-declare an alias with this name, and a precondition cannot have it.
+A Ctrl key or a Windows key types no character, and on Windows, the left Alt key types no
+character. A configuration cannot declare an alias with this name, and a precondition cannot have
+it.
 
 Caps Lock changes only the character, not the keys of the combos: `+A` is still a press of a
 with Shift.

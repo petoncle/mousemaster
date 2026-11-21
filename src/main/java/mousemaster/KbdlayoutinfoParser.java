@@ -2,6 +2,8 @@ package mousemaster;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import mousemaster.KeyboardLayout.KeyText;
+import mousemaster.KeyboardLayout.ModifierState;
 import mousemaster.platform.windows.WindowsVirtualKey;
 import org.jsoup.Jsoup;
 import org.jsoup.select.Elements;
@@ -24,12 +26,15 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class KbdlayoutinfoParser {
 
@@ -37,10 +42,18 @@ public class KbdlayoutinfoParser {
 
     private static final Key notImplementedKey = new Key(null, null, null);
 
-    private static final String shiftState = "VK_SHIFT";
-    private static final String altgrState = "VK_CONTROL VK_MENU";
-    private static final String capslockState = "VK_CAPITAL";
-    private static final String shiftCapslockState = "VK_SHIFT VK_CAPITAL";
+    private static final Map<Set<WindowsVirtualKey>, ModifierState> modifierStateByVirtualKeys =
+            Map.of(Set.of(), ModifierState.NONE,
+                    Set.of(WindowsVirtualKey.VK_SHIFT), ModifierState.SHIFT,
+                    Set.of(WindowsVirtualKey.VK_CAPITAL), ModifierState.CAPSLOCK,
+                    Set.of(WindowsVirtualKey.VK_SHIFT, WindowsVirtualKey.VK_CAPITAL),
+                    ModifierState.SHIFT_CAPSLOCK,
+                    Set.of(WindowsVirtualKey.VK_CONTROL, WindowsVirtualKey.VK_MENU),
+                    ModifierState.ALTGR,
+                    Set.of(WindowsVirtualKey.VK_SHIFT, WindowsVirtualKey.VK_CONTROL,
+                            WindowsVirtualKey.VK_MENU), ModifierState.SHIFT_ALTGR,
+                    Set.of(WindowsVirtualKey.VK_CAPITAL, WindowsVirtualKey.VK_CONTROL,
+                            WindowsVirtualKey.VK_MENU), ModifierState.CAPSLOCK_ALTGR);
 
     private static final Map<String, String> keyboardLayoutShortNameByIdentifier = Map.ofEntries(
             Map.entry("00000804", "zh-qwerty-pinyin"),
@@ -163,9 +176,11 @@ public class KbdlayoutinfoParser {
         List<String> keyboardLayoutIdentifiers = parseRootPage();
 //        keyboardLayoutIdentifiers.removeIf(Predicate.not(Predicate.isEqual("00000412")));
         List<KeyboardLayout> keyboardLayouts = new ArrayList<>();
+        Map<String, String> localeByIdentifier = new HashMap<>();
         for (String keyboardLayoutIdentifier : keyboardLayoutIdentifiers) {
             logger.info("Parsing keyboard layout page " + keyboardLayoutIdentifier);
-            KeyboardLayout keyboardLayout = parseKeyboardLayoutPage(keyboardLayoutIdentifier);
+            KeyboardLayout keyboardLayout =
+                    parseKeyboardLayoutPage(keyboardLayoutIdentifier, localeByIdentifier);
             keyboardLayouts.add(keyboardLayout);
         }
         for (KeyboardLayout keyboardLayout : keyboardLayouts) {
@@ -177,13 +192,19 @@ public class KbdlayoutinfoParser {
         addCustomKeyboardLayouts(keyboardLayouts);
         separateNumpadEnter(keyboardLayouts);
         checkShortNamedKeyboardLayoutsAreDistinct(keyboardLayouts);
-        String filePath = Paths.get("src", "main", "resources", "keyboard-layouts.json").toString();
+        List<KeyboardLayout> macosKeyboardLayouts =
+                CldrKeyboardParser.macosKeyboardLayouts(keyboardLayouts, localeByIdentifier);
         Gson gson = new GsonBuilder()
                 .registerTypeAdapter(Key.class, new KeyboardLayout.KeySerializer())
                 .create();
-        try (FileWriter writer = new FileWriter(filePath)) {
-            gson.toJson(keyboardLayouts, writer);
-            logger.info("Save keyboard layouts: " + filePath);
+        for (Map.Entry<String, List<KeyboardLayout>> entry : Map.of(
+                KeyboardLayout.windowsKeyboardLayoutsResource, keyboardLayouts,
+                KeyboardLayout.macosKeyboardLayoutsResource, macosKeyboardLayouts).entrySet()) {
+            String filePath = Paths.get("src", "main", "resources", entry.getKey()).toString();
+            try (FileWriter writer = new FileWriter(filePath)) {
+                gson.toJson(entry.getValue(), writer);
+                logger.info("Save keyboard layouts: " + filePath);
+            }
         }
     }
 
@@ -199,30 +220,36 @@ public class KbdlayoutinfoParser {
         return keyboardLayoutIdentifiers;
     }
 
-    private static KeyboardLayout parseKeyboardLayoutPage(String keyboardLayoutIdentifier)
+    /** The page lists each layout of its file: 00000409 and 00000804 are both on kbdus. */
+    private static KeyboardLayout parseKeyboardLayoutPage(String keyboardLayoutIdentifier,
+                                                          Map<String, String> localeByIdentifier)
             throws IOException {
         org.jsoup.nodes.Document document =
                 Jsoup.connect("https://kbdlayout.info/" + keyboardLayoutIdentifier).get();
         String displayName = null;
         String driverName = null;
+        boolean identifierRows = false;
         for (org.jsoup.nodes.Element th : document.select("th")) {
             if (th.text().equals("KLID")) {
-                if (!th.nextElementSibling().text().replaceFirst(" .*", "").toUpperCase().equals(keyboardLayoutIdentifier))
-                    // 00000813	Belgian (Period) and 0000080c Belgian French both link to https://kbdlayout.info/kbdbe
-                    ;
-//                    throw new IllegalStateException(th.nextElementSibling().text());
+                // 00000409 (en-US)
+                String identifierAndLocale = th.nextElementSibling().text();
+                identifierRows = identifierAndLocale.replaceFirst(" .*", "")
+                                                    .equalsIgnoreCase(keyboardLayoutIdentifier);
+                if (identifierRows)
+                    localeByIdentifier.put(keyboardLayoutIdentifier,
+                            identifierAndLocale.replaceFirst(".*\\((.*)\\)", "$1"));
             }
-            if (th.text().equals("Layout Display Name")) {
+            if (identifierRows && th.text().equals("Layout Display Name")) {
                 displayName = th.nextElementSibling().text();
             }
-            if (th.text().equals("Layout File")) {
+            if (identifierRows && th.text().equals("Layout File")) {
                 driverName = th.nextElementSibling().text().toLowerCase().replaceFirst("\\.dll", "");
             }
         }
         if (displayName == null || driverName == null)
             throw new IllegalStateException();
         return new KeyboardLayout(keyboardLayoutIdentifier, displayName, driverName,
-                keyboardLayoutShortNameByIdentifier.get(keyboardLayoutIdentifier), null,
+                keyboardLayoutShortNameByIdentifier.get(keyboardLayoutIdentifier), null, false,
                 new ArrayList<>());
     }
 
@@ -250,14 +277,21 @@ public class KbdlayoutinfoParser {
             log("Key: VK=" + vk + ", SC=" + Integer.toHexString(sc) + ", Name=" + name);
             NodeList children = pk.getChildNodes();
             boolean noText = children.getLength() == 0;
-            Map<String, String> textByState = new HashMap<>();
-            Map<String, Map<String, String>> deadKeyTableByState = new HashMap<>();
+            Map<ModifierState, KeyText> keyTextByModifierState =
+                    new EnumMap<>(ModifierState.class);
+            String text = null;
             for (int j = 0; j < children.getLength(); j++) {
                 Node child = children.item(j);
                 if (child.getNodeType() == Node.ELEMENT_NODE && child.getNodeName().equals("Result")) {
                     Element result = (Element) child;
-                    String state = result.getAttribute("With");
-                    log("  Result With: " + (state.isEmpty() ? "(none)" : state));
+                    String virtualKeyNames = result.getAttribute("With");
+                    log("  Result With: " +
+                        (virtualKeyNames.isEmpty() ? "(none)" : virtualKeyNames));
+                    Set<WindowsVirtualKey> virtualKeys = virtualKeyNames.isEmpty() ? Set.of() :
+                            Arrays.stream(virtualKeyNames.split(" "))
+                                  .map(WindowsVirtualKey::valueOf)
+                                  .collect(Collectors.toSet());
+                    ModifierState modifierState = modifierStateByVirtualKeys.get(virtualKeys);
                     Element deadKeyTableElement =
                             (Element) result.getElementsByTagName("DeadKeyTable").item(0);
                     if (deadKeyTableElement != null) {
@@ -268,23 +302,27 @@ public class KbdlayoutinfoParser {
                         for (Map.Entry<String, String> entry : deadKeyTable.entrySet())
                             if (entry.getKey().isBlank())
                                 accent = entry.getValue();
-                        if (accent != null) {
-                            textByState.put(state, accent);
-                            deadKeyTableByState.put(state, deadKeyTable);
-                        }
+                        if (accent != null && virtualKeys.isEmpty())
+                            text = accent;
+                        if (accent != null && modifierState != null)
+                            keyTextByModifierState.put(modifierState,
+                                    new KeyText(accent, deadKeyTable));
                     }
                     else {
                         String resultText = result.getAttribute("Text");
-                        if (state.isEmpty() && resultText.isEmpty())
-                            noText = true;
-                        if (state.isEmpty() || !resultText.isBlank())
-                            textByState.put(state, resultText);
+                        if (virtualKeys.isEmpty()) {
+                            if (resultText.isEmpty())
+                                noText = true;
+                            text = resultText;
+                        }
+                        if (modifierState != null && !resultText.isBlank())
+                            keyTextByModifierState.put(modifierState,
+                                    new KeyText(resultText, null));
                         log("    Text=" + resultText + ", Codepoints=" +
                             result.getAttribute("TextCodepoints"));
                     }
                 }
             }
-            String text = textByState.get("");
             if (noText) {
                 if (!vk.name().contains("_OEM_") && !vk.name().contains("_DBE_") &&
                     !vk.name().contains("_ABNT"))
@@ -303,16 +341,7 @@ public class KbdlayoutinfoParser {
             if (key != null)
                 keyboardLayout.keys()
                               .add(new KeyboardLayout.KeyboardLayoutKey(sc, vk, key,
-                                      text == null || text.isBlank() ? null : text,
-                                      textByState.get(shiftState), textByState.get(altgrState),
-                                      textByState.get(capslockState),
-                                      textByState.get(shiftCapslockState),
-                                      deadKeyTableByState.get(""),
-                                      deadKeyTableByState.get(shiftState),
-                                      deadKeyTableByState.get(altgrState),
-                                      deadKeyTableByState.get(capslockState),
-                                      deadKeyTableByState.get(shiftCapslockState),
-                                      name.isBlank() ? null : name));
+                                      keyTextByModifierState, name.isBlank() ? null : name));
         }
         noTextVirtualKeys.addAll(
                 List.of(WindowsVirtualKey.VK_CONTROL, WindowsVirtualKey.VK_SHIFT));
@@ -384,22 +413,13 @@ public class KbdlayoutinfoParser {
                     usQwertyKey.scanCode(),
                     sameCharacterUsQwertyKey.virtualKey(),
                     sameCharacterUsQwertyKey.key(),
-                    sameCharacterUsQwertyKey.text(),
-                    sameCharacterUsQwertyKey.shiftText(),
-                    sameCharacterUsQwertyKey.altgrText(),
-                    sameCharacterUsQwertyKey.capslockText(),
-                    sameCharacterUsQwertyKey.shiftCapslockText(),
-                    sameCharacterUsQwertyKey.deadKeyTable(),
-                    sameCharacterUsQwertyKey.shiftDeadKeyTable(),
-                    sameCharacterUsQwertyKey.altgrDeadKeyTable(),
-                    sameCharacterUsQwertyKey.capslockDeadKeyTable(),
-                    sameCharacterUsQwertyKey.shiftCapslockDeadKeyTable(),
+                    sameCharacterUsQwertyKey.keyTextByModifierState(),
                     sameCharacterUsQwertyKey.name()
             );
             usHalmakKeys.add(usHalmakKey);
         }
         keyboardLayouts.add(
-                new KeyboardLayout(null, null, null, "us-halmak", null, usHalmakKeys));
+                new KeyboardLayout(null, null, null, "us-halmak", null, false, usHalmakKeys));
     }
 
     private static void addJapaneseJisKeyboardLayout(List<KeyboardLayout> keyboardLayouts)
@@ -414,7 +434,7 @@ public class KbdlayoutinfoParser {
                                .orElseThrow();
         KeyboardLayout jisKeyboardLayout =
                 new KeyboardLayout(japaneseKeyboardLayout.identifier(),
-                        japaneseKeyboardLayout.displayName(), "kbd106", "jp-kana-jis", 7,
+                        japaneseKeyboardLayout.displayName(), "kbd106", "jp-kana-jis", 7, false,
                         new ArrayList<>());
         parseKeyboardLayoutXmlForProcessing(jisKeyboardLayout, "kbd106");
         keyboardLayouts.add(jisKeyboardLayout);
@@ -454,8 +474,7 @@ public class KbdlayoutinfoParser {
                                .orElseThrow();
         koreanKeyboardLayout.keys()
                             .add(new KeyboardLayout.KeyboardLayoutKey(57400,
-                                    WindowsVirtualKey.VK_RMENU, Key.rightalt, null, null,
-                                    null, null, null, null, null, null, null, null,
+                                    WindowsVirtualKey.VK_RMENU, Key.rightalt, Map.of(),
                                     "Right Alt"));
     }
 
@@ -464,11 +483,7 @@ public class KbdlayoutinfoParser {
         for (KeyboardLayout keyboardLayout : keyboardLayouts) {
             keyboardLayout.keys().replaceAll(key -> key.scanCode() != 0xE01C ? key :
                     new KeyboardLayout.KeyboardLayoutKey(key.scanCode(), key.virtualKey(),
-                            Key.numpadenter, key.text(), key.shiftText(), key.altgrText(),
-                            key.capslockText(), key.shiftCapslockText(), key.deadKeyTable(),
-                            key.shiftDeadKeyTable(), key.altgrDeadKeyTable(),
-                            key.capslockDeadKeyTable(), key.shiftCapslockDeadKeyTable(),
-                            key.name()));
+                            Key.numpadenter, key.keyTextByModifierState(), key.name()));
         }
     }
 

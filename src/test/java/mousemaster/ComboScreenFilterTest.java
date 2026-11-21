@@ -34,7 +34,7 @@ class ComboScreenFilterTest {
 
     private Configuration load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ActiveAppFinder noApp = () -> new App("test.exe");
         comboWatcher = new ComboWatcher(null, null, noApp,
                 new ScreenManager(() -> Set.of(activeScreen)), (Clock) Instant::now,

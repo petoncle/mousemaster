@@ -27,7 +27,7 @@ class MacosHidUsageTest {
 
     @Test
     void theKeypadEnterIsNotEnter() {
-        KeyboardLayout usQwerty = KeyboardLayout.keyboardLayout("00000409", null);
+        KeyboardLayout usQwerty = KeyboardLayout.keyboardLayoutFromName("00000409");
         assertEquals(Key.enter,
                 MacosHidUsage.keyFromHidEvent(MacosHidUsage.keyboardPage, 0x28, usQwerty));
         assertEquals(Key.numpadenter,

@@ -799,7 +799,7 @@ public class ComboWatcher {
                 waitingDeadKeyTable = null;
             }
             else if (!key.equals(Key.leftshift) && !key.equals(Key.rightshift) &&
-                     !key.equals(Key.rightalt) && !key.equals(Key.capslock))
+                     !activeKeyboardLayout.isAltGr(key) && !key.equals(Key.capslock))
                 waitingDeadKeyTable = null;
             return typedText;
         }
