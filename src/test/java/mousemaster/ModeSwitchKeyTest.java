@@ -21,6 +21,7 @@ class ModeSwitchKeyTest {
     /** Whether each draw of the indicator shows it. */
     private final List<Boolean> drawnEnabled = new ArrayList<>();
     private KeyboardManager keyboardManager;
+    private ModeController modeController;
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
@@ -82,7 +83,7 @@ class ModeSwitchKeyTest {
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
                 hintManager, comboWatcher::lastActiveApp);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
-        ModeController modeController = new ModeController(modeMap, mouseManager,
+        modeController = new ModeController(modeMap, mouseManager,
                 new MouseState(mouseManager), new KeyboardState(keyboardManager), hintManager,
                 comboWatcher, animationPlayer);
         commandRunner.setModeController(modeController);
@@ -110,6 +111,12 @@ class ModeSwitchKeyTest {
     private void tap(String keyName) {
         press(keyName);
         release(keyName);
+    }
+
+    /** The order of Mousemaster.run: the mode controller switches on an unhandled key. */
+    private void tick() {
+        modeController.update(0);
+        keyboardManager.runEntryCombos();
     }
 
     @Test
@@ -174,6 +181,20 @@ class ModeSwitchKeyTest {
         tap("f8");
         press("leftshift");
         tap("f9");
+        assertTrue(ranCommands.contains(new Command.PressLeft()));
+    }
+
+    /** b, unhandled in other-mode, is still held when idle-mode starts, as after #{*}. */
+    @Test
+    void aKeyHeldAtTheSwitchCountsInThePreconditionOnlyIfItIsNamed() {
+        load("virtual-key.indicating=pressed", "idle-mode.to.other-mode=+f8",
+                "idle-mode.press.middle=_{b} +c",
+                "other-mode.mode-after-unhandled-key-press=idle-mode",
+                "idle-mode.press.left=_{indicating} +isenteringmode");
+        tap("f8");
+        ranCommands.clear();
+        press("b");
+        tick();
         assertTrue(ranCommands.contains(new Command.PressLeft()));
     }
 

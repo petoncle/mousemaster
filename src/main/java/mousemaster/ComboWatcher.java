@@ -1497,6 +1497,8 @@ public class ComboWatcher {
         if (!combo.sequence().isEmpty() &&
             combo.sequence().moveSets().getLast() instanceof WaitMoveSet trailingWaitMoveSet)
             trailingWait = trailingWaitMoveSet.waitMove();
+        boolean modeSwitchCombo = combo.sequence().isPressOf(BuiltInVirtualKey.IS_ENTERING_MODE) ||
+                                  combo.sequence().isPressOf(BuiltInVirtualKey.IS_LEAVING_MODE);
         List<PressedKeyGroup> groups = precondition.groups();
         if (groups.isEmpty())
             groups = List.of(new PressedKeyGroup(List.of()));
@@ -1512,6 +1514,10 @@ public class ComboWatcher {
             if (trailingWait != null)
                 removeIgnoredPressedKeys(trailingWait, candidatePressedPreconditionKeys,
                         allGroupKeys);
+            // A combo of a mode switch has no key event: a key still held at the switch and not
+            // listed in the braces of the precondition does not make the precondition false.
+            if (modeSwitchCombo)
+                candidatePressedPreconditionKeys.retainAll(allGroupKeys);
             // Remove completed combo keys that are NOT in allGroupKeys.
             for (Key completedKey : currentlyPressedCompletedComboKeys) {
                 if (!allGroupKeys.contains(completedKey))

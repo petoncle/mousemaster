@@ -241,9 +241,9 @@ A wait with no ignored keys. Just enforces a time gap.
 #!{myalias}-0-2000   ignore non-myalias keys for up to 2000ms
 ```
 
-A combo made only of a wait, as `#{*}-0`, runs at each switch to the mode. A key that its wait
-ignores without eating it is not part of the combo: `isunhandledkeypressed` and
-`mode-after-unhandled-key-press` still see that key.
+A combo made only of a wait, as `#{*}-100`, runs at each switch to the mode, when its wait ends.
+A key that its wait ignores without eating it is not part of the combo: `isunhandledkeypressed`
+and `mode-after-unhandled-key-press` still see that key.
 
 ### Wait inside any-order move sets
 
@@ -520,9 +520,11 @@ there selects the screens the value applies to instead of being a condition on t
 of its own. At each switch of mode, `+isleavingmode` runs in the mode that ends, at once: before
 the mode that starts sees the key event of the switch. Then `+isenteringmode` runs in the mode
 that starts, before its first key event. Such a combo has the key alone, after the
-preconditions, and a combo of `+isleavingmode` cannot switch to another mode. It sees the
-built-in keys of its own mode: `+isleavingmode` those of the mode that ends, `+isenteringmode`
-those of the mode that starts.
+preconditions, and a combo of `+isleavingmode` cannot switch to another mode. A key that is
+still held at the switch, and that the braces of the precondition do not list, does not make the
+precondition false: for example the unhandled key that ended a mode. It sees the built-in keys of
+its own mode: `+isleavingmode` those of the mode that ends, `+isenteringmode` those of the mode
+that starts.
 
 ```properties
 idle-mode.stop.commands=+isenteringmode
