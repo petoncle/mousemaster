@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -71,6 +72,7 @@ public class MacroPlayer {
         private int currentIndex = -1;
         private double remainingWait;
         private boolean advanced;
+        private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
 
         private MacroInProgress(ResolvedMacro macro) {
             this.macro = macro;
@@ -125,7 +127,7 @@ public class MacroPlayer {
         macroInProgress.currentIndex = 0;
         macroInProgress.remainingWait = firstParallel.duration().toNanos() / 1e9;
         logger.debug("Executing macro parallel immediately: " + firstParallel);
-        executeParallel(firstParallel);
+        executeParallel(macroInProgress, firstParallel);
         if (macroInProgress.currentIndex ==
             macroInProgress.macro.output().parallels().size() - 1) {
             macroInProgress = null;
@@ -147,12 +149,14 @@ public class MacroPlayer {
         reset();
     }
 
+    /** A macro that stops plays no more move, and the keys it pressed in mousemaster are
+     *  released. */
     public void reset() {
-        // What is left of a virtual key macro is its releases: play them, or the keys it
-        // pressed stay pressed for good.
-        for (MacroInProgress inProgress : List.copyOf(virtualKeyMacrosInProgress))
-            while (advance(inProgress, inProgress.remainingWait, true))
-                ;
+        Set<Key> stoppedMacroKeys = new LinkedHashSet<>();
+        for (MacroInProgress inProgress : virtualKeyMacrosInProgress)
+            stoppedMacroKeys.addAll(inProgress.comboWatcherPressedKeys);
+        if (macroInProgress != null)
+            stoppedMacroKeys.addAll(macroInProgress.comboWatcherPressedKeys);
         virtualKeyMacrosInProgress.clear();
         macrosToExecute.clear();
         macroInProgress = null;
@@ -161,6 +165,8 @@ public class MacroPlayer {
         earlyReleasedKeys.clear();
         macroReleasedKeys.clear();
         deferredUserReleases.clear();
+        for (Key key : stoppedMacroKeys)
+            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
 
     public void keyPressedNotEaten(Key key) {
@@ -296,7 +302,7 @@ public class MacroPlayer {
                     playElapsedParallels ? inProgress.remainingWait + wait : wait;
             logger.debug("Executing macro parallel: " + parallel);
             if (!parallel.moves().isEmpty())
-                executeParallel(parallel);
+                executeParallel(inProgress, parallel);
         } while (playElapsedParallels);
         return true;
     }
@@ -336,7 +342,7 @@ public class MacroPlayer {
         return expandedMoves;
     }
 
-    private void executeParallel(ResolvedMacroParallel parallel) {
+    private void executeParallel(MacroInProgress inProgress, ResolvedMacroParallel parallel) {
         // Batch OS moves (key moves and string moves).
         List<ResolvedMacroMove> osMoves = new ArrayList<>();
         for (ResolvedMacroMove move : expandTypedKeyMoves(parallel.moves())) {
@@ -410,10 +416,17 @@ public class MacroPlayer {
                             keyboard.sendInputMoves(osMoves, true);
                             osMoves.clear();
                         }
+                        if (keyMove.press())
+                            inProgress.comboWatcherPressedKeys.add(keyMove.key());
+                        else
+                            inProgress.comboWatcherPressedKeys.remove(keyMove.key());
                         KeyEvent event = keyMove.press()
                                 ? new PressKeyEvent(clock.now(), keyMove.key())
                                 : new ReleaseKeyEvent(clock.now(), keyMove.key());
                         comboWatcher.keyEvent(event);
+                        if (inProgress != macroInProgress &&
+                            !virtualKeyMacrosInProgress.contains(inProgress))
+                            return;
                     }
                 }
             }

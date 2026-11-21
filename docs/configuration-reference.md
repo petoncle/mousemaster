@@ -1683,6 +1683,15 @@ idle-mode.macro.notepad=_{leftwin} +f1 -> +leftwin +r -r -leftwin wait-100 'note
 normal-mode.macro.selectsecondscreen=+f12 -> c k
 ```
 
+`break-macro` stops the macros that play and the macros that wait for their turn, also a macro
+whose own key runs it: none of them plays another move. mousemaster releases the keys that macros
+pressed with `+`, also a key that a macro which ended holds, and the keys that the stopped macros
+pressed with `#`.
+
+```properties
+normal-mode.break-macro=+esc
+```
+
 ## Virtual keys
 
 A virtual key is a key that only mousemaster knows. Declare it with its start state, `pressed` or

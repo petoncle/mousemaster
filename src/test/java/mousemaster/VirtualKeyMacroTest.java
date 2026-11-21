@@ -1,8 +1,10 @@
 package mousemaster;
 
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.KeyboardController;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,13 +16,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * A macro that only presses and releases virtual keys waits on its own clock: several play at
- * once, pressing one again starts it over, and a reset plays what is left of it.
+ * once, pressing one again starts it over, and a reset releases the keys it pressed.
  */
 class VirtualKeyMacroTest {
 
     private ComboWatcher comboWatcher;
     private MacroPlayer macroPlayer;
     private Map<String, Macro> macroByName;
+    private final List<ResolvedMacroMove> sentMoves = new ArrayList<>();
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
@@ -43,6 +46,8 @@ class VirtualKeyMacroTest {
             public void run(Command command, Key eventKey) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
+                else if (command instanceof Command.BreakMacro)
+                    macroPlayer.breakMacro();
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null,
@@ -52,9 +57,19 @@ class VirtualKeyMacroTest {
                 configuration.activeKeyboardLayout());
         comboWatcher.setModeListeners(List.of());
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
-        macroPlayer = new MacroPlayer(Instant::now, comboWatcher, null, null,
+        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
+                KeyboardController.class.getClassLoader(),
+                new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("sendInputMoves"))
+                        sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
+                    return null;
+                });
+        KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, null,
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), Instant::now);
+        macroPlayer = new MacroPlayer(Instant::now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());
+        keyboardManager.setMacroPlayer(macroPlayer);
         macroByName = modeMap.get(Mode.IDLE_MODE_NAME)
                              .comboMap()
                              .commandsByCombo()
@@ -185,5 +200,44 @@ class VirtualKeyMacroTest {
 
         macroPlayer.reset();
         assertEquals(Color.parse("#FF0000"), color());
+    }
+
+    @Test
+    void aResetPlaysNoMoreMoveOfTheMacro() {
+        load("virtual-keys=flag other",
+                "idle-mode.macro.x=+a -> #flag wait-100 #other ~other ~flag",
+                "idle-mode.to.other-mode=+other", "other-mode.to.idle-mode=+esc");
+        submit("x");
+        macroPlayer.update(0.01);
+        macroPlayer.reset();
+        assertEquals(Mode.IDLE_MODE_NAME, comboWatcher.getMutatedMode().name());
+    }
+
+    @Test
+    void breakMacroReleasesTheKeysThatTheMacroInProgressPressedInMousemaster() {
+        load("virtual-keys=flag",
+                "idle-mode.macro.x=+f1 -> +leftshift #flag wait-1000 ~flag -leftshift",
+                "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
+        submit("x");
+        macroPlayer.update(0.01);
+        assertEquals(Color.parse("#00FF00"), color());
+        macroPlayer.breakMacro();
+        assertEquals(Color.parse("#FF0000"), color());
+        assertEquals(List.of(osMove(Key.leftshift, true), osMove(Key.leftshift, false)),
+                sentMoves);
+    }
+
+    @Test
+    void aMacroWhoseOwnKeyRunsBreakMacroPlaysNoMoreMove() {
+        load("idle-mode.macro.x=+f6 -> f7 +leftshift wait-100 -leftshift",
+                "idle-mode.break-macro=+f7");
+        submit("x");
+        macroPlayer.update(0.01);
+        macroPlayer.update(0.2);
+        assertEquals(List.of(), sentMoves);
+    }
+
+    private static ResolvedKeyMacroMove osMove(Key key, boolean press) {
+        return new ResolvedKeyMacroMove(key, press, MacroMoveDestination.OS);
     }
 }
