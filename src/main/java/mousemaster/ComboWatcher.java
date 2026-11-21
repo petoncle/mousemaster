@@ -1787,9 +1787,10 @@ public class ComboWatcher {
                     activeKeyboardLayout.modifiedKeyPressFromTypedKey(modifiedTypedKey);
             if (modifiedKeyPress == null)
                 continue;
-            for (Key modifierKey : modifiedKeyPress.modifierKeys())
-                if (!allGroupKeys.contains(modifierKey))
-                    keys.remove(modifierKey);
+            for (Set<Key> modifierKeySet : modifiedKeyPress.modifierKeySets())
+                for (Key modifierKey : modifierKeySet)
+                    if (!allGroupKeys.contains(modifierKey))
+                        keys.remove(modifierKey);
         }
         return keys;
     }
@@ -2269,7 +2270,7 @@ public class ComboWatcher {
             ModifiedKeyPress modifiedKeyPress =
                     activeKeyboardLayout.modifiedKeyPressFromTypedKey(key);
             if (modifiedKeyPress != null)
-                modifierKeys.addAll(modifiedKeyPress.modifierKeys());
+                modifiedKeyPress.modifierKeySets().forEach(modifierKeys::addAll);
         }
         return modifierKeys;
     }

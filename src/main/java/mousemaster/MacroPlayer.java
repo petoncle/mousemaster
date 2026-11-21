@@ -373,7 +373,7 @@ public class MacroPlayer {
     }
 
     /**
-     * The move of a key typed with a modifier key becomes the moves of the modifier key and
+     * The move of a key typed with modifier keys becomes the moves of the modifier keys and
      * of the modified key: +questionmark is +leftshift +/ on us-qwerty.
      */
     private List<ResolvedMacroMove> expandTypedKeyMoves(List<ResolvedMacroMove> moves) {
@@ -390,18 +390,20 @@ public class MacroPlayer {
                 expandedMoves.add(move);
                 continue;
             }
-            ResolvedKeyMacroMove modifierKeyMove = new ResolvedKeyMacroMove(
-                    modifiedKeyPress.modifierKeys().contains(Key.leftshift) ? Key.leftshift :
-                            Key.rightalt, keyMove.press(), MacroMoveDestination.OS);
+            List<ResolvedKeyMacroMove> modifierKeyMoves = new ArrayList<>();
+            for (Set<Key> modifierKeySet : modifiedKeyPress.modifierKeySets())
+                modifierKeyMoves.add(new ResolvedKeyMacroMove(
+                        modifierKeySet.contains(Key.leftshift) ? Key.leftshift : Key.rightalt,
+                        keyMove.press(), MacroMoveDestination.OS));
             ResolvedKeyMacroMove modifiedKeyMove = new ResolvedKeyMacroMove(
                     modifiedKeyPress.modifiedKey(), keyMove.press(), MacroMoveDestination.OS);
             if (keyMove.press()) {
-                expandedMoves.add(modifierKeyMove);
+                expandedMoves.addAll(modifierKeyMoves);
                 expandedMoves.add(modifiedKeyMove);
             }
             else {
                 expandedMoves.add(modifiedKeyMove);
-                expandedMoves.add(modifierKeyMove);
+                expandedMoves.addAll(modifierKeyMoves.reversed());
             }
         }
         return expandedMoves;

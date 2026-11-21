@@ -255,13 +255,17 @@ public final class KeyboardLayout {
     public ModifiedKeyPress modifiedKeyPressFromTypedKey(Key typedKey) {
         if (typedKey.character() == null || containsKey(typedKey))
             return null;
+        Set<Key> shiftKeys = Set.of(Key.leftshift, Key.rightshift);
+        Set<Key> altgrKeys = macos ? Set.of(Key.leftalt, Key.rightalt) : Set.of(Key.rightalt);
         Key shiftKey = keyFromText(ModifierState.SHIFT, typedKey.character());
         if (shiftKey != null)
-            return new ModifiedKeyPress(shiftKey, Set.of(Key.leftshift, Key.rightshift), typedKey);
+            return new ModifiedKeyPress(shiftKey, List.of(shiftKeys), typedKey);
         Key altgrKey = keyFromText(ModifierState.ALTGR, typedKey.character());
         if (altgrKey != null)
-            return new ModifiedKeyPress(altgrKey, macos ?
-                    Set.of(Key.leftalt, Key.rightalt) : Set.of(Key.rightalt), typedKey);
+            return new ModifiedKeyPress(altgrKey, List.of(altgrKeys), typedKey);
+        Key shiftAltgrKey = keyFromText(ModifierState.SHIFT_ALTGR, typedKey.character());
+        if (shiftAltgrKey != null)
+            return new ModifiedKeyPress(shiftAltgrKey, List.of(shiftKeys, altgrKeys), typedKey);
         return null;
     }
 
@@ -274,7 +278,7 @@ public final class KeyboardLayout {
                         candidateModifierKeys.contains(Key.rightshift);
         boolean altgr = candidateModifierKeys.contains(Key.rightalt) ||
                         macos && candidateModifierKeys.contains(Key.leftalt);
-        if (shift == altgr || candidateModifiedKey.equals(Key.space))
+        if (!shift && !altgr || candidateModifiedKey.equals(Key.space))
             return null;
         String text = typedText(candidateModifiedKey, candidateModifierKeys, false);
         return text == null ? null : Key.ofCharacter(text);

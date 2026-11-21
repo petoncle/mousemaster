@@ -146,6 +146,26 @@ class TypedKeyKeyboardTest {
         assertTrue(keyboardManager.pressingUnhandledKeyInCurrentMode());
     }
 
+    /** On the macOS layout U.S., Shift+Option+2 types €. */
+    @Test
+    void aComboOnACharacterTypedWithShiftAndAltgrCompletesOnTheKeyPressedWithBoth() {
+        load("forced-active-keyboard-layout=en-t-k0-osx", "idle-mode.press.middle=+€");
+        press("leftshift");
+        press("leftalt");
+        assertTrue(press("2"));
+        assertEquals(List.of(new Command.PressMiddle()), ranCommands);
+    }
+
+    @Test
+    void aKeyPressedWithShiftAndAltgrIsTheCharacterForAPrecondition() {
+        load("forced-active-keyboard-layout=en-t-k0-osx", "idle-mode.press.middle=_{€} +b");
+        press("leftshift");
+        press("leftalt");
+        press("2");
+        press("b");
+        assertEquals(List.of(new Command.PressMiddle()), ranCommands);
+    }
+
     @Test
     void theCharacterIsNotAnUnhandledKeyForAPrecondition() {
         load("idle-mode.press.middle=_{questionmark} +b");
@@ -175,6 +195,18 @@ class TypedKeyKeyboardTest {
     @Test
     void aMacroTypesTheCharacterWithShift() {
         load("idle-mode.macro.question=+f1 -> +questionmark -questionmark");
+        assertEquals("[+leftshift, +/, -/, -leftshift]", sentMovesOfTheMacro());
+    }
+
+    @Test
+    void aMacroTypesTheCharacterWithShiftAndAltgr() {
+        load("forced-active-keyboard-layout=en-t-k0-osx", "idle-mode.macro.euro=+f1 -> +€ -€");
+        assertEquals("[+leftshift, +rightalt, +2, -2, -rightalt, -leftshift]",
+                sentMovesOfTheMacro());
+    }
+
+    /** The moves that the macro of idle-mode sends. */
+    private String sentMovesOfTheMacro() {
         Macro macro = modeMap.get(Mode.IDLE_MODE_NAME)
                              .comboMap()
                              .commandsByCombo()
@@ -185,9 +217,9 @@ class TypedKeyKeyboardTest {
                              .findFirst()
                              .orElseThrow();
         macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null, 1);
-        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
+        for (int updateIndex = 0; updateIndex < 5; updateIndex++)
             macroPlayer.update(0.01);
-        assertEquals("[+leftshift, +/, -/, -leftshift]", sentMoves.toString());
+        return sentMoves.toString();
     }
 
 }

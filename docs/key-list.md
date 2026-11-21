@@ -51,9 +51,10 @@
 - greaterthan (`>`)
 
 The names above are lowercase. Any other key is named after the character it types: `a`, `é`,
-`;`. A character the active layout types with shift or altgr names its key pressed with that
-modifier: on us-qwerty, `+A` is `a` pressed with a shift, and `+questionmark` is `/` pressed with
-a shift.
+`;`. A character that the active layout types with shift, altgr or both names its key pressed
+with those modifiers. On us-qwerty, `+A` is `a` pressed with a shift, and `+questionmark` is `/`
+pressed with a shift. On the macOS layout U.S., `+€` is `2` pressed with a shift and an option
+key.
 
 `break` is ctrl + pause, and exists on Windows only. `menu` is the context menu key.
 
