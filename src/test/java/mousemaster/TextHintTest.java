@@ -406,6 +406,26 @@ class TextHintTest {
                 hotspots(filterMode("f") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
     }
 
+    /** The blank at the end of the first line shows on no line. */
+    @Test
+    void aMatchOfBlanksOnlyIsTheGapBetweenTwoWordsOfALine() throws IOException {
+        assertEquals(List.of(new Rectangle(120, 0, 10, 20)),
+                blankMatchHintMesh("").hints().stream().map(Hint::elementRectangle).toList());
+    }
+
+    /** t and T of vim with a space: the character before the gap, and the one after it. */
+    @Test
+    void theCellCharacterOffsetCountsAGapAsOnePlace() throws IOException {
+        HintMesh before =
+                blankMatchHintMesh("text-hint-mode.hotspots.cell-character-offset=-1\n");
+        assertEquals(List.of(new Point(115, 10)),
+                before.hints().stream().map(before::hotspot).toList());
+        HintMesh after =
+                blankMatchHintMesh("text-hint-mode.hotspots.cell-character-offset=1\n");
+        assertEquals(List.of(new Point(135, 10)),
+                after.hints().stream().map(after::hotspot).toList());
+    }
+
     @Test
     void theCellCharacterOffsetDoesNotMoveTheHotspotsOfAGrid() throws IOException {
         String properties = filterMode("ba") + """
@@ -547,6 +567,17 @@ class TextHintTest {
                 text-hint-mode.overlay.selection-keys=a b c d
                 text-hint-mode.overlay.type=ui-ocr
                 text-hint-mode.overlay.ocr-unit=""" + ocrUnit + "\n";
+    }
+
+    /** The field writes a space into the match register, as f then a space does. */
+    private HintMesh blankMatchHintMesh(String properties) throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word") + """
+                text-hint-mode.overlay.match-register=search-register
+                text-hint-mode.overlay.filter=matches
+                text-hint-mode.field-register=search-register
+                """ + properties);
+        hintManager.writeField(" ");
+        return hintManager.hintMesh();
     }
 
     private List<Rectangle> hintRectangles(String properties) throws IOException {

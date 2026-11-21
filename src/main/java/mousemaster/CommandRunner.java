@@ -213,6 +213,10 @@ public class CommandRunner {
             case WriteMultiplier writeMultiplier -> {}
             case ClearMultiplier clearMultiplier -> {}
 
+            // Handled by ComboWatcher directly (it holds the key event and the pressed keys).
+            case WriteField writeField -> {}
+            case ClearField clearField -> hintManager.clearField();
+
             case BreakMacro breakMacro -> macroPlayer.breakMacro();
             case StopCommands stopCommands -> {
                 mouseManager.stopCommands();

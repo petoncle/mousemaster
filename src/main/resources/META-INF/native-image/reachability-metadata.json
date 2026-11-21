@@ -7504,6 +7504,7 @@
             "java.lang.String",
             "boolean",
             "java.lang.String",
+            "java.lang.String",
             "java.util.List",
             "mousemaster.KeyRepeatConfiguration",
             "mousemaster.ComboMap",
@@ -7521,6 +7522,10 @@
         },
         {
           "name": "comboMap",
+          "parameterTypes": []
+        },
+        {
+          "name": "fieldRegister",
           "parameterTypes": []
         },
         {

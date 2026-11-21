@@ -184,4 +184,7 @@ public sealed interface Command {
     record WriteMultiplier() implements Command {}
     record ClearMultiplier() implements Command {}
 
+    record WriteField() implements Command {}
+    record ClearField() implements Command {}
+
 }

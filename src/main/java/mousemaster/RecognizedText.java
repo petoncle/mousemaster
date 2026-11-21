@@ -196,6 +196,16 @@ public class RecognizedText {
                 List<TextCharacter> matchedCharacters = List.copyOf(characterByParagraphTextIndex
                         .subMap(match.startIndex(), match.endIndex())
                         .values());
+                if (matchedCharacters.isEmpty()) {
+                    TextCharacter before = characterByParagraphTextIndex
+                            .lowerEntry(match.startIndex()).getValue();
+                    TextCharacter after = characterByParagraphTextIndex
+                            .ceilingEntry(match.endIndex()).getValue();
+                    if (before.lineIndex() == after.lineIndex())
+                        elements.add(new UiElement(blankRectangle(before.rectangle(),
+                                after.rectangle())));
+                    continue;
+                }
                 int lineIndex = matchedCharacters.getFirst().lineIndex();
                 elements.add(new UiElement(Rectangle.union(matchedCharacters
                         .stream()
@@ -229,8 +239,7 @@ public class RecognizedText {
                 paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
     }
 
-    /** A move of a number of characters from the first character of the cell, back with a
-     *  negative number. A cell with no character stays. */
+    /** A negative characterCount moves back; in a blank, -1 and 1 are the characters around it. */
     public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             Point center = characters.get(characterIndex).rectangle().center();
@@ -238,7 +247,26 @@ public class RecognizedText {
                 return characters.get(movedCharacterIndex(characterIndex,
                         Math.abs(characterCount), characterCount > 0, true)).rectangle();
         }
+        Point cellCenter = cell.center();
+        for (int characterIndex = 0; characterIndex + 1 < characters.size(); characterIndex++) {
+            TextCharacter character = characters.get(characterIndex);
+            TextCharacter next = characters.get(characterIndex + 1);
+            if (next.lineIndex() == character.lineIndex() &&
+                blankRectangle(character.rectangle(), next.rectangle())
+                        .contains(cellCenter.x(), cellCenter.y()))
+                return characters.get(characterCount < 0 ?
+                        movedCharacterIndex(characterIndex, -characterCount - 1, false, true) :
+                        movedCharacterIndex(characterIndex + 1, characterCount - 1, true, true))
+                                 .rectangle();
+        }
         return cell;
+    }
+
+    private static Rectangle blankRectangle(Rectangle before, Rectangle after) {
+        int left = before.x() + before.width();
+        int top = Math.min(before.y(), after.y());
+        int bottom = Math.max(before.y() + before.height(), after.y() + after.height());
+        return new Rectangle(left, top, after.x() - left, bottom - top);
     }
 
     public boolean empty() {

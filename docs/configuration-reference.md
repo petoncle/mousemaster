@@ -1289,7 +1289,10 @@ search-mode.overlay.filter=matches
   A match can continue on the next line, but not across an empty line or out of its container.
   Matches do not overlap: the next match starts after the end of a match. `aa` finds one match
   in `aaa`.
-- The cell of the hint of a match is the matched characters on the line of the first one.
+- The cell of the hint of a match is the matched characters on the line of the first one. A
+  match of blanks only is the blank between two words of a line, and its cell is that blank. The
+  space between the last word of a line and the first word of the next line is no blank on the
+  screen. It is no match.
 - While the hints are on the matches, `isoverlayempty` is pressed only if the scan found no text:
   no match leaves it released.
 - A switch between two modes that differ only by these properties builds the hints from the text
@@ -1415,7 +1418,7 @@ presses nudge them. A press of `3` moves them a quarter across.
 |----------|---------|-------------|
 | `hotspots.cell-x-percent` | `0.5` | The place of the hotspot across its cell, from `0` to `1`. `1` is the last pixel of the cell. |
 | `hotspots.cell-y-percent` | `0.5` | The place of the hotspot down its cell, from `0` to `1`. |
-| `hotspots.cell-character-offset` | `0` | With a `ui-ocr` overlay, the hotspot is in the character that is this number of [characters](#points-of-the-text) after the first character of its cell. The count follows the order of the text. A negative number counts the characters before it. `-1` puts the hotspot of a match on the character before the match. |
+| `hotspots.cell-character-offset` | `0` | With a `ui-ocr` overlay, the hotspot is in the character that is this number of [characters](#points-of-the-text) after the first character of its cell. The count follows the order of the text. A negative number counts the characters before it. `-1` puts the hotspot of a match on the character before the match. The cell of a match of blanks only has no character. There, the count starts at the blank: `-1` is the character before the blank, and `1` the character after it. |
 
 The speed and nudge properties of `hotspots` are in [Movement properties](#movement-properties).
 
@@ -2009,6 +2012,28 @@ search-register.text=save as
 ```
 
 An overlay can [match](#the-match) the text of a register.
+
+A mode can have a field: a register that you type into while the mode is on, as into a text
+field. In this example, each key that types a character writes it into `search-register`, and
+Backspace removes the text:
+
+```properties
+search-mode.field-register=search-register
+search-mode.write.field=+characterkey
+search-mode.clear.field=+backspace
+```
+
+- **`field-register`**: The register that the field commands of the mode change. Default: none,
+  and the field commands do nothing.
+- **`write.field`**: Writes the character that the key types at the end of the text, as
+  [`characterkey`](combo-reference.md#the-press-of-a-key-that-types-characterkey) gives it. A
+  key that types no character writes nothing.
+- **`clear.field`**: Removes all the text.
+- The field commands of a key run after its hint selection commands and before its other
+  commands. With `overlay.filter=matches`, a key that writes and runs `cycle-next.hint` goes to a
+  match of the new text.
+- While the overlay matches the register of the field, a change of the text builds the hints again
+  from the text of the last scan.
 
 ## Console window, exit and restart
 

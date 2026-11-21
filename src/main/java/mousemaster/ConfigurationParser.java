@@ -51,6 +51,7 @@ public class ConfigurationParser {
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
         AtomicReference<String> modeAfterPressingUnhandledKeysOnly = new AtomicReference<>();
+        AtomicReference<String> fieldRegister = new AtomicReference<>();
         AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
                 "0 1 2 3 4 5 6 7 8 9 numpad0 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9"
                         .split(" ")).map(Key::ofName).toList());
@@ -167,6 +168,7 @@ public class ConfigurationParser {
         return Stream.concat(Stream.<Property<?>>of( //
                 new Property<>("push-mode-to-history-stack", pushModeToHistoryStack),
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
+                new Property<>("field-register", fieldRegister),
                 new Property<>("multiplier-keys", multiplierKeys),
                 new Property<>("key-repeat", keyRepeat),
                 new Property<>("mouse", mouse),
@@ -692,6 +694,7 @@ public class ConfigurationParser {
             for (Property<?> property : List.of(
                     mode.pushModeToHistoryStack,
                     mode.modeAfterUnhandledKeyPress,
+                    mode.fieldRegister,
                     mode.multiplierKeys,
                     mode.keyRepeat,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
@@ -1795,6 +1798,20 @@ public class ConfigurationParser {
                                     modeReferences.add(checkModeReference(propertyValue));
                                     builder.set(propertyValue);
                                 }
+                            },
+                            childPropertiesByParentProperty, nonRootPropertyKeys);
+            case "field-register" ->
+                    mode.fieldRegister.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("fieldRegister")),
+                                        v -> registerName(propertyKey, v),
+                                        v -> builder.set(registerName(propertyKey, v)),
+                                        mode.fieldRegister.mutateModeCommands,
+                                        mode.fieldRegister.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(registerName(propertyKey, propertyValue));
                             },
                             childPropertiesByParentProperty, nonRootPropertyKeys);
             case "mouse" -> {
@@ -4552,8 +4569,12 @@ public class ConfigurationParser {
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
             case "toggle-save" ->
                     new ToggleSavePosition(checkedPositionHistoryName(propertyName, argument));
-            case "clear" -> "multiplier".equals(argument) ? new ClearMultiplier() :
-                    new ClearPositionHistory(checkedPositionHistoryName(propertyName, argument));
+            case "clear" -> switch (argument) {
+                case "multiplier" -> new ClearMultiplier();
+                case "field" -> new ClearField();
+                case null, default -> new ClearPositionHistory(
+                        checkedPositionHistoryName(propertyName, argument));
+            };
             case "cycle-next" -> "hint".equals(argument) ? new CycleNextHint() :
                     new CycleNextPosition(checkedPositionHistoryName(propertyName, argument));
             case "cycle-previous" -> "hint".equals(argument) ? new CyclePreviousHint() :
@@ -4569,6 +4590,7 @@ public class ConfigurationParser {
             case "scan" -> new Scan();
             case "write" -> switch (argument) {
                 case "multiplier" -> new WriteMultiplier();
+                case "field" -> new WriteField();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid write property key");
             };
@@ -4622,6 +4644,7 @@ public class ConfigurationParser {
         final String modeName;
         Property<AtomicReference<Boolean>> pushModeToHistoryStack;
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
+        Property<AtomicReference<String>> fieldRegister;
         Property<AtomicReference<List<Key>>> multiplierKeys;
         Property<KeyRepeatConfigurationBuilder> keyRepeat;
         ComboMapConfigurationBuilder comboMap;
@@ -4672,6 +4695,15 @@ public class ConfigurationParser {
                 }
             };
             modeAfterUnhandledKeyPress = new Property<>("mode-after-unhandled-key-press", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<String> parent = (AtomicReference<String>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
+            fieldRegister = new Property<>("field-register", modeName,
                     propertyByKey, new AtomicReference<>()) {
                 @Override
                 void extend(Object parent_) {
@@ -4772,7 +4804,8 @@ public class ConfigurationParser {
 
         public Mode build() {
             return new Mode(modeName, pushModeToHistoryStack.builder.get(),
-                    modeAfterUnhandledKeyPress.builder.get(), multiplierKeys.builder.get(),
+                    modeAfterUnhandledKeyPress.builder.get(), fieldRegister.builder.get(),
+                    multiplierKeys.builder.get(),
                     keyRepeat.builder.build(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),

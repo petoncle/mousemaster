@@ -1519,6 +1519,37 @@ public class HintManager implements ModeListener, MousePositionListener {
                 textByRegisterName.getOrDefault(hintMeshConfiguration.matchRegister(), "");
     }
 
+    /** Puts the text at the end of the register of the field of the mode. */
+    public void writeField(String text) {
+        String fieldRegister = currentMode.fieldRegister();
+        if (fieldRegister == null)
+            return;
+        updateRegisterText(fieldRegister,
+                textByRegisterName.getOrDefault(fieldRegister, "") + text);
+    }
+
+    public void clearField() {
+        String fieldRegister = currentMode.fieldRegister();
+        if (fieldRegister == null)
+            return;
+        updateRegisterText(fieldRegister, "");
+    }
+
+    private void updateRegisterText(String registerName, String text) {
+        textByRegisterName.put(registerName, text);
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        if (!registerName.equals(hintMeshConfiguration.matchRegister()) ||
+            !hintMeshConfiguration.enabled() ||
+            hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ||
+            pendingUiHintQuery != null)
+            return;
+        showHintMesh(currentMode, buildHintMesh(hintMeshConfiguration, currentMode.zoom(),
+                        currentZoom, screenFilter, hintUiElements(hintMeshConfiguration),
+                        uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
+                        screenManager.activeScreen()),
+                screenFilter, currentZoom, true);
+    }
+
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {
         return (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
                 type.type() == HintMeshTypeType.UI_VISION ||
