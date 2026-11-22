@@ -2656,7 +2656,9 @@ public class ConfigurationParser {
             if (unresolvedPlaceholders.contains(match.group()) ||
                 IndicatorLayerConfiguration.textObjectByPlaceholder.containsKey(match.group()) ||
                 match.group().equals(IndicatorLayerConfiguration.multiplierPlaceholder) ||
-                match.group().equals(IndicatorLayerConfiguration.fieldTextPlaceholder))
+                match.group().equals(IndicatorLayerConfiguration.fieldTextPlaceholder) ||
+                match.group().equals(IndicatorLayerConfiguration.matchIndexPlaceholder) ||
+                match.group().equals(IndicatorLayerConfiguration.matchCountPlaceholder))
                 return match.group();
             if (!match.group(1).isEmpty())
                 throw new IllegalArgumentException("Invalid text " + text + ": " +

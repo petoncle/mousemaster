@@ -54,6 +54,11 @@ class PreconditionOnlyMutationTest {
                     public boolean darkTheme() {
                         return false;
                     }
+
+                    @Override
+                    public boolean matchTextEmpty() {
+                        return false;
+                    }
                 };
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
             @Override

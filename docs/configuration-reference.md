@@ -1295,6 +1295,14 @@ search-mode.overlay.filter=matches
   screen. It is no match.
 - While the hints are on the matches, `isoverlayempty` is pressed only if the scan found no text:
   no match leaves it released.
+- `isnomatch` is pressed while the text of the register is not empty and has no match in the text
+  of the last scan. `ismatchtextempty` is pressed while the mode has no text to match: no
+  `match-register`, or a register with no text.
+- `{matchcount}` in the [text](#text) of an indicator layer shows the number of matches in the
+  text of the last scan, whatever the `filter`. `{matchindex}` shows the place of the target
+  match among them, from 1, or `-` without a target match. The target match is the match that
+  the target is in. While the hints are on the matches and the target is in no match, the target
+  match is the match that `cycle-next.hint` goes to.
 - A switch between two modes that differ only by these properties builds the hints from the text
   of the last scan.
 

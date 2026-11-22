@@ -34,6 +34,8 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String fieldTextPlaceholder = "{fieldtext}";
     public static final String fieldStartTag = "<span class=field>";
     public static final String caretStartTag = "<span id=caret>";
+    public static final String matchIndexPlaceholder = "{matchindex}";
+    public static final String matchCountPlaceholder = "{matchcount}";
 
     public List<IndicatorPosition> positions() {
         return endPosition == null ? List.of(position) : List.of(position, endPosition);

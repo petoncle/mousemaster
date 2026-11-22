@@ -102,6 +102,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PendingUiHintQuery pendingUiHintQuery;
     private List<UiElement> lastUiElements = List.of();
     private RecognizedText recognizedText = new RecognizedText(List.of());
+    /** Null while the overlay matches no text. */
+    private MatchPattern matchPattern;
+    private List<UiElement> matchElements = List.of();
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
     private Area lastScannedArea;
@@ -1045,6 +1048,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void modeChanged(Mode newMode) {
         if (!Objects.equals(newMode.fieldRegister(), fieldRegister))
             setFieldRegister(newMode.fieldRegister());
+        MatchPattern newMatchPattern = matchPattern(newMode.hintMesh());
+        if (!Objects.equals(newMatchPattern, matchPattern))
+            setMatchPattern(newMatchPattern);
         boolean hintWasJustSelected = hintJustSelected;
         boolean sameMode =
                 currentMode != null && newMode.name().equals(currentMode.name());
@@ -1441,8 +1447,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         lastUiElements = uiElements;
         HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
-        if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR)
+        if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
             recognizedText = vision.recognizedText();
+            setMatchPattern(matchPattern(currentMode.hintMesh()));
+        }
         // The query found other elements, which get other hints.
         if (hintMesh != null)
             hintMesh = hintMesh.builder().selectedKeySequence(List.of()).build();
@@ -1508,11 +1516,14 @@ public class HintManager implements ModeListener, MousePositionListener {
     private List<UiElement> hintUiElements(HintMeshConfiguration hintMeshConfiguration) {
         if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
             return lastUiElements;
-        List<UiElement> elements = hintsOnMatches(hintMeshConfiguration) ?
-                recognizedText.matchElements(new MatchPattern(
-                        matchRegisterText(hintMeshConfiguration),
-                        hintMeshConfiguration.matchCase())) :
-                recognizedText.elements(hintMeshConfiguration.type().unit());
+        List<UiElement> elements;
+        if (!hintsOnMatches(hintMeshConfiguration))
+            elements = recognizedText.elements(hintMeshConfiguration.type().unit());
+        else {
+            MatchPattern hintMatchPattern = matchPattern(hintMeshConfiguration);
+            elements = hintMatchPattern.equals(matchPattern) ? matchElements :
+                    recognizedText.matchElements(hintMatchPattern);
+        }
         Area area = hintMeshConfiguration.type().area();
         if (!isTargetText(area.size().source()))
             return elements;
@@ -1546,6 +1557,56 @@ public class HintManager implements ModeListener, MousePositionListener {
         return hintMeshConfiguration.filter() == HintFilter.MATCHES &&
                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR &&
                !matchRegisterText(hintMeshConfiguration).isEmpty();
+    }
+
+    private MatchPattern matchPattern(HintMeshConfiguration hintMeshConfiguration) {
+        String matchRegisterText = matchRegisterText(hintMeshConfiguration);
+        if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ||
+            matchRegisterText.isEmpty())
+            return null;
+        return new MatchPattern(matchRegisterText, hintMeshConfiguration.matchCase());
+    }
+
+    private void setMatchPattern(MatchPattern newMatchPattern) {
+        matchPattern = newMatchPattern;
+        matchElements = newMatchPattern == null ? List.of() :
+                recognizedText.matchElements(newMatchPattern);
+    }
+
+    public boolean matchTextEmpty() {
+        return matchRegisterText(currentMode.hintMesh()).isEmpty();
+    }
+
+    public boolean noMatch() {
+        return matchPattern != null && matchElements.isEmpty();
+    }
+
+    public int matchCount() {
+        return matchElements.size();
+    }
+
+    /** -1 without a target match. */
+    public int targetMatchIndex() {
+        int matchIndex = matchIndex(target());
+        if (matchIndex == -1 && currentMode.hintMesh().filter() == HintFilter.MATCHES) {
+            Point cycledHotspot = cycledHotspot(1);
+            if (cycledHotspot != null)
+                matchIndex = matchIndex(cycledHotspot);
+        }
+        return matchIndex;
+    }
+
+    /** Two matches can touch: the right edge of a match is not in it. */
+    private int matchIndex(Point point) {
+        for (int matchIndex = 0; matchIndex < matchElements.size(); matchIndex++) {
+            Rectangle matchRectangle = matchElements.get(matchIndex).rectangle();
+            if (point.x() >= matchRectangle.x() &&
+                point.x() < matchRectangle.x() + matchRectangle.width() &&
+                point.y() >= matchRectangle.y() &&
+                point.y() < matchRectangle.y() + matchRectangle.height())
+                return matchIndex;
+        }
+        return -1;
     }
 
     private String matchRegisterText(HintMeshConfiguration hintMeshConfiguration) {
@@ -1704,8 +1765,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void updateRegisterText(String registerName, String text) {
         textByRegisterName.put(registerName, text);
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        if (!registerName.equals(hintMeshConfiguration.matchRegister()) ||
-            !hintMeshConfiguration.enabled() ||
+        if (!registerName.equals(hintMeshConfiguration.matchRegister()))
+            return;
+        setMatchPattern(matchPattern(hintMeshConfiguration));
+        if (!hintMeshConfiguration.enabled() ||
             hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ||
             pendingUiHintQuery != null)
             return;
@@ -3069,12 +3132,20 @@ public class HintManager implements ModeListener, MousePositionListener {
      *  is in, or the nearest cell, and the side of its hotspot, or of the cell, that the target
      *  is on give the place of the target in the list. */
     public void cycleHint(boolean forward, int multiplier) {
-        List<Hint> hints = hintMesh == null ? List.of() :
-                hintMesh.hints().stream().filter(HintManager::hasCell).toList();
-        if (hints.isEmpty()) {
+        Point hotspot = cycledHotspot((forward ? 1 : -1) * Math.max(1, multiplier));
+        if (hotspot == null) {
             moveFailed = true;
             return;
         }
+        moveTargetTo(hotspot);
+    }
+
+    /** Null when the cycle has no place to go. */
+    private Point cycledHotspot(int offset) {
+        List<Hint> hints = hintMesh == null ? List.of() :
+                hintMesh.hints().stream().filter(HintManager::hasCell).toList();
+        if (hints.isEmpty())
+            return null;
         Map<Rectangle, Point> savedPositionByHintCell =
                 savedPositionByHintCell(savedPositionHistory(currentMode.hintMesh()));
         Set<Screen> screens = screenManager.screens();
@@ -3102,17 +3173,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         boolean hintBeforeTarget = compareCells ?
                 target.x() >= targetCell.x() + targetCell.width() :
                 target.x() > targetHotspotX;
-        int offset = (forward ? 1 : -1) * Math.max(1, multiplier);
         int cycledHintIndex = offset > 0 ?
                 (hintAfterTarget ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
                 (hintBeforeTarget ? targetHintIndex : targetHintIndex - 1) + offset + 1;
         if (currentMode.hintMesh().cycleWrapEnabled())
             cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
-        else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size()) {
-            moveFailed = true;
-            return;
-        }
-        moveTargetTo(hotspotByCell.get(cells.get(cycledHintIndex)));
+        else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size())
+            return null;
+        return hotspotByCell.get(cells.get(cycledHintIndex));
     }
 
     public void cyclePosition(String positionHistoryName, int offset) {

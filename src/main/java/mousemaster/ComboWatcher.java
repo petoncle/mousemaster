@@ -339,6 +339,8 @@ public class ComboWatcher {
                 commandRunner.commandRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY, hintManager.matchTextEmpty());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_NO_MATCH, hintManager.noMatch());
         for (String positionHistoryName : hintManager.positionHistoryNames())
             setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(positionHistoryName),
                     hintManager.positionHistory(positionHistoryName, () -> lastActiveApp)

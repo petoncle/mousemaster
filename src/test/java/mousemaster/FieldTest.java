@@ -344,6 +344,65 @@ class FieldTest {
         assertEquals(new Point(145, 10), harness.target());
     }
 
+    /** Before the first Enter, the target match is the match that Enter goes to. */
+    @Test
+    void matchindexAndMatchcountShowTheTargetMatchAndTheNumberOfMatches() throws IOException {
+        MousemasterHarness harness = open("search-register.text=ba",
+                "search-mode.indicator.text={matchindex}/{matchcount}");
+        assertEquals("1/2", harness.drawnIndicator().layerByName().get("indicator").text());
+        harness.keys("enter enter");
+        assertEquals("2/2", harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    /** With the hotspot at the left edge of its cell, the second o touches the first one. */
+    @Test
+    void matchindexIsThePlaceOfTheMatchThatTheTargetIsIn() throws IOException {
+        MousemasterHarness harness = open("search-mode.hotspots.cell-x-percent=0",
+                "search-mode.indicator.text={matchindex}/{matchcount}");
+        harness.keys("o enter enter");
+        assertEquals("2/2", harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    @Test
+    void matchindexIsADashWhenTheTargetIsInNoMatchAndTheOverlayKeepsEachHint()
+            throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.filter=none",
+                "search-mode.indicator.text={matchindex}/{matchcount}");
+        harness.keys("b a");
+        assertEquals("-/2", harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    @Test
+    void aModeWithAnotherMatchRegisterCountsItsOwnMatches() throws IOException {
+        MousemasterHarness harness = open("other-register.text=x",
+                "other-mode.indicator.text={matchcount}");
+        harness.keys("b a f9");
+        assertEquals("1", harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    @Test
+    void isnomatchIsPressedWhileTheTextMatchesNothing() throws IOException {
+        MousemasterHarness harness = open();
+        harness.keys("b");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_NO_MATCH));
+        harness.keys("q");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_NO_MATCH));
+    }
+
+    @Test
+    void ismatchtextemptyIsPressedWhileTheModeHasNoTextToMatch() throws IOException {
+        MousemasterHarness harness = open("search-mode.clear.field=+f2",
+                "search-mode.to.idle-mode=+esc");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_NO_MATCH));
+        harness.keys("b");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        harness.keys("f2");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        harness.keys("esc");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+    }
+
     @Test
     void isfieldemptyIsPressedWhileTheFieldHasNoText() throws IOException {
         MousemasterHarness harness = open(
