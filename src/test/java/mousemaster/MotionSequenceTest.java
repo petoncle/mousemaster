@@ -887,12 +887,181 @@ class MotionSequenceTest {
         assertEquals(middle(page, 1, 3), harness.target());
     }
 
+    /** A match mode puts the target on the left edge of the first character. */
+    @Test
+    void slashATextAndEnterGoToTheNextMatch() throws IOException {
+        assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter"));
+    }
+
+    /** The target is on the left edge of the r, which is also the right edge of the =. */
+    @Test
+    void lAfterASearchGoesToTheSecondCharacterOfTheMatch() throws IOException {
+        List<String> page = List.of("virtual-key.till=released");
+        assertEquals(middle(page, 1, 19), targetAfter(page, 1, 1, "/ r e l e a s e d enter l"));
+    }
+
+    /** N goes back one match, and not also forward. */
+    @Test
+    void nAndShiftNGoToTheNextAndThePreviousMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter n");
+        assertEquals(leftEdge(prose, 3, 4), harness.target());
+        harness.ranCommands().clear();
+        harness.keys("+leftshift n -leftshift");
+        assertEquals(leftEdge(prose, 2, 20), harness.target());
+        assertFalse(harness.ranCommands()
+                           .contains(new Command.SwitchMode("vim-next-match-mode")));
+    }
+
+    /** ? does not also run /. Of the four matches of the, n goes to the one before. */
+    @Test
+    void questionMarkSearchesBackwardAndThenNGoesOnBackward() throws IOException {
+        MousemasterHarness harness = open(prose, 4, 1);
+        harness.keys("+leftshift / -leftshift t h e enter");
+        assertEquals(leftEdge(prose, 2, 34), harness.target());
+        assertFalse(harness.ranCommands().contains(new Command.SwitchMode("vim-search-mode")));
+        harness.keys("n");
+        assertEquals(leftEdge(prose, 2, 8), harness.target());
+    }
+
+    @Test
+    void backspaceInAnEmptySearchFieldLeavesTheSearch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t backspace");
+        assertEquals("vim-search-mode", harness.modeName());
+        harness.keys("backspace");
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void aSearchFindsATextWithASpace() throws IOException {
+        assertEquals(leftEdge(prose, 2, 17),
+                targetAfter(prose, 1, 1, "/ o f space t i m e s enter"));
+    }
+
+    /** The a of lazy and was is no match. */
+    @Test
+    void anUppercaseLetterOfASearchFindsOnlyItself() throws IOException {
+        assertEquals(leftEdge(prose, 4, 1),
+                targetAfter(prose, 1, 1, "/ +leftshift a -leftshift enter"));
+    }
+
+    @Test
+    void aLowercaseLetterOfASearchFindsItWithADiacritic() throws IOException {
+        List<String> page = List.of("x café");
+        assertEquals(leftEdge(page, 1, 6), targetAfter(page, 1, 1, "/ e enter"));
+    }
+
+    @Test
+    void aSearchWithNoMatchAndThenNMoveNothing() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ q q enter");
+        assertEquals(middle(prose, 1, 1), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+        harness.keys("n");
+        assertEquals(middle(prose, 1, 1), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void nWithoutASearchMovesNothing() throws IOException {
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "n"));
+    }
+
+    @Test
+    void escapeInTheSearchFieldKeepsTheSearchBefore() throws IOException {
+        assertEquals(leftEdge(prose, 3, 4),
+                targetAfter(prose, 1, 1, "/ t i m e s enter / o f esc n"));
+    }
+
+    @Test
+    void ctrlGGoesToAMatchWhileYouTypeAndEnterStaysOnIt() throws IOException {
+        assertEquals(leftEdge(prose, 2, 20),
+                targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl enter"));
+    }
+
+    /** The search wraps, as vim with wrapscan. */
+    @Test
+    void ctrlGAndNAfterTheLastMatchGoToTheFirstMatch() throws IOException {
+        assertEquals(leftEdge(prose, 2, 20),
+                targetAfter(prose, 4, 1, "/ t i m e s +leftctrl g -leftctrl enter"));
+        assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter n n"));
+    }
+
+    @Test
+    void escapeAfterCtrlGPutsTheTargetBack() throws IOException {
+        assertEquals(middle(prose, 1, 1),
+                targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl esc"));
+    }
+
+    /** Without the history, Enter in the empty field would search "the" again, and go to "The". */
+    @Test
+    void upArrowRecallsTheSearchesBefore() throws IOException {
+        assertEquals(leftEdge(prose, 3, 4), targetAfter(prose, 1, 1,
+                "/ t i m e s enter / t h e enter / uparrow uparrow enter"));
+    }
+
+    /** In vim-mode, Ctrl+C is Escape. */
+    @Test
+    void ctrlCInTheSearchFieldCopiesItsText() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m +leftctrl c -leftctrl");
+        assertEquals("tim", harness.clipboardText());
+        assertEquals("vim-search-mode", harness.modeName());
+    }
+
+    /** After Enter ends the first search, the copy destination is the clipboard again. */
+    @Test
+    void ctrlCInASecondSearchFieldCopiesToTheClipboard() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter / t h +leftctrl c -leftctrl");
+        assertEquals("th", harness.clipboardText());
+    }
+
+    @Test
+    void theBarOfTheStatusIsUnderTheModeAndTheTextWhileASearchIsTyped() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t");
+        IndicatorConfiguration indicator = harness.drawnIndicator();
+        for (String layerName : List.of("mode-indicator", "status-indicator"))
+            assertTrue(indicator.layerByName().get("bar-indicator").z() <
+                       indicator.layerByName().get(layerName).z(), layerName);
+    }
+
+    @Test
+    void theStatusShowsTheSearchFieldAndNotFound() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t");
+        assertEquals("<table cellpadding=3><tr><td>/<span class=field>"
+                     + "t<span id=caret>&nbsp;</span></span></table>",
+                statusText(harness));
+        harness.keys("q");
+        assertEquals("<table cellpadding=3><tr><td>/<span class=field>"
+                     + "tq<span id=caret>&nbsp;</span></span> — not found</table>",
+                statusText(harness));
+    }
+
+    @Test
+    void theLensDoesNotShowWhileTheSearchIsTyped() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("wait-200 / t");
+        assertFalse(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
+        harness.keys("esc");
+        assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
+    }
+
     /** The target after the keys, in a harness that opens on the character. */
     private static Point targetAfter(List<String> lines, int lineNumber, int characterNumber,
                                      String keys) throws IOException {
         MousemasterHarness harness = open(lines, lineNumber, characterNumber);
         harness.keys(keys);
         return harness.target();
+    }
+
+    /** The left edge of the cell of a character that is not wide, at the height of its middle. */
+    private static Point leftEdge(List<String> lines, int lineNumber, int characterNumber) {
+        Point middle = middle(lines, lineNumber, characterNumber);
+        return new Point(middle.x() - MousemasterHarness.columnWidth / 2, middle.y());
     }
 
     /** The middle of the cell of the character: an empty line has a character wide cell. */

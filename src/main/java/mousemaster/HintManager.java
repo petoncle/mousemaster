@@ -21,7 +21,6 @@ import java.util.concurrent.Future;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
-import java.util.stream.IntStream;
 
 public class HintManager implements ModeListener, MousePositionListener {
 
@@ -3128,9 +3127,6 @@ public class HintManager implements ModeListener, MousePositionListener {
         showSavedPositions(positionHistoryName);
     }
 
-    /** The hotspots of the hints are a list in the order of the hints. The cell that the target
-     *  is in, or the nearest cell, and the side of its hotspot, or of the cell, that the target
-     *  is on give the place of the target in the list. */
     public void cycleHint(boolean forward, int multiplier) {
         Point hotspot = cycledHotspot((forward ? 1 : -1) * Math.max(1, multiplier));
         if (hotspot == null) {
@@ -3140,7 +3136,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetTo(hotspot);
     }
 
-    /** Null when the cycle has no place to go. */
+    /** The cycle counts from the hint nearest to the target among the hints whose cell is at the
+     *  height of the target. Without such a hint, the first step forward goes to the first hint
+     *  below the target, and the first step backward to the hint before it in the order of the
+     *  hints. Null when the cycle has no place to go. */
     private Point cycledHotspot(int offset) {
         List<Hint> hints = hintMesh == null ? List.of() :
                 hintMesh.hints().stream().filter(HintManager::hasCell).toList();
@@ -3159,23 +3158,42 @@ public class HintManager implements ModeListener, MousePositionListener {
                     cellHotspot(cell, unzoomedHintCenter(hint, currentZoom), screens));
         }
         Point target = target();
-        int targetHintIndex = IntStream.range(0, cells.size()).boxed().min(
-                Comparator.comparingDouble(index -> {
-                    Point nearestPixel = cells.get(index).nearestPixel(target.x(), target.y());
-                    return Math.hypot(nearestPixel.x() - target.x(),
-                            nearestPixel.y() - target.y());
-                })).orElseThrow();
-        Rectangle targetCell = cells.get(targetHintIndex);
-        double targetHotspotX = hotspotByCell.get(targetCell).x();
-        boolean compareCells = currentMode.hintMesh().cycleComparison() == CycleComparison.CELL;
-        boolean hintAfterTarget = compareCells ? target.x() < targetCell.x() :
-                target.x() < targetHotspotX;
-        boolean hintBeforeTarget = compareCells ?
-                target.x() >= targetCell.x() + targetCell.width() :
-                target.x() > targetHotspotX;
-        int cycledHintIndex = offset > 0 ?
-                (hintAfterTarget ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
-                (hintBeforeTarget ? targetHintIndex : targetHintIndex - 1) + offset + 1;
+        int targetHintIndex = -1;
+        double targetHintDistance = 0;
+        for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
+            Rectangle cell = cells.get(hintIndex);
+            if (target.y() < cell.y() || target.y() >= cell.y() + cell.height())
+                continue;
+            double distance = Math.abs(cell.nearestPixel(target.x(), target.y()).x() - target.x());
+            if (targetHintIndex == -1 || distance < targetHintDistance) {
+                targetHintIndex = hintIndex;
+                targetHintDistance = distance;
+            }
+        }
+        int cycledHintIndex;
+        if (targetHintIndex == -1) {
+            int belowHintIndex = cells.size();
+            for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
+                if (cells.get(hintIndex).y() > target.y()) {
+                    belowHintIndex = hintIndex;
+                    break;
+                }
+            }
+            cycledHintIndex = offset > 0 ? belowHintIndex + offset - 1 : belowHintIndex + offset;
+        }
+        else {
+            Rectangle targetCell = cells.get(targetHintIndex);
+            double targetHotspotX = hotspotByCell.get(targetCell).x();
+            boolean compareCells = currentMode.hintMesh().cycleComparison() == CycleComparison.CELL;
+            boolean hintAfterTarget = compareCells ? target.x() < targetCell.x() :
+                    target.x() < targetHotspotX;
+            boolean hintBeforeTarget = compareCells ?
+                    target.x() >= targetCell.x() + targetCell.width() :
+                    target.x() > targetHotspotX;
+            cycledHintIndex = offset > 0 ?
+                    (hintAfterTarget ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
+                    (hintBeforeTarget ? targetHintIndex : targetHintIndex - 1) + offset + 1;
+        }
         if (currentMode.hintMesh().cycleWrapEnabled())
             cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
         else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size())

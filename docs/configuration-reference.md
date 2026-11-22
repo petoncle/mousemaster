@@ -1771,7 +1771,9 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
 - **`cycle-next.hint`** / **`cycle-previous.hint`**: Move the target to the hotspot of the next or
   the previous hint, in the order of the hints.
   - The place of the target is a cell, and the side of the hotspot of that cell that the target is
-    on. The cell is the cell that the target is in, or else the nearest cell.
+    on. The cell is the cell that the target is in, or else the nearest cell on the line of the
+    target.
+  - On a line with no hint, the target is before the first hint below it.
   - After the last hint, or before the first one, the target does not move, and `ismovefailed` is
     pressed.
   - **`overlay.cycle-wrap-enabled`**: If `true`, the hint after the last one is the first one, and
