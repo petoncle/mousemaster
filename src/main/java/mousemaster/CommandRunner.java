@@ -224,6 +224,10 @@ public class CommandRunner {
             case CopyField copyField -> hintManager.copyField(platform);
             case CutField cutField -> hintManager.cutField(platform);
             case PasteField pasteField -> hintManager.pasteField(platform);
+            case SetCopyDestinationTo setCopyDestinationTo ->
+                    hintManager.setCopyDestinationTo(setCopyDestinationTo.registerName());
+            case SetPasteSourceTo setPasteSourceTo ->
+                    hintManager.setPasteSourceTo(setPasteSourceTo.registerName());
             case CycleNextFieldText cycleNextFieldText ->
                     hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(), 1, false);
             case CyclePreviousFieldText cyclePreviousFieldText ->

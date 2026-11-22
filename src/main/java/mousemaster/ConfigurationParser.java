@@ -2701,6 +2701,12 @@ public class ConfigurationParser {
         return fieldHistoryName;
     }
 
+    private static String checkedRegisterName(String propertyName, String registerName) {
+        if (registerName == null || !isRegisterName(registerName))
+            throw new IllegalArgumentException("Invalid " + propertyName + " property key");
+        return registerName;
+    }
+
     private static FieldPlace checkedFieldPlace(String propertyName, String placeName) {
         if (placeName == null)
             throw new IllegalArgumentException("Invalid " + propertyName + " property key");
@@ -2742,6 +2748,10 @@ public class ConfigurationParser {
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": a register name ends with -register");
+        if (propertyValue.equals("clipboard-register"))
+            throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": mousemaster does not keep the text of the clipboard");
         return propertyValue;
     }
 
@@ -4685,6 +4695,10 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid paste property key");
             };
+            case "set-copy-destination-to" ->
+                    new SetCopyDestinationTo(checkedRegisterName(propertyName, argument));
+            case "set-paste-source-to" ->
+                    new SetPasteSourceTo(checkedRegisterName(propertyName, argument));
             case "exit" -> new Exit();
             case "restart" -> new Restart();
             case "noop" -> new Noop(argument == null ? "" : argument);
@@ -5568,7 +5582,8 @@ public class ConfigurationParser {
                 "cycle-previous", "cycle-next-completion", "cycle-previous-completion", "start",
                 "stop", "break-combo-preparation", "scan", "write", "break-macro", "move-caret-to",
                 "move-field-range-to", "delete-field-to", "undo", "redo", "copy", "cut", "paste",
-                "exit", "restart", "noop", "set-variable", "unset-variable", "reset-variables");
+                "set-copy-destination-to", "set-paste-source-to", "exit", "restart", "noop",
+                "set-variable", "unset-variable", "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();
         Property<Map<Combo, List<Command>>> macro;

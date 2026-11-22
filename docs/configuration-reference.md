@@ -2067,11 +2067,21 @@ search-mode.delete-field-to.character-left=+backspace
 - **`delete-field-to.<place>`**: Removes the text between the caret and the place. With a range,
   removes the range only.
 - **`clear.field`**: Removes all the text.
-- **`copy.field`**: Copies the range to the clipboard. Without a range, copies all the text. An
-  empty text is not copied: the clipboard keeps its text.
+- **`copy.field`**: Copies the range to the copy destination. Without a range, copies all the
+  text. An empty text is not copied: the copy destination keeps its text.
 - **`cut.field`**: Does `copy.field`, then removes the text that it copied.
-- **`paste.field`**: Writes the text of the clipboard at the caret. The text replaces the range,
-  and each line break becomes a space. A clipboard with no text writes nothing.
+- **`paste.field`**: Writes the text of the paste source at the caret. The text replaces the
+  range, and each line break becomes a space. A clipboard with no text, or an empty register,
+  writes nothing.
+- **`set-copy-destination-to.<register>`**: `copy.field` and `cut.field` put their text into
+  this register until the next `set-copy-destination-to`. `clipboard-register` is the
+  clipboard, and it is the copy destination at the start. `field-register` and
+  `overlay.match-register` cannot be `clipboard-register`: the configuration does not load.
+- **`set-paste-source-to.<register>`**: `paste.field` takes its text from this register until
+  the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
+- When one key event runs one of these two commands and field commands, the command runs first:
+  `set-copy-destination-to.search-register=+enter` and `copy.field=+enter` copy the field into
+  `search-register`.
 - **`undo.field`**, **`redo.field`**: Go one step back or forward in the changes of the text.
   Each command that changes the text is a step, and the writes that come one after the other are
   one step. The field keeps its last 100 steps.

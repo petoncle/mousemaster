@@ -1502,6 +1502,12 @@ public class ComboWatcher {
                 }
             }
         }
+        for (Command command : commands)
+            if (command instanceof Command.SetCopyDestinationTo ||
+                command instanceof Command.SetPasteSourceTo)
+                commandRunner.run(command, comboCompletingKeyEvent, multiplier());
+        commands.removeIf(command -> command instanceof Command.SetCopyDestinationTo ||
+                                     command instanceof Command.SetPasteSourceTo);
         // Before the other commands: a key can write and then go to a match of the new text.
         for (Command command : commands) {
             if (command instanceof Command.WriteField) {

@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -271,6 +272,76 @@ class FieldTest {
                 "search-mode.copy.field=_{leftctrl} +c");
         harness.keys("b a z +leftshift leftarrow -leftshift +leftctrl v c -leftctrl");
         assertEquals("z", harness.clipboardText());
+    }
+
+    /** set-copy-destination-to runs before the field commands of its key event. */
+    @Test
+    void setCopyDestinationToAndCopyFieldOnOneKeyCopyIntoTheRegister() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.set-copy-destination-to.other-register=+f5",
+                "search-mode.copy.field=+f5");
+        harness.setClipboardText("x");
+        harness.keys("b a z f5 f9 wait-100 enter");
+        assertEquals("x", harness.clipboardText());
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void theCopyDestinationStaysUntilTheNextSetCopyDestinationTo() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.set-copy-destination-to.other-register=+f5",
+                "search-mode.set-copy-destination-to.clipboard-register=+f6",
+                "search-mode.copy.field=_{leftctrl} +c");
+        harness.setClipboardText("x");
+        harness.keys("b a z f5 +leftctrl c c -leftctrl");
+        assertEquals("x", harness.clipboardText());
+        harness.keys("f6 +leftctrl c -leftctrl");
+        assertEquals("baz", harness.clipboardText());
+    }
+
+    @Test
+    void pasteFieldAfterSetPasteSourceToWritesTheTextOfThatRegister() throws IOException {
+        MousemasterHarness harness = open("other-register.text=baz",
+                "search-mode.set-paste-source-to.other-register=+f5",
+                "search-mode.paste.field=_{leftctrl} +v");
+        harness.setClipboardText("x");
+        harness.keys("f5 +leftctrl v -leftctrl enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** bar goes into other-register, and the paste takes baz from the clipboard. */
+    @Test
+    void theCopyDestinationIsNotThePasteSource() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.set-copy-destination-to.other-register=+f5",
+                "search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.clear.field=+f6",
+                "search-mode.paste.field=_{leftctrl} +v");
+        harness.setClipboardText("baz");
+        harness.keys("b a r f5 +leftctrl c -leftctrl f6 +leftctrl v -leftctrl enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    @Test
+    void theClipboardIsNotTheRegisterOfAFieldOrOfAMatch() {
+        for (String line : List.of("search-mode.field-register=clipboard-register",
+                "search-mode.overlay.match-register=clipboard-register"))
+            assertThrows(IllegalArgumentException.class, () -> ConfigurationParser.parse(
+                    List.of("idle-mode.to.search-mode=+f1", line),
+                    KeyboardLayout.keyboardLayoutFromName("00000409")));
+    }
+
+    /** The range az goes into search-register, the register of the field: b before it is baz. */
+    @Test
+    void aCopyIntoTheRegisterOfTheFieldPutsItsTextInTheField() throws IOException {
+        MousemasterHarness harness = open(
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.set-copy-destination-to.search-register=+f5",
+                "search-mode.copy.field=+f5");
+        harness.keys("b a z +leftshift leftarrow leftarrow -leftshift f5 leftarrow leftarrow b "
+                     + "enter");
+        assertEquals(new Point(145, 10), harness.target());
     }
 
     @Test

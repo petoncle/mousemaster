@@ -206,4 +206,7 @@ public sealed interface Command {
     record ToggleSaveFieldText(String fieldHistoryName) implements Command {}
     record ClearFieldHistory(String fieldHistoryName) implements Command {}
 
+    record SetCopyDestinationTo(String registerName) implements Command {}
+    record SetPasteSourceTo(String registerName) implements Command {}
+
 }

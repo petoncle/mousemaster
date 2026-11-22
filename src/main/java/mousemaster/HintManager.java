@@ -54,6 +54,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Map<String, HistoryConfiguration> positionHistoryConfigurationByName;
     private final Map<String, HistoryConfiguration> fieldHistoryConfigurationByName;
     private final Map<String, String> textByRegisterName;
+    private String copyDestinationRegister = clipboardRegister;
+    private String pasteSourceRegister = clipboardRegister;
     private String fieldRegister;
     private FieldText fieldText;
     private final List<FieldText> fieldUndoSteps = new ArrayList<>();
@@ -153,6 +155,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static final int preWarmedUiElementCount = 500;
     private static final double maxBandGapUnzoomed = 6;
     private static final int maxFieldUndoStepCount = 100;
+    private static final String clipboardRegister = "clipboard-register";
 
     /** Builds and caches the meshes that are slow to build. */
     public void preWarmHintMeshes(ModeMap modeMap) {
@@ -1577,12 +1580,20 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(fieldText.deleteTo(place), true);
     }
 
-    /** An empty text is not copied: the clipboard keeps its text. */
+    public void setCopyDestinationTo(String registerName) {
+        copyDestinationRegister = registerName;
+    }
+
+    public void setPasteSourceTo(String registerName) {
+        pasteSourceRegister = registerName;
+    }
+
     public void copyField(Platform platform) {
         if (fieldText == null || fieldText.text().isEmpty())
             return;
         String rangeText = fieldText.rangeText();
-        platform.setClipboardText(rangeText.isEmpty() ? fieldText.text() : rangeText);
+        setRegisterText(copyDestinationRegister,
+                rangeText.isEmpty() ? fieldText.text() : rangeText, platform);
     }
 
     public void cutField(Platform platform) {
@@ -1596,9 +1607,20 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void pasteField(Platform platform) {
         if (fieldText == null)
             return;
-        String clipboardText = platform.clipboardText();
-        if (!clipboardText.isEmpty())
-            setFieldText(fieldText.write(clipboardText.replaceAll("\\R", " ")), true);
+        String registerText = pasteSourceRegister.equals(clipboardRegister) ?
+                platform.clipboardText() :
+                textByRegisterName.getOrDefault(pasteSourceRegister, "");
+        if (!registerText.isEmpty())
+            setFieldText(fieldText.write(registerText.replaceAll("\\R", " ")), true);
+    }
+
+    private void setRegisterText(String registerName, String text, Platform platform) {
+        if (registerName.equals(clipboardRegister))
+            platform.setClipboardText(text);
+        else if (registerName.equals(fieldRegister))
+            setFieldText(new FieldText(text, text.length(), text.length()), true);
+        else
+            updateRegisterText(registerName, text);
     }
 
     public FieldText fieldText() {
