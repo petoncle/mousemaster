@@ -115,11 +115,16 @@ class IndicatorWindowImageTest {
     }
 
     private static WindowImage renderText(String text, String... lines) {
+        return renderText(new IndicatorRenderer(), text, lines);
+    }
+
+    private static WindowImage renderText(IndicatorRenderer renderer, String text,
+                                          String... lines) {
         List<String> layer = new ArrayList<>(List.of("idle-mode.indicator.shape=rectangle",
                 "idle-mode.indicator.fill-opacity=0", "idle-mode.indicator.stroke-opacity=0",
                 "idle-mode.indicator.text=" + text));
         layer.addAll(List.of(lines));
-        return render(indicator(layer.toArray(String[]::new)), Map.of());
+        return render(renderer, indicator(layer.toArray(String[]::new)), Set.of("indicator"), 100);
     }
 
     @Test
@@ -164,6 +169,85 @@ class IndicatorWindowImageTest {
         assertTrue(renderText(lFirst, textMaxWidth, "idle-mode.indicator.text-ellipsis=start",
                 "idle-mode.indicator.text-ellipsis-text=<span></span>").image().width() <
                    wide.image().width());
+    }
+
+    private static String markedFieldText(String text, int caretIndex) {
+        String caretText = caretIndex == text.length() ? "&nbsp;" :
+                text.substring(caretIndex, caretIndex + 1);
+        return "<span class=field>" + text.substring(0, caretIndex) + "<span id=caret>" +
+               caretText + "</span>" + text.substring(Math.min(caretIndex + 1, text.length())) +
+               "</span>";
+    }
+
+    private static final String[] cutLines = {"idle-mode.indicator.text-max-width=60",
+            "idle-mode.indicator.text-ellipsis=start"};
+
+    /** The caret is on the only l, where each cut would be. */
+    @Test
+    void aCutDoesNotTakeTheCaret() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        int oRowCount = inkedRowCount(renderText("oo oo oo oo oo oo oo oo"));
+        Map.of("start", markedFieldText("ol oo oo oo oo oo oo oo", 1),
+                "middle", markedFieldText("oo oo oo ol oo oo oo oo", 10),
+                "end", markedFieldText("oo oo oo oo oo oo oo lo", 21))
+           .forEach((ellipsis, text) -> assertTrue(inkedRowCount(renderText(text,
+                   "idle-mode.indicator.text-max-width=60",
+                   "idle-mode.indicator.text-ellipsis=" + ellipsis)) > oRowCount, ellipsis));
+    }
+
+    /** The l is before or after the field, and the caret is at the other end of the field. */
+    @Test
+    void aCutOfAFieldKeepsTheTextAroundIt() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        String oText = "o".repeat(24);
+        int oRowCount = inkedRowCount(renderText(oText));
+        for (String text : List.of("l" + markedFieldText(oText, oText.length()),
+                markedFieldText(oText, 0) + "l"))
+            assertTrue(inkedRowCount(renderText(text, cutLines)) > oRowCount, text);
+    }
+
+    /** The caret goes left from the l at the end. */
+    @Test
+    void theKeptCharactersOfAFieldStayWhileTheCaretMovesInsideThem() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorRenderer renderer = new IndicatorRenderer();
+        String text = "o".repeat(23) + "l";
+        int[] caretOnTheL = argb(renderText(renderer, markedFieldText(text, 23), cutLines)).argb();
+        for (int caretIndex = 22; caretIndex >= 21; caretIndex--)
+            assertArrayEquals(caretOnTheL, argb(renderText(renderer,
+                    markedFieldText(text, caretIndex), cutLines)).argb());
+    }
+
+    /** The caret is at the end, and the last o is deleted. */
+    @Test
+    void aCutFieldKeepsItsWidthAfterADeletionAtItsEnd() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorRenderer renderer = new IndicatorRenderer();
+        String oText = "o".repeat(24);
+        int width = renderText(renderer, markedFieldText(oText, 24), cutLines).image().width();
+        assertEquals(width, renderText(renderer, markedFieldText(oText.substring(1), 23), cutLines)
+                .image().width());
+    }
+
+    /** The caret goes left from the end, and at each character an l then an o are typed, then
+     *  deleted. */
+    @Test
+    void aTypedCharacterIsNotCutByTheNextOne() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        String oText = "o".repeat(24);
+        int oRowCount = inkedRowCount(renderText(oText));
+        IndicatorRenderer renderer = new IndicatorRenderer();
+        for (int caretIndex = oText.length(); caretIndex >= 0; caretIndex--) {
+            String before = oText.substring(0, caretIndex);
+            String after = oText.substring(caretIndex);
+            renderText(renderer, markedFieldText(oText, caretIndex), cutLines);
+            renderText(renderer, markedFieldText(before + "l" + after, caretIndex + 1), cutLines);
+            assertTrue(inkedRowCount(renderText(renderer,
+                    markedFieldText(before + "lo" + after, caretIndex + 2), cutLines)) >
+                       oRowCount, before);
+            renderText(renderer, markedFieldText(before + "l" + after, caretIndex + 1), cutLines);
+            renderText(renderer, markedFieldText(oText, caretIndex), cutLines);
+        }
     }
 
     @Test

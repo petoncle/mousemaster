@@ -490,7 +490,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `font-weight`        | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
 | `text-style-sheet`   | –        | CSS for a rich text (see below). |
 | `text-max-width`     | –        | The largest width of a rich text, with the padding of its outer table. |
-| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width` is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. |
+| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width` is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |
 | `text-ellipsis-text` | `…`      | The rich text in place of the cut characters. `<span></span>` cuts with no mark. |
 
 With `shape=text`, the letters are the shape. The fill colors them and the stroke draws their edges.
@@ -2083,6 +2083,12 @@ search-mode.delete-field-to.character-left=+backspace
   field.
 - While the overlay matches the register of the field, a change of the text builds the hints again
   from the text of the last scan.
+- `{fieldtext}` in the [text](#text) of an indicator layer shows the text of the field. Each
+  character shows as text, and a space is a no-break space. The field is in `<span class=field>`,
+  the range in `<span class=range>`, and the character after the caret in `<span id=caret>`: at
+  the end of the text, that span has a space. The style sheet gives the look:
+  `#caret { background-color: #C0CAF5; }` is a block caret. In a mode without a field, `{fieldtext}`
+  shows nothing.
 
 A jump to a word of the screen takes a few keys: you type the start of the word, then the label
 of its hint. The same letters write into the field and select a hint:

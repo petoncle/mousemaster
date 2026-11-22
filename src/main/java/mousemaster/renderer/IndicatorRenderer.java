@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntFunction;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,6 +44,7 @@ public final class IndicatorRenderer {
     private final Map<String, LayerAnchor> anchorByLayerName;
     private final Map<TextKey, QPainterPath> outlineByText = new HashMap<>();
     private final Map<TextKey, QTextDocument> documentByText = new HashMap<>();
+    private int fieldKeptStart;
     private QImage windowImage;
     private WindowImageKey windowImageKey;
 
@@ -394,9 +396,13 @@ public final class IndicatorRenderer {
             if (key.textMaxWidth() != null && document.idealWidth() > key.textMaxWidth()) {
                 if (key.textEllipsis() == TextEllipsis.NONE)
                     document.setTextWidth(key.textMaxWidth());
+                else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
+                    cutFieldWithEllipsis(document, key);
                 else
                     cutWithEllipsis(document, key);
             }
+            else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
+                fieldKeptStart = 0;
             document.setTextWidth(document.idealWidth());
             return document;
         });
@@ -406,28 +412,86 @@ public final class IndicatorRenderer {
             Pattern.compile("(<[^>]*>)|&[#a-zA-Z0-9]+;|.", Pattern.DOTALL);
 
     private static void cutWithEllipsis(QTextDocument document, TextKey key) {
-        int low = 1;
-        int high = characterCount(key.text());
-        while (low < high) {
-            int cutCount = (low + high) / 2;
-            document.setHtml(textWithEllipsis(key, cutCount));
-            if (document.idealWidth() > key.textMaxWidth())
-                low = cutCount + 1;
-            else
-                high = cutCount;
-        }
-        document.setHtml(textWithEllipsis(key, low));
+        document.setHtml(textWithEllipsis(key, fewestCutCount(document, key,
+                characterCount(key.text()), cutCount -> textWithEllipsis(key, cutCount))));
     }
 
     private static String textWithEllipsis(TextKey key, int cutCount) {
-        int characterCount = characterCount(key.text());
-        int keptCount = characterCount - cutCount;
+        int keptCount = characterCount(key.text()) - cutCount;
         int first = switch (key.textEllipsis()) {
             case START -> 0;
             case MIDDLE -> keptCount / 2;
             default -> keptCount;
         };
         return cut(key.text(), first, first + cutCount, key.textEllipsisText());
+    }
+
+    private void cutFieldWithEllipsis(QTextDocument document, TextKey key) {
+        String field = field(key.text());
+        int caretIndex = characterCount(
+                field.substring(0, field.indexOf(IndicatorLayerConfiguration.caretStartTag)));
+        int keptStart = Math.min(fieldKeptStart, caretIndex);
+        int keptEnd = keptEndFrom(document, key, field, keptStart);
+        if (keptEnd <= caretIndex || keptEnd == characterCount(field)) {
+            keptEnd = Math.max(keptEnd, caretIndex + 1);
+            keptStart = keptStartTo(document, key, field, keptEnd);
+        }
+        document.setHtml(textWithEllipsis(key, field, keptStart, keptEnd));
+        fieldKeptStart = keptStart;
+    }
+
+    private static int keptEndFrom(QTextDocument document, TextKey key, String field,
+                                   int keptStart) {
+        int characterCount = characterCount(field);
+        return characterCount - fewestCutCount(document, key, characterCount - keptStart - 1,
+                cutCount -> textWithEllipsis(key, field, keptStart, characterCount - cutCount));
+    }
+
+    private static int keptStartTo(QTextDocument document, TextKey key, String field,
+                                   int keptEnd) {
+        return fewestCutCount(document, key, keptEnd - 1,
+                cutCount -> textWithEllipsis(key, field, cutCount, keptEnd));
+    }
+
+    private static String textWithEllipsis(TextKey key, String field, int keptStart,
+                                           int keptEnd) {
+        String ellipsisText = key.textEllipsisText();
+        return key.text().replace(field, cut(cut(field, keptEnd, characterCount(field),
+                ellipsisText), 0, keptStart, ellipsisText));
+    }
+
+    /** With no cut, there is no ellipsis. */
+    private static int fewestCutCount(QTextDocument document, TextKey key, int maxCutCount,
+                                      IntFunction<String> textByCutCount) {
+        if (fits(document, key, textByCutCount.apply(0)))
+            return 0;
+        int low = 1;
+        int high = maxCutCount;
+        while (low < high) {
+            int cutCount = (low + high) / 2;
+            if (fits(document, key, textByCutCount.apply(cutCount)))
+                high = cutCount;
+            else
+                low = cutCount + 1;
+        }
+        return low;
+    }
+
+    private static boolean fits(QTextDocument document, TextKey key, String text) {
+        document.setHtml(text);
+        return document.idealWidth() <= key.textMaxWidth();
+    }
+
+    private static String field(String text) {
+        int fieldTagIndex = text.indexOf(IndicatorLayerConfiguration.fieldStartTag);
+        Matcher matcher = characterPattern.matcher(text).region(fieldTagIndex, text.length());
+        int depth = 0;
+        do {
+            matcher.find();
+            if (matcher.group(1) != null)
+                depth += matcher.group(1).startsWith("</") ? -1 : 1;
+        } while (depth > 0);
+        return text.substring(fieldTagIndex, matcher.end());
     }
 
     /** A {@code <td>} between two cut characters stays. */

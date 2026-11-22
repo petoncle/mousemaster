@@ -31,6 +31,9 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             "{targetlongword}", TextObject.LONG_WORD, "{targetline}", TextObject.LINE,
             "{targetsentence}", TextObject.SENTENCE);
     public static final String multiplierPlaceholder = "{multiplier}";
+    public static final String fieldTextPlaceholder = "{fieldtext}";
+    public static final String fieldStartTag = "<span class=field>";
+    public static final String caretStartTag = "<span id=caret>";
 
     public List<IndicatorPosition> positions() {
         return endPosition == null ? List.of(position) : List.of(position, endPosition);

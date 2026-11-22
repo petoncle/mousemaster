@@ -6,6 +6,7 @@ import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.Overlay;
 
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -230,6 +231,9 @@ public class IndicatorManager implements ModeListener, ComboListener {
             if (text.contains(IndicatorLayerConfiguration.multiplierPlaceholder))
                 text = text.replace(IndicatorLayerConfiguration.multiplierPlaceholder,
                         multiplier.getAsInt() == 0 ? "" : String.valueOf(multiplier.getAsInt()));
+            if (text.contains(IndicatorLayerConfiguration.fieldTextPlaceholder))
+                text = text.replace(IndicatorLayerConfiguration.fieldTextPlaceholder,
+                        markedFieldText());
             return text.equals(layer.text()) ? layer : layer.builder().text(text).build();
         });
         return new IndicatorConfiguration(indicator.renderAsCursor(),
@@ -253,6 +257,36 @@ public class IndicatorManager implements ModeListener, ComboListener {
                     "<span class=target>" + characterText + "</span>" : characterText);
         }
         return text.toString();
+    }
+
+    /** Qt removes a space at the end of a text, so a space is a no-break space. */
+    private String markedFieldText() {
+        FieldText fieldText = hintManager.fieldText();
+        if (fieldText == null)
+            return "";
+        String text = fieldText.text();
+        int rangeStartIndex = Math.min(fieldText.caretIndex(), fieldText.rangeOtherEndIndex());
+        int rangeEndIndex = Math.max(fieldText.caretIndex(), fieldText.rangeOtherEndIndex());
+        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
+        characterBreaks.setText(text);
+        StringBuilder markedText = new StringBuilder();
+        for (int startIndex = characterBreaks.first(), endIndex = characterBreaks.next();
+             endIndex != BreakIterator.DONE;
+             startIndex = endIndex, endIndex = characterBreaks.next()) {
+            if (startIndex == rangeStartIndex && rangeStartIndex != rangeEndIndex)
+                markedText.append("<span class=range>");
+            String characterText = text.substring(startIndex, endIndex)
+                                       .replace("&", "&amp;").replace("<", "&lt;")
+                                       .replace(">", "&gt;").replace(" ", "&nbsp;");
+            markedText.append(startIndex == fieldText.caretIndex() ?
+                    IndicatorLayerConfiguration.caretStartTag + characterText + "</span>" :
+                    characterText);
+            if (endIndex == rangeEndIndex && rangeStartIndex != rangeEndIndex)
+                markedText.append("</span>");
+        }
+        if (fieldText.caretIndex() == text.length())
+            markedText.append(IndicatorLayerConfiguration.caretStartTag + "&nbsp;</span>");
+        return IndicatorLayerConfiguration.fieldStartTag + markedText + "</span>";
     }
 
     private int shapeCount(IndicatorLayerConfiguration layer) {

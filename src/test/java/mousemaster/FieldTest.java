@@ -291,6 +291,59 @@ class FieldTest {
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_FIELD_EMPTY));
     }
 
+    /** The caret is on a, at the start of the range. */
+    @Test
+    void fieldtextMarksTheRangeAndTheCharacterAfterTheCaret() throws IOException {
+        MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow");
+        harness.keys("b a r +leftshift leftarrow leftarrow -leftshift");
+        assertEquals("<span class=field>"
+                     + "b<span class=range><span id=caret>a</span>r</span></span>",
+                harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    /** The caret is on a, after the range. */
+    @Test
+    void fieldtextEndsTheRangeBeforeTheCaret() throws IOException {
+        MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
+                "search-mode.field-range-enabled=false | _{shift} -> true",
+                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.move-caret-to.character-right=+rightarrow");
+        harness.keys("b a r leftarrow leftarrow leftarrow +leftshift rightarrow -leftshift");
+        assertEquals("<span class=field>"
+                     + "<span class=range>b</span><span id=caret>a</span>r</span>",
+                harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    @Test
+    void fieldtextMarksOnlyTheCaretWithoutARange() throws IOException {
+        MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
+                "search-mode.move-caret-to.character-left=+leftarrow");
+        harness.keys("b a r leftarrow");
+        assertEquals("<span class=field>"
+                     + "ba<span id=caret>r</span></span>",
+                harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    /** On us-qwerty, Shift+comma types <. */
+    @Test
+    void fieldtextShowsEachCharacterAsTextAndTheCaretAfterTheLastOne() throws IOException {
+        MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}");
+        harness.keys("+leftshift , -leftshift space");
+        assertEquals("<span class=field>"
+                     + "&lt;&nbsp;<span id=caret>&nbsp;</span></span>",
+                harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    @Test
+    void fieldtextIsEmptyInAModeWithoutAField() throws IOException {
+        MousemasterHarness harness = open("search-mode.to.idle-mode=+esc",
+                "idle-mode.indicator.text=x{fieldtext}");
+        harness.keys("b a r esc");
+        assertEquals("x", harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
     /**
      * The jump of vim: the letters write and select. An empty text gives no labels, so b writes.
      * After "ba", r and z continue matches, so no label starts with them, and z writes. "baz"

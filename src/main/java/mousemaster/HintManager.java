@@ -1601,6 +1601,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(fieldText.write(clipboardText.replaceAll("\\R", " ")), true);
     }
 
+    public FieldText fieldText() {
+        return fieldText;
+    }
+
     public boolean fieldEmpty() {
         return fieldText != null && fieldText.text().isEmpty();
     }
