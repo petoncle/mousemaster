@@ -25,7 +25,7 @@ A **combo** is a pattern of keyboard events (presses and releases) that triggers
 idle-mode.to.normal-mode=combo              mode switch
 normal-mode.press.left=combo                mouse press
 normal-mode.release.left=combo              mouse release
-normal-mode.macro.copy=combo -> output      macro
+normal-mode.macro.copyselection=combo -> output      macro
 ```
 
 A combo expression has two parts: optional **preconditions** followed by a **move sequence**:
@@ -528,7 +528,7 @@ that starts.
 
 ```properties
 idle-mode.stop.commands=+isenteringmode
-_indicator-mode.macro.indicating=_{indicating} +isleavingmode -> ~indicating
+_indicator-mode.macro.releaseindicating=_{indicating} +isleavingmode -> ~indicating
 search-mode.break-combo-preparation=+isleavingmode
 ```
 
@@ -755,7 +755,7 @@ Press left mouse button to trigger press-left. Release within 250ms to trigger r
 
 ```properties
 key-alias.copy=c
-normal-mode.macro.copy=_{none} +copy -> +leftctrl +copy -copy -leftctrl
+normal-mode.macro.copyselection=_{none} +copy -> +leftctrl +copy -copy -leftctrl
 ```
 
 When no other keys are pressed, pressing the `copy` alias key sends Ctrl+C.
