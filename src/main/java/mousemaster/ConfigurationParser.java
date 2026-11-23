@@ -1589,6 +1589,12 @@ public class ConfigurationParser {
             Map<String, AppAlias> appAliases,
             Map<Combo, List<Command>> builder, KeyResolver keyResolver,
             Set<String> allVariableNames) {
+        if (propertyValue.equals("none")) {
+            Macro macro = Macro.of(name, "", keyAliases, keyResolver, Map.of(), Map.of());
+            builder.computeIfAbsent(null, combo -> new ArrayList<>())
+                   .add(new MacroCommand(macro, null));
+            return;
+        }
         String[] split = propertyValue.split("\\s*->\\s*");
         if (split.length < 2 || split.length > 3)
             throw new IllegalArgumentException(

@@ -31,6 +31,15 @@ class NoneComboTest {
     }
 
     @Test
+    void noneRemovesTheParentMacro() {
+        Mode mode = mode("normal-mode", "idle-mode.to.normal-mode=+leftshift",
+                "_a-mode.macro.sendcontrol=+m -> +leftctrl -leftctrl",
+                "normal-mode=_a-mode",
+                "normal-mode.macro.sendcontrol=none");
+        assertFalse(has(mode, Command.MacroCommand.class));
+    }
+
+    @Test
     void theFirstParentToSetNoneKeepsIt() {
         assertFalse(has(mode("normal-mode", "idle-mode.to.normal-mode=+leftshift",
                 "_a-mode.press.middle=+m",

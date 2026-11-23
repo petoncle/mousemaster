@@ -115,7 +115,7 @@ slow-mode=_indicator-mode _clipboard-mode
 - A set that names its source (`slow-mode.indicator=normal-mode.indicator`) takes its values from
   that source, not from a parent.
 - A command set to `none` has no combo. The mode does not take the combos of the parent for that
-  command: `slow-mode.press.middle=none`.
+  command: `slow-mode.press.middle=none`, `slow-mode.macro.paste=none`.
 
 ### Mode switches
 
