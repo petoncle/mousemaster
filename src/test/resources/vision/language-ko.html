@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>ko</title>
+<style>
+  :root { --background: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+          --accent: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #0d1117; --panel: #151b23; --text: #e6edf3; --muted: #9198a1; --line: #30363d;
+            --accent: #1f6feb; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 14px system-ui, sans-serif; }
+  nav { display: flex; gap: 22px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .frame { display: flex; }
+  aside { width: 230px; height: 650px; background: var(--panel); border-inline-end: 1px solid var(--line); }
+  aside div { padding: 7px 18px; }
+  aside .selected { background: var(--accent); color: #ffffff; }
+  main { padding: 12px 22px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 6px; padding: 5px 12px; }
+  table { border-collapse: collapse; width: 640px; margin-bottom: 18px; }
+  th { text-align: start; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 10px;
+       border-bottom: 1px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .dialog { position: absolute; top: 96px; inset-inline-end: 28px; width: 330px; padding: 16px;
+            border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .dialog b { display: block; font-size: 15px; margin-bottom: 8px; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .dialog div { display: flex; gap: 8px; justify-content: flex-end; }
+  .dialog .primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  article { width: 640px; font-size: 16px; line-height: 1.6; }
+  article p { margin: 0 0 10px; }
+  footer { position: absolute; bottom: 0; inset-inline: 0; display: flex; gap: 24px; padding: 5px 16px;
+           border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body data-characters>
+<nav><span>파일</span><span>편집</span><span>보기</span><span>윈도우</span><span>도움말</span></nav>
+<div class="frame">
+  <aside>
+    <div class="selected">받은편지함</div>
+    <div>별표편지함</div>
+    <div>보낸편지함</div>
+    <div>임시보관함</div>
+    <div>보관함</div>
+    <div>휴지통</div>
+    <div>설정</div>
+  </aside>
+  <main>
+    <div class="toolbar"><button>새 메시지</button><button>답장</button><button>전달</button><button>삭제</button><button>검색</button></div>
+    <table>
+    <tr><th>이름</th><th>수정일</th><th>크기</th></tr>
+    <tr><td>2025년 연간 보고서.pdf</td><td>2025년 3월 12일</td><td>2.4MB</td></tr>
+    <tr><td>여행 사진</td><td>3일 전</td><td>148MB</td></tr>
+    <tr><td>회의록.docx</td><td>어제 오후 2:30</td><td>36KB</td></tr>
+    </table>
+    <article>
+      <p>내일 아침은 맑겠으며 오후에는 약한 비가 예상됩니다. 시의회는 공공 도서관과 공원을 위한 새 예산을 승인했습니다. 업데이트를 설치하기 전에 설정을 확인하십시오.</p>
+      <p>키스의 고유조건은 입술끼리 만나야 하고 특별한 기술은 필요치 않다.</p>
+    </article>
+  </main>
+</div>
+<div class="dialog">
+  <b>‘회의록’에 대한 변경 사항을 저장하시겠습니까?</b>
+  <p>저장하지 않으면 변경 사항이 손실됩니다.</p>
+  <div><button>취소</button><button>저장 안 함</button><button class="primary">저장</button></div>
+</div>
+<footer><span>3개 항목 선택됨</span><span>5분 전에 업데이트됨</span></footer>
+</body>
+</html>

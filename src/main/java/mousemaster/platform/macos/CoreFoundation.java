@@ -30,6 +30,14 @@ public interface CoreFoundation extends Library {
 
     boolean CFStringGetCString(Pointer string, byte[] buffer, long size, int encoding);
 
+    long CFStringGetLength(Pointer string);
+
+    long CFStringGetTypeID();
+
+    long CFGetTypeID(Pointer ref);
+
+    boolean CFEqual(Pointer ref, Pointer otherRef);
+
     Pointer CFDataGetBytePtr(Pointer data);
 
     Pointer CFDataCreate(Pointer allocator, byte[] bytes, long length);

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="af" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>af</title>
+<style>
+  :root { --background: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+          --accent: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #0d1117; --panel: #151b23; --text: #e6edf3; --muted: #9198a1; --line: #30363d;
+            --accent: #1f6feb; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 14px system-ui, sans-serif; }
+  nav { display: flex; gap: 22px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .frame { display: flex; }
+  aside { width: 230px; height: 650px; background: var(--panel); border-inline-end: 1px solid var(--line); }
+  aside div { padding: 7px 18px; }
+  aside .selected { background: var(--accent); color: #ffffff; }
+  main { padding: 12px 22px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 6px; padding: 5px 12px; }
+  table { border-collapse: collapse; width: 640px; margin-bottom: 18px; }
+  th { text-align: start; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 10px;
+       border-bottom: 1px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .dialog { position: absolute; top: 96px; inset-inline-end: 28px; width: 330px; padding: 16px;
+            border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .dialog b { display: block; font-size: 15px; margin-bottom: 8px; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .dialog div { display: flex; gap: 8px; justify-content: flex-end; }
+  .dialog .primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  article { width: 640px; font-size: 16px; line-height: 1.6; }
+  article p { margin: 0 0 10px; }
+  footer { position: absolute; bottom: 0; inset-inline: 0; display: flex; gap: 24px; padding: 5px 16px;
+           border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body data-characters>
+<nav><span>Lêer</span><span>Wysig</span><span>Bekyk</span><span>Venster</span><span>Hulp</span></nav>
+<div class="frame">
+  <aside>
+    <div class="selected">Inmandjie</div>
+    <div>Gester</div>
+    <div>Gestuur</div>
+    <div>Konsepte</div>
+    <div>Argief</div>
+    <div>Asblik</div>
+    <div>Instellings</div>
+  </aside>
+  <main>
+    <div class="toolbar"><button>Nuwe boodskap</button><button>Antwoord</button><button>Stuur aan</button><button>Vee uit</button><button>Soek</button></div>
+    <table>
+    <tr><th>Naam</th><th>Datum gewysig</th><th>Grootte</th></tr>
+    <tr><td>Jaarverslag 2025.pdf</td><td>12 Maart 2025</td><td>2,4 MB</td></tr>
+    <tr><td>Foto's van die reis</td><td>3 dae gelede</td><td>148 MB</td></tr>
+    <tr><td>Vergadering se notas.docx</td><td>Gister om 14:30</td><td>36 KB</td></tr>
+    </table>
+    <article>
+      <p>Môreoggend sal dit sonnig wees, en in die middag word ligte reën verwag. Die stadsraad het 'n nuwe begroting vir openbare biblioteke en parke goedgekeur. Gaan asseblief jou instellings na voordat jy die opdatering installeer.</p>
+      <p>Môre gaan ons saam na die eiland, en hulle sê dis 'n mooi dag vir 'n wêreldreis.</p>
+    </article>
+  </main>
+</div>
+<div class="dialog">
+  <b>Stoor die veranderinge aan die dokument „Vergadering se notas”?</b>
+  <p>As jy dit nie stoor nie, gaan die veranderinge verlore.</p>
+  <div><button>Kanselleer</button><button>Moenie stoor nie</button><button class="primary">Stoor</button></div>
+</div>
+<footer><span>3 items gekies</span><span>Laas opgedateer 5 minute gelede</span></footer>
+</body>
+</html>

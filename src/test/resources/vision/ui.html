@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Mail</title>
+<style>
+  :root { --background: #ffffff; --panel: #f3f3f3; --text: #1f1f1f; --muted: #616161;
+          --accent: #0f6cbd; --line: #e0e0e0; --selected: #cfe4fa; --button: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #1f1f1f; --panel: #2b2b2b; --text: #e8e8e8; --muted: #a8a8a8;
+            --accent: #62abf5; --line: #3d3d3d; --selected: #0c3b5e; --button: #383838; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 13px "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+  .bar { display: flex; align-items: center; gap: 18px; padding: 0 12px; background: var(--panel);
+         border-bottom: 1px solid var(--line); }
+  .title { height: 32px; justify-content: center; font-size: 12px; }
+  .menu { height: 26px; }
+  .tools { height: 40px; gap: 8px; }
+  .button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px;
+            background: var(--button); }
+  .primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  .search { margin-left: auto; width: 220px; padding: 4px 8px; border: 1px solid var(--line);
+            border-radius: 4px; color: var(--muted); background: var(--background); }
+  .main { display: flex; height: 597px; }
+  .sidebar { width: 200px; padding: 10px 0; background: var(--panel);
+             border-right: 1px solid var(--line); }
+  .sidebar div { display: flex; padding: 4px 16px; }
+  .sidebar .count { margin-left: auto; color: var(--accent); font-weight: 600; }
+  .sidebar .header { font-size: 11px; color: var(--muted); padding-top: 14px; }
+  .sidebar .current { background: var(--selected); }
+  .list { width: 430px; border-right: 1px solid var(--line); }
+  .tabs { display: flex; gap: 20px; padding: 8px 14px; border-bottom: 1px solid var(--line);
+          font-weight: 600; }
+  .tabs span:last-child { color: var(--muted); font-weight: normal; }
+  .row { padding: 6px 14px; border-bottom: 1px solid var(--line); }
+  .row.current { background: var(--selected); }
+  .row div { display: flex; }
+  .sender { font-weight: 600; }
+  .date { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .preview { font-size: 12px; color: var(--muted); }
+  .pane { flex: 1; padding: 16px 24px; white-space: normal; }
+  .subject { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  .from { color: var(--muted); font-size: 12px; line-height: 18px; }
+  .pane p { font-size: 14px; line-height: 20px; margin: 12px 0; }
+  .actions { display: flex; gap: 8px; white-space: nowrap; }
+  .dialog { margin-top: 20px; padding: 14px 16px; border: 1px solid var(--line);
+            border-radius: 8px; background: var(--panel); width: 440px; }
+  .dialog b { display: block; margin-bottom: 6px; }
+  .dialog .actions { justify-content: flex-end; margin-top: 12px; }
+  .options { display: flex; gap: 18px; margin-top: 16px; white-space: nowrap; }
+  .status { height: 24px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line);
+            border-bottom: none; }
+  .status span:last-child { margin-left: auto; }
+</style>
+</head>
+<body data-characters>
+<div class="bar title">Inbox — alex@example.com</div>
+<div class="bar menu"><span>File</span><span>Edit</span><span>View</span><span>Go</span>
+  <span>Message</span><span>Format</span><span>Window</span><span>Help</span></div>
+<div class="bar tools"><span class="button primary">New Message</span><span class="button">Reply</span>
+  <span class="button">Reply All</span><span class="button">Forward</span>
+  <span class="button">Archive</span><span class="button">Delete</span><span class="button">Junk</span>
+  <span class="button">Move to…</span><span class="search">Search Inbox</span></div>
+<div class="main">
+  <div class="sidebar">
+    <div class="header">FAVORITES</div>
+    <div class="current">Inbox<span class="count">12</span></div>
+    <div>Flagged</div>
+    <div>Drafts<span class="count">3</span></div>
+    <div>Sent</div>
+    <div>Archive</div>
+    <div>Junk<span class="count">1</span></div>
+    <div>Trash</div>
+    <div class="header">FOLDERS</div>
+    <div>Work</div>
+    <div>Personal</div>
+    <div>Receipts</div>
+    <div>Travel 2025</div>
+    <div>Newsletters<span class="count">48</span></div>
+  </div>
+  <div class="list">
+    <div class="tabs"><span>Focused</span><span>Other</span></div>
+    <div class="row current"><div><span class="sender">GitHub</span><span class="date">9:41 AM</span></div>
+      <div>[mousemaster] Release v96 is out</div>
+      <div class="preview">Build 96 adds the vim mode and fixes 14 issues.</div></div>
+    <div class="row"><div><span class="sender">Maria Lopez</span><span class="date">8:15 AM</span></div>
+      <div>Lunch on Friday?</div>
+      <div class="preview">Hi, are you free at 12:30 near the station?</div></div>
+    <div class="row"><div><span class="sender">Shop Online</span><span class="date">Yesterday</span></div>
+      <div>Your order #403-1192837-5521 has shipped</div>
+      <div class="preview">Estimated delivery: Thu, 27 Nov. Track your parcel.</div></div>
+    <div class="row"><div><span class="sender">Calendar</span><span class="date">Yesterday</span></div>
+      <div>Reminder: Design review</div>
+      <div class="preview">Tue 25 Nov, 14:00–15:00, Room 4B, 6 guests</div></div>
+    <div class="row"><div><span class="sender">Bank Service</span><span class="date">Nov 21</span></div>
+      <div>Statement available</div>
+      <div class="preview">Your balance on 20/11/2026 is €1,284.50.</div></div>
+    <div class="row"><div><span class="sender">John O'Neil</span><span class="date">Nov 20</span></div>
+      <div>Re: Q3 numbers (final)</div>
+      <div class="preview">I've updated the file with the 0.7% change, see tab 2.</div></div>
+    <div class="row"><div><span class="sender">noreply@chat.example.com</span><span class="date">Nov 19</span></div>
+      <div>3 new messages in #general</div>
+      <div class="preview">Lee: Who has the key for room 101? Ill be late.</div></div>
+  </div>
+  <div class="pane">
+    <div class="subject">Release v96 is out</div>
+    <div class="from">From: GitHub &lt;noreply@github.com&gt;<br>To: alex@example.com<br>
+      Date: Tuesday, November 25, 2026 at 9:41 AM</div>
+    <p>Build 96 of mousemaster is available. It adds the vim mode, a lens that shows the word at
+      the cursor, and 14 fixes. Download it from the releases page and replace the old file.</p>
+    <p>Breaking change: the property hint.grid-area is now overlay.area. Configurations that
+      still use the old name print a warning at startup.</p>
+    <div class="actions"><span class="button">Reply</span><span class="button">Forward</span>
+      <span class="button primary">View on GitHub</span></div>
+    <div class="dialog"><b>Do you want to save the changes you made to “Draft 3”?</b>
+      Your changes will be lost if you don't save them.
+      <div class="actions"><span class="button">Don't Save</span><span class="button">Cancel</span>
+        <span class="button primary">Save</span></div></div>
+    <div class="options"><span>Show previews</span><span>Group by conversation</span>
+      <span>Sort: Date</span></div>
+  </div>
+</div>
+<div class="bar status"><span>7 messages, 2 unread</span><span>Updated just now</span><span>Online</span></div>
+</body>
+</html>

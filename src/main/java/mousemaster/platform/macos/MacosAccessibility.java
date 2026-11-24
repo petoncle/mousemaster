@@ -277,13 +277,13 @@ public final class MacosAccessibility {
                 CoreFoundation.utf8Encoding) ? Native.toString(buffer) : "";
     }
 
-    private static Pointer copy(Pointer element, Pointer attribute) {
+    static Pointer copy(Pointer element, Pointer attribute) {
         PointerByReference value = new PointerByReference();
         return applicationServices.AXUIElementCopyAttributeValue(element, attribute,
                 value) == 0 ? value.getValue() : null;
     }
 
-    private static double[] value(Pointer element, Pointer attribute, int type) {
+    static double[] value(Pointer element, Pointer attribute, int type) {
         Pointer value = copy(element, attribute);
         if (value == null)
             return null;

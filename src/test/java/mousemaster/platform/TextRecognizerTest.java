@@ -196,7 +196,7 @@ class TextRecognizerTest {
     }
 
     /** Scaled down as Vision does: by 2 for a screen at 300%, not for a screen at 100%. */
-    private static DesktopCapture capture(String name, int downscale) throws IOException {
+    static DesktopCapture capture(String name, int downscale) throws IOException {
         BufferedImage source = ImageIO.read(new File("src/test/resources/vision/" + name));
         int width = source.getWidth() / downscale, height = source.getHeight() / downscale;
         BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);

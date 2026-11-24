@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Code</title>
+<style>
+  :root { --background: #ffffff; --panel: #f3f3f3; --text: #1f1f1f; --muted: #6e7681;
+          --line: #e5e5e5; --keyword: #0000ff; --type: #267f99; --string: #a31515;
+          --comment: #008000; --number: #098658; --accent: #005fb8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #1e1e1e; --panel: #252526; --text: #d4d4d4; --muted: #858585;
+            --line: #3c3c3c; --keyword: #569cd6; --type: #4ec9b0; --string: #ce9178;
+            --comment: #6a9955; --number: #b5cea8; --accent: #3794ff; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; display: flex;
+         background: var(--background); color: var(--text); white-space: nowrap;
+         font: 13px "Segoe UI", system-ui, sans-serif; }
+  .explorer { width: 220px; background: var(--panel); border-right: 1px solid var(--line); }
+  .explorer div { padding: 2px 0; line-height: 18px; }
+  .explorer .header { font-size: 11px; color: var(--muted); padding: 10px 20px 6px; }
+  .explorer .current { background: var(--line); }
+  .editor { flex: 1; display: flex; flex-direction: column; }
+  .tabs { display: flex; height: 35px; background: var(--panel); }
+  .tabs span { padding: 9px 14px; border-right: 1px solid var(--line); color: var(--muted); }
+  .tabs .current { background: var(--background); color: var(--text); }
+  .path { height: 22px; padding: 0 16px; color: var(--muted); line-height: 22px; }
+  .code { display: flex; height: 418px; font: 13px/19px Consolas, Menlo, monospace; }
+  .numbers { width: 44px; padding-right: 16px; text-align: right; color: var(--muted); }
+  .k { color: var(--keyword); } .t { color: var(--type); } .s { color: var(--string); }
+  .c { color: var(--comment); } .n { color: var(--number); }
+  .panel { flex: 1; border-top: 1px solid var(--line); }
+  .panel .tabs { height: 28px; background: none; gap: 4px; font-size: 11px; }
+  .panel .tabs span { padding: 7px 10px; border: none; }
+  .terminal { padding: 4px 16px; font: 13px/18px Consolas, Menlo, monospace; }
+  .status { display: flex; gap: 18px; height: 22px; padding: 0 12px; line-height: 22px;
+            font-size: 12px; background: var(--accent); color: #ffffff; }
+  .status span:first-child { margin-right: auto; }
+</style>
+</head>
+<body data-characters>
+<div class="explorer">
+  <div class="header">EXPLORER</div>
+  <div style="padding-left: 10px">MOUSEMASTER</div>
+  <div style="padding-left: 20px">src</div>
+  <div style="padding-left: 30px">main</div>
+  <div style="padding-left: 40px">java/mousemaster</div>
+  <div style="padding-left: 50px">platform</div>
+  <div style="padding-left: 60px">DesktopCapture.java</div>
+  <div style="padding-left: 60px" class="current">TextRecognizer.java</div>
+  <div style="padding-left: 50px">Rectangle.java</div>
+  <div style="padding-left: 50px">RecognizedText.java</div>
+  <div style="padding-left: 30px">test</div>
+  <div style="padding-left: 20px">.gitattributes</div>
+  <div style="padding-left: 20px">pom.xml</div>
+  <div style="padding-left: 20px">README.md</div>
+  <div class="header">OUTLINE</div>
+  <div style="padding-left: 20px">recognize(captures, language)</div>
+  <div style="padding-left: 20px">allowedCaptureWidthAndHeight()</div>
+  <div style="padding-left: 20px">Word</div>
+</div>
+<div class="editor">
+  <div class="tabs"><span class="current">TextRecognizer.java</span><span>RecognizedText.java</span>
+    <span>pom.xml</span></div>
+  <div class="path">src/main/java/mousemaster/platform/TextRecognizer.java</div>
+  <div class="code">
+    <div class="numbers">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15<br>16<br>17<br>18<br>19<br>20<br>21<br>22</div>
+    <div><span class="k">package</span> mousemaster.platform;<br>
+<br>
+<span class="k">import</span> java.util.List;<br>
+<span class="k">import</span> java.util.Locale;<br>
+<br>
+<span class="k">public interface</span> <span class="t">TextRecognizer</span> {<br>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="c">// The text of the captures, in desktop coordinates (0, 0 at the top left).</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="t">RecognizedText</span> recognize(<span class="t">List</span>&lt;<span class="t">DesktopCapture</span>&gt; captures, <span class="t">Locale</span> language);<br>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">int</span> allowedCaptureWidthAndHeight();<br>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">static int</span> lastIndex(<span class="t">List</span>&lt;<span class="t">String</span>&gt; l1) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">int</span> I0 = l1.size() - <span class="n">1</span>, O1 = <span class="n">0x10</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">if</span> (I0 &lt;= <span class="n">0</span> &amp;&amp; O1 != <span class="n">16</span>) <span class="k">return</span> -<span class="n">1</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">return</span> l1.indexOf(<span class="s">"IlO0_1|"</span>) + I0 * <span class="n">2.5e-3</span> &gt; <span class="n">0</span> ? I0 : O1;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">record</span> <span class="t">Word</span>(<span class="t">String</span> text, <span class="t">Rectangle</span> rectangle, <span class="t">List</span>&lt;<span class="t">Rectangle</span>&gt; characterRectangles) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+<br>
+}</div>
+  </div>
+  <div class="panel">
+    <div class="tabs"><span>PROBLEMS</span><span>OUTPUT</span><span>TERMINAL</span><span>PORTS</span></div>
+    <div class="terminal">PS C:\Users\alex\mousemaster&gt; ./mvnw -q test -Dtest=TextRecognizerTest<br>
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 2.418 s<br>
+PS C:\Users\alex\mousemaster&gt; git log --oneline -3<br>
+ebfb9fe9 Refuse a key alias with the name of a built-in placeholder<br>
+21b9b08a Order the hints of a ui-ocr overlay in the reading order<br>
+e039ee31 Search the window with / and ? and go to the matches with n and N<br>
+PS C:\Users\alex\mousemaster&gt; curl -s "https://example.com/api/v2/items?id=42&amp;sort=desc"</div>
+  </div>
+  <div class="status"><span>main</span><span>Ln 14, Col 33</span><span>Spaces: 4</span>
+    <span>UTF-8</span><span>CRLF</span><span>Java</span></div>
+</div>
+</body>
+</html>
