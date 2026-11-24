@@ -266,7 +266,7 @@ public class ConfigurationParser {
                 .horizontalOffset(0d)
                 .verticalOffset(0d)
                 .stackCount(1);
-        hintMeshStyleBuilder.uiElementBoxShadow().extend(hintMeshStyleBuilder.boxShadow());
+        hintMeshStyleBuilder.uiElementBox().shadow().extend(hintMeshStyleBuilder.boxShadow());
         hintMeshStyleBuilder.hotspotBoxShadow().extend(hintMeshStyleBuilder.boxShadow());
         hintMeshStyleBuilder.hotspotLineShadow().extend(hintMeshStyleBuilder.boxShadow());
         hintMeshStyleBuilder
@@ -275,16 +275,18 @@ public class ConfigurationParser {
                 .groupBoxBorderLength(10_000d)
                 .groupBoxBorderColor(Color.parse("#FFD93D"))
                 .groupBoxBorderOpacity(0.8d)
-                .groupBoxFramed(true)
-                .uiElementBoxColor(GradientColor.parse("#000000"))
-                .uiElementBoxOpacity(0d)
-                .uiElementBoxBorderThickness(1d)
-                .uiElementBoxBorderLength(10_000d)
-                .uiElementBoxBorderColor(Color.parse("#FFFFFF"))
-                .uiElementBoxBorderOpacity(0d)
-                .uiElementBoxBorderRadius(0d)
-                .uiElementBoxHorizontalPadding(0d)
-                .uiElementBoxVerticalPadding(0d)
+                .groupBoxFramed(true);
+        hintMeshStyleBuilder.uiElementBox()
+                .color(GradientColor.parse("#000000"))
+                .opacity(0d)
+                .borderThickness(1d)
+                .borderLength(10_000d)
+                .borderColor(Color.parse("#FFFFFF"))
+                .borderOpacity(0d)
+                .borderRadius(0d)
+                .horizontalPadding(0d)
+                .verticalPadding(0d);
+        hintMeshStyleBuilder
                 .hotspotBoxWidth(8d)
                 .hotspotBoxHeight(8d)
                 .hotspotBoxColor(GradientColor.parse("#000000"))
@@ -3888,12 +3890,12 @@ public class ConfigurationParser {
             case "group-box-border-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "groupBoxBorderOpacity"), v -> parseDouble(v, true, 0, 1), v -> { if (hintMeshBuilder.style(screenFilter).groupBoxEnabled() == null) hintMeshBuilder.style(screenFilter).groupBoxEnabled(true); hintMeshBuilder.style(screenFilter).groupBoxBorderOpacity(v); });
             case "group-box-framed" -> ModePropertyHandler.of(prefix.append("styleByFilter", "groupBoxFramed"), v -> Boolean.parseBoolean(v), v -> { if (hintMeshBuilder.style(screenFilter).groupBoxEnabled() == null) hintMeshBuilder.style(screenFilter).groupBoxEnabled(true); hintMeshBuilder.style(screenFilter).groupBoxFramed(v); });
             // Style: element box
-            case "ui-element-box-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxColor"), v -> GradientColor.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).uiElementBoxColor(v));
-            case "ui-element-box-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).uiElementBoxOpacity(v));
-            case "ui-element-box-border-thickness" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxBorderThickness"), v -> parseDouble(v, true, 0, 10_000), v -> hintMeshBuilder.style(screenFilter).uiElementBoxBorderThickness(v));
-            case "ui-element-box-border-length" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxBorderLength"), v -> parseDouble(v, true, 0, 10_000), v -> hintMeshBuilder.style(screenFilter).uiElementBoxBorderLength(v));
-            case "ui-element-box-border-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxBorderColor"), v -> Color.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).uiElementBoxBorderColor(v));
-            case "ui-element-box-border-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxBorderOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).uiElementBoxBorderOpacity(v));
+            case "ui-element-box-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "color"), v -> GradientColor.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).uiElementBox().color(v));
+            case "ui-element-box-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "opacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).uiElementBox().opacity(v));
+            case "ui-element-box-border-thickness" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "borderThickness"), v -> parseDouble(v, true, 0, 10_000), v -> hintMeshBuilder.style(screenFilter).uiElementBox().borderThickness(v));
+            case "ui-element-box-border-length" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "borderLength"), v -> parseDouble(v, true, 0, 10_000), v -> hintMeshBuilder.style(screenFilter).uiElementBox().borderLength(v));
+            case "ui-element-box-border-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "borderColor"), v -> Color.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).uiElementBox().borderColor(v));
+            case "ui-element-box-border-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "borderOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).uiElementBox().borderOpacity(v));
             case "saved-box-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "savedBoxColor"), v -> GradientColor.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).savedBoxColor(v));
             case "saved-box-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "savedBoxOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).savedBoxOpacity(v));
             case "saved-box-border-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "savedBoxBorderColor"), v -> Color.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).savedBoxBorderColor(v));
@@ -3902,15 +3904,15 @@ public class ConfigurationParser {
             case "saved-ui-element-box-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "savedUiElementBoxOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).savedUiElementBoxOpacity(v));
             case "saved-ui-element-box-border-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "savedUiElementBoxBorderColor"), v -> Color.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).savedUiElementBoxBorderColor(v));
             case "saved-ui-element-box-border-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "savedUiElementBoxBorderOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).savedUiElementBoxBorderOpacity(v));
-            case "ui-element-box-border-radius" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxBorderRadius"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBoxBorderRadius(v));
-            case "ui-element-box-horizontal-padding" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxHorizontalPadding"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBoxHorizontalPadding(v));
-            case "ui-element-box-vertical-padding" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxVerticalPadding"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBoxVerticalPadding(v));
-            case "ui-element-box-shadow-blur-radius" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxShadow", "blurRadius"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBoxShadow().blurRadius(v));
-            case "ui-element-box-shadow-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxShadow", "color"), v -> Color.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).uiElementBoxShadow().color(v));
-            case "ui-element-box-shadow-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxShadow", "opacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).uiElementBoxShadow().opacity(v));
-            case "ui-element-box-shadow-stack-count" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxShadow", "stackCount"), v -> parseUnsignedInteger(v, 1, 100), v -> hintMeshBuilder.style(screenFilter).uiElementBoxShadow().stackCount(v));
-            case "ui-element-box-shadow-horizontal-offset" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxShadow", "horizontalOffset"), v -> parseDouble(v, true, -100, 100), v -> hintMeshBuilder.style(screenFilter).uiElementBoxShadow().horizontalOffset(v));
-            case "ui-element-box-shadow-vertical-offset" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBoxShadow", "verticalOffset"), v -> parseDouble(v, true, -100, 100), v -> hintMeshBuilder.style(screenFilter).uiElementBoxShadow().verticalOffset(v));
+            case "ui-element-box-border-radius" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "borderRadius"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBox().borderRadius(v));
+            case "ui-element-box-horizontal-padding" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "horizontalPadding"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBox().horizontalPadding(v));
+            case "ui-element-box-vertical-padding" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "verticalPadding"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBox().verticalPadding(v));
+            case "ui-element-box-shadow-blur-radius" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "shadow", "blurRadius"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).uiElementBox().shadow().blurRadius(v));
+            case "ui-element-box-shadow-color" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "shadow", "color"), v -> Color.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).uiElementBox().shadow().color(v));
+            case "ui-element-box-shadow-opacity" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "shadow", "opacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).uiElementBox().shadow().opacity(v));
+            case "ui-element-box-shadow-stack-count" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "shadow", "stackCount"), v -> parseUnsignedInteger(v, 1, 100), v -> hintMeshBuilder.style(screenFilter).uiElementBox().shadow().stackCount(v));
+            case "ui-element-box-shadow-horizontal-offset" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "shadow", "horizontalOffset"), v -> parseDouble(v, true, -100, 100), v -> hintMeshBuilder.style(screenFilter).uiElementBox().shadow().horizontalOffset(v));
+            case "ui-element-box-shadow-vertical-offset" -> ModePropertyHandler.of(prefix.append("styleByFilter", "uiElementBox", "shadow", "verticalOffset"), v -> parseDouble(v, true, -100, 100), v -> hintMeshBuilder.style(screenFilter).uiElementBox().shadow().verticalOffset(v));
             // Style: hotspot box and hotspot line
             case "hotspot-box-width" -> ModePropertyHandler.of(prefix.append("styleByFilter", "hotspotBoxWidth"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).hotspotBoxWidth(v));
             case "hotspot-box-height" -> ModePropertyHandler.of(prefix.append("styleByFilter", "hotspotBoxHeight"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).hotspotBoxHeight(v));
@@ -4904,29 +4906,33 @@ public class ConfigurationParser {
                             childStyleByFilter, filter))
                         childStyle.groupBoxFramed(parentStyle.groupBoxFramed());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxColor,
+                            style -> style.uiElementBox().color(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxColor(parentStyle.uiElementBoxColor());
+                        childStyle.uiElementBox().color(parentStyle.uiElementBox().color());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxOpacity,
+                            style -> style.uiElementBox().opacity(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxOpacity(parentStyle.uiElementBoxOpacity());
+                        childStyle.uiElementBox().opacity(parentStyle.uiElementBox().opacity());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxBorderThickness,
+                            style -> style.uiElementBox().borderThickness(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxBorderThickness(parentStyle.uiElementBoxBorderThickness());
+                        childStyle.uiElementBox().borderThickness(
+                                parentStyle.uiElementBox().borderThickness());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxBorderLength,
+                            style -> style.uiElementBox().borderLength(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxBorderLength(parentStyle.uiElementBoxBorderLength());
+                        childStyle.uiElementBox().borderLength(
+                                parentStyle.uiElementBox().borderLength());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxBorderColor,
+                            style -> style.uiElementBox().borderColor(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxBorderColor(parentStyle.uiElementBoxBorderColor());
+                        childStyle.uiElementBox().borderColor(
+                                parentStyle.uiElementBox().borderColor());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxBorderOpacity,
+                            style -> style.uiElementBox().borderOpacity(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxBorderOpacity(parentStyle.uiElementBoxBorderOpacity());
+                        childStyle.uiElementBox().borderOpacity(
+                                parentStyle.uiElementBox().borderOpacity());
                     if (!childDoesNotNeedParentProperty(
                             HintMeshStyleBuilder::savedBoxColor,
                             childStyleByFilter, filter))
@@ -4960,18 +4966,21 @@ public class ConfigurationParser {
                             childStyleByFilter, filter))
                         childStyle.savedUiElementBoxBorderOpacity(parentStyle.savedUiElementBoxBorderOpacity());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxBorderRadius,
+                            style -> style.uiElementBox().borderRadius(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxBorderRadius(parentStyle.uiElementBoxBorderRadius());
+                        childStyle.uiElementBox().borderRadius(
+                                parentStyle.uiElementBox().borderRadius());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxHorizontalPadding,
+                            style -> style.uiElementBox().horizontalPadding(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxHorizontalPadding(parentStyle.uiElementBoxHorizontalPadding());
+                        childStyle.uiElementBox().horizontalPadding(
+                                parentStyle.uiElementBox().horizontalPadding());
                     if (!childDoesNotNeedParentProperty(
-                            HintMeshStyleBuilder::uiElementBoxVerticalPadding,
+                            style -> style.uiElementBox().verticalPadding(),
                             childStyleByFilter, filter))
-                        childStyle.uiElementBoxVerticalPadding(parentStyle.uiElementBoxVerticalPadding());
-                    childStyle.uiElementBoxShadow().extend(parentStyle.uiElementBoxShadow());
+                        childStyle.uiElementBox().verticalPadding(
+                                parentStyle.uiElementBox().verticalPadding());
+                    childStyle.uiElementBox().shadow().extend(parentStyle.uiElementBox().shadow());
                     if (!childDoesNotNeedParentProperty(
                             HintMeshStyleBuilder::hotspotBoxWidth,
                             childStyleByFilter, filter))

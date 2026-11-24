@@ -6080,6 +6080,66 @@
       "type": "jdk.internal.misc.Unsafe"
     },
     {
+      "type": "mousemaster.BoxStyle",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "mousemaster.GradientColor",
+            "double",
+            "double",
+            "double",
+            "mousemaster.Color",
+            "double",
+            "double",
+            "double",
+            "double",
+            "mousemaster.Shadow"
+          ]
+        },
+        {
+          "name": "borderColor",
+          "parameterTypes": []
+        },
+        {
+          "name": "borderLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "borderOpacity",
+          "parameterTypes": []
+        },
+        {
+          "name": "borderRadius",
+          "parameterTypes": []
+        },
+        {
+          "name": "borderThickness",
+          "parameterTypes": []
+        },
+        {
+          "name": "color",
+          "parameterTypes": []
+        },
+        {
+          "name": "horizontalPadding",
+          "parameterTypes": []
+        },
+        {
+          "name": "opacity",
+          "parameterTypes": []
+        },
+        {
+          "name": "shadow",
+          "parameterTypes": []
+        },
+        {
+          "name": "verticalPadding",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "mousemaster.Decoration",
       "methods": [
         {
@@ -6567,16 +6627,7 @@
             "mousemaster.Color",
             "double",
             "boolean",
-            "mousemaster.GradientColor",
-            "double",
-            "double",
-            "double",
-            "mousemaster.Color",
-            "double",
-            "double",
-            "double",
-            "double",
-            "mousemaster.Shadow",
+            "mousemaster.BoxStyle",
             "double",
             "double",
             "mousemaster.GradientColor",
@@ -6819,43 +6870,7 @@
           "parameterTypes": []
         },
         {
-          "name": "uiElementBoxBorderColor",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxBorderLength",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxBorderOpacity",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxBorderRadius",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxBorderThickness",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxColor",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxHorizontalPadding",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxOpacity",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxVerticalPadding",
-          "parameterTypes": []
-        },
-        {
-          "name": "uiElementBoxShadow",
+          "name": "uiElementBox",
           "parameterTypes": []
         },
         {

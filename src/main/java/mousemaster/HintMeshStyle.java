@@ -21,16 +21,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
                             Color groupBoxBorderColor,
                             double groupBoxBorderOpacity,
                             boolean groupBoxFramed,
-                            GradientColor uiElementBoxColor,
-                            double uiElementBoxOpacity,
-                            double uiElementBoxBorderThickness,
-                            double uiElementBoxBorderLength,
-                            Color uiElementBoxBorderColor,
-                            double uiElementBoxBorderOpacity,
-                            double uiElementBoxBorderRadius,
-                            double uiElementBoxHorizontalPadding,
-                            double uiElementBoxVerticalPadding,
-                            Shadow uiElementBoxShadow,
+                            BoxStyle uiElementBox,
                             double hotspotBoxWidth,
                             double hotspotBoxHeight,
                             GradientColor hotspotBoxColor,
@@ -89,13 +80,13 @@ public record HintMeshStyle(HintFontStyle fontStyle,
         if (savedBoxBorderOpacity != null)
             saved.boxBorderOpacity(savedBoxBorderOpacity);
         if (savedUiElementBoxColor != null)
-            saved.uiElementBoxColor(savedUiElementBoxColor);
+            saved.uiElementBox().color(savedUiElementBoxColor);
         if (savedUiElementBoxOpacity != null)
-            saved.uiElementBoxOpacity(savedUiElementBoxOpacity);
+            saved.uiElementBox().opacity(savedUiElementBoxOpacity);
         if (savedUiElementBoxBorderColor != null)
-            saved.uiElementBoxBorderColor(savedUiElementBoxBorderColor);
+            saved.uiElementBox().borderColor(savedUiElementBoxBorderColor);
         if (savedUiElementBoxBorderOpacity != null)
-            saved.uiElementBoxBorderOpacity(savedUiElementBoxBorderOpacity);
+            saved.uiElementBox().borderOpacity(savedUiElementBoxBorderOpacity);
         if (savedHotspotBoxColor != null)
             saved.hotspotBoxColor(savedHotspotBoxColor);
         if (savedHotspotBoxOpacity != null)
@@ -135,16 +126,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
         private Color groupBoxBorderColor;
         private Double groupBoxBorderOpacity;
         private Boolean groupBoxFramed;
-        private GradientColor uiElementBoxColor;
-        private Double uiElementBoxOpacity;
-        private Double uiElementBoxBorderThickness;
-        private Double uiElementBoxBorderLength;
-        private Color uiElementBoxBorderColor;
-        private Double uiElementBoxBorderOpacity;
-        private Double uiElementBoxBorderRadius;
-        private Double uiElementBoxHorizontalPadding;
-        private Double uiElementBoxVerticalPadding;
-        private Shadow.ShadowBuilder uiElementBoxShadow = new Shadow.ShadowBuilder();
+        private BoxStyle.BoxStyleBuilder uiElementBox = new BoxStyle.BoxStyleBuilder();
         private Double hotspotBoxWidth;
         private Double hotspotBoxHeight;
         private GradientColor hotspotBoxColor;
@@ -212,16 +194,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
             this.groupBoxBorderColor = style.groupBoxBorderColor;
             this.groupBoxBorderOpacity = style.groupBoxBorderOpacity;
             this.groupBoxFramed = style.groupBoxFramed;
-            this.uiElementBoxColor = style.uiElementBoxColor;
-            this.uiElementBoxOpacity = style.uiElementBoxOpacity;
-            this.uiElementBoxBorderThickness = style.uiElementBoxBorderThickness;
-            this.uiElementBoxBorderLength = style.uiElementBoxBorderLength;
-            this.uiElementBoxBorderColor = style.uiElementBoxBorderColor;
-            this.uiElementBoxBorderOpacity = style.uiElementBoxBorderOpacity;
-            this.uiElementBoxBorderRadius = style.uiElementBoxBorderRadius;
-            this.uiElementBoxHorizontalPadding = style.uiElementBoxHorizontalPadding;
-            this.uiElementBoxVerticalPadding = style.uiElementBoxVerticalPadding;
-            this.uiElementBoxShadow = new Shadow.ShadowBuilder(style.uiElementBoxShadow);
+            this.uiElementBox = new BoxStyle.BoxStyleBuilder(style.uiElementBox);
             this.hotspotBoxWidth = style.hotspotBoxWidth;
             this.hotspotBoxHeight = style.hotspotBoxHeight;
             this.hotspotBoxColor = style.hotspotBoxColor;
@@ -338,51 +311,6 @@ public record HintMeshStyle(HintFontStyle fontStyle,
 
         public HintMeshStyleBuilder groupBoxFramed(Boolean groupBoxFramed) {
             this.groupBoxFramed = groupBoxFramed;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxColor(GradientColor uiElementBoxColor) {
-            this.uiElementBoxColor = uiElementBoxColor;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxOpacity(Double uiElementBoxOpacity) {
-            this.uiElementBoxOpacity = uiElementBoxOpacity;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxBorderThickness(Double uiElementBoxBorderThickness) {
-            this.uiElementBoxBorderThickness = uiElementBoxBorderThickness;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxBorderLength(Double uiElementBoxBorderLength) {
-            this.uiElementBoxBorderLength = uiElementBoxBorderLength;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxBorderColor(Color uiElementBoxBorderColor) {
-            this.uiElementBoxBorderColor = uiElementBoxBorderColor;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxBorderOpacity(Double uiElementBoxBorderOpacity) {
-            this.uiElementBoxBorderOpacity = uiElementBoxBorderOpacity;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxBorderRadius(Double uiElementBoxBorderRadius) {
-            this.uiElementBoxBorderRadius = uiElementBoxBorderRadius;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxHorizontalPadding(Double uiElementBoxHorizontalPadding) {
-            this.uiElementBoxHorizontalPadding = uiElementBoxHorizontalPadding;
-            return this;
-        }
-
-        public HintMeshStyleBuilder uiElementBoxVerticalPadding(Double uiElementBoxVerticalPadding) {
-            this.uiElementBoxVerticalPadding = uiElementBoxVerticalPadding;
             return this;
         }
 
@@ -646,44 +574,8 @@ public record HintMeshStyle(HintFontStyle fontStyle,
             return groupBoxFramed;
         }
 
-        public GradientColor uiElementBoxColor() {
-            return uiElementBoxColor;
-        }
-
-        public Double uiElementBoxOpacity() {
-            return uiElementBoxOpacity;
-        }
-
-        public Double uiElementBoxBorderThickness() {
-            return uiElementBoxBorderThickness;
-        }
-
-        public Double uiElementBoxBorderLength() {
-            return uiElementBoxBorderLength;
-        }
-
-        public Color uiElementBoxBorderColor() {
-            return uiElementBoxBorderColor;
-        }
-
-        public Double uiElementBoxBorderOpacity() {
-            return uiElementBoxBorderOpacity;
-        }
-
-        public Double uiElementBoxBorderRadius() {
-            return uiElementBoxBorderRadius;
-        }
-
-        public Double uiElementBoxHorizontalPadding() {
-            return uiElementBoxHorizontalPadding;
-        }
-
-        public Double uiElementBoxVerticalPadding() {
-            return uiElementBoxVerticalPadding;
-        }
-
-        public Shadow.ShadowBuilder uiElementBoxShadow() {
-            return uiElementBoxShadow;
+        public BoxStyle.BoxStyleBuilder uiElementBox() {
+            return uiElementBox;
         }
 
         public Double hotspotBoxWidth() {
@@ -841,7 +733,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
         public HintMeshStyle build(HintMeshStyle defaultStyle) {
             if (defaultStyle != null) {
                 boxShadow.extend(new Shadow.ShadowBuilder(defaultStyle.boxShadow));
-                uiElementBoxShadow.extend(new Shadow.ShadowBuilder(defaultStyle.uiElementBoxShadow));
+                uiElementBox.extend(new BoxStyle.BoxStyleBuilder(defaultStyle.uiElementBox));
                 hotspotBoxShadow.extend(new Shadow.ShadowBuilder(defaultStyle.hotspotBoxShadow));
                 hotspotLineShadow.extend(new Shadow.ShadowBuilder(defaultStyle.hotspotLineShadow));
                 transition.extend(new Transition.TransitionBuilder(defaultStyle.transition));
@@ -870,16 +762,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
                     groupBoxBorderColor == null ? defaultStyle.groupBoxBorderColor : groupBoxBorderColor,
                     groupBoxBorderOpacity == null ? defaultStyle.groupBoxBorderOpacity : groupBoxBorderOpacity,
                     groupBoxFramed == null ? defaultStyle.groupBoxFramed : groupBoxFramed,
-                    uiElementBoxColor == null ? defaultStyle.uiElementBoxColor : uiElementBoxColor,
-                    uiElementBoxOpacity == null ? defaultStyle.uiElementBoxOpacity : uiElementBoxOpacity,
-                    uiElementBoxBorderThickness == null ? defaultStyle.uiElementBoxBorderThickness : uiElementBoxBorderThickness,
-                    uiElementBoxBorderLength == null ? defaultStyle.uiElementBoxBorderLength : uiElementBoxBorderLength,
-                    uiElementBoxBorderColor == null ? defaultStyle.uiElementBoxBorderColor : uiElementBoxBorderColor,
-                    uiElementBoxBorderOpacity == null ? defaultStyle.uiElementBoxBorderOpacity : uiElementBoxBorderOpacity,
-                    uiElementBoxBorderRadius == null ? defaultStyle.uiElementBoxBorderRadius : uiElementBoxBorderRadius,
-                    uiElementBoxHorizontalPadding == null ? defaultStyle.uiElementBoxHorizontalPadding : uiElementBoxHorizontalPadding,
-                    uiElementBoxVerticalPadding == null ? defaultStyle.uiElementBoxVerticalPadding : uiElementBoxVerticalPadding,
-                    uiElementBoxShadow.build(),
+                    uiElementBox.build(),
                     hotspotBoxWidth == null ? defaultStyle.hotspotBoxWidth : hotspotBoxWidth,
                     hotspotBoxHeight == null ? defaultStyle.hotspotBoxHeight : hotspotBoxHeight,
                     hotspotBoxColor == null ? defaultStyle.hotspotBoxColor : hotspotBoxColor,

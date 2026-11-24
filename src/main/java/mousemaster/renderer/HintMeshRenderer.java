@@ -1679,34 +1679,34 @@ public final class HintMeshRenderer {
                 scaledLength(style.groupBoxBorderThickness(), screenScale);
         int groupBoxBorderLength = scaledLength(style.groupBoxBorderLength(), screenScale);
         Shadow boxShadow = scaledShadow(style.boxShadow(), screenScale);
-        Shadow elementBoxShadow = scaledShadow(style.uiElementBoxShadow(), screenScale);
+        Shadow elementBoxShadow = scaledShadow(style.uiElementBox().shadow(), screenScale);
         boolean elementBoxVisible =
-                style.uiElementBoxOpacity() != 0 || style.uiElementBoxBorderOpacity() != 0 ||
+                style.uiElementBox().opacity() != 0 || style.uiElementBox().borderOpacity() != 0 ||
                 elementBoxShadow.opacity() != 0;
-        boolean savedElementBoxVisible = savedStyle.uiElementBoxOpacity() != 0 ||
-                                         savedStyle.uiElementBoxBorderOpacity() != 0;
+        boolean savedElementBoxVisible = savedStyle.uiElementBox().opacity() != 0 ||
+                                         savedStyle.uiElementBox().borderOpacity() != 0;
         Rectangle savedElementBoxGradientArea =
-                gradientArea(savedStyle.uiElementBoxColor().span(), hintMeshWindow, hintMesh);
+                gradientArea(savedStyle.uiElementBox().color().span(), hintMeshWindow, hintMesh);
         GradientColor savedElementBoxBorderColor =
-                gradientColor(savedStyle.uiElementBoxBorderColor());
+                gradientColor(savedStyle.uiElementBox().borderColor());
         Rectangle savedElementBoxBorderGradientArea =
                 gradientArea(savedElementBoxBorderColor.span(), hintMeshWindow, hintMesh);
         Rectangle elementBoxGradientArea =
-                gradientArea(style.uiElementBoxColor().span(), hintMeshWindow, hintMesh);
-        GradientColor elementBoxBorderColor = gradientColor(style.uiElementBoxBorderColor());
+                gradientArea(style.uiElementBox().color().span(), hintMeshWindow, hintMesh);
+        GradientColor elementBoxBorderColor = gradientColor(style.uiElementBox().borderColor());
         Rectangle elementBoxBorderGradientArea =
                 gradientArea(elementBoxBorderColor.span(), hintMeshWindow, hintMesh);
-        GradientColor elementBoxShadowColor = gradientColor(style.uiElementBoxShadow().color());
+        GradientColor elementBoxShadowColor = gradientColor(style.uiElementBox().shadow().color());
         Rectangle elementBoxShadowGradientArea =
                 gradientArea(elementBoxShadowColor.span(), hintMeshWindow, hintMesh);
         int elementBoxBorderThickness =
-                scaledLength(style.uiElementBoxBorderThickness(), screenScale);
-        int elementBoxBorderLength = scaledLength(style.uiElementBoxBorderLength(), screenScale);
-        int elementBoxBorderRadius = scaledLength(style.uiElementBoxBorderRadius(), screenScale);
+                scaledLength(style.uiElementBox().borderThickness(), screenScale);
+        int elementBoxBorderLength = scaledLength(style.uiElementBox().borderLength(), screenScale);
+        int elementBoxBorderRadius = scaledLength(style.uiElementBox().borderRadius(), screenScale);
         int elementBoxHorizontalPadding =
-                scaledLength(style.uiElementBoxHorizontalPadding(), screenScale);
+                scaledLength(style.uiElementBox().horizontalPadding(), screenScale);
         int elementBoxVerticalPadding =
-                scaledLength(style.uiElementBoxVerticalPadding(), screenScale);
+                scaledLength(style.uiElementBox().verticalPadding(), screenScale);
         List<HintBox> elementBoxes = new ArrayList<>();
         boolean hotspotBoxVisible = hotspotBoxVisible(style);
         boolean savedHotspotBoxVisible = hotspotBoxVisible(savedStyle);
@@ -2114,22 +2114,22 @@ public final class HintMeshRenderer {
             Point hintCenter = new Point(elementBox.hint.centerX(), elementBox.hint.centerY());
             int turn = turnByKeySequence.get(elementBox.hint.keySequence());
             Rectangle pixelRectangle = elementBox.pixelRectangle(0, 0);
-            if (style.uiElementBoxOpacity() != 0)
-                elementBox.setColor(brush(style.uiElementBoxColor(), style.uiElementBoxOpacity(),
-                        elementBoxGradientArea, hintGroup, hintCenter, turn,
-                        pixelRectangle, sweepOrigin));
+            if (style.uiElementBox().opacity() != 0)
+                elementBox.setColor(brush(style.uiElementBox().color(),
+                        style.uiElementBox().opacity(), elementBoxGradientArea, hintGroup,
+                        hintCenter, turn, pixelRectangle, sweepOrigin));
             elementBox.setBorderColor(brush(elementBoxBorderColor,
-                    style.uiElementBoxBorderOpacity(), elementBoxBorderGradientArea, hintGroup,
+                    style.uiElementBox().borderOpacity(), elementBoxBorderGradientArea, hintGroup,
                     hintCenter, turn, pixelRectangle, sweepOrigin));
             elementBox.setShadowColor(brush(elementBoxShadowColor, 1,
                     elementBoxShadowGradientArea, hintGroup, hintCenter, turn, pixelRectangle,
                     sweepOrigin));
             if (savedHints.contains(elementBox.hint)) {
-                elementBox.setColor(brush(savedStyle.uiElementBoxColor(),
-                        savedStyle.uiElementBoxOpacity(), savedElementBoxGradientArea,
+                elementBox.setColor(brush(savedStyle.uiElementBox().color(),
+                        savedStyle.uiElementBox().opacity(), savedElementBoxGradientArea,
                         hintGroup, hintCenter, turn, pixelRectangle, sweepOrigin));
                 elementBox.setBorderColor(brush(savedElementBoxBorderColor,
-                        savedStyle.uiElementBoxBorderOpacity(),
+                        savedStyle.uiElementBox().borderOpacity(),
                         savedElementBoxBorderGradientArea, hintGroup, hintCenter, turn,
                         pixelRectangle, sweepOrigin));
             }
@@ -2943,8 +2943,8 @@ public final class HintMeshRenderer {
     private static Stream<Color> colors(HintMeshStyle style) {
         return Stream.of(Stream.of(style.boxColor(), style.boxBorderColor(),
                                  style.boxShadow().color(), style.groupBoxBorderColor(),
-                                 style.uiElementBoxColor(), style.uiElementBoxBorderColor(),
-                                 style.uiElementBoxShadow().color()),
+                                 style.uiElementBox().color(), style.uiElementBox().borderColor(),
+                                 style.uiElementBox().shadow().color()),
                          Stream.of(style.savedBoxColor(), style.savedBoxBorderColor(),
                                    style.savedUiElementBoxColor(),
                                    style.savedUiElementBoxBorderColor())
