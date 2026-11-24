@@ -212,7 +212,7 @@ public class MacosOverlay implements Overlay {
                              Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
                              Set<String> layerNamesToAnchor,
                              Map<IndicatorPosition, List<Point>> pointsByPosition,
-                             Map<Area, Rectangle> rectangleByArea,
+                             Map<Area, List<Rectangle>> rectanglesByArea,
                              Map<Point, HintRectangles> hintRectanglesByPoint,
                              int overlayZ, boolean animating,
                              boolean includeOriginalCursor) {
@@ -235,7 +235,7 @@ public class MacosOverlay implements Overlay {
                         .computeIfAbsent(copyKey, copyKey_ -> new IndicatorRenderer())
                         .anchor(copyKey.layerName(), followingIndicatorRenderer);
         showIndicator(windowLayerGroups, new LinkedHashMap<>(indicatorByCopyKey),
-                layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
+                layerNamesToAnchor, pointsByPosition, rectanglesByArea, hintRectanglesByPoint,
                 mouse.findMousePosition());
     }
 
@@ -254,7 +254,7 @@ public class MacosOverlay implements Overlay {
             Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
             Set<String> layerNamesToAnchor,
             Map<IndicatorPosition, List<Point>> pointsByPosition,
-            Map<Area, Rectangle> rectangleByArea,
+            Map<Area, List<Rectangle>> rectanglesByArea,
             Map<Point, HintRectangles> hintRectanglesByPoint, QPoint mousePosition) {
         Set<Screen> screens = MacosScreens.screens();
         List<MacosIndicatorWindow> windows = new ArrayList<>();
@@ -295,7 +295,7 @@ public class MacosOverlay implements Overlay {
                 }
                 int rendererIndex = rendererIndexByAnchoredImageIndex.get(anchoredImageIndex++);
                 images.add(windowImage(anchoredIndicatorRenderer(rendererIndex), indicator,
-                        layerNamesToAnchor, pointsByPosition, rectangleByArea,
+                        layerNamesToAnchor, pointsByPosition, rectanglesByArea,
                         hintRectanglesByPoint, mousePosition, screens));
                 layerNamesByAnchoredRendererIndex.put(rendererIndex,
                         indicator.layerByName().keySet());
@@ -344,12 +344,12 @@ public class MacosOverlay implements Overlay {
     private IndicatorRenderer.WindowImage windowImage(
             IndicatorRenderer renderer, IndicatorConfiguration indicator,
             Set<String> layerNamesToAnchor, Map<IndicatorPosition, List<Point>> pointsByPosition,
-            Map<Area, Rectangle> rectangleByArea,
+            Map<Area, List<Rectangle>> rectanglesByArea,
             Map<Point, HintRectangles> hintRectanglesByPoint, QPoint mousePosition,
             Set<Screen> screens) {
         Screen activeScreen = MacosScreens.findActiveScreen(mousePosition);
         return renderer.renderWindowImage(indicator, layerNamesToAnchor, pointsByPosition,
-                rectangleByArea, hintRectanglesByPoint,
+                rectanglesByArea, hintRectanglesByPoint,
                 cursorRectangle(mousePosition, activeScreen), cursorVisualCenter(activeScreen),
                 screens, null, hintMeshRenderer.lastSelectedHintColors());
     }

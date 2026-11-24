@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -61,6 +62,7 @@ class MousemasterHarness {
     private MouseManager mouseManager;
     private IndicatorManager indicatorManager;
     private final List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
+    private Map<Area, List<Rectangle>> drawnRectanglesByArea = Map.of();
     private final List<IndicatorConfiguration> indicatorsAtCaptures = new ArrayList<>();
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
@@ -183,6 +185,11 @@ class MousemasterHarness {
         return drawnIndicators;
     }
 
+    /** The rectangles of the areas of the last drawn indicator. */
+    Map<Area, List<Rectangle>> drawnRectanglesByArea() {
+        return drawnRectanglesByArea;
+    }
+
     @SuppressWarnings("unchecked")
     Set<Key> pressedKeys() {
         return (Set<Key>) field(field(keyboardManager, "comboWatcher"), "currentlyPressedComboKeys");
@@ -268,7 +275,10 @@ class MousemasterHarness {
             case "activeWindowId" -> activeWindowId;
             case "canZoom" -> true;
             case "darkTheme" -> darkTheme;
-            case "setIndicator" -> drawnIndicators.add((IndicatorConfiguration) args[0]);
+            case "setIndicator" -> {
+                drawnRectanglesByArea = (Map<Area, List<Rectangle>>) args[4];
+                yield drawnIndicators.add((IndicatorConfiguration) args[0]);
+            }
             case "captureDesktop" -> {
                 indicatorsAtCaptures.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());

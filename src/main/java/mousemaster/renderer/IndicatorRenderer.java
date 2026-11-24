@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -65,7 +64,7 @@ public final class IndicatorRenderer {
     private record LayerAnchor(Rectangle mouseRectangle, Point cursorVisualCenter,
                                Screen activeScreen, Set<Screen> screens,
                                Map<IndicatorPosition, List<Point>> pointsByPosition,
-                               Map<Area, Rectangle> rectangleByArea,
+                               Map<Area, List<Rectangle>> rectanglesByArea,
                                Map<Point, HintRectangles> hintRectanglesByPoint) {
     }
 
@@ -588,13 +587,13 @@ public final class IndicatorRenderer {
 
     private void anchor(Set<String> layerNamesToAnchor,
                         Map<IndicatorPosition, List<Point>> pointsByPosition,
-                        Map<Area, Rectangle> rectangleByArea,
+                        Map<Area, List<Rectangle>> rectanglesByArea,
                         Map<Point, HintRectangles> hintRectanglesByPoint,
                         Rectangle mouseRectangle, Point cursorVisualCenter,
                         Screen activeScreen, Set<Screen> screens) {
         for (String layerName : layerNamesToAnchor)
             anchorByLayerName.put(layerName, new LayerAnchor(mouseRectangle, cursorVisualCenter,
-                    activeScreen, screens, pointsByPosition, rectangleByArea,
+                    activeScreen, screens, pointsByPosition, rectanglesByArea,
                     hintRectanglesByPoint));
     }
 
@@ -656,16 +655,16 @@ public final class IndicatorRenderer {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
             LayerAnchor anchor = anchor(layerName, layer, mouseAnchor);
             if (layer.area().size().source() != null) {
-                Rectangle area = anchor.rectangleByArea().get(layer.area());
-                if (area == null)
-                    continue;
-                Point areaCenter = area.center();
-                addLayerOverRectangle(positionedLayers, layer,
-                        new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),
-                        new Point(zoomedX(area.x() + area.width(), zoom),
-                                zoomedY(area.y() + area.height(), zoom)),
-                        ScreenManager.nearestScreenContaining(anchor.screens(), areaCenter.x(),
-                                areaCenter.y()));
+                for (Rectangle area : anchor.rectanglesByArea()
+                                            .getOrDefault(layer.area(), List.of())) {
+                    Point areaCenter = area.center();
+                    addLayerOverRectangle(positionedLayers, layer,
+                            new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),
+                            new Point(zoomedX(area.x() + area.width(), zoom),
+                                    zoomedY(area.y() + area.height(), zoom)),
+                            ScreenManager.nearestScreenContaining(anchor.screens(),
+                                    areaCenter.x(), areaCenter.y()));
+                }
             }
             else if (layer.endPosition() == null) {
                 List<Point> points = anchor.pointsByPosition().get(layer.position());
@@ -923,7 +922,7 @@ public final class IndicatorRenderer {
             return new Point(screen.x() + (screen.width() - layerSizeWithStroke.width()) / 2.0,
                     screen.y() + (screen.height() - layerSizeWithStroke.height()) / 2.0);
         if (IndicatorPosition.targetCellPositions.contains(position)) {
-            Rectangle targetCell = anchor.rectangleByArea().get(Area.TARGET_CELL);
+            Rectangle targetCell = anchor.rectanglesByArea().get(Area.TARGET_CELL).getFirst();
             Rectangle targetCellScreen = ScreenManager.nearestScreenContaining(anchor.screens(),
                     targetCell.center().x(), targetCell.center().y()).rectangle();
             if (zoom != null)
@@ -951,7 +950,7 @@ public final class IndicatorRenderer {
             boolean bottom = IndicatorPosition.bottomCornerPositions.contains(position);
             Rectangle corners = screen;
             if (IndicatorPosition.activeWindowCornerPositions.contains(position)) {
-                corners = anchor.rectangleByArea().get(Area.ACTIVE_WINDOW);
+                corners = anchor.rectanglesByArea().get(Area.ACTIVE_WINDOW).getFirst();
                 if (zoom != null)
                     corners = zoom.zoomedRectangle(corners);
             }
@@ -1050,7 +1049,7 @@ public final class IndicatorRenderer {
     public WindowImage renderWindowImage(IndicatorConfiguration indicator,
                                          Set<String> layerNamesToAnchor,
                                          Map<IndicatorPosition, List<Point>> pointsByPosition,
-                                         Map<Area, Rectangle> rectangleByArea,
+                                         Map<Area, List<Rectangle>> rectanglesByArea,
                                          Map<Point, HintRectangles> hintRectanglesByPoint,
                                          Rectangle mouseRectangle, Point cursorVisualCenter,
                                          Set<Screen> screens, Zoom zoom,
@@ -1058,7 +1057,7 @@ public final class IndicatorRenderer {
         Screen activeScreen = ScreenManager.nearestScreenContaining(screens, mouseRectangle.x(),
                 mouseRectangle.y());
         gradientArea = activeScreen.rectangle();
-        anchor(layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
+        anchor(layerNamesToAnchor, pointsByPosition, rectanglesByArea, hintRectanglesByPoint,
                 mouseRectangle, cursorVisualCenter, activeScreen, screens);
         LayerAnchor mouseAnchor =
                 new LayerAnchor(mouseRectangle, cursorVisualCenter, activeScreen, screens,

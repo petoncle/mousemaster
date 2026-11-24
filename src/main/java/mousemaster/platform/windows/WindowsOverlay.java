@@ -284,7 +284,7 @@ public class WindowsOverlay implements Overlay {
             Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
             Set<String> layerNamesToAnchor,
             Map<IndicatorPosition, List<Point>> pointsByPosition,
-            Map<Area, Rectangle> rectangleByArea,
+            Map<Area, List<Rectangle>> rectanglesByArea,
             Map<Point, HintRectangles> hintRectanglesByPoint, WinDef.POINT mousePosition) {
         Set<Screen> screens = WindowsScreen.findScreens();
         List<WindowsLayeredWindow> windows = new ArrayList<>();
@@ -327,7 +327,7 @@ public class WindowsOverlay implements Overlay {
                 }
                 int rendererIndex = rendererIndexByAnchoredImageIndex.get(anchoredImageIndex++);
                 images.add(windowImage(anchoredIndicatorRenderer(rendererIndex), indicator,
-                        layerNamesToAnchor, pointsByPosition, rectangleByArea,
+                        layerNamesToAnchor, pointsByPosition, rectanglesByArea,
                         hintRectanglesByPoint, mousePosition, screens));
                 layerNamesByAnchoredRendererIndex.put(rendererIndex,
                         indicator.layerByName().keySet());
@@ -461,13 +461,13 @@ public class WindowsOverlay implements Overlay {
     private IndicatorRenderer.WindowImage windowImage(
             IndicatorRenderer renderer, IndicatorConfiguration indicator,
             Set<String> layerNamesToAnchor, Map<IndicatorPosition, List<Point>> pointsByPosition,
-            Map<Area, Rectangle> rectangleByArea,
+            Map<Area, List<Rectangle>> rectanglesByArea,
             Map<Point, HintRectangles> hintRectanglesByPoint, WinDef.POINT mousePosition,
             Set<Screen> screens) {
         Screen activeScreen = ScreenManager.nearestScreenContaining(screens, mousePosition.x,
                 mousePosition.y);
         return renderer.renderWindowImage(indicator, layerNamesToAnchor,
-                pointsByPosition, rectangleByArea, hintRectanglesByPoint,
+                pointsByPosition, rectanglesByArea, hintRectanglesByPoint,
                 mouseRectangle(mousePosition, activeScreen),
                 cursorVisualCenter(activeScreen),
                 screens, currentZoom,
@@ -625,7 +625,7 @@ public class WindowsOverlay implements Overlay {
                              Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
                              Set<String> layerNamesToAnchor,
                              Map<IndicatorPosition, List<Point>> pointsByPosition,
-                             Map<Area, Rectangle> rectangleByArea,
+                             Map<Area, List<Rectangle>> rectanglesByArea,
                              Map<Point, HintRectangles> hintRectanglesByPoint,
                              int overlayZ, boolean animating,
                              boolean includeOriginalCursor) {
@@ -671,7 +671,7 @@ public class WindowsOverlay implements Overlay {
                         .computeIfAbsent(copyKey, copyKey_ -> new IndicatorRenderer())
                         .anchor(copyKey.layerName(), followingIndicatorRenderer);
         showIndicator(windowLayerGroups, new LinkedHashMap<>(indicatorByCopyKey),
-                layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
+                layerNamesToAnchor, pointsByPosition, rectanglesByArea, hintRectanglesByPoint,
                 mousePosition);
         if (renderAsCursor)
             setIndicatorCursor(cursorIndicator, animating, includeOriginalCursor,

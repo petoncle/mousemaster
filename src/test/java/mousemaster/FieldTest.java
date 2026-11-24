@@ -22,6 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FieldTest {
 
+    private static List<Rectangle> drawnRectangles(MousemasterHarness harness, String layerName) {
+        return harness.drawnRectanglesByArea().getOrDefault(
+                harness.drawnIndicator().layerByName().get(layerName).area(), List.of());
+    }
+
     /** A line replaces the line of the same property. */
     private static MousemasterHarness open(String... lines) throws IOException {
         Map<String, String> lineByKey = new LinkedHashMap<>();
@@ -342,6 +347,29 @@ class FieldTest {
         harness.keys("b a z +leftshift leftarrow leftarrow -leftshift f5 leftarrow leftarrow b "
                      + "enter");
         assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** ba matches bar and baz, and not Bar. */
+    @Test
+    void aLayerOnTheMatchesShowsOnEachMatch() throws IOException {
+        MousemasterHarness harness = open("search-mode.matches-indicator.shape=rectangle",
+                "search-mode.matches-indicator.area=matches");
+        harness.keys("b a");
+        assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(130, 0, 20, 20)),
+                drawnRectangles(harness, "matches-indicator"));
+    }
+
+    @Test
+    void aLayerOnTheTargetMatchShowsOnTheMatchThatEnterGoesTo() throws IOException {
+        MousemasterHarness harness = open("search-mode.target-match-indicator.shape=rectangle",
+                "search-mode.target-match-indicator.area=target-match");
+        assertEquals(List.of(), drawnRectangles(harness, "target-match-indicator"));
+        harness.keys("b a");
+        assertEquals(List.of(new Rectangle(40, 0, 20, 20)),
+                drawnRectangles(harness, "target-match-indicator"));
+        harness.keys("enter enter");
+        assertEquals(List.of(new Rectangle(130, 0, 20, 20)),
+                drawnRectangles(harness, "target-match-indicator"));
     }
 
     /** Before the first Enter, the target match is the match that Enter goes to. */

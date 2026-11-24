@@ -90,8 +90,9 @@ class TextHintTest {
         hintManager.nudgeTargetRight(1);
         hintManager.nudgeTargetRight(1);
         assertEquals(new Point(15, 40), hintManager.target());
-        assertEquals(new Rectangle(10, 30, 10, 20), hintManager.areaRectangleWithoutInsets(
-                mode.indicator().layerByName().get("target-indicator").area()));
+        assertEquals(List.of(new Rectangle(10, 30, 10, 20)),
+                hintManager.areaRectanglesWithoutInsets(
+                        mode.indicator().layerByName().get("target-indicator").area()));
     }
 
     @Test
@@ -509,6 +510,22 @@ class TextHintTest {
     }
 
     @Test
+    void aLayerFromTheTargetCellToACornerOfTheWindowGetsBothRectangles() throws IOException {
+        Path configurationPath = Files.createTempFile("corner", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.line-indicator.shape=rectangle",
+                "text-mode.line-indicator.position=target-cell-top",
+                "text-mode.line-indicator.end-position=active-window-bottom-right"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
+        harness.moveMouse(5, 10);
+        harness.keys("t wait-100");
+        assertEquals(Set.of(Area.TARGET_CELL, Area.ACTIVE_WINDOW),
+                harness.drawnRectanglesByArea().keySet());
+    }
+
+    @Test
     void aModeWithTheTargetLineAsItsAreaKeepsTheHintsOfTheLastScanOnThatLine()
             throws IOException {
         HintManager hintManager = hintManager(textHintMode("long-word") + """
@@ -549,19 +566,24 @@ class TextHintTest {
                 text-hint-mode.paragraph-indicator.area=target-paragraph
                 """);
         hintManager.mouseMoved(35, 10);
-        assertEquals(new Rectangle(30, 0, 10, 20), areaOf(hintManager, "character-indicator"));
-        assertEquals(new Rectangle(30, 0, 20, 20), areaOf(hintManager, "word-indicator"));
-        assertEquals(new Rectangle(0, 0, 50, 20), areaOf(hintManager, "line-indicator"));
-        assertEquals(new Rectangle(0, 0, 50, 50), areaOf(hintManager, "paragraph-indicator"));
+        assertEquals(List.of(new Rectangle(30, 0, 10, 20)),
+                rectanglesOf(hintManager, "character-indicator"));
+        assertEquals(List.of(new Rectangle(30, 0, 20, 20)),
+                rectanglesOf(hintManager, "word-indicator"));
+        assertEquals(List.of(new Rectangle(0, 0, 50, 20)),
+                rectanglesOf(hintManager, "line-indicator"));
+        assertEquals(List.of(new Rectangle(0, 0, 50, 50)),
+                rectanglesOf(hintManager, "paragraph-indicator"));
         hintManager.mouseMoved(5, 65);
-        assertEquals(new Rectangle(0, 60, 10, 20), areaOf(hintManager, "paragraph-indicator"));
+        assertEquals(List.of(new Rectangle(0, 60, 10, 20)),
+                rectanglesOf(hintManager, "paragraph-indicator"));
         containers = List.of();
-        assertNull(areaOf(hintManager(textHintMode("word") +
+        assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") +
                 "text-hint-mode.line-indicator.area=target-line\n"), "line-indicator"));
     }
 
-    private Rectangle areaOf(HintManager hintManager, String layerName) {
-        return hintManager.areaRectangleWithoutInsets(
+    private List<Rectangle> rectanglesOf(HintManager hintManager, String layerName) {
+        return hintManager.areaRectanglesWithoutInsets(
                 mode.indicator().layerByName().get(layerName).area());
     }
 

@@ -3509,7 +3509,7 @@ public class ConfigurationParser {
             case "ocr-language" -> ModePropertyHandler.of(prefix.append("type", "language"), v -> parseOcrLanguage("overlay.ocr-language", v), v -> hintMeshBuilder.type().ocrLanguage(v));
             // Area = size + center. Mutations set the record component directly
             // (the mutator keeps the sibling component), so no Function is needed.
-            case "area" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "source"), v -> parseAreaSizeSource("overlay.area", v), v -> hintMeshBuilder.type().area().source(v));
+            case "area" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "source"), v -> parseOverlayAreaSizeSource("overlay.area", v), v -> hintMeshBuilder.type().area().source(v));
             case "area-width-percent" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "widthPercent"), v -> parseNonZeroPercent(v, 100), v -> hintMeshBuilder.type().area().widthPercent(v));
             case "area-height-percent" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "heightPercent"), v -> parseNonZeroPercent(v, 100), v -> hintMeshBuilder.type().area().heightPercent(v));
             case "area-top-inset" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "topInset"), v -> parseDouble(v, true, -10_000, 10_000), v -> hintMeshBuilder.type().area().topInset(v));
@@ -4213,14 +4213,26 @@ public class ConfigurationParser {
             case "target-word" -> AreaSizeSource.TARGET_WORD;
             case "target-line" -> AreaSizeSource.TARGET_LINE;
             case "target-paragraph" -> AreaSizeSource.TARGET_PARAGRAPH;
+            case "target-match" -> AreaSizeSource.TARGET_MATCH;
+            case "matches" -> AreaSizeSource.MATCHES;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
                     List.of("active-screen", "active-window", "all-screens",
                             "last-selected-hint-cell", "last-overlay-area", "target-cell",
                             "target-character", "target-word", "target-line",
-                            "target-paragraph"));
+                            "target-paragraph", "target-match", "matches"));
         };
+    }
+
+    private static AreaSizeSource parseOverlayAreaSizeSource(String propertyKey,
+                                                             String propertyValue) {
+        AreaSizeSource source = parseAreaSizeSource(propertyKey, propertyValue);
+        if (source == AreaSizeSource.TARGET_MATCH || source == AreaSizeSource.MATCHES)
+            throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": only an indicator layer has this area");
+        return source;
     }
 
     private static boolean parseMouseFollows(String propertyKey, String propertyValue) {

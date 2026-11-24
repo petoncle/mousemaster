@@ -1486,7 +1486,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private ScreenFilter screenFilter(Area area) {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
-                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH ->
+                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_MATCH,
+                 MATCHES ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -1845,14 +1846,26 @@ public class HintManager implements ModeListener, MousePositionListener {
                 uiAutomation.startFindUiElementsInArea(uiElementQueryArea);
     }
 
-    /** Null for an area of the text at the target before a scan. An indicator layer applies the
-     *  insets itself, to a fraction of a pixel. */
-    public Rectangle areaRectangleWithoutInsets(Area area) {
+    /** An indicator layer applies the insets itself, to a fraction of a pixel. */
+    public List<Rectangle> areaRectanglesWithoutInsets(Area area) {
         AreaSize size = area.size();
         if (isTargetText(size.source()) && recognizedText.empty())
-            return null;
-        return areaRectangle(new Area(new AreaSize(size.source(),
-                size.widthPercent(), size.heightPercent(), 0, 0, 0, 0), area.center()));
+            return List.of();
+        AreaSize sizeWithoutInsets = new AreaSize(size.source(), size.widthPercent(),
+                size.heightPercent(), 0, 0, 0, 0);
+        return switch (size.source()) {
+            case MATCHES -> matchElements.stream()
+                                         .map(match -> cellGridArea(match.rectangle(),
+                                                 sizeWithoutInsets, area.centerOrDefault()))
+                                         .toList();
+            case TARGET_MATCH -> {
+                int targetMatchIndex = targetMatchIndex();
+                yield targetMatchIndex == -1 ? List.of() : List.of(cellGridArea(
+                        matchElements.get(targetMatchIndex).rectangle(), sizeWithoutInsets,
+                        area.centerOrDefault()));
+            }
+            default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
+        };
     }
 
     /** The area the UI elements are looked for in, the one the background covers, and the one

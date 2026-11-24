@@ -936,6 +936,75 @@ class MotionSequenceTest {
         assertEquals("vim-mode", harness.modeName());
     }
 
+    /** The two times of the text, and the first one is the target match. */
+    @Test
+    void theMatchesHaveALineAndTheTargetMatchAFill() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter");
+        assertEquals(List.of(new Rectangle(190, 20, 50, 20), new Rectangle(30, 40, 50, 20)),
+                drawnRectangles(harness, "matches-indicator"));
+        assertEquals(List.of(new Rectangle(190, 20, 50, 20)),
+                drawnRectangles(harness, "target-match-indicator"));
+    }
+
+    @Test
+    void theTargetBoxIsOverTheMarksOfTheMatches() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter");
+        IndicatorConfiguration indicator = harness.drawnIndicator();
+        for (String layerName : List.of("matches-indicator", "target-match-indicator"))
+            assertTrue(indicator.layerByName().get(layerName).z() <
+                       indicator.layerByName().get("target-indicator").z(), layerName);
+    }
+
+    /** The bar hides the text under it, and so the marks of that text. */
+    @Test
+    void theMarksOfTheMatchesAreUnderTheBar() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter");
+        IndicatorConfiguration indicator = harness.drawnIndicator();
+        for (String layerName : List.of("matches-indicator", "target-match-indicator",
+                "target-indicator"))
+            assertTrue(indicator.layerByName().get(layerName).z() <
+                       indicator.layerByName().get("bar-indicator").z(), layerName);
+    }
+
+    @Test
+    void theLensIsOverTheMarksOfTheMatches() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter");
+        IndicatorConfiguration indicator = harness.drawnIndicator();
+        for (String layerName : List.of("matches-indicator", "target-match-indicator"))
+            assertTrue(indicator.layerByName().get(layerName).z() <
+                       indicator.layerByName().get("lens-indicator").z(), layerName);
+    }
+
+    @Test
+    void theCountShowsThePlaceOfTheTargetMatchAndTheNumberOfMatches() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        assertFalse(countLayer(harness).enabled());
+        harness.keys("/ t i m e s enter");
+        assertTrue(countLayer(harness).enabled());
+        assertEquals("<table cellpadding=3><tr><td>[1/2]</table>", countLayer(harness).text());
+        harness.keys("n");
+        assertEquals("<table cellpadding=3><tr><td>[2/2]</table>", countLayer(harness).text());
+        harness.keys("/ z z z");
+        assertFalse(countLayer(harness).enabled());
+    }
+
+    @Test
+    void theMatchesStayWhileFWaitsForItsCharacter() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter f");
+        assertEquals(List.of(new Rectangle(190, 20, 50, 20), new Rectangle(30, 40, 50, 20)),
+                drawnRectangles(harness, "matches-indicator"));
+        assertEquals("<table cellpadding=3><tr><td>[1/2]</table>", countLayer(harness).text());
+    }
+
+    private static IndicatorLayerConfiguration countLayer(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("count-indicator");
+    }
+
     @Test
     void nReadsTheLeftColumnToItsEndBeforeTheRightColumn() throws IOException {
         MousemasterHarness harness = openContainers(twoColumns, 5, 10);
@@ -1061,6 +1130,16 @@ class MotionSequenceTest {
                 statusText(harness));
     }
 
+    /** The hints of the line are only the matches, and the box stays on the character. */
+    @Test
+    void theTargetBoxStaysOnTheCharacterOfTheTargetWhileTheSearchIsTyped()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s");
+        assertEquals(List.of(new Rectangle(0, 0, 10, 20)),
+                drawnRectangles(harness, "target-indicator"));
+    }
+
     @Test
     void theLensDoesNotShowWhileTheSearchIsTyped() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
@@ -1093,6 +1172,11 @@ class MotionSequenceTest {
         return new Point(x + width(codePoints[characterNumber - 1]) / 2,
                 (lineNumber - 1) * MousemasterHarness.lineHeight +
                 MousemasterHarness.lineHeight / 2);
+    }
+
+    private static List<Rectangle> drawnRectangles(MousemasterHarness harness, String layerName) {
+        return harness.drawnRectanglesByArea().getOrDefault(
+                harness.drawnIndicator().layerByName().get(layerName).area(), List.of());
     }
 
     /** A harness after Ctrl+Shift+V with the mouse on the middle of the character. */

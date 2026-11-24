@@ -14,7 +14,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,9 +86,9 @@ class IndicatorWindowImageTest {
     }
 
     private static WindowImage renderInWindow(IndicatorConfiguration indicator,
-                                              Map<Area, Rectangle> rectangleByArea) {
+                                              Map<Area, List<Rectangle>> rectanglesByArea) {
         return new IndicatorRenderer().renderWindowImage(indicator, Set.of("indicator"), Map.of(),
-                rectangleByArea, Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
+                rectanglesByArea, Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
                 Set.of(SCREEN), null, lastSelectedHintColors("#000000"));
     }
 
@@ -132,9 +131,8 @@ class IndicatorWindowImageTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         IndicatorConfiguration indicator = indicator("idle-mode.indicator.area=target-line",
                 "idle-mode.indicator.fill-opacity=1");
-        Map<Area, Rectangle> rectangleByArea = new HashMap<>();
-        rectangleByArea.put(indicator.layerByName().get("indicator").area(), null);
-        WindowImage image = renderInWindow(indicator, rectangleByArea);
+        WindowImage image = renderInWindow(indicator,
+                Map.of(indicator.layerByName().get("indicator").area(), List.of()));
         assertTrue(image == null ||
                    Arrays.stream(argb(image).argb()).allMatch(pixel -> pixel >>> 24 == 0));
     }
@@ -259,11 +257,11 @@ class IndicatorWindowImageTest {
                 "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
                 "idle-mode.indicator.position=active-window-bottom-left",
                 "idle-mode.indicator.end-position=active-window-bottom-right", text),
-                Map.of(Area.ACTIVE_WINDOW, window));
+                Map.of(Area.ACTIVE_WINDOW, List.of(window)));
         WindowImage textAtAPoint = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
                 "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
                 "idle-mode.indicator.position=active-window-bottom-left", text),
-                Map.of(Area.ACTIVE_WINDOW, window));
+                Map.of(Area.ACTIVE_WINDOW, List.of(window)));
         int bottom = window.y() + window.height();
         assertTrue(inked(strip, window.x(), bottom - 1));
         assertTrue(inked(strip, window.x() + window.width() - 1, bottom - 1));
@@ -280,7 +278,7 @@ class IndicatorWindowImageTest {
                         "idle-mode.indicator.stroke-thickness=2",
                         "idle-mode.indicator.stroke-edges=top",
                         "idle-mode.indicator.position=active-window-top-left"),
-                Map.of(Area.ACTIVE_WINDOW, new Rectangle(200, 300, 800, 400)));
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400))));
         assertTrue(inked(image, 222, 302));
         assertFalse(inked(image, 202, 322));
         assertFalse(inked(image, 242, 322));
@@ -298,7 +296,7 @@ class IndicatorWindowImageTest {
                         "idle-mode.indicator.stroke-color=" +
                         "across-box left-to-right #FF0000 #0000FF",
                         "idle-mode.indicator.position=active-window-top-left"),
-                Map.of(Area.ACTIVE_WINDOW, new Rectangle(200, 300, 800, 400)));
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400))));
         int[] argb = argb(image).argb();
         int left = argb[(302 - image.y()) * image.image().width() + 203 - image.x()];
         int right = argb[(302 - image.y()) * image.image().width() + 237 - image.x()];
@@ -316,8 +314,49 @@ class IndicatorWindowImageTest {
                         "idle-mode.indicator.text=a", "idle-mode.indicator.fill-opacity=1",
                         "idle-mode.indicator.stroke-thickness=2",
                         "idle-mode.indicator.stroke-edges=top"),
-                Map.of(Area.ACTIVE_WINDOW, new Rectangle(0, 0, 1920, 1080)));
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(0, 0, 1920, 1080))));
         assertTrue(inked(image, 960, 1079));
+    }
+
+    @Test
+    void aLayerOnAnAreaWithManyRectanglesShowsOnEachOne() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.area=matches");
+        WindowImage image = renderInWindow(indicator,
+                Map.of(indicator.layerByName().get("indicator").area(),
+                        List.of(new Rectangle(220, 320, 40, 20), new Rectangle(600, 500, 40, 20))));
+        assertTrue(inked(image, 240, 330));
+        assertTrue(inked(image, 620, 510));
+        assertFalse(inked(image, 400, 400));
+    }
+
+    /** At 300%, as at 100%, the line has no pixel in the match: it does not cover the letters. */
+    @Test
+    void theLineBelowAMatchOfTheVimFileDoesNotCoverTheMatch() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorLayerConfiguration layer = ConfigurationParser.parse(
+                PropertiesReader.readPropertiesFile(
+                        Files.newBufferedReader(Path.of("configuration/vim.properties"))),
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("vim-mode")
+                .indicator().layerByName().get("matches-indicator");
+        IndicatorConfiguration indicator = new IndicatorConfiguration(false, false,
+                Map.of("indicator", layer));
+        for (int scale : new int[]{1, 3}) {
+            Rectangle match = new Rectangle(100 * scale, 100 * scale, 50 * scale, 20 * scale);
+            WindowImage image = new IndicatorRenderer().renderWindowImage(indicator,
+                    Set.of("indicator"), Map.of(), Map.of(layer.area(), List.of(match)),
+                    Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
+                    Set.of(new Screen(new Rectangle(0, 0, 1920 * scale, 1080 * scale),
+                            96 * scale, scale)), null, lastSelectedHintColors("#000000"));
+            int matchBottom = match.y() + match.height();
+            assertTrue(inked(image, match.x() + match.width() / 2, matchBottom), "" + scale);
+            for (int y = image.y(); y < matchBottom; y++)
+                for (int x = match.x(); x < match.x() + match.width(); x++)
+                    assertFalse(image.rectangle().contains(x, y) && inked(image, x, y),
+                            scale + " " + x + " " + y);
+        }
     }
 
     @Test
@@ -328,7 +367,7 @@ class IndicatorWindowImageTest {
                 "idle-mode.indicator.area=active-window", "idle-mode.indicator.text=a");
         Rectangle window = new Rectangle(200, 300, 800, 400);
         WindowImage image = renderInWindow(indicator,
-                Map.of(indicator.layerByName().get("indicator").area(), window));
+                Map.of(indicator.layerByName().get("indicator").area(), List.of(window)));
         assertTrue(inked(image, window.x() + 1, window.y() + 1));
         assertTrue(inked(image, window.x() + window.width() - 2,
                 window.y() + window.height() - 2));
@@ -343,7 +382,8 @@ class IndicatorWindowImageTest {
                     "idle-mode.indicator.size=40",
                     "idle-mode.indicator.position=active-window-" + corner);
             WindowImage image = new IndicatorRenderer().renderWindowImage(indicator,
-                    Set.of("indicator"), Map.of(), Map.of(Area.ACTIVE_WINDOW, window), Map.of(),
+                    Set.of("indicator"), Map.of(), Map.of(Area.ACTIVE_WINDOW, List.of(window)),
+                    Map.of(),
                     new Rectangle(100, 100, 32, 32), new Point(4, 4), Set.of(SCREEN), null,
                     lastSelectedHintColors("#000000"));
             int sizeWithStroke = 42;
@@ -461,7 +501,8 @@ class IndicatorWindowImageTest {
 
     private static WindowImage render(IndicatorConfiguration indicator, Rectangle targetCell) {
         return new IndicatorRenderer().renderWindowImage(indicator, Set.of("indicator"), Map.of(),
-                Map.of(Area.TARGET_CELL, targetCell), Map.of(), new Rectangle(100, 100, 32, 32),
+                Map.of(Area.TARGET_CELL, List.of(targetCell)), Map.of(),
+                new Rectangle(100, 100, 32, 32),
                 new Point(4, 4), Set.of(SCREEN), null, lastSelectedHintColors("#000000"));
     }
 
@@ -849,7 +890,7 @@ class IndicatorWindowImageTest {
         WindowImage box = new IndicatorRenderer().renderWindowImage(indicator,
                 Set.of("indicator"), Map.of(),
                 Map.of(indicator.layerByName().get("indicator").area(),
-                        new Rectangle(500, 400, 101, 50)),
+                        List.of(new Rectangle(500, 400, 101, 50))),
                 Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4), Set.of(SCREEN), null,
                 lastSelectedHintColors("#000000"));
         assertEquals(new Rectangle(499, 399, 103, 52), inkBox(box));
@@ -1158,7 +1199,7 @@ class IndicatorWindowImageTest {
         WindowImage image = new IndicatorRenderer().renderWindowImage(
                 new IndicatorConfiguration(false, false, Map.of("indicator", layer)),
                 Set.of("indicator"), Map.of(), Map.of(Area.ACTIVE_WINDOW,
-                        new Rectangle(0, 0, 800 * scale, 400 * scale)),
+                        List.of(new Rectangle(0, 0, 800 * scale, 400 * scale))),
                 Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
                 Set.of(new Screen(new Rectangle(0, 0, 1920 * scale, 1080 * scale), 96 * scale,
                         scale)), null, lastSelectedHintColors("#000000"));

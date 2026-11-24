@@ -662,6 +662,13 @@ grid-mode.element-indicator.area-right-inset=-0.5
 grid-mode.element-indicator.fill-opacity=0
 ```
 
+A layer also takes two areas of the [match](#the-match) of a `ui-ocr` overlay. The overlay `area`
+does not take them.
+
+- `target-match`: the match that the target is in, or else, with `filter=matches`, the match
+  that `cycle-next.hint` goes to. With no target match, the layer does not show.
+- `matches`: each match. The layer shows on each one.
+
 ### Shadow
 
 | Property                   | Default   | Description |

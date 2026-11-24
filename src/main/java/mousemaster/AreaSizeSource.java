@@ -11,6 +11,8 @@ public enum AreaSizeSource {
     TARGET_CHARACTER,
     TARGET_WORD,
     TARGET_LINE,
-    TARGET_PARAGRAPH
+    TARGET_PARAGRAPH,
+    TARGET_MATCH,
+    MATCHES
 
 }

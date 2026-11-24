@@ -223,6 +223,13 @@ class IndicatorLayerTest {
     }
 
     @Test
+    void onlyAnIndicatorLayerHasTheAreasOfTheMatches() {
+        for (String area : List.of("target-match", "matches"))
+            assertThrows(IllegalArgumentException.class,
+                    () -> parse("idle-mode.overlay.area=" + area));
+    }
+
+    @Test
     void aKeyAliasCannotHaveTheNameOfABuiltInPlaceholder() {
         for (String name : List.of("multiplier", "fieldtext", "matchindex", "matchcount",
                 "targetword")) {

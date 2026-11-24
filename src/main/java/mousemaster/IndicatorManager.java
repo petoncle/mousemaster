@@ -43,7 +43,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private final Map<String, List<Point>> anchoredPointsByLayerName = new HashMap<>();
     private final Set<String> layerNamesToAnchor = new HashSet<>();
     private Map<IndicatorPosition, List<Point>> pointsByPosition = Map.of();
-    private Map<Area, Rectangle> rectangleByArea = Map.of();
+    private Map<Area, List<Rectangle>> rectanglesByArea = Map.of();
     private Map<Point, HintRectangles> hintRectanglesByPoint = Map.of();
     private double frameWait;
 
@@ -84,7 +84,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
             indicatorByCopyKey.put(entry.getKey(), withTimelines(entry.getValue().indicator(),
                     entry.getValue().runningTimelineByPropertyPath()));
         overlay.setIndicator(drawnIndicator, indicatorByCopyKey, Set.copyOf(layerNamesToAnchor),
-                pointsByPosition, rectangleByArea, hintRectanglesByPoint,
+                pointsByPosition, rectanglesByArea, hintRectanglesByPoint,
                 currentMode.hintMesh().z(), animating(),
                 !animationPlayer.animate(currentMode, "hideCursor").hideCursor().enabled());
         for (Map.Entry<String, IndicatorLayerConfiguration> entry : drawnIndicator.layerByName()
@@ -159,21 +159,21 @@ public class IndicatorManager implements ModeListener, ComboListener {
                          position == IndicatorPosition.PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER)
                     newPointsByPosition.put(position, List.of(
                             hintManager.areaCenterPoint(AreaCenter.LAST_OVERLAY_AREA_CENTER)));
-        Map<Area, Rectangle> newRectangleByArea = new HashMap<>();
+        Map<Area, List<Rectangle>> newRectanglesByArea = new HashMap<>();
         for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
             if (!layer.enabled())
                 continue;
             if (layer.area().size().source() != null)
-                newRectangleByArea.put(layer.area(),
-                        hintManager.areaRectangleWithoutInsets(layer.area()));
+                newRectanglesByArea.put(layer.area(),
+                        hintManager.areaRectanglesWithoutInsets(layer.area()));
             if (layer.positions().stream().anyMatch(
                     IndicatorPosition.targetCellPositions::contains))
-                newRectangleByArea.put(Area.TARGET_CELL,
-                        hintManager.areaRectangleWithoutInsets(Area.TARGET_CELL));
+                newRectanglesByArea.put(Area.TARGET_CELL,
+                        hintManager.areaRectanglesWithoutInsets(Area.TARGET_CELL));
             if (layer.positions().stream().anyMatch(
                     IndicatorPosition.activeWindowCornerPositions::contains))
-                newRectangleByArea.put(Area.ACTIVE_WINDOW,
-                        hintManager.areaRectangleWithoutInsets(Area.ACTIVE_WINDOW));
+                newRectanglesByArea.put(Area.ACTIVE_WINDOW,
+                        hintManager.areaRectanglesWithoutInsets(Area.ACTIVE_WINDOW));
         }
         Map<Point, HintRectangles> newHintRectanglesByPoint = new HashMap<>();
         for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
@@ -207,15 +207,15 @@ public class IndicatorManager implements ModeListener, ComboListener {
                          position -> !Objects.equals(newPointsByPosition.get(position),
                                  pointsByPosition.get(position))) ||
                  layer.area().size().source() != null &&
-                 !Objects.equals(newRectangleByArea.get(layer.area()),
-                         rectangleByArea.get(layer.area())) ||
+                 !Objects.equals(newRectanglesByArea.get(layer.area()),
+                         rectanglesByArea.get(layer.area())) ||
                  (layer.positionAnchor() != PositionAnchor.POINT ||
                   layer.endPositionAnchor() != PositionAnchor.POINT) &&
                  !newHintRectanglesByPoint.equals(hintRectanglesByPoint)))
                 layerNamesToAnchor.add(entry.getKey());
         }
         pointsByPosition = newPointsByPosition;
-        rectangleByArea = newRectangleByArea;
+        rectanglesByArea = newRectanglesByArea;
         hintRectanglesByPoint = newHintRectanglesByPoint;
         updateCopies(delta, previousRunningTimelineByPropertyPath);
         Map<String, IndicatorLayerConfiguration> layerByName =
@@ -312,10 +312,10 @@ public class IndicatorManager implements ModeListener, ComboListener {
     }
 
     private List<Point> points(IndicatorLayerConfiguration layer) {
-        if (layer.area().size().source() != null) {
-            Rectangle area = hintManager.areaRectangleWithoutInsets(layer.area());
-            return area == null ? List.of() : List.of(area.center());
-        }
+        if (layer.area().size().source() != null)
+            return hintManager.areaRectanglesWithoutInsets(layer.area()).stream()
+                              .map(Rectangle::center)
+                              .toList();
         List<Point> points = new ArrayList<>();
         for (IndicatorPosition position : layer.positions())
             points.addAll(pointsByPosition.getOrDefault(position, List.of(

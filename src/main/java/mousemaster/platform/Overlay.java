@@ -42,7 +42,7 @@ public interface Overlay {
                       Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
                       Set<String> layerNamesToAnchor,
                       Map<IndicatorPosition, List<Point>> pointsByPosition,
-                      Map<Area, Rectangle> rectangleByArea,
+                      Map<Area, List<Rectangle>> rectanglesByArea,
                       Map<Point, HintRectangles> hintRectanglesByPoint, int overlayZ,
                       boolean animating, boolean includeOriginalCursor);
 
