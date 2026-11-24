@@ -37,6 +37,14 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String matchIndexPlaceholder = "{matchindex}";
     public static final String matchCountPlaceholder = "{matchcount}";
 
+    public static boolean isBuiltInPlaceholder(String placeholder) {
+        return textObjectByPlaceholder.containsKey(placeholder) ||
+               placeholder.equals(multiplierPlaceholder) ||
+               placeholder.equals(fieldTextPlaceholder) ||
+               placeholder.equals(matchIndexPlaceholder) ||
+               placeholder.equals(matchCountPlaceholder);
+    }
+
     public List<IndicatorPosition> positions() {
         return endPosition == null ? List.of(position) : List.of(position, endPosition);
     }

@@ -223,6 +223,17 @@ class IndicatorLayerTest {
     }
 
     @Test
+    void aKeyAliasCannotHaveTheNameOfABuiltInPlaceholder() {
+        for (String name : List.of("multiplier", "fieldtext", "matchindex", "matchcount",
+                "targetword")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> parse("key-alias." + name + "=a"));
+            assertTrue(e.getMessage().contains("{" + name + "} is a placeholder"),
+                    e.getMessage());
+        }
+    }
+
+    @Test
     void aLayerWithAnEndPositionTakesItsAspectRatioFromItsPositions() {
         Mode mode = parse("idle-mode.indicator.position=last-selected-hint",
                 "idle-mode.indicator.end-position=target")

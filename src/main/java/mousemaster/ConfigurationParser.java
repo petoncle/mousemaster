@@ -2647,18 +2647,14 @@ public class ConfigurationParser {
     }
 
     /** Replaces each {alias} with the names of the alias's keys, except the unresolved
-     *  placeholders, which are replaced by the keys the combo matches, the placeholders of a text
-     *  object, which are replaced by the text at the target, and {multiplier}. */
+     *  placeholders, which are replaced by the keys the combo matches, and the built-in
+     *  placeholders, which the indicator fills in. */
     private static String parseText(String text, Map<String, KeyAlias> keyAliases,
                                     Set<String> unresolvedPlaceholders) {
         Matcher placeholders = UnresolvedAliasComboPropertyValue.placeholderPattern.matcher(text);
         return placeholders.replaceAll(match -> {
             if (unresolvedPlaceholders.contains(match.group()) ||
-                IndicatorLayerConfiguration.textObjectByPlaceholder.containsKey(match.group()) ||
-                match.group().equals(IndicatorLayerConfiguration.multiplierPlaceholder) ||
-                match.group().equals(IndicatorLayerConfiguration.fieldTextPlaceholder) ||
-                match.group().equals(IndicatorLayerConfiguration.matchIndexPlaceholder) ||
-                match.group().equals(IndicatorLayerConfiguration.matchCountPlaceholder))
+                IndicatorLayerConfiguration.isBuiltInPlaceholder(match.group()))
                 return match.group();
             if (!match.group(1).isEmpty())
                 throw new IllegalArgumentException("Invalid text " + text + ": " +
@@ -2872,6 +2868,9 @@ public class ConfigurationParser {
                         "Invalid key-alias property key");
             List<String> tokens = List.of(propertyValue.split("\\s+"));
             String aliasName = keyMatcher.group(1);
+            if (IndicatorLayerConfiguration.isBuiltInPlaceholder("{" + aliasName + "}"))
+                throw new IllegalArgumentException("Invalid key alias " + aliasName + ": {" +
+                                                   aliasName + "} is a placeholder of mousemaster");
             LayoutKeyAlias layoutKeyAlias = layoutKeyAliasByName.computeIfAbsent(
                     aliasName, name -> new LayoutKeyAlias());
             if (keyMatcher.group(2) == null) {

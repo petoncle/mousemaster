@@ -539,6 +539,8 @@ vim-mode.lens-indicator.text=<table cellpadding=3><tr><td>{targetlongword}</tabl
 Keys in a text:
 
 - `{alias}` shows the names of the keys of a [key alias](#key-aliases): `{exit}` shows `q p`.
+- A key alias cannot have the name of a built-in value, such as `{multiplier}` or `{fieldtext}`:
+  the configuration does not load.
 - If the value comes from a combo, `{alias}` shows the symbols of the alias keys that the combo
   pressed: `I`, `⇧`, `␣`. `{!alias}` shows the key that a `+!alias` pressed.
 - A remap between the combo and the value gives each key its own text: with
