@@ -54,6 +54,9 @@ class MotionSequenceTest {
             "x");
     private static final List<String> numberedLines =
             IntStream.rangeClosed(1, 15).mapToObj(number -> "line " + number).toList();
+    private static final List<TextContainer> twoColumns = List.of(
+            MousemasterHarness.container(0, 0, "cat one", "dog two", "cat three"),
+            MousemasterHarness.container(400, 0, "dog four", "cat five", "dog six"));
 
     @Test
     void ctrlShiftVPutsTheTargetOnTheCharacterNearestToTheMouse() throws IOException {
@@ -931,6 +934,23 @@ class MotionSequenceTest {
         assertEquals("vim-search-mode", harness.modeName());
         harness.keys("backspace");
         assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void nReadsTheLeftColumnToItsEndBeforeTheRightColumn() throws IOException {
+        MousemasterHarness harness = openContainers(twoColumns, 5, 10);
+        harness.keys("/ c a t enter");
+        assertEquals(new Point(0, 50), harness.target());
+        harness.keys("n");
+        assertEquals(new Point(400, 30), harness.target());
+    }
+
+    /** The left column has a match at the height of the target: n does not go there. */
+    @Test
+    void nFromALineWithNoMatchGoesToTheNextMatchOfItsColumn() throws IOException {
+        MousemasterHarness harness = openContainers(twoColumns, 405, 10);
+        harness.keys("/ c a t enter");
+        assertEquals(new Point(400, 30), harness.target());
     }
 
     @Test

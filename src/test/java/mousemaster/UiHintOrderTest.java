@@ -71,6 +71,15 @@ public class UiHintOrderTest {
     }
 
     @Test
+    void onlyAUiOcrOverlayHasAReadingOrder() throws IOException {
+        assertThrows(IllegalArgumentException.class,
+                () -> parse(uiMode + "ui-hint-mode.hint.ui-order=reading\n"));
+        String ocrMode = uiMode.replace("ui-vision", "ui-ocr");
+        assertEquals(UiHintOrder.READING,
+                uiHintOrder(parse(ocrMode + "ui-hint-mode.hint.ui-order=reading\n")));
+    }
+
+    @Test
     void theSameElementsGetTheSameRandomOrder() {
         List<UiElement> elements = new ArrayList<>();
         for (int i = 0; i < 10; i++)

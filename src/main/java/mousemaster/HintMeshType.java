@@ -151,6 +151,9 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         }
 
         public HintMeshType build() {
+            if (uiOrder == UiHintOrder.READING && type != HintMeshTypeType.UI_OCR)
+                throw new IllegalArgumentException("Invalid overlay.ui-order=reading: " +
+                                                   "only a ui-ocr overlay has a reading order");
             return new HintMeshType(type, area.build(),
                     gridShapeByFilter.build(HintGridShapeBuilder::build), uiOrder,
                     labelLength, visionDensity, visionMinSize, ocrUnit, ocrLanguage,

@@ -282,7 +282,7 @@ normal-mode.wheel.max-velocity=2000
   - A vertical nudge goes to the next row. In a series of vertical nudges, it goes to the cell
     nearest to the column where the series started.
   - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. The next row is the next
-    line in the order of the text.
+    line in the reading order.
   - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
     cell. A nudge that ends on a blank continues to the next character.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
@@ -1095,6 +1095,8 @@ ui-hint-mode.overlay.area-center=mouse
   first. The point is where it was when the scan started.
 - `random`: an order that looks random but does not change. The same elements always get the same
   labels.
+- `reading`, for a [`ui-ocr`](#ocr-ui-hints) overlay only: the elements are in the reading order
+  of the text.
 
 **`label-length`**: The length of the labels. It also applies to position history hints. Default:
 `shortest`.
@@ -1234,10 +1236,11 @@ text-hint-mode.overlay.ocr-unit=word
   container. Two words are in the same container if they are near, they have the same
   background, and no line is between them. A highlighted item of a list stays in the container of
   the list. Line numbers are a container of their own.
-- The order of the text is container by container, then line by line. The gaps that go fully
-  across the screen give the order of the containers. The gaps from left to right give rows.
-  Without them, the gaps from top to bottom give columns. Each row or column gets its order in the
-  same way.
+- The reading order is container by container, then line by line. The gaps that go fully across
+  the screen give the order of the containers. The gaps from left to right give rows. Without
+  them, the gaps from top to bottom give columns. Each row or column gets its order in the same
+  way. Without either kind of gap, the top container comes first, and the others get their
+  order in the same way.
 - On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
   scan is faster, and the text stays at 150% of its size or more.
 - On macOS, Apple Vision can miss a column of line numbers.
@@ -1362,8 +1365,8 @@ grid-mode.overlay.selection-keys=none | _{labels} -> selectionkey
 
 In a [`ui-ocr`](#ocr-ui-hints) overlay, `move-target-to.<point>` also takes the points of the
 text. A point is the center of a character or of an empty line. The points start from the character
-nearest to the target, and go across lines in the order of the text. The name of each point has
-one object of the text:
+nearest to the target, and go across lines in the reading order. The name of each point has one
+object of the text:
 
 | Object | Text |
 |--------|------|
@@ -1426,7 +1429,7 @@ presses nudge them. A press of `3` moves them a quarter across.
 |----------|---------|-------------|
 | `hotspots.cell-x-percent` | `0.5` | The place of the hotspot across its cell, from `0` to `1`. `1` is the last pixel of the cell. |
 | `hotspots.cell-y-percent` | `0.5` | The place of the hotspot down its cell, from `0` to `1`. |
-| `hotspots.cell-character-offset` | `0` | With a `ui-ocr` overlay, the hotspot is in the character that is this number of [characters](#points-of-the-text) after the first character of its cell. The count follows the order of the text. A negative number counts the characters before it. `-1` puts the hotspot of a match on the character before the match. The cell of a match of blanks only has no character. There, the count starts at the blank: `-1` is the character before the blank, and `1` the character after it. |
+| `hotspots.cell-character-offset` | `0` | With a `ui-ocr` overlay, the hotspot is in the character that is this number of [characters](#points-of-the-text) after the first character of its cell. The count follows the reading order. A negative number counts the characters before it. `-1` puts the hotspot of a match on the character before the match. The cell of a match of blanks only has no character. There, the count starts at the blank: `-1` is the character before the blank, and `1` the character after it. |
 
 The speed and nudge properties of `hotspots` are in [Movement properties](#movement-properties).
 
@@ -1769,11 +1772,14 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   `area=active-window`, a switch to another window moves the area.
 - **`move-target-to.<point>`** / **`move-to.<point>`**: See [Hint selection](#hint-selection).
 - **`cycle-next.hint`** / **`cycle-previous.hint`**: Move the target to the hotspot of the next or
-  the previous hint, in the order of the hints.
+  the previous hint. A grid has its hints row by row from the top, and UI hints are in their
+  `ui-order`.
   - The place of the target is a cell, and the side of the hotspot of that cell that the target is
-    on. The cell is the cell that the target is in, or else the nearest cell on the line of the
+    on. The cell is the cell that the target is in, or else the nearest cell at the height of the
     target.
-  - On a line with no hint, the target is before the first hint below it.
+  - With no cell at the height of the target, the next hint is the first hint below the target.
+  - With `ui-order=reading`, the place of the target is the character nearest to it, in the
+    reading order.
   - After the last hint, or before the first one, the target does not move, and `ismovefailed` is
     pressed.
   - **`overlay.cycle-wrap-enabled`**: If `true`, the hint after the last one is the first one, and

@@ -7,6 +7,7 @@ public enum UiHintOrder {
     LEFT_TO_RIGHT(null),
     RIGHT_TO_LEFT(null),
     RANDOM(null),
+    READING(null),
     ACTIVE_SCREEN_CENTER(AreaCenter.ACTIVE_SCREEN_CENTER),
     MOUSE(AreaCenter.MOUSE),
     TARGET(AreaCenter.TARGET),
@@ -14,7 +15,6 @@ public enum UiHintOrder {
     ACTIVE_WINDOW_CENTER(AreaCenter.ACTIVE_WINDOW_CENTER),
     LAST_OVERLAY_AREA_CENTER(AreaCenter.LAST_OVERLAY_AREA_CENTER);
 
-    /** The point the nearest elements come first from, null for an edge. */
     private final AreaCenter center;
 
     UiHintOrder(AreaCenter center) {

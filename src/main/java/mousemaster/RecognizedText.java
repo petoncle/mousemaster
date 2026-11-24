@@ -676,7 +676,7 @@ public class RecognizedText {
         return -1;
     }
 
-    private int nearestCharacterIndex(Point point) {
+    public int nearestCharacterIndex(Point point) {
         int nearestCharacterIndex = 0;
         double nearestDistance = Double.MAX_VALUE;
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
