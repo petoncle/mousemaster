@@ -12,9 +12,15 @@ shown.
 | [SLF4J](https://www.slf4j.org) | 2.0.15 | (C) QOS.ch Sarl | MIT |
 | [Gson](https://github.com/google/gson) | 2.12.1 | (C) Google Inc. | Apache-2.0 |
 | [jsoup](https://jsoup.org) | 1.19.1 | (C) Jonathan Hedley | MIT |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the PP-OCRv6 tiny text detection model in text-detection.onnx; the PP-OCRv6 tiny text recognition model, modified by mousemaster, in each text-recognition-*.onnx; the PP-OCRv6 characters in text-recognition-latin-cyrillic.txt; the PP-OCRv5 characters in text-recognition-cjk.txt) | 3.7.0 | (C) PaddlePaddle Authors | Apache-2.0 |
 
 The text of every license shown accompanies this file, SLF4J's and jsoup's MIT texts as
 MIT-SLF4J.txt and MIT-jsoup.txt.
+
+Each text-recognition-*.onnx is the PP-OCRv6 tiny text recognition model, modified by mousemaster
+for one group of scripts. It reads lines 32 pixels high and gives one output every 4 pixels, or 8
+pixels for cjk and korean. Its output layer keeps the characters of the .txt file of the same name.
+Its training continued on screen text.
 
 Qt and QtJambi are embedded unmodified. Their source is available from
 https://code.qt.io/cgit/qt/qtbase.git and https://github.com/OmixVisualization/qtjambi.

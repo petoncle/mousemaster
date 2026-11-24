@@ -292,15 +292,9 @@ public class WindowsTextRecognizer implements TextRecognizer {
         finally {
             Combase.INSTANCE.WindowsDeleteString(string);
         }
-        Rectangle bounds = capture.rectangle();
-        double xRatio = (double) bounds.width() / capture.scaledWidth();
-        double yRatio = (double) bounds.height() / capture.scaledHeight();
-        int x = (int) Math.floor(bounds.x() + rect.getFloat(0) * xRatio);
-        int y = (int) Math.floor(bounds.y() + rect.getFloat(4) * yRatio);
-        int right = (int) Math.ceil(bounds.x() + (rect.getFloat(0) + rect.getFloat(8)) * xRatio);
-        int bottom =
-                (int) Math.ceil(bounds.y() + (rect.getFloat(4) + rect.getFloat(12)) * yRatio);
-        return new Word(text, new Rectangle(x, y, right - x, bottom - y), List.of());
+        return new Word(text, capture.desktopRectangle(rect.getFloat(0), rect.getFloat(4),
+                rect.getFloat(0) + rect.getFloat(8), rect.getFloat(4) + rect.getFloat(12)),
+                List.of());
     }
 
 }

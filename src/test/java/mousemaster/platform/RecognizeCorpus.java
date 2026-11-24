@@ -22,7 +22,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * Scores the text recognizer of the OS on the pages of CaptureCorpus, CaptureWebsiteCorpus and
+ * Scores a text recognizer on the pages of CaptureCorpus, CaptureWebsiteCorpus and
  * CaptureAppCorpus. A word of a page is right when one recognized word has its text and its
  * center in the rectangle of the word. A word of a page with spaces after NFKC, such as a row of
  * an app, counts each of its words: each is right when a recognized word in the rectangle has
@@ -44,19 +44,22 @@ public class RecognizeCorpus {
 
     /**
      * With a directory as the first argument, the recognized words of each page are the words
-     * that another recognizer wrote there, in the format of the words of the page. The other
-     * arguments keep the pages whose name starts with one of them. The mistakes of the held-out
-     * pages are not printed. The recognizer reads the pages once for their words, then three
-     * times in a random order for the fastest run of each page. So the run before a page is of
-     * another page, and a recognizer that keeps the text of its last run reads the page again.
+     * that another recognizer wrote there, in the format of the words of the page. With onnx as
+     * the first argument, OnnxTextRecognizer reads the pages. The other arguments keep the pages
+     * whose name starts with one of them. The mistakes of the held-out pages are not printed.
+     * The recognizer reads the pages once for their words, then three times in a random order for
+     * the fastest run of each page. So the run before a page is of another page, and a recognizer
+     * that keeps the text of its last run reads the page again.
      */
     public static void main(String[] args) throws IOException {
         Path recognizedWordDirectory = args.length > 0 && Files.isDirectory(Path.of(args[0])) ?
                 Path.of(args[0]) : null;
-        List<String> prefixes =
-                List.of(args).subList(recognizedWordDirectory == null ? 0 : 1, args.length);
+        boolean onnx = args.length > 0 && args[0].equals("onnx");
+        List<String> prefixes = List.of(args).subList(
+                recognizedWordDirectory == null && !onnx ? 0 : 1, args.length);
         TextRecognizer recognizer = recognizedWordDirectory != null ? null :
-                Os.macos ? new MacosTextRecognizer() : new WindowsTextRecognizer();
+                onnx ? new OnnxTextRecognizer() :
+                        Os.macos ? new MacosTextRecognizer() : new WindowsTextRecognizer();
         Path directory = Path.of("src/test/resources/vision");
         List<String> pages;
         try (Stream<Path> files = Files.list(directory)) {

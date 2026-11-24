@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static mousemaster.platform.DesktopCapture.bytesPerPixel;
+
 class StillScreenWait {
 
     enum State {WAITING, MOVED, UNCHANGED}
@@ -18,7 +20,6 @@ class StillScreenWait {
     private static final Duration maxWaitDuration = Duration.ofMillis(500);
     private static final double bandAreaHeightPercent = 0.125;
     private static final int minBandHeightPixelCount = 32;
-    private static final int bytesPerPixel = 3;
     private static final int chunkCountInRow = 10;
     private static final double minChangedChunkPercent = 0.25;
     private static final double minBestOffsetChunkPercent = 0.25;

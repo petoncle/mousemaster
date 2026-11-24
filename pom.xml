@@ -34,6 +34,7 @@
         <mainClass>mousemaster.platform.windows.WindowsMain</mainClass>
         <jna.version>5.13.0</jna.version> <!-- Check https://www.graalvm.org/latest/reference-manual/native-image/metadata/ -->
         <qtjambi.version>6.8.2</qtjambi.version>
+        <argLine/>
     </properties>
     <dependencies>
         <dependency>
@@ -310,6 +311,7 @@
                                     <excludes>
                                         <exclude>**/*.gz</exclude> <!-- Exclude compressed resources from filtering. -->
                                         <exclude>licenses/**</exclude> <!-- Exclude license texts from filtering. -->
+                                        <exclude>**/*.onnx</exclude> <!-- Exclude models from filtering. -->
                                     </excludes>
                                 </resource>
                             </resources>
@@ -388,6 +390,18 @@
                 <configuration>
                     <source>${maven.compiler.source}</source>
                     <target>${maven.compiler.source}</target>
+                    <compilerArgs>
+                        <arg>--add-modules</arg>
+                        <arg>jdk.incubator.vector</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>--add-modules jdk.incubator.vector ${argLine}</argLine>
                 </configuration>
             </plugin>
 

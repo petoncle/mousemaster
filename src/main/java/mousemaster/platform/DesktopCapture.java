@@ -9,6 +9,8 @@ import mousemaster.qt.ImageChunks;
 public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
                              int scaledWidth, int scaledHeight) {
 
+    public static final int bytesPerPixel = 3;
+
     /** The pixels of a captured frame, read where the frame is. */
     public interface BgraRows {
         /** Copies the B8G8R8A8 pixels of the rows from fromY until toY, in the columns from x
@@ -19,7 +21,7 @@ public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
     /** Averages each source block of the captured rows into one rgb pixel. */
     public static byte[] boxDownscaledRgb(BgraRows rows, Rectangle rectangle,
                                           int scaledWidth, int scaledHeight) {
-        byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
+        byte[] rgb = new byte[scaledWidth * scaledHeight * bytesPerPixel];
         int[] columns = new int[scaledWidth + 1];
         for (int scaledX = 0; scaledX <= scaledWidth; scaledX++)
             columns[scaledX] = scaledX * rectangle.width() / scaledWidth;
@@ -61,7 +63,7 @@ public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
                     }
                     // A division by multiplication, exact for any sum under 2^32 / samples.
                     long inverse = (1L << 32) / (bandHeight * (toX - fromX)) + 1;
-                    int scaledPixel = (scaledY * scaledWidth + scaledX) * 3;
+                    int scaledPixel = (scaledY * scaledWidth + scaledX) * bytesPerPixel;
                     rgb[scaledPixel] = (byte) (red * inverse >>> 32);
                     rgb[scaledPixel + 1] = (byte) (green * inverse >>> 32);
                     rgb[scaledPixel + 2] = (byte) (blue * inverse >>> 32);
@@ -69,6 +71,16 @@ public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
             }
         });
         return rgb;
+    }
+
+    /** The rectangle on the desktop of the area of the scaled pixels. */
+    public Rectangle desktopRectangle(double left, double top, double right, double bottom) {
+        double xRatio = (double) rectangle.width() / scaledWidth;
+        double yRatio = (double) rectangle.height() / scaledHeight;
+        int x = (int) Math.floor(rectangle.x() + left * xRatio);
+        int y = (int) Math.floor(rectangle.y() + top * yRatio);
+        return new Rectangle(x, y, (int) Math.ceil(rectangle.x() + right * xRatio) - x,
+                (int) Math.ceil(rectangle.y() + bottom * yRatio) - y);
     }
 
 }
