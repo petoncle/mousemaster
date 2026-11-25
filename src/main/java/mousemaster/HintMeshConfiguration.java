@@ -9,7 +9,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     boolean visible,
                                     boolean excludeFromCapture,
                                     boolean mouseFollowsTarget,
-                                    boolean targetFollowsOverlayCenter,
+                                    TargetFollows targetFollows,
                                     HintMeshType type,
                                     ScreenFilterMap<HintMeshKeys> keysByFilter,
                                     ScreenFilterMap<HintMeshStyle> styleByFilter,
@@ -29,7 +29,7 @@ public record HintMeshConfiguration(boolean enabled,
         private Boolean visible;
         private Boolean excludeFromCapture;
         private Boolean mouseFollowsTarget;
-        private Boolean targetFollowsOverlayCenter;
+        private TargetFollows targetFollows;
         private final HintMeshTypeBuilder type = new HintMeshTypeBuilder();
         private final ScreenFilterMapBuilder<HintMeshKeysBuilder, HintMeshKeys>
                 keysByFilter = new ScreenFilterMapBuilder<>();
@@ -66,9 +66,8 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
-        public HintMeshConfigurationBuilder targetFollowsOverlayCenter(
-                Boolean targetFollowsOverlayCenter) {
-            this.targetFollowsOverlayCenter = targetFollowsOverlayCenter;
+        public HintMeshConfigurationBuilder targetFollows(TargetFollows targetFollows) {
+            this.targetFollows = targetFollows;
             return this;
         }
 
@@ -159,8 +158,8 @@ public record HintMeshConfiguration(boolean enabled,
             return mouseFollowsTarget;
         }
 
-        public Boolean targetFollowsOverlayCenter() {
-            return targetFollowsOverlayCenter;
+        public TargetFollows targetFollows() {
+            return targetFollows;
         }
 
         public ScreenFilterMapBuilder<HintMeshKeysBuilder, HintMeshKeys> keysByFilter() {
@@ -209,7 +208,7 @@ public record HintMeshConfiguration(boolean enabled,
 
         public HintMeshConfiguration build() {
             return new HintMeshConfiguration(enabled, visible, excludeFromCapture,
-                    mouseFollowsTarget, targetFollowsOverlayCenter,
+                    mouseFollowsTarget, targetFollows,
                     type.build(),
                     keysByFilter.build(HintMeshKeysBuilder::build),
                     styleByFilter.build(HintMeshStyleBuilder::build),

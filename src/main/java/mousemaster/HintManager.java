@@ -76,6 +76,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** The area of the overlay the current mode was entered from, unzoomed. */
     private Rectangle lastOverlayArea;
     private Point detachedTarget;
+    private Point matchCycleStartPoint;
     private final Mover targetMover = new Mover();
     private final Mover hotspotMover = new Mover();
     private double cellXPercent = 0.5;
@@ -382,7 +383,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void shrinkOverlay(boolean horizontal, boolean forward) {
         Rectangle area = overlayArea();
         if (area == null || pendingUiHintQuery != null ||
-            currentMode.hintMesh().targetFollowsOverlayCenter() &&
+            currentMode.hintMesh().targetFollows() == TargetFollows.OVERLAY_CENTER &&
             mouseManager.jumping(horizontal, forward))
             return;
         areaOverride = new Rectangle(
@@ -412,7 +413,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void moveOverlayToArea(boolean horizontal, boolean forward) {
         Rectangle area = overlayArea();
         if (area == null || pendingUiHintQuery != null ||
-            currentMode.hintMesh().targetFollowsOverlayCenter() &&
+            currentMode.hintMesh().targetFollows() == TargetFollows.OVERLAY_CENTER &&
             mouseManager.jumping(horizontal, forward))
             return;
         int direction = forward ? 1 : -1;
@@ -1065,6 +1066,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             detachedTarget = null;
         else if (detachedTarget == null)
             detachedTarget = new Point(mouseX, mouseY);
+        if (!sameMode)
+            matchCycleStartPoint = target();
         targetMover.modeChanged(newMode.target());
         if (newMode.hintMesh().mouseFollowsTarget())
             targetMover.stopMoves();
@@ -1301,8 +1304,16 @@ public class HintManager implements ModeListener, MousePositionListener {
                 hintMeshConfiguration.type().type() == HintMeshTypeType.GRID &&
                 (center == AreaCenter.TARGET ||
                  center == AreaCenter.MOUSE && hintMeshConfiguration.mouseFollowsTarget());
-        if (hintMeshConfiguration.targetFollowsOverlayCenter() && !gridFollowsTarget)
-            moveTargetToOverlayCenter();
+        switch (hintMeshConfiguration.targetFollows()) {
+            case OVERLAY_CENTER -> {
+                if (!gridFollowsTarget)
+                    moveTargetToOverlayCenter();
+            }
+            case NEXT_MATCH -> moveTargetToCycledMatch(1);
+            case PREVIOUS_MATCH -> moveTargetToCycledMatch(-1);
+            case NONE -> {
+            }
+        }
     }
 
     private static Rectangle hintCenterBounds(List<Hint> hints, Zoom zoom) {
@@ -1587,25 +1598,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         return matchElements.size();
     }
 
-    /** -1 without a target match. */
+    /** -1 without a target match. The right edge of a match is not in it: matches can touch. */
     public int targetMatchIndex() {
-        int matchIndex = matchIndex(target());
-        if (matchIndex == -1 && currentMode.hintMesh().filter() == HintFilter.MATCHES) {
-            Point cycledHotspot = cycledHotspot(1);
-            if (cycledHotspot != null)
-                matchIndex = matchIndex(cycledHotspot);
-        }
-        return matchIndex;
-    }
-
-    /** Two matches can touch: the right edge of a match is not in it. */
-    private int matchIndex(Point point) {
+        Point target = target();
         for (int matchIndex = 0; matchIndex < matchElements.size(); matchIndex++) {
             Rectangle matchRectangle = matchElements.get(matchIndex).rectangle();
-            if (point.x() >= matchRectangle.x() &&
-                point.x() < matchRectangle.x() + matchRectangle.width() &&
-                point.y() >= matchRectangle.y() &&
-                point.y() < matchRectangle.y() + matchRectangle.height())
+            if (target.x() >= matchRectangle.x() &&
+                target.x() < matchRectangle.x() + matchRectangle.width() &&
+                target.y() >= matchRectangle.y() &&
+                target.y() < matchRectangle.y() + matchRectangle.height())
                 return matchIndex;
         }
         return -1;
@@ -3144,98 +3145,126 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void cycleHint(boolean forward, int multiplier) {
-        Point hotspot = cycledHotspot((forward ? 1 : -1) * Math.max(1, multiplier));
-        if (hotspot == null) {
+        List<Rectangle> hintCells = hintMesh == null ? List.of() :
+                hintMesh.hints().stream()
+                        .filter(HintManager::hasCell)
+                        .map(hint -> unzoomedHintCell(hint, currentZoom))
+                        .toList();
+        Map<Rectangle, Point> hotspotByCell = hotspotByCell(hintCells);
+        Point target = target();
+        Rectangle cycledCell = cycledCell(hintCells, hotspotByCell, target,
+                (forward ? 1 : -1) * Math.max(1, multiplier));
+        if (cycledCell == null) {
             moveFailed = true;
             return;
         }
+        Point hotspot = hotspotByCell.get(cycledCell);
+        moveMatchCycleStartPoint(target, hotspot, cycledCell, forward);
         moveTargetTo(hotspot);
     }
 
-    /** Null when the cycle has no place to go. */
-    private Point cycledHotspot(int offset) {
-        List<Hint> hints = hintMesh == null ? List.of() :
-                hintMesh.hints().stream().filter(HintManager::hasCell).toList();
-        if (hints.isEmpty())
-            return null;
+    /** The match cycle then gives the match of cycledCell, while it matches the text. */
+    private void moveMatchCycleStartPoint(Point target, Point hotspot, Rectangle cycledCell,
+                                          boolean forward) {
+        TargetFollows targetFollows = currentMode.hintMesh().targetFollows();
+        boolean nextMatch = targetFollows == TargetFollows.NEXT_MATCH;
+        if (!nextMatch && targetFollows != TargetFollows.PREVIOUS_MATCH)
+            return;
+        boolean wrapped = forward && compareInReadingOrder(hotspot, target) < 0;
+        matchCycleStartPoint = forward == nextMatch && !wrapped ? target :
+                recognizedText.movedCharacterRectangle(cycledCell, nextMatch ? -1 : 1).center();
+    }
+
+    private void moveTargetToCycledMatch(int offset) {
+        List<Rectangle> matchCells = matchElements.stream().map(UiElement::rectangle).toList();
+        Map<Rectangle, Point> hotspotByCell = hotspotByCell(matchCells);
+        Rectangle cycledCell = cycledCell(matchCells, hotspotByCell, matchCycleStartPoint, offset);
+        moveTargetTo(cycledCell == null ? matchCycleStartPoint : hotspotByCell.get(cycledCell));
+    }
+
+    private Map<Rectangle, Point> hotspotByCell(List<Rectangle> cells) {
         Map<Rectangle, Point> savedPositionByHintCell =
                 savedPositionByHintCell(savedPositionHistory(currentMode.hintMesh()));
         Set<Screen> screens = screenManager.screens();
-        List<Rectangle> cells = new ArrayList<>();
         Map<Rectangle, Point> hotspotByCell = new HashMap<>();
-        for (Hint hint : hints) {
-            Rectangle cell = unzoomedHintCell(hint, currentZoom);
+        for (Rectangle cell : cells) {
             Point savedPosition = savedPositionByHintCell.get(cell);
-            cells.add(cell);
             hotspotByCell.put(cell, savedPosition != null ? savedPosition :
-                    cellHotspot(cell, unzoomedHintCenter(hint, currentZoom), screens));
+                    cellHotspot(cell, cell.center(), screens));
         }
+        return hotspotByCell;
+    }
+
+    /** Null when the cycle has no place to go. */
+    private Rectangle cycledCell(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
+                                 Point point, int offset) {
+        if (cells.isEmpty())
+            return null;
         boolean compareCells = currentMode.hintMesh().cycleComparison() == CycleComparison.CELL;
         int cycledHintIndex = currentMode.hintMesh().type().order() == UiHintOrder.READING ?
-                cycledHintIndexInReadingOrder(cells, hotspotByCell, offset, compareCells) :
-                cycledHintIndexInRows(cells, hotspotByCell, offset, compareCells);
+                cycledHintIndexInReadingOrder(cells, hotspotByCell, point, offset, compareCells) :
+                cycledHintIndexInRows(cells, hotspotByCell, point, offset, compareCells);
         if (currentMode.hintMesh().cycleWrapEnabled())
             cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
         else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size())
             return null;
-        return hotspotByCell.get(cells.get(cycledHintIndex));
+        return cells.get(cycledHintIndex);
     }
 
     private int cycledHintIndexInRows(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
-                                      int offset, boolean compareCells) {
-        Point target = target();
-        int targetHintIndex = -1;
-        double targetHintDistance = 0;
+                                      Point point, int offset, boolean compareCells) {
+        int pointHintIndex = -1;
+        double pointHintDistance = 0;
         for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
             Rectangle cell = cells.get(hintIndex);
-            if (target.y() < cell.y() || target.y() >= cell.y() + cell.height())
+            if (point.y() < cell.y() || point.y() >= cell.y() + cell.height())
                 continue;
-            double distance = Math.abs(cell.nearestPixel(target.x(), target.y()).x() - target.x());
-            if (targetHintIndex == -1 || distance < targetHintDistance) {
-                targetHintIndex = hintIndex;
-                targetHintDistance = distance;
+            double distance = Math.abs(cell.nearestPixel(point.x(), point.y()).x() - point.x());
+            if (pointHintIndex == -1 || distance < pointHintDistance) {
+                pointHintIndex = hintIndex;
+                pointHintDistance = distance;
             }
         }
-        if (targetHintIndex == -1) {
+        if (pointHintIndex == -1) {
             int belowHintIndex = cells.size();
             for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
-                if (cells.get(hintIndex).y() > target.y()) {
+                if (cells.get(hintIndex).y() > point.y()) {
                     belowHintIndex = hintIndex;
                     break;
                 }
             }
             return offset > 0 ? belowHintIndex + offset - 1 : belowHintIndex + offset;
         }
-        Rectangle targetCell = cells.get(targetHintIndex);
-        double targetHotspotX = hotspotByCell.get(targetCell).x();
-        boolean hintAfterTarget = compareCells ? target.x() < targetCell.x() :
-                target.x() < targetHotspotX;
-        boolean hintBeforeTarget = compareCells ?
-                target.x() >= targetCell.x() + targetCell.width() :
-                target.x() > targetHotspotX;
+        Rectangle pointCell = cells.get(pointHintIndex);
+        double pointCellHotspotX = hotspotByCell.get(pointCell).x();
+        boolean hintAfterPoint = compareCells ? point.x() < pointCell.x() :
+                point.x() < pointCellHotspotX;
+        boolean hintBeforePoint = compareCells ?
+                point.x() >= pointCell.x() + pointCell.width() :
+                point.x() > pointCellHotspotX;
         return offset > 0 ?
-                (hintAfterTarget ? targetHintIndex : targetHintIndex + 1) + offset - 1 :
-                (hintBeforeTarget ? targetHintIndex : targetHintIndex - 1) + offset + 1;
+                (hintAfterPoint ? pointHintIndex : pointHintIndex + 1) + offset - 1 :
+                (hintBeforePoint ? pointHintIndex : pointHintIndex - 1) + offset + 1;
     }
 
     private int cycledHintIndexInReadingOrder(List<Rectangle> cells,
                                               Map<Rectangle, Point> hotspotByCell,
-                                              int offset, boolean compareCells) {
-        Point target = target();
+                                              Point point, int offset,
+                                              boolean compareCells) {
         IntFunction<Point> hintStart = hintIndex -> compareCells ?
                 new Point(cells.get(hintIndex).x(), cells.get(hintIndex).center().y()) :
                 hotspotByCell.get(cells.get(hintIndex));
-        IntPredicate holdsTarget = hintIndex -> compareCells ?
-                cells.get(hintIndex).contains(target.x(), target.y()) :
-                compareInReadingOrder(hotspotByCell.get(cells.get(hintIndex)), target) == 0;
-        int firstHintIndexAfterTarget = firstIndexFailing(cells.size(),
-                hintIndex -> compareInReadingOrder(hintStart.apply(hintIndex), target) <= 0);
+        IntPredicate holdsPoint = hintIndex -> compareCells ?
+                cells.get(hintIndex).contains(point.x(), point.y()) :
+                compareInReadingOrder(hotspotByCell.get(cells.get(hintIndex)), point) == 0;
+        int firstHintIndexAfterPoint = firstIndexFailing(cells.size(),
+                hintIndex -> compareInReadingOrder(hintStart.apply(hintIndex), point) <= 0);
         if (offset > 0)
-            return firstHintIndexAfterTarget + offset - 1;
-        int lastHintIndexBeforeTarget = firstHintIndexAfterTarget - 1;
-        while (lastHintIndexBeforeTarget >= 0 && holdsTarget.test(lastHintIndexBeforeTarget))
-            lastHintIndexBeforeTarget--;
-        return lastHintIndexBeforeTarget + offset + 1;
+            return firstHintIndexAfterPoint + offset - 1;
+        int lastHintIndexBeforePoint = firstHintIndexAfterPoint - 1;
+        while (lastHintIndexBeforePoint >= 0 && holdsPoint.test(lastHintIndexBeforePoint))
+            lastHintIndexBeforePoint--;
+        return lastHintIndexBeforePoint + offset + 1;
     }
 
     private static int firstIndexFailing(int size, IntPredicate test) {

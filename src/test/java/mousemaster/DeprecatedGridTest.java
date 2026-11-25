@@ -32,7 +32,7 @@ class DeprecatedGridTest {
         assertTrue(hint.enabled());
         assertFalse(hint.visible());
         assertFalse(hint.mouseFollowsTarget());
-        assertFalse(hint.targetFollowsOverlayCenter());
+        assertEquals(TargetFollows.NONE, hint.targetFollows());
         assertEquals(AreaSizeSource.ACTIVE_WINDOW,
                 hint.type().area().size().source());
         assertEquals(HintCellSizing.HintCellSizingType.FIT, layout(hint).cellSizing().type());
@@ -57,7 +57,7 @@ class DeprecatedGridTest {
                 "grid-mode.grid.synchronization=mouse-follows-grid-center");
         assertTrue(hint.visible());
         assertTrue(hint.mouseFollowsTarget());
-        assertTrue(hint.targetFollowsOverlayCenter());
+        assertEquals(TargetFollows.OVERLAY_CENTER, hint.targetFollows());
         assertEquals(1, layout(hint).maxRowCount());
         assertEquals(3, layout(hint).maxColumnCount());
         assertEquals(Color.parse("#00FF00"), style(hint).boxBorderColor());

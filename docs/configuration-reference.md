@@ -665,8 +665,8 @@ grid-mode.element-indicator.fill-opacity=0
 A layer also takes two areas of the [match](#the-match) of a `ui-ocr` overlay. The overlay `area`
 does not take them.
 
-- `target-match`: the match that the target is in, or else, with `filter=matches`, the match
-  that `cycle-next.hint` goes to. With no target match, the layer does not show.
+- `target-match`: the match that the target is in. With no target match, the layer does not
+  show.
 - `matches`: each match. The layer shows on each one.
 
 ### Shadow
@@ -1311,10 +1311,8 @@ search-mode.overlay.filter=matches
   of the last scan. `ismatchtextempty` is pressed while the mode has no text to match: no
   `match-register`, or a register with no text.
 - `{matchcount}` in the [text](#text) of an indicator layer shows the number of matches in the
-  text of the last scan, whatever the `filter`. `{matchindex}` shows the place of the target
-  match among them, from 1, or `-` without a target match. The target match is the match that
-  the target is in. While the hints are on the matches and the target is in no match, the target
-  match is the match that `cycle-next.hint` goes to.
+  text of the last scan, whatever the `filter`. `{matchindex}` shows the place of the match that
+  the target is in, from 1, or `-` if the target is in no match.
 - A switch between two modes that differ only by these properties builds the hints from the text
   of the last scan.
 
@@ -1331,7 +1329,7 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. |
+| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes then to the [match](#the-match) that `cycle-next.hint` goes to from a start place. At the start of the mode, the start place is the place of the target. `previous-match` uses `cycle-previous.hint`. When the cycle has no place to go, the target goes to the start place. A `cycle-next.hint` with `next-match`, or a `cycle-previous.hint` with `previous-match`, puts the start place where the target was. The other command, or a `cycle-next.hint` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 

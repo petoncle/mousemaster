@@ -57,7 +57,7 @@ class FieldTest {
         MousemasterHarness harness = new MousemasterHarness(configurationPath,
                 List.of(MousemasterHarness.container(0, 0, "foo(bar) Bar baz fête ê^xÊ Ő")));
         harness.moveMouse(5, 10);
-        harness.keys("f1 wait-100");
+        harness.keys("wait-1 f1 wait-100");
         return harness;
     }
 
@@ -360,25 +360,24 @@ class FieldTest {
     }
 
     @Test
-    void aLayerOnTheTargetMatchShowsOnTheMatchThatEnterGoesTo() throws IOException {
+    void aLayerOnTheTargetMatchShowsOnTheMatchThatTheTargetIsIn() throws IOException {
         MousemasterHarness harness = open("search-mode.target-match-indicator.shape=rectangle",
                 "search-mode.target-match-indicator.area=target-match");
-        assertEquals(List.of(), drawnRectangles(harness, "target-match-indicator"));
         harness.keys("b a");
+        assertEquals(List.of(), drawnRectangles(harness, "target-match-indicator"));
+        harness.keys("enter");
         assertEquals(List.of(new Rectangle(40, 0, 20, 20)),
-                drawnRectangles(harness, "target-match-indicator"));
-        harness.keys("enter enter");
-        assertEquals(List.of(new Rectangle(130, 0, 20, 20)),
                 drawnRectangles(harness, "target-match-indicator"));
     }
 
-    /** Before the first Enter, the target match is the match that Enter goes to. */
     @Test
     void matchindexAndMatchcountShowTheTargetMatchAndTheNumberOfMatches() throws IOException {
         MousemasterHarness harness = open("search-register.text=ba",
                 "search-mode.indicator.text={matchindex}/{matchcount}");
+        assertEquals("-/2", harness.drawnIndicator().layerByName().get("indicator").text());
+        harness.keys("enter");
         assertEquals("1/2", harness.drawnIndicator().layerByName().get("indicator").text());
-        harness.keys("enter enter");
+        harness.keys("enter");
         assertEquals("2/2", harness.drawnIndicator().layerByName().get("indicator").text());
     }
 
@@ -391,13 +390,30 @@ class FieldTest {
         assertEquals("2/2", harness.drawnIndicator().layerByName().get("indicator").text());
     }
 
+    /** Counted from the current target, the second key would skip the ba of bar. */
     @Test
-    void matchindexIsADashWhenTheTargetIsInNoMatchAndTheOverlayKeepsEachHint()
-            throws IOException {
-        MousemasterHarness harness = open("search-mode.overlay.filter=none",
-                "search-mode.indicator.text={matchindex}/{matchcount}");
+    void targetFollowsNextMatchCountsFromThePlaceOfTheTargetAtTheModeStart() throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
+                "search-mode.hotspots.cell-x-percent=0");
+        harness.keys("b");
+        assertEquals(new Point(40, 10), harness.target());
+        harness.keys("a");
+        assertEquals(new Point(40, 10), harness.target());
+    }
+
+    @Test
+    void targetFollowsNextMatchPutsTheTargetBackWithoutAMatch() throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match");
+        harness.keys("b a q");
+        assertEquals(new Point(5, 10), harness.target());
+    }
+
+    @Test
+    void targetFollowsPreviousMatchGoesToTheMatchBeforeThePlaceOfTheTarget() throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.target-follows=previous-match",
+                "search-mode.overlay.cycle-wrap-enabled=true");
         harness.keys("b a");
-        assertEquals("-/2", harness.drawnIndicator().layerByName().get("indicator").text());
+        assertEquals(new Point(140, 10), harness.target());
     }
 
     @Test

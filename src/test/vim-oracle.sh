@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs vim 9.2 on a page from a start place, and prints the text, the line and the character of
 # the cursor, and the registers that are not empty: the expected result of a sequence test.
+# incsearch is on, as the vim mode puts the target on the match while a search is typed.
 # Each command is typed with its own feedkeys(), so a command that fails does not stop the next
 # ones, as a key of the vim mode does not. An Escape must end its command: in one feedkeys(), vim
 # can read Escape and the next key as one Alt key. A command is in the notation of a double-quoted
@@ -13,6 +14,8 @@ shift 3
 script=$(mktemp)
 output=$(mktemp)
 {
+    printf '%s\n' "set incsearch"
+    printf '%s\n' "call test_override('char_avail', 1)"
     printf '%s\n' "call setcursorcharpos($line, $character)"
     for command in "$@"; do
         printf '%s\n' "call feedkeys(\"$command\", 'tx')"

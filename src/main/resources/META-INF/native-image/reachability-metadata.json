@@ -6639,7 +6639,7 @@
             "boolean",
             "boolean",
             "boolean",
-            "boolean",
+            "mousemaster.TargetFollows",
             "mousemaster.HintMeshType",
             "mousemaster.ScreenFilterMap",
             "mousemaster.ScreenFilterMap",
@@ -6680,7 +6680,7 @@
           "parameterTypes": []
         },
         {
-          "name": "targetFollowsOverlayCenter",
+          "name": "targetFollows",
           "parameterTypes": []
         },
         {

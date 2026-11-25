@@ -86,7 +86,7 @@ public class ConfigurationParser {
         HintMeshConfigurationBuilder gridHintMesh = defaultHintMesh();
         gridHintMesh.visible(false)
                     .mouseFollowsTarget(false)
-                    .targetFollowsOverlayCenter(false);
+                    .targetFollows(TargetFollows.NONE);
         gridHintMesh.type().gridShape(AnyScreenFilter.ANY_SCREEN_FILTER)
                     .cellSizingType(HintCellSizing.HintCellSizingType.FIT)
                     .maxRowCount(2)
@@ -198,7 +198,7 @@ public class ConfigurationParser {
                 .visible(true)
                 .excludeFromCapture(false)
                 .mouseFollowsTarget(true)
-                .targetFollowsOverlayCenter(false);
+                .targetFollows(TargetFollows.NONE);
         hintMesh.keys(AnyScreenFilter.ANY_SCREEN_FILTER)
                 .selectionKeys(List.of())
                 .rowKeyOffset(0);
@@ -3481,7 +3481,7 @@ public class ConfigurationParser {
             case "visible" -> ModePropertyHandler.of(prefix.append("visible"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.visible(v));
             case "exclude-from-capture" -> ModePropertyHandler.of(prefix.append("excludeFromCapture"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.excludeFromCapture(v));
             case "mouse-follows" -> ModePropertyHandler.of(prefix.append("mouseFollowsTarget"), v -> parseMouseFollows("overlay.mouse-follows", v), v -> hintMeshBuilder.mouseFollowsTarget(v));
-            case "target-follows" -> ModePropertyHandler.of(prefix.append("targetFollowsOverlayCenter"), v -> parseTargetFollows("overlay.target-follows", v), v -> hintMeshBuilder.targetFollowsOverlayCenter(v));
+            case "target-follows" -> ModePropertyHandler.of(prefix.append("targetFollows"), v -> parseTargetFollows("overlay.target-follows", v), v -> hintMeshBuilder.targetFollows(v));
             case "saved-hints" -> ModePropertyHandler.of(prefix.append("savedPositionHistory"), v -> positionHistoryName("overlay.saved-hints", v, positionHistoryNames), v -> hintMeshBuilder.savedPositionHistory(v));
             case "eat-unused-selection-keys" -> ModePropertyHandler.of(prefix.append("eatUnusedSelectionKeys"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.eatUnusedSelectionKeys(v));
             case "match-register" -> ModePropertyHandler.of(prefix.append("matchRegister"), v -> registerName("overlay.match-register", v), v -> hintMeshBuilder.matchRegister(v));
@@ -4245,13 +4245,16 @@ public class ConfigurationParser {
         };
     }
 
-    private static boolean parseTargetFollows(String propertyKey, String propertyValue) {
+    private static TargetFollows parseTargetFollows(String propertyKey, String propertyValue) {
         return switch (propertyValue) {
-            case "overlay-center" -> true;
-            case "none" -> false;
+            case "none" -> TargetFollows.NONE;
+            case "overlay-center" -> TargetFollows.OVERLAY_CENTER;
+            case "next-match" -> TargetFollows.NEXT_MATCH;
+            case "previous-match" -> TargetFollows.PREVIOUS_MATCH;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
-                    ": should be one of " + List.of("overlay-center", "none"));
+                    ": should be one of " +
+                    List.of("none", "overlay-center", "next-match", "previous-match"));
         };
     }
 
@@ -4966,8 +4969,8 @@ public class ConfigurationParser {
                     builder.excludeFromCapture(parent.excludeFromCapture());
                 if (builder.mouseFollowsTarget() == null)
                     builder.mouseFollowsTarget(parent.mouseFollowsTarget());
-                if (builder.targetFollowsOverlayCenter() == null)
-                    builder.targetFollowsOverlayCenter(parent.targetFollowsOverlayCenter());
+                if (builder.targetFollows() == null)
+                    builder.targetFollows(parent.targetFollows());
                 if (builder.type().type() == null)
                     builder.type().type(parent.type().type());
                 builder.type().area().extend(parent.type().area());

@@ -1064,16 +1064,16 @@ class MotionSequenceTest {
     }
 
     @Test
-    void ctrlGGoesToAMatchWhileYouTypeAndEnterStaysOnIt() throws IOException {
-        assertEquals(leftEdge(prose, 2, 20),
+    void ctrlGGoesToTheNextMatchWhileYouTypeAndEnterStaysOnIt() throws IOException {
+        assertEquals(leftEdge(prose, 3, 4),
                 targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl enter"));
     }
 
     /** The search wraps, as vim with wrapscan. */
     @Test
     void ctrlGAndNAfterTheLastMatchGoToTheFirstMatch() throws IOException {
-        assertEquals(leftEdge(prose, 2, 20),
-                targetAfter(prose, 4, 1, "/ t i m e s +leftctrl g -leftctrl enter"));
+        assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1,
+                "/ t i m e s +leftctrl g -leftctrl +leftctrl g -leftctrl enter"));
         assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter n n"));
     }
 
@@ -1081,6 +1081,83 @@ class MotionSequenceTest {
     void escapeAfterCtrlGPutsTheTargetBack() throws IOException {
         assertEquals(middle(prose, 1, 1),
                 targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl esc"));
+    }
+
+    @Test
+    void aLetterAfterCtrlGCountsFromTheMatchThatCtrlGLeft() throws IOException {
+        List<String> page = List.of("xx ta tb ta");
+        assertEquals(leftEdge(page, 1, 10),
+                targetAfter(page, 1, 1, "/ t +leftctrl g -leftctrl a enter"));
+    }
+
+    /** The second tb still matches t, but the count starts from the first tb. */
+    @Test
+    void backspaceAfterCtrlGCountsFromTheMatchThatCtrlGLeft() throws IOException {
+        List<String> page = List.of("z tb tc tb");
+        assertEquals(leftEdge(page, 1, 6),
+                targetAfter(page, 1, 1, "/ t b +leftctrl g -leftctrl backspace enter"));
+    }
+
+    @Test
+    void aLetterAfterCtrlTCountsFromTheCharacterBeforeTheMatch() throws IOException {
+        List<String> page = List.of("x ta ta ta tb");
+        assertEquals(leftEdge(page, 1, 6), targetAfter(page, 1, 1,
+                "/ t +leftctrl g -leftctrl +leftctrl g -leftctrl +leftctrl t -leftctrl a enter"));
+    }
+
+    @Test
+    void backspaceAfterCtrlGWrapsCountsFromTheCharacterBeforeTheMatch() throws IOException {
+        List<String> page = List.of("tc tb x tb");
+        assertEquals(leftEdge(page, 1, 4),
+                targetAfter(page, 1, 7, "/ t b +leftctrl g -leftctrl backspace enter"));
+    }
+
+    @Test
+    void backspaceAfterCtrlTInABackwardSearchCountsFromTheMatchThatCtrlTLeft()
+            throws IOException {
+        List<String> page = List.of("tb tc tb z");
+        assertEquals(leftEdge(page, 1, 4), targetAfter(page, 1, 10,
+                "+leftshift / -leftshift t b +leftctrl t -leftctrl backspace enter"));
+    }
+
+    /** A Ctrl+G that wraps counts from next to the new match, but a Ctrl+T does not. */
+    @Test
+    void backspaceAfterCtrlTWrapsInABackwardSearchCountsFromTheMatchThatCtrlTLeft()
+            throws IOException {
+        List<String> page = List.of("tc tb x tb");
+        assertEquals(leftEdge(page, 1, 1), targetAfter(page, 1, 7,
+                "+leftshift / -leftshift t b +leftctrl t -leftctrl backspace enter"));
+    }
+
+    @Test
+    void noMatchAfterCtrlGPutsTheTargetOnTheMatchThatCtrlGLeft() throws IOException {
+        List<String> page = List.of("xx ta tb ta");
+        assertEquals(leftEdge(page, 1, 4),
+                targetAfter(page, 1, 1, "/ t +leftctrl g -leftctrl q enter"));
+    }
+
+    @Test
+    void noMatchAfterCtrlTPutsTheTargetOnTheCharacterBeforeTheMatch() throws IOException {
+        List<String> page = List.of("xtatbta");
+        assertEquals(middle(page, 1, 1), targetAfter(page, 1, 1,
+                "/ t +leftctrl g -leftctrl +leftctrl t -leftctrl q enter"));
+    }
+
+    @Test
+    void noMatchAfterCtrlGInABackwardSearchPutsTheTargetOnTheCharacterAfterTheFirstOne()
+            throws IOException {
+        List<String> page = List.of("ta tb ta x");
+        assertEquals(middle(page, 1, 8), targetAfter(page, 1, 10,
+                "+leftshift / -leftshift t +leftctrl t -leftctrl +leftctrl g -leftctrl q enter"));
+    }
+
+    @Test
+    void aLetterAfterCtrlGInABackwardSearchCountsFromTheCharacterAfterTheFirstOne()
+            throws IOException {
+        List<String> page = List.of("ta tb ta tc x");
+        assertEquals(leftEdge(page, 1, 7), targetAfter(page, 1, 13,
+                "+leftshift / -leftshift t +leftctrl t -leftctrl +leftctrl t -leftctrl " +
+                "+leftctrl g -leftctrl a enter"));
     }
 
     /** Without the history, Enter in the empty field would search "the" again, and go to "The". */
@@ -1130,14 +1207,47 @@ class MotionSequenceTest {
                 statusText(harness));
     }
 
-    /** The hints of the line are only the matches, and the box stays on the character. */
+    /** The hints are only the matches: the box is on the character, not on the cell. */
     @Test
-    void theTargetBoxStaysOnTheCharacterOfTheTargetWhileTheSearchIsTyped()
-            throws IOException {
+    void theTargetBoxIsOnTheCharacterOfTheTargetWhileTheSearchIsTyped() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
         harness.keys("/ t i m e s");
-        assertEquals(List.of(new Rectangle(0, 0, 10, 20)),
+        assertEquals(List.of(new Rectangle(190, 20, 10, 20)),
                 drawnRectangles(harness, "target-indicator"));
+    }
+
+    @Test
+    void theTargetBoxIsOnTheMatchAndNotOnTheCharacterThatItTouches() throws IOException {
+        MousemasterHarness harness = open(List.of("virtual-key.till=released"), 1, 1);
+        harness.keys("/ r e l e a s e d");
+        assertEquals(List.of(new Rectangle(170, 0, 10, 20)),
+                drawnRectangles(harness, "target-indicator"));
+    }
+
+    @Test
+    void whileTheSearchIsTypedTheTargetIsOnTheNextMatchAndTheMouseStays()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        Point start = harness.mouse();
+        harness.keys("/ t i m e s");
+        assertEquals(leftEdge(prose, 2, 20), harness.target());
+        assertEquals(start, harness.mouse());
+    }
+
+    @Test
+    void escapeInTheSearchFieldPutsTheTargetBack() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        Point start = harness.mouse();
+        harness.keys("/ t i m e s esc");
+        assertEquals(start, harness.target());
+        assertEquals(start, harness.mouse());
+    }
+
+    @Test
+    void enterMovesTheMouseToTheMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter");
+        assertEquals(leftEdge(prose, 2, 20), harness.mouse());
     }
 
     @Test
