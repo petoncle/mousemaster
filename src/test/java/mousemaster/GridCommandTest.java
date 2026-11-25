@@ -308,7 +308,7 @@ class GridCommandTest {
                 grid-mode.overlay.area-width-percent=0.5
                 grid-mode.overlay.area-height-percent=0.25
                 grid-mode.overlay.area-center=target
-                grid-mode.overlay.mouse-follows-target=false
+                grid-mode.overlay.mouse-follows=none
                 grid-mode.overlay.grid-max-row-count=1
                 grid-mode.overlay.grid-max-column-count=1
                 """);
@@ -323,7 +323,7 @@ class GridCommandTest {
     void aGridCenteredOnTheTargetIsBuiltOnTheMouseItFollowsAgain() throws IOException {
         start("""
                 grid-mode.to.stopped-mode=+s
-                stopped-mode.overlay.mouse-follows-target=false
+                stopped-mode.overlay.mouse-follows=none
                 grid-mode.overlay.area-width-percent=0.5
                 grid-mode.overlay.area-height-percent=0.25
                 grid-mode.overlay.area-center=target
@@ -431,7 +431,7 @@ class GridCommandTest {
                 grid-mode.overlay.area-height-percent=0.5
                 grid-mode.overlay.area-top-inset=100
                 grid-mode.overlay.area-center=mouse
-                grid-mode.overlay.target-follows-overlay-center=true
+                grid-mode.overlay.target-follows=overlay-center
                 grid-mode.overlay.grid-max-row-count=1
                 grid-mode.overlay.grid-max-column-count=1
                 """);
@@ -447,7 +447,7 @@ class GridCommandTest {
     @Test
     void aGridCenteredOnTheTargetDoesNotStopTheTargetMove() throws IOException {
         start("""
-                grid-mode.overlay.mouse-follows-target=false
+                grid-mode.overlay.mouse-follows=none
                 grid-mode.overlay.area-center=target
                 grid-mode.target.initial-velocity=1000
                 grid-mode.target.max-velocity=1000
@@ -565,7 +565,7 @@ class GridCommandTest {
     @Test
     void withNoMovementAMoveMovesTheTargetAndNotTheMouse() throws IOException {
         start("""
-                grid-mode.overlay.mouse-follows-target=false
+                grid-mode.overlay.mouse-follows=none
                 grid-mode.target.initial-velocity=1000
                 grid-mode.target.max-velocity=1000
                 grid-mode.target.deceleration=0
@@ -603,7 +603,7 @@ class GridCommandTest {
                 grid-mode.mouse.deceleration=0
                 grid-mode.to.other-grid-mode=+o
                 other-grid-mode.to.idle-mode=+esc
-                other-grid-mode.overlay.mouse-follows-target=false
+                other-grid-mode.overlay.mouse-follows=none
                 """);
         switchMode("grid-mode");
         hintManager.startMoveTargetRight();
@@ -616,7 +616,7 @@ class GridCommandTest {
     @Test
     void aMoveOfTheTargetStopsWhenTheMouseFollowsTheTarget() throws IOException {
         start("""
-                grid-mode.overlay.mouse-follows-target=false
+                grid-mode.overlay.mouse-follows=none
                 grid-mode.target.initial-velocity=1000
                 grid-mode.target.max-velocity=1000
                 grid-mode.to.other-grid-mode=+o
@@ -635,7 +635,7 @@ class GridCommandTest {
     void aMoveOfTheTargetIsScaledAsAMoveOfTheMouseIs() throws IOException {
         screenScale = 3;
         start("""
-                grid-mode.overlay.mouse-follows-target=false
+                grid-mode.overlay.mouse-follows=none
                 grid-mode.target.initial-velocity=100
                 grid-mode.target.max-velocity=100
                 """);

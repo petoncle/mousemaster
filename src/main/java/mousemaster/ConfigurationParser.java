@@ -390,6 +390,7 @@ public class ConfigurationParser {
         properties = desugarIndicatorStates(properties);
         properties = desugarIndicatorAndZoomKeys(properties);
         properties = desugarMouseMovement(desugarGrid(properties));
+        properties = desugarFollowsBooleans(properties);
         properties = desugarPositionHistoryAndAnimationCommands(properties);
         properties = desugarOverlaySelect(properties);
         properties = desugarStopCommandsFromPreviousMode(properties);
@@ -956,9 +957,9 @@ public class ConfigurationParser {
 
     private static final Map<String, List<String>> HINT_PROPERTIES_BY_SYNCHRONIZATION = Map.of(
             "mouse-follows-grid-center",
-            List.of("mouse-follows-target=true", "target-follows-overlay-center=true"),
+            List.of("mouse-follows=target", "target-follows=overlay-center"),
             "mouse-and-grid-center-unsynchronized",
-            List.of("mouse-follows-target=false", "target-follows-overlay-center=false"),
+            List.of("mouse-follows=none", "target-follows=none"),
             "grid-center-follows-mouse", List.of("area-center=mouse"));
 
     private static boolean usesGridCommands(ModeBuilder mode) {
@@ -1332,11 +1333,9 @@ public class ConfigurationParser {
             "mouse-follows-hint-grid-center)(?![\\w-])");
 
     /**
-     * Rewrites the deprecated mouse-movement as mouse-follows-target and
-     * target-follows-overlay-center, in each branch of a mutation:
-     * a-mode.overlay.mouse-movement=no-movement becomes
-     * a-mode.overlay.mouse-follows-target=false and
-     * a-mode.overlay.target-follows-overlay-center=false.
+     * Rewrites the deprecated mouse-movement as mouse-follows and target-follows, in each branch
+     * of a mutation: a-mode.overlay.mouse-movement=no-movement becomes
+     * a-mode.overlay.mouse-follows=none and a-mode.overlay.target-follows=none.
      */
     private static List<String> desugarMouseMovement(List<String> properties) {
         List<String> desugared = new ArrayList<>(properties.size());
@@ -1351,16 +1350,51 @@ public class ConfigurationParser {
             }
             String overlayKey = keyMatcher.group(1) + ".overlay";
             logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " +
-                        overlayKey + ".mouse-follows-target and " + overlayKey +
-                        ".target-follows-overlay-center instead");
+                        overlayKey + ".mouse-follows and " + overlayKey +
+                        ".target-follows instead");
             String value = lineMatcher.group(2).strip();
-            desugared.add(overlayKey + ".mouse-follows-target=" +
+            desugared.add(overlayKey + ".mouse-follows=" +
                           mouseMovementPattern.matcher(value).replaceAll(
-                                  movement -> String.valueOf(
-                                          !movement.group().equals("no-movement"))));
-            desugared.add(overlayKey + ".target-follows-overlay-center=" +
+                                  movement -> movement.group().equals("no-movement") ? "none" :
+                                          "target"));
+            desugared.add(overlayKey + ".target-follows=" +
                           mouseMovementPattern.matcher(value).replaceAll(
-                                  movement -> String.valueOf(movement.group().endsWith("-center"))));
+                                  movement -> movement.group().endsWith("-center") ?
+                                          "overlay-center" : "none"));
+        }
+        return desugared;
+    }
+
+    private static final Map<String, String> FOLLOWS_KEY_BY_DEPRECATED_KEY = Map.of(
+            "mouse-follows-target", "mouse-follows",
+            "target-follows-overlay-center", "target-follows");
+
+    /**
+     * Rewrites the deprecated follows booleans, in each branch of a mutation:
+     * a-mode.overlay.mouse-follows-target=false becomes a-mode.overlay.mouse-follows=none.
+     */
+    private static List<String> desugarFollowsBooleans(List<String> properties) {
+        List<String> desugared = new ArrayList<>(properties.size());
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            Matcher keyMatcher = modeKeyPattern.matcher(
+                    lineMatcher.matches() ? lineMatcher.group(1).strip() : "");
+            if (!keyMatcher.matches() || keyMatcher.group(7) != null ||
+                !"overlay".equals(keyMatcher.group(3)) || keyMatcher.group(5) == null ||
+                !FOLLOWS_KEY_BY_DEPRECATED_KEY.containsKey(keyMatcher.group(5))) {
+                desugared.add(property);
+                continue;
+            }
+            String deprecatedKey = keyMatcher.group(5);
+            String key = keyMatcher.group(1) + ".overlay." +
+                         FOLLOWS_KEY_BY_DEPRECATED_KEY.get(deprecatedKey);
+            String followed = deprecatedKey.equals("mouse-follows-target") ? "target" :
+                    "overlay-center";
+            logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " + key + "=" +
+                        followed + " or " + key + "=none instead");
+            desugared.add(key + "=" + booleanPattern.matcher(lineMatcher.group(2).strip())
+                                                    .replaceAll(bool -> bool.group().equals("true") ?
+                                                            followed : "none"));
         }
         return desugared;
     }
@@ -1878,8 +1912,8 @@ public class ConfigurationParser {
                             boolean moveMouse = Boolean.parseBoolean(propertyValue);
                             logger.warn(
                                     propertyKey + " has been deprecated: use " +
-                                    modeName + ".overlay.mouse-follows-target=" +
-                                    moveMouse + " instead");
+                                    modeName + ".overlay.mouse-follows=" +
+                                    (moveMouse ? "target" : "none") + " instead");
                             if (hintMesh.builder.mouseFollowsTarget() == null)
                                 hintMesh.builder.mouseFollowsTarget(moveMouse);
                         }
@@ -3716,8 +3750,8 @@ public class ConfigurationParser {
             case "enabled" -> ModePropertyHandler.of(prefix.append("enabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.enabled(v));
             case "visible" -> ModePropertyHandler.of(prefix.append("visible"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.visible(v));
             case "exclude-from-capture" -> ModePropertyHandler.of(prefix.append("excludeFromCapture"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.excludeFromCapture(v));
-            case "mouse-follows-target" -> ModePropertyHandler.of(prefix.append("mouseFollowsTarget"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.mouseFollowsTarget(v));
-            case "target-follows-overlay-center" -> ModePropertyHandler.of(prefix.append("targetFollowsOverlayCenter"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.targetFollowsOverlayCenter(v));
+            case "mouse-follows" -> ModePropertyHandler.of(prefix.append("mouseFollowsTarget"), v -> parseMouseFollows("overlay.mouse-follows", v), v -> hintMeshBuilder.mouseFollowsTarget(v));
+            case "target-follows" -> ModePropertyHandler.of(prefix.append("targetFollowsOverlayCenter"), v -> parseTargetFollows("overlay.target-follows", v), v -> hintMeshBuilder.targetFollowsOverlayCenter(v));
             case "saved-hints" -> ModePropertyHandler.of(prefix.append("savedPositionHistory"), v -> positionHistoryName("overlay.saved-hints", v, positionHistoryNames), v -> hintMeshBuilder.savedPositionHistory(v));
             case "eat-unused-selection-keys" -> ModePropertyHandler.of(prefix.append("eatUnusedSelectionKeys"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.eatUnusedSelectionKeys(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
@@ -4369,6 +4403,26 @@ public class ConfigurationParser {
                     ": should be one of " +
                     List.of("active-screen", "active-window", "all-screens",
                             "last-selected-hint-cell", "last-overlay-area"));
+        };
+    }
+
+    private static boolean parseMouseFollows(String propertyKey, String propertyValue) {
+        return switch (propertyValue) {
+            case "target" -> true;
+            case "none" -> false;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("target", "none"));
+        };
+    }
+
+    private static boolean parseTargetFollows(String propertyKey, String propertyValue) {
+        return switch (propertyValue) {
+            case "overlay-center" -> true;
+            case "none" -> false;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("overlay-center", "none"));
         };
     }
 

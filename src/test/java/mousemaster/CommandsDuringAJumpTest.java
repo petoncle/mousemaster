@@ -31,7 +31,7 @@ class CommandsDuringAJumpTest {
             hint-mode.overlay.grid-cell-sizing=fit
             hint-mode.overlay.grid-max-row-count=2
             hint-mode.overlay.grid-max-column-count=2
-            hint-mode.overlay.target-follows-overlay-center=true
+            hint-mode.overlay.target-follows=overlay-center
             hint-mode.toggle-save.position-history=+a
             hint-mode.to.save-after-hint-mode=+a
             save-after-hint-mode.overlay=hint-mode.overlay
@@ -201,7 +201,7 @@ class CommandsDuringAJumpTest {
                 hint-mode.overlay.grid-cell-sizing=fit
                 hint-mode.overlay.grid-max-row-count=2
                 hint-mode.overlay.grid-max-column-count=2
-                hint-mode.overlay.target-follows-overlay-center=true
+                hint-mode.overlay.target-follows=overlay-center
                 hint-mode.press.left=+x
                 hint-mode.release.left=-x
                 hint-mode.press.middle=+a

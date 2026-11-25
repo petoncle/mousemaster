@@ -215,13 +215,13 @@ hint-mode.zoom.percent=1 | _{iszoom} -> 30
 
 The target is the point where the mouse goes. These move the target: a hint selection,
 `move-target-to`, `nudge-target`, `start-move-target`, `cycle-next`, `cycle-previous` and
-`overlay.target-follows-overlay-center`.
+`overlay.target-follows`.
 
-- **`overlay.mouse-follows-target`**: If `true`, the target is at the cursor, and a command that
-  moves the target moves the mouse. If `false`, the target is a separate point, and the mouse stays
-  where it is. A change from `true` to `false` puts the target at the cursor. `move-to.target` moves
-  the mouse to the target. Use `false` when the next mode shows another grid. Then
-  `move-to.last-selected-hint` moves the mouse there. Default: `true`.
+- **`overlay.mouse-follows`**: With `target`, the target is at the cursor, and a command that moves
+  the target moves the mouse. With `none`, the target is a separate point, and the mouse stays where
+  it is. A change from `target` to `none` puts the target at the cursor. `move-to.target` moves the
+  mouse to the target. Use `none` when the next mode shows another grid. Then
+  `move-to.last-selected-hint` moves the mouse there. Default: `target`.
 
 ## Movement properties
 
@@ -1116,7 +1116,7 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows-overlay-center` | `false` | If `true`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. |
+| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 
@@ -1134,7 +1134,7 @@ The commands:
   - `target` (`move-to` only) and `mouse` (`move-target-to` only).
   - `last-selected-hint`: the [hotspot](#hotspots) of the last selected hint.
   - `overlay-center`: the center of the hints that the typed selection keys keep. It is the point of
-    `target-follows-overlay-center`.
+    `target-follows=overlay-center`.
   - `cell-center`: the center of the cell that the mouse or the target is in, or of the nearest cell.
     If it is in more than one cell, such as nested UI elements, the smallest cell applies.
   - `cell-top`, `cell-bottom`, `cell-left` and `cell-right`: the nearest point of a cell edge on that
@@ -1151,7 +1151,7 @@ virtual-key.labels=released
 grid-mode.overlay.selection-keys=none | _{labels} -> selectionkey
 ```
 
-`target-follows-overlay-center` does nothing for a grid that follows the target: a grid with
+`target-follows=overlay-center` does nothing for a grid that follows the target: a grid with
 `area-center=target`, or with `area-center=mouse` while the mouse follows the target.
 
 ### Hotspots
@@ -1470,7 +1470,7 @@ key-alias.selectionkey=a b c d e f g h i j k l m n o p q r s t u v w x y z
 hint1-mode.overlay.selection-keys=selectionkey
 hint1-mode.to.hint2-mode=+selectionkey
 # The mouse does not move after the first selection.
-hint1-mode.overlay.mouse-follows-target=false
+hint1-mode.overlay.mouse-follows=none
 
 hint2-mode.overlay.area-center=last-selected-hint
 hint2-mode.overlay.grid-max-row-count=3
@@ -1492,7 +1492,7 @@ no labels and selects nothing: it is a grid to shrink and to move.
 grid-mode.overlay.grid-cell-sizing=fit
 grid-mode.overlay.grid-max-row-count=2
 grid-mode.overlay.grid-max-column-count=2
-grid-mode.overlay.target-follows-overlay-center=true
+grid-mode.overlay.target-follows=overlay-center
 # Keep the half of the grid in that direction.
 grid-mode.shrink-overlay.up=+uparrow
 # Move the grid to the area of the same size above it.
@@ -1590,7 +1590,7 @@ The commands:
   not on a saved position, saves the position.
 - **`clear.<history>`**: Removes all the positions.
 - **`cycle-next.<history>`** / **`cycle-previous.<history>`**: Move the target to the next or the
-  previous saved position. The mouse follows, unless `mouse-follows-target=false`.
+  previous saved position. The mouse follows, unless `mouse-follows=none`.
 
 Rules:
 

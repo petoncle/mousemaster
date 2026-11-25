@@ -119,11 +119,24 @@ class OverlayTest {
     }
 
     @Test
-    void mouseMovementIsMouseFollowsTargetAndTargetFollowsOverlayCenter() {
+    void mouseFollowsTargetAndTargetFollowsOverlayCenterAreMouseFollowsAndTargetFollows() {
         assertEquals(
+                ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
+                        "grid-mode.overlay.mouse-follows=target | _{leftctrl} -> none",
+                        "grid-mode.overlay.target-follows=overlay-center | _{leftctrl} -> none"),
+                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"),
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.mouse-follows-target=true | _{leftctrl} -> false",
                         "grid-mode.overlay.target-follows-overlay-center=true | _{leftctrl} -> false"),
+                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"));
+    }
+
+    @Test
+    void mouseMovementIsMouseFollowsAndTargetFollows() {
+        assertEquals(
+                ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
+                        "grid-mode.overlay.mouse-follows=target | _{leftctrl} -> none",
+                        "grid-mode.overlay.target-follows=overlay-center | _{leftctrl} -> none"),
                         KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"),
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.mouse-movement=mouse-follows-hint-grid-center | _{leftctrl} -> no-movement"),

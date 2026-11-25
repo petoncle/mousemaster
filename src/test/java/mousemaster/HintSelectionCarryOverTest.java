@@ -155,7 +155,7 @@ class HintSelectionCarryOverTest {
                         ui-hint-mode.to.pick-mode=+x
                         ui-hint-mode.overlay.selection-keys=a b c
                         ui-hint-mode.overlay.type=ui-accessibility
-                        ui-hint-mode.overlay.mouse-follows-target=false
+                        ui-hint-mode.overlay.mouse-follows=none
                         ui-hint-mode.overlay.saved-hints=position-history
                         ui-hint-mode.save.position-history=+s
                         pick-mode.overlay=ui-hint-mode.overlay
