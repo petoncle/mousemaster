@@ -593,6 +593,19 @@ class IndicatorWindowImageTest {
         assertTrue(boxWidths[1] > boxWidths[0] * 2, boxWidths[0] + " " + boxWidths[1]);
     }
 
+    /** The text is 19 by 28 pixels on Windows and 20 by 29 pixels on macOS. */
+    @Test
+    void aShapeSizedByATextOfAnOddSizeHasNoHalfCoveredPixel() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorRenderer.IndicatorImage image = argb(render(new IndicatorRenderer(), indicator(
+                "idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.text=<table cellpadding=6><tr><td>&nbsp;</table>",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-thickness=0"),
+                Set.of(), 500));
+        assertArrayEquals(new int[]{0, 255},
+                Arrays.stream(image.argb()).map(argb -> argb >>> 24).distinct().sorted().toArray());
+    }
+
     private static IndicatorRenderer.IndicatorImage argb(WindowImage windowImage) {
         return IndicatorRenderer.indicatorImage(windowImage.image());
     }

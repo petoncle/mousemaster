@@ -270,10 +270,11 @@ public final class IndicatorRenderer {
         if (layer.shape() == IndicatorShape.TEXT)
             return textOutline(layer, scale).boundingRect();
         QSizeF size = textDocument(layer).size();
-        QRectF box = new QRectF(-size.width() / 2 * scale, -size.height() / 2 * scale,
-                size.width() * scale, size.height() * scale);
+        // Even, as the layer: centered in the layer, the box has its edges on pixels.
+        int width = even(size.width() * scale);
+        int height = even(size.height() * scale);
         size.dispose();
-        return box;
+        return new QRectF(-width / 2, -height / 2, width, height);
     }
 
     /** The text's outline, centered on its line box so that the baseline stays put whatever
@@ -315,11 +316,11 @@ public final class IndicatorRenderer {
         return font;
     }
 
-    private double aspectRatio(IndicatorLayerConfiguration layer) {
+    private double aspectRatio(IndicatorLayerConfiguration layer, double scale) {
         if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
-            QSizeF size = textDocument(layer).size();
-            double aspectRatio = size.width() / size.height();
-            size.dispose();
+            QRectF box = textBox(layer, scale);
+            double aspectRatio = box.width() / box.height();
+            box.dispose();
             return aspectRatio;
         }
         // The box of an area or of two points is given, whatever the points of the shape.
@@ -344,7 +345,7 @@ public final class IndicatorRenderer {
     private LayerSize layerSizeWithStroke(IndicatorLayerConfiguration layer,
                                           double screenScale) {
         double layerSize = layerSize(layer, screenScale);
-        double aspectRatio = aspectRatio(layer);
+        double aspectRatio = aspectRatio(layer, screenScale);
         double boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
         double boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
         double cos = Math.abs(Math.cos(Math.toRadians(layer.rotation())));
@@ -1139,7 +1140,7 @@ public final class IndicatorRenderer {
         /** The shape fills a box centered in the layer: size is the box's largest dimension
          *  and aspectRatio its width over its height. */
         private QPainterPath shapePath() {
-            double aspectRatio = aspectRatio(layer);
+            double aspectRatio = aspectRatio(layer, scale);
             double boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
             double boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
             double left = (width() - boxWidth) / 2;
