@@ -28,6 +28,12 @@ public record Rectangle(int x, int y, int width, int height) {
         return new Point(Math.clamp(pointX, x, x + width), Math.clamp(pointY, y, y + height));
     }
 
+    /** The last pixel is x + width - 1: x + width is the first pixel of the next rectangle. */
+    public Point nearestPixel(double pointX, double pointY) {
+        return new Point(Math.clamp(pointX, x, x + Math.max(0, width - 1)),
+                Math.clamp(pointY, y, y + Math.max(0, height - 1)));
+    }
+
     public boolean contains(double pointX, double pointY) {
         return rectangleContains(x, y, width, height, pointX, pointY);
     }

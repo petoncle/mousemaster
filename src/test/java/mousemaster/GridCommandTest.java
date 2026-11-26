@@ -146,6 +146,21 @@ class GridCommandTest {
     }
 
     @Test
+    void theLeftEdgeOfACellIsInThatCell() throws IOException {
+        start("""
+                grid-mode.hint.grid-max-row-count=2
+                grid-mode.hint.grid-max-column-count=2
+                """);
+        hintManager.mouseMoved(100, 100);
+        switchMode("grid-mode");
+        hintManager.moveTargetToCellRight();
+        hintManager.moveTargetToCellRight();
+        hintManager.moveTargetToCellLeft();
+        hintManager.moveTargetToCellCenter();
+        assertEquals(List.of(959, 100, 1919, 100, 960, 100, 1440, 270), mousePositions);
+    }
+
+    @Test
     void theTargetStopsOnTheLastPixelOfTheGrid() throws IOException {
         start("""
                 grid-mode.hint.area-width-percent=0.5

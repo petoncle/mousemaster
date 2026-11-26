@@ -684,9 +684,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             return null;
         return cells.stream()
                     .min(Comparator.comparingDouble((Rectangle cell) -> {
-                                       Point nearestPoint = cell.nearestPoint(from.x(), from.y());
-                                       return Math.hypot(nearestPoint.x() - from.x(),
-                                               nearestPoint.y() - from.y());
+                                       Point nearestPixel = cell.nearestPixel(from.x(), from.y());
+                                       return Math.hypot(nearestPixel.x() - from.x(),
+                                               nearestPixel.y() - from.y());
                                    })
                                    .thenComparingLong(cell -> (long) cell.width() * cell.height()))
                     .orElseThrow()
