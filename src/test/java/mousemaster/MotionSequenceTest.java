@@ -1001,6 +1001,29 @@ class MotionSequenceTest {
         assertEquals("<table cellpadding=3><tr><td>[1/2]</table>", countLayer(harness).text());
     }
 
+    @Test
+    void ctrlLHidesTheMarksOfTheMatchesAndNShowsThemAgain() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter +leftctrl l -leftctrl");
+        assertMarksOfTheMatchesShow(harness, false);
+        harness.keys("n");
+        assertMarksOfTheMatchesShow(harness, true);
+    }
+
+    @Test
+    void aSearchShowsTheMarksThatCtrlLHid() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter +leftctrl l -leftctrl / t");
+        assertMarksOfTheMatchesShow(harness, true);
+    }
+
+    private static void assertMarksOfTheMatchesShow(MousemasterHarness harness, boolean show) {
+        for (String layerName : List.of("matches-indicator", "target-match-indicator",
+                "count-indicator"))
+            assertEquals(show,
+                    harness.drawnIndicator().layerByName().get(layerName).enabled(), layerName);
+    }
+
     private static IndicatorLayerConfiguration countLayer(MousemasterHarness harness) {
         return harness.drawnIndicator().layerByName().get("count-indicator");
     }
