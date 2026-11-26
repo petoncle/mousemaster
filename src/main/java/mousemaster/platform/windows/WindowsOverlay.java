@@ -145,7 +145,7 @@ public class WindowsOverlay implements Overlay {
             // Drawing only queues the frame: revealing the window before it reaches the
             // screen would show what it last held, the final frame of the previous zoom.
             Dwmapi.INSTANCE.DwmFlush();
-            setZoomWindowVisible(true);
+            setWindowCloaked(zoomHwnd, false);
             setWindowTopmost(zoomHwnd);
             setTopmost();
         }
@@ -188,7 +188,6 @@ public class WindowsOverlay implements Overlay {
 
     private void enforceTopmost() {
         List<WinDef.HWND> hwnds = new ArrayList<>();
-        List<WinDef.HWND> notTopmostHwnds = new ArrayList<>();
         // First in the hwnds list means drawn on top.
         for (WindowsLayeredWindow indicatorWindow : indicatorWindowsAboveOverlay)
             hwnds.add(indicatorWindow.hwnd());
@@ -196,11 +195,9 @@ public class WindowsOverlay implements Overlay {
         for (WindowsLayeredWindow indicatorWindow : indicatorWindowsBelowOverlay)
             hwnds.add(indicatorWindow.hwnd());
         if (zoomHwnd != null)
-            (currentZoom != null ? hwnds : notTopmostHwnds).add(zoomHwnd);
-        // The shell demotes the taskbar under a topmost window that covers a screen.
-        notTopmostHwnds.forEach(this::setWindowNotTopmost);
-        for (TransparentWindow window : hintMeshRenderer.windows())
-            setWindowCloaked(hwnd(window), !hintMeshRenderer.showing());
+            hwnds.add(zoomHwnd);
+        for (WinDef.HWND hwnd : hintMeshHwnds())
+            setWindowCloaked(hwnd, !hintMeshRenderer.showing());
         if (hwnds.isEmpty())
             return;
         if (currentZoom != null) {
@@ -240,14 +237,6 @@ public class WindowsOverlay implements Overlay {
 
     private void setWindowTopmost(WinDef.HWND hwnd) {
         User32.INSTANCE.SetWindowPos(hwnd, ExtendedUser32.HWND_TOPMOST, 0, 0, 0, 0,
-                WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE | WinUser.SWP_NOACTIVATE);
-    }
-
-    /** enforceTopmost runs every 200ms and SetWindowPos flickers the layered windows. */
-    private void setWindowNotTopmost(WinDef.HWND hwnd) {
-        if (!topmost(hwnd))
-            return;
-        User32.INSTANCE.SetWindowPos(hwnd, ExtendedUser32.HWND_NOTOPMOST, 0, 0, 0, 0,
                 WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE | WinUser.SWP_NOACTIVATE);
     }
 
@@ -563,13 +552,6 @@ public class WindowsOverlay implements Overlay {
                      (System.nanoTime() - before) / 1_000_000 + "ms");
     }
 
-    /** Through the alpha, never by hiding: a window at zero alpha is still drawn, so it can
-     *  hold an image before it is shown. */
-    private void setZoomWindowVisible(boolean visible) {
-        User32.INSTANCE.SetLayeredWindowAttributes(zoomHwnd, 0,
-                (byte) (visible ? 255 : 0), WinUser.LWA_ALPHA);
-    }
-
     private void placeZoomWindow(Rectangle screenRectangle) {
         User32.INSTANCE.SetWindowPos(zoomHwnd, null, screenRectangle.x(),
                 screenRectangle.y(), screenRectangle.width(), screenRectangle.height(),
@@ -590,7 +572,9 @@ public class WindowsOverlay implements Overlay {
                 0, 0, 10, 10, null, null,
                 Kernel32.INSTANCE.GetModuleHandle(null), null);
         // Layered and transparent is what makes it click-through for other processes.
-        setZoomWindowVisible(false);
+        User32.INSTANCE.SetLayeredWindowAttributes(zoomHwnd, 0, (byte) 255, WinUser.LWA_ALPHA);
+        // Never hidden: a cloaked window is still drawn, so it can hold an image before it shows.
+        setWindowCloaked(zoomHwnd, true);
         // Without this the duplicated frame contains the zoom window: infinite mirror.
         ExtendedUser32.INSTANCE.SetWindowDisplayAffinity(zoomHwnd,
                 ExtendedUser32.WDA_EXCLUDEFROMCAPTURE);
@@ -719,7 +703,7 @@ public class WindowsOverlay implements Overlay {
         currentZoom = zoom;
         if (currentZoom == null) {
             zoomWindowShowing = false;
-            setZoomWindowVisible(false);
+            setWindowCloaked(zoomHwnd, true);
         }
         else if (previousZoom == null ||
                  !previousZoom.screenRectangle().equals(currentZoom.screenRectangle()))
