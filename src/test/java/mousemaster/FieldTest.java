@@ -33,23 +33,25 @@ class FieldTest {
         for (String line : Stream.concat(Stream.of(
                 "key-alias.shift=leftshift rightshift",
                 "idle-mode.to.search-mode=+f1",
+                "search-pattern.register=search-register",
+                "search-pattern.case=exact",
+                "other-pattern.register=other-register",
+                "other-pattern.case=exact",
                 "search-mode.overlay.type=ui-ocr",
-                "search-mode.overlay.match-register=search-register",
-                "search-mode.overlay.match-case=exact",
+                "search-mode.overlay.match-pattern=search-pattern",
                 "search-mode.overlay.filter=matches",
                 "search-mode.field-register=search-register",
                 "search-mode.write.field=+characterkey",
-                "search-mode.cycle-next.hint=^{shift} +enter",
-                "search-mode.cycle-previous.hint=_{shift} +enter",
+                "search-mode.cycle-next.search-pattern=^{shift} +enter",
+                "search-mode.cycle-previous.search-pattern=_{shift} +enter",
                 "search-mode.mouse.smooth-jump-enabled=false",
                 "search-mode.to.other-mode=+f9",
                 "other-mode.overlay.type=ui-ocr",
-                "other-mode.overlay.match-register=other-register",
-                "other-mode.overlay.match-case=exact",
+                "other-mode.overlay.match-pattern=other-pattern",
                 "other-mode.overlay.filter=matches",
                 "other-mode.field-register=other-register",
                 "other-mode.write.field=+characterkey",
-                "other-mode.cycle-next.hint=+enter",
+                "other-mode.cycle-next.other-pattern=+enter",
                 "other-mode.mouse.smooth-jump-enabled=false"), Stream.of(lines)).toList())
             lineByKey.put(line.substring(0, line.indexOf('=')), line);
         Path configurationPath = Files.createTempFile("field", ".properties");
@@ -328,9 +330,9 @@ class FieldTest {
     }
 
     @Test
-    void theClipboardIsNotTheRegisterOfAFieldOrOfAMatch() {
+    void theClipboardIsNotTheRegisterOfAFieldOrOfAPattern() {
         for (String line : List.of("search-mode.field-register=clipboard-register",
-                "search-mode.overlay.match-register=clipboard-register"))
+                "search-pattern.register=clipboard-register"))
             assertThrows(IllegalArgumentException.class, () -> ConfigurationParser.parse(
                     List.of("idle-mode.to.search-mode=+f1", line),
                     KeyboardLayout.keyboardLayoutFromName("00000409")));
@@ -394,11 +396,32 @@ class FieldTest {
     @Test
     void targetFollowsNextMatchCountsFromThePlaceOfTheTargetAtTheModeStart() throws IOException {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
-                "search-mode.hotspots.cell-x-percent=0");
+                "search-pattern.cell-x-percent=0");
         harness.keys("b");
         assertEquals(new Point(40, 10), harness.target());
         harness.keys("a");
         assertEquals(new Point(40, 10), harness.target());
+    }
+
+    /** The hints stay those of the text: only the matches change. */
+    @Test
+    void targetFollowsNextMatchWithoutHintsOnTheMatches() throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
+                "search-mode.overlay.filter=none");
+        harness.keys("b");
+        assertEquals(new Point(45, 10), harness.target());
+    }
+
+    /** The cycle of z does not move the start place: ba then counts from the mode start. */
+    @Test
+    void aCycleOfAnotherPatternKeepsTheStartPlaceOfTargetFollows() throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
+                "other-register.text=z", "other-pattern.cycle-wrap-enabled=true",
+                "search-mode.cycle-previous.other-pattern=+f8");
+        harness.keys("b f8");
+        assertEquals(new Point(155, 10), harness.target());
+        harness.keys("a");
+        assertEquals(new Point(50, 10), harness.target());
     }
 
     @Test
@@ -411,13 +434,13 @@ class FieldTest {
     @Test
     void targetFollowsPreviousMatchGoesToTheMatchBeforeThePlaceOfTheTarget() throws IOException {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=previous-match",
-                "search-mode.overlay.cycle-wrap-enabled=true");
+                "search-pattern.cycle-wrap-enabled=true");
         harness.keys("b a");
         assertEquals(new Point(140, 10), harness.target());
     }
 
     @Test
-    void aModeWithAnotherMatchRegisterCountsItsOwnMatches() throws IOException {
+    void aModeWithAnotherMatchPatternCountsItsOwnMatches() throws IOException {
         MousemasterHarness harness = open("other-register.text=x",
                 "other-mode.indicator.text={matchcount}");
         harness.keys("b a f9");
@@ -543,8 +566,7 @@ class FieldTest {
     /** f of vim writes the character and goes to its match on one key. */
     @Test
     void aKeyThatWritesAndCyclesCyclesThroughTheMatchesOfTheNewText() throws IOException {
-        MousemasterHarness harness = open(
-                "search-mode.cycle-next.hint=^{shift} +enter | +characterkey");
+        MousemasterHarness harness = open("search-mode.cycle-next.search-pattern=+characterkey");
         harness.keys("b");
         assertEquals(new Point(45, 10), harness.target());
     }

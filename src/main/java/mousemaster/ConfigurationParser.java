@@ -72,8 +72,7 @@ public class ConfigurationParser {
         extendMovement(target, mouse);
         HotspotConfigurationBuilder hotspots = new HotspotConfigurationBuilder();
         hotspots.cellXPercent(0.5)
-                  .cellYPercent(0.5)
-                  .cellCharacterOffset(0);
+                  .cellYPercent(0.5);
         extendMovement(hotspots.movement(), target);
         WheelBuilder wheel = new WheelBuilder();
         wheel.velocity().initialVelocity(1000d)
@@ -315,11 +314,8 @@ public class ConfigurationParser {
                       .horizontalOffset(0d).verticalOffset(0d).stackCount(1);
         }
         hintMesh.eatUnusedSelectionKeys(true);
-        hintMesh.matchCase(MatchCase.LETTER);
-        hintMesh.matchSyntax(MatchSyntax.LITERAL);
         hintMesh.filter(HintFilter.NONE);
         hintMesh.cycleWrapEnabled(false);
-        hintMesh.cycleComparison(CycleComparison.HOTSPOT);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -394,6 +390,8 @@ public class ConfigurationParser {
                         forcedActiveAndConfigurationKeyboardLayouts.configurationKeyboardLayout;
         Map<String, AnimationConfiguration> animationConfigurationByName =
                 parseAnimationConfigurations(properties);
+        Map<String, PatternConfiguration> patternConfigurationByName =
+                parsePatternConfigurations(properties);
         Set<String> historyNames = parseHistoryNames(properties);
         Set<String> positionHistoryNames = historyNames.stream()
                 .filter(ConfigurationParser::isPositionHistoryName)
@@ -583,7 +581,8 @@ public class ConfigurationParser {
                         configurationAliases.colorAliasByName, keyResolver,
                         modeReferences, defaultComboMoveDuration, appAliases,
                         finalDefaultComboMoveDuration,
-                        allVariableNames, positionHistoryNames, animationConfigurationByName,
+                        allVariableNames, positionHistoryNames,
+                        patternConfigurationByName.keySet(), animationConfigurationByName,
                         configurationAliases.screenFilterAliasByName);
             } catch (IllegalArgumentException e) {
                 IllegalArgumentException e2 =
@@ -808,7 +807,7 @@ public class ConfigurationParser {
                             .forEach(virtualKeys::add);
         return new Configuration(positionHistoryConfigurationByName,
                 fieldHistoryConfigurationByName, textByRegisterName,
-                animationConfigurationByName,
+                patternConfigurationByName, animationConfigurationByName,
                 new ModeMap(modes), logLevel, keyRedaction, logLastKeyEventsOnExit,
                 logToFile, hideConsole, activeKeyboardLayout,
                 forcedActiveAndConfigurationKeyboardLayouts.forcedActiveKeyboardLayout,
@@ -1656,9 +1655,10 @@ public class ConfigurationParser {
             Map<String, AppAlias> appAliases,
             Map<Combo, List<Command>> builder, KeyResolver keyResolver,
             Set<String> allVariableNames, Set<String> modeReferences,
-            Map<String, AnimationConfiguration> animationConfigurationByName) {
+            Map<String, AnimationConfiguration> animationConfigurationByName,
+            Set<String> patternNames) {
         Function<String, Command> parseCommand = commandName ->
-                command(commandName, modeReferences, animationConfigurationByName);
+                command(commandName, modeReferences, animationConfigurationByName, patternNames);
         if (propertyValue.equals("none")) {
             Macro macro = Macro.of(name, "", keyAliases, keyResolver, Map.of(), Map.of(),
                     parseCommand);
@@ -1752,6 +1752,7 @@ public class ConfigurationParser {
                                   ComboMoveDuration finalDefaultComboMoveDuration,
                                   Set<String> allVariableNames,
                                   Set<String> positionHistoryNames,
+                                  Set<String> patternNames,
                                   Map<String, AnimationConfiguration> animationConfigurationByName,
                                   Map<String, Set<ScreenFilter>> screenFilterAliases) {
         if (group2 == null) {
@@ -1965,7 +1966,7 @@ public class ConfigurationParser {
                                     new ModePropertyPath(List.of("hintMesh")),
                                     hintMesh.builder, filter, hintKey,
                                     keyAliases, keyResolver,
-                                    positionHistoryNames, colorAliases);
+                                    positionHistoryNames, patternNames, colorAliases);
                     ModePropertyHandler handler = handlerByFilter.apply(screenFilter);
                     if (handler != null) {
                         boolean screenSpecific = handler.propertyPath()
@@ -2040,7 +2041,8 @@ public class ConfigurationParser {
                             propertyKey, propertyValue, defaultComboMoveDuration,
                             keyAliases, appAliases,
                             mode.comboMap.macro.builder, keyResolver,
-                            allVariableNames, modeReferences, animationConfigurationByName);
+                            allVariableNames, modeReferences, animationConfigurationByName,
+                            patternNames);
                 }
             }
             case "macro" -> {
@@ -2057,7 +2059,8 @@ public class ConfigurationParser {
                             propertyKey, propertyValue, defaultComboMoveDuration,
                             keyAliases, appAliases,
                             mode.comboMap.macro.builder, keyResolver,
-                            allVariableNames, modeReferences, animationConfigurationByName);
+                            allVariableNames, modeReferences, animationConfigurationByName,
+                            patternNames);
                 }
             }
             case "timeout" -> {
@@ -2182,7 +2185,7 @@ public class ConfigurationParser {
                 else
                     setCommand(shrinkOverlay.builder, propertyValue,
                             command(commandName.replaceFirst("^shrink-grid", "shrink-overlay"),
-                                    modeReferences, animationConfigurationByName),
+                                    modeReferences, animationConfigurationByName, patternNames),
                             propertyKey, defaultComboMoveDuration, keyAliases, appAliases,
                             keyResolver, allVariableNames);
             }
@@ -2277,7 +2280,7 @@ public class ConfigurationParser {
                     commandProperty.parseReferenceOr(propertyKey, propertyValue,
                             commandsByCombo -> setCommand(commandsByCombo, propertyValue,
                                     command(commandName, modeReferences,
-                                            animationConfigurationByName),
+                                            animationConfigurationByName, patternNames),
                                     propertyKey, defaultComboMoveDuration, keyAliases,
                                     appAliases, keyResolver, allVariableNames),
                             childPropertiesByParentProperty, nonRootPropertyKeys);
@@ -2559,6 +2562,102 @@ public class ConfigurationParser {
         return animationConfigurationByName;
     }
 
+    private static Map<String, PatternConfiguration> parsePatternConfigurations(
+            List<String> properties) {
+        Map<String, String> propertyValueByKey = new HashMap<>();
+        Map<String, String> parentPatternByPattern = new HashMap<>();
+        Map<String, Map<String, String>> propertyKeyBySettingByPattern = new HashMap<>();
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            if (!lineMatcher.matches())
+                continue;
+            String propertyKey = lineMatcher.group(1).strip();
+            String propertyValue = lineMatcher.group(2).strip();
+            int dotIndex = propertyKey.indexOf('.');
+            String patternName = dotIndex == -1 ? propertyKey : propertyKey.substring(0, dotIndex);
+            if (!isPatternName(patternName))
+                continue;
+            Map<String, String> propertyKeyBySetting =
+                    propertyKeyBySettingByPattern.computeIfAbsent(patternName,
+                            name -> new HashMap<>());
+            if (dotIndex == -1) {
+                if (!isPatternName(propertyValue))
+                    throw new IllegalArgumentException(
+                            "Invalid property value in " + propertyKey + "=" + propertyValue +
+                            ": a pattern name ends with -pattern");
+                parentPatternByPattern.put(patternName, propertyValue);
+                continue;
+            }
+            propertyValueByKey.put(propertyKey, propertyValue);
+            propertyKeyBySetting.put(propertyKey.substring(dotIndex + 1), propertyKey);
+        }
+        Map<String, PatternConfiguration> patternConfigurationByName = new HashMap<>();
+        for (String patternName : propertyKeyBySettingByPattern.keySet())
+            patternConfigurationByName.put(patternName, patternConfiguration(
+                    inheritedPropertyKeyBySetting(patternName, parentPatternByPattern,
+                            propertyKeyBySettingByPattern, new HashSet<>()),
+                    propertyValueByKey));
+        return patternConfigurationByName;
+    }
+
+    private static Map<String, String> inheritedPropertyKeyBySetting(
+            String patternName, Map<String, String> parentPatternByPattern,
+            Map<String, Map<String, String>> propertyKeyBySettingByPattern,
+            Set<String> childPatterns) {
+        if (!childPatterns.add(patternName))
+            throw new IllegalArgumentException(
+                    "Invalid pattern " + patternName + ": a pattern cannot be its own parent");
+        String parentPattern = parentPatternByPattern.get(patternName);
+        Map<String, String> propertyKeyBySetting = new HashMap<>();
+        if (parentPattern != null) {
+            if (!propertyKeyBySettingByPattern.containsKey(parentPattern))
+                throw new IllegalArgumentException(
+                        "Invalid property value in " + patternName + "=" + parentPattern +
+                        ": undefined pattern " + parentPattern);
+            propertyKeyBySetting.putAll(inheritedPropertyKeyBySetting(parentPattern,
+                    parentPatternByPattern, propertyKeyBySettingByPattern, childPatterns));
+        }
+        propertyKeyBySetting.putAll(propertyKeyBySettingByPattern.get(patternName));
+        return propertyKeyBySetting;
+    }
+
+    private static PatternConfiguration patternConfiguration(
+            Map<String, String> propertyKeyBySetting, Map<String, String> propertyValueByKey) {
+        String register = null;
+        MatchSyntax syntax = MatchSyntax.LITERAL;
+        MatchCase matchCase = MatchCase.LETTER;
+        Area area = null;
+        double cellXPercent = 0.5;
+        double cellYPercent = 0.5;
+        int cellCharacterOffset = 0;
+        boolean cycleMoveRequired = true;
+        boolean cycleWrapEnabled = false;
+        for (Map.Entry<String, String> entry : propertyKeyBySetting.entrySet()) {
+            String propertyKey = entry.getValue();
+            String propertyValue = propertyValueByKey.get(propertyKey);
+            switch (entry.getKey()) {
+                case "register" -> register = registerName(propertyKey, propertyValue);
+                case "syntax" -> syntax = MatchSyntax.fromString(propertyValue);
+                case "case" -> matchCase = MatchCase.fromString(propertyValue);
+                case "area" -> area = new Area(new AreaSize(
+                        parseOverlayAreaSizeSource(propertyKey, propertyValue), 1, 1, 0, 0, 0,
+                        0), null);
+                case "cell-x-percent" -> cellXPercent = parseDouble(propertyValue, true, 0, 1);
+                case "cell-y-percent" -> cellYPercent = parseDouble(propertyValue, true, 0, 1);
+                case "cell-character-offset" -> cellCharacterOffset =
+                        Integer.parseInt(propertyValue);
+                case "cycle-move-required" ->
+                        cycleMoveRequired = Boolean.parseBoolean(propertyValue);
+                case "cycle-wrap-enabled" ->
+                        cycleWrapEnabled = Boolean.parseBoolean(propertyValue);
+                default -> throw new IllegalArgumentException(
+                        "Invalid pattern property key " + propertyKey);
+            }
+        }
+        return new PatternConfiguration(register, syntax, matchCase, area, cellXPercent,
+                cellYPercent, cellCharacterOffset, cycleMoveRequired, cycleWrapEnabled);
+    }
+
     private static String animationKeyName(String animationName) {
         return animationName.replace("-", "");
     }
@@ -2682,7 +2781,7 @@ public class ConfigurationParser {
                List.of("configuration-keyboard-layout", "forced-active-keyboard-layout",
                        "keyboard-layout").contains(propertyKey) ||
                isPositionHistoryName(name) || isFieldHistoryName(name) || isAnimationName(name) ||
-               isRegisterName(name);
+               isRegisterName(name) || isPatternName(name);
     }
 
     private static String checkedPositionHistoryName(String propertyName,
@@ -2703,6 +2802,26 @@ public class ConfigurationParser {
         if (registerName == null || !isRegisterName(registerName))
             throw new IllegalArgumentException("Invalid " + propertyName + " property key");
         return registerName;
+    }
+
+    private static Command cycleCommand(boolean next, String propertyName, String objectName,
+                                        Set<String> patternNames) {
+        if ("hint".equals(objectName))
+            return next ? new CycleNextHint() : new CyclePreviousHint();
+        if (objectName != null && isPatternName(objectName)) {
+            if (!patternNames.contains(objectName))
+                throw new IllegalArgumentException(
+                        "Invalid " + propertyName + " property key: undefined pattern " +
+                        objectName);
+            return next ? new CycleNextPattern(objectName) :
+                    new CyclePreviousPattern(objectName);
+        }
+        if (objectName != null && isFieldHistoryName(objectName))
+            return next ? new CycleNextFieldText(objectName) :
+                    new CyclePreviousFieldText(objectName);
+        String positionHistoryName = checkedPositionHistoryName(propertyName, objectName);
+        return next ? new CycleNextPosition(positionHistoryName) :
+                new CyclePreviousPosition(positionHistoryName);
     }
 
     private static FieldPlace checkedFieldPlace(String propertyName, String placeName) {
@@ -2733,6 +2852,10 @@ public class ConfigurationParser {
 
     private static boolean isRegisterName(String name) {
         return name.endsWith("-register");
+    }
+
+    private static boolean isPatternName(String name) {
+        return name.endsWith("-pattern");
     }
 
     private static boolean isRegisterProperty(String propertyKey) {
@@ -3241,7 +3364,6 @@ public class ConfigurationParser {
         return switch (key) {
             case "cell-x-percent" -> ModePropertyHandler.of(prefix.append("cellXPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellXPercent(v));
             case "cell-y-percent" -> ModePropertyHandler.of(prefix.append("cellYPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellYPercent(v));
-            case "cell-character-offset" -> ModePropertyHandler.of(prefix.append("cellCharacterOffset"), v -> Integer.parseInt(v), v -> hotspots.cellCharacterOffset(v));
             default -> movementHandler(prefix.append("movement"), hotspots.movement(), key);
         };
     }
@@ -3468,7 +3590,7 @@ public class ConfigurationParser {
             ScreenFilter screenFilter,
             String key,
             Map<String, KeyAlias> keyAliases, KeyResolver keyResolver,
-            Set<String> positionHistoryNames,
+            Set<String> positionHistoryNames, Set<String> patternNames,
             Map<String, GradientColor> colorAliases) {
         ModePropertyHandler decorationHandler = decorationHandler(prefix, hintMeshBuilder,
                 screenFilter, key, keyAliases, keyResolver, colorAliases);
@@ -3484,12 +3606,9 @@ public class ConfigurationParser {
             case "target-follows" -> ModePropertyHandler.of(prefix.append("targetFollows"), v -> parseTargetFollows("overlay.target-follows", v), v -> hintMeshBuilder.targetFollows(v));
             case "saved-hints" -> ModePropertyHandler.of(prefix.append("savedPositionHistory"), v -> positionHistoryName("overlay.saved-hints", v, positionHistoryNames), v -> hintMeshBuilder.savedPositionHistory(v));
             case "eat-unused-selection-keys" -> ModePropertyHandler.of(prefix.append("eatUnusedSelectionKeys"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.eatUnusedSelectionKeys(v));
-            case "match-register" -> ModePropertyHandler.of(prefix.append("matchRegister"), v -> registerName("overlay.match-register", v), v -> hintMeshBuilder.matchRegister(v));
-            case "match-case" -> ModePropertyHandler.of(prefix.append("matchCase"), v -> MatchCase.fromString(v), v -> hintMeshBuilder.matchCase(v));
-            case "match-syntax" -> ModePropertyHandler.of(prefix.append("matchSyntax"), v -> MatchSyntax.fromString(v), v -> hintMeshBuilder.matchSyntax(v));
+            case "match-pattern" -> ModePropertyHandler.of(prefix.append("matchPattern"), v -> patternName("overlay.match-pattern", v, patternNames), v -> hintMeshBuilder.matchPattern(v));
             case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
             case "cycle-wrap-enabled" -> ModePropertyHandler.of(prefix.append("cycleWrapEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.cycleWrapEnabled(v));
-            case "cycle-comparison" -> ModePropertyHandler.of(prefix.append("cycleComparison"), v -> CycleComparison.fromString(v), v -> hintMeshBuilder.cycleComparison(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -4109,6 +4228,15 @@ public class ConfigurationParser {
         return multiplierKeys;
     }
 
+    private static String patternName(String propertyKey, String propertyValue,
+                                      Set<String> patternNames) {
+        if (!patternNames.contains(propertyValue))
+            throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": undefined pattern " + propertyValue);
+        return propertyValue;
+    }
+
     private static String positionHistoryName(String propertyKey, String propertyValue,
                                               Set<String> positionHistoryNames) {
         if (!positionHistoryNames.contains(propertyValue))
@@ -4463,7 +4591,8 @@ public class ConfigurationParser {
      */
     private static Command command(
             String commandName, Set<String> modeReferences,
-            Map<String, AnimationConfiguration> animationConfigurationByName) {
+            Map<String, AnimationConfiguration> animationConfigurationByName,
+            Set<String> patternNames) {
         int dotIndex = commandName.indexOf('.');
         String propertyName = dotIndex < 0 ? commandName : commandName.substring(0, dotIndex);
         String argument = dotIndex < 0 ? null : commandName.substring(dotIndex + 1);
@@ -4655,12 +4784,8 @@ public class ConfigurationParser {
                         new ClearPositionHistory(
                                 checkedPositionHistoryName(propertyName, argument));
             };
-            case "cycle-next" -> "hint".equals(argument) ? new CycleNextHint() :
-                    fieldHistoryCommand ? new CycleNextFieldText(argument) :
-                    new CycleNextPosition(checkedPositionHistoryName(propertyName, argument));
-            case "cycle-previous" -> "hint".equals(argument) ? new CyclePreviousHint() :
-                    fieldHistoryCommand ? new CyclePreviousFieldText(argument) :
-                    new CyclePreviousPosition(checkedPositionHistoryName(propertyName, argument));
+            case "cycle-next" -> cycleCommand(true, propertyName, argument, patternNames);
+            case "cycle-previous" -> cycleCommand(false, propertyName, argument, patternNames);
             case "cycle-next-completion" ->
                     new CycleNextCompletion(checkedFieldHistoryName(propertyName, argument));
             case "cycle-previous-completion" ->
@@ -4865,8 +4990,6 @@ public class ConfigurationParser {
                         builder.cellXPercent(parent.cellXPercent());
                     if (builder.cellYPercent() == null)
                         builder.cellYPercent(parent.cellYPercent());
-                    if (builder.cellCharacterOffset() == null)
-                        builder.cellCharacterOffset(parent.cellCharacterOffset());
                     extendMovement(builder.movement(), parent.movement());
                 }
             };
@@ -5381,18 +5504,12 @@ public class ConfigurationParser {
                     builder.savedPositionHistory(parent.savedPositionHistory());
                 if (builder.eatUnusedSelectionKeys() == null)
                     builder.eatUnusedSelectionKeys(parent.eatUnusedSelectionKeys());
-                if (builder.matchRegister() == null)
-                    builder.matchRegister(parent.matchRegister());
-                if (builder.matchCase() == null)
-                    builder.matchCase(parent.matchCase());
-                if (builder.matchSyntax() == null)
-                    builder.matchSyntax(parent.matchSyntax());
+                if (builder.matchPattern() == null)
+                    builder.matchPattern(parent.matchPattern());
                 if (builder.filter() == null)
                     builder.filter(parent.filter());
                 if (builder.cycleWrapEnabled() == null)
                     builder.cycleWrapEnabled(parent.cycleWrapEnabled());
-                if (builder.cycleComparison() == null)
-                    builder.cycleComparison(parent.cycleComparison());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }

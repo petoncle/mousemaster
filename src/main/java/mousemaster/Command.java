@@ -125,6 +125,8 @@ public sealed interface Command {
     record CyclePreviousPosition(String positionHistoryName) implements Command {}
     record CycleNextHint() implements Command {}
     record CyclePreviousHint() implements Command {}
+    record CycleNextPattern(String patternName) implements Command {}
+    record CyclePreviousPattern(String patternName) implements Command {}
 
     record StartAnimation(String animationName) implements Command {}
     record StopAnimation(String animationName) implements Command {}

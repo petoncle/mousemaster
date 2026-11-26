@@ -287,6 +287,11 @@ public class RecognizedText {
     }
 
     /** A negative characterCount moves back; in a blank, -1 and 1 are the characters around it. */
+    public boolean blank(Rectangle cell) {
+        return characters.stream().map(character -> character.rectangle().center())
+                         .noneMatch(center -> cell.contains(center.x(), center.y()));
+    }
+
     public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             Point center = characters.get(characterIndex).rectangle().center();
@@ -697,6 +702,10 @@ public class RecognizedText {
                 return characterIndex;
         }
         return -1;
+    }
+
+    public Rectangle nearestCharacterRectangle(Point point) {
+        return characters.get(nearestCharacterIndex(point)).rectangle();
     }
 
     public int nearestCharacterIndex(Point point) {

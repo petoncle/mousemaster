@@ -57,7 +57,8 @@ class OverlayEmptyVirtualKeyTest {
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), screenManager,
+                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 overlay(), uiAutomation(), noApp,
                 new KeyRedactor(KeyRedaction.NONE), null);

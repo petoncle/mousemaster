@@ -59,6 +59,7 @@ public class CommandRunner {
                command instanceof MoveTargetToBracketOuterStart ||
                command instanceof MoveTargetToBracketOuterEnd ||
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
+               command instanceof CycleNextPattern || command instanceof CyclePreviousPattern ||
                command instanceof NudgeUp || command instanceof NudgeDown ||
                command instanceof NudgeLeft || command instanceof NudgeRight ||
                command instanceof NudgeTargetUp || command instanceof NudgeTargetDown ||
@@ -190,6 +191,8 @@ public class CommandRunner {
             case CyclePreviousPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, -1);
             case CycleNextHint cycleNextHint -> hintManager.cycleHint(true, multiplier);
             case CyclePreviousHint cyclePreviousHint -> hintManager.cycleHint(false, multiplier);
+            case CycleNextPattern(String patternName) -> hintManager.cyclePattern(patternName, true, multiplier);
+            case CyclePreviousPattern(String patternName) -> hintManager.cyclePattern(patternName, false, multiplier);
 
             case StartAnimation(String animationName) -> animationPlayer.start(animationName);
             case StopAnimation(String animationName) -> animationPlayer.stop(animationName);

@@ -158,7 +158,7 @@ public class UiHintAreaTest {
     private static HintManager hintManager(List<Rectangle> areas) {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        return new HintManager(Map.of(), Map.of(), Map.of(), screenManager,
+        return new HintManager(Map.of(), Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override

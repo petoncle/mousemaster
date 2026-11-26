@@ -135,7 +135,8 @@ public class PositionHistoryTest {
         HintManager hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), screenManager,
+                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                screenManager,
                 new MouseManager(screenManager, null),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class},

@@ -166,7 +166,7 @@ class HintSelectionKeysTest {
     }
 
     private static HintManager hintManager(MouseManager mouseManager) {
-        return new HintManager(Map.of(), Map.of(), Map.of(), screenManager, mouseManager,
+        return new HintManager(Map.of(), Map.of(), Map.of(), Map.of(), screenManager, mouseManager,
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
                     public Future<List<UiElement>> startFindActiveWindowUiElements() {

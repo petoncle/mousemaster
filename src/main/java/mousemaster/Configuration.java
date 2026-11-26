@@ -7,6 +7,7 @@ public record Configuration(
         Map<String, HistoryConfiguration> positionHistoryConfigurationByName,
         Map<String, HistoryConfiguration> fieldHistoryConfigurationByName,
         Map<String, String> textByRegisterName,
+        Map<String, PatternConfiguration> patternConfigurationByName,
         Map<String, AnimationConfiguration> animationConfigurationByName,
         ModeMap modeMap, String logLevel, KeyRedaction keyRedaction,
         boolean logLastKeyEventsOnExit, boolean logToFile,

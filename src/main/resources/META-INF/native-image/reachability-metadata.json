@@ -6647,11 +6647,8 @@
             "java.lang.String",
             "boolean",
             "java.lang.String",
-            "mousemaster.MatchCase",
-            "mousemaster.MatchSyntax",
             "mousemaster.HintFilter",
             "boolean",
-            "mousemaster.CycleComparison",
             "int"
           ]
         },
@@ -6700,15 +6697,7 @@
           "parameterTypes": []
         },
         {
-          "name": "matchRegister",
-          "parameterTypes": []
-        },
-        {
-          "name": "matchCase",
-          "parameterTypes": []
-        },
-        {
-          "name": "matchSyntax",
+          "name": "matchPattern",
           "parameterTypes": []
         },
         {
@@ -6719,10 +6708,7 @@
           "name": "cycleWrapEnabled",
           "parameterTypes": []
         },
-        {
-          "name": "cycleComparison",
-          "parameterTypes": []
-        },
+
         {
           "name": "z",
           "parameterTypes": []
@@ -7197,7 +7183,6 @@
           "parameterTypes": [
             "double",
             "double",
-            "int",
             "mousemaster.MovementConfiguration"
           ]
         },
@@ -7205,10 +7190,7 @@
           "name": "cellXPercent",
           "parameterTypes": []
         },
-        {
-          "name": "cellCharacterOffset",
-          "parameterTypes": []
-        },
+
         {
           "name": "cellYPercent",
           "parameterTypes": []

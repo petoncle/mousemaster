@@ -25,6 +25,8 @@ describes each property. For the combo syntax, see [combo-reference.md](combo-re
 - [Position history](#position-history)
 - [Macros](#macros)
 - [Virtual keys](#virtual-keys)
+- [Registers](#registers)
+- [Patterns](#patterns)
 - [Console window, exit and restart](#console-window-exit-and-restart)
 - [Logging](#logging)
 - [Keyboard layout](#keyboard-layout)
@@ -340,9 +342,9 @@ normal-mode.nudge.down=+j
   while there is no multiplier.
 - `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
   distance.
-- `cycle-next.hint` and `cycle-previous.hint` take the multiplier: they go n hints further. If
-  fewer than n hints are left, the target does not move. With `overlay.cycle-wrap-enabled=true`,
-  the count continues at the other end of the hints.
+- `cycle-next` and `cycle-previous` of a hint and of a [pattern](#patterns) take the multiplier:
+  they go n hints or n matches further. If fewer than n are left, the target does not move. With
+  `cycle-wrap-enabled=true`, the count continues at the other end.
 - The [points of the text](#points-of-the-text) take the multiplier, but `matching-bracket` does
   not.
 - A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
@@ -1280,30 +1282,29 @@ text-hint-mode.overlay.ocr-language=fr-FR
 
 ### The match
 
-A `ui-ocr` overlay can find the text of a [register](#registers) in its text. Each place where it
-finds the text is a match.
+A `ui-ocr` overlay can find the matches of a [pattern](#patterns) in its text. Each place where
+it finds the text of the pattern is a match.
 
 ```properties
 search-register.text=save as
+search-pattern.register=search-register
 search-mode.overlay.type=ui-ocr
-search-mode.overlay.match-register=search-register
+search-mode.overlay.match-pattern=search-pattern
 search-mode.overlay.filter=matches
 ```
 
-| Property         | Default   | Description |
-|------------------|-----------|-------------|
-| `match-register` | –         | The register whose text the overlay matches. |
-| `match-case`     | `letter`  | `letter`: `ignore` if the text of the register has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
-| `match-syntax`   | `literal` | How the overlay reads the text of the register. `literal`: as it is. `regular-expression`: as a pattern in the syntax of `java.util.regex`. |
-| `filter`         | `none`    | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`, if the text of the register is not empty. Else, the hints of the `ocr-unit`, without labels. |
+| Property        | Default | Description |
+|-----------------|---------|-------------|
+| `match-pattern` | –       | The pattern whose matches the overlay finds. |
+| `filter`        | `none`  | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`, if the pattern has a text. Else, the hints of the `ocr-unit`, without labels. |
 
-- A match is on the text of a container, with each `match-syntax`: its lines, with a line break
-  between two lines. Each character is at its [column](#points-of-the-text), and a blank column
-  is a space: a line starts with its indentation. An empty line has no text.
+- A match is on the text of a container, whatever the `syntax` of the pattern: its lines, with a
+  line break between two lines. Each character is at its [column](#points-of-the-text), and a
+  blank column is a space: a line starts with its indentation. An empty line has no text.
 - In a `regular-expression`, `^` and `$` match at the start and the end of each line. `\A` and `\z`
   match at the start and the end of the container.
-- In a `regular-expression`, a letter after `\` is no uppercase letter for `match-case=letter`:
-  `\S` is a class.
+- In a `regular-expression`, a letter after `\` is no uppercase letter for `case=letter`: `\S`
+  is a class.
 - A pattern that is not valid matches nothing. A pattern match stops after 50 milliseconds with no
   match: some patterns take a very long time on some texts.
 - Matches do not overlap: the next match starts after the end of a match. `aa` finds one match in
@@ -1317,7 +1318,7 @@ search-mode.overlay.filter=matches
   no match leaves it released.
 - `isnomatch` is pressed while the text of the register is not empty and has no match in the text
   of the last scan. `ismatchtextempty` is pressed while the mode has no text to match: no
-  `match-register`, or a register with no text.
+  `match-pattern`, or a pattern with no text.
 - `{matchcount}` in the [text](#text) of an indicator layer shows the number of matches in the
   text of the last scan, whatever the `filter`. `{matchindex}` shows the place of the match that
   the target is in, from 1, or `-` if the target is in no match.
@@ -1337,7 +1338,7 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes then to the [match](#the-match) that `cycle-next.hint` goes to from a start place. At the start of the mode, the start place is the place of the target. `previous-match` uses `cycle-previous.hint`. When the cycle has no place to go, the target goes to the start place. A `cycle-next.hint` with `next-match`, or a `cycle-previous.hint` with `previous-match`, puts the start place where the target was. The other command, or a `cycle-next.hint` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. |
+| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start place, when the overlay shows and when its matches change. At the start of the mode, the start place is the place of the target. `previous-match` uses `cycle-previous`. When the cycle has no place to go, the target goes to the start place. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start place where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 
@@ -1444,7 +1445,6 @@ presses nudge them. A press of `3` moves them a quarter across.
 |----------|---------|-------------|
 | `hotspots.cell-x-percent` | `0.5` | The place of the hotspot across its cell, from `0` to `1`. `1` is the last pixel of the cell. |
 | `hotspots.cell-y-percent` | `0.5` | The place of the hotspot down its cell, from `0` to `1`. |
-| `hotspots.cell-character-offset` | `0` | With a `ui-ocr` overlay, the hotspot is in the character that is this number of [characters](#points-of-the-text) after the first character of its cell. The count follows the reading order. A negative number counts the characters before it. `-1` puts the hotspot of a match on the character before the match. The cell of a match of blanks only has no character. There, the count starts at the blank: `-1` is the character before the blank, and `1` the character after it. |
 
 The speed and nudge properties of `hotspots` are in [Movement properties](#movement-properties).
 
@@ -1799,13 +1799,17 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
     pressed.
   - **`overlay.cycle-wrap-enabled`**: If `true`, the hint after the last one is the first one, and
     the hint before the first one is the last one. Default: `false`.
-  - **`overlay.cycle-comparison`**: What the cycle compares with the target: the hotspots of the
-    hints (`hotspot`) or their cells (`cell`). The target goes to the hotspot of the hint that the
-    cycle chooses. The two values differ for a place in a cell but not on its hotspot, and for a
-    hotspot outside its cell. From a place in a cell before its hotspot, `hotspot` goes to that
-    hotspot, and `cell` goes to the next hint. With `hotspots.cell-character-offset=-1`, the
-    hotspot of a match is on the character before the match. From that character, `cell` keeps
-    the target in place, and `hotspot` goes to the next hint. Default: `hotspot`.
+- **`cycle-next.<pattern>`** / **`cycle-previous.<pattern>`**: Move the target to the next or the
+  previous match of a [pattern](#patterns), in the text of the last scan. The hints of the overlay
+  do not change.
+  - The next match is the first match that starts after the character of the target. For
+    `cycle-previous`, it is the last match that starts before it. The character of the target is
+    the character nearest to the target.
+  - After the last match, or before the first one, the target does not move, and `ismovefailed`
+    is pressed. A pattern with no text has no match.
+  - A cycle of the `overlay.match-pattern` moves the start place of `target-follows`.
+  - With `cell-character-offset=0`, a match of blanks puts the target on the character after the
+    blanks, or before them for `cycle-previous`.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with
   the `mouse` speed. A switch to a mode where the mouse follows the target stops a move of the
@@ -2050,7 +2054,7 @@ A register is a text with a name that ends with `-register`. Declare its text wi
 search-register.text=save as
 ```
 
-An overlay can [match](#the-match) the text of a register.
+A [pattern](#patterns) matches the text of a register.
 
 A mode can have a field: a register that you type into while the mode is on, as into a text
 field. In this example, each key that types a character writes it into `search-register`, and
@@ -2106,8 +2110,8 @@ search-mode.delete-field-to.character-left=+backspace
   writes nothing.
 - **`set-copy-destination-to.<register>`**: `copy.field` and `cut.field` put their text into
   this register until the next `set-copy-destination-to`. `clipboard-register` is the
-  clipboard, and it is the copy destination at the start. `field-register` and
-  `overlay.match-register` cannot be `clipboard-register`: the configuration does not load.
+  clipboard, and it is the copy destination at the start. `field-register` and the register of a
+  [pattern](#patterns) cannot be `clipboard-register`: the configuration does not load.
 - **`set-paste-source-to.<register>`**: `paste.field` takes its text from this register until
   the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
 - When one key event runs one of these two commands and field commands, the command runs first:
@@ -2117,8 +2121,7 @@ search-mode.delete-field-to.character-left=+backspace
   Each command that changes the text is a step, and the writes that come one after the other are
   one step. The field keeps its last 100 steps.
 - The field commands of a key run after its hint selection commands and before its other
-  commands. With `overlay.filter=matches`, a key that writes and runs `cycle-next.hint` goes to a
-  match of the new text.
+  commands. A key that writes and runs `cycle-next.<pattern>` goes to a match of the new text.
 - The built-in virtual key `isfieldempty` is pressed while the text of the field is empty:
   `search-mode.to.idle-mode=_{isfieldempty} +backspace` leaves the mode on Backspace in an empty
   field.
@@ -2135,8 +2138,9 @@ A jump to a word of the screen takes a few keys: you type the start of the word,
 of its hint. The same letters write into the field and select a hint:
 
 ```properties
+jump-pattern.register=jump-register
 jump-mode.overlay.type=ui-ocr
-jump-mode.overlay.match-register=jump-register
+jump-mode.overlay.match-pattern=jump-pattern
 jump-mode.overlay.filter=matches
 jump-mode.overlay.selection-keys=a s d f g h j k l
 jump-mode.field-register=jump-register
@@ -2191,6 +2195,42 @@ is pressed while `search-field-history` has no text.
 A text from the history is one step for `undo.field`. An edit of it starts a new cycle from the
 edited text: the saved text does not change.
 
+## Patterns
+
+A pattern says what to find in the text of the last scan of a `ui-ocr` overlay, and how a cycle
+goes through the matches. It has a name that ends with `-pattern`:
+
+```properties
+character-register.text=x
+character-pattern.register=character-register
+character-pattern.case=exact
+character-pattern.area=target-line
+line-mode.cycle-next.character-pattern=+n
+```
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `register` | – | The register whose text the pattern matches. With no text, the pattern has no match. |
+| `syntax` | `literal` | How the pattern reads the text of the register. `literal`: as it is. `regular-expression`: as a pattern in the syntax of `java.util.regex`. |
+| `case` | `letter` | `letter`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
+| `area` | – | Where the matches are. The values of the overlay `area`: `target-line` keeps the matches whose center is on the line of the target. Without an area, the matches are in all the text of the last scan. |
+| `cell-x-percent` | `0.5` | Where a cycle puts the target across the cell of a match, from `0` to `1`. `0` is the start of the match. |
+| `cell-y-percent` | `0.5` | Where a cycle puts the target down the cell of a match, from `0` to `1`. |
+| `cell-character-offset` | `0` | The target goes in the character that is this number of [characters](#points-of-the-text) after the first character of the match. The count follows the reading order. A negative number counts the characters before it: `-1` puts the target on the character before the match. A match of blanks only has no character. There, the count starts at the blank: `-1` is the character before the blank, and `1` the character after it. |
+| `cycle-move-required` | `true` | If `true`, a cycle must move the target to another character. When the match of the cycle would keep the target on its character, the cycle takes the next match. With `false` and `cell-character-offset=-1`, the target can stay on the character just before a match. |
+| `cycle-wrap-enabled` | `false` | If `true`, the match after the last one is the first one, and the match before the first one is the last one. |
+
+`<pattern>=<other pattern>` gives a pattern the properties of the other pattern, and its own
+properties replace them:
+
+```properties
+before-character-pattern=character-pattern
+before-character-pattern.cell-character-offset=-1
+```
+
+In each mode, `cycle-next.<pattern>` and `cycle-previous.<pattern>` go through the matches of a
+pattern. `overlay.match-pattern` shows the matches of a pattern in the overlay
+([The match](#the-match)).
 ## Console window, exit and restart
 
 ```properties

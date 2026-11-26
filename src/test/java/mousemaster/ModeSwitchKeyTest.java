@@ -57,7 +57,8 @@ class ModeSwitchKeyTest {
         HintManager hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), screenManager, mouseManager, overlay, null,
+                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override

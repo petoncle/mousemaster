@@ -813,7 +813,7 @@
 {
   "name":"mousemaster.HintMeshConfiguration",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["boolean","boolean","boolean","boolean","mousemaster.TargetFollows","mousemaster.HintMeshType","mousemaster.ScreenFilterMap","mousemaster.ScreenFilterMap","java.lang.String","java.lang.String","boolean","java.lang.String","mousemaster.MatchCase","mousemaster.MatchSyntax","mousemaster.HintFilter","boolean","mousemaster.CycleComparison","int"] }, {"name":"eatUnusedSelectionKeys","parameterTypes":[] }, {"name":"matchRegister","parameterTypes":[] }, {"name":"matchCase","parameterTypes":[] }, {"name":"matchSyntax","parameterTypes":[] }, {"name":"filter","parameterTypes":[] }, {"name":"cycleWrapEnabled","parameterTypes":[] }, {"name":"cycleComparison","parameterTypes":[] }, {"name":"enabled","parameterTypes":[] }, {"name":"excludeFromCapture","parameterTypes":[] }, {"name":"keysByFilter","parameterTypes":[] }, {"name":"modeAfterSelection","parameterTypes":[] }, {"name":"mouseFollowsTarget","parameterTypes":[] }, {"name":"targetFollowsOverlayCenter","parameterTypes":[] }, {"name":"styleByFilter","parameterTypes":[] }, {"name":"type","parameterTypes":[] }, {"name":"visible","parameterTypes":[] }, {"name":"savedPositionHistory","parameterTypes":[] }, {"name":"z","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["boolean","boolean","boolean","boolean","mousemaster.TargetFollows","mousemaster.HintMeshType","mousemaster.ScreenFilterMap","mousemaster.ScreenFilterMap","java.lang.String","java.lang.String","boolean","java.lang.String","mousemaster.HintFilter","boolean","int"] }, {"name":"eatUnusedSelectionKeys","parameterTypes":[] }, {"name":"matchPattern","parameterTypes":[] }, {"name":"filter","parameterTypes":[] }, {"name":"cycleWrapEnabled","parameterTypes":[] }, {"name":"enabled","parameterTypes":[] }, {"name":"excludeFromCapture","parameterTypes":[] }, {"name":"keysByFilter","parameterTypes":[] }, {"name":"modeAfterSelection","parameterTypes":[] }, {"name":"mouseFollowsTarget","parameterTypes":[] }, {"name":"targetFollowsOverlayCenter","parameterTypes":[] }, {"name":"styleByFilter","parameterTypes":[] }, {"name":"type","parameterTypes":[] }, {"name":"visible","parameterTypes":[] }, {"name":"savedPositionHistory","parameterTypes":[] }, {"name":"z","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.HintMeshKeys",
@@ -833,7 +833,7 @@
 {
   "name":"mousemaster.HotspotConfiguration",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["double","double","int","mousemaster.MovementConfiguration"] }, {"name":"cellXPercent","parameterTypes":[] }, {"name":"cellCharacterOffset","parameterTypes":[] }, {"name":"cellYPercent","parameterTypes":[] }, {"name":"movement","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["double","double","mousemaster.MovementConfiguration"] }, {"name":"cellXPercent","parameterTypes":[] }, {"name":"cellYPercent","parameterTypes":[] }, {"name":"movement","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.IndicatorConfiguration",

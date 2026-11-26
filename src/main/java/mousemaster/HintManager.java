@@ -55,6 +55,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Map<String, HistoryConfiguration> positionHistoryConfigurationByName;
     private final Map<String, HistoryConfiguration> fieldHistoryConfigurationByName;
     private final Map<String, String> textByRegisterName;
+    private final Map<String, PatternConfiguration> patternConfigurationByName;
     private String copyDestinationRegister = clipboardRegister;
     private String pasteSourceRegister = clipboardRegister;
     private String fieldRegister;
@@ -81,7 +82,6 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Mover hotspotMover = new Mover();
     private double cellXPercent = 0.5;
     private double cellYPercent = 0.5;
-    private int cellCharacterOffset;
     private double hotspotXOffset;
     private double hotspotYOffset;
     private double hotspotFrameDelta;
@@ -104,6 +104,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PendingUiHintQuery pendingUiHintQuery;
     private List<UiElement> lastUiElements = List.of();
     private RecognizedText recognizedText = new RecognizedText(List.of());
+    private PatternConfiguration overlayPattern;
     /** Null while the overlay matches no text. */
     private MatchPattern matchPattern;
     private List<UiElement> matchElements = List.of();
@@ -135,6 +136,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             Map<String, HistoryConfiguration> positionHistoryConfigurationByName,
             Map<String, HistoryConfiguration> fieldHistoryConfigurationByName,
             Map<String, String> textByRegisterName,
+            Map<String, PatternConfiguration> patternConfigurationByName,
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
             UiAutomation uiAutomation, ActiveAppFinder activeAppFinder,
@@ -142,6 +144,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
         this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
         this.textByRegisterName = new HashMap<>(textByRegisterName);
+        this.patternConfigurationByName = patternConfigurationByName;
         this.screenManager = screenManager;
         this.mouseManager = mouseManager;
         this.overlay = overlay;
@@ -699,8 +702,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean hotspotsCentered() {
-        return cellXPercent == 0.5 && cellYPercent == 0.5 && cellCharacterOffset == 0 &&
-               hotspotXOffset == 0 && hotspotYOffset == 0;
+        return cellXPercent == 0.5 && cellYPercent == 0.5 && hotspotXOffset == 0 &&
+               hotspotYOffset == 0;
     }
 
     public void nudgeHotspotsUp(int multiplier) {
@@ -1050,6 +1053,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void modeChanged(Mode newMode) {
         if (!Objects.equals(newMode.fieldRegister(), fieldRegister))
             setFieldRegister(newMode.fieldRegister());
+        overlayPattern = patternConfiguration(newMode.hintMesh());
         MatchPattern newMatchPattern = matchPattern(newMode.hintMesh());
         if (!Objects.equals(newMatchPattern, matchPattern))
             setMatchPattern(newMatchPattern);
@@ -1086,9 +1090,6 @@ public class HintManager implements ModeListener, MousePositionListener {
             hotspotYOffset = 0;
         cellXPercent = hotspots.cellXPercent();
         cellYPercent = hotspots.cellYPercent();
-        cellCharacterOffset =
-                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR ?
-                        hotspots.cellCharacterOffset() : 0;
         hotspotMover.modeChanged(hotspots.movement());
         if (!hintMeshConfiguration.enabled())
             hotspotMover.stopMoves();
@@ -1267,8 +1268,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         return new Zoom(percent, zoomCenterPoint, screenRectangle);
     }
 
-    private void showHintMesh(Mode newMode, HintMesh newHintMesh, ScreenFilter newScreenFilter,
-                              Zoom newZoom, boolean animate) {
+    /** False when these hints and settings already show. */
+    private boolean showHintMesh(Mode newMode, HintMesh newHintMesh, ScreenFilter newScreenFilter,
+                                 Zoom newZoom, boolean animate) {
         boolean hintMeshUnchanged =
                 newHintMesh.equals(hintMesh) && newZoom.equals(currentZoom);
         boolean hintMeshConfigurationUnchanged = currentMode != null &&
@@ -1277,9 +1279,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         currentZoom = newZoom;
         screenFilter = newScreenFilter;
         if (hintMeshUnchanged && hintMeshConfigurationUnchanged)
-            return;
+            return false;
         activateHintMesh(newMode, newHintMesh, newMode.hintMesh(), newScreenFilter, newZoom,
                 hintMeshUnchanged, animate);
+        return true;
     }
 
     private void activateHintMesh(Mode newMode, HintMesh newHintMesh,
@@ -1304,16 +1307,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                 hintMeshConfiguration.type().type() == HintMeshTypeType.GRID &&
                 (center == AreaCenter.TARGET ||
                  center == AreaCenter.MOUSE && hintMeshConfiguration.mouseFollowsTarget());
-        switch (hintMeshConfiguration.targetFollows()) {
-            case OVERLAY_CENTER -> {
-                if (!gridFollowsTarget)
-                    moveTargetToOverlayCenter();
-            }
-            case NEXT_MATCH -> moveTargetToCycledMatch(1);
-            case PREVIOUS_MATCH -> moveTargetToCycledMatch(-1);
-            case NONE -> {
-            }
-        }
+        if (hintMeshConfiguration.targetFollows() == TargetFollows.OVERLAY_CENTER &&
+            !gridFollowsTarget)
+            moveTargetToOverlayCenter();
+        moveTargetToFollowedMatch(hintMeshConfiguration.targetFollows());
     }
 
     private static Rectangle hintCenterBounds(List<Hint> hints, Zoom zoom) {
@@ -1529,21 +1526,17 @@ public class HintManager implements ModeListener, MousePositionListener {
     private List<UiElement> hintUiElements(HintMeshConfiguration hintMeshConfiguration) {
         if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
             return lastUiElements;
-        List<UiElement> elements;
-        if (!hintsOnMatches(hintMeshConfiguration))
-            elements = recognizedText.elements(hintMeshConfiguration.type().unit());
-        else {
-            MatchPattern hintMatchPattern = matchPattern(hintMeshConfiguration);
-            elements = hintMatchPattern.equals(matchPattern) ? matchElements :
-                    recognizedText.matchElements(hintMatchPattern);
-        }
+        List<UiElement> elements = hintsOnMatches(hintMeshConfiguration) ?
+                matchElements(patternConfiguration(hintMeshConfiguration)) :
+                recognizedText.elements(hintMeshConfiguration.type().unit());
         Area area = hintMeshConfiguration.type().area();
-        if (!isTargetText(area.size().source()))
-            return elements;
-        Rectangle areaRectangle = areaRectangle(area);
+        return isTargetText(area.size().source()) ?
+                elementsIn(elements, areaRectangle(area)) : elements;
+    }
+
+    private static List<UiElement> elementsIn(List<UiElement> elements, Rectangle area) {
         return elements.stream()
-                       .filter(element -> areaRectangle.contains(element.centerX(),
-                               element.centerY()))
+                       .filter(element -> area.contains(element.centerX(), element.centerY()))
                        .toList();
     }
 
@@ -1553,16 +1546,16 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (hintMeshConfiguration.filter() != HintFilter.MATCHES ||
             hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
             return selectionKeys;
-        String matchRegisterText = matchRegisterText(hintMeshConfiguration);
-        if (matchRegisterText.isEmpty())
+        MatchPattern hintMatchPattern = matchPattern(hintMeshConfiguration);
+        if (hintMatchPattern == null)
             return List.of();
         Set<String> charactersAfterMatches =
-                recognizedText.charactersAfterMatches(matchPattern(hintMeshConfiguration));
+                recognizedText.charactersAfterMatches(hintMatchPattern);
         return selectionKeys.stream().filter(key -> {
             String typedCharacter = key.equals(Key.space) ? " " : key.character();
             return typedCharacter == null || charactersAfterMatches.stream().allMatch(
                     character -> new MatchPattern(typedCharacter,
-                            hintMeshConfiguration.matchCase(), MatchSyntax.LITERAL)
+                            hintMatchPattern.matchCase(), MatchSyntax.LITERAL)
                             .matches(character).isEmpty());
         }).toList();
     }
@@ -1574,12 +1567,36 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private MatchPattern matchPattern(HintMeshConfiguration hintMeshConfiguration) {
-        String matchRegisterText = matchRegisterText(hintMeshConfiguration);
-        if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ||
-            matchRegisterText.isEmpty())
-            return null;
-        return new MatchPattern(matchRegisterText, hintMeshConfiguration.matchCase(),
-                hintMeshConfiguration.matchSyntax());
+        return hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ? null :
+                matchPattern(patternConfiguration(hintMeshConfiguration));
+    }
+
+    /** Null for a pattern with no text. */
+    private MatchPattern matchPattern(PatternConfiguration pattern) {
+        String text = pattern == null ? "" : registerText(pattern.register());
+        return text.isEmpty() ? null :
+                new MatchPattern(text, pattern.matchCase(), pattern.syntax());
+    }
+
+    private PatternConfiguration patternConfiguration(
+            HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.matchPattern() == null ? null :
+                patternConfigurationByName.get(hintMeshConfiguration.matchPattern());
+    }
+
+    /** The matches of the pattern in the text of the last scan, in its area. */
+    private List<UiElement> matchElements(PatternConfiguration pattern) {
+        MatchPattern patternMatchPattern = matchPattern(pattern);
+        if (patternMatchPattern == null)
+            return List.of();
+        List<UiElement> elements = patternMatchPattern.equals(matchPattern) ? matchElements :
+                recognizedText.matchElements(patternMatchPattern);
+        return pattern.area() == null ? elements :
+                elementsIn(elements, areaRectangle(pattern.area()));
+    }
+
+    private List<UiElement> overlayMatchElements() {
+        return matchPattern == null ? List.of() : matchElements(overlayPattern);
     }
 
     private void setMatchPattern(MatchPattern newMatchPattern) {
@@ -1593,18 +1610,19 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean noMatch() {
-        return matchPattern != null && matchElements.isEmpty();
+        return matchPattern != null && overlayMatchElements().isEmpty();
     }
 
     public int matchCount() {
-        return matchElements.size();
+        return overlayMatchElements().size();
     }
 
     /** -1 without a target match. The right edge of a match is not in it: matches can touch. */
     public int targetMatchIndex() {
         Point target = target();
-        for (int matchIndex = 0; matchIndex < matchElements.size(); matchIndex++) {
-            Rectangle matchRectangle = matchElements.get(matchIndex).rectangle();
+        List<UiElement> matches = overlayMatchElements();
+        for (int matchIndex = 0; matchIndex < matches.size(); matchIndex++) {
+            Rectangle matchRectangle = matches.get(matchIndex).rectangle();
             if (target.x() >= matchRectangle.x() &&
                 target.x() < matchRectangle.x() + matchRectangle.width() &&
                 target.y() >= matchRectangle.y() &&
@@ -1615,8 +1633,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private String matchRegisterText(HintMeshConfiguration hintMeshConfiguration) {
-        return hintMeshConfiguration.matchRegister() == null ? "" :
-                textByRegisterName.getOrDefault(hintMeshConfiguration.matchRegister(), "");
+        PatternConfiguration pattern = patternConfiguration(hintMeshConfiguration);
+        return pattern == null ? "" : registerText(pattern.register());
+    }
+
+    private String registerText(String registerName) {
+        return registerName == null ? "" : textByRegisterName.getOrDefault(registerName, "");
     }
 
     public void writeField(String typedText) {
@@ -1769,19 +1791,21 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void updateRegisterText(String registerName, String text) {
         textByRegisterName.put(registerName, text);
+        if (overlayPattern == null || !registerName.equals(overlayPattern.register()))
+            return;
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        if (!registerName.equals(hintMeshConfiguration.matchRegister()))
-            return;
         setMatchPattern(matchPattern(hintMeshConfiguration));
-        if (!hintMeshConfiguration.enabled() ||
-            hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ||
-            pendingUiHintQuery != null)
-            return;
-        showHintMesh(currentMode, buildHintMesh(hintMeshConfiguration, currentMode.zoom(),
-                        currentZoom, screenFilter, hintUiElements(hintMeshConfiguration),
-                        uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
-                        screenManager.activeScreen()),
-                screenFilter, currentZoom, true);
+        boolean hintMeshShown = hintMeshConfiguration.enabled() &&
+                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR &&
+                pendingUiHintQuery == null &&
+                showHintMesh(currentMode, buildHintMesh(hintMeshConfiguration,
+                                currentMode.zoom(), currentZoom, screenFilter,
+                                hintUiElements(hintMeshConfiguration),
+                                uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
+                                screenManager.activeScreen()),
+                        screenFilter, currentZoom, true);
+        if (!hintMeshShown)
+            moveTargetToFollowedMatch(hintMeshConfiguration.targetFollows());
     }
 
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {
@@ -1857,14 +1881,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         AreaSize sizeWithoutInsets = new AreaSize(size.source(), size.widthPercent(),
                 size.heightPercent(), 0, 0, 0, 0);
         return switch (size.source()) {
-            case MATCHES -> matchElements.stream()
+            case MATCHES -> overlayMatchElements().stream()
                                          .map(match -> cellGridArea(match.rectangle(),
                                                  sizeWithoutInsets, area.centerOrDefault()))
                                          .toList();
             case TARGET_MATCH -> {
                 int targetMatchIndex = targetMatchIndex();
                 yield targetMatchIndex == -1 ? List.of() : List.of(cellGridArea(
-                        matchElements.get(targetMatchIndex).rectangle(), sizeWithoutInsets,
+                        overlayMatchElements().get(targetMatchIndex).rectangle(),
+                        sizeWithoutInsets,
                         area.centerOrDefault()));
             }
             default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
@@ -2290,14 +2315,22 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private Point cellHotspot(Rectangle cell, Point center, Set<Screen> screens) {
-        Rectangle hotspotCell = cellCharacterOffset == 0 ? cell :
-                recognizedText.movedCharacterRectangle(cell, cellCharacterOffset);
         Screen screen = ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
         return screen.rectangle().nearestPoint(
-                Math.round(hotspotCoordinate(hotspotCell, true) +
-                           hotspotXOffset * screen.scale()),
-                Math.round(hotspotCoordinate(hotspotCell, false) +
-                           hotspotYOffset * screen.scale()));
+                Math.round(hotspotCoordinate(cell, true) + hotspotXOffset * screen.scale()),
+                Math.round(hotspotCoordinate(cell, false) + hotspotYOffset * screen.scale()));
+    }
+
+    /** Where a cycle of the pattern puts the target in a match. */
+    private Point matchTarget(Rectangle matchCell, PatternConfiguration pattern) {
+        Rectangle cell = pattern.cellCharacterOffset() == 0 ? matchCell :
+                recognizedText.movedCharacterRectangle(matchCell, pattern.cellCharacterOffset());
+        Point center = matchCell.center();
+        Screen screen = ScreenManager.nearestScreenContaining(screenManager.screens(),
+                center.x(), center.y());
+        return screen.rectangle().nearestPoint(
+                Math.round(cellCoordinate(cell, pattern.cellXPercent(), true)),
+                Math.round(cellCoordinate(cell, pattern.cellYPercent(), false)));
     }
 
     private static boolean hasHotspot(Hint hint) {
@@ -2314,11 +2347,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private double hotspotCoordinate(Rectangle cell, boolean horizontal) {
+        return cellCoordinate(cell, horizontal ? cellXPercent : cellYPercent, horizontal);
+    }
+
+    private static double cellCoordinate(Rectangle cell, double percent, boolean horizontal) {
         return horizontal ?
-                cellCoordinate(cell.x() + cellXPercent * cell.width(), cell.x(),
-                        cell.width()) :
-                cellCoordinate(cell.y() + cellYPercent * cell.height(), cell.y(),
-                        cell.height());
+                cellCoordinate(cell.x() + percent * cell.width(), cell.x(), cell.width()) :
+                cellCoordinate(cell.y() + percent * cell.height(), cell.y(), cell.height());
     }
 
     /** A position is saved at the last selected hint when it is that hint's hotspot. */
@@ -3153,16 +3188,35 @@ public class HintManager implements ModeListener, MousePositionListener {
                         .map(hint -> unzoomedHintCell(hint, currentZoom))
                         .toList();
         Map<Rectangle, Point> hotspotByCell = hotspotByCell(hintCells);
-        Point target = target();
-        Rectangle cycledCell = cycledCell(hintCells, hotspotByCell, target,
-                (forward ? 1 : -1) * Math.max(1, multiplier));
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        Rectangle cycledCell = cycledCell(hintCells, hotspotByCell, target(),
+                cycleOffset(forward, multiplier),
+                hintMeshConfiguration.type().order() == UiHintOrder.READING,
+                hintMeshConfiguration.cycleWrapEnabled());
         if (cycledCell == null) {
             moveFailed = true;
             return;
         }
-        Point hotspot = hotspotByCell.get(cycledCell);
-        moveMatchCycleStartPoint(target, hotspot, cycledCell, forward);
-        moveTargetTo(hotspot);
+        moveTargetTo(hotspotByCell.get(cycledCell));
+    }
+
+    public void cyclePattern(String patternName, boolean forward, int multiplier) {
+        PatternConfiguration pattern = patternConfigurationByName.get(patternName);
+        Point target = target();
+        Rectangle cycledCell = cycledMatchCell(matchElements(pattern), pattern, target,
+                cycleOffset(forward, multiplier));
+        if (cycledCell == null) {
+            moveFailed = true;
+            return;
+        }
+        Point matchTarget = cycleTarget(cycledCell, pattern, forward);
+        if (patternName.equals(currentMode.hintMesh().matchPattern()))
+            moveMatchCycleStartPoint(target, matchTarget, cycledCell, forward);
+        moveTargetTo(matchTarget);
+    }
+
+    private static int cycleOffset(boolean forward, int multiplier) {
+        return (forward ? 1 : -1) * Math.max(1, multiplier);
     }
 
     /** The match cycle then gives the match of cycledCell, while it matches the text. */
@@ -3177,13 +3231,48 @@ public class HintManager implements ModeListener, MousePositionListener {
                 recognizedText.movedCharacterRectangle(cycledCell, nextMatch ? -1 : 1).center();
     }
 
-    private void moveTargetToCycledMatch(int offset) {
-        List<Rectangle> matchCells = matchElements.stream().map(UiElement::rectangle).toList();
-        Map<Rectangle, Point> hotspotByCell = hotspotByCell(matchCells);
-        Rectangle cycledCell = cycledCell(matchCells, hotspotByCell, matchCycleStartPoint, offset);
-        moveTargetTo(cycledCell == null ? matchCycleStartPoint : hotspotByCell.get(cycledCell));
+    private void moveTargetToFollowedMatch(TargetFollows targetFollows) {
+        if (targetFollows == TargetFollows.NEXT_MATCH)
+            moveTargetToCycledMatch(1);
+        else if (targetFollows == TargetFollows.PREVIOUS_MATCH)
+            moveTargetToCycledMatch(-1);
     }
 
+    private void moveTargetToCycledMatch(int offset) {
+        Rectangle cycledCell = cycledMatchCell(overlayMatchElements(), overlayPattern,
+                matchCycleStartPoint, offset);
+        moveTargetTo(cycledCell == null ? matchCycleStartPoint :
+                cycleTarget(cycledCell, overlayPattern, offset > 0));
+    }
+
+    /** The target is always on a character: from a blank, the cycle goes on in its direction. */
+    private Point cycleTarget(Rectangle cycledCell, PatternConfiguration pattern, boolean forward) {
+        return matchTarget(pattern.cellCharacterOffset() == 0 && recognizedText.blank(cycledCell) ?
+                recognizedText.movedCharacterRectangle(cycledCell, forward ? 1 : -1) :
+                cycledCell, pattern);
+    }
+
+    /** Null when the cycle finds no match. */
+    private Rectangle cycledMatchCell(List<UiElement> matches, PatternConfiguration pattern,
+                                      Point point, int offset) {
+        if (matches.isEmpty())
+            return null;
+        List<Rectangle> matchCells = matches.stream().map(UiElement::rectangle).toList();
+        Map<Rectangle, Point> startByCell = new HashMap<>();
+        for (Rectangle matchCell : matchCells)
+            startByCell.put(matchCell, new Point(matchCell.x(), matchCell.center().y()));
+        Rectangle character = recognizedText.nearestCharacterRectangle(point);
+        Point characterStart = new Point(character.x(), character.center().y());
+        for (int triedOffset = offset; ; triedOffset += Integer.signum(offset)) {
+            Rectangle cycledCell = cycledCell(matchCells, startByCell, characterStart,
+                    triedOffset, true, pattern.cycleWrapEnabled());
+            if (cycledCell == null || !pattern.cycleMoveRequired() ||
+                Math.abs(triedOffset - offset) == matchCells.size() ||
+                !recognizedText.nearestCharacterRectangle(
+                        cycleTarget(cycledCell, pattern, offset > 0)).equals(character))
+                return cycledCell;
+        }
+    }
     private Map<Rectangle, Point> hotspotByCell(List<Rectangle> cells) {
         Map<Rectangle, Point> savedPositionByHintCell =
                 savedPositionByHintCell(savedPositionHistory(currentMode.hintMesh()));
@@ -3199,14 +3288,14 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     /** Null when the cycle has no place to go. */
     private Rectangle cycledCell(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
-                                 Point point, int offset) {
+                                 Point point, int offset, boolean readingOrder,
+                                 boolean wrapEnabled) {
         if (cells.isEmpty())
             return null;
-        boolean compareCells = currentMode.hintMesh().cycleComparison() == CycleComparison.CELL;
-        int cycledHintIndex = currentMode.hintMesh().type().order() == UiHintOrder.READING ?
-                cycledHintIndexInReadingOrder(cells, hotspotByCell, point, offset, compareCells) :
-                cycledHintIndexInRows(cells, hotspotByCell, point, offset, compareCells);
-        if (currentMode.hintMesh().cycleWrapEnabled())
+        int cycledHintIndex = readingOrder ?
+                cycledHintIndexInReadingOrder(cells, hotspotByCell, point, offset) :
+                cycledHintIndexInRows(cells, hotspotByCell, point, offset);
+        if (wrapEnabled)
             cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
         else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size())
             return null;
@@ -3214,7 +3303,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private int cycledHintIndexInRows(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
-                                      Point point, int offset, boolean compareCells) {
+                                      Point point, int offset) {
         int pointHintIndex = -1;
         double pointHintDistance = 0;
         for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
@@ -3237,13 +3326,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             }
             return offset > 0 ? belowHintIndex + offset - 1 : belowHintIndex + offset;
         }
-        Rectangle pointCell = cells.get(pointHintIndex);
-        double pointCellHotspotX = hotspotByCell.get(pointCell).x();
-        boolean hintAfterPoint = compareCells ? point.x() < pointCell.x() :
-                point.x() < pointCellHotspotX;
-        boolean hintBeforePoint = compareCells ?
-                point.x() >= pointCell.x() + pointCell.width() :
-                point.x() > pointCellHotspotX;
+        double pointCellHotspotX = hotspotByCell.get(cells.get(pointHintIndex)).x();
+        boolean hintAfterPoint = point.x() < pointCellHotspotX;
+        boolean hintBeforePoint = point.x() > pointCellHotspotX;
         return offset > 0 ?
                 (hintAfterPoint ? pointHintIndex : pointHintIndex + 1) + offset - 1 :
                 (hintBeforePoint ? pointHintIndex : pointHintIndex - 1) + offset + 1;
@@ -3251,20 +3336,15 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private int cycledHintIndexInReadingOrder(List<Rectangle> cells,
                                               Map<Rectangle, Point> hotspotByCell,
-                                              Point point, int offset,
-                                              boolean compareCells) {
-        IntFunction<Point> hintStart = hintIndex -> compareCells ?
-                new Point(cells.get(hintIndex).x(), cells.get(hintIndex).center().y()) :
-                hotspotByCell.get(cells.get(hintIndex));
-        IntPredicate holdsPoint = hintIndex -> compareCells ?
-                cells.get(hintIndex).contains(point.x(), point.y()) :
-                compareInReadingOrder(hotspotByCell.get(cells.get(hintIndex)), point) == 0;
+                                              Point point, int offset) {
+        IntFunction<Point> hotspot = hintIndex -> hotspotByCell.get(cells.get(hintIndex));
         int firstHintIndexAfterPoint = firstIndexFailing(cells.size(),
-                hintIndex -> compareInReadingOrder(hintStart.apply(hintIndex), point) <= 0);
+                hintIndex -> compareInReadingOrder(hotspot.apply(hintIndex), point) <= 0);
         if (offset > 0)
             return firstHintIndexAfterPoint + offset - 1;
         int lastHintIndexBeforePoint = firstHintIndexAfterPoint - 1;
-        while (lastHintIndexBeforePoint >= 0 && holdsPoint.test(lastHintIndexBeforePoint))
+        while (lastHintIndexBeforePoint >= 0 &&
+               compareInReadingOrder(hotspot.apply(lastHintIndexBeforePoint), point) == 0)
             lastHintIndexBeforePoint--;
         return lastHintIndexBeforePoint + offset + 1;
     }

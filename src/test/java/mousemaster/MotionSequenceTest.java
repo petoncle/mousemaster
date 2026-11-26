@@ -866,6 +866,7 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 1, "3 f o"));
         assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "f f"));
         assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 44, "+leftshift f -leftshift o"));
+        assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 42, "+leftshift f -leftshift o"));
     }
 
     /** vim's t does not move when the character comes right after the cursor. */
@@ -874,6 +875,8 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 12), targetAfter(prose, 1, 1, "t o"));
         assertEquals(middle(prose, 1, 12), targetAfter(prose, 1, 12, "t o"));
         assertEquals(middle(prose, 1, 43), targetAfter(prose, 1, 44, "+leftshift t -leftshift o"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 13, "t o"));
+        assertEquals(middle(prose, 1, 28), targetAfter(prose, 1, 42, "+leftshift t -leftshift o"));
     }
 
     /** ; after t skips the character right after the target, as vim does by default. */
@@ -885,7 +888,26 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 44, "+leftshift f -leftshift o ;"));
         assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 44, "+leftshift f -leftshift o ,"));
         assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 12, "t o ;"));
+        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 12, "t o 2 ;"));
         assertEquals(middle(prose, 1, 28), targetAfter(prose, 1, 44, "+leftshift t -leftshift o ;"));
+    }
+
+    @Test
+    void fWithASpaceFindsEachGapAndGoesOnToTheNextCharacter() throws IOException {
+        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "f space"));
+        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "2 f space"));
+        assertEquals(middle(blanks, 1, 4),
+                targetAfter(blanks, 1, 9, "+leftshift f -leftshift space"));
+        assertEquals(middle(blanks, 1, 1),
+                targetAfter(blanks, 1, 9, "2 +leftshift f -leftshift space"));
+        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "t space ;"));
+    }
+
+    @Test
+    void aSearchOfASpaceGoesOnToTheNextCharacterInItsDirection() throws IOException {
+        assertEquals(leftEdge(blanks, 1, 4), targetAfter(blanks, 1, 1, "/ space enter"));
+        assertEquals(leftEdge(blanks, 1, 4),
+                targetAfter(blanks, 1, 9, "+leftshift / -leftshift space enter"));
     }
 
     @Test
@@ -998,6 +1020,16 @@ class MotionSequenceTest {
         assertEquals(leftEdge(prose, 2, 20), harness.target());
         assertFalse(harness.ranCommands()
                            .contains(new Command.SwitchMode("vim-next-match-mode")));
+    }
+
+    /** vim 9.2: Enter in an empty field searches again, forward after / and backward after ?. */
+    @Test
+    void slashAndEnterWithNoTextRepeatTheSearchBefore() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("/ t i m e s enter / enter");
+        assertEquals(leftEdge(prose, 3, 4), harness.target());
+        harness.keys("+leftshift / -leftshift enter");
+        assertEquals(leftEdge(prose, 2, 20), harness.target());
     }
 
     /** ? does not also run /. Of the four matches of the, n goes to the one before. */
@@ -1160,8 +1192,11 @@ class MotionSequenceTest {
     }
 
     @Test
-    void nWithoutASearchMovesNothing() throws IOException {
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "n"));
+    void nWithoutASearchFailsAndMovesNothing() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("+n");
+        assertEquals(middle(prose, 1, 1), harness.target());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
     }
 
     @Test

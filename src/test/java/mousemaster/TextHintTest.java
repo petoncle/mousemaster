@@ -36,6 +36,7 @@ class TextHintTest {
             List.of(word("next", new Rectangle(0, 30, 40, 20))))));
     private ModeMap modeMap;
     private Mode mode;
+    private Map<String, PatternConfiguration> patternConfigurationByName;
     private Rectangle activeWindowRectangle = new Rectangle(0, 0, 1920, 1080);
     private long activeWindowId = 1;
     private int captureCount;
@@ -237,36 +238,64 @@ class TextHintTest {
     }
 
     @Test
-    void theMatchSettingsHaveTheirDefaultsAndReadEachValue() throws IOException {
-        hintManager(textHintMode("word"));
-        assertNull(mode.hintMesh().matchRegister());
-        assertEquals(MatchCase.LETTER, mode.hintMesh().matchCase());
-        assertEquals(MatchSyntax.LITERAL, mode.hintMesh().matchSyntax());
+    void aPatternHasItsDefaultsAndReadsEachValue() throws IOException {
+        hintManager(textHintMode("word") + "a-pattern.register=search-register\n");
+        assertEquals(new PatternConfiguration("search-register", MatchSyntax.LITERAL,
+                        MatchCase.LETTER, null, 0.5, 0.5, 0, true, false),
+                patternConfigurationByName.get("a-pattern"));
+        assertNull(mode.hintMesh().matchPattern());
         assertEquals(HintFilter.NONE, mode.hintMesh().filter());
-        for (Map.Entry<String, MatchCase> entry : Map.of("letter", MatchCase.LETTER, "exact",
-                MatchCase.EXACT, "ignore", MatchCase.IGNORE).entrySet()) {
-            hintManager(textHintMode("word") + "text-hint-mode.overlay.match-case=" +
-                        entry.getKey() + "\n");
-            assertEquals(entry.getValue(), mode.hintMesh().matchCase());
-        }
         hintManager(textHintMode("word") + """
-                text-hint-mode.overlay.match-register=search-register
-                text-hint-mode.overlay.match-syntax=literal
+                a-pattern.register=search-register
+                a-pattern.syntax=regular-expression
+                a-pattern.case=exact
+                a-pattern.area=target-line
+                a-pattern.cell-x-percent=0
+                a-pattern.cell-y-percent=1
+                a-pattern.cell-character-offset=-1
+                a-pattern.cycle-move-required=false
+                a-pattern.cycle-wrap-enabled=true
+                text-hint-mode.overlay.match-pattern=a-pattern
                 text-hint-mode.overlay.filter=matches
                 """);
-        assertEquals("search-register", mode.hintMesh().matchRegister());
-        assertEquals(MatchSyntax.LITERAL, mode.hintMesh().matchSyntax());
+        assertEquals(new PatternConfiguration("search-register", MatchSyntax.REGULAR_EXPRESSION,
+                        MatchCase.EXACT,
+                        new Area(new AreaSize(AreaSizeSource.TARGET_LINE, 1, 1, 0, 0, 0, 0), null),
+                        0, 1, -1, false, true),
+                patternConfigurationByName.get("a-pattern"));
+        assertEquals("a-pattern", mode.hintMesh().matchPattern());
         assertEquals(HintFilter.MATCHES, mode.hintMesh().filter());
-        assertThrows(IllegalArgumentException.class, () -> hintManager(
-                textHintMode("word") + "text-hint-mode.overlay.match-case=upper\n"));
-        assertThrows(IllegalArgumentException.class, () -> hintManager(
-                textHintMode("word") + "text-hint-mode.overlay.match-syntax=regex\n"));
-        assertThrows(IllegalArgumentException.class, () -> hintManager(
-                textHintMode("word") + "text-hint-mode.overlay.match-register=search\n"));
-        assertThrows(IllegalArgumentException.class, () -> hintManager(
-                textHintMode("word") + "search-register.size=1\n"));
+        hintManager(textHintMode("word") + "a-pattern.case=ignore\n");
+        assertEquals(MatchCase.IGNORE, patternConfigurationByName.get("a-pattern").matchCase());
+        for (String invalidLine : List.of("a-pattern.case=upper", "a-pattern.syntax=regex",
+                "a-pattern.register=search", "a-pattern.area=matches", "a-pattern.size=1",
+                "search-register.size=1", "text-hint-mode.overlay.match-pattern=b-pattern",
+                "text-hint-mode.cycle-next.b-pattern=+n"))
+            assertThrows(IllegalArgumentException.class, () -> hintManager(
+                    textHintMode("word") + "a-pattern.register=search-register\n" +
+                    invalidLine + "\n"));
     }
 
+    @Test
+    void aPatternTakesTheSettingsOfItsParentAndItsOwnSettingsReplaceThem() throws IOException {
+        hintManager(textHintMode("word") + """
+                a-pattern.register=search-register
+                a-pattern.case=exact
+                a-pattern.cell-character-offset=-1
+                b-pattern=a-pattern
+                b-pattern.cell-character-offset=1
+                c-pattern=b-pattern
+                """);
+        PatternConfiguration grandchild = patternConfigurationByName.get("c-pattern");
+        assertEquals("search-register", grandchild.register());
+        assertEquals(MatchCase.EXACT, grandchild.matchCase());
+        assertEquals(1, grandchild.cellCharacterOffset());
+        assertEquals(-1, patternConfigurationByName.get("a-pattern").cellCharacterOffset());
+        for (String invalidLines : List.of("a-pattern=b-pattern\nb-pattern=a-pattern\n",
+                "a-pattern=b-pattern\n", "a-pattern=search-register\n"))
+            assertThrows(IllegalArgumentException.class,
+                    () -> hintManager(textHintMode("word") + invalidLines));
+    }
     @Test
     void theFilterPutsOneHintOnEachMatchWithTheMatchedCharactersAsItsCell()
             throws IOException {
@@ -299,19 +328,21 @@ class TextHintTest {
     void anUppercaseLetterMatchesOnlyItselfUnlessTheMatchCaseIsIgnore() throws IOException {
         assertEquals(List.of(), hintRectangles(filterMode("QUX")));
         assertEquals(List.of(new Rectangle(130, 0, 30, 20)), hintRectangles(
-                filterMode("QUX") + "text-hint-mode.overlay.match-case=ignore\n"));
+                filterMode("QUX") + "search-pattern.case=ignore\n"));
     }
 
     @Test
     void anEmptyMatchRegisterOrNoFilterGivesTheHintsOfTheOcrUnit() throws IOException {
         List<Rectangle> words = hintRectangles(textHintMode("long-word"));
         assertEquals(words, hintRectangles(textHintMode("long-word") + """
-                text-hint-mode.overlay.match-register=undeclared-register
+                undeclared-pattern.register=undeclared-register
+                text-hint-mode.overlay.match-pattern=undeclared-pattern
                 text-hint-mode.overlay.filter=matches
                 """));
         assertEquals(words, hintRectangles(textHintMode("long-word") + """
                 search-register.text=qux
-                text-hint-mode.overlay.match-register=search-register
+                search-pattern.register=search-register
+                text-hint-mode.overlay.match-pattern=search-pattern
                 """));
     }
 
@@ -329,8 +360,9 @@ class TextHintTest {
         HintManager hintManager = hintManager(textHintMode("long-word") + """
                 search-register.text=qux
                 text-hint-mode.to.filter-hint-mode=+f
+                search-pattern.register=search-register
                 filter-hint-mode=text-hint-mode
-                filter-hint-mode.overlay.match-register=search-register
+                filter-hint-mode.overlay.match-pattern=search-pattern
                 filter-hint-mode.overlay.filter=matches
                 """);
         assertEquals(3, hintManager.hintMesh().hints().size());
@@ -394,99 +426,136 @@ class TextHintTest {
     }
 
     @Test
-    void theCellCharacterOffsetPutsTheHotspotOnACharacterBeforeOrAfterTheCell()
+    void aPatternCycleGoesToTheMatchesOfThePatternAndNotToTheHints() throws IOException {
+        HintManager hintManager = hintManager(patternMode("ba"));
+        assertEquals(8, hintManager.hintMesh().hints().size());
+        hintManager.mouseMoved(5, 10);
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(90, 10), hintManager.target());
+        hintManager.cyclePattern("search-pattern", false, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        hintManager.mouseMoved(5, 10);
+        hintManager.cyclePattern("search-pattern", true, 2);
+        assertEquals(new Point(90, 10), hintManager.target());
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(90, 10), hintManager.target());
+        assertTrue(hintManager.moveFailed());
+        hintManager = hintManager(patternMode("ba") + "search-pattern.cycle-wrap-enabled=true\n");
+        hintManager.mouseMoved(95, 10);
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(50, 10), hintManager.target());
+        assertFalse(hintManager.moveFailed());
+    }
+
+    @Test
+    void aPatternCycleWithAnAreaGoesOnlyToTheMatchesInTheArea() throws IOException {
+        HintManager hintManager = hintManager(patternMode("x") +
+                                              "search-pattern.area=target-line\n");
+        hintManager.mouseMoved(5, 40);
+        hintManager.cyclePattern("search-pattern", false, 1);
+        assertTrue(hintManager.moveFailed());
+        hintManager.mouseMoved(5, 10);
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(155, 10), hintManager.target());
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(155, 10), hintManager.target());
+    }
+
+    /** t and T of vim: the character before the match, and the one after it. Before the first
+     *  character of the text, the target stays on it. */
+    @Test
+    void theCellCharacterOffsetPutsTheTargetOnACharacterBeforeOrAfterTheMatch()
             throws IOException {
-        assertEquals(List.of(new Point(50, 10), new Point(90, 10)), hotspots(filterMode("ba")));
-        assertEquals(0, mode.hotspots().cellCharacterOffset());
         assertEquals(List.of(new Point(35, 10), new Point(75, 10)),
-                hotspots(filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
+                nextMatchTargets(patternMode("ba") + "search-pattern.cell-character-offset=-1\n",
+                        2));
         assertEquals(List.of(new Point(55, 10), new Point(95, 10)),
-                hotspots(filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=1\n"));
-        assertEquals(List.of(new Point(115, 10)),
-                hotspots(filterMode("q") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
-        assertEquals(List.of(new Point(155, 10)),
-                hotspots(filterMode("n") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
-        assertEquals(List.of(new Point(5, 10)),
-                hotspots(filterMode("f") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
+                nextMatchTargets(patternMode("ba") + "search-pattern.cell-character-offset=1\n",
+                        2));
+        assertEquals(List.of(new Point(115, 10)), nextMatchTargets(
+                patternMode("q") + "search-pattern.cell-character-offset=-1\n", 1));
+        assertEquals(List.of(new Point(155, 10)), nextMatchTargets(
+                patternMode("n") + "search-pattern.cell-character-offset=-1\n", 1));
+        HintManager hintManager = hintManager(
+                patternMode("f") + "search-pattern.cell-character-offset=-1\n");
+        hintManager.mouseMoved(100, 10);
+        hintManager.cyclePattern("search-pattern", false, 1);
+        assertEquals(new Point(5, 10), hintManager.target());
+    }
+
+    private List<Point> nextMatchTargets(String properties, int matchCount) throws IOException {
+        HintManager hintManager = hintManager(properties);
+        hintManager.mouseMoved(1, 1);
+        List<Point> targets = new ArrayList<>();
+        for (int matchIndex = 0; matchIndex < matchCount; matchIndex++) {
+            hintManager.cyclePattern("search-pattern", true, 1);
+            targets.add(hintManager.target());
+        }
+        return targets;
     }
 
     @Test
     void aMatchOfBlanksOnlyIsTheGapBetweenTwoWordsOfALine() throws IOException {
         assertEquals(List.of(new Rectangle(120, 0, 10, 20)),
-                blankMatchHintMesh("").hints().stream().map(Hint::elementRectangle).toList());
+                blankMatchHintManager("").hintMesh().hints().stream()
+                                         .map(Hint::elementRectangle).toList());
     }
 
     /** t and T of vim with a space: the character before the gap, and the one after it. */
     @Test
     void theCellCharacterOffsetCountsAGapAsOnePlace() throws IOException {
-        HintMesh before =
-                blankMatchHintMesh("text-hint-mode.hotspots.cell-character-offset=-1\n");
-        assertEquals(List.of(new Point(115, 10)),
-                before.hints().stream().map(before::hotspot).toList());
-        HintMesh after =
-                blankMatchHintMesh("text-hint-mode.hotspots.cell-character-offset=1\n");
-        assertEquals(List.of(new Point(135, 10)),
-                after.hints().stream().map(after::hotspot).toList());
-    }
-
-    @Test
-    void theCellCharacterOffsetDoesNotMoveTheHotspotsOfAGrid() throws IOException {
-        String properties = filterMode("ba") + """
-                text-hint-mode.to.grid-mode=+g
-                grid-mode.overlay.type=grid
-                grid-mode.overlay.selection-keys=a b c d
-                grid-mode.hotspots.cell-x-percent=0.25
-                """;
-        assertEquals(gridHotspots(properties), gridHotspots(
-                properties + "grid-mode.hotspots.cell-character-offset=-1\n"));
-    }
-
-    private List<Point> gridHotspots(String properties) throws IOException {
-        HintManager hintManager = hintManager(properties);
-        hintManager.modeChanged(modeMap.get("grid-mode"));
-        HintMesh hintMesh = hintManager.hintMesh();
-        return hintMesh.hints().stream().map(hintMesh::hotspot).toList();
-    }
-
-    @Test
-    void aCycleGoesToTheHotspotsThatTheCellCharacterOffsetMoves() throws IOException {
-        HintManager hintManager = hintManager(
-                filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=-1\n");
+        HintManager hintManager =
+                blankMatchHintManager("search-pattern.cell-character-offset=-1\n");
         hintManager.mouseMoved(5, 10);
-        hintManager.cycleHint(true, 1);
-        assertEquals(new Point(35, 10), hintManager.target());
-        hintManager.cycleHint(true, 1);
-        assertEquals(new Point(75, 10), hintManager.target());
-        hintManager.cycleHint(true, 1);
-        assertTrue(hintManager.moveFailed());
-        hintManager = hintManager(
-                filterMode("ba") + "text-hint-mode.hotspots.cell-character-offset=1\n");
-        hintManager.mouseMoved(115, 10);
-        hintManager.cycleHint(false, 1);
-        assertEquals(new Point(95, 10), hintManager.target());
-        hintManager.cycleHint(false, 1);
-        assertEquals(new Point(55, 10), hintManager.target());
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(115, 10), hintManager.target());
+        hintManager = blankMatchHintManager("search-pattern.cell-character-offset=1\n");
+        hintManager.mouseMoved(155, 10);
+        hintManager.cyclePattern("search-pattern", false, 1);
+        assertEquals(new Point(135, 10), hintManager.target());
+        hintManager = blankMatchHintManager("search-pattern.cell-character-offset=1\n");
+        hintManager.mouseMoved(5, 10);
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(135, 10), hintManager.target());
     }
 
-    /** The hotspots are one character outside their cells, as for t and T of vim: from the
-     *  hotspot of a hint whose cell is after the target, the target stays. */
+    /** t of vim keeps the target right before the next match, and ; goes one match further. */
     @Test
-    void aCycleThatComparesTheCellsGoesToTheHintOfTheNextCell() throws IOException {
-        HintManager hintManager = hintManager(filterMode("a") +
-                "text-hint-mode.hotspots.cell-character-offset=-1\n" +
-                "text-hint-mode.overlay.cycle-comparison=cell\n");
+    void aCycleThatMustMoveTheTargetGoesOneMatchFurtherWhereTheTargetWouldStay()
+            throws IOException {
+        String tillPattern = patternMode("a") + "search-pattern.cell-character-offset=-1\n";
+        HintManager hintManager =
+                hintManager(tillPattern + "search-pattern.cycle-move-required=false\n");
         hintManager.mouseMoved(45, 10);
-        hintManager.cycleHint(true, 1);
+        hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(45, 10), hintManager.target());
         assertFalse(hintManager.moveFailed());
-        hintManager = hintManager(filterMode("a") +
-                "text-hint-mode.hotspots.cell-character-offset=1\n" +
-                "text-hint-mode.overlay.cycle-comparison=cell\n");
+        hintManager = hintManager(tillPattern);
+        hintManager.mouseMoved(45, 10);
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(85, 10), hintManager.target());
+        hintManager = hintManager(tillPattern);
+        hintManager.mouseMoved(45, 10);
+        hintManager.cyclePattern("search-pattern", true, 2);
+        assertEquals(new Point(85, 10), hintManager.target());
+        hintManager = hintManager(patternMode("a") + """
+                search-pattern.cell-character-offset=1
+                search-pattern.cycle-move-required=false
+                """);
         hintManager.mouseMoved(105, 10);
-        hintManager.cycleHint(false, 1);
+        hintManager.cyclePattern("search-pattern", false, 1);
         assertEquals(new Point(105, 10), hintManager.target());
-        hintManager = hintManager(filterMode("a"));
-        assertEquals(CycleComparison.HOTSPOT, mode.hintMesh().cycleComparison());
+    }
+    @Test
+    void aCycleThatWrapsToTheOnlyMatchKeepsTheTargetOnIt() throws IOException {
+        HintManager hintManager =
+                hintManager(patternMode("q") + "search-pattern.cycle-wrap-enabled=true\n");
+        hintManager.mouseMoved(135, 10);
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(135, 10), hintManager.target());
+        assertFalse(hintManager.moveFailed());
     }
 
     @Test
@@ -497,7 +566,8 @@ class TextHintTest {
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "search-register.text=ba",
-                "text-mode.overlay.match-register=search-register",
+                "search-pattern.register=search-register",
+                "text-mode.overlay.match-pattern=search-pattern",
                 "text-mode.overlay.filter=matches",
                 "text-mode.write.multiplier=+digit",
                 "text-mode.cycle-next.hint=+n",
@@ -509,6 +579,30 @@ class TextHintTest {
         assertEquals(new Point(90, 10), harness.target());
         harness.keys("p");
         assertEquals(new Point(50, 10), harness.target());
+    }
+
+    /** p goes to the match of a before the target, and not to the first match of ba. */
+    @Test
+    void aKeyCyclesThePatternThatItNamesAndTakesTheMultiplier() throws IOException {
+        Path configurationPath = Files.createTempFile("cycle-pattern", ".properties");
+        Files.write(configurationPath, List.of(
+                "key-alias.digit=0 1 2 3 4 5 6 7 8 9",
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "search-register.text=ba",
+                "other-register.text=a",
+                "search-pattern.register=search-register",
+                "other-pattern.register=other-register",
+                "text-mode.write.multiplier=+digit",
+                "text-mode.cycle-next.search-pattern=+n",
+                "text-mode.cycle-previous.other-pattern=+p",
+                "text-mode.mouse.smooth-jump-enabled=false"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
+        harness.moveMouse(5, 10);
+        harness.keys("t wait-100 2 n");
+        assertEquals(new Point(90, 10), harness.target());
+        harness.keys("p");
+        assertEquals(new Point(55, 10), harness.target());
     }
 
     @Test
@@ -590,16 +684,21 @@ class TextHintTest {
     }
 
     private static String filterMode(String registerText) {
-        return textHintMode("word") + "search-register.text=" + registerText + "\n" + """
-                text-hint-mode.overlay.match-register=search-register
+        return patternMode(registerText) + """
+                text-hint-mode.overlay.match-pattern=search-pattern
                 text-hint-mode.overlay.filter=matches
+                """;
+    }
+
+    private static String patternMode(String registerText) {
+        return textHintMode("word") + "search-register.text=" + registerText + "\n" + """
+                search-pattern.register=search-register
                 text-hint-mode.mouse.smooth-jump-enabled=false
                 """;
     }
 
     private static String regularExpressionFilterMode(String registerText) {
-        return filterMode(registerText) +
-               "text-hint-mode.overlay.match-syntax=regular-expression\n";
+        return filterMode(registerText) + "search-pattern.syntax=regular-expression\n";
     }
 
     private static String characterNudgeMode() {
@@ -620,14 +719,15 @@ class TextHintTest {
     }
 
     /** The field writes a space into the match register, as f then a space does. */
-    private HintMesh blankMatchHintMesh(String properties) throws IOException {
+    private HintManager blankMatchHintManager(String properties) throws IOException {
         HintManager hintManager = hintManager(textHintMode("word") + """
-                text-hint-mode.overlay.match-register=search-register
+                search-pattern.register=search-register
+                text-hint-mode.overlay.match-pattern=search-pattern
                 text-hint-mode.overlay.filter=matches
                 text-hint-mode.field-register=search-register
                 """ + properties);
         hintManager.writeField(" ");
-        return hintManager.hintMesh();
+        return hintManager;
     }
 
     private List<Rectangle> hintRectangles(String properties) throws IOException {
@@ -649,6 +749,7 @@ class TextHintTest {
                 KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
         modeMap = configuration.modeMap();
         mode = modeMap.get("text-hint-mode");
+        patternConfigurationByName = configuration.patternConfigurationByName();
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         switch (method.getName()) {
@@ -665,7 +766,8 @@ class TextHintTest {
         MouseManager mouseManager =
                 new MouseManager(screenManager, proxy(MouseController.class));
         HintManager hintManager = new HintManager(Map.of(), Map.of(),
-                configuration.textByRegisterName(), screenManager, mouseManager, overlay, null,
+                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
                 new Vision(overlay, new TextRecognizer() {
                     @Override

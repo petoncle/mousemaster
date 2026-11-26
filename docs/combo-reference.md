@@ -548,8 +548,8 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `iscapslockon`             | Caps Lock is on. |
 | `iscomposing`              | A dead key waits for the key after it: from the press of the dead key to the press that ends it. |
 | `isfieldempty`             | The current mode has a [field](configuration-reference.md#registers), and the text of the field is empty. |
-| `ismatchtextempty`         | The current mode has no text to match: no [`match-register`](configuration-reference.md#the-match), or a register with no text. |
-| `isnomatch`                | The text of the [`match-register`](configuration-reference.md#the-match) is not empty and has no match in the text of the last scan. |
+| `ismatchtextempty`         | The current mode has no text to match: no [`match-pattern`](configuration-reference.md#the-match), or a pattern with no text. |
+| `isnomatch`                | The [`match-pattern`](configuration-reference.md#the-match) has a text and no match in the text of the last scan. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |

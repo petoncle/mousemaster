@@ -57,7 +57,7 @@ class MacroModeSwitchTest {
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(),
+                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null, () -> new App("test.exe"),
                 keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {

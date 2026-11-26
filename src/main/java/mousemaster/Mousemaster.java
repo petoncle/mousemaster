@@ -236,6 +236,7 @@ public class Mousemaster {
                 new HintManager(configuration.positionHistoryConfigurationByName(),
                         configuration.fieldHistoryConfigurationByName(),
                         configuration.textByRegisterName(),
+                        configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
                         keyRedactor, platform.vision());

@@ -62,7 +62,8 @@ class IndicatorEffectsTest {
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), screenManager,
+                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
                 new KeyRedactor(KeyRedaction.NONE), null);
