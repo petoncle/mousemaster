@@ -109,6 +109,7 @@ class IndicatorWindowImageTest {
         assertEquals(before.x() + 100, after.x());
     }
 
+    /** A faint pixel at the edge of a letter at scale 1 would be 3 pixels at scale 3. */
     @Test
     void aTextOnAShapeIsColoredByItsStyleSheetAndLaidOutTheSameAtEveryScale() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
@@ -131,7 +132,7 @@ class IndicatorWindowImageTest {
                 blue |= (argb & 255) > 200 && (argb >> 8 & 255) < 50;
             }
             assertTrue(green && blue, "scale " + scale);
-            inkWidths[scaleIndex] = ink(image).width();
+            inkWidths[scaleIndex] = ink(image, 128).width();
         }
         assertEquals(inkWidths[0] * 3, inkWidths[1], 3);
     }
@@ -268,21 +269,24 @@ class IndicatorWindowImageTest {
         }
     }
 
+    /** On macOS, the screens are arranged in points: y 500 of the first screen is y 1000 of the
+     *  second one. */
     @Test
     void aLayerThatRunsOntoAnotherScreenTakesTheScaleOfEachScreen() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Screen secondScreen = new Screen(new Rectangle(1920, 0, 2560, 1440), 96, 2);
+        Point target = ScreenManager.inOtherScreen(new Point(2500, 500), SCREEN, secondScreen);
         WindowImage line = new IndicatorRenderer().renderWindowImage(indicator(
                         "idle-mode.indicator.enabled=true", "idle-mode.indicator.shape=line",
                         "idle-mode.indicator.position=last-selected-hint",
                         "idle-mode.indicator.end-position=target",
                         "idle-mode.indicator.stroke-thickness=4"),
-                Set.of("indicator"), hintAndTarget(new Point(1500, 500), new Point(2500, 500)),
+                Set.of("indicator"), hintAndTarget(new Point(1500, 500), target),
                 Map.of(), Map.of(), new Rectangle(100, 100, 32, 32), new Point(4, 4),
-                Set.of(SCREEN, new Screen(new Rectangle(1920, 0, 2560, 1440), 96, 2)), null,
-                lastSelectedHintColors("#000000"));
+                Set.of(SCREEN, secondScreen), null, lastSelectedHintColors("#000000"));
         assertTrue(inked(line, 1700, 498));
         assertFalse(inked(line, 1700, 497));
-        assertTrue(inked(line, 2200, 496));
+        assertTrue(inked(line, 2200, (int) target.y() - 4));
     }
 
     private static final List<Point> hintCenters =
@@ -611,10 +615,14 @@ class IndicatorWindowImageTest {
     }
 
     private static Rectangle ink(IndicatorRenderer.IndicatorImage image) {
+        return ink(image, 1);
+    }
+
+    private static Rectangle ink(IndicatorRenderer.IndicatorImage image, int minimumAlpha) {
         int minX = image.width(), maxX = -1, minY = image.height(), maxY = -1;
         for (int y = 0; y < image.height(); y++)
             for (int x = 0; x < image.width(); x++)
-                if (image.argb()[y * image.width() + x] >>> 24 != 0) {
+                if (image.argb()[y * image.width() + x] >>> 24 >= minimumAlpha) {
                     minX = Math.min(minX, x);
                     maxX = Math.max(maxX, x);
                     minY = Math.min(minY, y);
