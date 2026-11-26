@@ -36,6 +36,10 @@ class RecognizedTextTest {
                     List.of(TextHintTest.word("Four", new Rectangle(0, 90, 40, 20)),
                             TextHintTest.word("five", new Rectangle(50, 90, 40, 20)))))));
 
+    /** Characters of 10 by 20 pixels: a pattern reads int a\n  {\n\n}. */
+    private final RecognizedText code = new RecognizedText(
+            List.of(MousemasterHarness.container(0, 0, "int a", "  {", "", "}")));
+
     /** The center of the character at that line and column of vim. Each character is 10 wide. */
     private static Point vimCenter(int line, int column) {
         int x = line == 1 ? (column <= 12 ? 10 * (column - 1) : 130 + 10 * (column - 14)) :
@@ -222,6 +226,65 @@ class RecognizedTextTest {
                 paragraphText.nextObjectStartCenter(SENTENCE, new Point(5, 10), 9));
         assertEquals(new Point(5, 10),
                 paragraphText.previousObjectEndCenter(WORD, new Point(15, 10), 1));
+    }
+
+    private static List<Rectangle> matchRectangles(RecognizedText text, String pattern,
+                                                   MatchSyntax matchSyntax) {
+        return text.matchElements(new MatchPattern(pattern, MatchCase.EXACT, matchSyntax))
+                   .stream()
+                   .map(UiElement::rectangle)
+                   .toList();
+    }
+
+    private List<Rectangle> patternMatchRectangles(String pattern) {
+        return matchRectangles(code, pattern, MatchSyntax.REGULAR_EXPRESSION);
+    }
+
+    @Test
+    void aLiteralTextReadsTheLinesOfAContainerWithTheirIndentationAsAPatternDoes() {
+        assertEquals(List.of(), matchRectangles(code, "a {", MatchSyntax.LITERAL));
+        assertEquals(List.of(new Rectangle(20, 20, 10, 20)),
+                matchRectangles(code, "  {", MatchSyntax.LITERAL));
+    }
+
+    @Test
+    void aGapIsOneMatchOfASpaceWhoseCellIsTheWholeGap() {
+        RecognizedText gap =
+                new RecognizedText(List.of(MousemasterHarness.container(0, 0, "a  b")));
+        Rectangle blank = new Rectangle(10, 0, 20, 20);
+        assertEquals(List.of(blank), matchRectangles(gap, " ", MatchSyntax.LITERAL));
+    }
+
+    /** The small line sets the column width, which is narrower than a gap of the big line. */
+    @Test
+    void aGapBetweenTwoWordsIsOneSpaceWhateverItsWidth() {
+        RecognizedText text = new RecognizedText(List.of(new TextContainer(List.of(
+                List.of(TextHintTest.word("France", new Rectangle(0, 0, 120, 40)),
+                        TextHintTest.word("to", new Rectangle(140, 0, 40, 40))),
+                List.of(TextHintTest.word("submitted", new Rectangle(0, 50, 90, 20)),
+                        TextHintTest.word("by", new Rectangle(100, 50, 20, 20)))))));
+        assertEquals(List.of(new Rectangle(0, 0, 160, 40)),
+                matchRectangles(text, "France t", MatchSyntax.LITERAL));
+    }
+
+    @Test
+    void aPatternReadsTheLinesOfAContainerWithTheirIndentationAndTheEmptyLines() {
+        Rectangle brace = new Rectangle(20, 20, 10, 20);
+        assertEquals(List.of(), patternMatchRectangles("^\\{"));
+        assertEquals(List.of(brace), patternMatchRectangles("^  \\{"));
+        assertEquals(List.of(brace), patternMatchRectangles("\\{\\n\\n\\}"));
+        assertEquals(List.of(new Rectangle(0, 40, 10, 20)), patternMatchRectangles("^$"));
+    }
+
+    /** vim puts the cursor on the first character of a line for ^, and on the last one for $. */
+    @Test
+    void aPatternMatchOfNoCharacterIsOnTheNearestCharacterOfItsLine() {
+        Rectangle emptyLine = new Rectangle(0, 40, 10, 20);
+        Rectangle closingBrace = new Rectangle(0, 60, 10, 20);
+        assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(20, 20, 10, 20),
+                emptyLine, closingBrace), patternMatchRectangles("^"));
+        assertEquals(List.of(new Rectangle(40, 0, 10, 20), new Rectangle(20, 20, 10, 20),
+                emptyLine, closingBrace), patternMatchRectangles("$"));
     }
 
 }

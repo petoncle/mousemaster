@@ -1556,13 +1556,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         String matchRegisterText = matchRegisterText(hintMeshConfiguration);
         if (matchRegisterText.isEmpty())
             return List.of();
-        Set<String> charactersAfterMatches = recognizedText.charactersAfterMatches(
-                new MatchPattern(matchRegisterText, hintMeshConfiguration.matchCase()));
+        Set<String> charactersAfterMatches =
+                recognizedText.charactersAfterMatches(matchPattern(hintMeshConfiguration));
         return selectionKeys.stream().filter(key -> {
             String typedCharacter = key.equals(Key.space) ? " " : key.character();
             return typedCharacter == null || charactersAfterMatches.stream().allMatch(
                     character -> new MatchPattern(typedCharacter,
-                            hintMeshConfiguration.matchCase()).matches(character).isEmpty());
+                            hintMeshConfiguration.matchCase(), MatchSyntax.LITERAL)
+                            .matches(character).isEmpty());
         }).toList();
     }
 
@@ -1577,7 +1578,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ||
             matchRegisterText.isEmpty())
             return null;
-        return new MatchPattern(matchRegisterText, hintMeshConfiguration.matchCase());
+        return new MatchPattern(matchRegisterText, hintMeshConfiguration.matchCase(),
+                hintMeshConfiguration.matchSyntax());
     }
 
     private void setMatchPattern(MatchPattern newMatchPattern) {

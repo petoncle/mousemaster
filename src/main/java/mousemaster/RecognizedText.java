@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntPredicate;
@@ -60,6 +61,7 @@ public class RecognizedText {
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
+    private final List<Integer> containerStartCharacterIndexes = new ArrayList<>();
 
     public RecognizedText(List<TextContainer> containers) {
         this.containers = containers;
@@ -92,6 +94,7 @@ public class RecognizedText {
             double columnWidth = Math.max(1, characterWidths[characterWidths.length / 2]);
             boolean sentenceStart = true;
             paragraphStartCharacterIndexes.add(characters.size());
+            containerStartCharacterIndexes.add(characters.size());
             for (int containerLineIndex = 0; containerLineIndex < containerLines.size();
                  containerLineIndex++) {
                 List<Word> line = containerLines.get(containerLineIndex);
@@ -180,65 +183,85 @@ public class RecognizedText {
 
     public List<UiElement> matchElements(MatchPattern matchPattern) {
         List<UiElement> elements = new ArrayList<>();
-        for (int paragraphIndex = 0; paragraphIndex < paragraphStartCharacterIndexes.size();
-             paragraphIndex++) {
-            TreeMap<Integer, TextCharacter> characterByParagraphTextIndex = new TreeMap<>();
-            String paragraphText = paragraphText(paragraphIndex, characterByParagraphTextIndex);
-            for (MatchPattern.Match match : matchPattern.matches(paragraphText)) {
-                List<TextCharacter> matchedCharacters = List.copyOf(characterByParagraphTextIndex
-                        .subMap(match.startIndex(), match.endIndex())
-                        .values());
-                if (matchedCharacters.isEmpty()) {
-                    TextCharacter before = characterByParagraphTextIndex
-                            .lowerEntry(match.startIndex()).getValue();
-                    TextCharacter after = characterByParagraphTextIndex
-                            .ceilingEntry(match.endIndex()).getValue();
-                    if (before.lineIndex() == after.lineIndex())
-                        elements.add(new UiElement(blankRectangle(before.rectangle(),
-                                after.rectangle())));
-                    continue;
-                }
-                int lineIndex = matchedCharacters.getFirst().lineIndex();
-                elements.add(new UiElement(Rectangle.union(matchedCharacters
-                        .stream()
-                        .filter(character -> character.lineIndex() == lineIndex)
-                        .map(TextCharacter::rectangle)
-                        .toList())));
+        for (MatchText matchText : containerTexts())
+            for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
+                Rectangle rectangle = matchRectangle(matchText, match);
+                if (rectangle != null)
+                    elements.add(new UiElement(rectangle));
             }
-        }
         return elements;
+    }
+
+    private static Rectangle matchRectangle(MatchText matchText, MatchPattern.Match match) {
+        TreeMap<Integer, TextCharacter> characterByIndex = matchText.characterByIndex();
+        List<TextCharacter> matchedCharacters = List.copyOf(
+                characterByIndex.subMap(match.startIndex(), match.endIndex()).values());
+        if (!matchedCharacters.isEmpty()) {
+            int lineIndex = matchedCharacters.getFirst().lineIndex();
+            return Rectangle.union(matchedCharacters
+                    .stream()
+                    .filter(character -> character.lineIndex() == lineIndex)
+                    .map(TextCharacter::rectangle)
+                    .toList());
+        }
+        Map.Entry<Integer, TextCharacter> before = characterByIndex.lowerEntry(match.startIndex());
+        Map.Entry<Integer, TextCharacter> after = characterByIndex.ceilingEntry(match.endIndex());
+        if (match.startIndex() < match.endIndex() && before != null && after != null &&
+            before.getValue().lineIndex() == after.getValue().lineIndex())
+            return blankRectangle(before.getValue().rectangle(), after.getValue().rectangle());
+        String text = matchText.text();
+        int lineEnd = text.indexOf('\n', match.startIndex());
+        Map.Entry<Integer, TextCharacter> next = characterByIndex.ceilingEntry(match.startIndex());
+        if (next != null && (lineEnd == -1 || next.getKey() <= lineEnd))
+            return next.getValue().rectangle();
+        if (before != null && text.lastIndexOf('\n', match.startIndex() - 1) < before.getKey())
+            return before.getValue().rectangle();
+        return null;
     }
 
     public Set<String> charactersAfterMatches(MatchPattern matchPattern) {
         Set<String> charactersAfterMatches = new HashSet<>();
         BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-        for (int paragraphIndex = 0; paragraphIndex < paragraphStartCharacterIndexes.size();
-             paragraphIndex++) {
-            String paragraphText = paragraphText(paragraphIndex, new TreeMap<>());
-            characterBreaks.setText(paragraphText);
-            for (MatchPattern.Match match : matchPattern.matches(paragraphText))
-                if (match.endIndex() < paragraphText.length())
-                    charactersAfterMatches.add(paragraphText.substring(match.endIndex(),
+        for (MatchText matchText : containerTexts()) {
+            String text = matchText.text();
+            characterBreaks.setText(text);
+            for (MatchPattern.Match match : matchPattern.matches(text))
+                if (match.endIndex() < text.length())
+                    charactersAfterMatches.add(text.substring(match.endIndex(),
                             characterBreaks.following(match.endIndex())));
         }
         return charactersAfterMatches;
     }
 
-    /** Fills characterByParagraphTextIndex. */
-    private String paragraphText(int paragraphIndex,
-                                 TreeMap<Integer, TextCharacter> characterByParagraphTextIndex) {
-        StringBuilder paragraphText = new StringBuilder();
-        for (TextCharacter character : characters.subList(
-                paragraphStartCharacterIndexes.get(paragraphIndex),
-                paragraphEndCharacterIndex(paragraphIndex))) {
-            if (character.emptyLine())
-                continue;
-            if (character.longWordStart() && !paragraphText.isEmpty())
-                paragraphText.append(' ');
-            characterByParagraphTextIndex.put(paragraphText.length(), character);
-            paragraphText.append(character.text());
+    private record MatchText(String text, TreeMap<Integer, TextCharacter> characterByIndex) {
+    }
+
+    private List<MatchText> containerTexts() {
+        List<MatchText> containerTexts = new ArrayList<>();
+        for (int index = 0; index < containerStartCharacterIndexes.size(); index++)
+            containerTexts.add(containerText(characters.subList(
+                    containerStartCharacterIndexes.get(index),
+                    index + 1 < containerStartCharacterIndexes.size() ?
+                            containerStartCharacterIndexes.get(index + 1) : characters.size())));
+        return containerTexts;
+    }
+    private static MatchText containerText(List<TextCharacter> containerCharacters) {
+        StringBuilder text = new StringBuilder();
+        TreeMap<Integer, TextCharacter> characterByIndex = new TreeMap<>();
+        int lineIndex = containerCharacters.getFirst().lineIndex();
+        int column = 1;
+        for (TextCharacter character : containerCharacters) {
+            if (character.lineIndex() != lineIndex) {
+                text.append('\n');
+                lineIndex = character.lineIndex();
+                column = 1;
+            }
+            text.repeat(' ', character.firstColumn() - column);
+            characterByIndex.put(text.length(), character);
+            text.append(character.text());
+            column = character.lastColumn() + 1;
         }
-        return paragraphText.toString();
+        return new MatchText(text.toString(), characterByIndex);
     }
 
     public List<TextCharacter> paragraphCharacters(Point point) {

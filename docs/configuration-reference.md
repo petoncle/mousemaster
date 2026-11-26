@@ -1293,18 +1293,26 @@ search-mode.overlay.filter=matches
 | Property         | Default   | Description |
 |------------------|-----------|-------------|
 | `match-register` | –         | The register whose text the overlay matches. |
-| `match-case`     | `letter`  | `letter`: a lowercase letter without a diacritic matches each form of the letter: `e` finds `E` and `é`. Each other character matches only itself: `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
-| `match-syntax`   | `literal` | How the overlay reads the text of the register. `literal`: as it is. |
+| `match-case`     | `letter`  | `letter`: `ignore` if the text of the register has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
+| `match-syntax`   | `literal` | How the overlay reads the text of the register. `literal`: as it is. `regular-expression`: as a pattern in the syntax of `java.util.regex`. |
 | `filter`         | `none`    | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`, if the text of the register is not empty. Else, the hints of the `ocr-unit`, without labels. |
 
-- The match is on the text of a paragraph: its words in order, with one space between two words.
-  A match can continue on the next line, but not across an empty line or out of its container.
-  Matches do not overlap: the next match starts after the end of a match. `aa` finds one match
-  in `aaa`.
-- The cell of the hint of a match is the matched characters on the line of the first one. A
-  match of blanks only is the blank between two words of a line, and its cell is that blank. The
-  space between the last word of a line and the first word of the next line is no blank on the
-  screen. It is no match.
+- A match is on the text of a container, with each `match-syntax`: its lines, with a line break
+  between two lines. Each character is at its [column](#points-of-the-text), and a blank column
+  is a space: a line starts with its indentation. An empty line has no text.
+- In a `regular-expression`, `^` and `$` match at the start and the end of each line. `\A` and `\z`
+  match at the start and the end of the container.
+- In a `regular-expression`, a letter after `\` is no uppercase letter for `match-case=letter`:
+  `\S` is a class.
+- A pattern that is not valid matches nothing. A pattern match stops after 50 milliseconds with no
+  match: some patterns take a very long time on some texts.
+- Matches do not overlap: the next match starts after the end of a match. `aa` finds one match in
+  `aaa`. In a pattern, the end of a line is a match only before the other matches of its line.
+- The cell of the hint of a match is its characters on the line of its first character. The cell
+  of a match of blanks between two characters of a line is all the blank between them.
+- A match can have no character on the screen: `^`, `$`, a line break or the indentation of a
+  line. Its cell is then the next character of its line, or else the previous one. On an empty
+  line, its cell is the empty line.
 - While the hints are on the matches, `isoverlayempty` is pressed only if the scan found no text:
   no match leaves it released.
 - `isnomatch` is pressed while the text of the register is not empty and has no match in the text

@@ -276,19 +276,22 @@ class TextHintTest {
 
     @Test
     void aMatchOnTwoLinesHasTheCellOfItsCharactersOnTheFirstLine() throws IOException {
-        assertEquals(List.of(new Rectangle(150, 0, 10, 20)), hintRectangles(filterMode("x n")));
+        assertEquals(List.of(new Rectangle(150, 0, 10, 20)),
+                hintRectangles(regularExpressionFilterMode("x\\\\sn")));
     }
 
     @Test
-    void aMatchIsInOneParagraphOfOneContainer() throws IOException {
+    void aMatchIsInOneContainer() throws IOException {
         containers = List.of(new TextContainer(List.of(
                         List.of(word("ab", new Rectangle(0, 0, 20, 20))),
                         List.of(word("xy", new Rectangle(0, 30, 20, 20))),
                         List.of(word("cd", new Rectangle(0, 90, 20, 20))))),
                 new TextContainer(List.of(List.of(word("ef", new Rectangle(200, 0, 20, 20))))));
-        assertEquals(List.of(new Rectangle(10, 0, 10, 20)), hintRectangles(filterMode("b x")));
-        assertEquals(List.of(), hintRectangles(filterMode("y c")));
-        assertEquals(List.of(), hintRectangles(filterMode("d e")));
+        assertEquals(List.of(new Rectangle(10, 0, 10, 20)),
+                hintRectangles(regularExpressionFilterMode("b\\\\sx")));
+        assertEquals(List.of(new Rectangle(10, 30, 10, 20)),
+                hintRectangles(regularExpressionFilterMode("y\\\\s+c")));
+        assertEquals(List.of(), hintRectangles(regularExpressionFilterMode("d\\\\se")));
         assertEquals(List.of(new Rectangle(210, 0, 10, 20)), hintRectangles(filterMode("f")));
     }
 
@@ -407,7 +410,6 @@ class TextHintTest {
                 hotspots(filterMode("f") + "text-hint-mode.hotspots.cell-character-offset=-1\n"));
     }
 
-    /** The blank at the end of the first line shows on no line. */
     @Test
     void aMatchOfBlanksOnlyIsTheGapBetweenTwoWordsOfALine() throws IOException {
         assertEquals(List.of(new Rectangle(120, 0, 10, 20)),
@@ -593,6 +595,11 @@ class TextHintTest {
                 text-hint-mode.overlay.filter=matches
                 text-hint-mode.mouse.smooth-jump-enabled=false
                 """;
+    }
+
+    private static String regularExpressionFilterMode(String registerText) {
+        return filterMode(registerText) +
+               "text-hint-mode.overlay.match-syntax=regular-expression\n";
     }
 
     private static String characterNudgeMode() {

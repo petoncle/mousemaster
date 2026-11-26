@@ -36,6 +36,22 @@ class MotionSequenceTest {
             "if (a(b) && c) {",
             "    call(x, [y, z]);",
             "}");
+    /** Braces in the first column, braces after an indentation, and an empty line. */
+    private static final List<String> sections = List.of(
+            "int a(void)",
+            "{",
+            "    if (x)",
+            "    {",
+            "        y();",
+            "    }",
+            "    return 0;",
+            "}",
+            "",
+            "int b(void)",
+            "{",
+            "    return 1;",
+            "}",
+            "int c;");
     private static final List<String> paragraphs = List.of(
             "First line of one.",
             "Second line here.",
@@ -365,6 +381,53 @@ class MotionSequenceTest {
                 targetAfter(brackets, 1, 2, "[ +leftshift 9 -leftshift"));
         assertEquals(middle(brackets, 2, 9),
                 targetAfter(brackets, 2, 14, "[ +leftshift 9 -leftshift"));
+    }
+
+    @Test
+    void rightBracketTwiceGoesToTheNextOpeningBraceOfTheFirstColumnOrToTheLastLine()
+            throws IOException {
+        assertEquals(leftEdge(sections, 2, 1), targetAfter(sections, 1, 1, "] ]"));
+        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 2, 1, "] ]"));
+        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 4, 5, "] ]"));
+        assertEquals(leftEdge(sections, 14, 1), targetAfter(sections, 11, 1, "] ]"));
+    }
+
+    @Test
+    void rightBracketAndLeftBracketGoToTheNextClosingBraceOfTheFirstColumnOrToTheLastLine()
+            throws IOException {
+        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 1, 1, "] ["));
+        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 3, 5, "] ["));
+        assertEquals(leftEdge(sections, 13, 1), targetAfter(sections, 8, 1, "] ["));
+        assertEquals(leftEdge(sections, 14, 1), targetAfter(sections, 13, 1, "] ["));
+    }
+
+    @Test
+    void leftBracketTwiceGoesToThePreviousOpeningBraceOfTheFirstColumnOrToTheFirstLine()
+            throws IOException {
+        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 12, 5, "[ ["));
+        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 14, 3, "[ ["));
+        assertEquals(leftEdge(sections, 2, 1), targetAfter(sections, 11, 1, "[ ["));
+        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 2, 1, "[ ["));
+    }
+
+    @Test
+    void leftBracketAndRightBracketGoToThePreviousClosingBraceOfTheFirstColumnOrToTheFirstLine()
+            throws IOException {
+        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 12, 5, "[ ]"));
+        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 5, 9, "[ ]"));
+        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 1, 3, "[ ]"));
+    }
+
+    /** The last and the first line count as one more brace: past them, nothing moves. */
+    @Test
+    void aBracketPairTakesTheMultiplierAndMovesNothingPastTheLastOrTheFirstLine()
+            throws IOException {
+        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 1, 1, "2 ] ]"));
+        assertEquals(leftEdge(sections, 14, 1), targetAfter(sections, 1, 1, "3 ] ]"));
+        assertEquals(middle(sections, 1, 1), targetAfter(sections, 1, 1, "4 ] ]"));
+        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 14, 3, "2 [ ]"));
+        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 12, 5, "3 [ ["));
+        assertEquals(middle(sections, 12, 5), targetAfter(sections, 12, 5, "4 [ ["));
     }
 
     @Test
