@@ -155,7 +155,8 @@ public class IndicatorManager implements ModeListener {
         Map<Area, Rectangle> newRectangleByArea = new HashMap<>();
         for (IndicatorLayerConfiguration layer : indicator.layerByName().values())
             if (layer.enabled() && layer.area().size().source() != null)
-                newRectangleByArea.put(layer.area(), hintManager.indicatorArea(layer.area()));
+                newRectangleByArea.put(layer.area(),
+                        hintManager.areaRectangleWithoutInsets(layer.area()));
         Map<Point, HintRectangles> newHintRectanglesByPoint = new HashMap<>();
         for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
             if (!layer.enabled() || layer.positionAnchor() == PositionAnchor.POINT &&
@@ -224,7 +225,7 @@ public class IndicatorManager implements ModeListener {
 
     private List<Point> points(IndicatorLayerConfiguration layer) {
         if (layer.area().size().source() != null)
-            return List.of(hintManager.indicatorArea(layer.area()).center());
+            return List.of(hintManager.areaRectangleWithoutInsets(layer.area()).center());
         List<Point> points = new ArrayList<>();
         for (IndicatorPosition position : layer.positions())
             points.addAll(pointsByPosition.getOrDefault(position, List.of(

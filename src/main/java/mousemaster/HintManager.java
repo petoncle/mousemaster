@@ -1184,9 +1184,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 uiAutomation.startFindUiElementsInArea(uiElementQueryArea);
     }
 
-    /** The area an indicator layer covers, without its insets: the layer cuts them to a
-     *  fraction of a pixel. */
-    public Rectangle indicatorArea(Area area) {
+    /** An indicator layer applies the insets itself, to a fraction of a pixel. */
+    public Rectangle areaRectangleWithoutInsets(Area area) {
         AreaSize size = area.size();
         return areaRectangle(new Area(new AreaSize(size.source(),
                 size.widthPercent(), size.heightPercent(), 0, 0, 0, 0), area.center()));
