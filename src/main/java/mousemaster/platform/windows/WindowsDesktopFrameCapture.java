@@ -16,6 +16,7 @@ import static mousemaster.platform.windows.WindowsDesktopDuplication.D3D11_SDK_V
 import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.S_OK;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -43,7 +44,7 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
                 return thread;
             });
 
-    static final int acquireTimeoutMillis = 100;
+    static final Duration acquireTimeout = Duration.ofMillis(100);
 
     Pointer device;
     Pointer context;

@@ -7,6 +7,7 @@ import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,7 +27,7 @@ final class MacosDesktopCapture {
     private static final Pointer objectAtIndex =
             objectiveC.sel_registerName("objectAtIndex:");
     private static final Pointer frame = objectiveC.sel_registerName("frame");
-    private static final long waitMillis = 5000;
+    private static final Duration maxWait = Duration.ofSeconds(5);
     private static final long bgraPixelFormat = 0x42475241;
 
     private static final AtomicReference<CompletableFuture<Pointer>> completion =
@@ -173,7 +174,7 @@ final class MacosDesktopCapture {
     }
 
     private Pointer awaitFrame() {
-        long deadline = System.currentTimeMillis() + waitMillis;
+        long deadline = System.currentTimeMillis() + maxWait.toMillis();
         Pointer pixelBuffer;
         while ((pixelBuffer = latest.get()) == null) {
             if (System.currentTimeMillis() > deadline)
@@ -194,7 +195,7 @@ final class MacosDesktopCapture {
         completion.set(answer);
         objectiveC.objc_msgSend(receiver, selector, handlerBlock);
         try {
-            return answer.get(waitMillis, TimeUnit.MILLISECONDS);
+            return answer.get(maxWait.toMillis(), TimeUnit.MILLISECONDS);
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();

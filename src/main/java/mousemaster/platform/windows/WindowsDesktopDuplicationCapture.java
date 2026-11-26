@@ -79,7 +79,8 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
     private void discardEmptyFirstFrame() {
         PointerByReference resourceOut = new PointerByReference();
         HRESULT hr = call(duplication, IDXGIOUTPUTDUPLICATION_ACQUIRENEXTFRAME,
-                acquireTimeoutMillis, new Memory(DXGI_OUTDUPL_FRAME_INFO_SIZE), resourceOut);
+                (int) acquireTimeout.toMillis(), new Memory(DXGI_OUTDUPL_FRAME_INFO_SIZE),
+                resourceOut);
         if (hr.intValue() != S_OK)
             return;
         release(resourceOut.getValue());
@@ -93,7 +94,7 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
             PointerByReference resourceOut = new PointerByReference();
             Memory frameInfo = new Memory(DXGI_OUTDUPL_FRAME_INFO_SIZE);
             HRESULT hr = call(duplication, IDXGIOUTPUTDUPLICATION_ACQUIRENEXTFRAME,
-                    acquireTimeoutMillis, frameInfo, resourceOut);
+                    (int) acquireTimeout.toMillis(), frameInfo, resourceOut);
             int code = hr.intValue();
             if (code == DXGI_ERROR_WAIT_TIMEOUT) // screen unchanged since the last capture
                 return desktop == null ? null : desktopRgb(bounds, scaledWidth, scaledHeight);

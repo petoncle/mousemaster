@@ -217,7 +217,7 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
     }
 
     private static Pointer awaitFrame(Pointer framePool) {
-        long deadline = System.currentTimeMillis() + acquireTimeoutMillis;
+        long deadline = System.currentTimeMillis() + acquireTimeout.toMillis();
         Pointer frame;
         while ((frame = out(framePool, IDIRECT3D11CAPTUREFRAMEPOOL_TRYGETNEXTFRAME,
                 "TryGetNextFrame")) == null) {

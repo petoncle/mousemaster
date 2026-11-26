@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -49,7 +50,7 @@ public final class MacosKeyboardLayoutFinder {
     private MacosKeyboardLayoutFinder() {
     }
 
-    private static final long recheckNanos = 500_000_000L;
+    private static final Duration recheckInterval = Duration.ofMillis(500);
 
     // Created once: this runs twice a second, and a CFString is owned by whoever created it.
     private static final Pointer inputSourceIdKey =
@@ -65,7 +66,7 @@ public final class MacosKeyboardLayoutFinder {
     /** Mousemaster asks once per loop iteration, and matching scores every shipped layout. */
     public static KeyboardLayout active() {
         long now = System.nanoTime();
-        if (active != null && now - lastCheckNanos < recheckNanos)
+        if (active != null && now - lastCheckNanos < recheckInterval.toNanos())
             return active;
         lastCheckNanos = now;
         String sourceId = selectedInputSourceId();
