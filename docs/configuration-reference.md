@@ -356,7 +356,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | Property         | Default  | Description |
 |------------------|----------|-------------|
 | `enabled`        | `false`  | If `true`, the layer shows. |
-| `z`              | `0`      | The order of the layers and the overlay. A higher `z` is on top. |
+| `z`              | `0`      | The order of the layers and the overlay. A higher `z` is on top. With the same `z`, the order of two layers depends on the modes that set them: give layers that overlap different `z` values. |
 | `shape`          | `circle` | `circle`, `triangle`, `rectangle`, `star`, `line`, `cross`, `path` or `text`. |
 | `size`           | `26`     | The longest side of the box of the shape. |
 | `aspect-ratio`   | `1`      | The width of the box divided by its height. |
