@@ -959,6 +959,27 @@ class MotionSequenceTest {
         assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter"));
     }
 
+    /** A search is a regular expression: vim runs of the same patterns in the vim syntax. */
+    @Test
+    void aSearchIsARegularExpression() throws IOException {
+        assertEquals(leftEdge(numberedLines, 10, 6),
+                targetAfter(numberedLines, 1, 1, "/ backslash d backslash d enter"));
+    }
+
+    /** Without (?i), the uppercase I and T would find no it. */
+    @Test
+    void anInlineFlagOfASearchIgnoresTheCase() throws IOException {
+        assertEquals(leftEdge(prose, 2, 27), targetAfter(prose, 1, 1,
+                "/ +leftshift 9 / -leftshift i +leftshift 0 i t -leftshift enter n"));
+    }
+
+    /** As \zs of vim: the match starts after the lookbehind. */
+    @Test
+    void aSearchWithALookbehindPutsTheTargetAfterIt() throws IOException {
+        assertEquals(leftEdge(prose, 2, 21), targetAfter(prose, 1, 1,
+                "/ +leftshift 9 / , -leftshift = t +leftshift 0 -leftshift i m e s enter"));
+    }
+
     /** The target is on the left edge of the r, which is also the right edge of the =. */
     @Test
     void lAfterASearchGoesToTheSecondCharacterOfTheMatch() throws IOException {
