@@ -480,22 +480,14 @@ class MousemasterHarness {
         UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) ->
                 method.getReturnType() == Future.class ?
                         CompletableFuture.completedFuture(List.of()) : defaultValue(method));
-        TextRecognizer textRecognizer = new TextRecognizer() {
-            @Override
-            public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
-                scanCount++;
-                if (scansFail)
-                    throw new IllegalStateException("the scan failed");
-                return new RecognizedText(blocks);
-            }
-
-            @Override
-            public int allowedCaptureWidthAndHeight() {
-                return 10000;
-            }
+        TextRecognizer textRecognizer = (captures, language) -> {
+            scanCount++;
+            if (scansFail)
+                throw new IllegalStateException("the scan failed");
+            return new RecognizedText(blocks);
         };
         // The scan ends before the turn that starts it ends: the next turn gets its hints.
-        Vision vision = new Vision(overlay, textRecognizer) {
+        Vision vision = new Vision(overlay, () -> textRecognizer) {
             @Override
             public Future<List<UiElement>> startFindElements(Set<Screen> screens,
                                                              Rectangle area, int density,

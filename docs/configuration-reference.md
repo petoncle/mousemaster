@@ -1383,9 +1383,11 @@ ui-hint-mode.overlay.vision-min-size=6
 
 ### OCR UI hints
 
-The OCR engine of the OS reads the text of a screen capture: `Windows.Media.Ocr` on Windows, Apple
-Vision on macOS. Each hint is on a piece of the text. OCR UI hints also work in an app that gives
-no text to the accessibility API.
+The OCR engine reads the text of a screen capture: models in the executable on Windows, Apple
+Vision on macOS. On Windows, the models read Latin, Cyrillic, Greek, Chinese, Japanese, Korean,
+Arabic, Hebrew and Thai text, and a scan reads again only the lines whose pixels changed since the
+last scan. Each hint is on a piece of the text. OCR UI hints also work in an app that gives no text
+to the accessibility API.
 
 ```properties
 text-hint-mode.overlay.type=ui-ocr
@@ -1437,9 +1439,9 @@ line plus the smallest gap between two lines of the block.
 
 
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
-Default: none, which is the first language of the Windows profile that has its OCR installed. If
-the OCR of the language is not installed, the overlay is empty. On macOS, the default finds the
-language of each line.
+Default: none, which finds the script of each line on Windows and the language of each line on
+macOS. On Windows, the engine reads a language other than Chinese, Japanese, Korean, Arabic,
+Persian, Urdu, Hebrew and Thai as Latin, Cyrillic and Greek text.
 
 ```properties
 text-hint-mode.overlay.ocr-language=fr-FR

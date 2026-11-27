@@ -52,7 +52,6 @@ public class WindowsTextRecognizer implements TextRecognizer {
             new Guid.IID("00000036-0000-0000-c000-000000000046");
 
     // Vtable indices. IInspectable: 3 GetIids, 4 GetRuntimeClassName, 5 GetTrustLevel.
-    private static final int IOCRENGINESTATICS_GET_MAXIMAGEDIMENSION = 6;
     private static final int IOCRENGINESTATICS_TRYCREATEFROMLANGUAGE = 9;
     private static final int IOCRENGINESTATICS_TRYCREATEFROMUSERPROFILELANGUAGES = 10;
     private static final int ILANGUAGEFACTORY_CREATELANGUAGE = 6;
@@ -81,7 +80,6 @@ public class WindowsTextRecognizer implements TextRecognizer {
     private Pointer languageFactory;
     private Pointer bufferFactory;
     private Pointer bitmapFactory;
-    private int allowedCaptureWidthAndHeight;
     private final Map<Locale, Pointer> engineByLanguage = new HashMap<>();
 
     @Override
@@ -115,21 +113,8 @@ public class WindowsTextRecognizer implements TextRecognizer {
         });
     }
 
-    @Override
-    public int allowedCaptureWidthAndHeight() {
-        return onCaptureThread(() -> {
-            if (bitmapFactory == null)
-                initialize();
-            return allowedCaptureWidthAndHeight;
-        });
-    }
-
     private void initialize() {
         engineStatics = factory(OCR_ENGINE, IID_IOcrEngineStatics);
-        IntByReference widthAndHeight = new IntByReference();
-        check(call(engineStatics, IOCRENGINESTATICS_GET_MAXIMAGEDIMENSION, widthAndHeight),
-                "get_MaxImageDimension");
-        allowedCaptureWidthAndHeight = widthAndHeight.getValue();
         languageFactory = factory(LANGUAGE, IID_ILanguageFactory);
         bufferFactory = factory(BUFFER, IID_IBufferFactory);
         bitmapFactory = factory(SOFTWARE_BITMAP, IID_ISoftwareBitmapFactory);

@@ -1,6 +1,5 @@
 package mousemaster.platform;
 
-import mousemaster.MousemasterApplication;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
@@ -28,6 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -96,8 +96,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final double allowedHeightDifferenceToLineHeightRatio = 0.2;
     private static final double defaultCharacterWidthToLineHeightRatio = 0.5;
 
-    private final OnnxModel detectionModel = new OnnxModel(bytes("text-detection.onnx"), true);
-    private final OnnxModel scriptModel = new OnnxModel(bytes("text-script.onnx"), false);
+    private static final String detectionResourcePath = "text-detection.onnx",
+            scriptResourcePath = "text-script.onnx";
+    public static final List<String> resourcePaths = Stream.concat(
+            Stream.of(detectionResourcePath, scriptResourcePath),
+            Stream.of(ScriptGroup.values()).flatMap(scriptGroup -> Stream.of(
+                    scriptGroup.modelResourcePath, scriptGroup.characterResourcePath))).toList();
+
+    private final OnnxModel detectionModel;
+    private final OnnxModel scriptModel;
     private final Map<ScriptGroup, RecognitionModel> recognitionModelByScriptGroup =
             new EnumMap<>(ScriptGroup.class);
     /** The line texts of the last scan: a scan does not read again a line with the same
@@ -137,11 +144,12 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 Set.of(Character.UnicodeScript.ARABIC, Character.UnicodeScript.HEBREW)),
         THAI("text-recognition-thai", Set.of(Character.UnicodeScript.THAI));
 
-        private final String resourceName;
+        private final String modelResourcePath, characterResourcePath;
         private final Set<Character.UnicodeScript> letterScripts;
 
         ScriptGroup(String resourceName, Set<Character.UnicodeScript> letterScripts) {
-            this.resourceName = resourceName;
+            modelResourcePath = resourceName + ".onnx";
+            characterResourcePath = resourceName + ".txt";
             this.letterScripts = letterScripts;
         }
 
@@ -181,15 +189,24 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     }
 
-    public OnnxTextRecognizer() {
+    public OnnxTextRecognizer(Function<String, InputStream> openResource) {
+        detectionModel = new OnnxModel(bytes(openResource.apply(detectionResourcePath)), true);
+        scriptModel = new OnnxModel(bytes(openResource.apply(scriptResourcePath)), false);
         for (ScriptGroup scriptGroup : ScriptGroup.values())
             recognitionModelByScriptGroup.put(scriptGroup, new RecognitionModel(
-                    new OnnxModel(bytes(scriptGroup.resourceName + ".onnx"), false),
-                    characters(scriptGroup.resourceName + ".txt")));
+                    new OnnxModel(bytes(openResource.apply(scriptGroup.modelResourcePath)), false),
+                    characters(openResource.apply(scriptGroup.characterResourcePath))));
     }
 
     @Override
     public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
+        RecognizedText recognizedText = new RecognizedText(blocks(captures, language));
+        // A full collection gives the memory of the dead arrays back: an idle program runs none.
+        System.gc();
+        return recognizedText;
+    }
+
+    public List<TextBlock> blocks(List<DesktopCapture> captures, Locale language) {
         List<TextBlock> blocks = new ArrayList<>();
         ScriptGroup languageScriptGroup = scriptGroup(language);
         Map<LineKey, LineText> lineTextByKey = new ConcurrentHashMap<>();
@@ -268,9 +285,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             blocks.addAll(TextBlock.blocks(lines, capture));
         }
         lastLineTextByKey = lineTextByKey;
-        // A full collection gives the memory of the dead arrays back: an idle program runs none.
-        System.gc();
-        return new RecognizedText(blocks);
+        return blocks;
     }
 
     private LineText readLine(DesktopCapture capture, Rectangle line, byte[] pixels,
@@ -314,11 +329,6 @@ public class OnnxTextRecognizer implements TextRecognizer {
                         .filter(lineText -> lineText.scriptGroup() == scriptGroup)
                         .flatMap(lineText -> lineText.text().stream())
                         .toList();
-    }
-
-    @Override
-    public int allowedCaptureWidthAndHeight() {
-        return Integer.MAX_VALUE;
     }
 
     /** The text detection model finds shrunk areas of text, so each area grows back. */
@@ -958,18 +968,17 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return new Tensor(new int[]{1, 3, height, columnCount}, data);
     }
 
-    private static byte[] bytes(String resource) {
-        try (InputStream stream = MousemasterApplication.resourceStream(resource)) {
-            return stream.readAllBytes();
+    private static byte[] bytes(InputStream resourceStream) {
+        try (resourceStream) {
+            return resourceStream.readAllBytes();
         }
         catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static List<String> characters(String resource) {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                MousemasterApplication.resourceStream(resource),
+    private static List<String> characters(InputStream resourceStream) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resourceStream,
                 StandardCharsets.UTF_8))) {
             return reader.lines().toList();
         }

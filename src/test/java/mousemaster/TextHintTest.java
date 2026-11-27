@@ -1,9 +1,7 @@
 package mousemaster;
 
-import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
-import mousemaster.platform.TextRecognizer;
 import mousemaster.platform.TextRecognizer.Word;
 import org.junit.jupiter.api.Test;
 
@@ -932,18 +930,9 @@ class TextHintTest {
                 configuration.textByRegisterName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
-                new Vision(overlay, new TextRecognizer() {
-                    @Override
-                    public RecognizedText recognize(List<DesktopCapture> captures,
-                                                    Locale language) {
-                        readLanguages.add(language);
-                        return new RecognizedText(blocks);
-                    }
-
-                    @Override
-                    public int allowedCaptureWidthAndHeight() {
-                        return 10000;
-                    }
+                new Vision(overlay, () -> (captures, language) -> {
+                    readLanguages.add(language);
+                    return new RecognizedText(blocks);
                 }), Instant::now);
         mouseManager.modeChanged(mode);
         hintManager.modeChanged(mode);

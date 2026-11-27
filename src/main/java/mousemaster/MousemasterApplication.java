@@ -12,9 +12,17 @@ import ch.qos.logback.core.OutputStreamAppender;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.FileSystemException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.Scanner;
 import java.util.logging.LogManager;
@@ -23,6 +31,8 @@ import java.util.zip.GZIPInputStream;
 public class MousemasterApplication {
 
     private static final Logger logger;
+    private static final int extractRetryCount = 100;
+    private static final Duration extractRetryDelay = Duration.ofMillis(50);
     public static String tempDirectory;
     private static int modeColumnWidth;
 
@@ -64,6 +74,34 @@ public class MousemasterApplication {
             return new GZIPInputStream(classLoader.getResourceAsStream(resourcePath + ".gz"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** The path of a resource in the temp directory. */
+    public static Path extractPath(String resourcePath) {
+        return Paths.get(new File(tempDirectory).getAbsolutePath() + "/" + resourcePath);
+    }
+
+    public static void extractResource(String resourcePath, Path extractPath)
+            throws IOException {
+        for (int attempt = 0; ; attempt++) {
+            try (InputStream inputStream = resourceStream(resourcePath);
+                 OutputStream outputStream = Files.newOutputStream(extractPath,
+                         StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                         StandardOpenOption.WRITE)) {
+                inputStream.transferTo(outputStream);
+                return;
+            }
+            catch (FileSystemException e) {
+                if (attempt == extractRetryCount)
+                    throw e;
+            }
+            try {
+                Thread.sleep(extractRetryDelay);
+            }
+            catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 

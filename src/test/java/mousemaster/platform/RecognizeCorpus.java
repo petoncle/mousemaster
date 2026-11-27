@@ -1,5 +1,6 @@
 package mousemaster.platform;
 
+import mousemaster.MousemasterApplication;
 import mousemaster.Os;
 import mousemaster.Point;
 import mousemaster.RecognizedText;
@@ -58,7 +59,7 @@ public class RecognizeCorpus {
         List<String> prefixes = List.of(args).subList(
                 recognizedWordDirectory == null && !onnx ? 0 : 1, args.length);
         TextRecognizer recognizer = recognizedWordDirectory != null ? null :
-                onnx ? new OnnxTextRecognizer() :
+                onnx ? new OnnxTextRecognizer(MousemasterApplication::resourceStream) :
                         Os.macos ? new MacosTextRecognizer() : new WindowsTextRecognizer();
         Path directory = Path.of("src/test/resources/vision");
         List<String> pages;

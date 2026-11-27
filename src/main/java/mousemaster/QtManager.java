@@ -8,13 +8,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
 
@@ -69,7 +65,7 @@ public class QtManager {
             if (Os.macos)
                 throw e;
             for (String msvcpDllResourcePath : msvcpDllPaths) {
-                extractResourceFile(msvcpDllResourcePath,
+                MousemasterApplication.extractResource(msvcpDllResourcePath,
                         Paths.get(msvcpDllResourcePath.replaceAll(".*/", "")));
             }
             UnsatisfiedLinkError e2 =
@@ -96,58 +92,30 @@ public class QtManager {
      * directory and written again only once mousemaster.exe is newer than them.
      */
     private static void extractQtFiles(File extractDirectory) throws IOException {
-        if (qtFilesAreNewerThanExecutable(extractDirectory)) {
+        if (qtFilesAreNewerThanExecutable()) {
             logger.trace("Reusing the Qt files in " + extractDirectory.getAbsolutePath());
             return;
         }
         for (String resourcesPath : qtResourcesPaths) {
-            Path extractPath = extractPath(extractDirectory, resourcesPath);
+            Path extractPath = MousemasterApplication.extractPath(resourcesPath);
             Files.createDirectories(extractPath.getParent());
-            extractResourceFile(resourcesPath, extractPath);
+            MousemasterApplication.extractResource(resourcesPath, extractPath);
         }
         logger.trace("Extracted Qt files to " + extractDirectory.getAbsolutePath());
     }
 
-    private static boolean qtFilesAreNewerThanExecutable(File extractDirectory)
-            throws IOException {
+    private static boolean qtFilesAreNewerThanExecutable() throws IOException {
         String executable = ProcessHandle.current().info().command().orElse(null);
         if (executable == null)
             return false;
         FileTime executableTime = Files.getLastModifiedTime(Paths.get(executable));
         for (String resourcesPath : qtResourcesPaths) {
-            Path extractPath = extractPath(extractDirectory, resourcesPath);
+            Path extractPath = MousemasterApplication.extractPath(resourcesPath);
             if (!Files.exists(extractPath) ||
                 Files.getLastModifiedTime(extractPath).compareTo(executableTime) < 0)
                 return false;
         }
         return true;
-    }
-
-    private static Path extractPath(File extractDirectory, String resourcesPath) {
-        return Paths.get(extractDirectory.getAbsolutePath() + "/" + resourcesPath);
-    }
-
-    private static void extractResourceFile(String resourcesPath, Path extractPath)
-            throws IOException {
-        for (int attempt = 0; ; attempt++) {
-            try (InputStream inputStream = MousemasterApplication.resourceStream(resourcesPath);
-                 OutputStream outputStream = Files.newOutputStream(extractPath,
-                         StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                         StandardOpenOption.WRITE)) {
-                inputStream.transferTo(outputStream);
-                return;
-            }
-            catch (FileSystemException e) {
-                if (attempt == 100)
-                    throw e;
-            }
-            try {
-                Thread.sleep(50);
-            }
-            catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
-        }
     }
 
     public static void stop() {

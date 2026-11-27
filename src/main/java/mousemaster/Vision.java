@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -60,7 +61,9 @@ public class Vision {
     private static final String dumpPath = System.getProperty("vision.dump");
 
     private final Overlay overlay;
-    private final TextRecognizer textRecognizer;
+    /** Called at the first text scan: the models of a text recognizer take time and memory. */
+    private final Supplier<TextRecognizer> createTextRecognizer;
+    private TextRecognizer textRecognizer;
     private RecognizedText recognizedText = new RecognizedText(List.of());
     private List<DesktopCapture> lastCaptures = List.of();
     private final ExecutorService detectExecutor =
@@ -70,9 +73,9 @@ public class Vision {
                 return thread;
             });
 
-    public Vision(Overlay overlay, TextRecognizer textRecognizer) {
+    public Vision(Overlay overlay, Supplier<TextRecognizer> createTextRecognizer) {
         this.overlay = overlay;
-        this.textRecognizer = textRecognizer;
+        this.createTextRecognizer = createTextRecognizer;
     }
 
     public Future<List<UiElement>> startFindElements(Set<Screen> screens,
@@ -121,16 +124,12 @@ public class Vision {
     public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
                                                  HintMeshType.OcrUnit ocrUnit,
                                                  Locale ocrLanguage) {
-        if (textRecognizer == null)
-            return CompletableFuture.completedFuture(List.of());
         List<DesktopCapture> captures = new ArrayList<>();
         for (Screen screen : screens) {
             Rectangle part = area.intersection(screen.rectangle());
             if (part.isEmpty())
                 continue;
-            int downscale = Math.max(textDownscale(screen.scale()),
-                    Math.ceilDiv(Math.max(part.width(), part.height()),
-                            textRecognizer.allowedCaptureWidthAndHeight()));
+            int downscale = textDownscale(screen.scale());
             try {
                 captures.add(overlay.captureDesktop(part, Math.ceilDiv(part.width(), downscale),
                         Math.ceilDiv(part.height(), downscale)));
@@ -143,6 +142,8 @@ public class Vision {
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
             try {
+                if (textRecognizer == null)
+                    textRecognizer = createTextRecognizer.get();
                 recognizedText = textRecognizer.recognize(captures, ocrLanguage);
             }
             catch (RuntimeException e) {

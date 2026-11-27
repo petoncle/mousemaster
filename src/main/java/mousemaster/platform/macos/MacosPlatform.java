@@ -61,7 +61,7 @@ public class MacosPlatform implements Platform {
     private final MacosKeyboardController keyboard = new MacosKeyboardController();
     private final MacosMouseController mouse = new MacosMouseController();
     private final MacosOverlay overlay = new MacosOverlay(mouse);
-    private final Vision vision = new Vision(overlay, new MacosTextRecognizer());
+    private final Vision vision = new Vision(overlay, MacosTextRecognizer::new);
     private final MacosUiAutomation uiAutomation = new MacosUiAutomation();
     private final MacosActiveAppFinder activeAppFinder = new MacosActiveAppFinder();
     private final MacosConsole console = new MacosConsole();

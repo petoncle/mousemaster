@@ -72,11 +72,6 @@ public class MacosTextRecognizer implements TextRecognizer {
         }
     }
 
-    @Override
-    public int allowedCaptureWidthAndHeight() {
-        return Integer.MAX_VALUE;
-    }
-
     private List<List<Word>> lines(DesktopCapture capture, Locale language) {
         Pointer image = image(capture);
         Pointer request = objectiveC.objc_msgSend(objectiveC.objc_msgSend(

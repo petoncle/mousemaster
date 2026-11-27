@@ -8932,6 +8932,13 @@
     {
       "type": {
         "proxy": [
+          "mousemaster.platform.windows.WindowsOnnxTextRecognizer$OnnxTextRecognizerDll"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
           "mousemaster.platform.windows.Winmm"
         ]
       }

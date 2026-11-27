@@ -110,6 +110,9 @@ public class OnnxModel {
     }
 
     private static final VectorSpecies<Float> species = FloatVector.SPECIES_PREFERRED;
+    /** Without 128-bit vectors, in a native image for any x86-64 processor, the Vector API runs in
+     *  Java, far slower than plain loops. The plain loops then do all the work. */
+    public static final boolean vectorApiCompiled = species.vectorBitSize() >= 128;
     static final int threadCount = Runtime.getRuntime().availableProcessors();
     /** The fewest multiply-adds of a chunk of an operation that runs on its own thread. */
     private static final int minChunkMultiplyAddCount = 1 << 18;
@@ -744,8 +747,9 @@ public class OnnxModel {
         int length = species.length();
         int from = Math.min(outputWidth, padX);
         int to = Math.max(from, Math.min(outputWidth, width + padX - kernelWidth + 1));
+        int vectorTo = from + vectorBound(to - from);
         int x = from;
-        for (; x + 4 * length <= to; x += 4 * length) {
+        for (; x + 4 * length <= vectorTo; x += 4 * length) {
             FloatVector sum0 = FloatVector.broadcast(species, bias), sum1 = sum0, sum2 = sum0,
                     sum3 = sum0;
             for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
@@ -771,7 +775,7 @@ public class OnnxModel {
             sum2.intoArray(output, outputRow + x + 2 * length);
             sum3.intoArray(output, outputRow + x + 3 * length);
         }
-        for (; x + length <= to; x += length) {
+        for (; x + length <= vectorTo; x += length) {
             FloatVector sum = FloatVector.broadcast(species, bias);
             for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
                 int inputY = firstInputY + kernelY;
@@ -863,7 +867,9 @@ public class OnnxModel {
                                          int bStart, int bStride, float[] c, int cStart,
                                          int cStride, int columnCount) {
         int length = species.length(), tileWidth = length == 4 ? 4 * length : 2 * length;
-        int tileColumnCount = columnCount / tileWidth * tileWidth, blockRowCount = rowCount / 4 * 4;
+        int vectorColumnCount = vectorBound(columnCount);
+        int tileColumnCount = vectorColumnCount / tileWidth * tileWidth;
+        int blockRowCount = rowCount / 4 * 4;
         if (length == 4)
             for (int column = 0; column < tileColumnCount; column += tileWidth)
                 for (int row = 0; row < blockRowCount; row += 4) {
@@ -975,7 +981,7 @@ public class OnnxModel {
         for (int row = 0; row < blockRowCount; row += 4) {
             int a0 = row * innerSize, a1 = a0 + innerSize, a2 = a1 + innerSize, a3 = a2 + innerSize;
             int column = tileColumnCount;
-            for (; column + length <= columnCount; column += length) {
+            for (; column + length <= vectorColumnCount; column += length) {
                 int c0 = cStart + row * cStride + column, c1 = c0 + cStride, c2 = c1 + cStride,
                         c3 = c2 + cStride;
                 FloatVector c00 = FloatVector.fromArray(species, c, c0);
@@ -1000,7 +1006,7 @@ public class OnnxModel {
         for (; row < rowCount; row++) {
             int a0 = row * innerSize;
             int column = 0;
-            for (; column + 4 * length <= columnCount; column += 4 * length) {
+            for (; column + 4 * length <= vectorColumnCount; column += 4 * length) {
                 int c0 = cStart + row * cStride + column;
                 FloatVector c00 = FloatVector.fromArray(species, c, c0);
                 FloatVector c01 = FloatVector.fromArray(species, c, c0 + length);
@@ -1021,7 +1027,7 @@ public class OnnxModel {
                 c02.intoArray(c, c0 + 2 * length);
                 c03.intoArray(c, c0 + 3 * length);
             }
-            for (; column + length <= columnCount; column += length) {
+            for (; column + length <= vectorColumnCount; column += length) {
                 int c0 = cStart + row * cStride + column;
                 FloatVector c00 = FloatVector.fromArray(species, c, c0);
                 for (int index = 0, bIndex = bStart + column; index < innerSize;
@@ -1031,7 +1037,7 @@ public class OnnxModel {
                 c00.intoArray(c, c0);
             }
         }
-        for (int column = columnCount / length * length; column < columnCount; column++) {
+        for (int column = vectorColumnCount; column < columnCount; column++) {
             for (row = 0; row + 4 <= rowCount; row += 4) {
                 int c0 = cStart + row * cStride + column, c1 = c0 + cStride, c2 = c1 + cStride,
                         c3 = c2 + cStride;
@@ -1059,6 +1065,10 @@ public class OnnxModel {
                 c[cIndex] = sum;
             }
         }
+    }
+
+    private static int vectorBound(int count) {
+        return vectorApiCompiled ? species.loopBound(count) : 0;
     }
 
     /** Applies the fused nodes to the values from until to in the plane of each channel from
@@ -1109,7 +1119,7 @@ public class OnnxModel {
         int index = 0;
         if (inputStride == 1) {
             FloatVector multiplierValue = FloatVector.broadcast(species, multiplier);
-            for (int bound = species.loopBound(count); index < bound; index += species.length())
+            for (int bound = vectorBound(count); index < bound; index += species.length())
                 multiplierValue.fma(FloatVector.fromArray(species, input, inputIndex + index),
                                     FloatVector.fromArray(species, output, outputIndex + index))
                                .intoArray(output, outputIndex + index);
@@ -1169,13 +1179,13 @@ public class OnnxModel {
                             int bStride, float[] output, int index, int count) {
         int column = 0;
         if (aStride == 1 && bStride == 1)
-            for (int bound = species.loopBound(count); column < bound; column += species.length())
+            for (int bound = vectorBound(count); column < bound; column += species.length())
                 FloatVector.fromArray(species, a, aIndex + column)
                            .add(FloatVector.fromArray(species, b, bIndex + column))
                            .intoArray(output, index + column);
         else if (aStride == 1 && bStride == 0) {
             FloatVector bValue = FloatVector.broadcast(species, b[bIndex]);
-            for (int bound = species.loopBound(count); column < bound; column += species.length())
+            for (int bound = vectorBound(count); column < bound; column += species.length())
                 FloatVector.fromArray(species, a, aIndex + column).add(bValue)
                            .intoArray(output, index + column);
         }
@@ -1187,13 +1197,13 @@ public class OnnxModel {
                                  int bStride, float[] output, int index, int count) {
         int column = 0;
         if (aStride == 1 && bStride == 1)
-            for (int bound = species.loopBound(count); column < bound; column += species.length())
+            for (int bound = vectorBound(count); column < bound; column += species.length())
                 FloatVector.fromArray(species, a, aIndex + column)
                            .mul(FloatVector.fromArray(species, b, bIndex + column))
                            .intoArray(output, index + column);
         else if (aStride == 1 && bStride == 0) {
             FloatVector bValue = FloatVector.broadcast(species, b[bIndex]);
-            for (int bound = species.loopBound(count); column < bound; column += species.length())
+            for (int bound = vectorBound(count); column < bound; column += species.length())
                 FloatVector.fromArray(species, a, aIndex + column).mul(bValue)
                            .intoArray(output, index + column);
         }
@@ -1205,13 +1215,13 @@ public class OnnxModel {
                                int bStride, float[] output, int index, int count) {
         int column = 0;
         if (aStride == 1 && bStride == 1)
-            for (int bound = species.loopBound(count); column < bound; column += species.length())
+            for (int bound = vectorBound(count); column < bound; column += species.length())
                 FloatVector.fromArray(species, a, aIndex + column)
                            .div(FloatVector.fromArray(species, b, bIndex + column))
                            .intoArray(output, index + column);
         else if (aStride == 1 && bStride == 0) {
             FloatVector bValue = FloatVector.broadcast(species, b[bIndex]);
-            for (int bound = species.loopBound(count); column < bound; column += species.length())
+            for (int bound = vectorBound(count); column < bound; column += species.length())
                 FloatVector.fromArray(species, a, aIndex + column).div(bValue)
                            .intoArray(output, index + column);
         }
@@ -1235,7 +1245,7 @@ public class OnnxModel {
         FloatVector offsetValue = FloatVector.broadcast(species, offset);
         FloatVector minimumValue = FloatVector.broadcast(species, minimum);
         FloatVector maximumValue = FloatVector.broadcast(species, maximum);
-        for (int bound = from + species.loopBound(to - from); index < bound;
+        for (int bound = from + vectorBound(to - from); index < bound;
              index += species.length())
             FloatVector.fromArray(species, input, index).fma(multiplierValue, offsetValue)
                        .max(minimumValue).min(maximumValue).intoArray(output, index);
@@ -1274,7 +1284,7 @@ public class OnnxModel {
                 denominator2 = FloatVector.broadcast(species, erfDenominator[2]),
                 denominator3 = FloatVector.broadcast(species, erfDenominator[3]),
                 denominator4 = FloatVector.broadcast(species, erfDenominator[4]);
-        for (int bound = from + species.loopBound(to - from); index < bound;
+        for (int bound = from + vectorBound(to - from); index < bound;
              index += species.length()) {
             FloatVector inputVector = FloatVector.fromArray(species, input, index);
             FloatVector value = inputVector.div(divisorValue).max(minimum).min(maximum);
@@ -1340,7 +1350,7 @@ public class OnnxModel {
                     int blockEnd = Math.min((channel + 1) * size, block + averageBlockValueCount);
                     int index = block;
                     FloatVector blockSum = FloatVector.zero(species);
-                    for (int bound = block + species.loopBound(blockEnd - block); index < bound;
+                    for (int bound = block + vectorBound(blockEnd - block); index < bound;
                          index += species.length())
                         blockSum = blockSum.add(FloatVector.fromArray(species, x.data(), index));
                     blockSum.intoArray(lanes, 0);
@@ -1388,7 +1398,7 @@ public class OnnxModel {
                         for (int kernelX = 0; kernelX < kernel[1]; kernelX++) {
                             int inputRow = outputRow + kernelY * width + kernelX;
                             int count = width - kernelX, index = 0;
-                            for (int bound = species.loopBound(count); index < bound;
+                            for (int bound = vectorBound(count); index < bound;
                                  index += species.length())
                                 FloatVector.fromArray(species, output, outputRow + index)
                                            .max(FloatVector.fromArray(species, x.data(),
@@ -1496,7 +1506,7 @@ public class OnnxModel {
         float largest = Float.NEGATIVE_INFINITY;
         float[] lanes = new float[species.length()];
         int index = 0;
-        for (; index + block <= count; index += block) {
+        for (; vectorApiCompiled && index + block <= count; index += block) {
             FloatVector.fromArray(species, values, from + index)
                        .max(FloatVector.fromArray(species, values, from + index + species.length()))
                        .max(FloatVector.fromArray(species, values,

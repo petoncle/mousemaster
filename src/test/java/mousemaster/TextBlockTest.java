@@ -135,6 +135,26 @@ class TextBlockTest {
                 characterRectangles(new Word("mmi", new Rectangle(0, 0, 44, 20), List.of())));
     }
 
+    @Test
+    void aWordReachesTheInkOfTheFirstAndLastCharactersThatItsRectangleCuts() {
+        fill(Color.BLACK, 20, 2, 20, 16);
+        fill(Color.BLACK, 44, 2, 6, 16);
+        fill(Color.BLACK, 54, 2, 20, 16);
+        Word word = blockWord(new Word("WiW", new Rectangle(30, 0, 34, 20), List.of()));
+        assertEquals(new Rectangle(20, 0, 54, 20), word.rectangle());
+        assertEquals(List.of(new Rectangle(20, 0, 22, 20), new Rectangle(42, 0, 10, 20),
+                new Rectangle(52, 0, 22, 20)), word.characterRectangles());
+    }
+
+    @Test
+    void wordsWhoseInkTouchesReachTheMiddleOfTheGapBetweenTheirRectangles() {
+        fill(Color.BLACK, 0, 2, 44, 16);
+        assertEquals(List.of(new Rectangle(0, 0, 22, 20), new Rectangle(22, 0, 22, 20)),
+                TextBlock.blocks(List.of(List.of(word("ab", 0, 0), word("cd", 24, 0))),
+                                 capture())
+                         .getFirst().lines().getFirst().stream().map(Word::rectangle).toList());
+    }
+
     private void fill(Color color, int x, int y, int width, int height) {
         graphics.setColor(color);
         graphics.fillRect(x, y, width, height);
@@ -145,8 +165,12 @@ class TextBlockTest {
     }
 
     private List<Rectangle> characterRectangles(Word word) {
+        return blockWord(word).characterRectangles();
+    }
+
+    private Word blockWord(Word word) {
         return TextBlock.blocks(List.of(List.of(word)), capture())
-                            .getFirst().lines().getFirst().getFirst().characterRectangles();
+                        .getFirst().lines().getFirst().getFirst();
     }
 
     private DesktopCapture capture() {

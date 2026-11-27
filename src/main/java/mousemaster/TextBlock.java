@@ -43,18 +43,59 @@ public record TextBlock(List<List<Word>> lines) {
         int[] topBorderYs = new int[ocrLines.size()];
         int[] bottomBorderYs = new int[ocrLines.size()];
         List<Integer> averageCharacterWidthByWordIndex = new ArrayList<>();
+        int[] firstWordIndexByOcrLineIndex = new int[ocrLines.size()];
         for (int ocrLineIndex = 0, wordIndex = 0; ocrLineIndex < ocrLines.size();
              ocrLineIndex++) {
-            List<Rectangle> sortedWordRectangles = new ArrayList<>();
+            firstWordIndexByOcrLineIndex[ocrLineIndex] = wordIndex;
             for (Word word : ocrLines.get(ocrLineIndex)) {
                 wordRectangles[wordIndex] = scaledRectangle(word.rectangle(), capture);
                 ocrLineIndexByWordIndex[wordIndex] = ocrLineIndex;
-                sortedWordRectangles.add(wordRectangles[wordIndex]);
                 averageCharacterWidthByWordIndex.add(wordRectangles[wordIndex].width() /
                                                      word.text().codePointCount(0,
                                                              word.text().length()));
                 wordIndex++;
             }
+        }
+        int[] reachableLeftByWordIndex = new int[wordCount];
+        int[] reachableRightByWordIndex = new int[wordCount];
+        for (int ocrLineIndex = 0; ocrLineIndex < ocrLines.size(); ocrLineIndex++) {
+            int firstWordIndex = firstWordIndexByOcrLineIndex[ocrLineIndex];
+            List<Integer> leftToRightWordIndexes =
+                    IntStream.range(firstWordIndex,
+                                     firstWordIndex + ocrLines.get(ocrLineIndex).size())
+                             .boxed()
+                             .sorted(Comparator.comparingInt(
+                                     wordIndex -> wordRectangles[wordIndex].x()))
+                             .toList();
+            reachableRightByWordIndex[leftToRightWordIndexes.getLast()] = capture.scaledWidth();
+            for (int position = 1; position < leftToRightWordIndexes.size(); position++) {
+                Rectangle leftWordRectangle =
+                        wordRectangles[leftToRightWordIndexes.get(position - 1)];
+                int rightWordIndex = leftToRightWordIndexes.get(position);
+                int gapMiddleX = (leftWordRectangle.x() + leftWordRectangle.width() +
+                                  wordRectangles[rightWordIndex].x()) / 2;
+                reachableRightByWordIndex[leftToRightWordIndexes.get(position - 1)] = gapMiddleX;
+                reachableLeftByWordIndex[rightWordIndex] = gapMiddleX;
+            }
+        }
+        int[] wordBackgroundColors = new int[wordCount];
+        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+            Rectangle wordRectangle = wordRectangles[wordIndex];
+            int wordRight = wordRectangle.x() + wordRectangle.width();
+            int wordCharacterWidth = averageCharacterWidthByWordIndex.get(wordIndex);
+            wordBackgroundColors[wordIndex] = mostFrequentColor(edgeColors(capture, wordRectangle));
+            words.set(wordIndex, inkReachingWord(words.get(wordIndex), wordRectangle,
+                    wordBackgroundColors[wordIndex],
+                    Math.min(wordRectangle.x(), Math.max(reachableLeftByWordIndex[wordIndex],
+                            wordRectangle.x() - wordCharacterWidth)),
+                    Math.max(wordRight, Math.min(reachableRightByWordIndex[wordIndex],
+                            wordRight + wordCharacterWidth)),
+                    capture));
+        }
+        for (int ocrLineIndex = 0; ocrLineIndex < ocrLines.size(); ocrLineIndex++) {
+            int firstWordIndex = firstWordIndexByOcrLineIndex[ocrLineIndex];
+            List<Rectangle> sortedWordRectangles = new ArrayList<>(Arrays.asList(wordRectangles)
+                    .subList(firstWordIndex, firstWordIndex + ocrLines.get(ocrLineIndex).size()));
             sortedWordRectangles.sort(Comparator.comparingInt(Rectangle::x));
             Rectangle ocrLineRectangle = Rectangle.union(sortedWordRectangles);
             int ocrLineBackgroundColor = mostFrequentColor(edgeColors(capture, ocrLineRectangle));
@@ -68,18 +109,11 @@ public record TextBlock(List<List<Word>> lines) {
         int characterWidth = Math.max(1, median(averageCharacterWidthByWordIndex));
         // The rectangle of a word can be the one of its ink.
         Rectangle[] ocrLineTallWordRectangles = new Rectangle[wordCount];
-        int[] wordBackgroundColors = new int[wordCount];
         for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
             Rectangle wordRectangle = wordRectangles[wordIndex];
             Rectangle ocrLineRectangle = ocrLineRectangles[ocrLineIndexByWordIndex[wordIndex]];
             ocrLineTallWordRectangles[wordIndex] = new Rectangle(wordRectangle.x(),
                     ocrLineRectangle.y(), wordRectangle.width(), ocrLineRectangle.height());
-            wordBackgroundColors[wordIndex] =
-                    mostFrequentColor(edgeColors(capture, wordRectangle));
-            Word word = words.get(wordIndex);
-            words.set(wordIndex, new Word(word.text(), word.rectangle(),
-                    characterRectangles(word, wordRectangle, wordBackgroundColors[wordIndex],
-                            capture)));
         }
         boolean[] wordIsLineNumber = detectLineNumbers(words, wordRectangles, characterWidth);
         List<List<Integer>> groups = new ArrayList<>();
@@ -151,12 +185,45 @@ public record TextBlock(List<List<Word>> lines) {
         return lines;
     }
 
+    /**
+     * The word with a rectangle that reaches the ink of its first and last characters, which the
+     * recognizer can cut, up to fromX and toX, and with the rectangles of its characters.
+     */
+    private static Word inkReachingWord(Word word, Rectangle wordRectangle,
+                                        int wordBackgroundColor, int fromX, int toX,
+                                        DesktopCapture capture) {
+        int wordRight = wordRectangle.x() + wordRectangle.width();
+        int[] columnContrasts = new int[toX - fromX];
+        for (int x = fromX; x < toX; x++)
+            for (int y = wordRectangle.y(); y < wordRectangle.y() + wordRectangle.height(); y++)
+                columnContrasts[x - fromX] = Math.max(columnContrasts[x - fromX],
+                        colorDifference(color(capture, x, y), wordBackgroundColor));
+        double minInkContrast = inkMinContrastPercent *
+                                Arrays.stream(columnContrasts, wordRectangle.x() - fromX,
+                                        wordRight - fromX).max().orElse(0);
+        int inkLeft = wordRectangle.x(), inkRight = wordRight;
+        while (inkLeft > fromX && columnContrasts[inkLeft - 1 - fromX] > minInkContrast)
+            inkLeft--;
+        while (inkRight < toX && columnContrasts[inkRight - fromX] > minInkContrast)
+            inkRight++;
+        Rectangle desktopInkRectangle = capture.desktopRectangle(inkLeft, 0, inkRight, 0);
+        int left = inkLeft < wordRectangle.x() ? desktopInkRectangle.x() : word.rectangle().x();
+        int right = inkRight > wordRight ?
+                desktopInkRectangle.x() + desktopInkRectangle.width() :
+                word.rectangle().x() + word.rectangle().width();
+        Word reachingWord = new Word(word.text(), new Rectangle(left, word.rectangle().y(),
+                right - left, word.rectangle().height()), List.of());
+        Rectangle reachingWordRectangle = new Rectangle(inkLeft, wordRectangle.y(),
+                inkRight - inkLeft, wordRectangle.height());
+        return new Word(word.text(), reachingWord.rectangle(),
+                characterRectangles(reachingWord, reachingWordRectangle,
+                        ink(reachingWordRectangle, columnContrasts, fromX, minInkContrast)));
+    }
+
     /** Divides the word at the widest gaps in its ink. */
     private static List<Rectangle> characterRectangles(Word word, Rectangle wordRectangle,
-                                                       int wordBackgroundColor,
-                                                       DesktopCapture capture) {
+                                                       List<Rectangle> ink) {
         int characterCount = characterCount(word.text());
-        List<Rectangle> ink = ink(wordRectangle, wordBackgroundColor, capture);
         joinNarrowestGaps(ink, characterCount);
         List<Integer> characterEdgeXs = characterEdgeXs(word, wordRectangle, ink,
                 characterCountByInkIndex(ink, characterCount));
@@ -178,19 +245,14 @@ public record TextBlock(List<List<Word>> lines) {
         return characterCount;
     }
 
-    private static List<Rectangle> ink(Rectangle wordRectangle, int wordBackgroundColor,
-                                       DesktopCapture capture) {
+    /** The runs of columns of the word with more contrast than minInkContrast. columnContrasts
+     *  starts at columnContrastsX. */
+    private static List<Rectangle> ink(Rectangle wordRectangle, int[] columnContrasts,
+                                       int columnContrastsX, double minInkContrast) {
         int wordRight = wordRectangle.x() + wordRectangle.width();
-        int[] columnContrasts = new int[wordRectangle.width()];
-        for (int x = wordRectangle.x(); x < wordRight; x++)
-            for (int y = wordRectangle.y(); y < wordRectangle.y() + wordRectangle.height(); y++)
-                columnContrasts[x - wordRectangle.x()] =
-                        Math.max(columnContrasts[x - wordRectangle.x()],
-                                colorDifference(color(capture, x, y), wordBackgroundColor));
-        int wordContrast = Arrays.stream(columnContrasts).max().orElse(0);
         List<Rectangle> ink = new ArrayList<>();
         for (int x = wordRectangle.x(); x < wordRight; x++) {
-            if (columnContrasts[x - wordRectangle.x()] <= inkMinContrastPercent * wordContrast)
+            if (columnContrasts[x - columnContrastsX] <= minInkContrast)
                 continue;
             if (!ink.isEmpty() && ink.getLast().x() + ink.getLast().width() == x)
                 ink.set(ink.size() - 1, new Rectangle(ink.getLast().x(), wordRectangle.y(),

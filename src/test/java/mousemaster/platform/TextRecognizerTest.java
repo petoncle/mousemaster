@@ -7,7 +7,7 @@ import mousemaster.Rectangle;
 import mousemaster.TextBlock;
 import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.macos.MacosTextRecognizer;
-import mousemaster.platform.windows.WindowsTextRecognizer;
+import mousemaster.platform.windows.WindowsOnnxTextRecognizer;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -20,7 +20,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -30,11 +29,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The text recognizer of the OS on the corpus. */
+/** The text recognizer of the platform on the corpus. */
 class TextRecognizerTest {
 
     private final TextRecognizer recognizer =
-            Os.macos ? new MacosTextRecognizer() : new WindowsTextRecognizer();
+            Os.macos ? new MacosTextRecognizer() : WindowsOnnxTextRecognizer.textRecognizer();
 
     @Test
     void aWordHasItsBoxInDesktopCoordinates() throws IOException {
@@ -42,20 +41,6 @@ class TextRecognizerTest {
                                          .blocks().getFirst().lines().getFirst();
         assertTrue(firstLine.stream().anyMatch(word -> word.text().equals("News") &&
                                                        word.rectangle().contains(624, 61)));
-    }
-
-    @Test
-    void aLanguageThatIsNotTheFirstOfTheProfileReads() throws IOException {
-        assertFalse(recognizer.recognize(List.of(capture("hn.png", 2)),
-                        Locale.forLanguageTag("fr-FR"))
-                .blocks().isEmpty());
-    }
-
-    @Test
-    void aLanguageWithNoOpticalCharacterRecognitionReadsNothing() throws IOException {
-        assumeFalse(Os.macos, "Apple Vision reads Japanese");
-        assertEquals(List.of(),
-                recognizer.recognize(List.of(capture("hn.png", 2)), Locale.JAPANESE).blocks());
     }
 
     /** Apple Vision puts the title of this window half a pixel above the capture. */
