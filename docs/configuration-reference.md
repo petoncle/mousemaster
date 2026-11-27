@@ -331,9 +331,9 @@ normal-mode.nudge.down=+j
   runs commands, but no `write.multiplier`, ends the number. The next digit then starts a new
   number. The multiplier is the product of the numbers: `2`, a key that goes to another mode, then
   `3`, give 6.
-- **`multiplier-keys`**: The keys of the digits from 0 to 9. The digit of a key is its place in the
-  list modulo 10: the first key and the eleventh key write 0. Default: the keys `0` to `9`, then
-  `numpad0` to `numpad9`.
+- **`multiplier-keys`**: The keys of the digits from 0 to 9. The digit of a key is its index in the
+  list, from 0, modulo 10: the first key and the eleventh key write 0. Default: the keys `0` to
+  `9`, then `numpad0` to `numpad9`.
 - **`clear.multiplier`**: Removes the multiplier. If the same key runs other commands, they do not
   take it.
 - `ismultiplying` is pressed while there is a multiplier. In the example, `0` is a digit only after
@@ -493,7 +493,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `text-style-sheet`   | –        | CSS for a rich text (see below). |
 | `text-max-width`     | –        | The largest width of a rich text, with the padding of its outer table. |
 | `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width` is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |
-| `text-ellipsis-text` | `…`      | The rich text in place of the cut characters. `<span></span>` cuts with no mark. |
+| `text-ellipsis-text` | `…`      | The rich text that replaces the cut characters. `<span></span>` cuts with no mark. |
 
 With `shape=text`, the letters are the shape. The fill colors them and the stroke draws their edges.
 The font sets their size: `size` does not apply. An `aspect-ratio` other than `1` cuts the letters.
@@ -1282,8 +1282,8 @@ text-hint-mode.overlay.ocr-language=fr-FR
 
 ### The match
 
-A `ui-ocr` overlay can find the matches of a [pattern](#patterns) in its text. Each place where
-it finds the text of the pattern is a match.
+A `ui-ocr` overlay can find the matches of a [pattern](#patterns) in its text. Each part of the
+text that the pattern finds is a match.
 
 ```properties
 search-register.text=save as
@@ -1320,7 +1320,7 @@ search-mode.overlay.filter=matches
   of the last scan. `ismatchtextempty` is pressed while the mode has no text to match: no
   `match-pattern`, or a pattern with no text.
 - `{matchcount}` in the [text](#text) of an indicator layer shows the number of matches in the
-  text of the last scan, whatever the `filter`. `{matchindex}` shows the place of the match that
+  text of the last scan, whatever the `filter`. `{matchindex}` shows the index of the match that
   the target is in, from 1, or `-` if the target is in no match.
 - A switch between two modes that differ only by these properties builds the hints from the text
   of the last scan.
@@ -1338,7 +1338,7 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start place, when the overlay shows and when its matches change. At the start of the mode, the start place is the place of the target. `previous-match` uses `cycle-previous`. When the cycle has no place to go, the target goes to the start place. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start place where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. |
+| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start point, when the overlay shows and when its matches change. At the start of the mode, the start point is where the target is. `previous-match` uses `cycle-previous`. When the cycle finds no match, the target goes to the start point. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start point where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 
@@ -1789,11 +1789,11 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
 - **`cycle-next.hint`** / **`cycle-previous.hint`**: Move the target to the hotspot of the next or
   the previous hint. A grid has its hints row by row from the top, and UI hints are in their
   `ui-order`.
-  - The place of the target is a cell, and the side of the hotspot of that cell that the target is
+  - The cycle counts from a cell, and from the side of the hotspot of that cell that the target is
     on. The cell is the cell that the target is in, or else the nearest cell at the height of the
     target.
   - With no cell at the height of the target, the next hint is the first hint below the target.
-  - With `ui-order=reading`, the place of the target is the character nearest to it, in the
+  - With `ui-order=reading`, the cycle counts from the character nearest to the target, in the
     reading order.
   - After the last hint, or before the first one, the target does not move, and `ismovefailed` is
     pressed.
@@ -1807,7 +1807,7 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
     the character nearest to the target.
   - After the last match, or before the first one, the target does not move, and `ismovefailed`
     is pressed. A pattern with no text has no match.
-  - A cycle of the `overlay.match-pattern` moves the start place of `target-follows`.
+  - A cycle of the `overlay.match-pattern` moves the start point of `target-follows`.
   - With `cell-character-offset=0`, a match of blanks puts the target on the character after the
     blanks, or before them for `cycle-previous`.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
@@ -2066,17 +2066,16 @@ search-mode.write.field=+characterkey
 search-mode.clear.field=+backspace
 ```
 
-The field has a caret and a range. The range is the text between the caret and a second place in
-the text. While `field-range-enabled` is `false`, the second place moves with the caret, so the
-range is empty. With Shift, this example keeps the second place where it is when the caret moves,
-as a text field does:
+The field has a caret and a range. The caret is one end of the range. While `field-range-enabled`
+is `false`, the other end moves with the caret, so the range is empty. With Shift, this example
+keeps the other end where it is when the caret moves, as a text field does:
 
 ```properties
 key-alias.shift=leftshift rightshift
-search-mode.move-caret-to.character-left=+leftarrow
-search-mode.move-caret-to.character-right=+rightarrow
+search-mode.move-caret-to.previous-character=+leftarrow
+search-mode.move-caret-to.next-character=+rightarrow
 search-mode.field-range-enabled=false | _{shift} -> true
-search-mode.delete-field-to.character-left=+backspace
+search-mode.delete-field-to.previous-character=+backspace
 ```
 
 - **`field-register`**: The register that the field commands of the mode change. Default: none,
@@ -2085,22 +2084,24 @@ search-mode.delete-field-to.character-left=+backspace
 - **`write.field`**: Writes the character that the key types at the caret, as
   [`characterkey`](combo-reference.md#the-press-of-a-key-that-types-characterkey) gives it. The
   character replaces the range. A key that types no character writes nothing.
-- **`move-caret-to.<place>`**: Moves the caret to the place. Without `field-range-enabled`, the
-  second place of the range moves with the caret. From a range, `character-left` and
-  `character-right` then go to the end of the range on that side.
-
-  | Place | Where |
-  |---|---|
-  | `character-left`, `character-right` | One character before or after the caret. A character is a letter with its combining marks. |
-  | `word-left` | The nearest start of a sequence of letters and digits before the caret. One `.`, `'`, `-` or `_` between two letters stays in the sequence, and so does one `.` or `,` between two digits: `foo-bar` and `3.14` are one sequence each. |
-  | `word-right` | The nearest end of such a sequence after the caret. |
-  | `start`, `end` | The start or the end of the text. |
-
-- **`field-range-enabled`**: If `true`, the second place of the range stays where it is when the
+- **`move-caret-to.<point>`**: Moves the caret to a [point of the text](#points-of-the-text) in
+  the field. Without `field-range-enabled`, the other end of the range moves with the caret. From
+  a range, `previous-character` and `next-character` then go to the end of the range on that side.
+  - The points are `next-character`, `previous-character`, and each point of `word`, `long-word`,
+    `sentence` and `line` that ends with `-start` or `-end`: `previous-word-start`, for example.
+  - At a `-start` point, the caret goes before the first character of the object. At an `-end`
+    point, it goes after the last character.
+  - Each blank of the field is a character. The field is one line: `line-start` and `line-end` are
+    the start and the end of the text.
+  - With no such start or end after the caret, a `next-` point is the end of the text. With none
+    before the caret, a `previous-` point is the start.
+  - The object of `<object>-start` and `<object>-end` is the object after the caret, or else the
+    object before it.
+- **`field-range-enabled`**: If `true`, the other end of the range stays where it is when the
   caret moves. Default: `false`.
 - **`move-field-range-to.all`**: Makes all the text the range, with the caret at the end.
-- **`delete-field-to.<place>`**: Removes the text between the caret and the place. With a range,
-  removes the range only.
+- **`delete-field-to.<point>`**: Removes the text between the caret and a point of
+  `move-caret-to`. With a range, removes the range only.
 - **`clear.field`**: Removes all the text.
 - **`copy.field`**: Copies the range to the copy destination. Without a range, copies all the
   text. An empty text is not copied: the copy destination keeps its text.
@@ -2179,8 +2180,8 @@ The name of a field history ends with `-field-history`, or is `field-history`. I
 `max-size` and `isolation` of a position history, and its empty key: `issearchfieldhistoryempty`
 is pressed while `search-field-history` has no text.
 
-- **`save.<history>`**: Saves the text of the field. A text that is already in the history moves
-  to the newest place. An empty text is not saved.
+- **`save.<history>`**: Saves the text of the field. A text that is already in the history becomes
+  the newest saved text. An empty text is not saved.
 - **`unsave.<history>`**: Removes the saved text that is the text of the field.
 - **`toggle-save.<history>`**: Removes the saved text that is the text of the field. If the
   history does not have it, saves it.

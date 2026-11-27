@@ -15,6 +15,7 @@ import mousemaster.IndicatorLayerConfiguration.IndicatorLayerConfigurationBuilde
 import mousemaster.ModeTimeout.ModeTimeoutBuilder;
 import mousemaster.MovementConfiguration.MovementConfigurationBuilder;
 import mousemaster.VelocityConfiguration.VelocityConfigurationBuilder;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
 import mousemaster.Wheel.WheelBuilder;
 import mousemaster.ZoomConfiguration.ZoomConfigurationBuilder;
@@ -47,6 +48,18 @@ public class ConfigurationParser {
             Pattern.compile("([^.]+-mode)(\\.([^.]+)(\\.([^.]+))?(\\.([^.]+))?)?");
     private static final Map<String, Property<?>> defaultPropertyByName = defaultPropertyByName();
     private static final Map<String, Command> textPointCommandByName = textPointCommandByName();
+    private static final List<TextObject> fieldTextObjects = List.of(TextObject.CHARACTER,
+            TextObject.WORD, TextObject.LONG_WORD, TextObject.SENTENCE, TextObject.LINE);
+    private static final Map<String, Command> caretPointCommandByName =
+            startAndEndPointCommandByName(fieldTextObjects, MoveCaretToNextObjectStart::new,
+                    MoveCaretToPreviousObjectStart::new, MoveCaretToNextObjectEnd::new,
+                    MoveCaretToPreviousObjectEnd::new, MoveCaretToObjectStart::new,
+                    MoveCaretToObjectEnd::new);
+    private static final Map<String, Command> deleteFieldPointCommandByName =
+            startAndEndPointCommandByName(fieldTextObjects, DeleteFieldToNextObjectStart::new,
+                    DeleteFieldToPreviousObjectStart::new, DeleteFieldToNextObjectEnd::new,
+                    DeleteFieldToPreviousObjectEnd::new, DeleteFieldToObjectStart::new,
+                    DeleteFieldToObjectEnd::new);
 
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
@@ -2824,10 +2837,12 @@ public class ConfigurationParser {
                 new CyclePreviousPosition(positionHistoryName);
     }
 
-    private static FieldPlace checkedFieldPlace(String propertyName, String placeName) {
-        if (placeName == null)
+    private static Command fieldPointCommand(Map<String, Command> commandByName,
+                                             String propertyName, String pointName) {
+        Command command = commandByName.get(pointName);
+        if (command == null)
             throw new IllegalArgumentException("Invalid " + propertyName + " property key");
-        return FieldPlace.fromString(placeName);
+        return command;
     }
 
     private static String checkedAnimationName(String propertyName, String animationName,
@@ -4217,7 +4232,7 @@ public class ConfigurationParser {
         return hintKeys;
     }
 
-    /** The digit of a key is its place in the list modulo 10. */
+    /** The digit of a key is its index in the list modulo 10. */
     private static List<Key> parseMultiplierKeys(String propertyValue,
                                                  Map<String, KeyAlias> keyAliases,
                                                  KeyResolver keyResolver) {
@@ -4281,39 +4296,60 @@ public class ConfigurationParser {
     }
 
     private static Map<String, Command> textPointCommandByName() {
-        Map<String, Command> commandByName = new HashMap<>();
-        for (RecognizedText.TextObject textObject : RecognizedText.TextObject.values()) {
-            String objectName = switch (textObject) {
-                case CHARACTER -> "character";
-                case WORD -> "word";
-                case LONG_WORD -> "long-word";
-                case LINE -> "line";
-                case SENTENCE -> "sentence";
-                case GAP -> "gap";
-            };
+        List<TextObject> textObjects = List.of(TextObject.values());
+        Map<String, Command> commandByName = new HashMap<>(startAndEndPointCommandByName(
+                textObjects, MoveTargetToNextObjectStart::new,
+                MoveTargetToPreviousObjectStart::new, MoveTargetToNextObjectEnd::new,
+                MoveTargetToPreviousObjectEnd::new, MoveTargetToObjectStart::new,
+                MoveTargetToObjectEnd::new));
+        for (TextObject textObject : textObjects) {
+            String objectName = textObjectName(textObject);
             commandByName.put("first-" + objectName, new MoveTargetToFirstObject(textObject));
             commandByName.put("middle-" + objectName, new MoveTargetToMiddleObject(textObject));
             commandByName.put("last-" + objectName, new MoveTargetToLastObject(textObject));
-            if (textObject == RecognizedText.TextObject.CHARACTER) {
-                commandByName.put("next-character", new MoveTargetToNextObjectStart(textObject));
-                commandByName.put("previous-character",
-                        new MoveTargetToPreviousObjectStart(textObject));
+            if (textObject == TextObject.CHARACTER)
                 continue;
-            }
-            commandByName.put("next-" + objectName + "-start",
-                    new MoveTargetToNextObjectStart(textObject));
-            commandByName.put("previous-" + objectName + "-start",
-                    new MoveTargetToPreviousObjectStart(textObject));
-            commandByName.put("next-" + objectName + "-end",
-                    new MoveTargetToNextObjectEnd(textObject));
-            commandByName.put("previous-" + objectName + "-end",
-                    new MoveTargetToPreviousObjectEnd(textObject));
-            commandByName.put(objectName + "-start", new MoveTargetToObjectStart(textObject));
-            commandByName.put(objectName + "-end", new MoveTargetToObjectEnd(textObject));
             commandByName.put(objectName + "-middle", new MoveTargetToObjectMiddle(textObject));
             commandByName.put(objectName + "-column", new MoveTargetToObjectColumn(textObject));
         }
         return commandByName;
+    }
+
+    private static Map<String, Command> startAndEndPointCommandByName(
+            List<TextObject> textObjects, Function<TextObject, Command> nextStartCommand,
+            Function<TextObject, Command> previousStartCommand,
+            Function<TextObject, Command> nextEndCommand,
+            Function<TextObject, Command> previousEndCommand,
+            Function<TextObject, Command> startCommand, Function<TextObject, Command> endCommand) {
+        Map<String, Command> commandByName = new HashMap<>();
+        for (TextObject textObject : textObjects) {
+            if (textObject == TextObject.CHARACTER) {
+                commandByName.put("next-character", nextStartCommand.apply(textObject));
+                commandByName.put("previous-character", previousStartCommand.apply(textObject));
+                continue;
+            }
+            String objectName = textObjectName(textObject);
+            commandByName.put("next-" + objectName + "-start", nextStartCommand.apply(textObject));
+            commandByName.put("previous-" + objectName + "-start",
+                    previousStartCommand.apply(textObject));
+            commandByName.put("next-" + objectName + "-end", nextEndCommand.apply(textObject));
+            commandByName.put("previous-" + objectName + "-end",
+                    previousEndCommand.apply(textObject));
+            commandByName.put(objectName + "-start", startCommand.apply(textObject));
+            commandByName.put(objectName + "-end", endCommand.apply(textObject));
+        }
+        return commandByName;
+    }
+
+    private static String textObjectName(TextObject textObject) {
+        return switch (textObject) {
+            case CHARACTER -> "character";
+            case WORD -> "word";
+            case LONG_WORD -> "long-word";
+            case LINE -> "line";
+            case SENTENCE -> "sentence";
+            case GAP -> "gap";
+        };
     }
 
     private static HintMeshType.OcrUnit parseOcrUnit(String propertyKey,
@@ -4806,13 +4842,15 @@ public class ConfigurationParser {
                         "Invalid write property key");
             };
             case "break-macro" -> new BreakMacro();
-            case "move-caret-to" -> new MoveCaretTo(checkedFieldPlace(propertyName, argument));
+            case "move-caret-to" ->
+                    fieldPointCommand(caretPointCommandByName, propertyName, argument);
             case "move-field-range-to" -> switch (argument) {
                 case "all" -> new MoveFieldRangeToAll();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-field-range-to property key");
             };
-            case "delete-field-to" -> new DeleteFieldTo(checkedFieldPlace(propertyName, argument));
+            case "delete-field-to" ->
+                    fieldPointCommand(deleteFieldPointCommandByName, propertyName, argument);
             case "undo" -> switch (argument) {
                 case "field" -> new UndoField();
                 case null, default -> throw new IllegalArgumentException(

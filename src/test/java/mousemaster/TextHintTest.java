@@ -115,7 +115,7 @@ class TextHintTest {
     }
 
     @Test
-    void aMoveThatHasNoPlaceToGoFailsUntilTheNextKeyEvent() throws IOException {
+    void aMoveThatFindsNoPointFailsUntilTheNextKeyEvent() throws IOException {
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(35, 40);
         hintManager.nudgeTargetLeft(1);
@@ -505,7 +505,7 @@ class TextHintTest {
 
     /** t and T of vim with a space: the character before the gap, and the one after it. */
     @Test
-    void theCellCharacterOffsetCountsAGapAsOnePlace() throws IOException {
+    void theCellCharacterOffsetCountsAGapAsOneCharacter() throws IOException {
         HintManager hintManager =
                 blankMatchHintManager("search-pattern.cell-character-offset=-1\n");
         hintManager.mouseMoved(5, 10);

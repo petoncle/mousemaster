@@ -116,7 +116,8 @@ class FieldTest {
 
     @Test
     void aWriteGoesAtTheCaret() throws IOException {
-        MousemasterHarness harness = open("search-mode.move-caret-to.character-left=+leftarrow");
+        MousemasterHarness harness =
+                open("search-mode.move-caret-to.previous-character=+leftarrow");
         harness.keys("b r leftarrow a enter");
         assertEquals(new Point(55, 10), harness.target());
     }
@@ -125,8 +126,8 @@ class FieldTest {
     void aDeleteWithShiftRemovesTheRange() throws IOException {
         MousemasterHarness harness = open(
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow",
-                "search-mode.delete-field-to.character-left=+backspace");
+                "search-mode.move-caret-to.previous-character=+leftarrow",
+                "search-mode.delete-field-to.previous-character=+backspace");
         harness.keys("b a z x +leftshift leftarrow -leftshift backspace enter");
         assertEquals(new Point(145, 10), harness.target());
     }
@@ -150,7 +151,7 @@ class FieldTest {
     @Test
     void aModeWithAnotherFieldRegisterPutsTheCaretAtTheEnd() throws IOException {
         MousemasterHarness harness = open("search-register.text=ba", "other-register.text=ba",
-                "search-mode.move-caret-to.character-left=+leftarrow");
+                "search-mode.move-caret-to.previous-character=+leftarrow");
         harness.keys("leftarrow f9 wait-100 z enter");
         assertEquals(new Point(145, 10), harness.target());
     }
@@ -216,7 +217,7 @@ class FieldTest {
     void copyFieldCopiesTheRange() throws IOException {
         MousemasterHarness harness = open(
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.move-caret-to.previous-character=+leftarrow",
                 "search-mode.copy.field=_{leftctrl} +c");
         harness.keys("b a z +leftshift leftarrow -leftshift +leftctrl c -leftctrl");
         assertEquals("z", harness.clipboardText());
@@ -234,7 +235,7 @@ class FieldTest {
     void cutFieldRemovesTheRangeThatItCopies() throws IOException {
         MousemasterHarness harness = open(
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.move-caret-to.previous-character=+leftarrow",
                 "search-mode.cut.field=_{leftctrl} +x");
         harness.keys("b a z x y +leftshift leftarrow leftarrow -leftshift +leftctrl x -leftctrl "
                      + "enter");
@@ -252,7 +253,7 @@ class FieldTest {
 
     @Test
     void pasteFieldWritesTheTextOfTheClipboardAtTheCaret() throws IOException {
-        MousemasterHarness harness = open("search-mode.move-caret-to.character-left=+leftarrow",
+        MousemasterHarness harness = open("search-mode.move-caret-to.previous-character=+leftarrow",
                 "search-mode.paste.field=_{leftctrl} +v");
         harness.setClipboardText("a");
         harness.keys("b r leftarrow +leftctrl v -leftctrl enter");
@@ -274,7 +275,7 @@ class FieldTest {
     void pasteFieldOfAClipboardWithNoTextKeepsTheRange() throws IOException {
         MousemasterHarness harness = open(
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.move-caret-to.previous-character=+leftarrow",
                 "search-mode.paste.field=_{leftctrl} +v",
                 "search-mode.copy.field=_{leftctrl} +c");
         harness.keys("b a z +leftshift leftarrow -leftshift +leftctrl v c -leftctrl");
@@ -343,7 +344,7 @@ class FieldTest {
     void aCopyIntoTheRegisterOfTheFieldPutsItsTextInTheField() throws IOException {
         MousemasterHarness harness = open(
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow",
+                "search-mode.move-caret-to.previous-character=+leftarrow",
                 "search-mode.set-copy-destination-to.search-register=+f5",
                 "search-mode.copy.field=+f5");
         harness.keys("b a z +leftshift leftarrow leftarrow -leftshift f5 leftarrow leftarrow b "
@@ -385,7 +386,7 @@ class FieldTest {
 
     /** With the hotspot at the left edge of its cell, the second o touches the first one. */
     @Test
-    void matchindexIsThePlaceOfTheMatchThatTheTargetIsIn() throws IOException {
+    void matchindexIsTheIndexOfTheMatchThatTheTargetIsIn() throws IOException {
         MousemasterHarness harness = open("search-mode.hotspots.cell-x-percent=0",
                 "search-mode.indicator.text={matchindex}/{matchcount}");
         harness.keys("o enter enter");
@@ -394,7 +395,7 @@ class FieldTest {
 
     /** Counted from the current target, the second key would skip the ba of bar. */
     @Test
-    void targetFollowsNextMatchCountsFromThePlaceOfTheTargetAtTheModeStart() throws IOException {
+    void targetFollowsNextMatchCountsFromTheTargetAtTheModeStart() throws IOException {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
                 "search-pattern.cell-x-percent=0");
         harness.keys("b");
@@ -412,9 +413,9 @@ class FieldTest {
         assertEquals(new Point(45, 10), harness.target());
     }
 
-    /** The cycle of z does not move the start place: ba then counts from the mode start. */
+    /** The cycle of z does not move the start point: ba then counts from the mode start. */
     @Test
-    void aCycleOfAnotherPatternKeepsTheStartPlaceOfTargetFollows() throws IOException {
+    void aCycleOfAnotherPatternKeepsTheStartPointOfTargetFollows() throws IOException {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
                 "other-register.text=z", "other-pattern.cycle-wrap-enabled=true",
                 "search-mode.cycle-previous.other-pattern=+f8");
@@ -432,7 +433,7 @@ class FieldTest {
     }
 
     @Test
-    void targetFollowsPreviousMatchGoesToTheMatchBeforeThePlaceOfTheTarget() throws IOException {
+    void targetFollowsPreviousMatchGoesToTheMatchBeforeTheTarget() throws IOException {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=previous-match",
                 "search-pattern.cycle-wrap-enabled=true");
         harness.keys("b a");
@@ -473,7 +474,7 @@ class FieldTest {
     @Test
     void isfieldemptyIsPressedWhileTheFieldHasNoText() throws IOException {
         MousemasterHarness harness = open(
-                "search-mode.delete-field-to.character-left=+backspace",
+                "search-mode.delete-field-to.previous-character=+backspace",
                 "search-mode.to.idle-mode=_{isfieldempty} +backspace");
         harness.keys("b a backspace backspace");
         assertEquals("search-mode", harness.modeName());
@@ -493,7 +494,7 @@ class FieldTest {
     void fieldtextMarksTheRangeAndTheCharacterAfterTheCaret() throws IOException {
         MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow");
+                "search-mode.move-caret-to.previous-character=+leftarrow");
         harness.keys("b a r +leftshift leftarrow leftarrow -leftshift");
         assertEquals("<span class=field>"
                      + "b<span class=range><span id=caret>a</span>r</span></span>",
@@ -505,8 +506,8 @@ class FieldTest {
     void fieldtextEndsTheRangeBeforeTheCaret() throws IOException {
         MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
                 "search-mode.field-range-enabled=false | _{shift} -> true",
-                "search-mode.move-caret-to.character-left=+leftarrow",
-                "search-mode.move-caret-to.character-right=+rightarrow");
+                "search-mode.move-caret-to.previous-character=+leftarrow",
+                "search-mode.move-caret-to.next-character=+rightarrow");
         harness.keys("b a r leftarrow leftarrow leftarrow +leftshift rightarrow -leftshift");
         assertEquals("<span class=field>"
                      + "<span class=range>b</span><span id=caret>a</span>r</span>",
@@ -514,9 +515,36 @@ class FieldTest {
     }
 
     @Test
+    void theCaretGoesToEachPointOfAWord() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.move-caret-to.line-start=+home",
+                "search-mode.move-caret-to.previous-word-end=+f2",
+                "search-mode.move-caret-to.word-start=+f3",
+                "search-mode.move-caret-to.word-end=+f4",
+                "search-mode.move-caret-to.next-word-end=+f5");
+        harness.keys("f o o space b a r space b a z f2 x f3 y f4 z home f5 w "
+                     + "+leftctrl c -leftctrl");
+        assertEquals("foow ybarxz baz", harness.clipboardText());
+    }
+
+    @Test
+    void aDeleteGoesToEachPointOfAWord() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.move-caret-to.line-start=+home",
+                "search-mode.move-caret-to.previous-character=+leftarrow",
+                "search-mode.delete-field-to.previous-word-end=+f2",
+                "search-mode.delete-field-to.word-start=+f3",
+                "search-mode.delete-field-to.word-end=+f4",
+                "search-mode.delete-field-to.next-word-end=+f5");
+        harness.keys("f o o space b a r space b a z f2 leftarrow f3 f4 home f5 "
+                     + "+leftctrl c -leftctrl");
+        assertEquals(" ", harness.clipboardText());
+    }
+
+    @Test
     void fieldtextMarksOnlyTheCaretWithoutARange() throws IOException {
         MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
-                "search-mode.move-caret-to.character-left=+leftarrow");
+                "search-mode.move-caret-to.previous-character=+leftarrow");
         harness.keys("b a r leftarrow");
         assertEquals("<span class=field>"
                      + "ba<span id=caret>r</span></span>",

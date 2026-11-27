@@ -23,6 +23,7 @@ import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
 
 public class HintManager implements ModeListener, MousePositionListener {
 
@@ -1653,9 +1654,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(new FieldText("", 0, 0), true);
     }
 
-    public void moveCaretTo(FieldPlace place) {
+    public void moveCaretTo(TextObject textObject, ToIntFunction<FieldText> pointIndex) {
         if (fieldText != null)
-            setFieldText(fieldText.moveCaretTo(place, currentMode.fieldRangeEnabled()), true);
+            setFieldText(fieldText.moveCaretTo(pointIndex.applyAsInt(fieldText), textObject,
+                    currentMode.fieldRangeEnabled()), true);
     }
 
     public void moveFieldRangeToAll() {
@@ -1663,9 +1665,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(new FieldText(fieldText.text(), fieldText.text().length(), 0), true);
     }
 
-    public void deleteFieldTo(FieldPlace place) {
+    public void deleteFieldTo(ToIntFunction<FieldText> pointIndex) {
         if (fieldText != null)
-            setFieldText(fieldText.deleteTo(place), true);
+            setFieldText(fieldText.deleteTo(pointIndex.applyAsInt(fieldText)), true);
     }
 
     public void setCopyDestinationTo(String registerName) {
@@ -3286,7 +3288,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return hotspotByCell;
     }
 
-    /** Null when the cycle has no place to go. */
+    /** Null when the cycle has no cell to go to. */
     private Rectangle cycledCell(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
                                  Point point, int offset, boolean readingOrder,
                                  boolean wrapEnabled) {

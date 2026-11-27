@@ -190,9 +190,19 @@ public sealed interface Command {
 
     record WriteField() implements FieldCommand {}
     record ClearField() implements FieldCommand {}
-    record MoveCaretTo(FieldPlace place) implements FieldCommand {}
+    record MoveCaretToNextObjectStart(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToPreviousObjectStart(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToNextObjectEnd(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToPreviousObjectEnd(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToObjectStart(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToObjectEnd(TextObject textObject) implements FieldCommand {}
     record MoveFieldRangeToAll() implements FieldCommand {}
-    record DeleteFieldTo(FieldPlace place) implements FieldCommand {}
+    record DeleteFieldToNextObjectStart(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToPreviousObjectStart(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToNextObjectEnd(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToPreviousObjectEnd(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToObjectStart(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToObjectEnd(TextObject textObject) implements FieldCommand {}
     record UndoField() implements FieldCommand {}
     record RedoField() implements FieldCommand {}
     record CopyField() implements FieldCommand {}

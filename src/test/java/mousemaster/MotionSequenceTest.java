@@ -687,9 +687,9 @@ class MotionSequenceTest {
         assertEquals(middle(blanks, 2, 1), targetAfter(blanks, 1, 1, "6 g o"));
     }
 
-    /** vim does not move when a step has no place. */
+    /** vim does not move when a step finds no sentence or gap. */
     @Test
-    void aMultiplierLargerThanTheSentencesOrTheGapsGoesToTheFarthestPlace() throws IOException {
+    void aMultiplierLargerThanTheSentencesOrTheGapsGoesToTheFarthestOne() throws IOException {
         assertEquals(middle(sentences, 1, 32),
                 targetAfter(sentences, 1, 1, "3 +leftshift 0 -leftshift"));
         assertEquals(middle(sentences, 4, 19),
@@ -1096,7 +1096,7 @@ class MotionSequenceTest {
     }
 
     @Test
-    void theCountShowsThePlaceOfTheTargetMatchAndTheNumberOfMatches() throws IOException {
+    void theCountShowsTheIndexOfTheTargetMatchAndTheNumberOfMatches() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
         assertFalse(countLayer(harness).enabled());
         harness.keys("/ t i m e s enter");

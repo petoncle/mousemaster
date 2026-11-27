@@ -109,7 +109,8 @@ class TextRecognizerTest {
     }
 
     @Test
-    void fewerThan2PercentOfTheCharactersOfThePagesAreOnePlaceOff() throws IOException {
+    void fewerThan2PercentOfTheCharacterCentersOfThePagesAreOutsideTheirCharacter()
+            throws IOException {
         int characterCount = 0, offCharacterCount = 0;
         for (String page : List.of("characters", "containers")) {
             List<String[]> pageCharacters = Files.readAllLines(

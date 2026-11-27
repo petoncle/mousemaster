@@ -55,7 +55,7 @@ public class RecognizedText {
 
     }
 
-    private static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
+    static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
 
     private final List<TextContainer> containers;
     private final List<List<Word>> lines;
@@ -134,7 +134,7 @@ public class RecognizedText {
                         characters.add(new TextCharacter(
                                 word.text().substring(characterStart, characterEnd), rectangle,
                                 lineCount, characterIndex == 0,
-                                Character.isLetterOrDigit(codePoint) || codePoint == '_',
+                                keyword(codePoint),
                                 characterIndex == 0 && sentenceStart, firstColumn, lastColumn));
                         characterStart = characterEnd;
                     }
@@ -143,6 +143,10 @@ public class RecognizedText {
                 lineCount++;
             }
         }
+    }
+
+    static boolean keyword(int codePoint) {
+        return Character.isLetterOrDigit(codePoint) || codePoint == '_';
     }
 
     private static int lineGap(Rectangle above, Rectangle below) {

@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.RecognizedText.TextObject;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -69,10 +70,10 @@ class FieldKeysTest {
     }
 
     @Test
-    void ctrlDelRemovesTheWordAfterTheCaret() throws IOException {
+    void ctrlDelRemovesTheTextUpToTheNextWord() throws IOException {
         MousemasterHarness harness = open();
         harness.keys("f o o space b a r home +leftctrl del -leftctrl");
-        assertEquals(" bar", fieldText(harness));
+        assertEquals("bar", fieldText(harness));
     }
 
     @Test
@@ -90,11 +91,11 @@ class FieldKeysTest {
     }
 
     @Test
-    void ctrlAndAnArrowMoveTheCaretByAWord() throws IOException {
+    void ctrlAndAnArrowMoveTheCaretToTheStartOfAWord() throws IOException {
         MousemasterHarness harness = open();
-        harness.keys("f o o space b a r +leftctrl leftarrow -leftctrl x "
+        harness.keys("f o o space b a r +leftctrl leftarrow -leftctrl x home "
                      + "+leftctrl rightarrow -leftctrl y");
-        assertEquals("foo xbary", fieldText(harness));
+        assertEquals("foo yxbar", fieldText(harness));
     }
 
     @Test
@@ -150,18 +151,19 @@ class FieldKeysTest {
         assertEquals("fo", fieldText(harness));
     }
 
-    /** P15: with Ctrl, Left is another key, with Shift or not, and even after a first Left. */
+    /** With Ctrl, Left is another key, with Shift or not, and even after a first Left. */
     @Test
     void ctrlAndLeftRunOnlyTheMoveByAWord() throws IOException {
         MousemasterHarness harness = open();
         harness.keys("leftarrow +leftshift leftarrow -leftshift");
-        assertEquals(List.of(new Command.MoveCaretTo(FieldPlace.CHARACTER_LEFT),
-                new Command.MoveCaretTo(FieldPlace.CHARACTER_LEFT)), harness.ranCommands());
+        Command previousCharacter =
+                new Command.MoveCaretToPreviousObjectStart(TextObject.CHARACTER);
+        assertEquals(List.of(previousCharacter, previousCharacter), harness.ranCommands());
         harness.ranCommands().clear();
         harness.keys("+leftctrl leftarrow leftarrow +leftshift leftarrow -leftshift -leftctrl");
-        assertEquals(List.of(new Command.MoveCaretTo(FieldPlace.WORD_LEFT),
-                new Command.MoveCaretTo(FieldPlace.WORD_LEFT),
-                new Command.MoveCaretTo(FieldPlace.WORD_LEFT)), harness.ranCommands());
+        Command previousWordStart = new Command.MoveCaretToPreviousObjectStart(TextObject.WORD);
+        assertEquals(List.of(previousWordStart, previousWordStart, previousWordStart),
+                harness.ranCommands());
     }
 
     @Test
@@ -213,11 +215,11 @@ class FieldKeysTest {
         }
 
         @Test
-        void optionAndAnArrowMoveTheCaretByAWord() throws IOException {
+        void optionAndAnArrowMoveTheCaretToTheStartOrTheEndOfAWord() throws IOException {
             MousemasterHarness harness = open();
-            harness.keys("f o o space b a r +leftalt leftarrow -leftalt x "
+            harness.keys("f o o space b a r +leftalt leftarrow -leftalt x home "
                          + "+leftalt rightarrow -leftalt y");
-            assertEquals("foo xbary", fieldText(harness));
+            assertEquals("fooy xbar", fieldText(harness));
         }
 
         @Test

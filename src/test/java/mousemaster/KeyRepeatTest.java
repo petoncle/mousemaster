@@ -44,7 +44,7 @@ class KeyRepeatTest {
     }
 
     @Test
-    void aDelayOrAnIntervalOfTheModeEnablesTheRepeatInPlaceOfTheOsValue() throws IOException {
+    void aDelayOrAnIntervalOfTheModeEnablesTheRepeatInsteadOfTheOsValue() throws IOException {
         MousemasterHarness harness = open("idle-mode.key-repeat.delay-millis=200",
                 "idle-mode.key-repeat.interval-millis=50", "idle-mode.nudge.right=+l");
         assertEquals(1, nudgedDistance(harness, "+l wait-150"));

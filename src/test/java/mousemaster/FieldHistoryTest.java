@@ -16,7 +16,7 @@ class FieldHistoryTest {
     }
 
     @Test
-    void aSaveOfASavedTextMovesItToTheNewestPlace() {
+    void aSaveOfASavedTextMakesItTheNewest() {
         assertEquals(List.of("bar", "foo"), history("foo", "bar", "foo").texts());
     }
 

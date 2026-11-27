@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.RecognizedText.TextObject;
+
 import static mousemaster.Command.*;
 
 public class CommandRunner {
@@ -219,9 +221,33 @@ public class CommandRunner {
             // Handled by ComboWatcher directly (it holds the key event and the pressed keys).
             case WriteField writeField -> {}
             case ClearField clearField -> hintManager.clearField();
-            case MoveCaretTo moveCaretTo -> hintManager.moveCaretTo(moveCaretTo.place());
+            case MoveCaretToNextObjectStart(TextObject textObject) -> hintManager.moveCaretTo(
+                    textObject, fieldText -> fieldText.nextObjectStartIndex(textObject));
+            case MoveCaretToPreviousObjectStart(TextObject textObject) -> hintManager.moveCaretTo(
+                    textObject, fieldText -> fieldText.previousObjectStartIndex(textObject));
+            case MoveCaretToNextObjectEnd(TextObject textObject) -> hintManager.moveCaretTo(
+                    textObject, fieldText -> fieldText.nextObjectEndIndex(textObject));
+            case MoveCaretToPreviousObjectEnd(TextObject textObject) -> hintManager.moveCaretTo(
+                    textObject, fieldText -> fieldText.previousObjectEndIndex(textObject));
+            case MoveCaretToObjectStart(TextObject textObject) -> hintManager.moveCaretTo(
+                    textObject, fieldText -> fieldText.objectStartIndex(textObject));
+            case MoveCaretToObjectEnd(TextObject textObject) -> hintManager.moveCaretTo(
+                    textObject, fieldText -> fieldText.objectEndIndex(textObject));
             case MoveFieldRangeToAll moveFieldRangeToAll -> hintManager.moveFieldRangeToAll();
-            case DeleteFieldTo deleteFieldTo -> hintManager.deleteFieldTo(deleteFieldTo.place());
+            case DeleteFieldToNextObjectStart(TextObject textObject) -> hintManager.deleteFieldTo(
+                    fieldText -> fieldText.nextObjectStartIndex(textObject));
+            case DeleteFieldToPreviousObjectStart(TextObject textObject) ->
+                    hintManager.deleteFieldTo(
+                            fieldText -> fieldText.previousObjectStartIndex(textObject));
+            case DeleteFieldToNextObjectEnd(TextObject textObject) -> hintManager.deleteFieldTo(
+                    fieldText -> fieldText.nextObjectEndIndex(textObject));
+            case DeleteFieldToPreviousObjectEnd(TextObject textObject) ->
+                    hintManager.deleteFieldTo(
+                            fieldText -> fieldText.previousObjectEndIndex(textObject));
+            case DeleteFieldToObjectStart(TextObject textObject) -> hintManager.deleteFieldTo(
+                    fieldText -> fieldText.objectStartIndex(textObject));
+            case DeleteFieldToObjectEnd(TextObject textObject) -> hintManager.deleteFieldTo(
+                    fieldText -> fieldText.objectEndIndex(textObject));
             case UndoField undoField -> hintManager.undoField();
             case RedoField redoField -> hintManager.redoField();
             case CopyField copyField -> hintManager.copyField(platform);

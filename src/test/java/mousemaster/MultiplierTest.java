@@ -135,7 +135,7 @@ class MultiplierTest {
     }
 
     @Test
-    void theDigitOfAKeyIsItsPlaceInTheMultiplierKeysModulo10() throws IOException {
+    void theDigitOfAKeyIsItsIndexInTheMultiplierKeysModulo10() throws IOException {
         MousemasterHarness harness =
                 open("key-alias.multiplierkey=p q w e r t y u i o 0 1 2 3 4 5 6 7 8 9",
                 "idle-mode.to.other-mode=+n",
