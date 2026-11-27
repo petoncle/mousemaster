@@ -33,7 +33,7 @@ class ComboVariablePreconditionTest {
         return combos.getFirst();
     }
 
-    // --- Variable block ---
+    // --- Variable precondition ---
 
     @Test
     void singleVariable() {
@@ -114,7 +114,7 @@ class ComboVariablePreconditionTest {
         assertTrue(combo.sequence().isEmpty());
     }
 
-    // --- Variable block combined with key block ---
+    // --- Variable precondition combined with key precondition ---
 
     @Test
     void separateVariableAndKeyBlocks() {
@@ -151,7 +151,7 @@ class ComboVariablePreconditionTest {
                 combo.precondition().keyPrecondition().unpressedKeySet());
     }
 
-    // --- Key block without variables (backward compatibility) ---
+    // --- Key precondition without variables (backward compatibility) ---
 
     @Test
     void noVariablesDefined() {

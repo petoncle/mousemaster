@@ -57,8 +57,8 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                 else {
                     if (unpressedKeySetString != null)
                         throw new IllegalArgumentException(
-                                "[" + label + "] Multiple key ^{...} blocks are not allowed, " +
-                                "combine them into a single block: " + string);
+                                "[" + label + "] Multiple key ^{...} preconditions are not " +
+                                "allowed, combine them into a single precondition: " + string);
                     unpressedKeySetString = content;
                     unpressedKeySet =
                             parseUnpressedKeySet(unpressedKeySetString,
@@ -71,11 +71,11 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                     mustBeActiveAppsString = content;
                     mustBeActiveApps = parseMustBeActiveApps(mustBeActiveAppsString, appAliases);
                 }
-                else if (isVariableBlock(content, allVariableNames)) {
+                else if (isVariablePrecondition(content, allVariableNames)) {
                     if (!variableConditionGroups.isEmpty())
                         throw new IllegalArgumentException(
-                                "[" + label + "] Multiple variable _{...} blocks are not allowed, " +
-                                "combine them into a single block: " + string);
+                                "[" + label + "] Multiple variable _{...} preconditions are not " +
+                                "allowed, combine them into a single precondition: " + string);
                     for (String groupString : content.split("\\|")) {
                         List<VariableCondition> group = new ArrayList<>();
                         for (String token : groupString.trim().split("\\s+")) {
@@ -90,12 +90,13 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                     for (String token : content.split("[\\s|]+")) {
                         if (token.startsWith("!"))
                             throw new IllegalArgumentException(
-                                    "! prefix is only valid for variable names in a variable-only _{...} block: " + token);
+                                    "! prefix is only valid for variable names in a " +
+                                    "variable-only _{...} precondition: " + token);
                     }
                     if (pressedKeyPreconditionString != null)
                         throw new IllegalArgumentException(
-                                "[" + label + "] Multiple key _{...} blocks are not allowed, " +
-                                "combine them into a single block: " + string);
+                                "[" + label + "] Multiple key _{...} preconditions are not " +
+                                "allowed, combine them into a single precondition: " + string);
                     pressedKeyPreconditionString = content;
                     pressedKeyPrecondition =
                             parsePressedKeyPrecondition(
@@ -200,8 +201,8 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
         return alias.apps();
     }
 
-    private static boolean isVariableBlock(String content,
-                                             Set<String> allVariableNames) {
+    private static boolean isVariablePrecondition(String content,
+                                                  Set<String> allVariableNames) {
         for (String token : content.split("[\\s|]+")) {
             String name = token.startsWith("!") ? token.substring(1) : token;
             if (!allVariableNames.contains(name))

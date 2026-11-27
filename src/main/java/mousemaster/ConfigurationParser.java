@@ -4037,27 +4037,27 @@ public class ConfigurationParser {
         Matcher matcher = comboPreconditionPattern.matcher(comboString);
         while (matcher.find()) {
             List<String> remainingTokens = new ArrayList<>();
-            List<Set<ScreenFilter>> blockScreenFilters = new ArrayList<>();
+            List<Set<ScreenFilter>> preconditionScreenFilters = new ArrayList<>();
             for (String token : matcher.group(1).strip().split("\\s+")) {
                 Set<ScreenFilter> tokenScreenFilters =
                         screenFilters(token, aliasByName);
                 if (tokenScreenFilters == null)
                     remainingTokens.add(token);
                 else
-                    blockScreenFilters.add(tokenScreenFilters);
+                    preconditionScreenFilters.add(tokenScreenFilters);
             }
-            if (blockScreenFilters.isEmpty())
+            if (preconditionScreenFilters.isEmpty())
                 continue;
             long separatorCount = remainingTokens.stream().filter("|"::equals).count();
             boolean filtersOnly = separatorCount == remainingTokens.size();
             if (filtersOnly) {
-                if (separatorCount != blockScreenFilters.size() - 1)
+                if (separatorCount != preconditionScreenFilters.size() - 1)
                     throw screenFiltersCannotBeSatisfied(label, comboString);
                 remainingTokens.clear();
             }
-            else if (blockScreenFilters.size() > 1 || separatorCount != 0)
+            else if (preconditionScreenFilters.size() > 1 || separatorCount != 0)
                 throw screenFiltersCannotBeSatisfied(label, comboString);
-            blockScreenFilters.forEach(screenFilters::addAll);
+            preconditionScreenFilters.forEach(screenFilters::addAll);
             remainingCombo.append(comboString, appendBeginIndex, matcher.start());
             if (!remainingTokens.isEmpty())
                 remainingCombo.append("_{")
@@ -4087,7 +4087,7 @@ public class ConfigurationParser {
     }
 
     /**
-     * The filters one token of a {@code _{}} block stands for: a filter, an alias, or a
+     * The filters one token of a {@code _{}} precondition stands for: a filter, an alias, or a
      * {@code *}-list of either. Null if the token is none of those.
      */
     private static Set<ScreenFilter> screenFilters(String token,

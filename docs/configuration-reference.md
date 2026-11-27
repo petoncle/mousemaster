@@ -860,7 +860,7 @@ Default: `73` / `36`.
   area. `grid-cell-width` and `grid-cell-height` do not apply. Use it for a grid with a fixed shape,
   such as 3×3, on any screen.
 
-**`group-row-count`** / **`group-column-count`**: A group is a block of `group-row-count` ×
+**`group-row-count`** / **`group-column-count`**: A group has `group-row-count` ×
 `group-column-count` cells. The grid is made of groups. Default: `1000000` / `1`, one group for
 each column.
 

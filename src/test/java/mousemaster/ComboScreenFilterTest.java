@@ -146,15 +146,15 @@ class ComboScreenFilterTest {
     /** Two filters are alternatives: | between them, or the *-list an alias expands to. */
     @Test
     void severalFiltersAreAlternatives() {
-        for (String block : List.of("_{3840x2160-300% | 2560x1440-100%}",
+        for (String precondition : List.of("_{3840x2160-300% | 2560x1440-100%}",
                 "_{3840x2160-300%*2560x1440-100%}")) {
             Mode mode = load("idle-mode.hint.selection-keys=a b c d",
-                    "idle-mode.hint.box-border-radius=1 | " + block + " -> 3")
+                    "idle-mode.hint.box-border-radius=1 | " + precondition + " -> 3")
                     .modeMap()
                     .get(Mode.IDLE_MODE_NAME);
-            assertEquals(3, boxBorderRadius(mode, 3840, 2160, 3), block);
-            assertEquals(3, boxBorderRadius(mode, 2560, 1440, 1), block);
-            assertEquals(1, boxBorderRadius(mode, 1920, 1080, 1), block);
+            assertEquals(3, boxBorderRadius(mode, 3840, 2160, 3), precondition);
+            assertEquals(3, boxBorderRadius(mode, 2560, 1440, 1), precondition);
+            assertEquals(1, boxBorderRadius(mode, 1920, 1080, 1), precondition);
         }
     }
 
@@ -176,11 +176,12 @@ class ComboScreenFilterTest {
         assertEquals(3, mutatedBoxBorderRadius(2560, 1440, 1));
         assertEquals(1, mutatedBoxBorderRadius(1920, 1080, 1));
 
-        for (String block : List.of("_{3840x2160-300% 2560x1440-100% isidling}",
+        for (String precondition : List.of("_{3840x2160-300% 2560x1440-100% isidling}",
                 "_{3840x2160-300% | 2560x1440-100% isidling}")) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                     () -> load("idle-mode.hint.selection-keys=a b c d",
-                            "idle-mode.hint.box-border-radius=1 | " + block + " -> 3"), block);
+                            "idle-mode.hint.box-border-radius=1 | " + precondition + " -> 3"),
+                    precondition);
             assertTrue(e.getMessage().contains("its own branch"), e.getMessage());
         }
     }

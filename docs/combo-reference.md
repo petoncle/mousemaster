@@ -472,14 +472,14 @@ _{iszoom}              iszoom is pressed
 ^{iszoom}              iszoom is not pressed
 _{isslow iszoom}       both are pressed
 _{isslow | iszoom}     either is pressed
-_{rightalt iszoom}     a real key and a virtual key in one block
+_{rightalt iszoom}     a real key and a virtual key in one precondition
 ```
 
-A branch carries at most one key `_{}` block and one key `^{}` block; two of the same kind is a configuration error (an app block is separate and can sit alongside). Combine them:
+A branch carries at most one key `_{}` precondition and one key `^{}` precondition; two of the same kind is a configuration error (an app precondition is separate and can sit alongside). Combine them:
 
 ```
 _{isslow iszoom} +a       correct
-_{isslow} _{iszoom} +a    error: combine into one block
+_{isslow} _{iszoom} +a    error: combine into one precondition
 ```
 
 A pressed virtual key never disturbs a combo that does not mention it. It is not a key the user is pressing, so it does not break another combo's sequence and does not falsify `_{none}`.
