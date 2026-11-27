@@ -23,14 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class RecognizedTextTest {
 
-    private final RecognizedText recognizedText = new RecognizedText(List.of(new TextContainer(
+    private final RecognizedText recognizedText = new RecognizedText(List.of(new TextBlock(
             List.of(List.of(TextHintTest.word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
                             TextHintTest.word("qux", new Rectangle(130, 0, 30, 20))),
                     List.of(TextHintTest.word("next", new Rectangle(0, 30, 40, 20)),
                             TextHintTest.word("line", new Rectangle(50, 30, 40, 20)))))));
 
     /** Two sentences, one empty line and a last line. vim has no key for these points. */
-    private final RecognizedText paragraphText = new RecognizedText(List.of(new TextContainer(
+    private final RecognizedText paragraphText = new RecognizedText(List.of(new TextBlock(
             List.of(List.of(TextHintTest.word("One", new Rectangle(0, 0, 30, 20)),
                             TextHintTest.word("two.", new Rectangle(40, 0, 40, 20))),
                     List.of(TextHintTest.word("Three.", new Rectangle(0, 30, 60, 20))),
@@ -39,7 +39,7 @@ class RecognizedTextTest {
 
     /** Characters of 10 by 20 pixels: a pattern reads int a\n  {\n\n}. */
     private final RecognizedText code = new RecognizedText(
-            List.of(MousemasterHarness.container(0, 0, "int a", "  {", "", "}")));
+            List.of(MousemasterHarness.block(0, 0, "int a", "  {", "", "}")));
 
     /** The center of the character at that line and column of vim. Each character is 10 wide. */
     private static Point vimCenter(int line, int column) {
@@ -154,7 +154,7 @@ class RecognizedTextTest {
     /** vim has no key for these points: the centers are the ends of va[ from the c. */
     @Test
     void squareBracketsOuterStartAndEndSkipTheParentheses() {
-        RecognizedText squareBracketText = new RecognizedText(List.of(new TextContainer(List.of(
+        RecognizedText squareBracketText = new RecognizedText(List.of(new TextBlock(List.of(
                 List.of(TextHintTest.word("a[b(c)d]e", new Rectangle(0, 0, 90, 20)))))));
         assertEquals(new Point(15, 10),
                 squareBracketText.bracketOuterStartCenter(SQUARE_BRACKETS, new Point(45, 10), 1));
@@ -242,7 +242,7 @@ class RecognizedTextTest {
     }
 
     @Test
-    void aLiteralTextReadsTheLinesOfAContainerWithTheirIndentationAsAPatternDoes() {
+    void aLiteralTextReadsTheLinesOfABlockWithTheirIndentationAsAPatternDoes() {
         assertEquals(List.of(), matchRectangles(code, "a {", MatchSyntax.LITERAL));
         assertEquals(List.of(new Rectangle(20, 20, 10, 20)),
                 matchRectangles(code, "  {", MatchSyntax.LITERAL));
@@ -251,7 +251,7 @@ class RecognizedTextTest {
     @Test
     void aGapIsOneMatchOfASpaceWhoseCellIsTheWholeGap() {
         RecognizedText gap =
-                new RecognizedText(List.of(MousemasterHarness.container(0, 0, "a  b")));
+                new RecognizedText(List.of(MousemasterHarness.block(0, 0, "a  b")));
         Rectangle blank = new Rectangle(10, 0, 20, 20);
         assertEquals(List.of(blank), matchRectangles(gap, " ", MatchSyntax.LITERAL));
     }
@@ -259,7 +259,7 @@ class RecognizedTextTest {
     /** The small line sets the column width, which is narrower than a gap of the big line. */
     @Test
     void aGapBetweenTwoWordsIsOneSpaceWhateverItsWidth() {
-        RecognizedText text = new RecognizedText(List.of(new TextContainer(List.of(
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(
                 List.of(TextHintTest.word("France", new Rectangle(0, 0, 120, 40)),
                         TextHintTest.word("to", new Rectangle(140, 0, 40, 40))),
                 List.of(TextHintTest.word("submitted", new Rectangle(0, 50, 90, 20)),
@@ -269,7 +269,7 @@ class RecognizedTextTest {
     }
 
     @Test
-    void aPatternReadsTheLinesOfAContainerWithTheirIndentationAndTheEmptyLines() {
+    void aPatternReadsTheLinesOfABlockWithTheirIndentationAndTheEmptyLines() {
         Rectangle brace = new Rectangle(20, 20, 10, 20);
         assertEquals(List.of(), patternMatchRectangles("^\\{"));
         assertEquals(List.of(brace), patternMatchRectangles("^  \\{"));
@@ -277,21 +277,21 @@ class RecognizedTextTest {
         assertEquals(List.of(new Rectangle(0, 40, 10, 20)), patternMatchRectangles("^$"));
     }
 
-    /** Two columns of two containers, with the second container of the right column lower. */
-    private static List<TextContainer> twoColumns(boolean footer) {
-        List<TextContainer> containers = new ArrayList<>(List.of(
-                MousemasterHarness.container(0, 0, "left one", "left two"),
-                MousemasterHarness.container(0, 100, "left three"),
-                MousemasterHarness.container(300, 0, "right one"),
-                MousemasterHarness.container(300, 200, "right two")));
+    /** Two columns of two blocks, with the second block of the right column lower. */
+    private static List<TextBlock> twoColumns(boolean footer) {
+        List<TextBlock> blocks = new ArrayList<>(List.of(
+                MousemasterHarness.block(0, 0, "left one", "left two"),
+                MousemasterHarness.block(0, 100, "left three"),
+                MousemasterHarness.block(300, 0, "right one"),
+                MousemasterHarness.block(300, 200, "right two")));
         if (footer)
-            containers.add(MousemasterHarness.container(0, 600,
+            blocks.add(MousemasterHarness.block(0, 600,
                     "a footer under the two columns, as wide as the two"));
-        return containers;
+        return blocks;
     }
 
     @Test
-    void theRegionOfAContainerIsTheSmallestRegionAroundIt() {
+    void theRegionOfABlockIsTheSmallestRegionAroundIt() {
         RecognizedText text = new RecognizedText(twoColumns(true));
         assertEquals(new Rectangle(0, 0, 100, 120), text.regionRectangle(new Point(5, 10)));
         assertEquals(new Rectangle(300, 0, 90, 220), text.regionRectangle(new Point(305, 210)));
@@ -302,54 +302,54 @@ class RecognizedTextTest {
     @Test
     void aRegionIsDividedAtEachGapOf60PercentOfItsWidestGapOrMore() {
         RecognizedText text = new RecognizedText(List.of(
-                MousemasterHarness.container(0, 0, "one"),
-                MousemasterHarness.container(0, 120, "two"),
-                MousemasterHarness.container(0, 210, "three"),
-                MousemasterHarness.container(0, 280, "four")));
+                MousemasterHarness.block(0, 0, "one"),
+                MousemasterHarness.block(0, 120, "two"),
+                MousemasterHarness.block(0, 210, "three"),
+                MousemasterHarness.block(0, 280, "four")));
         assertEquals(new Rectangle(0, 210, 50, 90), text.regionRectangle(new Point(5, 220)));
         assertEquals(text.textRectangle(), text.regionRectangle(new Point(5, 130)));
     }
 
     @Test
-    void aContainerIsATextObjectWithItsPoints() {
+    void aBlockIsATextObjectWithItsPoints() {
         RecognizedText text = new RecognizedText(twoColumns(false));
         assertEquals(new Point(5, 110),
-                text.nextObjectStartCenter(TextObject.CONTAINER, new Point(15, 30), 1));
+                text.nextObjectStartCenter(TextObject.BLOCK, new Point(15, 30), 1));
         assertEquals(new Point(75, 30),
-                text.objectEndCenter(TextObject.CONTAINER, new Point(15, 10), 1));
+                text.objectEndCenter(TextObject.BLOCK, new Point(15, 10), 1));
     }
 
     @Test
-    void aNudgeGoesToTheNearestContainerOnThatSideThatSharesItsRows() {
+    void aNudgeGoesToTheNearestBlockOnThatSideThatSharesItsRows() {
         RecognizedText text = new RecognizedText(twoColumns(false));
         assertEquals(new Rectangle(300, 0, 90, 20),
-                text.nudgedContainerRectangle(new Rectangle(0, 0, 80, 40), true, true));
+                text.nudgedBlockRectangle(new Rectangle(0, 0, 80, 40), true, true));
     }
 
     /**
-     * From the last container of the left column, the right column is not below as a whole, and
+     * From the last block of the left column, the right column is not below as a whole, and
      * the footer is.
      */
     @Test
-    void aNudgeGoesOutOfTheRegionAroundTheContainerOnlyToARegionFullyOnThatSide() {
+    void aNudgeGoesOutOfTheRegionAroundTheBlockOnlyToARegionFullyOnThatSide() {
         Rectangle leftThree = new Rectangle(0, 100, 100, 20);
         assertNull(new RecognizedText(twoColumns(false))
-                .nudgedContainerRectangle(leftThree, false, true));
+                .nudgedBlockRectangle(leftThree, false, true));
         assertEquals(new Rectangle(0, 600, 500, 20), new RecognizedText(twoColumns(true))
-                .nudgedContainerRectangle(leftThree, false, true));
+                .nudgedBlockRectangle(leftThree, false, true));
     }
 
     @Test
-    void aNudgeIntoARegionGoesToItsNearestContainerOnThatSide() {
+    void aNudgeIntoARegionGoesToItsNearestBlockOnThatSide() {
         assertEquals(new Rectangle(300, 200, 90, 20), new RecognizedText(twoColumns(true))
-                .nudgedContainerRectangle(new Rectangle(0, 600, 500, 20), false, false));
+                .nudgedBlockRectangle(new Rectangle(0, 600, 500, 20), false, false));
     }
 
-    /** The first line of the container starts after three blanks. */
+    /** The first line of the block starts after three blanks. */
     @Test
     void theCharacterOfAPointOnNoCharacterOfACellIsTheNearestOneOfTheNearestLine() {
         RecognizedText text = new RecognizedText(
-                List.of(MousemasterHarness.container(0, 0, "   ab", "cdefgh")));
+                List.of(MousemasterHarness.block(0, 0, "   ab", "cdefgh")));
         assertEquals(new Point(35, 10),
                 text.cellCharacterCenter(new Rectangle(0, 0, 60, 40), new Point(0, 0)));
         assertEquals(new Point(45, 10),

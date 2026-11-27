@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Containers</title>
+<title>Blocks</title>
 <style>
   body { margin: 0; font: 15px "Segoe UI", sans-serif; color: #1f2328; background: #fff; }
   nav { display: flex; gap: 18px; align-items: center; padding: 12px 24px; background: #24292f; }
@@ -27,12 +27,12 @@
 </head>
 <body data-characters>
 <nav>
-  <span data-container><a href="#">Home</a> <a href="#">Docs</a> <a href="#">Blog</a>
+  <span data-block><a href="#">Home</a> <a href="#">Docs</a> <a href="#">Blog</a>
     <a href="#">About</a></span>
-  <a class="end" href="#" data-container>Sign in</a>
+  <a class="end" href="#" data-block>Sign in</a>
 </nav>
 <main>
-  <aside data-container>
+  <aside data-block>
     <div>Overview</div>
     <div>Install</div>
     <div class="current">Configure</div>
@@ -40,27 +40,27 @@
     <div>Modes</div>
   </aside>
   <article>
-    <div data-container>
+    <div data-block>
       <h1>Getting started</h1>
       <p>Download the program and run it once. It reads its configuration file from the
         folder of the program, and a key such as <code>leftctrl</code> opens a mode.</p>
       <p>Each mode has its own keys. Press Escape to go back to the mode before.</p>
     </div>
     <div class="listing">
-      <div class="numbers" data-container>1<br>2<br>3<br>4<br>5</div>
-      <div data-container>idle-mode.to.normal-mode=+leftalt<br>normal-mode.move.up=+e<br>
+      <div class="numbers" data-block>1<br>2<br>3<br>4<br>5</div>
+      <div data-block>idle-mode.to.normal-mode=+leftalt<br>normal-mode.move.up=+e<br>
         normal-mode.move.down=+d<br>normal-mode.move.left=+s<br>
         normal-mode.move.right=+f</div>
     </div>
   </article>
   <div class="cards">
-    <div class="card" data-container><b>Release notes</b>The hints now show on each
+    <div class="card" data-block><b>Release notes</b>The hints now show on each
       word of the window.</div>
-    <div class="card" data-container><b>Community</b>Ask a question or share your
+    <div class="card" data-block><b>Community</b>Ask a question or share your
       configuration.</div>
-    <div class="setting" data-container>Show line numbers</div>
-    <div class="setting" data-container>Wrap long lines</div>
-    <div class="setting" data-container>Use tabs</div>
+    <div class="setting" data-block>Show line numbers</div>
+    <div class="setting" data-block>Wrap long lines</div>
+    <div class="setting" data-block>Use tabs</div>
   </div>
 </main>
 </body>

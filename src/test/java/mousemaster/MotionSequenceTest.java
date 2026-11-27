@@ -71,16 +71,16 @@ class MotionSequenceTest {
             "x");
     private static final List<String> numberedLines =
             IntStream.rangeClosed(1, 15).mapToObj(number -> "line " + number).toList();
-    private static final List<TextContainer> twoColumns = List.of(
-            MousemasterHarness.container(0, 0, "cat one", "dog two", "cat three"),
-            MousemasterHarness.container(400, 0, "dog four", "cat five", "dog six"));
+    private static final List<TextBlock> twoColumns = List.of(
+            MousemasterHarness.block(0, 0, "cat one", "dog two", "cat three"),
+            MousemasterHarness.block(400, 0, "dog four", "cat five", "dog six"));
 
     @Test
     void ctrlShiftVPutsTheTargetOnTheCharacterNearestToTheMouse() throws IOException {
-        MousemasterHarness harness = openContainers(List.of(container(prose)), 33, 10);
+        MousemasterHarness harness = openBlocks(List.of(block(prose)), 33, 10);
         harness.keys("l");
         assertEquals(middle(prose, 1, 5), harness.target());
-        harness = openContainers(List.of(container(prose)), 33, 10);
+        harness = openBlocks(List.of(block(prose)), 33, 10);
         harness.keys("g h");
         assertEquals(middle(prose, 1, 3), harness.mouse());
     }
@@ -150,10 +150,10 @@ class MotionSequenceTest {
     }
 
     @Test
-    void jAtTheLastLineOfAContainerGoesToTheFirstLineOfTheNextContainer() throws IOException {
-        MousemasterHarness harness = openContainers(
-                List.of(MousemasterHarness.container(0, 0, "left one", "left two"),
-                        MousemasterHarness.container(400, 0, "right one", "right two")), 5, 30);
+    void jAtTheLastLineOfABlockGoesToTheFirstLineOfTheNextBlock() throws IOException {
+        MousemasterHarness harness = openBlocks(
+                List.of(MousemasterHarness.block(0, 0, "left one", "left two"),
+                        MousemasterHarness.block(400, 0, "right one", "right two")), 5, 30);
         harness.keys("j");
         assertEquals(new Point(405, 10), harness.target());
     }
@@ -161,29 +161,29 @@ class MotionSequenceTest {
     /**
      * A left column, a right column of two cards with the second one lower, and a footer under
      * the two columns. Ctrl+W puts the target on the middle of the first character of a
-     * container.
+     * block.
      */
-    private static List<TextContainer> columnsAndFooter(boolean footer) {
-        List<TextContainer> containers = new ArrayList<>(List.of(
-                MousemasterHarness.container(0, 0, "left one", "left two"),
-                MousemasterHarness.container(0, 100, "left three"),
-                MousemasterHarness.container(300, 0, "right one"),
-                MousemasterHarness.container(300, 200, "right two")));
+    private static List<TextBlock> columnsAndFooter(boolean footer) {
+        List<TextBlock> blocks = new ArrayList<>(List.of(
+                MousemasterHarness.block(0, 0, "left one", "left two"),
+                MousemasterHarness.block(0, 100, "left three"),
+                MousemasterHarness.block(300, 0, "right one"),
+                MousemasterHarness.block(300, 200, "right two")));
         if (footer)
-            containers.add(MousemasterHarness.container(0, 600,
+            blocks.add(MousemasterHarness.block(0, 600,
                     "a footer under the two columns, as wide as the two"));
-        return containers;
+        return blocks;
     }
 
     private static Point targetAfterCtrlW(boolean footer, int x, int y, String keys)
             throws IOException {
-        MousemasterHarness harness = openContainers(columnsAndFooter(footer), x, y);
+        MousemasterHarness harness = openBlocks(columnsAndFooter(footer), x, y);
         harness.keys(keys);
         return harness.target();
     }
 
     @Test
-    void ctrlWThenHJKOrLGoesToTheNearestContainerOnThatSide() throws IOException {
+    void ctrlWThenHJKOrLGoesToTheNearestBlockOnThatSide() throws IOException {
         assertEquals(new Point(305, 10),
                 targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl l"));
         assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl j"));
@@ -202,7 +202,7 @@ class MotionSequenceTest {
     }
 
     @Test
-    void ctrlWThenWOrCapitalWGoesToTheNextOrThePreviousContainerWithAWrap() throws IOException {
+    void ctrlWThenWOrCapitalWGoesToTheNextOrThePreviousBlockWithAWrap() throws IOException {
         assertEquals(new Point(305, 10),
                 targetAfterCtrlW(true, 15, 110, "+leftctrl w -leftctrl w"));
         assertEquals(new Point(5, 10), targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl w"));
@@ -217,7 +217,7 @@ class MotionSequenceTest {
     }
 
     @Test
-    void aMultiplierBeforeCtrlWGoesThatManyContainersOrAsFarAsItCan() throws IOException {
+    void aMultiplierBeforeCtrlWGoesThatManyBlocksOrAsFarAsItCan() throws IOException {
         assertEquals(new Point(5, 610),
                 targetAfterCtrlW(true, 5, 10, "2 +leftctrl w -leftctrl j"));
         assertEquals(new Point(5, 610),
@@ -866,7 +866,7 @@ class MotionSequenceTest {
 
     @Test
     void anEmptyPageLeavesTheMode() throws IOException {
-        assertEquals("idle-mode", openContainers(List.of(), 5, 10).modeName());
+        assertEquals("idle-mode", openBlocks(List.of(), 5, 10).modeName());
     }
 
     @Test
@@ -1212,7 +1212,7 @@ class MotionSequenceTest {
 
     @Test
     void nReadsTheLeftColumnToItsEndBeforeTheRightColumn() throws IOException {
-        MousemasterHarness harness = openContainers(twoColumns, 5, 10);
+        MousemasterHarness harness = openBlocks(twoColumns, 5, 10);
         harness.keys("/ c a t enter");
         assertEquals(new Point(5, 50), harness.target());
         harness.keys("n");
@@ -1222,7 +1222,7 @@ class MotionSequenceTest {
     /** The left column has a match at the height of the target: n does not go there. */
     @Test
     void nFromALineWithNoMatchGoesToTheNextMatchOfItsColumn() throws IOException {
-        MousemasterHarness harness = openContainers(twoColumns, 405, 10);
+        MousemasterHarness harness = openBlocks(twoColumns, 405, 10);
         harness.keys("/ c a t enter");
         assertEquals(new Point(405, 30), harness.target());
     }
@@ -1495,7 +1495,7 @@ class MotionSequenceTest {
     private static MousemasterHarness open(List<String> lines, int lineNumber,
                                            int characterNumber) throws IOException {
         Point middle = middle(lines, lineNumber, characterNumber);
-        return openContainers(List.of(container(lines)), (int) middle.x(), (int) middle.y());
+        return openBlocks(List.of(block(lines)), (int) middle.x(), (int) middle.y());
     }
 
     /** A harness after Ctrl+Shift+V with the mouse on the first character of the page. */
@@ -1506,25 +1506,25 @@ class MotionSequenceTest {
                 Files.readString(Path.of("configuration/vim.properties")) +
                 "\nforced-active-keyboard-layout=" + keyboardLayout + "\n");
         MousemasterHarness harness =
-                new MousemasterHarness(configurationPath, List.of(container(page)));
+                new MousemasterHarness(configurationPath, List.of(block(page)));
         Point middle = middle(page, 1, 1);
         harness.moveMouse((int) middle.x(), (int) middle.y());
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
         return harness;
     }
 
-    private static TextContainer container(List<String> lines) {
-        return MousemasterHarness.container(0, 0, lines.toArray(String[]::new));
+    private static TextBlock block(List<String> lines) {
+        return MousemasterHarness.block(0, 0, lines.toArray(String[]::new));
     }
 
     /**
      * A harness after Ctrl+Shift+V with the mouse at x and y. Its commands and its key events
      * start after Ctrl+Shift+V.
      */
-    private static MousemasterHarness openContainers(List<TextContainer> containers, int x, int y)
+    private static MousemasterHarness openBlocks(List<TextBlock> blocks, int x, int y)
             throws IOException {
         MousemasterHarness harness =
-                new MousemasterHarness(Path.of("configuration/vim.properties"), containers);
+                new MousemasterHarness(Path.of("configuration/vim.properties"), blocks);
         harness.moveMouse(x, y);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
         harness.ranCommands().clear();

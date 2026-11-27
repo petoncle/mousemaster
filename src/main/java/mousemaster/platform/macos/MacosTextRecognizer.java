@@ -6,7 +6,7 @@ import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
-import mousemaster.TextContainer;
+import mousemaster.TextBlock;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer;
 import mousemaster.platform.macos.CoreGraphics.CGRect;
@@ -62,10 +62,10 @@ public class MacosTextRecognizer implements TextRecognizer {
     public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
         Pointer pool = objectiveC.objc_autoreleasePoolPush();
         try {
-            List<TextContainer> containers = new ArrayList<>();
+            List<TextBlock> blocks = new ArrayList<>();
             for (DesktopCapture capture : captures)
-                containers.addAll(TextContainer.containers(lines(capture, language), capture));
-            return new RecognizedText(containers);
+                blocks.addAll(TextBlock.blocks(lines(capture, language), capture));
+            return new RecognizedText(blocks);
         }
         finally {
             objectiveC.objc_autoreleasePoolPop(pool);

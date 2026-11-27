@@ -30,7 +30,7 @@ import java.util.concurrent.Future;
 
 /**
  * Runs keys through the loop of Mousemaster, in turns of 16 ms or 1 ms, on a platform whose text
- * recognizer always recognizes the same containers. It keeps the key events that mousemaster did
+ * recognizer always recognizes the same blocks. It keeps the key events that mousemaster did
  * not eat, and the commands that ran, except the noops and the macro commands: the commands of a
  * macro are kept when they run.
  */
@@ -47,7 +47,7 @@ class MousemasterHarness {
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private static final Duration keyRepeatDelay = Duration.ofMillis(500);
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
-    private final List<TextContainer> containers;
+    private final List<TextBlock> blocks;
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
     private boolean darkTheme;
@@ -68,8 +68,8 @@ class MousemasterHarness {
     private MacroPlayer macroPlayer;
     private List<MousePositionListener> mousePositionListeners = List.of();
 
-    MousemasterHarness(Path configurationPath, List<TextContainer> containers) throws IOException {
-        this.containers = containers;
+    MousemasterHarness(Path configurationPath, List<TextBlock> blocks) throws IOException {
+        this.blocks = blocks;
         MousemasterApplication.tempDirectory =
                 System.getProperty("java.io.tmpdir") + "/mousemaster-harness";
         Path workPath = Files.createTempDirectory("mousemaster-harness");
@@ -79,10 +79,10 @@ class MousemasterHarness {
     }
 
     /**
-     * The lines of a container whose top left corner is at x and y. Each character has a cell
+     * The lines of a block whose top left corner is at x and y. Each character has a cell
      * of 10 by 20 pixels, a wide character has two, and a space has a cell with no character.
      */
-    static TextContainer container(int x, int y, String... lines) {
+    static TextBlock block(int x, int y, String... lines) {
         List<List<Word>> words = new ArrayList<>();
         for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
             List<Word> lineWords = new ArrayList<>();
@@ -106,7 +106,7 @@ class MousemasterHarness {
             }
             words.add(lineWords);
         }
-        return new TextContainer(words);
+        return new TextBlock(words);
     }
 
     /**
@@ -322,7 +322,7 @@ class MousemasterHarness {
         TextRecognizer textRecognizer = new TextRecognizer() {
             @Override
             public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
-                return new RecognizedText(containers);
+                return new RecognizedText(blocks);
             }
 
             @Override

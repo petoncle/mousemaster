@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TextHintTest {
 
     private final List<Locale> readLanguages = new ArrayList<>();
-    private List<TextContainer> containers = List.of(new TextContainer(List.of(
+    private List<TextBlock> blocks = List.of(new TextBlock(List.of(
             List.of(word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
                     word("qux", new Rectangle(130, 0, 30, 20))),
             List.of(word("next", new Rectangle(0, 30, 40, 20))))));
@@ -59,14 +59,14 @@ class TextHintTest {
     }
 
     @Test
-    void aLineHasTheWordsOfARowOfAContainer() throws IOException {
+    void aLineHasTheWordsOfARowOfABlock() throws IOException {
         assertEquals(List.of(new Rectangle(0, 0, 160, 20), new Rectangle(0, 30, 40, 20)),
                 hintRectangles(textHintMode("line")));
     }
 
     @Test
     void aLetterAndItsCombiningMarkAreOneCharacter() throws IOException {
-        containers = List.of(new TextContainer(
+        blocks = List.of(new TextBlock(
                 List.of(List.of(word("éx", new Rectangle(0, 0, 20, 20))))));
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(10, 0, 10, 20)),
                 hintRectangles(textHintMode("character")));
@@ -75,7 +75,7 @@ class TextHintTest {
     @Test
     void aNudgeByCellGoesToTheNextCharacterAndKeepsTheColumnAcrossAShortLine()
             throws IOException {
-        containers = List.of(new TextContainer(List.of(
+        blocks = List.of(new TextBlock(List.of(
                 List.of(word("abcd", new Rectangle(0, 0, 40, 20))),
                 List.of(word("ab", new Rectangle(0, 30, 20, 20))),
                 List.of(word("abcd", new Rectangle(0, 60, 40, 20))))));
@@ -99,12 +99,12 @@ class TextHintTest {
 
     @Test
     void aNudgeByCellGoesThroughTheLinesInTheOrderOfTheText() throws IOException {
-        containers = List.of(
-                new TextContainer(List.of(List.of(word("ab", new Rectangle(0, 0, 20, 20))),
+        blocks = List.of(
+                new TextBlock(List.of(List.of(word("ab", new Rectangle(0, 0, 20, 20))),
                         List.of(word("ab", new Rectangle(0, 30, 20, 20))))),
-                new TextContainer(List.of(List.of(word("cd", new Rectangle(200, 0, 20, 20))),
+                new TextBlock(List.of(List.of(word("cd", new Rectangle(200, 0, 20, 20))),
                         List.of(word("cd", new Rectangle(200, 30, 20, 20))))),
-                new TextContainer(List.of(List.of(word("ef", new Rectangle(0, 60, 20, 20))))));
+                new TextBlock(List.of(List.of(word("ef", new Rectangle(0, 60, 20, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(15, 40);
         hintManager.nudgeTargetRight(1);
@@ -132,7 +132,7 @@ class TextHintTest {
 
     @Test
     void aLayerTextShowsEachUnitAtTheTargetWithItsCharacterInASpan() throws IOException {
-        containers = List.of(new TextContainer(List.of(List.of(
+        blocks = List.of(new TextBlock(List.of(List.of(
                 word("ab<cd", new Rectangle(0, 0, 50, 20)),
                 word("e", new Rectangle(60, 0, 10, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode() + """
@@ -172,7 +172,7 @@ class TextHintTest {
     @Test
     void aScanRecognizesTheTextAgain() throws IOException {
         HintManager hintManager = hintManager(textHintMode("long-word"));
-        containers = List.of(new TextContainer(
+        blocks = List.of(new TextBlock(
                 List.of(List.of(word("new", new Rectangle(0, 60, 30, 20))))));
         hintManager.scan();
         assertTrue(hintManager.waitingForUiElements());
@@ -311,12 +311,12 @@ class TextHintTest {
     }
 
     @Test
-    void aMatchIsInOneContainer() throws IOException {
-        containers = List.of(new TextContainer(List.of(
+    void aMatchIsInOneBlock() throws IOException {
+        blocks = List.of(new TextBlock(List.of(
                         List.of(word("ab", new Rectangle(0, 0, 20, 20))),
                         List.of(word("xy", new Rectangle(0, 30, 20, 20))),
                         List.of(word("cd", new Rectangle(0, 90, 20, 20))))),
-                new TextContainer(List.of(List.of(word("ef", new Rectangle(200, 0, 20, 20))))));
+                new TextBlock(List.of(List.of(word("ef", new Rectangle(200, 0, 20, 20))))));
         assertEquals(List.of(new Rectangle(10, 0, 10, 20)),
                 hintRectangles(regularExpressionFilterMode("b\\\\sx")));
         assertEquals(List.of(new Rectangle(10, 30, 10, 20)),
@@ -352,7 +352,7 @@ class TextHintTest {
         HintManager hintManager = hintManager(filterMode("zzz"));
         assertEquals(List.of(), hintManager.hintMesh().hints());
         assertFalse(hintManager.hintMeshEmpty());
-        containers = List.of();
+        blocks = List.of();
         assertTrue(hintManager(filterMode("zzz")).hintMeshEmpty());
     }
 
@@ -574,7 +574,7 @@ class TextHintTest {
                 "text-mode.cycle-next.hint=+n",
                 "text-mode.cycle-previous.hint=+p",
                 "text-mode.mouse.smooth-jump-enabled=false"));
-        MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, blocks);
         harness.moveMouse(5, 10);
         harness.keys("t wait-100 2 n");
         assertEquals(new Point(95, 10), harness.target());
@@ -598,7 +598,7 @@ class TextHintTest {
                 "text-mode.cycle-next.search-pattern=+n",
                 "text-mode.cycle-previous.other-pattern=+p",
                 "text-mode.mouse.smooth-jump-enabled=false"));
-        MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, blocks);
         harness.moveMouse(5, 10);
         harness.keys("t wait-100 2 n");
         assertEquals(new Point(95, 10), harness.target());
@@ -615,7 +615,7 @@ class TextHintTest {
                 "text-mode.line-indicator.shape=rectangle",
                 "text-mode.line-indicator.position=target-cell-top",
                 "text-mode.line-indicator.end-position=active-window-bottom-right"));
-        MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, blocks);
         harness.moveMouse(5, 10);
         harness.keys("t wait-100");
         assertEquals(Set.of(Area.TARGET_CELL, Area.ACTIVE_WINDOW),
@@ -651,7 +651,7 @@ class TextHintTest {
 
     @Test
     void anAreaOfTheTextAtTheTargetIsThatUnitOfTheLastRead() throws IOException {
-        containers = List.of(new TextContainer(List.of(
+        blocks = List.of(new TextBlock(List.of(
                 List.of(word("ab", new Rectangle(0, 0, 20, 20)),
                         word("cd", new Rectangle(30, 0, 20, 20))),
                 List.of(word("ef", new Rectangle(0, 30, 20, 20))),
@@ -674,45 +674,45 @@ class TextHintTest {
         hintManager.mouseMoved(5, 65);
         assertEquals(List.of(new Rectangle(0, 60, 10, 20)),
                 rectanglesOf(hintManager, "paragraph-indicator"));
-        containers = List.of();
+        blocks = List.of();
         assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") +
                 "text-hint-mode.line-indicator.area=target-line\n"), "line-indicator"));
     }
 
     @Test
-    void aContainerUnitGivesAHintToEachContainer() throws IOException {
-        containers = List.of(MousemasterHarness.container(0, 0, "left one", "left two"),
-                MousemasterHarness.container(300, 0, "right one"));
+    void aBlockUnitGivesAHintToEachBlock() throws IOException {
+        blocks = List.of(MousemasterHarness.block(0, 0, "left one", "left two"),
+                MousemasterHarness.block(300, 0, "right one"));
         assertEquals(Set.of(new Rectangle(0, 0, 80, 40), new Rectangle(300, 0, 90, 20)),
-                hintManager(textHintMode("container")).hintMesh().hints().stream()
+                hintManager(textHintMode("block")).hintMesh().hints().stream()
                                                     .map(Hint::elementRectangle)
                                                     .collect(Collectors.toSet()));
     }
 
-    /** The region of the right container is all the text. */
+    /** The region of the right block is all the text. */
     @Test
-    void theContainerAndTheRegionOfTheTargetAreAreasThatDoNotShowWithAllTheText()
+    void theBlockAndTheRegionOfTheTargetAreAreasThatDoNotShowWithAllTheText()
             throws IOException {
-        containers = List.of(MousemasterHarness.container(0, 0, "left one", "left two"),
-                MousemasterHarness.container(0, 100, "left three"),
-                MousemasterHarness.container(300, 0, "right one"));
+        blocks = List.of(MousemasterHarness.block(0, 0, "left one", "left two"),
+                MousemasterHarness.block(0, 100, "left three"),
+                MousemasterHarness.block(300, 0, "right one"));
         String areaLines = """
-                text-hint-mode.container-indicator.area=target-container
+                text-hint-mode.block-indicator.area=target-block
                 text-hint-mode.region-indicator.area=target-region
                 """;
         HintManager hintManager = hintManager(textHintMode("word") + areaLines);
         hintManager.mouseMoved(5, 10);
         assertEquals(List.of(new Rectangle(0, 0, 80, 40)),
-                rectanglesOf(hintManager, "container-indicator"));
+                rectanglesOf(hintManager, "block-indicator"));
         assertEquals(List.of(new Rectangle(0, 0, 100, 120)),
                 rectanglesOf(hintManager, "region-indicator"));
         hintManager.mouseMoved(305, 10);
         assertEquals(List.of(new Rectangle(300, 0, 90, 20)),
-                rectanglesOf(hintManager, "container-indicator"));
+                rectanglesOf(hintManager, "block-indicator"));
         assertEquals(List.of(), rectanglesOf(hintManager, "region-indicator"));
-        containers = List.of(MousemasterHarness.container(0, 0, "alone"));
+        blocks = List.of(MousemasterHarness.block(0, 0, "alone"));
         assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") + areaLines),
-                "container-indicator"));
+                "block-indicator"));
     }
 
     private List<Rectangle> rectanglesOf(HintManager hintManager, String layerName) {
@@ -811,7 +811,7 @@ class TextHintTest {
                     public RecognizedText recognize(List<DesktopCapture> captures,
                                                     Locale language) {
                         readLanguages.add(language);
-                        return new RecognizedText(containers);
+                        return new RecognizedText(blocks);
                     }
 
                     @Override

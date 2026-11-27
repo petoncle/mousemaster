@@ -12,24 +12,24 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class TextContainerTest {
+class TextBlockTest {
 
     private final BufferedImage image = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
     private final Graphics2D graphics = image.createGraphics();
 
-    TextContainerTest() {
+    TextBlockTest() {
         fill(Color.WHITE, 0, 0, 300, 300);
     }
 
     @Test
-    void wordsOfARowWithAGapOf4CharactersAtMostAreOneContainer() {
-        assertEquals(List.of("aaa bbb", "ccc"), containerTexts(
+    void wordsOfARowWithAGapOf4CharactersAtMostAreOneBlock() {
+        assertEquals(List.of("aaa bbb", "ccc"), blockTexts(
                 List.of(word("aaa", 0, 0), word("bbb", 70, 0), word("ccc", 141, 0))));
     }
 
     @Test
-    void wordsOfTwoLinesWithAGapOfMoreThan2WordGapsAreTwoContainers() {
-        assertEquals(List.of("aa bb cc dd", "ee ff gg hh"), containerTexts(
+    void wordsOfTwoLinesWithAGapOfMoreThan2WordGapsAreTwoBlocks() {
+        assertEquals(List.of("aa bb cc dd", "ee ff gg hh"), blockTexts(
                 List.of(word("aa", 0, 0), word("bb", 30, 0), word("cc", 60, 0),
                         word("dd", 90, 0)),
                 List.of(word("ee", 140, 0), word("ff", 170, 0), word("gg", 200, 0),
@@ -38,45 +38,45 @@ class TextContainerTest {
 
     @Test
     void aLineJoinsTheLineAboveItIfItIsNotTallerThan1Point5Times() {
-        assertEquals(List.of("aaaa / bbbb", "CCCC / dddd"), containerTexts(
+        assertEquals(List.of("aaaa / bbbb", "CCCC / dddd"), blockTexts(
                 List.of(word("aaaa", 0, 0)), List.of(word("bbbb", 0, 50)),
                 List.of(new Word("CCCC", new Rectangle(0, 100, 80, 40), List.of())),
                 List.of(word("dddd", 0, 170))));
     }
 
     @Test
-    void wordsOnTwoBackgroundsAreTwoContainers() {
+    void wordsOnTwoBackgroundsAreTwoBlocks() {
         fill(Color.LIGHT_GRAY, 40, 0, 260, 300);
         assertEquals(List.of("aaa", "bbb"),
-                containerTexts(List.of(word("aaa", 0, 0), word("bbb", 50, 0))));
+                blockTexts(List.of(word("aaa", 0, 0), word("bbb", 50, 0))));
     }
 
     @Test
-    void aBorderBetweenTwoLinesMakesTwoContainers() {
+    void aBorderBetweenTwoLinesMakesTwoBlocks() {
         fill(Color.BLACK, 0, 25, 300, 1);
         assertEquals(List.of("aaaa", "bbbb"),
-                containerTexts(List.of(word("aaaa", 0, 0)), List.of(word("bbbb", 0, 30))));
+                blockTexts(List.of(word("aaaa", 0, 0)), List.of(word("bbbb", 0, 30))));
     }
 
     @Test
     void aHighlightedListItemJoinsTheItemsAboveAndBelowIt() {
         fill(Color.LIGHT_GRAY, 0, 25, 300, 30);
-        assertEquals(List.of("aaa / bbb / ccc"), containerTexts(List.of(word("aaa", 0, 0)),
+        assertEquals(List.of("aaa / bbb / ccc"), blockTexts(List.of(word("aaa", 0, 0)),
                 List.of(word("bbb", 0, 30)), List.of(word("ccc", 0, 60))));
     }
 
     @Test
-    void lineNumbersAreAContainerOfTheirOwn() {
-        assertEquals(List.of("1 / 2 / 3", "foo / bar / baz"), containerTexts(
+    void lineNumbersAreABlockOfTheirOwn() {
+        assertEquals(List.of("1 / 2 / 3", "foo / bar / baz"), blockTexts(
                 List.of(word("1", 0, 0), word("foo", 30, 0)),
                 List.of(word("2", 0, 30), word("bar", 30, 30)),
                 List.of(word("3", 0, 60), word("baz", 30, 60))));
     }
 
     @Test
-    void inlineCodeOnItsOwnBackgroundIsInTheContainerOfItsParagraph() {
+    void inlineCodeOnItsOwnBackgroundIsInTheBlockOfItsParagraph() {
         fill(Color.LIGHT_GRAY, 46, 26, 48, 28);
-        assertEquals(List.of("aaaa bbbb cccc / dddd code eeee / ffff gggg hhhh"), containerTexts(
+        assertEquals(List.of("aaaa bbbb cccc / dddd code eeee / ffff gggg hhhh"), blockTexts(
                 List.of(word("aaaa", 0, 0), word("bbbb", 50, 0), word("cccc", 100, 0)),
                 List.of(word("dddd", 0, 30), word("code", 50, 30), word("eeee", 100, 30)),
                 List.of(word("ffff", 0, 60), word("gggg", 50, 60), word("hhhh", 100, 60))));
@@ -85,32 +85,32 @@ class TextContainerTest {
     @Test
     void aColumnIsBeforeTheColumnOnItsRight() {
         assertEquals(List.of("abcdefghijklmnopqrstuvwxyz", "aaaa", "bbbb", "cccc / dddd / eeee"),
-                containerTexts(List.of(word("eeee", 200, 180)), List.of(word("dddd", 200, 150)),
+                blockTexts(List.of(word("eeee", 200, 180)), List.of(word("dddd", 200, 150)),
                         List.of(word("cccc", 200, 120)), List.of(word("bbbb", 0, 190)),
                         List.of(word("aaaa", 0, 120)),
                         List.of(word("abcdefghijklmnopqrstuvwxyz", 0, 0))));
     }
 
     @Test
-    void containersThatTheTextGoesAroundAreAfterTheText() {
+    void blocksThatTheTextGoesAroundAreAfterTheText() {
         fill(Color.LIGHT_GRAY, 140, 26, 130, 34);
         assertEquals(List.of("abcdefghijklmnopqrstuvwxyz / aaaaaaaaaa / bbbbbbbbbb", "ccc", "ddd"),
-                containerTexts(List.of(word("abcdefghijklmnopqrstuvwxyz", 0, 0)),
+                blockTexts(List.of(word("abcdefghijklmnopqrstuvwxyz", 0, 0)),
                         List.of(word("aaaaaaaaaa", 0, 30), word("ccc", 150, 34),
                                 word("ddd", 230, 30)),
                         List.of(word("bbbbbbbbbb", 0, 60))));
     }
 
     @Test
-    void theContainersOfARowAreFromLeftToRightWhateverTheirTops() {
-        assertEquals(List.of("aaa", "bbb", "ccc"), containerTexts(
+    void theBlocksOfARowAreFromLeftToRightWhateverTheirTops() {
+        assertEquals(List.of("aaa", "bbb", "ccc"), blockTexts(
                 List.of(word("ccc", 200, 8)), List.of(word("bbb", 100, 0)),
                 List.of(word("aaa", 0, 4))));
     }
 
     @Test
     void aWordIsInTheLineWhoseSpanHasItsCenter() {
-        assertEquals(List.of("aaa (b) / ccc"), containerTexts(
+        assertEquals(List.of("aaa (b) / ccc"), blockTexts(
                 List.of(word("aaa", 0, 0)),
                 List.of(new Word("(b)", new Rectangle(40, 8, 30, 20), List.of())),
                 List.of(word("ccc", 0, 30))));
@@ -145,7 +145,7 @@ class TextContainerTest {
     }
 
     private List<Rectangle> characterRectangles(Word word) {
-        return TextContainer.containers(List.of(List.of(word)), capture())
+        return TextBlock.blocks(List.of(List.of(word)), capture())
                             .getFirst().lines().getFirst().getFirst().characterRectangles();
     }
 
@@ -163,17 +163,17 @@ class TextContainerTest {
     }
 
     @SafeVarargs
-    private List<String> containerTexts(List<Word>... ocrLines) {
-        List<String> containerTexts = new ArrayList<>();
-        for (TextContainer container : TextContainer.containers(List.of(ocrLines), capture()))
-            containerTexts.add(String.join(" / ", container.lines()
+    private List<String> blockTexts(List<Word>... ocrLines) {
+        List<String> blockTexts = new ArrayList<>();
+        for (TextBlock block : TextBlock.blocks(List.of(ocrLines), capture()))
+            blockTexts.add(String.join(" / ", block.lines()
                                                            .stream()
                                                            .map(line -> String.join(" ",
                                                                    line.stream()
                                                                        .map(Word::text)
                                                                        .toList()))
                                                            .toList()));
-        return containerTexts;
+        return blockTexts;
     }
 
 }

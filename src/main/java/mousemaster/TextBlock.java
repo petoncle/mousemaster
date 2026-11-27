@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.stream.IntStream;
 
 /** The words that are together on the screen, such as a column, a sidebar or a card. */
-public record TextContainer(List<List<Word>> lines) {
+public record TextBlock(List<List<Word>> lines) {
 
     private static final int allowedWordGapCharacterCount = 4;
     private static final int allowedWordGapToMedianWordGapRatio = 2;
@@ -31,8 +31,7 @@ public record TextContainer(List<List<Word>> lines) {
     private static final int borderContrast = 4;
     private static final double inkMinContrastPercent = 0.7;
 
-    public static List<TextContainer> containers(List<List<Word>> ocrLines,
-                                                 DesktopCapture capture) {
+    public static List<TextBlock> blocks(List<List<Word>> ocrLines, DesktopCapture capture) {
         List<Word> words = new ArrayList<>(ocrLines.stream().flatMap(List::stream).toList());
         if (words.isEmpty())
             return List.of();
@@ -123,11 +122,11 @@ public record TextContainer(List<List<Word>> lines) {
         List<Integer> groupIndexes =
                 new ArrayList<>(IntStream.range(0, groups.size()).boxed().toList());
         sortGroupIndexes(groupIndexes, groupRectangles);
-        List<TextContainer> containers = new ArrayList<>();
+        List<TextBlock> blocks = new ArrayList<>();
         for (int groupIndex : groupIndexes)
-            containers.add(new TextContainer(
+            blocks.add(new TextBlock(
                     lines(groups.get(groupIndex).stream().map(words::get).toList())));
-        return containers;
+        return blocks;
     }
 
     private static List<List<Word>> lines(List<Word> words) {

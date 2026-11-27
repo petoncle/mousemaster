@@ -4349,7 +4349,7 @@ public class ConfigurationParser {
             case LINE -> "line";
             case SENTENCE -> "sentence";
             case GAP -> "gap";
-            case CONTAINER -> "container";
+            case BLOCK -> "block";
         };
     }
 
@@ -4360,11 +4360,11 @@ public class ConfigurationParser {
             case "word" -> HintMeshType.OcrUnit.WORD;
             case "long-word" -> HintMeshType.OcrUnit.LONG_WORD;
             case "line" -> HintMeshType.OcrUnit.LINE;
-            case "container" -> HintMeshType.OcrUnit.CONTAINER;
+            case "block" -> HintMeshType.OcrUnit.BLOCK;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
-                    List.of("character", "word", "long-word", "line", "container"));
+                    List.of("character", "word", "long-word", "line", "block"));
         };
     }
 
@@ -4380,7 +4380,7 @@ public class ConfigurationParser {
             case "target-word" -> AreaSizeSource.TARGET_WORD;
             case "target-line" -> AreaSizeSource.TARGET_LINE;
             case "target-paragraph" -> AreaSizeSource.TARGET_PARAGRAPH;
-            case "target-container" -> AreaSizeSource.TARGET_CONTAINER;
+            case "target-block" -> AreaSizeSource.TARGET_BLOCK;
             case "target-region" -> AreaSizeSource.TARGET_REGION;
             case "target-match" -> AreaSizeSource.TARGET_MATCH;
             case "matches" -> AreaSizeSource.MATCHES;
@@ -4390,7 +4390,7 @@ public class ConfigurationParser {
                     List.of("active-screen", "active-window", "all-screens",
                             "last-selected-hint-cell", "last-overlay-area", "target-cell",
                             "target-character", "target-word", "target-line",
-                            "target-paragraph", "target-container", "target-region",
+                            "target-paragraph", "target-block", "target-region",
                             "target-match", "matches"));
         };
     }

@@ -637,10 +637,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
                                boolean forward, double columnX) {
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
-            currentMode.hintMesh().type().unit() == OcrUnit.CONTAINER) {
-            Rectangle container =
-                    recognizedText.nudgedContainerRectangle(cell, horizontal, forward);
-            return container == null ? null : nearestCell(cells, container.center());
+            currentMode.hintMesh().type().unit() == OcrUnit.BLOCK) {
+            Rectangle block =
+                    recognizedText.nudgedBlockRectangle(cell, horizontal, forward);
+            return block == null ? null : nearestCell(cells, block.center());
         }
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
             List<Rectangle> lines = recognizedText.lineRectangles();
@@ -1503,7 +1503,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private ScreenFilter screenFilter(Area area) {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
-                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_CONTAINER,
+                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
                  TARGET_REGION, TARGET_MATCH, MATCHES ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
@@ -1849,7 +1849,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                source == AreaSizeSource.TARGET_WORD ||
                source == AreaSizeSource.TARGET_LINE ||
                source == AreaSizeSource.TARGET_PARAGRAPH ||
-               source == AreaSizeSource.TARGET_CONTAINER ||
+               source == AreaSizeSource.TARGET_BLOCK ||
                source == AreaSizeSource.TARGET_REGION;
     }
 
@@ -1862,7 +1862,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             case TARGET_CHARACTER -> recognizedText.objectCharacters(TextObject.CHARACTER, target);
             case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
             case TARGET_LINE -> recognizedText.objectCharacters(TextObject.LINE, target);
-            case TARGET_CONTAINER -> recognizedText.objectCharacters(TextObject.CONTAINER, target);
+            case TARGET_BLOCK -> recognizedText.objectCharacters(TextObject.BLOCK, target);
             default -> recognizedText.paragraphCharacters(target);
         };
         return unitCharacters.isEmpty() ? null : Rectangle.union(
@@ -1914,7 +1914,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         sizeWithoutInsets,
                         area.centerOrDefault()));
             }
-            case TARGET_CONTAINER, TARGET_REGION ->
+            case TARGET_BLOCK, TARGET_REGION ->
                     targetTextRectangle(size.source()).equals(recognizedText.textRectangle()) ?
                             List.of() :
                             List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));

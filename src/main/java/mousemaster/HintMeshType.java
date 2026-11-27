@@ -28,7 +28,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
     public enum OcrUnit {
 
-        CHARACTER, WORD, LONG_WORD, LINE, CONTAINER
+        CHARACTER, WORD, LONG_WORD, LINE, BLOCK
 
     }
 

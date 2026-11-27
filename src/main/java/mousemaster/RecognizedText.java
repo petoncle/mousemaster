@@ -25,7 +25,7 @@ import java.util.stream.IntStream;
 public class RecognizedText {
 
     /**
-     * A column is the median character width of the container, from its left edge. The first word of
+     * A column is the median character width of the block, from its left edge. The first word of
      * a line starts at its column, and one blank column separates two words of a line.
      */
     public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
@@ -57,39 +57,39 @@ public class RecognizedText {
     /** A gap is the empty lines between two paragraphs. */
     public enum TextObject {
 
-        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, GAP, CONTAINER
+        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, GAP, BLOCK
 
     }
 
-    /** A region of the screen in the tree of the containers, with its containers. */
-    private record Region(Rectangle rectangle, List<Integer> containerIndexes) {}
+    /** A region of the screen in the tree of the blocks, with its blocks. */
+    private record Region(Rectangle rectangle, List<Integer> blockIndexes) {}
 
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
     private static final double dividingGapMinWidestGapPercent = 0.6;
-    /** How far a container can go back over the edge that it faces and still be on that side. */
+    /** How far a block can go back over the edge that it faces and still be on that side. */
     private static final int allowedFacingOverlapPixelCount = 4;
 
-    private final List<TextContainer> containers;
+    private final List<TextBlock> blocks;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
     private final List<Integer> characterIndexesInCenterYOrder;
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
-    private final List<Integer> containerStartCharacterIndexes = new ArrayList<>();
-    private final List<Rectangle> containerRectangles = new ArrayList<>();
-    /** For each container, the regions around it, from the smallest to all the text. */
-    private final List<List<Region>> regionsAroundContainers = new ArrayList<>();
+    private final List<Integer> blockStartCharacterIndexes = new ArrayList<>();
+    private final List<Rectangle> blockRectangles = new ArrayList<>();
+    /** For each block, the regions around it, from the smallest to all the text. */
+    private final List<List<Region>> regionsAroundBlocks = new ArrayList<>();
 
-    public RecognizedText(List<TextContainer> containers) {
-        this.containers = containers;
+    public RecognizedText(List<TextBlock> blocks) {
+        this.blocks = blocks;
         int lineCount = 0;
-        lines = containers.stream()
-                          .flatMap(container -> container.lines().stream())
+        lines = blocks.stream()
+                          .flatMap(block -> block.lines().stream())
                           .filter(line -> !line.isEmpty())
                           .toList();
-        for (TextContainer container : containers) {
-            List<List<Word>> containerLines =
-                    container.lines().stream().filter(line -> !line.isEmpty()).toList();
-            List<Rectangle> lineRectangles = containerLines.stream()
+        for (TextBlock block : blocks) {
+            List<List<Word>> blockLines =
+                    block.lines().stream().filter(line -> !line.isEmpty()).toList();
+            List<Rectangle> lineRectangles = blockLines.stream()
                                                            .map(line -> Rectangle.union(
                                                                    line.stream()
                                                                        .map(Word::rectangle)
@@ -99,9 +99,9 @@ public class RecognizedText {
             for (int lineIndex = 1; lineIndex < lineRectangles.size(); lineIndex++)
                 smallestLineGap = Math.min(smallestLineGap, Math.max(0,
                         lineGap(lineRectangles.get(lineIndex - 1), lineRectangles.get(lineIndex))));
-            int containerLeft = lineRectangles.stream().mapToInt(Rectangle::x).min().orElse(0);
+            int blockLeft = lineRectangles.stream().mapToInt(Rectangle::x).min().orElse(0);
             int[] characterWidths =
-                    containerLines.stream()
+                    blockLines.stream()
                                   .flatMap(List::stream)
                                   .flatMap(word -> word.characterRectangles().stream())
                                   .mapToInt(Rectangle::width)
@@ -110,18 +110,18 @@ public class RecognizedText {
             double columnWidth = Math.max(1, characterWidths[characterWidths.length / 2]);
             boolean sentenceStart = true;
             paragraphStartCharacterIndexes.add(characters.size());
-            containerStartCharacterIndexes.add(characters.size());
-            for (int containerLineIndex = 0; containerLineIndex < containerLines.size();
-                 containerLineIndex++) {
-                List<Word> line = containerLines.get(containerLineIndex);
-                if (containerLineIndex > 0) {
-                    Rectangle above = lineRectangles.get(containerLineIndex - 1);
+            blockStartCharacterIndexes.add(characters.size());
+            for (int blockLineIndex = 0; blockLineIndex < blockLines.size();
+                 blockLineIndex++) {
+                List<Word> line = blockLines.get(blockLineIndex);
+                if (blockLineIndex > 0) {
+                    Rectangle above = lineRectangles.get(blockLineIndex - 1);
                     int pitch = above.height() + smallestLineGap;
-                    int emptyLineCount = lineGap(above, lineRectangles.get(containerLineIndex)) /
+                    int emptyLineCount = lineGap(above, lineRectangles.get(blockLineIndex)) /
                                          Math.max(1, pitch);
                     for (int emptyLineIndex = 1; emptyLineIndex <= emptyLineCount;
                          emptyLineIndex++)
-                        characters.add(new TextCharacter("", new Rectangle(containerLeft,
+                        characters.add(new TextCharacter("", new Rectangle(blockLeft,
                                 above.y() + emptyLineIndex * pitch,
                                 line.getFirst().characterRectangles().getFirst().width(),
                                 above.height()), lineCount++, true, false, true, 1, 1));
@@ -142,7 +142,7 @@ public class RecognizedText {
                         Rectangle rectangle = word.characterRectangles().get(characterIndex);
                         int firstColumn = characterIndex > 0 ? nextColumn :
                                 nextColumn == 1 ? (int) Math.round(
-                                        (rectangle.x() - containerLeft) / columnWidth) + 1 :
+                                        (rectangle.x() - blockLeft) / columnWidth) + 1 :
                                         nextColumn + 1;
                         int lastColumn = firstColumn - 1 +
                                 (int) Math.max(1, Math.round(rectangle.width() / columnWidth));
@@ -162,81 +162,80 @@ public class RecognizedText {
         characterIndexesInCenterYOrder = IntStream.range(0, characters.size()).boxed().sorted(
                 Comparator.comparingDouble(characterIndex ->
                         characters.get(characterIndex).rectangle().center().y())).toList();
-        for (int containerIndex = 0; containerIndex < containerStartCharacterIndexes.size();
-             containerIndex++) {
-            containerRectangles.add(Rectangle.union(characters.subList(
-                    containerStartCharacterIndexes.get(containerIndex),
-                    containerIndex + 1 < containerStartCharacterIndexes.size() ?
-                            containerStartCharacterIndexes.get(containerIndex + 1) :
+        for (int blockIndex = 0; blockIndex < blockStartCharacterIndexes.size();
+             blockIndex++) {
+            blockRectangles.add(Rectangle.union(characters.subList(
+                    blockStartCharacterIndexes.get(blockIndex),
+                    blockIndex + 1 < blockStartCharacterIndexes.size() ?
+                            blockStartCharacterIndexes.get(blockIndex + 1) :
                             characters.size()).stream().map(TextCharacter::rectangle).toList()));
-            regionsAroundContainers.add(new ArrayList<>());
+            regionsAroundBlocks.add(new ArrayList<>());
         }
-        addRegions(IntStream.range(0, containerRectangles.size()).boxed().toList());
+        addRegions(IntStream.range(0, blockRectangles.size()).boxed().toList());
     }
 
     /**
-     * Adds the region of the containers, then divides it into rows or into columns, at each gap
+     * Adds the region of the blocks, then divides it into rows or into columns, at each gap
      * that goes across it and is 60 percent of its widest gap or more, and adds these regions in
      * the same way. Of the rows and the columns, the division whose smallest region has the most
-     * containers, else the one at the widest gap: a division does not take one container away
+     * blocks, else the one at the widest gap: a division does not take one block away
      * from the others when the other division does not have to.
      */
-    private void addRegions(List<Integer> containerIndexes) {
-        if (containerIndexes.size() < 2)
+    private void addRegions(List<Integer> blockIndexes) {
+        if (blockIndexes.size() < 2)
             return;
         Region region = new Region(Rectangle.union(
-                containerIndexes.stream().map(containerRectangles::get).toList()),
-                containerIndexes);
-        for (int containerIndex : containerIndexes)
-            regionsAroundContainers.get(containerIndex).addFirst(region);
-        List<List<Integer>> rows = dividedContainerIndexes(containerIndexes, false);
-        List<List<Integer>> columns = dividedContainerIndexes(containerIndexes, true);
+                blockIndexes.stream().map(blockRectangles::get).toList()),
+                blockIndexes);
+        for (int blockIndex : blockIndexes)
+            regionsAroundBlocks.get(blockIndex).addFirst(region);
+        List<List<Integer>> rows = dividedBlockIndexes(blockIndexes, false);
+        List<List<Integer>> columns = dividedBlockIndexes(blockIndexes, true);
         if (rows.size() == 1 && columns.size() == 1)
             return;
         int rowMinSize = rows.stream().mapToInt(List::size).min().orElse(0);
         int columnMinSize = columns.stream().mapToInt(List::size).min().orElse(0);
         boolean intoColumns = rows.size() == 1 || columns.size() > 1 &&
                 (columnMinSize > rowMinSize || columnMinSize == rowMinSize &&
-                 widestGap(containerIndexes, true) > widestGap(containerIndexes, false));
-        for (List<Integer> regionContainerIndexes : intoColumns ? columns : rows)
-            addRegions(regionContainerIndexes);
+                 widestGap(blockIndexes, true) > widestGap(blockIndexes, false));
+        for (List<Integer> regionBlockIndexes : intoColumns ? columns : rows)
+            addRegions(regionBlockIndexes);
     }
 
     /** One list for each row or each column. */
-    private List<List<Integer>> dividedContainerIndexes(List<Integer> containerIndexes,
-                                                        boolean horizontal) {
-        List<Integer> order = sortedContainerIndexes(containerIndexes, horizontal);
+    private List<List<Integer>> dividedBlockIndexes(List<Integer> blockIndexes,
+                                                    boolean horizontal) {
+        List<Integer> order = sortedBlockIndexes(blockIndexes, horizontal);
         int[] gaps = gaps(order, horizontal);
-        int widestGap = widestGap(containerIndexes, horizontal);
-        List<List<Integer>> dividedContainerIndexes = new ArrayList<>();
+        int widestGap = widestGap(blockIndexes, horizontal);
+        List<List<Integer>> dividedBlockIndexes = new ArrayList<>();
         for (int orderIndex = 0; orderIndex < order.size(); orderIndex++) {
             boolean dividingGap = widestGap > 0 &&
                     gaps[orderIndex] >= widestGap * dividingGapMinWidestGapPercent;
             if (orderIndex == 0 || dividingGap)
-                dividedContainerIndexes.add(new ArrayList<>());
-            dividedContainerIndexes.getLast().add(order.get(orderIndex));
+                dividedBlockIndexes.add(new ArrayList<>());
+            dividedBlockIndexes.getLast().add(order.get(orderIndex));
         }
-        return dividedContainerIndexes;
+        return dividedBlockIndexes;
     }
 
-    private int widestGap(List<Integer> containerIndexes, boolean horizontal) {
-        return Arrays.stream(gaps(sortedContainerIndexes(containerIndexes, horizontal),
+    private int widestGap(List<Integer> blockIndexes, boolean horizontal) {
+        return Arrays.stream(gaps(sortedBlockIndexes(blockIndexes, horizontal),
                 horizontal)).max().orElse(0);
     }
 
-    private List<Integer> sortedContainerIndexes(List<Integer> containerIndexes,
-                                                 boolean horizontal) {
-        return containerIndexes.stream().sorted(Comparator.comparingInt(containerIndex ->
-                horizontal ? containerRectangles.get(containerIndex).x() :
-                        containerRectangles.get(containerIndex).y())).toList();
+    private List<Integer> sortedBlockIndexes(List<Integer> blockIndexes, boolean horizontal) {
+        return blockIndexes.stream().sorted(Comparator.comparingInt(blockIndex ->
+                horizontal ? blockRectangles.get(blockIndex).x() :
+                        blockRectangles.get(blockIndex).y())).toList();
     }
 
-    /** The gap before each container, along the axis, after the containers before it. */
-    private int[] gaps(List<Integer> sortedContainerIndexes, boolean horizontal) {
-        int[] gaps = new int[sortedContainerIndexes.size()];
+    /** The gap before each block, along the axis, after the blocks before it. */
+    private int[] gaps(List<Integer> sortedBlockIndexes, boolean horizontal) {
+        int[] gaps = new int[sortedBlockIndexes.size()];
         int end = Integer.MIN_VALUE;
-        for (int orderIndex = 0; orderIndex < sortedContainerIndexes.size(); orderIndex++) {
-            Rectangle rectangle = containerRectangles.get(sortedContainerIndexes.get(orderIndex));
+        for (int orderIndex = 0; orderIndex < sortedBlockIndexes.size(); orderIndex++) {
+            Rectangle rectangle = blockRectangles.get(sortedBlockIndexes.get(orderIndex));
             int start = horizontal ? rectangle.x() : rectangle.y();
             if (orderIndex > 0)
                 gaps[orderIndex] = Math.max(0, start - end);
@@ -253,8 +252,8 @@ public class RecognizedText {
         return below.y() - above.y() - above.height();
     }
 
-    public List<TextContainer> containers() {
-        return containers;
+    public List<TextBlock> blocks() {
+        return blocks;
     }
 
     public List<UiElement> elements(OcrUnit ocrUnit) {
@@ -263,11 +262,11 @@ public class RecognizedText {
             case WORD -> TextObject.WORD;
             case LONG_WORD -> TextObject.LONG_WORD;
             case LINE -> TextObject.LINE;
-            case CONTAINER -> TextObject.CONTAINER;
+            case BLOCK -> TextObject.BLOCK;
         };
         Iterator<Word> words = lines.stream().flatMap(List::stream).iterator();
         Iterator<List<Word>> wordLines = lines.iterator();
-        Iterator<Rectangle> containerRectangleIterator = containerRectangles.iterator();
+        Iterator<Rectangle> blockRectangleIterator = blockRectangles.iterator();
         List<UiElement> elements = new ArrayList<>();
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             if (!objectStart(textObject, characterIndex))
@@ -282,7 +281,7 @@ public class RecognizedText {
                         case LONG_WORD -> words.next().rectangle();
                         case LINE -> Rectangle.union(
                                 wordLines.next().stream().map(Word::rectangle).toList());
-                        case CONTAINER -> containerRectangleIterator.next();
+                        case BLOCK -> blockRectangleIterator.next();
                     }));
         }
         return elements;
@@ -290,7 +289,7 @@ public class RecognizedText {
 
     public List<UiElement> matchElements(MatchPattern matchPattern) {
         List<UiElement> elements = new ArrayList<>();
-        for (MatchText matchText : containerTexts())
+        for (MatchText matchText : blockTexts())
             for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
                 Rectangle rectangle = matchRectangle(matchText, match);
                 if (rectangle != null)
@@ -329,7 +328,7 @@ public class RecognizedText {
     public Set<String> charactersAfterMatches(MatchPattern matchPattern) {
         Set<String> charactersAfterMatches = new HashSet<>();
         BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-        for (MatchText matchText : containerTexts()) {
+        for (MatchText matchText : blockTexts()) {
             String text = matchText.text();
             characterBreaks.setText(text);
             for (MatchPattern.Match match : matchPattern.matches(text))
@@ -343,21 +342,21 @@ public class RecognizedText {
     private record MatchText(String text, TreeMap<Integer, TextCharacter> characterByIndex) {
     }
 
-    private List<MatchText> containerTexts() {
-        List<MatchText> containerTexts = new ArrayList<>();
-        for (int index = 0; index < containerStartCharacterIndexes.size(); index++)
-            containerTexts.add(containerText(characters.subList(
-                    containerStartCharacterIndexes.get(index),
-                    index + 1 < containerStartCharacterIndexes.size() ?
-                            containerStartCharacterIndexes.get(index + 1) : characters.size())));
-        return containerTexts;
+    private List<MatchText> blockTexts() {
+        List<MatchText> blockTexts = new ArrayList<>();
+        for (int index = 0; index < blockStartCharacterIndexes.size(); index++)
+            blockTexts.add(blockText(characters.subList(
+                    blockStartCharacterIndexes.get(index),
+                    index + 1 < blockStartCharacterIndexes.size() ?
+                            blockStartCharacterIndexes.get(index + 1) : characters.size())));
+        return blockTexts;
     }
-    private static MatchText containerText(List<TextCharacter> containerCharacters) {
+    private static MatchText blockText(List<TextCharacter> blockCharacters) {
         StringBuilder text = new StringBuilder();
         TreeMap<Integer, TextCharacter> characterByIndex = new TreeMap<>();
-        int lineIndex = containerCharacters.getFirst().lineIndex();
+        int lineIndex = blockCharacters.getFirst().lineIndex();
         int column = 1;
-        for (TextCharacter character : containerCharacters) {
+        for (TextCharacter character : blockCharacters) {
             if (character.lineIndex() != lineIndex) {
                 text.append('\n');
                 lineIndex = character.lineIndex();
@@ -721,7 +720,7 @@ public class RecognizedText {
         return textObject != TextObject.GAP || characters.get(characterIndex).emptyLine();
     }
 
-    /** A line starts at the left edge of its container, so that its indent counts. */
+    /** A line starts at the left edge of its block, so that its indent counts. */
     private int columnCount(TextObject textObject, int startCharacterIndex,
                             int endCharacterIndex) {
         int columnCount =
@@ -849,71 +848,71 @@ public class RecognizedText {
             case LINE -> nextCharacterInSameLine(characterIndex);
             case SENTENCE -> !nextCharacter.sentenceStart();
             case GAP -> characters.get(characterIndex).emptyLine() && nextCharacter.emptyLine();
-            case CONTAINER -> Collections.binarySearch(containerStartCharacterIndexes,
+            case BLOCK -> Collections.binarySearch(blockStartCharacterIndexes,
                     characterIndex + 1) < 0;
         };
     }
 
     public Rectangle textRectangle() {
-        return Rectangle.union(containerRectangles);
+        return Rectangle.union(blockRectangles);
     }
 
-    /** The smallest region around the container of the character nearest to the point. */
+    /** The smallest region around the block of the character nearest to the point. */
     public Rectangle regionRectangle(Point point) {
-        int containerIndex = containerIndex(nearestCharacterIndex(point));
-        List<Region> regions = regionsAroundContainers.get(containerIndex);
-        return regions.isEmpty() ? containerRectangles.get(containerIndex) :
+        int blockIndex = blockIndex(nearestCharacterIndex(point));
+        List<Region> regions = regionsAroundBlocks.get(blockIndex);
+        return regions.isEmpty() ? blockRectangles.get(blockIndex) :
                 regions.getFirst().rectangle();
     }
 
-    private int containerIndex(int characterIndex) {
-        int containerIndex =
-                Collections.binarySearch(containerStartCharacterIndexes, characterIndex);
-        return containerIndex >= 0 ? containerIndex : -containerIndex - 2;
+    private int blockIndex(int characterIndex) {
+        int blockIndex =
+                Collections.binarySearch(blockStartCharacterIndexes, characterIndex);
+        return blockIndex >= 0 ? blockIndex : -blockIndex - 2;
     }
 
     /**
-     * The container on that side. In the smallest region around the container, the nearest of
+     * The block on that side. In the smallest region around the block, the nearest of
      * the other regions that it is divided into, else in the next larger region, and so on. In
-     * that region, its nearest container on that side, else its first container. Null if there is
+     * that region, its nearest block on that side, else its first block. Null if there is
      * none.
      */
-    public Rectangle nudgedContainerRectangle(Rectangle containerRectangle, boolean horizontal,
-                                              boolean forward) {
-        int containerIndex = containerRectangles.indexOf(containerRectangle);
-        for (Region region : regionsAroundContainers.get(containerIndex)) {
+    public Rectangle nudgedBlockRectangle(Rectangle blockRectangle, boolean horizontal,
+                                          boolean forward) {
+        int blockIndex = blockRectangles.indexOf(blockRectangle);
+        for (Region region : regionsAroundBlocks.get(blockIndex)) {
             List<Region> neighborRegions = new ArrayList<>(childRegions(region));
             neighborRegions.removeIf(neighborRegion ->
-                    neighborRegion.containerIndexes().contains(containerIndex));
+                    neighborRegion.blockIndexes().contains(blockIndex));
             Region neighborRegion =
-                    regionOnThatSide(containerRectangle, neighborRegions, horizontal, forward);
+                    regionOnThatSide(blockRectangle, neighborRegions, horizontal, forward);
             if (neighborRegion == null)
                 continue;
-            List<Region> containerRegions = neighborRegion.containerIndexes().stream()
-                                                          .map(this::containerRegion)
+            List<Region> blockRegions = neighborRegion.blockIndexes().stream()
+                                                          .map(this::blockRegion)
                                                           .toList();
-            Region containerRegion =
-                    regionOnThatSide(containerRectangle, containerRegions, horizontal, forward);
-            return (containerRegion != null ? containerRegion : containerRegions.getFirst())
+            Region blockRegion =
+                    regionOnThatSide(blockRectangle, blockRegions, horizontal, forward);
+            return (blockRegion != null ? blockRegion : blockRegions.getFirst())
                     .rectangle();
         }
         return null;
     }
 
-    /** The regions that the region is divided into, with a region for each container alone. */
+    /** The regions that the region is divided into, with a region for each block alone. */
     private List<Region> childRegions(Region region) {
         Set<Region> childRegions = new LinkedHashSet<>();
-        for (int containerIndex : region.containerIndexes()) {
-            List<Region> regions = regionsAroundContainers.get(containerIndex);
+        for (int blockIndex : region.blockIndexes()) {
+            List<Region> regions = regionsAroundBlocks.get(blockIndex);
             int regionIndex = regions.indexOf(region);
-            childRegions.add(regionIndex == 0 ? containerRegion(containerIndex) :
+            childRegions.add(regionIndex == 0 ? blockRegion(blockIndex) :
                     regions.get(regionIndex - 1));
         }
         return List.copyOf(childRegions);
     }
 
-    private Region containerRegion(int containerIndex) {
-        return new Region(containerRectangles.get(containerIndex), List.of(containerIndex));
+    private Region blockRegion(int blockIndex) {
+        return new Region(blockRectangles.get(blockIndex), List.of(blockIndex));
     }
 
     /**

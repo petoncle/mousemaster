@@ -35,7 +35,7 @@ public class CaptureCorpus {
             {"hn", "https://news.ycombinator.com/"},
             {"vscode", "https://vscode.dev/"},
             {"wikipedia", "https://en.wikipedia.org/wiki/Computer_vision"},
-            {"containers", "containers.html"},
+            {"blocks", "blocks.html"},
             {"characters", "characters.html"},
     };
 
@@ -69,8 +69,8 @@ public class CaptureCorpus {
             })()
             """;
 
-    private static final String containersScript = """
-            [...document.querySelectorAll('[data-container]')].map(element => {
+    private static final String blocksScript = """
+            [...document.querySelectorAll('[data-block]')].map(element => {
               const box = element.getBoundingClientRect();
               return [box.left, box.top, box.width, box.height].join('\\t');
             }).join('\\n')
@@ -259,7 +259,7 @@ public class CaptureCorpus {
                 url.startsWith("https:") ? url : directory.resolve(url).toUri().toString()));
         Thread.sleep(settleMillis);
         String rows = evaluate(targetsScript);
-        String containerRows = evaluate(containersScript);
+        String blockRows = evaluate(blocksScript);
         String characterRows = evaluate(charactersScript);
         byte[] png = Base64.getDecoder().decode(
                 send("Page.captureScreenshot", params("format", "png")).get("data")
@@ -273,11 +273,11 @@ public class CaptureCorpus {
                 targets.add(target);
         }
         Files.write(directory.resolve(name + ".tsv"), targets);
-        if (!containerRows.isEmpty()) {
-            List<String> containers = new ArrayList<>();
-            for (String row : containerRows.split("\n"))
-                containers.add(pixelRectangle(row.split("\t")));
-            Files.write(directory.resolve(name + "-containers.tsv"), containers);
+        if (!blockRows.isEmpty()) {
+            List<String> blocks = new ArrayList<>();
+            for (String row : blockRows.split("\n"))
+                blocks.add(pixelRectangle(row.split("\t")));
+            Files.write(directory.resolve(name + "-blocks.tsv"), blocks);
         }
         if (!characterRows.isEmpty()) {
             List<String> characters = new ArrayList<>();

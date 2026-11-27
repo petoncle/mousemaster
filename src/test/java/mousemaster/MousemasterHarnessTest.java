@@ -17,7 +17,7 @@ class MousemasterHarnessTest {
 
     private static List<Command> ranCommands() throws IOException {
         MousemasterHarness harness = new MousemasterHarness(Path.of("configuration/vim.properties"),
-                List.of(MousemasterHarness.container(0, 0, "The quick brown fox", "jumps over it")));
+                List.of(MousemasterHarness.block(0, 0, "The quick brown fox", "jumps over it")));
         harness.moveMouse(5, 10);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl w j enter wait-200 g e " +
                      "+leftctrl l -leftctrl wait-100 esc");

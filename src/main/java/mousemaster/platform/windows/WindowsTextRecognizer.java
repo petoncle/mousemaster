@@ -6,7 +6,7 @@ import com.sun.jna.platform.win32.Guid;
 import com.sun.jna.ptr.IntByReference;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
-import mousemaster.TextContainer;
+import mousemaster.TextBlock;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.TextRecognizer;
 import mousemaster.platform.windows.WindowsGraphicsCapture.Combase;
@@ -92,9 +92,9 @@ public class WindowsTextRecognizer implements TextRecognizer {
             if (!engineByLanguage.containsKey(language))
                 engineByLanguage.put(language, engine(language));
             Pointer engine = engineByLanguage.get(language);
-            List<TextContainer> containers = new ArrayList<>();
+            List<TextBlock> blocks = new ArrayList<>();
             if (engine == null)
-                return new RecognizedText(containers);
+                return new RecognizedText(blocks);
             for (DesktopCapture capture : captures) {
                 Pointer bitmap = bitmap(capture);
                 Pointer result;
@@ -105,13 +105,13 @@ public class WindowsTextRecognizer implements TextRecognizer {
                     release(bitmap);
                 }
                 try {
-                    containers.addAll(TextContainer.containers(ocrLines(result, capture), capture));
+                    blocks.addAll(TextBlock.blocks(ocrLines(result, capture), capture));
                 }
                 finally {
                     release(result);
                 }
             }
-            return new RecognizedText(containers);
+            return new RecognizedText(blocks);
         });
     }
 

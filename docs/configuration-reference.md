@@ -287,13 +287,13 @@ normal-mode.wheel.max-velocity=2000
     line in the reading order.
   - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
     cell. A nudge that ends on a blank continues to the next character.
-  - With `ocr-unit=container`, a nudge goes to the nearest container on that side. It looks first
-    in the smallest [region](#ocr-ui-hints) around the container, then in the next larger
-    region. In a region, the containers or regions that share rows or columns with the container
+  - With `ocr-unit=block`, a nudge goes to the nearest block on that side. It looks first
+    in the smallest [region](#ocr-ui-hints) around the block, then in the next larger
+    region. In a region, the blocks or regions that share rows or columns with the block
     come first.
     Then come the others that are fully on that side, and then those that overlap it with their
-    center on that side. Into a region of more than one container, the nudge goes to the nearest
-    container of the region on that side.
+    center on that side. Into a region of more than one block, the nudge goes to the nearest
+    block of the region on that side.
   - The mouse or the target goes to the [hotspot](#hotspots) of the new cell. If no cell is on
     that side, it does not move.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
@@ -941,7 +941,7 @@ hint-mode.overlay.group-column-count=5
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
 | `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
-| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-container`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [container or its region](#ocr-ui-hints). An indicator layer with `target-container` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ui-order` point. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
+| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block or its region](#ocr-ui-hints). An indicator layer with `target-block` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ui-order` point. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.
@@ -1255,25 +1255,25 @@ text-hint-mode.overlay.ocr-unit=word
 
 - The capture rules of [vision UI hints](#vision-ui-hints) apply.
 - The words that are together on the screen, such as a column, a sidebar or a card, are in one
-  container. Two words are in the same container if they are near, they have the same
-  background, and no line is between them. A highlighted item of a list stays in the container of
-  the list. Line numbers are a container of their own.
-- The containers make a tree of regions. All the text is a region. A region is divided into rows,
+  block. Two words are in the same block if they are near, they have the same
+  background, and no line is between them. A highlighted item of a list stays in the block of
+  the list. Line numbers are a block of their own.
+- The blocks make a tree of regions. All the text is a region. A region is divided into rows,
   or into columns, at each gap that goes fully across it and is 60% of its widest such gap or
-  more. Of the two divisions, the one whose smallest region has the most containers is used. With
-  a tie, the division at the widest gap is used. Each region of more than one container is divided
-  again in the same way. The region of a container is the smallest region around it.
-- The reading order is container by container, then line by line. The gaps that go fully across
-  the screen give the order of the containers. The gaps from left to right give rows. Without
+  more. Of the two divisions, the one whose smallest region has the most blocks is used. With
+  a tie, the division at the widest gap is used. Each region of more than one block is divided
+  again in the same way. The region of a block is the smallest region around it.
+- The reading order is block by block, then line by line. The gaps that go fully across
+  the screen give the order of the blocks. The gaps from left to right give rows. Without
   them, the gaps from top to bottom give columns. Each row or column gets its order in the same
-  way. Without either kind of gap, the top container comes first, and the others get their
+  way. Without either kind of gap, the top block comes first, and the others get their
   order in the same way.
 - On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
   scan is faster, and the text stays at 150% of its size or more.
 - On macOS, Apple Vision can miss a column of line numbers.
 
 **`ocr-unit`**: The [object of the text](#points-of-the-text) that gets a hint: `character`,
-`word`, `long-word`, `line` or `container`. Default: `word`.
+`word`, `long-word`, `line` or `block`. Default: `word`.
 
 - The gaps in the ink of a word give the cells of its characters. Characters whose ink touches
   get equal parts of that ink.
@@ -1282,10 +1282,10 @@ text-hint-mode.overlay.ocr-unit=word
 A switch between two modes that differ only by `ocr-unit` builds the hints from the text of the last
 scan: it does not scan again.
 
-A gap between two lines of a container that has room for one line or more is empty lines. Each
-empty line is a cell at the left edge of the container, with each `ocr-unit`. The number of empty
+A gap between two lines of a block that has room for one line or more is empty lines. Each
+empty line is a cell at the left edge of the block, with each `ocr-unit`. The number of empty
 lines is the height of the gap divided by the pitch of the lines. The pitch is the height of a
-line plus the smallest gap between two lines of the container.
+line plus the smallest gap between two lines of the block.
 
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
 Default: none, which is the first language of the Windows profile that has its OCR installed. If
@@ -1314,11 +1314,11 @@ search-mode.overlay.filter=matches
 | `match-pattern` | –       | The pattern whose matches the overlay finds. |
 | `filter`        | `none`  | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`, if the pattern has a text. Else, the hints of the `ocr-unit`, without labels. |
 
-- A match is on the text of a container, whatever the `syntax` of the pattern: its lines, with a
+- A match is on the text of a block, whatever the `syntax` of the pattern: its lines, with a
   line break between two lines. Each character is at its [column](#points-of-the-text), and a
   blank column is a space: a line starts with its indentation. An empty line has no text.
 - In a `regular-expression`, `^` and `$` match at the start and the end of each line. `\A` and `\z`
-  match at the start and the end of the container.
+  match at the start and the end of the block.
 - In a `regular-expression`, a letter after `\` is no uppercase letter for `case=letter`: `\S`
   is a class.
 - A pattern that is not valid matches nothing. A pattern match stops after 50 milliseconds with no
@@ -1405,10 +1405,10 @@ object of the text:
 | `character` | A letter with its combining marks, another character, or an empty line. A blank column between two characters of a line counts as a character. A move that ends on it continues to the next character. |
 | `word` | Letters, digits and `_`, or other characters that are not a blank. `foo.bar` has three words: `foo`, `.` and `bar`. An empty line is a word. |
 | `long-word` | The characters between two blanks. `foo.bar` is one long word. An empty line is a long word. |
-| `line` | The words of one row of a container, or an empty line. |
-| `sentence` | The words up to a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after them. A sentence does not go out of its container. An empty line is a sentence. |
-| `gap` | The empty lines between two paragraphs of a container. |
-| `container` | The words of a [container](#ocr-ui-hints), and its empty lines. |
+| `line` | The words of one row of a block, or an empty line. |
+| `sentence` | The words up to a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after them. A sentence does not go out of its block. An empty line is a sentence. |
+| `gap` | The empty lines between two paragraphs of a block. |
+| `block` | The words of a [block](#ocr-ui-hints), and its empty lines. |
 
 | Point | Without a multiplier | With a [multiplier](#multiplier) n |
 |-------|----------------------|------------------------------------|
@@ -1434,9 +1434,9 @@ object of the text:
   a `previous-` point goes to the first character.
 - A percent rounds up: of four lines, `middle-line` goes to the second. More than 100 percent does
   not move the target.
-- A column has the median width of the characters of the container. A wide character takes two
+- A column has the median width of the characters of the block. A wide character takes two
   columns, and a blank between two words takes one column. The columns of a line start at
-  the left edge of its container. A line end takes no column, and an empty line takes one. A blank
+  the left edge of its block. A line end takes no column, and an empty line takes one. A blank
   at the column gives the character after it, and a column past the end gives the last character.
 - A point that finds no character does not move the target: `gap-start` outside a gap, or
   `first-gap` in a text with no gap.
@@ -2154,8 +2154,8 @@ search-mode.delete-field-to.previous-character=+backspace
   character shows as text, and a space is a no-break space. The field is in `<span class=field>`,
   the range in `<span class=range>`, and the character after the caret in `<span id=caret>`: at
   the end of the text, that span has a space. The style sheet gives the look:
-  `#caret { background-color: #C0CAF5; }` is a block caret. In a mode without a field, `{fieldtext}`
-  shows nothing.
+  `#caret { background-color: #C0CAF5; }` fills the character after the caret. In a mode without a
+  field, `{fieldtext}` shows nothing.
 
 A jump to a word of the screen takes a few keys: you type the start of the word, then the label
 of its hint. The same letters write into the field and select a hint:

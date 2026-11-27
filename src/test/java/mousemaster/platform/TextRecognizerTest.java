@@ -4,7 +4,7 @@ import mousemaster.Os;
 import mousemaster.Point;
 import mousemaster.RecognizedText;
 import mousemaster.Rectangle;
-import mousemaster.TextContainer;
+import mousemaster.TextBlock;
 import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.macos.MacosTextRecognizer;
 import mousemaster.platform.windows.WindowsTextRecognizer;
@@ -39,7 +39,7 @@ class TextRecognizerTest {
     @Test
     void aWordHasItsBoxInDesktopCoordinates() throws IOException {
         List<Word> firstLine = recognizer.recognize(List.of(capture("hn.png", 2)), null)
-                                         .containers().getFirst().lines().getFirst();
+                                         .blocks().getFirst().lines().getFirst();
         assertTrue(firstLine.stream().anyMatch(word -> word.text().equals("News") &&
                                                        word.rectangle().contains(624, 61)));
     }
@@ -48,22 +48,22 @@ class TextRecognizerTest {
     void aLanguageThatIsNotTheFirstOfTheProfileReads() throws IOException {
         assertFalse(recognizer.recognize(List.of(capture("hn.png", 2)),
                         Locale.forLanguageTag("fr-FR"))
-                .containers().isEmpty());
+                .blocks().isEmpty());
     }
 
     @Test
     void aLanguageWithNoOpticalCharacterRecognitionReadsNothing() throws IOException {
         assumeFalse(Os.macos, "Apple Vision reads Japanese");
         assertEquals(List.of(),
-                recognizer.recognize(List.of(capture("hn.png", 2)), Locale.JAPANESE).containers());
+                recognizer.recognize(List.of(capture("hn.png", 2)), Locale.JAPANESE).blocks());
     }
 
     /** Apple Vision puts the title of this window half a pixel above the capture. */
     @Test
     void eachWordIsInsideItsCapture() throws IOException {
         DesktopCapture capture = capture("textedit.png", 1);
-        for (TextContainer container : recognizer.recognize(List.of(capture), null).containers())
-            for (List<Word> line : container.lines())
+        for (TextBlock block : recognizer.recognize(List.of(capture), null).blocks())
+            for (List<Word> line : block.lines())
                 for (Word word : line)
                     assertEquals(word.rectangle(), word.rectangle().intersection(capture.rectangle()));
     }
@@ -73,9 +73,9 @@ class TextRecognizerTest {
     void appleVisionReadsEachLineInItsScript() throws IOException {
         assumeTrue(Os.macos);
         List<String> lines = new ArrayList<>();
-        for (TextContainer container : recognizer.recognize(
-                List.of(capture("scripts.png", 2)), null).containers())
-            for (List<Word> line : container.lines())
+        for (TextBlock block : recognizer.recognize(
+                List.of(capture("scripts.png", 2)), null).blocks())
+            for (List<Word> line : block.lines())
                 lines.add(String.join(" ", line.stream().map(Word::text).toList()));
         assertEquals(List.of("The quick brown fox jumps over the lazy dog.",
                 "我们今天去公园散步，天气很好。", "東京は日本の首都です。ひらがなとカタカナ。",
@@ -83,38 +83,39 @@ class TextRecognizerTest {
                 "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
     }
 
-    /** The data-container elements of containers.html, in their order. */
-    private static List<Rectangle> blocks() throws IOException {
-        List<Rectangle> blocks = new ArrayList<>();
+    /** The data-block elements of blocks.html, in their order. */
+    private static List<Rectangle> htmlBlocks() throws IOException {
+        List<Rectangle> htmlBlocks = new ArrayList<>();
         for (String row : Files.readAllLines(
-                Path.of("src/test/resources/vision/containers-containers.tsv"))) {
+                Path.of("src/test/resources/vision/blocks-blocks.tsv"))) {
             String[] parts = row.split("\t");
             int x = Integer.parseInt(parts[0]), y = Integer.parseInt(parts[1]);
-            blocks.add(new Rectangle(x, y, Integer.parseInt(parts[2]) - x,
+            htmlBlocks.add(new Rectangle(x, y, Integer.parseInt(parts[2]) - x,
                     Integer.parseInt(parts[3]) - y));
         }
-        return blocks;
+        return htmlBlocks;
     }
 
     @Test
-    void theContainersOfAPageAreItsBlocksInOrder() throws IOException {
+    void theBlocksOfAPageAreItsHtmlBlocksInOrder() throws IOException {
         assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
-        List<Rectangle> blocks = blocks();
-        List<Set<Integer>> blockIndexesOfContainers = new ArrayList<>();
-        for (TextContainer container : recognizer.recognize(
-                List.of(capture("containers.png", 2)), null).containers()) {
-            Set<Integer> blockIndexes = new TreeSet<>();
-            for (List<Word> line : container.lines())
+        List<Rectangle> htmlBlocks = htmlBlocks();
+        List<Set<Integer>> htmlBlockIndexesOfBlocks = new ArrayList<>();
+        for (TextBlock block : recognizer.recognize(
+                List.of(capture("blocks.png", 2)), null).blocks()) {
+            Set<Integer> htmlBlockIndexes = new TreeSet<>();
+            for (List<Word> line : block.lines())
                 for (Word word : line)
-                    for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++)
-                        if (blocks.get(blockIndex).contains(word.rectangle().center().x(),
-                                word.rectangle().center().y()))
-                            blockIndexes.add(blockIndex);
-            if (!blockIndexes.isEmpty())
-                blockIndexesOfContainers.add(blockIndexes);
+                    for (int htmlBlockIndex = 0; htmlBlockIndex < htmlBlocks.size();
+                         htmlBlockIndex++)
+                        if (htmlBlocks.get(htmlBlockIndex).contains(
+                                word.rectangle().center().x(), word.rectangle().center().y()))
+                            htmlBlockIndexes.add(htmlBlockIndex);
+            if (!htmlBlockIndexes.isEmpty())
+                htmlBlockIndexesOfBlocks.add(htmlBlockIndexes);
         }
-        assertEquals(IntStream.range(0, blocks.size()).mapToObj(Set::of).toList(),
-                blockIndexesOfContainers);
+        assertEquals(IntStream.range(0, htmlBlocks.size()).mapToObj(Set::of).toList(),
+                htmlBlockIndexesOfBlocks);
     }
 
     /**
@@ -123,43 +124,43 @@ class TextRecognizerTest {
      * cards, and the settings.
      */
     @Test
-    void theRegionOfEachContainerOfAPageIsTheGroupOfBlocksAroundIt() throws IOException {
+    void theRegionOfEachBlockOfAPageIsTheGroupOfHtmlBlocksAroundIt() throws IOException {
         assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
-        List<Rectangle> blocks = blocks();
+        List<Rectangle> htmlBlocks = htmlBlocks();
         Set<Integer> bar = Set.of(0, 1), underTheBar = Set.of(2, 3, 4, 5, 6, 7, 8, 9, 10),
                 article = Set.of(3, 4, 5), listing = Set.of(4, 5),
                 cards = Set.of(6, 7, 8, 9, 10), settings = Set.of(8, 9, 10);
-        List<TextContainer> containers =
-                recognizer.recognize(List.of(capture("containers.png", 2)), null).containers();
-        RecognizedText text = new RecognizedText(containers);
-        List<Point> firstWordCenters = containers.stream()
-                .map(container -> container.lines().getFirst().getFirst().rectangle().center())
+        List<TextBlock> blocks =
+                recognizer.recognize(List.of(capture("blocks.png", 2)), null).blocks();
+        RecognizedText text = new RecognizedText(blocks);
+        List<Point> firstWordCenters = blocks.stream()
+                .map(block -> block.lines().getFirst().getFirst().rectangle().center())
                 .toList();
-        List<Set<Integer>> regionBlockIndexes = new ArrayList<>();
+        List<Set<Integer>> regionHtmlBlockIndexes = new ArrayList<>();
         for (Point firstWordCenter : firstWordCenters) {
             Rectangle region = text.regionRectangle(firstWordCenter);
-            regionBlockIndexes.add(IntStream.range(0, blocks.size())
-                    .filter(blockIndex -> firstWordCenters.stream().anyMatch(center ->
+            regionHtmlBlockIndexes.add(IntStream.range(0, htmlBlocks.size())
+                    .filter(htmlBlockIndex -> firstWordCenters.stream().anyMatch(center ->
                             region.contains(center.x(), center.y()) &&
-                            blocks.get(blockIndex).contains(center.x(), center.y())))
+                            htmlBlocks.get(htmlBlockIndex).contains(center.x(), center.y())))
                     .boxed().collect(Collectors.toSet()));
         }
         assertEquals(List.of(bar, bar, underTheBar, article, listing, listing, cards, cards,
-                settings, settings, settings), regionBlockIndexes);
+                settings, settings, settings), regionHtmlBlockIndexes);
     }
 
     @Test
     void fewerThan2PercentOfTheCharacterCentersOfThePagesAreOutsideTheirCharacter()
             throws IOException {
         int characterCount = 0, offCharacterCount = 0;
-        for (String page : List.of("characters", "containers")) {
+        for (String page : List.of("characters", "blocks")) {
             List<String[]> pageCharacters = Files.readAllLines(
                     Path.of("src/test/resources/vision/" + page + "-characters.tsv")).stream()
                                                  .map(row -> row.split("\t", -1))
                                                  .toList();
-            for (TextContainer container : recognizer.recognize(
-                    List.of(capture(page + ".png", 2)), null).containers()) {
-                for (List<Word> line : container.lines()) {
+            for (TextBlock block : recognizer.recognize(
+                    List.of(capture(page + ".png", 2)), null).blocks()) {
+                for (List<Word> line : block.lines()) {
                     for (Word word : line) {
                         List<String[]> wordCharacters = new ArrayList<>();
                         for (String[] pageCharacter : pageCharacters)

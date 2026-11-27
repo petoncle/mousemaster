@@ -57,7 +57,7 @@ class FieldTest {
         Path configurationPath = Files.createTempFile("field", ".properties");
         Files.write(configurationPath, lineByKey.values());
         MousemasterHarness harness = new MousemasterHarness(configurationPath,
-                List.of(MousemasterHarness.container(0, 0, "foo(bar) Bar baz fête ê^xÊ Ő")));
+                List.of(MousemasterHarness.block(0, 0, "foo(bar) Bar baz fête ê^xÊ Ő")));
         harness.moveMouse(5, 10);
         harness.keys("wait-1 f1 wait-100");
         return harness;
