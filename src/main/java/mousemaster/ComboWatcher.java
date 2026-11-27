@@ -1510,25 +1510,29 @@ public class ComboWatcher {
                 commandRunner.run(command, comboCompletingKeyEvent, multiplier());
         commands.removeIf(command -> command instanceof Command.SetCopyDestinationTo ||
                                      command instanceof Command.SetPasteSourceTo);
+        if (commands.stream().anyMatch(Command.ClearMultiplier.class::isInstance))
+            multiplierNumbers.clear();
         // Before the other commands: a key can write and then go to a match of the new text.
+        boolean fieldCommandTakesMultiplier = false;
         for (Command command : commands) {
             if (command instanceof Command.WriteField) {
                 if (comboCompletingKeyEvent != null && comboCompletingKeyEvent.typedText() != null)
                     hintManager.writeField(comboCompletingKeyEvent.typedText());
             }
-            else if (command instanceof Command.FieldCommand)
+            else if (command instanceof Command.FieldCommand) {
                 commandRunner.run(command, comboCompletingKeyEvent, multiplier());
+                fieldCommandTakesMultiplier |= CommandRunner.takesMultiplier(command);
+            }
         }
         commands.removeIf(Command.FieldCommand.class::isInstance);
-        if (commands.stream().anyMatch(Command.ClearMultiplier.class::isInstance))
-            multiplierNumbers.clear();
         if (commands.stream().anyMatch(Command.WriteMultiplier.class::isInstance))
             writeMultiplier(comboCompletingKeyEvent);
         else if (ofKeyEvent && !newCommands.isEmpty() &&
                  !virtualKeys.contains(comboCompletingKeyEvent.key()))
             multiplierNumberEnded = true;
         int multiplier = multiplier();
-        boolean takesMultiplier = commands.stream().anyMatch(CommandRunner::takesMultiplier);
+        boolean takesMultiplier = fieldCommandTakesMultiplier ||
+                                  commands.stream().anyMatch(CommandRunner::takesMultiplier);
         // Batch all mutations so the mode is rebuilt only once.
         boolean anyMutation = false;
         boolean anyStateChange = false;

@@ -541,6 +541,57 @@ class FieldTest {
         assertEquals(" ", harness.clipboardText());
     }
 
+    /** The second move goes one word: the first move removed the multiplier. */
+    @Test
+    void aMoveOfTheCaretTakesTheMultiplier() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.write.multiplier=_{leftctrl} +2",
+                "search-mode.move-caret-to.previous-word-start=+f2");
+        harness.keys("f o o space b a r space b a z +leftctrl 2 -leftctrl f2 x f2 y "
+                     + "+leftctrl c -leftctrl");
+        assertEquals("foo yxbar baz", harness.clipboardText());
+    }
+
+    @Test
+    void aMoveOfTheCaretOnTheKeyOfClearMultiplierDoesNotTakeTheMultiplier() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.write.multiplier=_{leftctrl} +2",
+                "search-mode.clear.multiplier=+f2",
+                "search-mode.move-caret-to.previous-word-start=+f2");
+        harness.keys("f o o space b a r space b a z +leftctrl 2 -leftctrl f2 x "
+                     + "+leftctrl c -leftctrl");
+        assertEquals("foo bar xbaz", harness.clipboardText());
+    }
+
+    /** Each write after a move is an undo step: a, then ba, then cba. */
+    @Test
+    void undoAndRedoTakeTheMultiplier() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.write.multiplier=_{leftctrl} +2",
+                "search-mode.move-caret-to.previous-character=+leftarrow",
+                "search-mode.undo.field=+f2",
+                "search-mode.redo.field=+f3");
+        harness.keys("a leftarrow b leftarrow c +leftctrl 2 -leftctrl f2 +leftctrl c -leftctrl");
+        assertEquals("a", harness.clipboardText());
+        harness.keys("+leftctrl 2 -leftctrl f3 +leftctrl c -leftctrl");
+        assertEquals("cba", harness.clipboardText());
+    }
+
+    @Test
+    void aCycleOfAFieldHistoryTakesTheMultiplier() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.write.multiplier=_{leftctrl} +2",
+                "search-mode.save.search-field-history=+f3",
+                "search-mode.clear.field=+f2",
+                "search-mode.cycle-previous.search-field-history=+uparrow",
+                "search-mode.cycle-next-completion.search-field-history=+downarrow");
+        harness.keys("f o o f3 f2 b a r f3 f2 b a z f3 f2 "
+                     + "+leftctrl 2 -leftctrl uparrow +leftctrl c -leftctrl");
+        assertEquals("bar", harness.clipboardText());
+        harness.keys("f2 b +leftctrl 2 -leftctrl downarrow +leftctrl c -leftctrl");
+        assertEquals("baz", harness.clipboardText());
+    }
+
     @Test
     void fieldtextMarksOnlyTheCaretWithoutARange() throws IOException {
         MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",

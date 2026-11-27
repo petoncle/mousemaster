@@ -62,6 +62,21 @@ public class CommandRunner {
                command instanceof MoveTargetToBracketOuterEnd ||
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
                command instanceof CycleNextPattern || command instanceof CyclePreviousPattern ||
+               command instanceof MoveCaretToNextObjectStart ||
+               command instanceof MoveCaretToPreviousObjectStart ||
+               command instanceof MoveCaretToNextObjectEnd ||
+               command instanceof MoveCaretToPreviousObjectEnd ||
+               command instanceof MoveCaretToObjectStart ||
+               command instanceof MoveCaretToObjectEnd ||
+               command instanceof DeleteFieldToNextObjectStart ||
+               command instanceof DeleteFieldToPreviousObjectStart ||
+               command instanceof DeleteFieldToNextObjectEnd ||
+               command instanceof DeleteFieldToPreviousObjectEnd ||
+               command instanceof DeleteFieldToObjectStart ||
+               command instanceof DeleteFieldToObjectEnd ||
+               command instanceof UndoField || command instanceof RedoField ||
+               command instanceof CycleNextFieldText || command instanceof CyclePreviousFieldText ||
+               command instanceof CycleNextCompletion || command instanceof CyclePreviousCompletion ||
                command instanceof NudgeUp || command instanceof NudgeDown ||
                command instanceof NudgeLeft || command instanceof NudgeRight ||
                command instanceof NudgeTargetUp || command instanceof NudgeTargetDown ||
@@ -221,35 +236,45 @@ public class CommandRunner {
             // Handled by ComboWatcher directly (it holds the key event and the pressed keys).
             case WriteField writeField -> {}
             case ClearField clearField -> hintManager.clearField();
-            case MoveCaretToNextObjectStart(TextObject textObject) -> hintManager.moveCaretTo(
-                    textObject, fieldText -> fieldText.nextObjectStartIndex(textObject));
-            case MoveCaretToPreviousObjectStart(TextObject textObject) -> hintManager.moveCaretTo(
-                    textObject, fieldText -> fieldText.previousObjectStartIndex(textObject));
-            case MoveCaretToNextObjectEnd(TextObject textObject) -> hintManager.moveCaretTo(
-                    textObject, fieldText -> fieldText.nextObjectEndIndex(textObject));
-            case MoveCaretToPreviousObjectEnd(TextObject textObject) -> hintManager.moveCaretTo(
-                    textObject, fieldText -> fieldText.previousObjectEndIndex(textObject));
-            case MoveCaretToObjectStart(TextObject textObject) -> hintManager.moveCaretTo(
-                    textObject, fieldText -> fieldText.objectStartIndex(textObject));
-            case MoveCaretToObjectEnd(TextObject textObject) -> hintManager.moveCaretTo(
-                    textObject, fieldText -> fieldText.objectEndIndex(textObject));
+            case MoveCaretToNextObjectStart(TextObject textObject) ->
+                    hintManager.moveCaretTo(textObject, fieldText ->
+                            fieldText.nextObjectStartIndex(textObject, multiplier));
+            case MoveCaretToPreviousObjectStart(TextObject textObject) ->
+                    hintManager.moveCaretTo(textObject, fieldText ->
+                            fieldText.previousObjectStartIndex(textObject, multiplier));
+            case MoveCaretToNextObjectEnd(TextObject textObject) ->
+                    hintManager.moveCaretTo(textObject, fieldText ->
+                            fieldText.nextObjectEndIndex(textObject, multiplier));
+            case MoveCaretToPreviousObjectEnd(TextObject textObject) ->
+                    hintManager.moveCaretTo(textObject, fieldText ->
+                            fieldText.previousObjectEndIndex(textObject, multiplier));
+            case MoveCaretToObjectStart(TextObject textObject) ->
+                    hintManager.moveCaretTo(textObject, fieldText ->
+                            fieldText.objectStartIndex(textObject, multiplier));
+            case MoveCaretToObjectEnd(TextObject textObject) ->
+                    hintManager.moveCaretTo(textObject, fieldText ->
+                            fieldText.objectEndIndex(textObject, multiplier));
             case MoveFieldRangeToAll moveFieldRangeToAll -> hintManager.moveFieldRangeToAll();
-            case DeleteFieldToNextObjectStart(TextObject textObject) -> hintManager.deleteFieldTo(
-                    fieldText -> fieldText.nextObjectStartIndex(textObject));
+            case DeleteFieldToNextObjectStart(TextObject textObject) ->
+                    hintManager.deleteFieldTo(fieldText ->
+                            fieldText.nextObjectStartIndex(textObject, multiplier));
             case DeleteFieldToPreviousObjectStart(TextObject textObject) ->
-                    hintManager.deleteFieldTo(
-                            fieldText -> fieldText.previousObjectStartIndex(textObject));
-            case DeleteFieldToNextObjectEnd(TextObject textObject) -> hintManager.deleteFieldTo(
-                    fieldText -> fieldText.nextObjectEndIndex(textObject));
+                    hintManager.deleteFieldTo(fieldText ->
+                            fieldText.previousObjectStartIndex(textObject, multiplier));
+            case DeleteFieldToNextObjectEnd(TextObject textObject) ->
+                    hintManager.deleteFieldTo(fieldText ->
+                            fieldText.nextObjectEndIndex(textObject, multiplier));
             case DeleteFieldToPreviousObjectEnd(TextObject textObject) ->
-                    hintManager.deleteFieldTo(
-                            fieldText -> fieldText.previousObjectEndIndex(textObject));
-            case DeleteFieldToObjectStart(TextObject textObject) -> hintManager.deleteFieldTo(
-                    fieldText -> fieldText.objectStartIndex(textObject));
-            case DeleteFieldToObjectEnd(TextObject textObject) -> hintManager.deleteFieldTo(
-                    fieldText -> fieldText.objectEndIndex(textObject));
-            case UndoField undoField -> hintManager.undoField();
-            case RedoField redoField -> hintManager.redoField();
+                    hintManager.deleteFieldTo(fieldText ->
+                            fieldText.previousObjectEndIndex(textObject, multiplier));
+            case DeleteFieldToObjectStart(TextObject textObject) ->
+                    hintManager.deleteFieldTo(fieldText ->
+                            fieldText.objectStartIndex(textObject, multiplier));
+            case DeleteFieldToObjectEnd(TextObject textObject) ->
+                    hintManager.deleteFieldTo(fieldText ->
+                            fieldText.objectEndIndex(textObject, multiplier));
+            case UndoField undoField -> hintManager.undoField(multiplier);
+            case RedoField redoField -> hintManager.redoField(multiplier);
             case CopyField copyField -> hintManager.copyField(platform);
             case CutField cutField -> hintManager.cutField(platform);
             case PasteField pasteField -> hintManager.pasteField(platform);
@@ -258,15 +283,17 @@ public class CommandRunner {
             case SetPasteSourceTo setPasteSourceTo ->
                     hintManager.setPasteSourceTo(setPasteSourceTo.registerName());
             case CycleNextFieldText cycleNextFieldText ->
-                    hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(), 1, false);
+                    hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(),
+                            true, multiplier, false);
             case CyclePreviousFieldText cyclePreviousFieldText ->
-                    hintManager.cycleFieldText(cyclePreviousFieldText.fieldHistoryName(), -1,
-                            false);
+                    hintManager.cycleFieldText(cyclePreviousFieldText.fieldHistoryName(),
+                            false, multiplier, false);
             case CycleNextCompletion cycleNextCompletion ->
-                    hintManager.cycleFieldText(cycleNextCompletion.fieldHistoryName(), 1, true);
+                    hintManager.cycleFieldText(cycleNextCompletion.fieldHistoryName(),
+                            true, multiplier, true);
             case CyclePreviousCompletion cyclePreviousCompletion ->
-                    hintManager.cycleFieldText(cyclePreviousCompletion.fieldHistoryName(), -1,
-                            true);
+                    hintManager.cycleFieldText(cyclePreviousCompletion.fieldHistoryName(),
+                            false, multiplier, true);
             case SaveFieldText saveFieldText ->
                     hintManager.saveFieldText(saveFieldText.fieldHistoryName());
             case UnsaveFieldText unsaveFieldText ->

@@ -35,55 +35,66 @@ public record FieldText(String text, int caretIndex, int rangeOtherEndIndex) {
         return new FieldText(text, index, rangeEnabled ? rangeOtherEndIndex : index);
     }
 
-    public int nextObjectStartIndex(TextObject textObject) {
+    public int nextObjectStartIndex(TextObject textObject, int multiplier) {
         return objectStartIndexes(textObject).stream()
                                              .filter(startIndex -> startIndex > caretIndex)
+                                             .skip(Math.max(1, multiplier) - 1)
                                              .findFirst()
                                              .orElse(text.length());
     }
 
-    public int previousObjectStartIndex(TextObject textObject) {
+    public int previousObjectStartIndex(TextObject textObject, int multiplier) {
         return objectStartIndexes(textObject).reversed()
                                              .stream()
                                              .filter(startIndex -> startIndex < caretIndex)
+                                             .skip(Math.max(1, multiplier) - 1)
                                              .findFirst()
                                              .orElse(0);
     }
 
-    public int nextObjectEndIndex(TextObject textObject) {
+    public int nextObjectEndIndex(TextObject textObject, int multiplier) {
         return objectEndIndexes(textObject).stream()
                                            .filter(endIndex -> endIndex > caretIndex)
+                                           .skip(Math.max(1, multiplier) - 1)
                                            .findFirst()
                                            .orElse(text.length());
     }
 
-    public int previousObjectEndIndex(TextObject textObject) {
+    public int previousObjectEndIndex(TextObject textObject, int multiplier) {
         return objectEndIndexes(textObject).reversed()
                                            .stream()
                                            .filter(endIndex -> endIndex < caretIndex)
+                                           .skip(Math.max(1, multiplier) - 1)
                                            .findFirst()
                                            .orElse(0);
     }
 
-    public int objectStartIndex(TextObject textObject) {
-        int objectIndex = caretObjectIndex(textObject);
+    public int objectStartIndex(TextObject textObject, int multiplier) {
+        int objectIndex = objectIndex(textObject, multiplier);
         return objectIndex < 0 ? caretIndex : objectStartIndexes(textObject).get(objectIndex);
     }
 
-    public int objectEndIndex(TextObject textObject) {
-        int objectIndex = caretObjectIndex(textObject);
+    public int objectEndIndex(TextObject textObject, int multiplier) {
+        int objectIndex = objectIndex(textObject, multiplier);
         return objectIndex < 0 ? caretIndex : objectEndIndexes(textObject).get(objectIndex);
     }
 
-    /** The object after the caret, or else the object before it. -1 if there is none. */
-    private int caretObjectIndex(TextObject textObject) {
+    /**
+     * The n-th object, where the first is the object after the caret, or else the object before
+     * it. -1 if there is none.
+     */
+    private int objectIndex(TextObject textObject, int multiplier) {
         List<Integer> startIndexes = objectStartIndexes(textObject);
         List<Integer> endIndexes = objectEndIndexes(textObject);
+        int caretObjectIndex = endIndexes.indexOf(caretIndex);
         for (int objectIndex = 0; objectIndex < startIndexes.size(); objectIndex++)
             if (startIndexes.get(objectIndex) <= caretIndex &&
-                caretIndex < endIndexes.get(objectIndex))
-                return objectIndex;
-        return endIndexes.indexOf(caretIndex);
+                caretIndex < endIndexes.get(objectIndex)) {
+                caretObjectIndex = objectIndex;
+                break;
+            }
+        return caretObjectIndex < 0 ? -1 : Math.min(caretObjectIndex + Math.max(1, multiplier) - 1,
+                startIndexes.size() - 1);
     }
 
     private List<Integer> objectStartIndexes(TextObject textObject) {

@@ -345,8 +345,10 @@ normal-mode.nudge.down=+j
 - `cycle-next` and `cycle-previous` of a hint and of a [pattern](#patterns) take the multiplier:
   they go n hints or n matches further. If fewer than n are left, the target does not move. With
   `cycle-wrap-enabled=true`, the count continues at the other end.
-- The [points of the text](#points-of-the-text) take the multiplier, but `matching-bracket` does
-  not.
+- The [points of the text](#points-of-the-text) take the multiplier, in `move-target-to`,
+  `move-caret-to` and `delete-field-to`. `matching-bracket` does not take it.
+- `undo.field` and `redo.field` take the multiplier: they go n steps back or forward. The
+  `cycle-` commands of a [field history](#field-history) take it too: they go n texts further.
 - A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
   the OS. It then plays n times, one play after the other. Another macro plays one time, and the
   commands of the keys that it presses take the multiplier.

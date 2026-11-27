@@ -1721,18 +1721,24 @@ public class HintManager implements ModeListener, MousePositionListener {
         return fieldText != null && fieldText.text().isEmpty();
     }
 
-    public void undoField() {
-        if (fieldText == null || fieldUndoSteps.isEmpty())
+    public void undoField(int multiplier) {
+        if (fieldText == null)
             return;
-        fieldRedoSteps.add(fieldText);
-        setFieldText(fieldUndoSteps.removeLast(), false);
+        for (int stepIndex = 0; stepIndex < Math.max(1, multiplier) && !fieldUndoSteps.isEmpty();
+             stepIndex++) {
+            fieldRedoSteps.add(fieldText);
+            setFieldText(fieldUndoSteps.removeLast(), false);
+        }
     }
 
-    public void redoField() {
-        if (fieldText == null || fieldRedoSteps.isEmpty())
+    public void redoField(int multiplier) {
+        if (fieldText == null)
             return;
-        fieldUndoSteps.add(fieldText);
-        setFieldText(fieldRedoSteps.removeLast(), false);
+        for (int stepIndex = 0; stepIndex < Math.max(1, multiplier) && !fieldRedoSteps.isEmpty();
+             stepIndex++) {
+            fieldUndoSteps.add(fieldText);
+            setFieldText(fieldRedoSteps.removeLast(), false);
+        }
     }
 
     public void saveFieldText(String fieldHistoryName) {
@@ -1755,11 +1761,12 @@ public class HintManager implements ModeListener, MousePositionListener {
             fieldHistory.save(fieldText.text());
     }
 
-    public void cycleFieldText(String fieldHistoryName, int offset, boolean completions) {
+    public void cycleFieldText(String fieldHistoryName, boolean forward, int multiplier,
+                               boolean completions) {
         if (fieldText == null)
             return;
-        String text = fieldHistory(fieldHistoryName).cycle(offset, fieldText.text(),
-                completions);
+        String text = fieldHistory(fieldHistoryName).cycle(
+                cycleOffset(forward, multiplier), fieldText.text(), completions);
         setFieldText(new FieldText(text, text.length(), text.length()), true);
     }
 
