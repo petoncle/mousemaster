@@ -2,6 +2,8 @@ package mousemaster.platform;
 
 import jdk.incubator.vector.FloatVector;
 import jdk.incubator.vector.VectorSpecies;
+import mousemaster.Os;
+import mousemaster.platform.macos.Accelerate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -866,6 +868,11 @@ public class OnnxModel {
     private static void addMatrixProduct(float[] a, int rowCount, int innerSize, float[] b,
                                          int bStart, int bStride, float[] c, int cStart,
                                          int cStride, int columnCount) {
+        if (Os.macos) {
+            Accelerate.addMatrixProduct(a, rowCount, innerSize, b, bStart, bStride, c, cStart,
+                    cStride, columnCount);
+            return;
+        }
         int length = species.length(), tileWidth = length == 4 ? 4 * length : 2 * length;
         int vectorColumnCount = vectorBound(columnCount);
         int tileColumnCount = vectorColumnCount / tileWidth * tileWidth;

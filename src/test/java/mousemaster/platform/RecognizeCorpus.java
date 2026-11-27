@@ -87,7 +87,7 @@ public class RecognizeCorpus {
                     Collections.shuffle(pageIndexes, new Random(round));
                 for (int pageIndex : pageIndexes) {
                     DesktopCapture capture =
-                            TextRecognizerTest.capture(pages.get(pageIndex) + ".png", 1);
+                            OnnxTextRecognizerTest.capture(pages.get(pageIndex) + ".png", 1);
                     long start = System.nanoTime();
                     RecognizedText text = recognizer.recognize(List.of(capture), null);
                     Duration runTime = Duration.ofNanos(System.nanoTime() - start);

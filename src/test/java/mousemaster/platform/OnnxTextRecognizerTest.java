@@ -1,13 +1,11 @@
 package mousemaster.platform;
 
-import mousemaster.Os;
+import mousemaster.MousemasterApplication;
 import mousemaster.Point;
 import mousemaster.RecognizedText;
 import mousemaster.Rectangle;
 import mousemaster.TextBlock;
 import mousemaster.platform.TextRecognizer.Word;
-import mousemaster.platform.macos.MacosTextRecognizer;
-import mousemaster.platform.windows.WindowsOnnxTextRecognizer;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -26,14 +24,11 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The text recognizer of the platform on the corpus. */
-class TextRecognizerTest {
+class OnnxTextRecognizerTest {
 
     private final TextRecognizer recognizer =
-            Os.macos ? new MacosTextRecognizer() : WindowsOnnxTextRecognizer.textRecognizer();
+            new OnnxTextRecognizer(MousemasterApplication::resourceStream);
 
     @Test
     void aWordHasItsBoxInDesktopCoordinates() throws IOException {
@@ -43,10 +38,11 @@ class TextRecognizerTest {
                                                        word.rectangle().contains(624, 61)));
     }
 
-    /** Apple Vision puts the title of this window half a pixel above the capture. */
+    /** The rectangle of a line grows around its text and stops at the edges of the capture. The
+     *  bottom edge of this page goes through its last line. */
     @Test
     void eachWordIsInsideItsCapture() throws IOException {
-        DesktopCapture capture = capture("textedit.png", 1);
+        DesktopCapture capture = capture("github.png", 2);
         for (TextBlock block : recognizer.recognize(List.of(capture), null).blocks())
             for (List<Word> line : block.lines())
                 for (Word word : line)
@@ -55,8 +51,7 @@ class TextRecognizerTest {
 
     /** The words of a line are in their order on the screen, from the left. */
     @Test
-    void appleVisionReadsEachLineInItsScript() throws IOException {
-        assumeTrue(Os.macos);
+    void eachLineIsReadInItsScript() throws IOException {
         List<String> lines = new ArrayList<>();
         for (TextBlock block : recognizer.recognize(
                 List.of(capture("scripts.png", 2)), null).blocks())
@@ -83,7 +78,6 @@ class TextRecognizerTest {
 
     @Test
     void theBlocksOfAPageAreItsHtmlBlocksInOrder() throws IOException {
-        assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
         List<Rectangle> htmlBlocks = htmlBlocks();
         List<Set<Integer>> htmlBlockIndexesOfBlocks = new ArrayList<>();
         for (TextBlock block : recognizer.recognize(
@@ -110,7 +104,6 @@ class TextRecognizerTest {
      */
     @Test
     void theRegionOfEachBlockOfAPageIsTheGroupOfHtmlBlocksAroundIt() throws IOException {
-        assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
         List<Rectangle> htmlBlocks = htmlBlocks();
         Set<Integer> bar = Set.of(0, 1), underTheBar = Set.of(2, 3, 4, 5, 6, 7, 8, 9, 10),
                 article = Set.of(3, 4, 5), listing = Set.of(4, 5),

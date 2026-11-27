@@ -1383,11 +1383,10 @@ ui-hint-mode.overlay.vision-min-size=6
 
 ### OCR UI hints
 
-The OCR engine reads the text of a screen capture: models in the executable on Windows, Apple
-Vision on macOS. On Windows, the models read Latin, Cyrillic, Greek, Chinese, Japanese, Korean,
-Arabic, Hebrew and Thai text, and a scan reads again only the lines whose pixels changed since the
-last scan. Each hint is on a piece of the text. OCR UI hints also work in an app that gives no text
-to the accessibility API.
+The OCR engine reads the text of a screen capture with models in the executable. The models read
+Latin, Cyrillic, Greek, Chinese, Japanese, Korean, Arabic, Hebrew and Thai text, and a scan reads
+again only the lines whose pixels changed since the last scan. Each hint is on a piece of the text.
+OCR UI hints also work in an app that gives no text to the accessibility API.
 
 ```properties
 text-hint-mode.overlay.type=ui-ocr
@@ -1412,7 +1411,6 @@ text-hint-mode.overlay.ocr-unit=word
   order in the same way.
 - On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
   scan is faster, and the text stays at 150% of its size or more.
-- On macOS, Apple Vision can miss a column of line numbers.
 
 **`ocr-unit`**: The [object of the text](#points-of-the-text) that gets a hint: `character`,
 `word`, `long-word`, `line` or `block`. Default: `word`.
@@ -1439,9 +1437,8 @@ line plus the smallest gap between two lines of the block.
 
 
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
-Default: none, which finds the script of each line on Windows and the language of each line on
-macOS. On Windows, the engine reads a language other than Chinese, Japanese, Korean, Arabic,
-Persian, Urdu, Hebrew and Thai as Latin, Cyrillic and Greek text.
+Default: none, which finds the script of each line. The engine reads a language other than
+Chinese, Japanese, Korean, Arabic, Persian, Urdu, Hebrew and Thai as Latin, Cyrillic and Greek text.
 
 ```properties
 text-hint-mode.overlay.ocr-language=fr-FR

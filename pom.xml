@@ -123,8 +123,10 @@
                             resource, so the compiled resource is handed to the linker. See
                             windows/versioninfo/mousemaster.rc. The profiles come from an
                             instrumented build: a session of use, and vision scans of the test
-                            screens. -->
+                            screens. GraalVM builds for x86-64-v3 by default, which a processor
+                            without AVX2 cannot run (issue #2). -->
                             <buildArgs>
+                                <buildArg>-march=compatibility</buildArg>
                                 <buildArg>-H:NativeLinkerOption=${project.build.directory}/mousemaster.res</buildArg>
                                 <buildArg>--pgo=${project.basedir}/windows/pgo/session.iprof.gz,${project.basedir}/windows/pgo/vision.iprof.gz</buildArg>
                             </buildArgs>
@@ -210,6 +212,7 @@
                                         <argument>--shared</argument>
                                         <argument>-march=x86-64-v3</argument>
                                         <argument>--link-at-build-time</argument>
+                                        <argument>--initialize-at-build-time=mousemaster.Os</argument>
                                         <argument>--pgo=${project.basedir}/windows/pgo/onnx-text-recognizer.iprof.gz</argument>
                                         <argument>--add-modules</argument>
                                         <argument>jdk.incubator.vector</argument>

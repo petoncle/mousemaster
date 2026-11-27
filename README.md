@@ -95,7 +95,7 @@ needs an Apple developer account I do not have, so macOS treats the app as unide
 has to be allowed by hand.
 
 mousemaster reads the keyboard through the Karabiner virtual HID device, so that driver and a few
-permissions are needed.
+permissions are needed. The driver needs macOS 13 or later.
 
 1. Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), which installs the virtual HID
    device, and allow its system extension when macOS asks.

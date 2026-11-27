@@ -64,7 +64,9 @@ jobs:
           retention-days: 7
 
   # Only the executable: native-image cannot cross compile, so the Intel half of the universal
-  # binary has to be built on an Intel runner and handed to build-macos.
+  # binary has to be built on an Intel runner and handed to build-macos. GraalVM builds it for
+  # x86-64-v3 by default. The virtual HID driver of libdriverkit needs macOS 13 or later, and each
+  # Intel Mac with macOS 13 has x86-64-v3.
   build-macos-intel:
     name: mousemaster on macos-15-intel
     runs-on: macos-15-intel
