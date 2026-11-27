@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -390,20 +391,20 @@ class TextHintTest {
         HintManager hintManager = hintManager(filterMode("ba"));
         hintManager.mouseMoved(5, 10);
         hintManager.cycleHint(true, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         hintManager.cycleHint(true, 1);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
         hintManager.cycleHint(false, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         hintManager.mouseMoved(55, 10);
         hintManager.cycleHint(true, 1);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
         hintManager.mouseMoved(85, 10);
         hintManager.cycleHint(false, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         hintManager.mouseMoved(45, 10);
         hintManager.cycleHint(true, 2);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
     }
 
     @Test
@@ -419,9 +420,9 @@ class TextHintTest {
         assertTrue(mode.hintMesh().cycleWrapEnabled());
         hintManager.mouseMoved(95, 10);
         hintManager.cycleHint(true, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         hintManager.cycleHint(false, 1);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
         assertFalse(hintManager.moveFailed());
     }
 
@@ -431,21 +432,21 @@ class TextHintTest {
         assertEquals(8, hintManager.hintMesh().hints().size());
         hintManager.mouseMoved(5, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         hintManager.cyclePattern("search-pattern", true, 1);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
         hintManager.cyclePattern("search-pattern", false, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         hintManager.mouseMoved(5, 10);
         hintManager.cyclePattern("search-pattern", true, 2);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
         hintManager.cyclePattern("search-pattern", true, 1);
-        assertEquals(new Point(90, 10), hintManager.target());
+        assertEquals(new Point(95, 10), hintManager.target());
         assertTrue(hintManager.moveFailed());
         hintManager = hintManager(patternMode("ba") + "search-pattern.cycle-wrap-enabled=true\n");
         hintManager.mouseMoved(95, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
-        assertEquals(new Point(50, 10), hintManager.target());
+        assertEquals(new Point(55, 10), hintManager.target());
         assertFalse(hintManager.moveFailed());
     }
 
@@ -576,9 +577,9 @@ class TextHintTest {
         MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
         harness.moveMouse(5, 10);
         harness.keys("t wait-100 2 n");
-        assertEquals(new Point(90, 10), harness.target());
+        assertEquals(new Point(95, 10), harness.target());
         harness.keys("p");
-        assertEquals(new Point(50, 10), harness.target());
+        assertEquals(new Point(55, 10), harness.target());
     }
 
     /** p goes to the match of a before the target, and not to the first match of ba. */
@@ -600,7 +601,7 @@ class TextHintTest {
         MousemasterHarness harness = new MousemasterHarness(configurationPath, containers);
         harness.moveMouse(5, 10);
         harness.keys("t wait-100 2 n");
-        assertEquals(new Point(90, 10), harness.target());
+        assertEquals(new Point(95, 10), harness.target());
         harness.keys("p");
         assertEquals(new Point(55, 10), harness.target());
     }
@@ -676,6 +677,42 @@ class TextHintTest {
         containers = List.of();
         assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") +
                 "text-hint-mode.line-indicator.area=target-line\n"), "line-indicator"));
+    }
+
+    @Test
+    void aContainerUnitGivesAHintToEachContainer() throws IOException {
+        containers = List.of(MousemasterHarness.container(0, 0, "left one", "left two"),
+                MousemasterHarness.container(300, 0, "right one"));
+        assertEquals(Set.of(new Rectangle(0, 0, 80, 40), new Rectangle(300, 0, 90, 20)),
+                hintManager(textHintMode("container")).hintMesh().hints().stream()
+                                                    .map(Hint::elementRectangle)
+                                                    .collect(Collectors.toSet()));
+    }
+
+    /** The region of the right container is all the text. */
+    @Test
+    void theContainerAndTheRegionOfTheTargetAreAreasThatDoNotShowWithAllTheText()
+            throws IOException {
+        containers = List.of(MousemasterHarness.container(0, 0, "left one", "left two"),
+                MousemasterHarness.container(0, 100, "left three"),
+                MousemasterHarness.container(300, 0, "right one"));
+        String areaLines = """
+                text-hint-mode.container-indicator.area=target-container
+                text-hint-mode.region-indicator.area=target-region
+                """;
+        HintManager hintManager = hintManager(textHintMode("word") + areaLines);
+        hintManager.mouseMoved(5, 10);
+        assertEquals(List.of(new Rectangle(0, 0, 80, 40)),
+                rectanglesOf(hintManager, "container-indicator"));
+        assertEquals(List.of(new Rectangle(0, 0, 100, 120)),
+                rectanglesOf(hintManager, "region-indicator"));
+        hintManager.mouseMoved(305, 10);
+        assertEquals(List.of(new Rectangle(300, 0, 90, 20)),
+                rectanglesOf(hintManager, "container-indicator"));
+        assertEquals(List.of(), rectanglesOf(hintManager, "region-indicator"));
+        containers = List.of(MousemasterHarness.container(0, 0, "alone"));
+        assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") + areaLines),
+                "container-indicator"));
     }
 
     private List<Rectangle> rectanglesOf(HintManager hintManager, String layerName) {

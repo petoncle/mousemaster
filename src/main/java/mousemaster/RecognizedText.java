@@ -6,8 +6,13 @@ import mousemaster.platform.UiAutomation.UiElement;
 
 import java.text.BreakIterator;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +20,7 @@ import java.util.TreeMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 public class RecognizedText {
 
@@ -51,17 +57,27 @@ public class RecognizedText {
     /** A gap is the empty lines between two paragraphs. */
     public enum TextObject {
 
-        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, GAP
+        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, GAP, CONTAINER
 
     }
 
+    /** A region of the screen in the tree of the containers, with its containers. */
+    private record Region(Rectangle rectangle, List<Integer> containerIndexes) {}
+
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
+    private static final double dividingGapMinWidestGapPercent = 0.6;
+    /** How far a container can go back over the edge that it faces and still be on that side. */
+    private static final int allowedFacingOverlapPixelCount = 4;
 
     private final List<TextContainer> containers;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
+    private final List<Integer> characterIndexesInCenterYOrder;
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
     private final List<Integer> containerStartCharacterIndexes = new ArrayList<>();
+    private final List<Rectangle> containerRectangles = new ArrayList<>();
+    /** For each container, the regions around it, from the smallest to all the text. */
+    private final List<List<Region>> regionsAroundContainers = new ArrayList<>();
 
     public RecognizedText(List<TextContainer> containers) {
         this.containers = containers;
@@ -143,6 +159,90 @@ public class RecognizedText {
                 lineCount++;
             }
         }
+        characterIndexesInCenterYOrder = IntStream.range(0, characters.size()).boxed().sorted(
+                Comparator.comparingDouble(characterIndex ->
+                        characters.get(characterIndex).rectangle().center().y())).toList();
+        for (int containerIndex = 0; containerIndex < containerStartCharacterIndexes.size();
+             containerIndex++) {
+            containerRectangles.add(Rectangle.union(characters.subList(
+                    containerStartCharacterIndexes.get(containerIndex),
+                    containerIndex + 1 < containerStartCharacterIndexes.size() ?
+                            containerStartCharacterIndexes.get(containerIndex + 1) :
+                            characters.size()).stream().map(TextCharacter::rectangle).toList()));
+            regionsAroundContainers.add(new ArrayList<>());
+        }
+        addRegions(IntStream.range(0, containerRectangles.size()).boxed().toList());
+    }
+
+    /**
+     * Adds the region of the containers, then divides it into rows or into columns, at each gap
+     * that goes across it and is 60 percent of its widest gap or more, and adds these regions in
+     * the same way. Of the rows and the columns, the division whose smallest region has the most
+     * containers, else the one at the widest gap: a division does not take one container away
+     * from the others when the other division does not have to.
+     */
+    private void addRegions(List<Integer> containerIndexes) {
+        if (containerIndexes.size() < 2)
+            return;
+        Region region = new Region(Rectangle.union(
+                containerIndexes.stream().map(containerRectangles::get).toList()),
+                containerIndexes);
+        for (int containerIndex : containerIndexes)
+            regionsAroundContainers.get(containerIndex).addFirst(region);
+        List<List<Integer>> rows = dividedContainerIndexes(containerIndexes, false);
+        List<List<Integer>> columns = dividedContainerIndexes(containerIndexes, true);
+        if (rows.size() == 1 && columns.size() == 1)
+            return;
+        int rowMinSize = rows.stream().mapToInt(List::size).min().orElse(0);
+        int columnMinSize = columns.stream().mapToInt(List::size).min().orElse(0);
+        boolean intoColumns = rows.size() == 1 || columns.size() > 1 &&
+                (columnMinSize > rowMinSize || columnMinSize == rowMinSize &&
+                 widestGap(containerIndexes, true) > widestGap(containerIndexes, false));
+        for (List<Integer> regionContainerIndexes : intoColumns ? columns : rows)
+            addRegions(regionContainerIndexes);
+    }
+
+    /** One list for each row or each column. */
+    private List<List<Integer>> dividedContainerIndexes(List<Integer> containerIndexes,
+                                                        boolean horizontal) {
+        List<Integer> order = sortedContainerIndexes(containerIndexes, horizontal);
+        int[] gaps = gaps(order, horizontal);
+        int widestGap = widestGap(containerIndexes, horizontal);
+        List<List<Integer>> dividedContainerIndexes = new ArrayList<>();
+        for (int orderIndex = 0; orderIndex < order.size(); orderIndex++) {
+            boolean dividingGap = widestGap > 0 &&
+                    gaps[orderIndex] >= widestGap * dividingGapMinWidestGapPercent;
+            if (orderIndex == 0 || dividingGap)
+                dividedContainerIndexes.add(new ArrayList<>());
+            dividedContainerIndexes.getLast().add(order.get(orderIndex));
+        }
+        return dividedContainerIndexes;
+    }
+
+    private int widestGap(List<Integer> containerIndexes, boolean horizontal) {
+        return Arrays.stream(gaps(sortedContainerIndexes(containerIndexes, horizontal),
+                horizontal)).max().orElse(0);
+    }
+
+    private List<Integer> sortedContainerIndexes(List<Integer> containerIndexes,
+                                                 boolean horizontal) {
+        return containerIndexes.stream().sorted(Comparator.comparingInt(containerIndex ->
+                horizontal ? containerRectangles.get(containerIndex).x() :
+                        containerRectangles.get(containerIndex).y())).toList();
+    }
+
+    /** The gap before each container, along the axis, after the containers before it. */
+    private int[] gaps(List<Integer> sortedContainerIndexes, boolean horizontal) {
+        int[] gaps = new int[sortedContainerIndexes.size()];
+        int end = Integer.MIN_VALUE;
+        for (int orderIndex = 0; orderIndex < sortedContainerIndexes.size(); orderIndex++) {
+            Rectangle rectangle = containerRectangles.get(sortedContainerIndexes.get(orderIndex));
+            int start = horizontal ? rectangle.x() : rectangle.y();
+            if (orderIndex > 0)
+                gaps[orderIndex] = Math.max(0, start - end);
+            end = Math.max(end, start + (horizontal ? rectangle.width() : rectangle.height()));
+        }
+        return gaps;
     }
 
     static boolean keyword(int codePoint) {
@@ -163,9 +263,11 @@ public class RecognizedText {
             case WORD -> TextObject.WORD;
             case LONG_WORD -> TextObject.LONG_WORD;
             case LINE -> TextObject.LINE;
+            case CONTAINER -> TextObject.CONTAINER;
         };
         Iterator<Word> words = lines.stream().flatMap(List::stream).iterator();
         Iterator<List<Word>> wordLines = lines.iterator();
+        Iterator<Rectangle> containerRectangleIterator = containerRectangles.iterator();
         List<UiElement> elements = new ArrayList<>();
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             if (!objectStart(textObject, characterIndex))
@@ -180,6 +282,7 @@ public class RecognizedText {
                         case LONG_WORD -> words.next().rectangle();
                         case LINE -> Rectangle.union(
                                 wordLines.next().stream().map(Word::rectangle).toList());
+                        case CONTAINER -> containerRectangleIterator.next();
                     }));
         }
         return elements;
@@ -746,7 +849,189 @@ public class RecognizedText {
             case LINE -> nextCharacterInSameLine(characterIndex);
             case SENTENCE -> !nextCharacter.sentenceStart();
             case GAP -> characters.get(characterIndex).emptyLine() && nextCharacter.emptyLine();
+            case CONTAINER -> Collections.binarySearch(containerStartCharacterIndexes,
+                    characterIndex + 1) < 0;
         };
+    }
+
+    public Rectangle textRectangle() {
+        return Rectangle.union(containerRectangles);
+    }
+
+    /** The smallest region around the container of the character nearest to the point. */
+    public Rectangle regionRectangle(Point point) {
+        int containerIndex = containerIndex(nearestCharacterIndex(point));
+        List<Region> regions = regionsAroundContainers.get(containerIndex);
+        return regions.isEmpty() ? containerRectangles.get(containerIndex) :
+                regions.getFirst().rectangle();
+    }
+
+    private int containerIndex(int characterIndex) {
+        int containerIndex =
+                Collections.binarySearch(containerStartCharacterIndexes, characterIndex);
+        return containerIndex >= 0 ? containerIndex : -containerIndex - 2;
+    }
+
+    /**
+     * The container on that side. In the smallest region around the container, the nearest of
+     * the other regions that it is divided into, else in the next larger region, and so on. In
+     * that region, its nearest container on that side, else its first container. Null if there is
+     * none.
+     */
+    public Rectangle nudgedContainerRectangle(Rectangle containerRectangle, boolean horizontal,
+                                              boolean forward) {
+        int containerIndex = containerRectangles.indexOf(containerRectangle);
+        for (Region region : regionsAroundContainers.get(containerIndex)) {
+            List<Region> neighborRegions = new ArrayList<>(childRegions(region));
+            neighborRegions.removeIf(neighborRegion ->
+                    neighborRegion.containerIndexes().contains(containerIndex));
+            Region neighborRegion =
+                    regionOnThatSide(containerRectangle, neighborRegions, horizontal, forward);
+            if (neighborRegion == null)
+                continue;
+            List<Region> containerRegions = neighborRegion.containerIndexes().stream()
+                                                          .map(this::containerRegion)
+                                                          .toList();
+            Region containerRegion =
+                    regionOnThatSide(containerRectangle, containerRegions, horizontal, forward);
+            return (containerRegion != null ? containerRegion : containerRegions.getFirst())
+                    .rectangle();
+        }
+        return null;
+    }
+
+    /** The regions that the region is divided into, with a region for each container alone. */
+    private List<Region> childRegions(Region region) {
+        Set<Region> childRegions = new LinkedHashSet<>();
+        for (int containerIndex : region.containerIndexes()) {
+            List<Region> regions = regionsAroundContainers.get(containerIndex);
+            int regionIndex = regions.indexOf(region);
+            childRegions.add(regionIndex == 0 ? containerRegion(containerIndex) :
+                    regions.get(regionIndex - 1));
+        }
+        return List.copyOf(childRegions);
+    }
+
+    private Region containerRegion(int containerIndex) {
+        return new Region(containerRectangles.get(containerIndex), List.of(containerIndex));
+    }
+
+    /**
+     * Of the regions fully on that side, those that share rows or columns with the origin first,
+     * the nearest one: the smallest gap to it plus two times the gap to its side. Else, of those
+     * that overlap the origin, the one whose center is the nearest on that side. Null if there is
+     * none.
+     */
+    private static Region regionOnThatSide(Rectangle origin, List<Region> regions,
+                                           boolean horizontal, boolean forward) {
+        for (boolean sharingRowsOrColumns : List.of(true, false)) {
+            Region nearestRegion = null;
+            long nearestDistance = 0;
+            for (Region region : regions) {
+                Rectangle rectangle = region.rectangle();
+                int facingGap = facingGap(origin, rectangle, horizontal, forward);
+                int sideGap = horizontal ?
+                        gap(origin.y(), origin.height(), rectangle.y(), rectangle.height()) :
+                        gap(origin.x(), origin.width(), rectangle.x(), rectangle.width());
+                if (facingGap < -allowedFacingOverlapPixelCount ||
+                    sharingRowsOrColumns && sideGap > 0)
+                    continue;
+                long distance = facingGap + 2L * sideGap;
+                if (nearestRegion == null || distance < nearestDistance) {
+                    nearestRegion = region;
+                    nearestDistance = distance;
+                }
+            }
+            if (nearestRegion != null)
+                return nearestRegion;
+        }
+        Point center = origin.center();
+        Region nearestRegion = null;
+        double nearestDistance = 0;
+        for (Region region : regions) {
+            Point regionCenter = region.rectangle().center();
+            double ahead = (forward ? 1 : -1) * (horizontal ? regionCenter.x() - center.x() :
+                    regionCenter.y() - center.y());
+            double distance =
+                    Math.hypot(regionCenter.x() - center.x(), regionCenter.y() - center.y());
+            if (!origin.intersection(region.rectangle()).isEmpty() && ahead > 0 &&
+                (nearestRegion == null || distance < nearestDistance)) {
+                nearestRegion = region;
+                nearestDistance = distance;
+            }
+        }
+        return nearestRegion;
+    }
+
+    /** The gap between the edge of the origin on that side and the edge of the other one. */
+    private static int facingGap(Rectangle origin, Rectangle other, boolean horizontal,
+                                 boolean forward) {
+        if (horizontal)
+            return forward ? other.x() - (origin.x() + origin.width()) :
+                    origin.x() - (other.x() + other.width());
+        return forward ? other.y() - (origin.y() + origin.height()) :
+                origin.y() - (other.y() + other.height());
+    }
+
+    /** 0 when the two spans overlap. */
+    private static int gap(int start, int length, int otherStart, int otherLength) {
+        return Math.max(0, Math.max(start, otherStart) -
+                           Math.min(start + length, otherStart + otherLength));
+    }
+
+    /**
+     * The center of the character of the cell that the point is on. Else of the character that is
+     * on the line nearest to the point, and the nearest to the point on that line. The point if
+     * no character is in the cell.
+     */
+    public Point cellCharacterCenter(Rectangle cell, Point point) {
+        List<TextCharacter> cellCharacters = new ArrayList<>();
+        for (int orderIndex = firstIndexFailing(characterIndexesInCenterYOrder.size(),
+                     index -> characters.get(characterIndexesInCenterYOrder.get(index))
+                                        .rectangle().center().y() < cell.y());
+             orderIndex < characterIndexesInCenterYOrder.size(); orderIndex++) {
+            TextCharacter character =
+                    characters.get(characterIndexesInCenterYOrder.get(orderIndex));
+            Point center = character.rectangle().center();
+            if (center.y() >= cell.y() + cell.height())
+                break;
+            if (cell.contains(center.x(), center.y()))
+                cellCharacters.add(character);
+        }
+        if (cellCharacters.isEmpty())
+            return point;
+        for (TextCharacter character : cellCharacters)
+            if (character.rectangle().nearestPixel(point.x(), point.y()).equals(point))
+                return character.rectangle().center();
+        Map<Integer, Double> lineDistanceByLineIndex = new HashMap<>();
+        for (TextCharacter character : cellCharacters) {
+            Rectangle rectangle = character.rectangle();
+            lineDistanceByLineIndex.merge(character.lineIndex(), Math.abs(Math.clamp(point.y(),
+                    rectangle.y(), rectangle.y() + rectangle.height()) - point.y()), Math::min);
+        }
+        int nearestLineIndex = Collections.min(lineDistanceByLineIndex.entrySet(),
+                Map.Entry.comparingByValue()).getKey();
+        return cellCharacters.stream()
+                             .filter(character -> character.lineIndex() == nearestLineIndex)
+                             .min(Comparator.comparingDouble(character ->
+                                     Math.abs(character.rectangle().center().x() - point.x())))
+                             .orElseThrow()
+                             .rectangle()
+                             .center();
+    }
+
+    /** The first index whose test fails, when the test passes for each index before it only. */
+    static int firstIndexFailing(int size, IntPredicate test) {
+        int low = 0;
+        int high = size;
+        while (low < high) {
+            int middle = (low + high) / 2;
+            if (test.test(middle))
+                low = middle + 1;
+            else
+                high = middle;
+        }
+        return low;
     }
 
     private boolean nextCharacterInSameWord(int characterIndex) {

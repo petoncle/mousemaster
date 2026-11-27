@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
@@ -274,6 +275,85 @@ class RecognizedTextTest {
         assertEquals(List.of(brace), patternMatchRectangles("^  \\{"));
         assertEquals(List.of(brace), patternMatchRectangles("\\{\\n\\n\\}"));
         assertEquals(List.of(new Rectangle(0, 40, 10, 20)), patternMatchRectangles("^$"));
+    }
+
+    /** Two columns of two containers, with the second container of the right column lower. */
+    private static List<TextContainer> twoColumns(boolean footer) {
+        List<TextContainer> containers = new ArrayList<>(List.of(
+                MousemasterHarness.container(0, 0, "left one", "left two"),
+                MousemasterHarness.container(0, 100, "left three"),
+                MousemasterHarness.container(300, 0, "right one"),
+                MousemasterHarness.container(300, 200, "right two")));
+        if (footer)
+            containers.add(MousemasterHarness.container(0, 600,
+                    "a footer under the two columns, as wide as the two"));
+        return containers;
+    }
+
+    @Test
+    void theRegionOfAContainerIsTheSmallestRegionAroundIt() {
+        RecognizedText text = new RecognizedText(twoColumns(true));
+        assertEquals(new Rectangle(0, 0, 100, 120), text.regionRectangle(new Point(5, 10)));
+        assertEquals(new Rectangle(300, 0, 90, 220), text.regionRectangle(new Point(305, 210)));
+        assertEquals(text.textRectangle(), text.regionRectangle(new Point(5, 610)));
+    }
+
+    /** The widest gap is 100: the region is divided at the gaps of 100 and 70, not at 50. */
+    @Test
+    void aRegionIsDividedAtEachGapOf60PercentOfItsWidestGapOrMore() {
+        RecognizedText text = new RecognizedText(List.of(
+                MousemasterHarness.container(0, 0, "one"),
+                MousemasterHarness.container(0, 120, "two"),
+                MousemasterHarness.container(0, 210, "three"),
+                MousemasterHarness.container(0, 280, "four")));
+        assertEquals(new Rectangle(0, 210, 50, 90), text.regionRectangle(new Point(5, 220)));
+        assertEquals(text.textRectangle(), text.regionRectangle(new Point(5, 130)));
+    }
+
+    @Test
+    void aContainerIsATextObjectWithItsPoints() {
+        RecognizedText text = new RecognizedText(twoColumns(false));
+        assertEquals(new Point(5, 110),
+                text.nextObjectStartCenter(TextObject.CONTAINER, new Point(15, 30), 1));
+        assertEquals(new Point(75, 30),
+                text.objectEndCenter(TextObject.CONTAINER, new Point(15, 10), 1));
+    }
+
+    @Test
+    void aNudgeGoesToTheNearestContainerOnThatSideThatSharesItsRows() {
+        RecognizedText text = new RecognizedText(twoColumns(false));
+        assertEquals(new Rectangle(300, 0, 90, 20),
+                text.nudgedContainerRectangle(new Rectangle(0, 0, 80, 40), true, true));
+    }
+
+    /**
+     * From the last container of the left column, the right column is not below as a whole, and
+     * the footer is.
+     */
+    @Test
+    void aNudgeGoesOutOfTheRegionAroundTheContainerOnlyToARegionFullyOnThatSide() {
+        Rectangle leftThree = new Rectangle(0, 100, 100, 20);
+        assertNull(new RecognizedText(twoColumns(false))
+                .nudgedContainerRectangle(leftThree, false, true));
+        assertEquals(new Rectangle(0, 600, 500, 20), new RecognizedText(twoColumns(true))
+                .nudgedContainerRectangle(leftThree, false, true));
+    }
+
+    @Test
+    void aNudgeIntoARegionGoesToItsNearestContainerOnThatSide() {
+        assertEquals(new Rectangle(300, 200, 90, 20), new RecognizedText(twoColumns(true))
+                .nudgedContainerRectangle(new Rectangle(0, 600, 500, 20), false, false));
+    }
+
+    /** The first line of the container starts after three blanks. */
+    @Test
+    void theCharacterOfAPointOnNoCharacterOfACellIsTheNearestOneOfTheNearestLine() {
+        RecognizedText text = new RecognizedText(
+                List.of(MousemasterHarness.container(0, 0, "   ab", "cdefgh")));
+        assertEquals(new Point(35, 10),
+                text.cellCharacterCenter(new Rectangle(0, 0, 60, 40), new Point(0, 0)));
+        assertEquals(new Point(45, 10),
+                text.cellCharacterCenter(new Rectangle(0, 0, 60, 40), new Point(41, 2)));
     }
 
     /** vim puts the cursor on the first character of a line for ^, and on the last one for $. */

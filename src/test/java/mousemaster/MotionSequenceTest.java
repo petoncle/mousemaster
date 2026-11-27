@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -155,6 +156,72 @@ class MotionSequenceTest {
                         MousemasterHarness.container(400, 0, "right one", "right two")), 5, 30);
         harness.keys("j");
         assertEquals(new Point(405, 10), harness.target());
+    }
+
+    /**
+     * A left column, a right column of two cards with the second one lower, and a footer under
+     * the two columns. Ctrl+W puts the target on the middle of the first character of a
+     * container.
+     */
+    private static List<TextContainer> columnsAndFooter(boolean footer) {
+        List<TextContainer> containers = new ArrayList<>(List.of(
+                MousemasterHarness.container(0, 0, "left one", "left two"),
+                MousemasterHarness.container(0, 100, "left three"),
+                MousemasterHarness.container(300, 0, "right one"),
+                MousemasterHarness.container(300, 200, "right two")));
+        if (footer)
+            containers.add(MousemasterHarness.container(0, 600,
+                    "a footer under the two columns, as wide as the two"));
+        return containers;
+    }
+
+    private static Point targetAfterCtrlW(boolean footer, int x, int y, String keys)
+            throws IOException {
+        MousemasterHarness harness = openContainers(columnsAndFooter(footer), x, y);
+        harness.keys(keys);
+        return harness.target();
+    }
+
+    @Test
+    void ctrlWThenHJKOrLGoesToTheNearestContainerOnThatSide() throws IOException {
+        assertEquals(new Point(305, 10),
+                targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl l"));
+        assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl j"));
+        assertEquals(new Point(5, 10), targetAfterCtrlW(true, 315, 10, "+leftctrl w -leftctrl h"));
+        assertEquals(new Point(305, 210),
+                targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl k"));
+    }
+
+    /** The right column is not below the left column as a whole. */
+    @Test
+    void ctrlWThenJAtTheEndOfAColumnGoesToTheFooterOrDoesNotMove() throws IOException {
+        assertEquals(new Point(5, 610),
+                targetAfterCtrlW(true, 15, 110, "+leftctrl w -leftctrl j"));
+        assertEquals(new Point(15, 110),
+                targetAfterCtrlW(false, 15, 110, "+leftctrl w -leftctrl j"));
+    }
+
+    @Test
+    void ctrlWThenWOrCapitalWGoesToTheNextOrThePreviousContainerWithAWrap() throws IOException {
+        assertEquals(new Point(305, 10),
+                targetAfterCtrlW(true, 15, 110, "+leftctrl w -leftctrl w"));
+        assertEquals(new Point(5, 10), targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl w"));
+        assertEquals(new Point(5, 610),
+                targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl W"));
+    }
+
+    /** As in vim, Ctrl can stay pressed for the second key. */
+    @Test
+    void ctrlWThenCtrlJIsCtrlWThenJ() throws IOException {
+        assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 10, "+leftctrl w j -leftctrl"));
+    }
+
+    @Test
+    void aMultiplierBeforeCtrlWGoesThatManyContainersOrAsFarAsItCan() throws IOException {
+        assertEquals(new Point(5, 610),
+                targetAfterCtrlW(true, 5, 10, "2 +leftctrl w -leftctrl j"));
+        assertEquals(new Point(5, 610),
+                targetAfterCtrlW(true, 5, 10, "3 +leftctrl w -leftctrl j"));
     }
 
     @Test
@@ -386,47 +453,47 @@ class MotionSequenceTest {
     @Test
     void rightBracketTwiceGoesToTheNextOpeningBraceOfTheFirstColumnOrToTheLastLine()
             throws IOException {
-        assertEquals(leftEdge(sections, 2, 1), targetAfter(sections, 1, 1, "] ]"));
-        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 2, 1, "] ]"));
-        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 4, 5, "] ]"));
-        assertEquals(leftEdge(sections, 14, 1), targetAfter(sections, 11, 1, "] ]"));
+        assertEquals(middle(sections, 2, 1), targetAfter(sections, 1, 1, "] ]"));
+        assertEquals(middle(sections, 11, 1), targetAfter(sections, 2, 1, "] ]"));
+        assertEquals(middle(sections, 11, 1), targetAfter(sections, 4, 5, "] ]"));
+        assertEquals(middle(sections, 14, 1), targetAfter(sections, 11, 1, "] ]"));
     }
 
     @Test
     void rightBracketAndLeftBracketGoToTheNextClosingBraceOfTheFirstColumnOrToTheLastLine()
             throws IOException {
-        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 1, 1, "] ["));
-        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 3, 5, "] ["));
-        assertEquals(leftEdge(sections, 13, 1), targetAfter(sections, 8, 1, "] ["));
-        assertEquals(leftEdge(sections, 14, 1), targetAfter(sections, 13, 1, "] ["));
+        assertEquals(middle(sections, 8, 1), targetAfter(sections, 1, 1, "] ["));
+        assertEquals(middle(sections, 8, 1), targetAfter(sections, 3, 5, "] ["));
+        assertEquals(middle(sections, 13, 1), targetAfter(sections, 8, 1, "] ["));
+        assertEquals(middle(sections, 14, 1), targetAfter(sections, 13, 1, "] ["));
     }
 
     @Test
     void leftBracketTwiceGoesToThePreviousOpeningBraceOfTheFirstColumnOrToTheFirstLine()
             throws IOException {
-        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 12, 5, "[ ["));
-        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 14, 3, "[ ["));
-        assertEquals(leftEdge(sections, 2, 1), targetAfter(sections, 11, 1, "[ ["));
-        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 2, 1, "[ ["));
+        assertEquals(middle(sections, 11, 1), targetAfter(sections, 12, 5, "[ ["));
+        assertEquals(middle(sections, 11, 1), targetAfter(sections, 14, 3, "[ ["));
+        assertEquals(middle(sections, 2, 1), targetAfter(sections, 11, 1, "[ ["));
+        assertEquals(middle(sections, 1, 1), targetAfter(sections, 2, 1, "[ ["));
     }
 
     @Test
     void leftBracketAndRightBracketGoToThePreviousClosingBraceOfTheFirstColumnOrToTheFirstLine()
             throws IOException {
-        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 12, 5, "[ ]"));
-        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 5, 9, "[ ]"));
-        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 1, 3, "[ ]"));
+        assertEquals(middle(sections, 8, 1), targetAfter(sections, 12, 5, "[ ]"));
+        assertEquals(middle(sections, 1, 1), targetAfter(sections, 5, 9, "[ ]"));
+        assertEquals(middle(sections, 1, 1), targetAfter(sections, 1, 3, "[ ]"));
     }
 
     /** The last and the first line count as one more brace: past them, nothing moves. */
     @Test
     void aBracketPairTakesTheMultiplierAndMovesNothingPastTheLastOrTheFirstLine()
             throws IOException {
-        assertEquals(leftEdge(sections, 11, 1), targetAfter(sections, 1, 1, "2 ] ]"));
-        assertEquals(leftEdge(sections, 14, 1), targetAfter(sections, 1, 1, "3 ] ]"));
+        assertEquals(middle(sections, 11, 1), targetAfter(sections, 1, 1, "2 ] ]"));
+        assertEquals(middle(sections, 14, 1), targetAfter(sections, 1, 1, "3 ] ]"));
         assertEquals(middle(sections, 1, 1), targetAfter(sections, 1, 1, "4 ] ]"));
-        assertEquals(leftEdge(sections, 8, 1), targetAfter(sections, 14, 3, "2 [ ]"));
-        assertEquals(leftEdge(sections, 1, 1), targetAfter(sections, 12, 5, "3 [ ["));
+        assertEquals(middle(sections, 8, 1), targetAfter(sections, 14, 3, "2 [ ]"));
+        assertEquals(middle(sections, 1, 1), targetAfter(sections, 12, 5, "3 [ ["));
         assertEquals(middle(sections, 12, 5), targetAfter(sections, 12, 5, "4 [ ["));
     }
 
@@ -905,8 +972,8 @@ class MotionSequenceTest {
 
     @Test
     void aSearchOfASpaceGoesOnToTheNextCharacterInItsDirection() throws IOException {
-        assertEquals(leftEdge(blanks, 1, 4), targetAfter(blanks, 1, 1, "/ space enter"));
-        assertEquals(leftEdge(blanks, 1, 4),
+        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "/ space enter"));
+        assertEquals(middle(blanks, 1, 4),
                 targetAfter(blanks, 1, 9, "+leftshift / -leftshift space enter"));
     }
 
@@ -975,34 +1042,33 @@ class MotionSequenceTest {
         assertEquals(middle(page, 1, 3), harness.target());
     }
 
-    /** A match mode puts the target on the left edge of the first character. */
+    /** The target goes to the middle of the first character of the match. */
     @Test
     void slashATextAndEnterGoToTheNextMatch() throws IOException {
-        assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter"));
+        assertEquals(middle(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter"));
     }
 
     /** A search is a regular expression: vim runs of the same patterns in the vim syntax. */
     @Test
     void aSearchIsARegularExpression() throws IOException {
-        assertEquals(leftEdge(numberedLines, 10, 6),
+        assertEquals(middle(numberedLines, 10, 6),
                 targetAfter(numberedLines, 1, 1, "/ backslash d backslash d enter"));
     }
 
     /** Without (?i), the uppercase I and T would find no it. */
     @Test
     void anInlineFlagOfASearchIgnoresTheCase() throws IOException {
-        assertEquals(leftEdge(prose, 2, 27), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 2, 27), targetAfter(prose, 1, 1,
                 "/ +leftshift 9 / -leftshift i +leftshift 0 i t -leftshift enter n"));
     }
 
     /** As \zs of vim: the match starts after the lookbehind. */
     @Test
     void aSearchWithALookbehindPutsTheTargetAfterIt() throws IOException {
-        assertEquals(leftEdge(prose, 2, 21), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 2, 21), targetAfter(prose, 1, 1,
                 "/ +leftshift 9 / , -leftshift = t +leftshift 0 -leftshift i m e s enter"));
     }
 
-    /** The target is on the left edge of the r, which is also the right edge of the =. */
     @Test
     void lAfterASearchGoesToTheSecondCharacterOfTheMatch() throws IOException {
         List<String> page = List.of("virtual-key.till=released");
@@ -1014,10 +1080,10 @@ class MotionSequenceTest {
     void nAndShiftNGoToTheNextAndThePreviousMatch() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
         harness.keys("/ t i m e s enter n");
-        assertEquals(leftEdge(prose, 3, 4), harness.target());
+        assertEquals(middle(prose, 3, 4), harness.target());
         harness.ranCommands().clear();
         harness.keys("+leftshift n -leftshift");
-        assertEquals(leftEdge(prose, 2, 20), harness.target());
+        assertEquals(middle(prose, 2, 20), harness.target());
         assertFalse(harness.ranCommands()
                            .contains(new Command.SwitchMode("vim-next-match-mode")));
     }
@@ -1027,9 +1093,9 @@ class MotionSequenceTest {
     void slashAndEnterWithNoTextRepeatTheSearchBefore() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
         harness.keys("/ t i m e s enter / enter");
-        assertEquals(leftEdge(prose, 3, 4), harness.target());
+        assertEquals(middle(prose, 3, 4), harness.target());
         harness.keys("+leftshift / -leftshift enter");
-        assertEquals(leftEdge(prose, 2, 20), harness.target());
+        assertEquals(middle(prose, 2, 20), harness.target());
     }
 
     /** ? does not also run /. Of the four matches of the, n goes to the one before. */
@@ -1037,10 +1103,10 @@ class MotionSequenceTest {
     void questionMarkSearchesBackwardAndThenNGoesOnBackward() throws IOException {
         MousemasterHarness harness = open(prose, 4, 1);
         harness.keys("+leftshift / -leftshift t h e enter");
-        assertEquals(leftEdge(prose, 2, 34), harness.target());
+        assertEquals(middle(prose, 2, 34), harness.target());
         assertFalse(harness.ranCommands().contains(new Command.SwitchMode("vim-search-mode")));
         harness.keys("n");
-        assertEquals(leftEdge(prose, 2, 8), harness.target());
+        assertEquals(middle(prose, 2, 8), harness.target());
     }
 
     @Test
@@ -1148,9 +1214,9 @@ class MotionSequenceTest {
     void nReadsTheLeftColumnToItsEndBeforeTheRightColumn() throws IOException {
         MousemasterHarness harness = openContainers(twoColumns, 5, 10);
         harness.keys("/ c a t enter");
-        assertEquals(new Point(0, 50), harness.target());
+        assertEquals(new Point(5, 50), harness.target());
         harness.keys("n");
-        assertEquals(new Point(400, 30), harness.target());
+        assertEquals(new Point(405, 30), harness.target());
     }
 
     /** The left column has a match at the height of the target: n does not go there. */
@@ -1158,26 +1224,26 @@ class MotionSequenceTest {
     void nFromALineWithNoMatchGoesToTheNextMatchOfItsColumn() throws IOException {
         MousemasterHarness harness = openContainers(twoColumns, 405, 10);
         harness.keys("/ c a t enter");
-        assertEquals(new Point(400, 30), harness.target());
+        assertEquals(new Point(405, 30), harness.target());
     }
 
     @Test
     void aSearchFindsATextWithASpace() throws IOException {
-        assertEquals(leftEdge(prose, 2, 17),
+        assertEquals(middle(prose, 2, 17),
                 targetAfter(prose, 1, 1, "/ o f space t i m e s enter"));
     }
 
     /** The a of lazy and was is no match. */
     @Test
     void anUppercaseLetterOfASearchFindsOnlyItself() throws IOException {
-        assertEquals(leftEdge(prose, 4, 1),
+        assertEquals(middle(prose, 4, 1),
                 targetAfter(prose, 1, 1, "/ +leftshift a -leftshift enter"));
     }
 
     @Test
     void aLowercaseLetterOfASearchFindsItWithADiacritic() throws IOException {
         List<String> page = List.of("x café");
-        assertEquals(leftEdge(page, 1, 6), targetAfter(page, 1, 1, "/ e enter"));
+        assertEquals(middle(page, 1, 6), targetAfter(page, 1, 1, "/ e enter"));
     }
 
     @Test
@@ -1201,22 +1267,22 @@ class MotionSequenceTest {
 
     @Test
     void escapeInTheSearchFieldKeepsTheSearchBefore() throws IOException {
-        assertEquals(leftEdge(prose, 3, 4),
+        assertEquals(middle(prose, 3, 4),
                 targetAfter(prose, 1, 1, "/ t i m e s enter / o f esc n"));
     }
 
     @Test
     void ctrlGGoesToTheNextMatchWhileYouTypeAndEnterStaysOnIt() throws IOException {
-        assertEquals(leftEdge(prose, 3, 4),
+        assertEquals(middle(prose, 3, 4),
                 targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl enter"));
     }
 
     /** The search wraps, as vim with wrapscan. */
     @Test
     void ctrlGAndNAfterTheLastMatchGoToTheFirstMatch() throws IOException {
-        assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 2, 20), targetAfter(prose, 1, 1,
                 "/ t i m e s +leftctrl g -leftctrl +leftctrl g -leftctrl enter"));
-        assertEquals(leftEdge(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter n n"));
+        assertEquals(middle(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter n n"));
     }
 
     @Test
@@ -1228,7 +1294,7 @@ class MotionSequenceTest {
     @Test
     void aLetterAfterCtrlGCountsFromTheMatchThatCtrlGLeft() throws IOException {
         List<String> page = List.of("xx ta tb ta");
-        assertEquals(leftEdge(page, 1, 10),
+        assertEquals(middle(page, 1, 10),
                 targetAfter(page, 1, 1, "/ t +leftctrl g -leftctrl a enter"));
     }
 
@@ -1236,21 +1302,21 @@ class MotionSequenceTest {
     @Test
     void backspaceAfterCtrlGCountsFromTheMatchThatCtrlGLeft() throws IOException {
         List<String> page = List.of("z tb tc tb");
-        assertEquals(leftEdge(page, 1, 6),
+        assertEquals(middle(page, 1, 6),
                 targetAfter(page, 1, 1, "/ t b +leftctrl g -leftctrl backspace enter"));
     }
 
     @Test
     void aLetterAfterCtrlTCountsFromTheCharacterBeforeTheMatch() throws IOException {
         List<String> page = List.of("x ta ta ta tb");
-        assertEquals(leftEdge(page, 1, 6), targetAfter(page, 1, 1,
+        assertEquals(middle(page, 1, 6), targetAfter(page, 1, 1,
                 "/ t +leftctrl g -leftctrl +leftctrl g -leftctrl +leftctrl t -leftctrl a enter"));
     }
 
     @Test
     void backspaceAfterCtrlGWrapsCountsFromTheCharacterBeforeTheMatch() throws IOException {
         List<String> page = List.of("tc tb x tb");
-        assertEquals(leftEdge(page, 1, 4),
+        assertEquals(middle(page, 1, 4),
                 targetAfter(page, 1, 7, "/ t b +leftctrl g -leftctrl backspace enter"));
     }
 
@@ -1258,7 +1324,7 @@ class MotionSequenceTest {
     void backspaceAfterCtrlTInABackwardSearchCountsFromTheMatchThatCtrlTLeft()
             throws IOException {
         List<String> page = List.of("tb tc tb z");
-        assertEquals(leftEdge(page, 1, 4), targetAfter(page, 1, 10,
+        assertEquals(middle(page, 1, 4), targetAfter(page, 1, 10,
                 "+leftshift / -leftshift t b +leftctrl t -leftctrl backspace enter"));
     }
 
@@ -1267,14 +1333,14 @@ class MotionSequenceTest {
     void backspaceAfterCtrlTWrapsInABackwardSearchCountsFromTheMatchThatCtrlTLeft()
             throws IOException {
         List<String> page = List.of("tc tb x tb");
-        assertEquals(leftEdge(page, 1, 1), targetAfter(page, 1, 7,
+        assertEquals(middle(page, 1, 1), targetAfter(page, 1, 7,
                 "+leftshift / -leftshift t b +leftctrl t -leftctrl backspace enter"));
     }
 
     @Test
     void noMatchAfterCtrlGPutsTheTargetOnTheMatchThatCtrlGLeft() throws IOException {
         List<String> page = List.of("xx ta tb ta");
-        assertEquals(leftEdge(page, 1, 4),
+        assertEquals(middle(page, 1, 4),
                 targetAfter(page, 1, 1, "/ t +leftctrl g -leftctrl q enter"));
     }
 
@@ -1297,7 +1363,7 @@ class MotionSequenceTest {
     void aLetterAfterCtrlGInABackwardSearchCountsFromTheCharacterAfterTheFirstOne()
             throws IOException {
         List<String> page = List.of("ta tb ta tc x");
-        assertEquals(leftEdge(page, 1, 7), targetAfter(page, 1, 13,
+        assertEquals(middle(page, 1, 7), targetAfter(page, 1, 13,
                 "+leftshift / -leftshift t +leftctrl t -leftctrl +leftctrl t -leftctrl " +
                 "+leftctrl g -leftctrl a enter"));
     }
@@ -1305,7 +1371,7 @@ class MotionSequenceTest {
     /** Without the history, Enter in the empty field would search "the" again, and go to "The". */
     @Test
     void upArrowRecallsTheSearchesBefore() throws IOException {
-        assertEquals(leftEdge(prose, 3, 4), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 3, 4), targetAfter(prose, 1, 1,
                 "/ t i m e s enter / t h e enter / uparrow uparrow enter"));
     }
 
@@ -1372,7 +1438,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 1, 1);
         Point start = harness.mouse();
         harness.keys("/ t i m e s");
-        assertEquals(leftEdge(prose, 2, 20), harness.target());
+        assertEquals(middle(prose, 2, 20), harness.target());
         assertEquals(start, harness.mouse());
     }
 
@@ -1389,7 +1455,7 @@ class MotionSequenceTest {
     void enterMovesTheMouseToTheMatch() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
         harness.keys("/ t i m e s enter");
-        assertEquals(leftEdge(prose, 2, 20), harness.mouse());
+        assertEquals(middle(prose, 2, 20), harness.mouse());
     }
 
     @Test
@@ -1407,12 +1473,6 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(lines, lineNumber, characterNumber);
         harness.keys(keys);
         return harness.target();
-    }
-
-    /** The left edge of the cell of a character that is not wide, at the height of its middle. */
-    private static Point leftEdge(List<String> lines, int lineNumber, int characterNumber) {
-        Point middle = middle(lines, lineNumber, characterNumber);
-        return new Point(middle.x() - MousemasterHarness.columnWidth / 2, middle.y());
     }
 
     /** The middle of the cell of the character: an empty line has a character wide cell. */
@@ -1474,6 +1534,14 @@ class MotionSequenceTest {
 
     private static int width(int codePoint) {
         return (Character.isIdeographic(codePoint) ? 2 : 1) * MousemasterHarness.columnWidth;
+    }
+
+    /** While Ctrl+W waits, a cell is a block: the lens would go above the block. */
+    @Test
+    void theLensDoesNotShowWhileCtrlWWaits() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("wait-200 +leftctrl w -leftctrl");
+        assertFalse(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
     }
 
 }

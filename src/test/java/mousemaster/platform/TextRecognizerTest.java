@@ -1,6 +1,8 @@
 package mousemaster.platform;
 
 import mousemaster.Os;
+import mousemaster.Point;
+import mousemaster.RecognizedText;
 import mousemaster.Rectangle;
 import mousemaster.TextContainer;
 import mousemaster.platform.TextRecognizer.Word;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -80,9 +83,8 @@ class TextRecognizerTest {
                 "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
     }
 
-    @Test
-    void theContainersOfAPageAreItsBlocksInOrder() throws IOException {
-        assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
+    /** The data-container elements of containers.html, in their order. */
+    private static List<Rectangle> blocks() throws IOException {
         List<Rectangle> blocks = new ArrayList<>();
         for (String row : Files.readAllLines(
                 Path.of("src/test/resources/vision/containers-containers.tsv"))) {
@@ -91,6 +93,13 @@ class TextRecognizerTest {
             blocks.add(new Rectangle(x, y, Integer.parseInt(parts[2]) - x,
                     Integer.parseInt(parts[3]) - y));
         }
+        return blocks;
+    }
+
+    @Test
+    void theContainersOfAPageAreItsBlocksInOrder() throws IOException {
+        assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
+        List<Rectangle> blocks = blocks();
         List<Set<Integer>> blockIndexesOfContainers = new ArrayList<>();
         for (TextContainer container : recognizer.recognize(
                 List.of(capture("containers.png", 2)), null).containers()) {
@@ -106,6 +115,37 @@ class TextRecognizerTest {
         }
         assertEquals(IntStream.range(0, blocks.size()).mapToObj(Set::of).toList(),
                 blockIndexesOfContainers);
+    }
+
+    /**
+     * The region of each block, drawn by hand: the bar at the top for its two blocks, the region
+     * under the bar for the side bar, the article, the listing of the article, the column of the
+     * cards, and the settings.
+     */
+    @Test
+    void theRegionOfEachContainerOfAPageIsTheGroupOfBlocksAroundIt() throws IOException {
+        assumeFalse(Os.macos, "Apple Vision does not read the column of line numbers");
+        List<Rectangle> blocks = blocks();
+        Set<Integer> bar = Set.of(0, 1), underTheBar = Set.of(2, 3, 4, 5, 6, 7, 8, 9, 10),
+                article = Set.of(3, 4, 5), listing = Set.of(4, 5),
+                cards = Set.of(6, 7, 8, 9, 10), settings = Set.of(8, 9, 10);
+        List<TextContainer> containers =
+                recognizer.recognize(List.of(capture("containers.png", 2)), null).containers();
+        RecognizedText text = new RecognizedText(containers);
+        List<Point> firstWordCenters = containers.stream()
+                .map(container -> container.lines().getFirst().getFirst().rectangle().center())
+                .toList();
+        List<Set<Integer>> regionBlockIndexes = new ArrayList<>();
+        for (Point firstWordCenter : firstWordCenters) {
+            Rectangle region = text.regionRectangle(firstWordCenter);
+            regionBlockIndexes.add(IntStream.range(0, blocks.size())
+                    .filter(blockIndex -> firstWordCenters.stream().anyMatch(center ->
+                            region.contains(center.x(), center.y()) &&
+                            blocks.get(blockIndex).contains(center.x(), center.y())))
+                    .boxed().collect(Collectors.toSet()));
+        }
+        assertEquals(List.of(bar, bar, underTheBar, article, listing, listing, cards, cards,
+                settings, settings, settings), regionBlockIndexes);
     }
 
     @Test

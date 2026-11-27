@@ -19,7 +19,6 @@ import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.IntFunction;
-import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
@@ -615,13 +614,16 @@ public class HintManager implements ModeListener, MousePositionListener {
         for (long nudge = 0; nudge < cellCount; nudge++) {
             Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
             if (nextCell == null) {
-                if (nudge == 0)
+                if (nudge == 0) {
                     moveFailed = true;
+                    return point;
+                }
                 break;
             }
             cell = nextCell;
         }
-        Point nudgedPoint = cell.center();
+        Point nudgedPoint = cellHotspot(cell, cell.center(), screenManager.screens(),
+                currentMode.hintMesh().type());
         if (!horizontal)
             keepVerticalNudgeColumn(nudgedPoint, columnX);
         return nudgedPoint;
@@ -634,6 +636,12 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
                                boolean forward, double columnX) {
+        if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+            currentMode.hintMesh().type().unit() == OcrUnit.CONTAINER) {
+            Rectangle container =
+                    recognizedText.nudgedContainerRectangle(cell, horizontal, forward);
+            return container == null ? null : nearestCell(cells, container.center());
+        }
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
             List<Rectangle> lines = recognizedText.lineRectangles();
             if (lines.isEmpty())
@@ -1495,8 +1503,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private ScreenFilter screenFilter(Area area) {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
-                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_MATCH,
-                 MATCHES ->
+                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_CONTAINER,
+                 TARGET_REGION, TARGET_MATCH, MATCHES ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -1840,16 +1848,21 @@ public class HintManager implements ModeListener, MousePositionListener {
         return source == AreaSizeSource.TARGET_CHARACTER ||
                source == AreaSizeSource.TARGET_WORD ||
                source == AreaSizeSource.TARGET_LINE ||
-               source == AreaSizeSource.TARGET_PARAGRAPH;
+               source == AreaSizeSource.TARGET_PARAGRAPH ||
+               source == AreaSizeSource.TARGET_CONTAINER ||
+               source == AreaSizeSource.TARGET_REGION;
     }
 
     /** Null when the last scan found no text. */
     private Rectangle targetTextRectangle(AreaSizeSource source) {
         Point target = target();
+        if (source == AreaSizeSource.TARGET_REGION)
+            return recognizedText.empty() ? null : recognizedText.regionRectangle(target);
         List<TextCharacter> unitCharacters = switch (source) {
             case TARGET_CHARACTER -> recognizedText.objectCharacters(TextObject.CHARACTER, target);
             case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
             case TARGET_LINE -> recognizedText.objectCharacters(TextObject.LINE, target);
+            case TARGET_CONTAINER -> recognizedText.objectCharacters(TextObject.CONTAINER, target);
             default -> recognizedText.paragraphCharacters(target);
         };
         return unitCharacters.isEmpty() ? null : Rectangle.union(
@@ -1901,6 +1914,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                         sizeWithoutInsets,
                         area.centerOrDefault()));
             }
+            case TARGET_CONTAINER, TARGET_REGION ->
+                    targetTextRectangle(size.source()).equals(recognizedText.textRectangle()) ?
+                            List.of() :
+                            List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
             default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
         };
     }
@@ -2268,7 +2285,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         PositionHistory savedPositionHistory = savedPositionHistory(hintMeshConfiguration);
         return hintMesh.savedHints(savedHints(savedPositionHistory, hintMesh.hints(), zoom))
                        .hotspotByKeySequence(hotspotByKeySequence(savedPositionHistory,
-                               hintMesh.hints(), zoom))
+                               hintMesh.hints(), zoom, hintMeshConfiguration.type()))
                        .build();
     }
 
@@ -2301,7 +2318,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private Map<List<Key>, Point> hotspotByKeySequence(PositionHistory savedPositionHistory,
-                                                     List<Hint> hints, Zoom zoom) {
+                                                     List<Hint> hints, Zoom zoom,
+                                                     HintMeshType type) {
         Map<Rectangle, Point> savedPositionByHintCell =
                 savedPositionByHintCell(savedPositionHistory);
         boolean hotspotsCentered = hotspotsCentered();
@@ -2316,30 +2334,36 @@ public class HintManager implements ModeListener, MousePositionListener {
             Point center = unzoomedHintCenter(hint, zoom);
             Point hotspot = savedPositionByHintCell.get(cell);
             if (hotspot == null && !hotspotsCentered)
-                hotspot = cellHotspot(cell, center, screens);
+                hotspot = cellHotspot(cell, center, screens, type);
             if (hotspot != null && (!hotspotsCentered || !hotspot.equals(center)))
                 hotspotByKeySequence.put(hint.keySequence(), zoom.zoomedPoint(hotspot));
         }
         return hotspotByKeySequence;
     }
 
-    private Point cellHotspot(Rectangle cell, Point center, Set<Screen> screens) {
+    private Point cellHotspot(Rectangle cell, Point center, Set<Screen> screens,
+                              HintMeshType type) {
         Screen screen = ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
+        Point cellPoint = new Point(hotspotCoordinate(cell, true), hotspotCoordinate(cell, false));
+        if (type.type() == HintMeshTypeType.UI_OCR)
+            cellPoint = recognizedText.cellCharacterCenter(cell, cellPoint);
         return screen.rectangle().nearestPoint(
-                Math.round(hotspotCoordinate(cell, true) + hotspotXOffset * screen.scale()),
-                Math.round(hotspotCoordinate(cell, false) + hotspotYOffset * screen.scale()));
+                Math.round(cellPoint.x() + hotspotXOffset * screen.scale()),
+                Math.round(cellPoint.y() + hotspotYOffset * screen.scale()));
     }
 
-    /** Where a cycle of the pattern puts the target in a match. */
+    /** Where a cycle of the pattern puts the target in a match: on the center of a character. */
     private Point matchTarget(Rectangle matchCell, PatternConfiguration pattern) {
         Rectangle cell = pattern.cellCharacterOffset() == 0 ? matchCell :
                 recognizedText.movedCharacterRectangle(matchCell, pattern.cellCharacterOffset());
+        Point characterCenter = recognizedText.cellCharacterCenter(cell,
+                new Point(cellCoordinate(cell, pattern.cellXPercent(), true),
+                        cellCoordinate(cell, pattern.cellYPercent(), false)));
         Point center = matchCell.center();
         Screen screen = ScreenManager.nearestScreenContaining(screenManager.screens(),
                 center.x(), center.y());
-        return screen.rectangle().nearestPoint(
-                Math.round(cellCoordinate(cell, pattern.cellXPercent(), true)),
-                Math.round(cellCoordinate(cell, pattern.cellYPercent(), false)));
+        return screen.rectangle().nearestPoint(Math.round(characterCenter.x()),
+                Math.round(characterCenter.y()));
     }
 
     private static boolean hasHotspot(Hint hint) {
@@ -2406,7 +2430,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                            .savedHints(savedHints(savedPositionHistory, hintMesh.hints(),
                                    currentZoom))
                            .hotspotByKeySequence(hotspotByKeySequence(savedPositionHistory,
-                                   hintMesh.hints(), currentZoom))
+                                   hintMesh.hints(), currentZoom, hintMeshConfiguration.type()))
                            .build();
         hintMeshStates.computeIfPresent(new HintMeshKey(hintMeshConfiguration.type(),
                         hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys(),
@@ -3290,7 +3314,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         for (Rectangle cell : cells) {
             Point savedPosition = savedPositionByHintCell.get(cell);
             hotspotByCell.put(cell, savedPosition != null ? savedPosition :
-                    cellHotspot(cell, cell.center(), screens));
+                    cellHotspot(cell, cell.center(), screens, currentMode.hintMesh().type()));
         }
         return hotspotByCell;
     }
@@ -3347,7 +3371,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                                               Map<Rectangle, Point> hotspotByCell,
                                               Point point, int offset) {
         IntFunction<Point> hotspot = hintIndex -> hotspotByCell.get(cells.get(hintIndex));
-        int firstHintIndexAfterPoint = firstIndexFailing(cells.size(),
+        int firstHintIndexAfterPoint = RecognizedText.firstIndexFailing(cells.size(),
                 hintIndex -> compareInReadingOrder(hotspot.apply(hintIndex), point) <= 0);
         if (offset > 0)
             return firstHintIndexAfterPoint + offset - 1;
@@ -3358,18 +3382,6 @@ public class HintManager implements ModeListener, MousePositionListener {
         return lastHintIndexBeforePoint + offset + 1;
     }
 
-    private static int firstIndexFailing(int size, IntPredicate test) {
-        int low = 0;
-        int high = size;
-        while (low < high) {
-            int middle = (low + high) / 2;
-            if (test.test(middle))
-                low = middle + 1;
-            else
-                high = middle;
-        }
-        return low;
-    }
 
     private int compareInReadingOrder(Point point, Point otherPoint) {
         int characterIndex = recognizedText.nearestCharacterIndex(point);

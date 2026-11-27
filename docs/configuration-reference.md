@@ -287,6 +287,15 @@ normal-mode.wheel.max-velocity=2000
     line in the reading order.
   - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
     cell. A nudge that ends on a blank continues to the next character.
+  - With `ocr-unit=container`, a nudge goes to the nearest container on that side. It looks first
+    in the smallest [region](#ocr-ui-hints) around the container, then in the next larger
+    region. In a region, the containers or regions that share rows or columns with the container
+    come first.
+    Then come the others that are fully on that side, and then those that overlap it with their
+    center on that side. Into a region of more than one container, the nudge goes to the nearest
+    container of the region on that side.
+  - The mouse or the target goes to the [hotspot](#hotspots) of the new cell. If no cell is on
+    that side, it does not move.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.
@@ -932,7 +941,7 @@ hint-mode.overlay.group-column-count=5
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
 | `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
-| `target-character`, `target-word`, `target-line`, `target-paragraph` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line or the paragraph. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ui-order` point. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
+| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-container`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [container or its region](#ocr-ui-hints). An indicator layer with `target-container` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ui-order` point. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.
@@ -1249,6 +1258,11 @@ text-hint-mode.overlay.ocr-unit=word
   container. Two words are in the same container if they are near, they have the same
   background, and no line is between them. A highlighted item of a list stays in the container of
   the list. Line numbers are a container of their own.
+- The containers make a tree of regions. All the text is a region. A region is divided into rows,
+  or into columns, at each gap that goes fully across it and is 60% of its widest such gap or
+  more. Of the two divisions, the one whose smallest region has the most containers is used. With
+  a tie, the division at the widest gap is used. Each region of more than one container is divided
+  again in the same way. The region of a container is the smallest region around it.
 - The reading order is container by container, then line by line. The gaps that go fully across
   the screen give the order of the containers. The gaps from left to right give rows. Without
   them, the gaps from top to bottom give columns. Each row or column gets its order in the same
@@ -1259,7 +1273,7 @@ text-hint-mode.overlay.ocr-unit=word
 - On macOS, Apple Vision can miss a column of line numbers.
 
 **`ocr-unit`**: The [object of the text](#points-of-the-text) that gets a hint: `character`,
-`word`, `long-word` or `line`. Default: `word`.
+`word`, `long-word`, `line` or `container`. Default: `word`.
 
 - The gaps in the ink of a word give the cells of its characters. Characters whose ink touches
   get equal parts of that ink.
@@ -1394,6 +1408,7 @@ object of the text:
 | `line` | The words of one row of a container, or an empty line. |
 | `sentence` | The words up to a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after them. A sentence does not go out of its container. An empty line is a sentence. |
 | `gap` | The empty lines between two paragraphs of a container. |
+| `container` | The words of a [container](#ocr-ui-hints), and its empty lines. |
 
 | Point | Without a multiplier | With a [multiplier](#multiplier) n |
 |-------|----------------------|------------------------------------|
@@ -1447,6 +1462,11 @@ presses nudge them. A press of `3` moves them a quarter across.
 |----------|---------|-------------|
 | `hotspots.cell-x-percent` | `0.5` | The place of the hotspot across its cell, from `0` to `1`. `1` is the last pixel of the cell. |
 | `hotspots.cell-y-percent` | `0.5` | The place of the hotspot down its cell, from `0` to `1`. |
+
+In a `ui-ocr` overlay, the hotspot is the center of a character of its cell. It is the character
+at the point that `cell-x-percent` and `cell-y-percent` give. Else, it is the nearest character on
+the nearest line to that point. A cell with no character, such as a match of blanks, keeps that
+point.
 
 The speed and nudge properties of `hotspots` are in [Movement properties](#movement-properties).
 
@@ -2218,7 +2238,7 @@ line-mode.cycle-next.character-pattern=+n
 | `case` | `letter` | `letter`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
 | `area` | – | Where the matches are. The values of the overlay `area`: `target-line` keeps the matches whose center is on the line of the target. Without an area, the matches are in all the text of the last scan. |
 | `cell-x-percent` | `0.5` | Where a cycle puts the target across the cell of a match, from `0` to `1`. `0` is the start of the match. |
-| `cell-y-percent` | `0.5` | Where a cycle puts the target down the cell of a match, from `0` to `1`. |
+| `cell-y-percent` | `0.5` | Where a cycle puts the target down the cell of a match, from `0` to `1`. The target then goes to the middle of a character, as a [hotspot](#hotspots) of a `ui-ocr` overlay does. |
 | `cell-character-offset` | `0` | The target goes in the character that is this number of [characters](#points-of-the-text) after the first character of the match. The count follows the reading order. A negative number counts the characters before it: `-1` puts the target on the character before the match. A match of blanks only has no character. There, the count starts at the blank: `-1` is the character before the blank, and `1` the character after it. |
 | `cycle-move-required` | `true` | If `true`, a cycle must move the target to another character. When the match of the cycle would keep the target on its character, the cycle takes the next match. With `false` and `cell-character-offset=-1`, the target can stay on the character just before a match. |
 | `cycle-wrap-enabled` | `false` | If `true`, the match after the last one is the first one, and the match before the first one is the last one. |

@@ -83,7 +83,7 @@ class FieldTest {
         MousemasterHarness harness = open("forced-active-keyboard-layout=00000409");
         harness.setCapslockOn(true);
         harness.keys("b +leftshift a -leftshift enter");
-        assertEquals(new Point(100, 10), harness.target());
+        assertEquals(new Point(105, 10), harness.target());
     }
 
     /** On fr-azerty, ^ is a dead key, and the app gets no half character. */
@@ -91,7 +91,7 @@ class FieldTest {
     void aDeadKeyWritesWithTheNextKey() throws IOException {
         MousemasterHarness harness = open("forced-active-keyboard-layout=fr-azerty");
         harness.keys("^ e ^ x ^ +leftshift e -leftshift enter");
-        assertEquals(new Point(240, 10), harness.target());
+        assertEquals(new Point(245, 10), harness.target());
         assertTrue(harness.passedKeyEvents()
                           .stream()
                           .noneMatch(keyEvent -> keyEvent.key().equals(Key.ofName("^"))));
@@ -399,9 +399,9 @@ class FieldTest {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
                 "search-pattern.cell-x-percent=0");
         harness.keys("b");
-        assertEquals(new Point(40, 10), harness.target());
+        assertEquals(new Point(45, 10), harness.target());
         harness.keys("a");
-        assertEquals(new Point(40, 10), harness.target());
+        assertEquals(new Point(45, 10), harness.target());
     }
 
     /** The hints stay those of the text: only the matches change. */
@@ -422,7 +422,7 @@ class FieldTest {
         harness.keys("b f8");
         assertEquals(new Point(155, 10), harness.target());
         harness.keys("a");
-        assertEquals(new Point(50, 10), harness.target());
+        assertEquals(new Point(55, 10), harness.target());
     }
 
     @Test
@@ -437,7 +437,7 @@ class FieldTest {
         MousemasterHarness harness = open("search-mode.overlay.target-follows=previous-match",
                 "search-pattern.cycle-wrap-enabled=true");
         harness.keys("b a");
-        assertEquals(new Point(140, 10), harness.target());
+        assertEquals(new Point(145, 10), harness.target());
     }
 
     @Test
