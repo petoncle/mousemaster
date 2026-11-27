@@ -49,6 +49,9 @@ public class QtManager {
                     extractDirectory.getAbsolutePath() + "/qt/bin");
         }
         // QtJambi expects DLLs in io.qt.library-path-override, and io.qt.library-path-override/../plugins/platforms
+        // The host of a native image resource URL is its module name, and QtJambi's classpath
+        // scan hashes such URLs: a DNS lookup each, which can take seconds.
+        System.setProperty("io.qt.no-classpath-to-resourcepath", "true");
 
 //        System.setProperty("QT_ENABLE_HIGHDPI_SCALING", "0");
 //        setEnv("QT_ENABLE_HIGHDPI_SCALING", "0");
