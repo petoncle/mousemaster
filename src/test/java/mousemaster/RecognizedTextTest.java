@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 
 import static mousemaster.RecognizedText.BracketPair.SQUARE_BRACKETS;
 import static mousemaster.RecognizedText.TextObject.CHARACTER;
@@ -354,6 +355,99 @@ class RecognizedTextTest {
                 text.cellCharacterCenter(new Rectangle(0, 0, 60, 40), new Point(0, 0)));
         assertEquals(new Point(45, 10),
                 text.cellCharacterCenter(new Rectangle(0, 0, 60, 40), new Point(41, 2)));
+    }
+
+    private static final Rectangle screen = new Rectangle(0, 0, 1920, 1080);
+
+    private static RecognizedText text(TextBlock... blocks) {
+        return new RecognizedText(List.of(blocks));
+    }
+
+    @Test
+    void aScrollOfThreeLinesGivesAnOffsetOfThreeLines() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "alpha one", "bravo two",
+                "charlie three", "delta four", "echo five"));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "delta four", "echo five"));
+        assertEquals(new Offset(0, -60), before.offsetIn(after, new Point(5, 70), screen));
+    }
+
+    @Test
+    void onlyTheWordsThatStayInTheAreaCount() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, IntStream.rangeClosed(1, 12)
+                .mapToObj(number -> "word" + number + " other" + number)
+                .toArray(String[]::new)));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "word11 other11",
+                "word12 other12"));
+        assertEquals(new Offset(0, -200), before.offsetIn(after, new Point(5, 210), screen));
+    }
+
+    /**
+     * The word item is on each line. One vote for each pair of words would give 20 votes to no
+     * move, and 6 to the move of the three lines that stay.
+     */
+    @Test
+    void aWordOnEachLineVotesLittleForEachLine() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, IntStream.rangeClosed(1, 20)
+                .mapToObj(number -> "item " + number).toArray(String[]::new)));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, IntStream.rangeClosed(18, 37)
+                .mapToObj(number -> "item " + number).toArray(String[]::new)));
+        assertEquals(new Offset(0, -340), before.offsetIn(after, new Point(5, 350), screen));
+    }
+
+    @Test
+    void aPageWithOtherWordsHasNoOffset() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "alpha one", "bravo two"));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "charlie three",
+                "delta four"));
+        assertNull(before.offsetIn(after, new Point(5, 10), screen));
+    }
+
+    /** Two of the eight words that stay vote for the offset, then one. */
+    @Test
+    void aQuarterOfTheWordsThatStayIsEnough() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "a1 a2 a3 a4 a5 a6 a7 a8"));
+        assertEquals(new Offset(0, 100), before.offsetIn(
+                text(MousemasterHarness.block(0, 100, "a1 a2 b3 b4 b5 b6 b7 b8")),
+                new Point(5, 10), screen));
+        assertNull(before.offsetIn(
+                text(MousemasterHarness.block(0, 100, "a1 b2 b3 b4 b5 b6 b7 b8")),
+                new Point(5, 10), screen));
+    }
+
+    /** A sidebar stays while the text next to it scrolls. */
+    @Test
+    void theOffsetIsTheOneOfTheBlockOfThePoint() {
+        TextBlock sidebar = MousemasterHarness.block(0, 0, "home", "files", "settings");
+        RecognizedText before = text(sidebar,
+                MousemasterHarness.block(400, 0, "one", "two", "three", "four"));
+        RecognizedText after = text(sidebar, MousemasterHarness.block(400, 0, "three", "four"));
+        assertEquals(new Offset(0, -40), before.offsetIn(after, new Point(405, 50), screen));
+        assertEquals(new Offset(0, 0), before.offsetIn(after, new Point(5, 10), screen));
+    }
+
+    /**
+     * Two words one or two pixels off their line outvote three words that agree, and they count
+     * as voters among the nine words that stay.
+     */
+    @Test
+    void offsetsTwoPixelsApartAddTheirVotes() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0,
+                "p1 p2 p3 p4 r1 r2 r3 q1 q2"));
+        RecognizedText after = text(MousemasterHarness.block(0, 60, "p1 p2"),
+                MousemasterHarness.block(60, 61, "p3"), MousemasterHarness.block(90, 62, "p4"),
+                MousemasterHarness.block(120, 200, "r1 r2 r3"));
+        assertEquals(new Offset(0, 60), before.offsetIn(after, new Point(5, 10), screen));
+    }
+
+    @Test
+    void ofTwoOffsetsWithAsManyNearVotesTheOneWithMoreExactVotesWins() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "w1 w2 w3 w4 w5 w6 w7 w8"));
+        assertEquals(new Offset(0, 60), before.offsetIn(text(
+                MousemasterHarness.block(0, 60, "w1 w2 w3 w4 w5"),
+                MousemasterHarness.block(150, 61, "w6 w7 w8")), new Point(5, 10), screen));
+        assertEquals(new Offset(0, 61), before.offsetIn(text(
+                MousemasterHarness.block(0, 60, "w1 w2 w3"),
+                MousemasterHarness.block(90, 61, "w4 w5 w6 w7 w8")), new Point(5, 10), screen));
     }
 
     /** vim puts the cursor on the first character of a line for ^, and on the last one for $. */

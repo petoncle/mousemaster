@@ -4434,10 +4434,11 @@ public class ConfigurationParser {
             case "overlay-center" -> TargetFollows.OVERLAY_CENTER;
             case "next-match" -> TargetFollows.NEXT_MATCH;
             case "previous-match" -> TargetFollows.PREVIOUS_MATCH;
+            case "text" -> TargetFollows.TEXT;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
-                    ": should be one of " +
-                    List.of("none", "overlay-center", "next-match", "previous-match"));
+                    ": should be one of " + List.of("none", "overlay-center", "next-match",
+                            "previous-match", "text"));
         };
     }
 

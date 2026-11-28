@@ -112,6 +112,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
     private Area lastScannedArea;
+    private boolean firstScanOfMode;
 
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
@@ -1271,6 +1272,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         areaCenterPoint(orderCenter);
                 pendingUiHintQuery =
                         pendingUiHintQuery(hintMeshConfiguration, newZoom, newScreenFilter);
+                firstScanOfMode = true;
                 currentMode = newMode;
                 currentZoom = newZoom;
                 screenFilter = newScreenFilter;
@@ -1485,6 +1487,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         PendingUiHintQuery pending = pendingUiHintQuery;
         pendingUiHintQuery = null;
+        boolean firstScan = firstScanOfMode;
+        firstScanOfMode = false;
         List<UiElement> uiElements;
         try {
             uiElements = pending.future().get();
@@ -1500,7 +1504,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         lastUiElements = uiElements;
         HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
+            RecognizedText previousText = recognizedText;
             recognizedText = vision.recognizedText();
+            if (!firstScan) {
+                Offset offset =
+                        previousText.offsetIn(recognizedText, target(), uiElementQueryArea);
+                if (offset != null && hintMeshConfiguration.targetFollows() == TargetFollows.TEXT)
+                    moveTargetWithText(offset);
+            }
             setMatchPattern(matchPattern(currentMode.hintMesh()));
         }
         // The query found other elements, which get other hints.
@@ -1515,6 +1526,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
+    }
+
+    private void moveTargetWithText(Offset offset) {
+        Point target = target();
+        if (!uiElementQueryArea.contains(target.x(), target.y()))
+            return;
+        Point movedTarget = new Point(target.x() + offset.x(), target.y() + offset.y());
+        moveTargetTo(uiElementQueryArea.contains(movedTarget.x(), movedTarget.y()) ?
+                movedTarget : recognizedText.nearestCharacterRectangle(movedTarget).center());
     }
 
     private ScreenFilter screenFilter(HintMeshConfiguration hintMeshConfiguration) {

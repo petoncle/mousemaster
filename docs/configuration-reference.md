@@ -1285,6 +1285,12 @@ text-hint-mode.overlay.ocr-unit=word
 A switch between two modes that differ only by `ocr-unit`, `ui-order` or `box-center` builds the
 hints from the text of the last scan: it does not scan again.
 
+With `overlay.target-follows=text`, after a new scan, the target stays on its text if that text
+moved. The move of the text is the offset by which the most words of the block of the target
+moved. The move counts only if a quarter or more of the words that are still in the area moved by
+it. If the text of the target left the area, the target goes to the nearest character in the
+area. A target outside the area does not move. The first scan of a mode does not move the target.
+
 A gap between two lines of a block that has room for one line or more is empty lines. Each
 empty line is a cell at the left edge of the block, with each `ocr-unit`. The number of empty
 lines is the height of the gap divided by the pitch of the lines. The pitch is the height of a
@@ -1358,7 +1364,7 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start point, when the overlay shows and when its matches change. At the start of the mode, the start point is where the target is. `previous-match` uses `cycle-previous`. When the cycle finds no match, the target goes to the start point. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start point where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. |
+| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start point, when the overlay shows and when its matches change. At the start of the mode, the start point is where the target is. `previous-match` uses `cycle-previous`. When the cycle finds no match, the target goes to the start point. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start point where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. With `text` and a [`ui-ocr`](#ocr-ui-hints) overlay, the target stays on its text after a scan. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 

@@ -68,6 +68,8 @@ public class RecognizedText {
     private static final double dividingGapMinWidestGapPercent = 0.6;
     /** How far a block can go back over the edge that it faces and still be on that side. */
     private static final int allowedFacingOverlapPixelCount = 4;
+    private static final int allowedOffsetDifferencePixelCount = 2;
+    private static final double minBestOffsetWordPercent = 0.25;
 
     private final List<TextBlock> blocks;
     private final List<List<Word>> lines;
@@ -852,6 +854,68 @@ public class RecognizedText {
             }
         }
         return nearestCharacterIndex;
+    }
+
+    public Offset offsetIn(RecognizedText newText, Point point, Rectangle scannedArea) {
+        if (characters.isEmpty())
+            return null;
+        List<Word> blockWords = blocks.get(blockIndex(nearestCharacterIndex(point))).lines()
+                                      .stream()
+                                      .flatMap(List::stream)
+                                      .toList();
+        Map<String, List<Rectangle>> newRectanglesByWordText = new HashMap<>();
+        for (List<Word> line : newText.lines)
+            for (Word word : line)
+                newRectanglesByWordText.computeIfAbsent(word.text(), text -> new ArrayList<>())
+                                       .add(word.rectangle());
+        Map<Offset, Double> voteByOffset = new HashMap<>();
+        for (Word word : blockWords) {
+            List<Rectangle> newRectangles =
+                    newRectanglesByWordText.getOrDefault(word.text(), List.of());
+            for (Rectangle newRectangle : newRectangles)
+                voteByOffset.merge(Offset.between(word.rectangle(), newRectangle),
+                        1d / newRectangles.size(), Double::sum);
+        }
+        Offset bestOffset = null;
+        double bestNearOffsetVote = 0;
+        for (Map.Entry<Offset, Double> entry : voteByOffset.entrySet()) {
+            double nearOffsetVote = nearOffsetVote(voteByOffset, entry.getKey());
+            if (nearOffsetVote > bestNearOffsetVote ||
+                nearOffsetVote == bestNearOffsetVote &&
+                entry.getValue() > voteByOffset.get(bestOffset)) {
+                bestOffset = entry.getKey();
+                bestNearOffsetVote = nearOffsetVote;
+            }
+        }
+        if (bestOffset == null)
+            return null;
+        int inAreaWordCount = 0;
+        int bestOffsetWordCount = 0;
+        for (Word word : blockWords) {
+            Point center = word.rectangle().center();
+            if (!scannedArea.contains(center.x() + bestOffset.x(), center.y() + bestOffset.y()))
+                continue;
+            inAreaWordCount++;
+            for (Rectangle newRectangle :
+                    newRectanglesByWordText.getOrDefault(word.text(), List.of()))
+                if (Offset.between(word.rectangle(), newRectangle).near(bestOffset,
+                        allowedOffsetDifferencePixelCount)) {
+                    bestOffsetWordCount++;
+                    break;
+                }
+        }
+        return bestOffsetWordCount < minBestOffsetWordPercent * inAreaWordCount ? null :
+                bestOffset;
+    }
+
+    private static double nearOffsetVote(Map<Offset, Double> voteByOffset, Offset offset) {
+        double nearOffsetVote = 0;
+        for (int x = offset.x() - allowedOffsetDifferencePixelCount;
+             x <= offset.x() + allowedOffsetDifferencePixelCount; x++)
+            for (int y = offset.y() - allowedOffsetDifferencePixelCount;
+                 y <= offset.y() + allowedOffsetDifferencePixelCount; y++)
+                nearOffsetVote += voteByOffset.getOrDefault(new Offset(x, y), 0d);
+        return nearOffsetVote;
     }
 
     /** Null past the first or the last character. */

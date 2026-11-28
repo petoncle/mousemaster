@@ -47,7 +47,7 @@ class MousemasterHarness {
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private static final Duration keyRepeatDelay = Duration.ofMillis(500);
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
-    private final List<TextBlock> blocks;
+    private List<TextBlock> blocks;
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
     private boolean darkTheme;
@@ -138,6 +138,14 @@ class MousemasterHarness {
     void moveMouse(int x, int y) {
         mouseX = Math.clamp(x, 0, screenRectangle.width() - 1);
         mouseY = Math.clamp(y, 0, screenRectangle.height() - 1);
+    }
+
+    void moveMouse(Point point) {
+        moveMouse((int) point.x(), (int) point.y());
+    }
+
+    void setBlocks(List<TextBlock> blocks) {
+        this.blocks = blocks;
     }
 
     void setDarkTheme(boolean darkTheme) {
