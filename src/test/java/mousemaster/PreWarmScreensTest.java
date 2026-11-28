@@ -7,6 +7,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -55,7 +56,7 @@ class PreWarmScreensTest {
                         configuration.textByRegisterName(),
                         configuration.patternConfigurationByName(),
                         screenManager, null, overlay, null, () -> new App("test.exe"),
-                        new KeyRedactor(KeyRedaction.NONE), null);
+                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         hintManager.preWarmHintMeshes(configuration.modeMap());
         return preWarmed;
     }

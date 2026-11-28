@@ -239,7 +239,7 @@ public class Mousemaster {
                         configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
-                        keyRedactor, platform.vision());
+                        keyRedactor, platform.vision(), platform.clock());
         commandRunner = new CommandRunner(mouseManager, hintManager, platform);
         Set<Key> unpressedComboPreconditionKeys = new HashSet<>();
         Set<Key> pressedComboPreconditionKeys = new HashSet<>();

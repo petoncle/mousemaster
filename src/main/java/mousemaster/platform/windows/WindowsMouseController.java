@@ -211,7 +211,8 @@ public class WindowsMouseController implements MouseController {
         mouseInput.mouseData = new WinDef.DWORD(wheelDelta);
         mouseInput.dwFlags = new WinDef.DWORD(eventFlag);
         mouseInput.time = new WinDef.DWORD(0);
-        mouseInput.dwExtraInfo = new BaseTSD.ULONG_PTR(0L);
+        mouseInput.dwExtraInfo = new BaseTSD.ULONG_PTR(
+                WindowsKeyboardController.MOUSEMASTER_INJECTED_EVENT_SIGNATURE);
         WindowsInput.sendInOrder(new WinUser.INPUT[] {input});
     }
 

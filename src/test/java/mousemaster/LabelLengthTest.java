@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +96,8 @@ public class LabelLengthTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return found;
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now);
     }
 
     @SuppressWarnings("unchecked")

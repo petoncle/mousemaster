@@ -94,7 +94,8 @@ class HotspotTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return CompletableFuture.completedFuture(uiElements);
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now);
     }
 
     private void switchMode(String modeName) {

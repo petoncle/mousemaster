@@ -7,6 +7,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 
@@ -177,7 +178,7 @@ class LastSelectedHintCellZoomTest {
                 });
         hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
                 screenManager, null, overlay,
-                null, null, new KeyRedactor(KeyRedaction.NONE), null);
+                null, null, new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         zoomManager = new ZoomManager(screenManager, hintManager, overlay);
     }
 

@@ -107,7 +107,7 @@ class TypedKeyKeyboardTest {
                         configuration.textByRegisterName(),
                         configuration.patternConfigurationByName(),
                         null, null, overlay, null, null,
-                        null, null),
+                        null, null, Instant::now),
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
                 () -> now);

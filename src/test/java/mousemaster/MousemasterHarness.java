@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,6 +45,9 @@ class MousemasterHarness {
     private final List<KeyEvent> passedKeyEvents = new ArrayList<>();
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
     private int leftReleaseCount;
+    private int scanCount;
+    private boolean capturesFail;
+    private boolean areaCapturesFail;
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private static final Duration keyRepeatDelay = Duration.ofMillis(500);
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
@@ -64,7 +68,7 @@ class MousemasterHarness {
     private final List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
     private final List<HintMesh> shownHintMeshes = new ArrayList<>();
     private Map<Area, List<Rectangle>> drawnRectanglesByArea = Map.of();
-    private final List<IndicatorConfiguration> indicatorsAtCaptures = new ArrayList<>();
+    private final List<IndicatorConfiguration> indicatorsAtTextScans = new ArrayList<>();
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
     private List<MousePositionListener> mousePositionListeners = List.of();
@@ -148,6 +152,22 @@ class MousemasterHarness {
         this.blocks = blocks;
     }
 
+    void wheel() {
+        hintManager.mouseWheeled();
+    }
+
+    int scanCount() {
+        return scanCount;
+    }
+
+    void setCapturesFail(boolean capturesFail) {
+        this.capturesFail = capturesFail;
+    }
+
+    void setAreaCapturesFail(boolean areaCapturesFail) {
+        this.areaCapturesFail = areaCapturesFail;
+    }
+
     void setDarkTheme(boolean darkTheme) {
         this.darkTheme = darkTheme;
     }
@@ -190,9 +210,8 @@ class MousemasterHarness {
         return modeController().currentMode().name();
     }
 
-    /** The indicator that is on the screen when each capture of a scan starts. */
-    List<IndicatorConfiguration> indicatorsAtCaptures() {
-        return indicatorsAtCaptures;
+    List<IndicatorConfiguration> indicatorsAtTextScans() {
+        return indicatorsAtTextScans;
     }
 
     IndicatorConfiguration drawnIndicator() {
@@ -297,10 +316,14 @@ class MousemasterHarness {
                 drawnRectanglesByArea = (Map<Area, List<Rectangle>>) args[4];
                 yield drawnIndicators.add((IndicatorConfiguration) args[0]);
             }
-            case "captureDesktop" -> {
-                indicatorsAtCaptures.add(drawnIndicators.isEmpty() ? null :
-                        drawnIndicators.getLast());
-                yield null;
+            case "captureDesktop" -> desktopCapture(args);
+            case "startDesktopCapture" -> {
+                try {
+                    yield CompletableFuture.completedFuture(desktopCapture(args));
+                }
+                catch (IllegalStateException e) {
+                    yield CompletableFuture.failedFuture(e);
+                }
             }
             case "setHintMesh" -> shownHintMeshes.add((HintMesh) args[0]);
             default -> defaultValue(method);
@@ -341,6 +364,7 @@ class MousemasterHarness {
         TextRecognizer textRecognizer = new TextRecognizer() {
             @Override
             public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
+                scanCount++;
                 return new RecognizedText(blocks);
             }
 
@@ -355,6 +379,8 @@ class MousemasterHarness {
             public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
                                                          HintMeshType.OcrUnit ocrUnit,
                                                          Locale ocrLanguage) {
+                indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
+                        drawnIndicators.getLast());
                 Future<List<UiElement>> elements =
                         super.startReadText(screens, area, ocrUnit, ocrLanguage);
                 try {
@@ -393,6 +419,42 @@ class MousemasterHarness {
             }
             default -> defaultValue(method);
         });
+    }
+
+    private DesktopCapture desktopCapture(Object[] args) {
+        if (capturesFail || areaCapturesFail && args[0].equals(screenRectangle))
+            throw new IllegalStateException("no frame");
+        return capture((Rectangle) args[0], (int) args[1], (int) args[2]);
+    }
+
+    private DesktopCapture capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+        int[] colors = new int[bounds.width() * bounds.height()];
+        Arrays.fill(colors, 0xFFFFFF);
+        for (TextBlock block : blocks)
+            for (List<Word> line : block.lines())
+                for (Word word : line) {
+                    int[] codePoints = word.text().codePoints().toArray();
+                    for (int index = 0; index < codePoints.length; index++) {
+                        Rectangle cell = word.characterRectangles().get(index);
+                        Rectangle part = cell.intersection(bounds);
+                        for (int y = part.y(); y < part.y() + part.height(); y++)
+                            for (int x = part.x(); x < part.x() + part.width(); x++)
+                                colors[(y - bounds.y()) * bounds.width() + x - bounds.x()] =
+                                        (codePoints[index] * 40503 + (y - cell.y()) * 9973) &
+                                        0xFFFFFF;
+                    }
+                }
+        byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
+        for (int y = 0; y < scaledHeight; y++)
+            for (int x = 0; x < scaledWidth; x++) {
+                int color = colors[y * bounds.height() / scaledHeight * bounds.width() +
+                                   x * bounds.width() / scaledWidth];
+                int index = (y * scaledWidth + x) * 3;
+                rgb[index] = (byte) (color >> 16);
+                rgb[index + 1] = (byte) (color >> 8);
+                rgb[index + 2] = (byte) color;
+            }
+        return new DesktopCapture(bounds, rgb, scaledWidth, scaledHeight);
     }
 
     @SuppressWarnings("unchecked")

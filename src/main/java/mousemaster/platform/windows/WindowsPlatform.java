@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class WindowsPlatform implements Platform {
 
@@ -56,6 +57,7 @@ public class WindowsPlatform implements Platform {
     private WinUser.HHOOK keyboardHook;
     private WinUser.HHOOK mouseHook;
     private final BlockingQueue<WinDef.POINT> mousePositionQueue = new LinkedBlockingDeque<>();
+    private final AtomicBoolean mouseWheeled = new AtomicBoolean();
     private WinDef.POINT lastMousePosition;
     private KeyEvent lastNotEatenKeyEvent;
     /**
@@ -164,6 +166,8 @@ public class WindowsPlatform implements Platform {
             // Reposition the indicator with the updated cursor visual center.
             overlay.mouseMoved(lastMousePosition);
         }
+        if (mouseWheeled.getAndSet(false))
+            hintManager.mouseWheeled();
         pumpEvents();
         // A frame is painted on the first iteration after its frame interval, so this sleep
         // sets how late a frame can be.
@@ -918,6 +922,11 @@ public class WindowsPlatform implements Platform {
         if (nCode >= 0) {
             WinDef.POINT mousePosition = info.pt;
             mousePositionQueue.add(mousePosition);
+            if ((wParam.intValue() == ExtendedUser32.WM_MOUSEWHEEL ||
+                 wParam.intValue() == ExtendedUser32.WM_MOUSEHWHEEL) &&
+                info.dwExtraInfo.longValue() !=
+                WindowsKeyboardController.MOUSEMASTER_INJECTED_EVENT_SIGNATURE)
+                mouseWheeled.set(true);
             if ((info.flags & ExtendedUser32.LLMHF_INJECTED) ==
                 ExtendedUser32.LLMHF_INJECTED) {
                 // SendInput from another app (or from mousemaster).

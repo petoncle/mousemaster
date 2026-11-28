@@ -61,7 +61,7 @@ class OverlayEmptyVirtualKeyTest {
                 screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 overlay(), uiAutomation(), noApp,
-                new KeyRedactor(KeyRedaction.NONE), null);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(null, hintManager, null) {
             @Override
             public boolean commandRunning() {

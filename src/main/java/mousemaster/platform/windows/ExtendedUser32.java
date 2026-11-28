@@ -32,6 +32,8 @@ public interface ExtendedUser32 extends User32 {
     int MOUSEEVENTF_MIDDLEDOWN = 0x0020;
     int MOUSEEVENTF_MIDDLEUP = 0x0040;
     int MOUSEEVENTF_WHEEL = 0x0800;
+    int WM_MOUSEWHEEL = 0x020A;
+    int WM_MOUSEHWHEEL = 0x020E;
     int MOUSEEVENTF_HWHEEL = 0x01000;
     int MOUSEEVENTF_XDOWN = 0x0080;
     int MOUSEEVENTF_XUP = 0x0100;
@@ -41,10 +43,8 @@ public interface ExtendedUser32 extends User32 {
     int WM_RBUTTONUP = 0x0205;
     int WM_MBUTTONDOWN = 0x0207;
     int WM_MBUTTONUP = 0x0208;
-    int WM_MOUSEWHEEL = 0x020A;
     int WM_XBUTTONDOWN = 0x020B;
     int WM_XBUTTONUP = 0x020C;
-    int WM_MOUSEHWHEEL = 0x020E;
 
     int LLKHF_INJECTED = 0x00000010;
     int LLMHF_INJECTED = 0x00000001;

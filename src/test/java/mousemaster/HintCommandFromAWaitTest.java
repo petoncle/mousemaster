@@ -45,7 +45,7 @@ class HintCommandFromAWaitTest {
                 screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), null, () -> new App("test.exe"),
-                new KeyRedactor(KeyRedaction.NONE), null);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
         for (Mode mode : modeMap.modes()) {

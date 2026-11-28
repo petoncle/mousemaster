@@ -10,6 +10,7 @@ import mousemaster.RecognizedText.BracketPair;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
@@ -36,6 +37,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final ActiveAppFinder activeAppFinder;
     private final KeyRedactor keyRedactor;
     private final Vision vision;
+    private final Clock clock;
     private ModeController modeController;
     private HintMesh hintMesh;
     private Point drawnAreaCenterPoint;
@@ -112,6 +114,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
     private Area lastScannedArea;
+    private DesktopCapture scanBand;
+    private StillScreenWait stillScreenWait;
+    private boolean scanningAfterWheel;
     private boolean firstScanOfMode;
 
     /**
@@ -142,7 +147,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
             UiAutomation uiAutomation, ActiveAppFinder activeAppFinder,
-            KeyRedactor keyRedactor, Vision vision) {
+            KeyRedactor keyRedactor, Vision vision, Clock clock) {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
         this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
         this.textByRegisterName = new HashMap<>(textByRegisterName);
@@ -154,6 +159,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         this.activeAppFinder = activeAppFinder;
         this.keyRedactor = keyRedactor;
         this.vision = vision;
+        this.clock = clock;
     }
 
     public void setModeController(ModeController modeController) {
@@ -444,6 +450,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             type != HintMeshTypeType.UI_ACCESSIBILITY && type != HintMeshTypeType.UI_VISION &&
             type != HintMeshTypeType.UI_OCR)
             return;
+        if (pendingUiHintQuery != null && pendingUiHintQuery.future() != null)
+            pendingUiHintQuery.future().cancel(false);
         pendingUiHintQuery =
                 pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter);
     }
@@ -909,6 +917,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void update(double delta) {
+        if (mouseManager.wheeling())
+            mouseWheeled();
+        updateStillScreenWait();
         Point move = targetMover.move(delta);
         if (move != null) {
             double scale = screenManager.nearestScreenContaining(detachedTarget.x(),
@@ -1148,6 +1159,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (pendingUiHintQuery.future() != null)
                 pendingUiHintQuery.future().cancel(false);
             pendingUiHintQuery = null;
+        }
+        if (!sameUiElementQuery && currentMode != null && readsCapture(currentMode.hintMesh())) {
+            stillScreenWait = null;
+            scanningAfterWheel = false;
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
             currentPositionHistory =
@@ -1487,6 +1502,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         PendingUiHintQuery pending = pendingUiHintQuery;
         pendingUiHintQuery = null;
+        scanningAfterWheel = false;
         boolean firstScan = firstScanOfMode;
         firstScanOfMode = false;
         List<UiElement> uiElements;
@@ -1526,6 +1542,70 @@ public class HintManager implements ModeListener, MousePositionListener {
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
+    }
+
+    public void mouseWheeled() {
+        if (!readsCapture(currentMode.hintMesh()))
+            return;
+        if (stillScreenWait != null)
+            stillScreenWait.restart(clock.now());
+        else
+            stillScreenWait = new StillScreenWait(scanBand, clock.now());
+    }
+
+    private DesktopCapture capture(Rectangle rectangle, int scaledWidth, int scaledHeight) {
+        try {
+            return overlay.captureDesktop(rectangle, scaledWidth, scaledHeight);
+        }
+        catch (RuntimeException e) {
+            logger.warn("Desktop capture failed", e);
+            return null;
+        }
+    }
+
+    public boolean overlayStale() {
+        return stillScreenWait != null || scanningAfterWheel && pendingUiHintQuery != null;
+    }
+
+    private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.enabled() && capturesTheScreen(hintMeshConfiguration.type());
+    }
+
+    private void updateStillScreenWait() {
+        if (stillScreenWait == null || !stillScreenWait.captureDue(clock.now()))
+            return;
+        DesktopCapture band = captureBand(uiElementQueryArea);
+        StillScreenWait.State state = band == null ? StillScreenWait.State.MOVED :
+                stillScreenWait.add(band, clock.now());
+        if (state == StillScreenWait.State.WAITING)
+            return;
+        stillScreenWait = null;
+        if (state == StillScreenWait.State.MOVED || areaChangedSinceScan())
+            scanAfterWheel();
+    }
+
+    private void scanAfterWheel() {
+        scan();
+        scanningAfterWheel = pendingUiHintQuery != null;
+    }
+
+    private DesktopCapture captureBand(Rectangle area) {
+        Rectangle bandRectangle = StillScreenWait.bandRectangle(area);
+        Point center = area.center();
+        int downscale = Vision.textDownscale(
+                screenManager.nearestScreenContaining(center.x(), center.y()).scale());
+        return capture(bandRectangle, Math.ceilDiv(bandRectangle.width(), downscale),
+                Math.ceilDiv(bandRectangle.height(), downscale));
+    }
+
+    private boolean areaChangedSinceScan() {
+        for (DesktopCapture capture : vision.lastCaptures()) {
+            DesktopCapture newCapture = capture(capture.rectangle(), capture.scaledWidth(),
+                    capture.scaledHeight());
+            if (newCapture == null || StillScreenWait.differ(capture, newCapture))
+                return true;
+        }
+        return false;
     }
 
     private void moveTargetWithText(Offset offset) {
@@ -1937,12 +2017,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         Area area = type.area();
         uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
         lastScannedArea = area;
-        if (type.type() == HintMeshTypeType.UI_VISION)
-            return vision.startFindElements(screenManager.screens(), uiElementQueryArea,
-                    type.density(), type.minSize());
-        if (type.type() == HintMeshTypeType.UI_OCR)
-            return vision.startReadText(screenManager.screens(), uiElementQueryArea,
-                    type.unit(), type.language());
+        if (capturesTheScreen(type)) {
+            Future<List<UiElement>> elements = type.type() == HintMeshTypeType.UI_VISION ?
+                    vision.startFindElements(screenManager.screens(), uiElementQueryArea,
+                            type.density(), type.minSize()) :
+                    vision.startReadText(screenManager.screens(), uiElementQueryArea,
+                            type.unit(), type.language());
+            scanBand = captureBand(uiElementQueryArea);
+            return elements;
+        }
         return area.size().source() == AreaSizeSource.ACTIVE_WINDOW &&
                uiElementQueryArea.equals(overlay.activeWindowRectangle()) ?
                 uiAutomation.startFindActiveWindowUiElements() :

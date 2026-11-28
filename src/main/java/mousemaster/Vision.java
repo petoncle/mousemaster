@@ -62,6 +62,7 @@ public class Vision {
     private final Overlay overlay;
     private final TextRecognizer textRecognizer;
     private RecognizedText recognizedText = new RecognizedText(List.of());
+    private List<DesktopCapture> lastCaptures = List.of();
     private final ExecutorService detectExecutor =
             Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "vision-detect");
@@ -92,16 +93,19 @@ public class Vision {
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
             List<UiElement> elements = new ArrayList<>();
+            List<DesktopCapture> captures = new ArrayList<>();
             for (Screen screen : captureByScreen.keySet()) {
                 try {
-                    elements.addAll(findElements(captureByScreen.get(screen).get(),
-                            screen.scale(), density, minSize));
+                    DesktopCapture capture = captureByScreen.get(screen).get();
+                    captures.add(capture);
+                    elements.addAll(findElements(capture, screen.scale(), density, minSize));
                 }
                 catch (ExecutionException e) {
                     logger.warn("Desktop capture failed, no vision hints on that screen",
                             e.getCause());
                 }
             }
+            lastCaptures = captures;
             logger.debug("Vision found " + elements.size() + " elements on " +
                          captureByScreen.size() + " screen(s) in " +
                          (System.nanoTime() - begin) / 1_000_000 + "ms");
@@ -110,6 +114,10 @@ public class Vision {
     }
 
     /** Text at 150% of its size or more reads as well at a lower resolution, in less time. */
+    static int textDownscale(double screenScale) {
+        return Math.max(1, (int) (screenScale / 1.5));
+    }
+
     public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
                                                  HintMeshType.OcrUnit ocrUnit,
                                                  Locale ocrLanguage) {
@@ -120,7 +128,7 @@ public class Vision {
             Rectangle part = area.intersection(screen.rectangle());
             if (part.isEmpty())
                 continue;
-            int downscale = Math.max((int) (screen.scale() / 1.5),
+            int downscale = Math.max(textDownscale(screen.scale()),
                     Math.ceilDiv(Math.max(part.width(), part.height()),
                             textRecognizer.allowedCaptureWidthAndHeight()));
             try {
@@ -131,6 +139,7 @@ public class Vision {
                 logger.warn("Desktop capture failed, no text hints on that screen", e);
             }
         }
+        lastCaptures = captures;
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
             recognizedText = textRecognizer.recognize(captures, ocrLanguage);
@@ -143,6 +152,10 @@ public class Vision {
 
     public RecognizedText recognizedText() {
         return recognizedText;
+    }
+
+    public List<DesktopCapture> lastCaptures() {
+        return lastCaptures;
     }
 
     public void preWarm(Screen screen, int density) {

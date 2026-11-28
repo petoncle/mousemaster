@@ -873,8 +873,8 @@ class MotionSequenceTest {
     void theStatusBarShowsReadingWhenTheCaptureOfAScanStarts() throws IOException {
         MousemasterHarness harness = open(prose, 1, 5);
         harness.keys("+leftctrl l -leftctrl wait-100");
-        assertEquals(2, harness.indicatorsAtCaptures().size());
-        for (IndicatorConfiguration indicator : harness.indicatorsAtCaptures())
+        assertEquals(2, harness.indicatorsAtTextScans().size());
+        for (IndicatorConfiguration indicator : harness.indicatorsAtTextScans())
             assertTrue(indicator.layerByName().get("reading-indicator").enabled());
     }
 

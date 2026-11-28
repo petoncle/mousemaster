@@ -28,6 +28,8 @@ public final class BuiltInVirtualKey {
             new Key("isoverlayempty", null, null);
     public static final Key IS_SCANNING =
             new Key("isscanning", null, null);
+    public static final Key IS_OVERLAY_STALE =
+            new Key("isoverlaystale", null, null);
     public static final Key IS_MOVE_FAILED =
             new Key("ismovefailed", null, null);
     public static final Key IS_OVERLAY_AREA_MOVING =
@@ -64,7 +66,8 @@ public final class BuiltInVirtualKey {
     public static final Set<Key> STATIC_KEYS =
             Set.of(IS_IDLING, IS_MOVING, IS_TARGET_MOVING, IS_WHEELING, IS_MOUSE_PRESSED,
                     IS_LEFT_MOUSE_PRESSED, IS_MIDDLE_MOUSE_PRESSED, IS_RIGHT_MOUSE_PRESSED,
-                    IS_UNHANDLED_KEY_PRESSED, IS_OVERLAY_EMPTY, IS_SCANNING, IS_MOVE_FAILED,
+                    IS_UNHANDLED_KEY_PRESSED, IS_OVERLAY_EMPTY, IS_SCANNING, IS_OVERLAY_STALE,
+                    IS_MOVE_FAILED,
                     IS_OVERLAY_AREA_MOVING, IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING,
                     IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_KEY_REPEATING, IS_DARK_THEME,
                     IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY, IS_MATCH_TEXT_EMPTY,

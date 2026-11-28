@@ -14,6 +14,7 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.BreakIterator;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -386,6 +387,7 @@ class TextHintTest {
         assertEquals(1, readLanguages.size());
     }
 
+    /** The scan captures the text and the band that the still screen compares. */
     @Test
     void aScanThatCapturesTheScreenStartsTwoTurnsAfterItsCommand() throws IOException {
         HintManager hintManager = hintManager(textHintMode("word"));
@@ -396,7 +398,7 @@ class TextHintTest {
         hintManager.completePendingUiHintQuery();
         assertEquals(captureCountBeforeTheScan, captureCount);
         hintManager.completePendingUiHintQuery();
-        assertEquals(captureCountBeforeTheScan + 1, captureCount);
+        assertEquals(captureCountBeforeTheScan + 2, captureCount);
     }
 
     /** The labels in the order of the hints: a, b, ca, cb, cc, cd, da, db. c keeps bar ( baz ). */
@@ -888,7 +890,7 @@ class TextHintTest {
                     public int allowedCaptureWidthAndHeight() {
                         return 10000;
                     }
-                }));
+                }), Instant::now);
         mouseManager.modeChanged(mode);
         hintManager.modeChanged(mode);
         while (hintManager.hintMesh() == null)

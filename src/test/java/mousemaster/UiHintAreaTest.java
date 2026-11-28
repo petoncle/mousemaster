@@ -171,7 +171,8 @@ public class UiHintAreaTest {
                         areas.add(area);
                         return CompletableFuture.completedFuture(List.of());
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now);
     }
 
     @Test

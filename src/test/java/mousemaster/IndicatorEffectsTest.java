@@ -66,7 +66,7 @@ class IndicatorEffectsTest {
                 screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
-                new KeyRedactor(KeyRedaction.NONE), null);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
             @Override
             public boolean mouseJumping() {

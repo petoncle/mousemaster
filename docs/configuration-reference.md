@@ -1142,6 +1142,21 @@ is pressed. A combo can then leave the mode:
 ui-hint-mode.to.normal-mode=_{isoverlayempty}
 ```
 
+After a wheel event, a `ui-vision` or `ui-ocr` overlay scans again when the screen is still. A
+wheel event comes from a wheel command, or on Windows from the mouse wheel. The built-in virtual
+key `isoverlaystale` is pressed from the wheel event until the scan ends, or until the wait ends
+with no scan.
+
+- Each 40 ms, the overlay captures a band across the middle of its area. Each row of the band is
+  divided into ten chunks.
+- The screen moved when a quarter or more of the chunks changed from the band of the last scan.
+  The chunks of one color in both captures do not count.
+- The screen is still when it does not move in two captures in a row. The overlay waits 500 ms at
+  most for the move, then 500 ms at most for the still screen.
+- After one more wheel event, the screen must move again from the last capture.
+- If the band does not move in 500 ms, the overlay compares all its area with the last scan. It
+  scans again only if the area changed.
+
 **`ui-element-box-*`**: The box of each element, behind its hint box. These properties are the same
 as the `box-*` properties (see [Hint appearance](#hint-appearance)):
 

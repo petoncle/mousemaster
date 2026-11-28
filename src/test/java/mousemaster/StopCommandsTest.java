@@ -56,7 +56,7 @@ class StopCommandsTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.textByRegisterName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
-                () -> new App("test.exe"), keyRedactor, null);
+                () -> new App("test.exe"), keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
