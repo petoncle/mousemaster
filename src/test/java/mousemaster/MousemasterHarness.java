@@ -62,6 +62,7 @@ class MousemasterHarness {
     private MouseManager mouseManager;
     private IndicatorManager indicatorManager;
     private final List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
+    private final List<HintMesh> shownHintMeshes = new ArrayList<>();
     private Map<Area, List<Rectangle>> drawnRectanglesByArea = Map.of();
     private final List<IndicatorConfiguration> indicatorsAtCaptures = new ArrayList<>();
     private ZoomManager zoomManager;
@@ -154,6 +155,15 @@ class MousemasterHarness {
 
     Point target() {
         return hintManager.target();
+    }
+
+    HintMesh hintMesh() {
+        return hintManager.hintMesh();
+    }
+
+    /** The hint meshes that the overlay got to show. */
+    List<HintMesh> shownHintMeshes() {
+        return shownHintMeshes;
     }
 
     Point mouse() {
@@ -284,6 +294,7 @@ class MousemasterHarness {
                         drawnIndicators.getLast());
                 yield null;
             }
+            case "setHintMesh" -> shownHintMeshes.add((HintMesh) args[0]);
             default -> defaultValue(method);
         });
         MouseController mouse = proxy(MouseController.class, (method, args) -> {

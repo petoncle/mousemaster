@@ -1392,6 +1392,160 @@ class MotionSequenceTest {
         assertEquals("th", harness.clipboardText());
     }
 
+    /** The key that opens the jump does not type. A digit is no label: it types. */
+    @Test
+    void sOpensTheJumpWithAnEmptyFieldAndNoHint() throws IOException {
+        MousemasterHarness harness = open(code, 1, 1);
+        harness.keys("s");
+        assertEquals("vim-jump-mode", harness.modeName());
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "<span id=caret>&nbsp;</span></span></table>",
+                statusText(harness));
+        assertEquals(List.of(), harness.hintMesh().hints());
+        harness.keys("1");
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "1<span id=caret>&nbsp;</span></span></table>",
+                statusText(harness));
+        assertEquals(1, harness.hintMesh().hints().size());
+    }
+
+    /** No box shows for a moment on each character. */
+    @Test
+    void backspaceToAnEmptyFieldShowsNoHint() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("s t");
+        assertFalse(harness.shownHintMeshes().isEmpty());
+        harness.shownHintMeshes().clear();
+        harness.keys("backspace");
+        assertTrue(harness.shownHintMeshes().stream().noneMatch(HintMesh::visible));
+    }
+
+    @Test
+    void theStatusShowsTheJumpFieldAndNotFound() throws IOException {
+        MousemasterHarness harness = open(code, 1, 1);
+        harness.keys("s 1 x");
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "1x<span id=caret>&nbsp;</span></span> — not found</table>",
+                statusText(harness));
+    }
+
+    /**
+     * qu is only in quick. Its label is a, the first key, and the label is on the i after the
+     * match. A key of a label moves the target to the first character of its match.
+     */
+    @Test
+    void aKeyOfALabelEndsTheJumpOnTheFirstCharacterOfItsMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("s q u");
+        HintMesh hintMesh = harness.hintMesh();
+        Hint hint = hintMesh.hints().getFirst();
+        assertEquals(List.of(Key.ofName("a")), hint.keySequence());
+        assertEquals(new Point(65, 10), hintMesh.boxCenter(hint));
+        harness.keys("a");
+        assertEquals(new Point(45, 10), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    /**
+     * 40 matches of li, from the last line. n is after each match, so no label starts with n,
+     * and 25 keys start a label: the 24 nearest matches get one key, and the 16 others get m
+     * then a key.
+     */
+    @Test
+    void theNearestMatchesGetALabelOfOneKey() throws IOException {
+        List<String> lines = IntStream.rangeClosed(1, 40).mapToObj(number -> "line " + number)
+                                      .toList();
+        MousemasterHarness harness = open(lines, 40, 1);
+        harness.keys("s l i");
+        List<Hint> hints = harness.hintMesh().hints();
+        assertEquals(40, hints.size());
+        assertEquals(IntStream.rangeClosed(17, 40).boxed().toList(),
+                hints.stream()
+                     .filter(hint -> hint.keySequence().size() == 1)
+                     .map(hint -> hint.elementRectangle().y() /
+                                  MousemasterHarness.lineHeight + 1)
+                     .sorted()
+                     .toList());
+        assertTrue(hints.stream().allMatch(hint -> hint.keySequence().size() == 1 ||
+                                                   hint.keySequence().getFirst()
+                                                       .equals(Key.ofName("m"))));
+    }
+
+    /** The label of the q of quick is a. A capital letter makes the case exact. */
+    @Test
+    void aKeyOfALabelWithShiftTypesItsCapitalLetter() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("s q +leftshift a -leftshift");
+        assertEquals("vim-jump-mode", harness.modeName());
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "qA<span id=caret>&nbsp;</span></span> — not found</table>",
+                statusText(harness));
+    }
+
+    /** Each letter comes right after an e, so no key starts a label. The nearest e is at 76. */
+    @Test
+    void enterGoesToTheNearestMatchWhenNoKeyCanStartALabel() throws IOException {
+        List<String> lines = List.of(String.join(" ", IntStream.rangeClosed('a', 'z')
+                .mapToObj(letter -> "e" + (char) letter).toList()));
+        MousemasterHarness harness = open(lines, 1, 77);
+        harness.keys("s e");
+        assertTrue(harness.hintMesh().hints().stream()
+                          .allMatch(hint -> hint.keySequence().isEmpty()));
+        harness.keys("enter");
+        assertEquals(new Point(755, 10), harness.target());
+    }
+
+    /** The nearest the is on the line above: it is not the first match, or a match after it. */
+    @Test
+    void enterInTheJumpGoesToTheNearestMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 3, 9);
+        harness.keys("s t h e enter");
+        assertEquals(new Point(75, 30), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void escapeEndsTheJumpWithoutAMoveAndTheNextJumpStartsWithAnEmptyField()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("s q u esc");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(prose, 1, 1), harness.target());
+        harness.keys("s");
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "<span id=caret>&nbsp;</span></span></table>",
+                statusText(harness));
+    }
+
+    /** The lens would hide the labels near the target. */
+    @Test
+    void theLensDoesNotShowDuringTheJump() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 1);
+        harness.keys("wait-200 s q");
+        assertFalse(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
+    }
+
+    /** m is the first key of the labels of two keys. */
+    @Test
+    void backspaceInTheJumpRemovesAKeyOfALabelThenACharacterThenEndsTheJump()
+            throws IOException {
+        List<String> lines = IntStream.rangeClosed(1, 40).mapToObj(number -> "line " + number)
+                                      .toList();
+        MousemasterHarness harness = open(lines, 40, 1);
+        harness.keys("s l i m backspace");
+        assertEquals(List.of(), harness.hintMesh().selectedKeySequence());
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "li<span id=caret>&nbsp;</span></span></table>",
+                statusText(harness));
+        harness.keys("backspace backspace");
+        assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
+                     + "<span id=caret>&nbsp;</span></span></table>",
+                statusText(harness));
+        harness.keys("backspace");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(lines, 40, 1), harness.target());
+    }
+
     @Test
     void theBarOfTheStatusIsUnderTheModeAndTheTextWhileASearchIsTyped() throws IOException {
         MousemasterHarness harness = open(prose, 1, 1);
