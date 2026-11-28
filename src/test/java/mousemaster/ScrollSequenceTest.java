@@ -484,6 +484,269 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void ctrlDScrollsHalfOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-600");
+        assertEquals(540, harness.pageOffset());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    /**
+     * A notch of 290 pixels scrolls 539, which is not a number of lines. The target does not
+     * move on the screen, then j goes down one line of the new text.
+     */
+    @Test
+    void ctrlDThenJMovesTheTargetOnTheTextOfTheScan() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, 290);
+        harness.keys("+leftctrl d -leftctrl j wait-600");
+        assertEquals(539, harness.pageOffset());
+        assertEquals(new Point(55, 551), harness.target());
+    }
+
+    @Test
+    void ctrlHeldDThenDScrollsTwoTimes() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d d -leftctrl wait-1200");
+        assertEquals(1080, harness.pageOffset());
+    }
+
+    /** The page cannot scroll: the target goes down half of the window, 27 lines. */
+    @Test
+    void ctrlDAtTheEndOfTheTextMovesTheTargetHalfOfTheWindow() throws IOException {
+        MousemasterHarness harness =
+                openPage(page.subList(0, 54), 10, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-1500");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(center(37, 6), harness.target());
+    }
+
+    /** 918 pixels: line 47, from 2 to 22, is the first line that the screen shows whole. */
+    @Test
+    void ctrlFPutsTheTargetOnTheFirstLine() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl f -leftctrl wait-600");
+        assertEquals(918, harness.pageOffset());
+        assertEquals(new Point(5, 12), harness.target());
+    }
+
+    @Test
+    void ctrlFPutsTheTargetOnTheFirstLineWhenAScanReadsACutLine() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.setCutLinesRead(true);
+        harness.keys("+leftctrl f -leftctrl wait-600");
+        assertEquals(918, harness.pageOffset());
+        assertEquals(new Point(5, 12), harness.target());
+    }
+
+    /** The page stops 1 pixel from its top: line 54, from 1059 to 1079, is the last line. */
+    @Test
+    void ctrlBPutsTheTargetOnTheLastLine() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl f -leftctrl wait-600 +leftctrl b -leftctrl wait-600");
+        assertEquals(1, harness.pageOffset());
+        assertEquals(new Point(5, 1069), harness.target());
+    }
+
+    /**
+     * Two lines of tabs and of an address at the top, and a status line at the bottom: the page
+     * shows 51 lines from 40 to 1060 pixels. Ctrl+F does not put the target on the tabs, so the
+     * wheel event goes to the page, and the target goes to the first line under the bars.
+     */
+    @Test
+    void ctrlFPutsTheTargetOnTheFirstLineUnderTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        harness.keys("+leftctrl f -leftctrl wait-600");
+        assertEquals(918, harness.pageOffset());
+        assertEquals(new Point(5, 52), harness.target());
+    }
+
+    /**
+     * The page stops 1 pixel from its top: line 51 of the page, from 1039 to 1059, is the last
+     * line above the status line.
+     */
+    @Test
+    void ctrlBPutsTheTargetOnTheLastLineAboveTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        harness.keys("+leftctrl f -leftctrl wait-600 +leftctrl b -leftctrl wait-600");
+        assertEquals(1, harness.pageOffset());
+        assertEquals(new Point(5, 1049), harness.target());
+    }
+
+    /**
+     * The page of 60 lines scrolls 180 pixels at most. The first Ctrl+F scrolls 180, then the
+     * second one scrolls nothing and goes to line 60, as vim does. A scroll that moves nothing
+     * waits 500 milliseconds for the screen to move.
+     */
+    @Test
+    void ctrlFOnTheLastScreenPutsTheTargetOnTheLastLine() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 27, 6);
+        harness.keys("+leftctrl f -leftctrl wait-1500");
+        assertEquals(180, harness.pageOffset());
+        assertEquals(new Point(5, 50), harness.target());
+        harness.keys("+leftctrl f -leftctrl wait-1500");
+        assertEquals(new Point(5, 1050), harness.target());
+    }
+
+    @Test
+    void ctrlBOnTheFirstScreenKeepsTheTarget() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        Point target = harness.target();
+        harness.keys("+leftctrl b -leftctrl wait-1500");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(target, harness.target());
+    }
+
+    /**
+     * The page of 60 lines scrolls 180 pixels, and the target moves the rest of the 540 pixels,
+     * past the page: it goes to line 60, not to the status line.
+     */
+    @Test
+    void ctrlDAtTheEndOfTheTextStopsAtTheLastLineAboveTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 50, 6);
+        harness.keys("+leftctrl d -leftctrl wait-1500");
+        assertEquals(180, harness.pageOffset());
+        assertEquals(new Point(55, 1050), harness.target());
+    }
+
+    @Test
+    void hMAndLGoToTheLinesOfTheViewport() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("H");
+        assertEquals(new Point(5, 50), harness.target());
+        harness.keys("M");
+        assertEquals(new Point(5, 550), harness.target());
+        harness.keys("L");
+        assertEquals(new Point(5, 1050), harness.target());
+    }
+
+    @Test
+    void jOnTheLastLineOfTheViewportScrolls() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("L j wait-600");
+        assertEquals(358, harness.pageOffset());
+        assertEquals(new Point(5, 712), harness.target());
+    }
+
+    @Test
+    void wOnTheLastWordOfTheViewportGoesToItsEnd() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("L w w");
+        assertEquals(new Point(65, 1050), harness.target());
+    }
+
+    /** The status bar does not move with the page, and a search still finds its text. */
+    @Test
+    void aSearchFindsTheTextOfTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("/ s t a t u s enter wait-100");
+        assertEquals(new Point(5, 1070), harness.target());
+    }
+
+    /**
+     * The page has no a. After the a of address comes a d, so d types and is no label: s a d
+     * then finds address.
+     */
+    @Test
+    void aJumpFindsTheTextOfTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("s a d enter wait-100");
+        assertEquals(new Point(5, 30), harness.target());
+    }
+
+    /** After two Ctrl+F, the last line of the viewport has three digits, unlike line 51. */
+    @Test
+    void theMovesAfterAScrollReadTheTextOfTheNewScan() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("L +leftctrl f -leftctrl wait-600 +leftctrl f -leftctrl wait-600 L e e");
+        assertEquals(new Point(75, 1034), harness.target());
+    }
+
+    private static MousemasterHarness openPageWithViewport() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl u -leftctrl wait-600");
+        return harness;
+    }
+
+    private static MousemasterHarness openPageWithBars(List<String> lines, int lineNumber,
+                                                       int characterNumber) throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("configuration/vim.properties"), List.of());
+        harness.showPage(List.of("tabs", "address"), lines, List.of("status"),
+                browserNotchPixelCount, false);
+        Point center = center(lineNumber, characterNumber);
+        harness.moveMouse(new Point(center.x(), center.y() + 2 * MousemasterHarness.lineHeight));
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        return harness;
+    }
+
+    /** The scroll of the user starts in vim-mode: the target stays on its text. */
+    @Test
+    void aScrollOfTheUserAfterCtrlDKeepsTheTargetOnItsText() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-600");
+        Point target = harness.target();
+        harness.scrollPageByTheUser(40);
+        harness.keys("wait-600");
+        assertEquals(new Point(target.x(), target.y() - 100), harness.target());
+    }
+
+    /** 0.85 of the window. */
+    @Test
+    void ctrlFScrollsMostOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl f -leftctrl wait-600");
+        assertEquals(918, harness.pageOffset());
+    }
+
+    /**
+     * The scroll of a third of the window, 358 pixels, keeps the target on line 54, then j goes
+     * to line 55.
+     */
+    /** Line 105 has 8 characters: its end is right of the end of line 50. */
+    @Test
+    void aSeriesOfJAfterDollarKeepsTheLineEndsAcrossTheScrolls() throws IOException {
+        MousemasterHarness harness = openPage(50, 1, browserNotchPixelCount);
+        harness.keys("$ 5 5 j wait-3000");
+        assertEquals(new Point(75, center(105, 8).y() - harness.pageOffset()),
+                harness.target());
+    }
+
+    @Test
+    void jAtTheLastLineScrollsAThirdOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(54, 6, browserNotchPixelCount);
+        harness.keys("j wait-600");
+        assertEquals(358, harness.pageOffset());
+        assertEquals(new Point(55, 732), harness.target());
+    }
+
+    @Test
+    void theStatusBarShowsReadingAndTheBoxOfTheTargetHidesDuringAScroll() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-50");
+        assertTrue(harness.drawnIndicator().layerByName().get("reading-indicator").enabled());
+        assertFalse(harness.drawnIndicator().layerByName().get("target-indicator").enabled());
+        harness.keys("wait-600");
+        assertFalse(harness.drawnIndicator().layerByName().get("reading-indicator").enabled());
+        assertTrue(harness.drawnIndicator().layerByName().get("target-indicator").enabled());
+    }
+
+    private static MousemasterHarness openPage(int lineNumber, int characterNumber,
+                                               double notchPixelCount) throws IOException {
+        return openPage(page, lineNumber, characterNumber, notchPixelCount);
+    }
+
+    private static MousemasterHarness openPage(List<String> lines, int lineNumber,
+                                               int characterNumber, double notchPixelCount)
+            throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("configuration/vim.properties"), List.of());
+        harness.showPage(lines, notchPixelCount, false);
+        harness.moveMouse(center(lineNumber, characterNumber));
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        return harness;
+    }
+
+    @Test
     void theStopOfStartWheelIsNotBuffered() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
                 "text-mode.overlay.buffer-key-events-during-scan=true",
@@ -839,6 +1102,42 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void ctrlUScrollsBackHalfOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl u -leftctrl wait-600");
+        assertEquals(0, harness.pageOffset());
+    }
+
+    /** The scroll back is 367 units of 2.5 pixels: 917.5 pixels. */
+    @Test
+    void ctrlBScrollsBackMostOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl f -leftctrl wait-600 +leftctrl b -leftctrl wait-600");
+        assertEquals(1, harness.pageOffset());
+    }
+
+    /** The scroll back is 367 units of 2.5 pixels: 917.5 pixels. */
+    @Test
+    void pageDownAndPageUpScrollMostOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("pagedown wait-600");
+        assertEquals(918, harness.pageOffset());
+        harness.keys("pageup wait-600");
+        assertEquals(1, harness.pageOffset());
+    }
+
+    /**
+     * After Ctrl+D, 26 k go to line 28, the first line on the screen. The scroll back is 143
+     * units of 2.5 pixels: 357.5 pixels.
+     */
+    @Test
+    void kAtTheFirstLineScrollsAThirdOfTheWindowBack() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-600 2 6 k k wait-600");
+        assertEquals(183, harness.pageOffset());
+    }
+
+    @Test
     void aModeWithoutTheOverlayReleasesIsOverlayScanFailed() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc");
         harness.showPage(page, browserNotchPixelCount, false);
@@ -976,6 +1275,8 @@ class ScrollSequenceTest {
         assertEquals("vim-mode", harness.modeName());
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
+        assertTrue(harness.drawnIndicator().layerByName().get("status-indicator").text()
+                          .contains("found no text"));
         harness.keys("j");
         assertEquals(center(31, 6), harness.target());
         harness.setBlocks(List.of(block(fixedPage)));
