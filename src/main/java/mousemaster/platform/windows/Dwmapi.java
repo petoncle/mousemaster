@@ -22,7 +22,8 @@ public interface Dwmapi extends StdCallLibrary {
     int DwmSetWindowAttribute(WinDef.HWND hwnd, int dwAttribute,
                               IntByReference pvAttribute, int cbAttribute);
 
-    void DwmFlush();
+    /** 0 on success. */
+    int DwmFlush();
 
     int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     int DWMWA_CLOAK = 13;
