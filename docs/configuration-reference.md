@@ -349,10 +349,9 @@ normal-mode.stop-wheel.down=-n
   - Any other scroll that moves nothing ends the nudge. A scroll that the nudge cannot measure
     also ends it.
   - A nudge in the same direction, before the last one ends, adds its distance. A nudge in another
-    direction replaces it. It cannot measure its scroll, so it sends only its first scroll. So does
-    the first nudge after a scan error.
-  - With a `ui-ocr` overlay, a nudge that starts before the scan of a wheel event ends sends only
-    its first scroll.
+    direction replaces it. It cannot measure its scroll, so it sends only its first scroll.
+  - With a `ui-ocr` overlay, a nudge cannot measure its scroll before the scan of a wheel event
+    ends, or after a scan that finds nothing. It then sends only its first scroll.
   - `start-wheel` during a nudge ends it, with no correction. On Windows, a scroll of the mouse
     wheel does the same.
   - On macOS, the first nudge in an app also sends all its distance at once.
@@ -1177,12 +1176,16 @@ ui-hint-mode.overlay.area-center=mouse
   2. The sum of the positions of its keys in `selection-keys`.
   3. The order of `selection-keys`.
 
-If the scan finds no element, the mode shows no hint, and the built-in virtual key `isoverlayempty`
-is pressed. A combo can then leave the mode:
+If the first scan of the mode finds no element, or fails, the mode shows no hint, and the built-in
+virtual key `isoverlayempty` is pressed. A combo can then leave the mode:
 
 ```properties
 ui-hint-mode.to.normal-mode=_{isoverlayempty}
 ```
+
+If a later `ui-vision` or `ui-ocr` scan finds no element, or fails, the hints of the scan before
+stay. `isoverlayscanfailed` is pressed until the next scan ends, or until a mode with another
+overlay or no overlay starts.
 
 After a wheel event, a `ui-vision` or `ui-ocr` overlay scans again when the screen is still. A
 wheel event comes from a wheel command, or on Windows from the mouse wheel. The built-in virtual
@@ -1201,7 +1204,9 @@ with no scan.
 
 **`buffer-key-events-during-scan`**: If `true`, the key events after a wheel event wait in a buffer
 until the scan ends or the wait ends with no scan. They then run in order, and the app gets each
-one that no combo eats. While a `start-wheel` scrolls, the key events run at once. Default: `false`.
+one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the last
+scan found no element, or failed, the key presses in the buffer are dropped. The release of a key
+that was down before the wait still runs. Default: `false`.
 
 **`ui-element-box-*`**: The box of each element, behind its hint box. These properties are the same
 as the `box-*` properties (see [Hint appearance](#hint-appearance)):

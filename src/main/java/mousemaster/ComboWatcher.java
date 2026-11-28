@@ -328,6 +328,8 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_SCANNING,
                 hintManager.waitingForUiElements());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_STALE, hintManager.overlayStale());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED,
+                hintManager.overlayScanFailed());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MOVE_FAILED, hintManager.moveFailed());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING,
                 hintManager.overlayAreaMoving());

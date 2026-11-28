@@ -126,7 +126,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private long lastScrolledViewportWindowId;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
-    private boolean scanAfterWheelFailed;
+    private boolean overlayScanFailed;
     private final Map<App, WheelRatio> wheelRatioByApp = new HashMap<>();
     private WheelNudge wheelNudge;
     private boolean wheelNudgeHorizontal;
@@ -1191,7 +1191,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!sameUiElementQuery && currentMode != null && readsCapture(currentMode.hintMesh())) {
             stillScreenWait = null;
             scanningAfterWheel = false;
-            scanAfterWheelFailed = false;
+            overlayScanFailed = false;
             stopWheelNudge();
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
@@ -1318,6 +1318,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 pendingUiHintQuery =
                         pendingUiHintQuery(hintMeshConfiguration, newZoom, newScreenFilter);
                 firstScanOfMode = true;
+                overlayScanFailed = false;
                 currentMode = newMode;
                 currentZoom = newZoom;
                 screenFilter = newScreenFilter;
@@ -1542,18 +1543,20 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         catch (ExecutionException e) {
             logger.warn("UI element query failed", e.getCause());
-            if (scannedAfterWheel) {
-                stopWheelNudge();
-                scanAfterWheelFailed = true;
-            }
-            return;
+            uiElements = List.of();
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return;
         }
         HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
-        scanAfterWheelFailed = false;
+        overlayScanFailed =
+                uiElements.isEmpty() && !firstScan && readsCapture(hintMeshConfiguration);
+        if (overlayScanFailed) {
+            if (scannedAfterWheel)
+                stopWheelNudge();
+            return;
+        }
         lastUiElements = uiElements;
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
             RecognizedText previousText = recognizedText;
@@ -1647,8 +1650,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                 sendScrollUnits(unitCount);
             return;
         }
-        boolean measured = wheelNudge == null && !scanAfterWheelFailed &&
-                           !(readsText(currentMode.hintMesh()) && overlayStale());
+        boolean textStale = readsText(currentMode.hintMesh()) &&
+                            (overlayStale() || overlayScanFailed);
+        boolean measured = wheelNudge == null && !textStale;
         App app = activeAppFinder.activeApp();
         WheelRatio ratio = wheelRatioByApp.getOrDefault(app,
                 mouseManager.scrollUnitIsPixel() ? new WheelRatio(1, false) : null);
@@ -1828,6 +1832,10 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public boolean wheelNudging() {
         return wheelNudge != null;
+    }
+
+    public boolean overlayScanFailed() {
+        return overlayScanFailed;
     }
 
     public boolean bufferingKeyEvents() {

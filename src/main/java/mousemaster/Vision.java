@@ -142,7 +142,13 @@ public class Vision {
         lastCaptures = captures;
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
-            recognizedText = textRecognizer.recognize(captures, ocrLanguage);
+            try {
+                recognizedText = textRecognizer.recognize(captures, ocrLanguage);
+            }
+            catch (RuntimeException e) {
+                recognizedText = new RecognizedText(List.of());
+                throw e;
+            }
             List<UiElement> elements = recognizedText.elements(ocrUnit);
             logger.debug("Read " + elements.size() + " text elements on " + captures.size() +
                          " screen(s) in " + (System.nanoTime() - begin) / 1_000_000 + "ms");

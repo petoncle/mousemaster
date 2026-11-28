@@ -204,9 +204,15 @@ public class KeyboardManager {
 
     /** The platform ate these key events: the OS gets what they give it from mousemaster. */
     private void replayBufferedKeyEvents() {
+        boolean pressesDropped =
+                !hintManager.bufferingKeyEvents() && hintManager.overlayScanFailed();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
-               !macroPlayer.playingParallel())
-            replayKeyEvent(bufferedKeyEvents.removeFirst());
+               !macroPlayer.playingParallel()) {
+            KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
+            if (!pressesDropped ||
+                keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key()))
+                replayKeyEvent(keyEvent);
+        }
     }
 
     private void replayKeyEvent(KeyEvent keyEvent) {

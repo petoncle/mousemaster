@@ -431,6 +431,26 @@ class ScrollSequenceTest {
         assertEquals(List.of(60, 60, 60, 156), harness.wheelUnitCounts());
     }
 
+    /**
+     * The scan of the first wheel event finds nothing. The second wheel event moves nothing, so the
+     * last scan is still the one that found nothing.
+     */
+    @Test
+    void aKeyAfterAScrollThatMovesNothingIsDroppedIfTheLastScanFoundNothing() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.nudge-target.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.setBlocks(List.of());
+        harness.wheel();
+        harness.keys("wait-600");
+        harness.wheel();
+        harness.keys("j wait-600");
+        assertEquals(center(27, 6), harness.target());
+    }
+
     @Test
     void theFirstScanOfAModeDoesNotMoveTheTargetWithTheTextOfTheLastTime() throws IOException {
         MousemasterHarness harness = open(numberedLines, 5, 6);
@@ -500,6 +520,20 @@ class ScrollSequenceTest {
         assertEquals(List.of(60), harness.wheelUnitCounts());
     }
 
+    /** x was pressed before the wait, and y during it. */
+    @Test
+    void aScanThatFindsNothingRunsOnlyTheReleaseOfAKeyPressedBeforeTheWait() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.overlay.buffer-key-events-during-scan=true");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 +x");
+        harness.setBlocks(List.of());
+        harness.wheel();
+        harness.keys("-x +y -y wait-600");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("x"), false,
+                MacroMoveDestination.OS)), harness.sentMacroMoves());
+    }
+
     @Test
     void aNudgeWithoutAnOverlayPressesNoStaleOverlay() throws IOException {
         MousemasterHarness harness = noOverlayNudgeHarness();
@@ -548,6 +582,17 @@ class ScrollSequenceTest {
         assertEquals(40, harness.wheelUnitCounts().getFirst());
     }
 
+    /** The text of the scan before does not give hints. */
+    @Test
+    void aScanErrorOfTheFirstScanOfAModeEmptiesTheOverlay() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 esc wait-100");
+        harness.setScansFail(true);
+        harness.keys("t wait-100");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
+    }
+
     @Test
     void theHotspotsTakeNoUnitOfACellOrAnArea() throws IOException {
         for (String property : List.of("idle-mode.hotspots.nudge-unit=area",
@@ -557,6 +602,16 @@ class ScrollSequenceTest {
             assertThrows(IllegalArgumentException.class,
                     () -> new MousemasterHarness(configurationPath, List.of()));
         }
+    }
+
+    @Test
+    void aModeWithoutTheOverlayReleasesIsOverlayScanFailed() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.setScansFail(true);
+        harness.keys("d wait-300 esc wait-100");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
     }
 
     /**
@@ -677,6 +732,44 @@ class ScrollSequenceTest {
         harness.keys("+leftctrl l");
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    @Test
+    void aScanThatFindsNothingKeepsTheHintsOfTheScanBefore() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 30, 6);
+        harness.setBlocks(List.of());
+        harness.keys("+leftctrl l -leftctrl wait-100");
+        assertEquals("vim-mode", harness.modeName());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
+        harness.keys("j");
+        assertEquals(center(31, 6), harness.target());
+        harness.setBlocks(List.of(block(fixedPage)));
+        harness.keys("+leftctrl l -leftctrl wait-100");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+    }
+
+    /** The text before is from the last time that the mode was open. */
+    @Test
+    void theFirstScanOfAModeThatFindsNothingLeavesTheMode() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 30, 6);
+        harness.keys("esc wait-100");
+        harness.setBlocks(List.of());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
+    void aKeyAfterAScrollWhoseScanFindsNothingIsDropped() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.nudge-target.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d j");
+        harness.setBlocks(List.of());
+        harness.keys("wait-500");
+        assertEquals(new Point(55, 530), harness.target());
     }
 
     @Test
