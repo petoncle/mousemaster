@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.ComboWatcher.ComboWatcherUpdateResult;
 import mousemaster.ComboWatcher.ExpiredCombos;
 import mousemaster.ComboWatcher.KeyEventMatch;
+import mousemaster.KeyEvent.ReleaseKeyEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -160,7 +161,9 @@ public class KeyboardManager {
             !lastOsAutoRepeat.time().plus(maxOsAutoRepeatDelay).isBefore(clock.now()))
             return;
         logger.info("Releasing a key the OS stopped repeating");
-        keyEvent(new KeyEvent.ReleaseKeyEvent(clock.now(), lastOsAutoRepeat.key()));
+        Key key = lastOsAutoRepeat.key();
+        lastOsAutoRepeat = null;
+        keyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
 
     public void regurgitatePressedKeys() {
@@ -178,8 +181,8 @@ public class KeyboardManager {
      * middle of the build. Returns whether the platform eats the key event.
      */
     public boolean keyEvent(KeyEvent keyEvent) {
-        if (hintManager.hintMeshBuildRunning() || macroPlayer.playingParallel() ||
-            !bufferedKeyEvents.isEmpty()) {
+        if (hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents() ||
+            macroPlayer.playingParallel() || !bufferedKeyEvents.isEmpty()) {
             bufferedKeyEvents.add(keyEvent);
             return true;
         }
@@ -201,7 +204,8 @@ public class KeyboardManager {
 
     /** The platform ate these key events: the OS gets what they give it from mousemaster. */
     private void replayBufferedKeyEvents() {
-        while (!bufferedKeyEvents.isEmpty() && !macroPlayer.playingParallel())
+        while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
+               !macroPlayer.playingParallel())
             replayKeyEvent(bufferedKeyEvents.removeFirst());
     }
 

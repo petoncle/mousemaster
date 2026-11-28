@@ -19,6 +19,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     String matchPattern,
                                     HintFilter filter,
                                     boolean cycleWrapEnabled,
+                                    boolean bufferKeyEventsDuringScan,
                                     int z) {
 
     public static class HintMeshConfigurationBuilder {
@@ -38,6 +39,7 @@ public record HintMeshConfiguration(boolean enabled,
         private String matchPattern;
         private HintFilter filter;
         private Boolean cycleWrapEnabled;
+        private Boolean bufferKeyEventsDuringScan;
         private Integer z;
 
         public HintMeshConfigurationBuilder enabled(Boolean enabled) {
@@ -112,6 +114,12 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
+        public HintMeshConfigurationBuilder bufferKeyEventsDuringScan(
+                Boolean bufferKeyEventsDuringScan) {
+            this.bufferKeyEventsDuringScan = bufferKeyEventsDuringScan;
+            return this;
+        }
+
 
         public HintMeshConfigurationBuilder z(Integer z) {
             this.z = z;
@@ -170,6 +178,10 @@ public record HintMeshConfiguration(boolean enabled,
             return cycleWrapEnabled;
         }
 
+        public Boolean bufferKeyEventsDuringScan() {
+            return bufferKeyEventsDuringScan;
+        }
+
 
         public Integer z() {
             return z;
@@ -183,7 +195,8 @@ public record HintMeshConfiguration(boolean enabled,
                     styleByFilter.build(HintMeshStyleBuilder::build),
                     modeAfterSelection,
                     savedPositionHistory,
-                    eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled, z);
+                    eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled,
+                    bufferKeyEventsDuringScan, z);
         }
 
     }

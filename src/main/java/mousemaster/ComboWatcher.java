@@ -914,13 +914,15 @@ public class ComboWatcher {
             });
         }
         // A modifier key event types a key of sequences that do not see it, so it does not
-        // break the gap between the events around it.
+        // break the gap between the events around it. A key event that waited for a jump or a
+        // scan comes after the events of the wait, which are later than it.
         KeyEvent previousEvent = null;
         if (!sequenceModifierKeys.contains(event.key())) {
             List<KeyEvent> events = comboPreparation.events();
             for (int eventIndex = events.size() - 1;
                  eventIndex >= 0 && previousEvent == null; eventIndex--) {
-                if (!sequenceModifierKeys.contains(events.get(eventIndex).key()))
+                if (!sequenceModifierKeys.contains(events.get(eventIndex).key()) &&
+                    !events.get(eventIndex).time().isAfter(event.time()))
                     previousEvent = events.get(eventIndex);
             }
         }

@@ -330,6 +330,7 @@ public class ConfigurationParser {
         hintMesh.eatUnusedSelectionKeys(true);
         hintMesh.filter(HintFilter.NONE);
         hintMesh.cycleWrapEnabled(false);
+        hintMesh.bufferKeyEventsDuringScan(false);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -3639,6 +3640,7 @@ public class ConfigurationParser {
             case "match-pattern" -> ModePropertyHandler.of(prefix.append("matchPattern"), v -> patternName("overlay.match-pattern", v, patternNames), v -> hintMeshBuilder.matchPattern(v));
             case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
             case "cycle-wrap-enabled" -> ModePropertyHandler.of(prefix.append("cycleWrapEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.cycleWrapEnabled(v));
+            case "buffer-key-events-during-scan" -> ModePropertyHandler.of(prefix.append("bufferKeyEventsDuringScan"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.bufferKeyEventsDuringScan(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5600,6 +5602,8 @@ public class ConfigurationParser {
                     builder.filter(parent.filter());
                 if (builder.cycleWrapEnabled() == null)
                     builder.cycleWrapEnabled(parent.cycleWrapEnabled());
+                if (builder.bufferKeyEventsDuringScan() == null)
+                    builder.bufferKeyEventsDuringScan(parent.bufferKeyEventsDuringScan());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }

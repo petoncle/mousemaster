@@ -1830,6 +1830,11 @@ public class HintManager implements ModeListener, MousePositionListener {
         return wheelNudge != null;
     }
 
+    public boolean bufferingKeyEvents() {
+        return overlayStale() && !mouseManager.wheeling() &&
+               currentMode.hintMesh().bufferKeyEventsDuringScan();
+    }
+
     private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.enabled() && capturesTheScreen(hintMeshConfiguration.type());
     }

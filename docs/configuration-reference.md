@@ -1199,6 +1199,10 @@ with no scan.
 - If the band does not move in 500 ms, the overlay compares all its area with the last scan. It
   scans again only if the area changed.
 
+**`buffer-key-events-during-scan`**: If `true`, the key events after a wheel event wait in a buffer
+until the scan ends or the wait ends with no scan. They then run in order, and the app gets each
+one that no combo eats. While a `start-wheel` scrolls, the key events run at once. Default: `false`.
+
 **`ui-element-box-*`**: The box of each element, behind its hint box. These properties are the same
 as the `box-*` properties (see [Hint appearance](#hint-appearance)):
 

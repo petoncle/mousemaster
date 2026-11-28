@@ -314,6 +314,44 @@ class ScrollSequenceTest {
     }
 
     /**
+     * The scroll of 150 pixels is not a number of lines: on the old text, j would go to the line
+     * at 550.
+     */
+    @Test
+    void aKeyDuringTheScrollRunsOnTheTextOfItsScan() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.nudge-target.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d j wait-500");
+        assertEquals(new Point(65, 560), harness.target());
+    }
+
+    @Test
+    void withoutBufferKeyEventsDuringScanAKeyRunsAtOnceOnTheOldText() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.mouse.nudge-unit=cell", "text-mode.nudge-target.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d j wait-500");
+        assertEquals(new Point(65, 550), harness.target());
+    }
+
+    @Test
+    void aKeyForTheOsDuringTheScrollGoesToItAfterTheScan() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.overlay.buffer-key-events-during-scan=true");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d x");
+        assertEquals(List.of(), harness.sentMacroMoves());
+        harness.keys("wait-500");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("x"), true,
+                        MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS)),
+                harness.sentMacroMoves());
+    }
+
+    /**
      * The first nudge in an app of whole notches takes about 750 ms. The repeat at 500 ms waits
      * for it, and the release at 700 ms ends the repeats before the wait ends.
      */
@@ -324,6 +362,50 @@ class ScrollSequenceTest {
         harness.showPage(page, wholeNotchPixelCount, true);
         harness.keys("t wait-100 +d wait-700 -d wait-800");
         assertEquals(List.of(60, 60, 240), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void theStopOfStartWheelIsNotBuffered() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.start-wheel.down=+n",
+                "text-mode.stop-wheel.down=-n");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 +n wait-200 -n wait-600");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    /** n is held 300 ms during the scan: after the scan, it is a hold of 300 ms, not of 0 ms. */
+    @Test
+    void aKeyHeldDuringTheScanKeepsItsPressAndReleaseTimes() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.to.idle-mode=+n-250 -n");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.wheel();
+        harness.keys("wait-20 +n wait-300 -n");
+        assertEquals("text-mode", harness.modeName());
+        harness.keys("wait-1000");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    /** The OS stops the repeat of x in the buffer: one release of x, not one each frame. */
+    @Test
+    void aKeyThatTheOsStoppedRepeatingInTheBufferIsReleasedOneTime() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.buffer-key-events-during-scan=true");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 +x +x");
+        for (int wheelEvent = 0; wheelEvent < 5; wheelEvent++) {
+            harness.wheel();
+            harness.keys("wait-300");
+        }
+        harness.keys("wait-800");
+        assertEquals(1, harness.sentMacroMoves().stream()
+                                .filter(move -> move.equals(new ResolvedKeyMacroMove(
+                                        Key.ofName("x"), false, MacroMoveDestination.OS)))
+                                .count());
     }
 
     /** The text mode starts again before the screen is still: the nudge does not go on. */
