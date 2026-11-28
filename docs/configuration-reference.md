@@ -1316,7 +1316,7 @@ search-mode.overlay.filter=matches
 | Property        | Default | Description |
 |-----------------|---------|-------------|
 | `match-pattern` | –       | The pattern whose matches the overlay finds. |
-| `filter`        | `none`  | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`, if the pattern has a text. Else, the hints of the `ocr-unit`, without labels. |
+| `filter`        | `none`  | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`. |
 
 - A match is on the text of a block, whatever the `syntax` of the pattern: its lines, with a
   line break between two lines. Each character is at its [column](#points-of-the-text), and a
@@ -2190,7 +2190,7 @@ At each key:
 
 The labels never take a letter that you type for the word:
 
-- While the register is empty, the hints have no labels, so the first letter writes.
+- While the register is empty, the overlay has no hint, so the first letter writes.
 - No label starts with a character that comes right after a match. If the register has `ba`,
   which matches `bad` and `bag`, no label starts with `d` or `g`: `d` and `g` write.
 

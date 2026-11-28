@@ -1606,8 +1606,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private boolean hintsOnMatches(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.filter() == HintFilter.MATCHES &&
-               hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR &&
-               !matchRegisterText(hintMeshConfiguration).isEmpty();
+               hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR;
     }
 
     private MatchPattern matchPattern(HintMeshConfiguration hintMeshConfiguration) {

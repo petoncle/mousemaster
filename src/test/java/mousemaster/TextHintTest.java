@@ -351,13 +351,8 @@ class TextHintTest {
     }
 
     @Test
-    void anEmptyMatchRegisterOrNoFilterGivesTheHintsOfTheOcrUnit() throws IOException {
+    void aPatternWithoutTheFilterKeepsTheHintsOfTheOcrUnit() throws IOException {
         List<Rectangle> words = hintRectangles(textHintMode("long-word"));
-        assertEquals(words, hintRectangles(textHintMode("long-word") + """
-                undeclared-pattern.register=undeclared-register
-                text-hint-mode.overlay.match-pattern=undeclared-pattern
-                text-hint-mode.overlay.filter=matches
-                """));
         assertEquals(words, hintRectangles(textHintMode("long-word") + """
                 search-register.text=qux
                 search-pattern.register=search-register
@@ -447,6 +442,18 @@ class TextHintTest {
                 grid-mode.overlay.type=grid
                 grid-mode.overlay.box-center=next-character
                 """));
+    }
+
+    /** The scan found text: the overlay is not empty. */
+    @Test
+    void aPatternWithNoTextGivesNoHintOnTheMatches() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word") + """
+                search-pattern.register=search-register
+                text-hint-mode.overlay.match-pattern=search-pattern
+                text-hint-mode.overlay.filter=matches
+                """);
+        assertEquals(List.of(), hintManager.hintMesh().hints());
+        assertFalse(hintManager.hintMeshEmpty());
     }
 
     @Test
