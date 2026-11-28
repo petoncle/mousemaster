@@ -1511,6 +1511,9 @@ hint-mode.overlay.font-size=18
 
 #### Box
 
+Outside a grid, the box of a hint is the background of its label: a hint without a label has no
+box.
+
 | Property | Default | Description |
 |----------|---------|-------------|
 | `box-center` | `cell-center` | Where the center of a box is. `cell-center`: the center of its cell. `next-character`, in a [`ui-ocr`](#ocr-ui-hints) overlay only: the character after the cell, or the blank after it. After the last character of a line, a place of the size of that character, after it. The box then does not hide the text of its cell. |
@@ -2193,6 +2196,7 @@ The labels never take a letter that you type for the word:
 - While the register is empty, the overlay has no hint, so the first letter writes.
 - No label starts with a character that comes right after a match. If the register has `ba`,
   which matches `bad` and `bag`, no label starts with `d` or `g`: `d` and `g` write.
+- If each selection key comes right after a match, no hint has a label: type more of the text.
 
 ### Field history
 

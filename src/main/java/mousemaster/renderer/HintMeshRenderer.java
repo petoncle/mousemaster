@@ -1782,6 +1782,35 @@ public final class HintMeshRenderer {
             if (!selectable && !hintSaved)
                 continue;
             List<Key> labelKeys = labelOverridden ? labelOverride : hint.keySequence();
+            if ((elementBoxVisible || savedElementBoxVisible && hintSaved) &&
+                hint.elementRectangle() != null) {
+                Rectangle elementRectangle = hint.elementRectangle();
+                double elementBoxLeft =
+                        (elementRectangle.x() - elementBoxHorizontalPadding) / qtScaleFactor;
+                double elementBoxTop =
+                        (elementRectangle.y() - elementBoxVerticalPadding) / qtScaleFactor;
+                double elementBoxWidth =
+                        (elementRectangle.width() + 2 * elementBoxHorizontalPadding) /
+                        qtScaleFactor;
+                double elementBoxHeight =
+                        (elementRectangle.height() + 2 * elementBoxVerticalPadding) /
+                        qtScaleFactor;
+                HintBox elementBox = new HintBox(hint, elementBoxBorderLength,
+                        elementBoxBorderThickness, null, null,
+                        false, true, true, true, true, true, qtScaleFactor,
+                        elementBoxBorderRadius);
+                elementBox.setGeometry(elementBoxLeft - windowX, elementBoxTop - windowY,
+                        elementBoxWidth, elementBoxHeight);
+                elementBoxes.add(elementBox);
+                minHintLeft = Math.min(minHintLeft, (int) Math.floor(elementBoxLeft));
+                minHintTop = Math.min(minHintTop, (int) Math.floor(elementBoxTop));
+                maxHintRight = Math.max(maxHintRight,
+                        (int) Math.ceil(elementBoxLeft + elementBoxWidth));
+                maxHintBottom = Math.max(maxHintBottom,
+                        (int) Math.ceil(elementBoxTop + elementBoxHeight));
+            }
+            if (!isHintPartOfGrid && labelKeys.isEmpty())
+                continue;
             QtHintFontStyle hintLabelFontStyle = hintSaved ? savedLabelFontStyle : labelFontStyle;
             double hintKeyMaxXAdvance =
                     hintSaved ? savedHintKeyMaxXAdvance : unsavedHintKeyMaxXAdvance;
@@ -1898,33 +1927,6 @@ public final class HintMeshRenderer {
             minHintTop = Math.min(minHintTop, (int) Math.floor(y));
             maxHintRight = Math.max(maxHintRight, (int) Math.ceil(x + boxWidth));
             maxHintBottom = Math.max(maxHintBottom, (int) Math.ceil(y + boxHeight));
-            if ((elementBoxVisible || savedElementBoxVisible && hintSaved) &&
-                hint.elementRectangle() != null) {
-                Rectangle elementRectangle = hint.elementRectangle();
-                double elementBoxLeft =
-                        (elementRectangle.x() - elementBoxHorizontalPadding) / qtScaleFactor;
-                double elementBoxTop =
-                        (elementRectangle.y() - elementBoxVerticalPadding) / qtScaleFactor;
-                double elementBoxWidth =
-                        (elementRectangle.width() + 2 * elementBoxHorizontalPadding) /
-                        qtScaleFactor;
-                double elementBoxHeight =
-                        (elementRectangle.height() + 2 * elementBoxVerticalPadding) /
-                        qtScaleFactor;
-                HintBox elementBox = new HintBox(hint, elementBoxBorderLength,
-                        elementBoxBorderThickness, null, null,
-                        false, true, true, true, true, true, qtScaleFactor,
-                        elementBoxBorderRadius);
-                elementBox.setGeometry(elementBoxLeft - windowX, elementBoxTop - windowY,
-                        elementBoxWidth, elementBoxHeight);
-                elementBoxes.add(elementBox);
-                minHintLeft = Math.min(minHintLeft, (int) Math.floor(elementBoxLeft));
-                minHintTop = Math.min(minHintTop, (int) Math.floor(elementBoxTop));
-                maxHintRight = Math.max(maxHintRight,
-                        (int) Math.ceil(elementBoxLeft + elementBoxWidth));
-                maxHintBottom = Math.max(maxHintBottom,
-                        (int) Math.ceil(elementBoxTop + elementBoxHeight));
-            }
             hintBox.setGeometry(x - windowX,
                     y - windowY,
                     boxWidth,
