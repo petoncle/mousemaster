@@ -7129,6 +7129,7 @@
             "int",
             "double",
             "mousemaster.HintMeshType$OcrUnit",
+            "mousemaster.HintMeshType$BoxCenter",
             "java.util.Locale",
             "java.lang.String"
           ]
@@ -7163,6 +7164,10 @@
         },
         {
           "name": "unit",
+          "parameterTypes": []
+        },
+        {
+          "name": "boxCenter",
           "parameterTypes": []
         },
         {

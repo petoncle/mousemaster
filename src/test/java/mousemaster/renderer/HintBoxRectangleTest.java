@@ -11,6 +11,7 @@ import mousemaster.Key;
 import mousemaster.KeyboardLayout;
 import mousemaster.Mousemaster;
 import mousemaster.MousemasterApplication;
+import mousemaster.Point;
 import mousemaster.PropertiesReader;
 import mousemaster.QtManager;
 import mousemaster.Rectangle;
@@ -24,13 +25,13 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** A grid shown again from its cached image still knows where its boxes are, after another
- *  mesh was shown in between. */
 class HintBoxRectangleTest {
 
     private static final Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
@@ -85,6 +86,7 @@ class HintBoxRectangleTest {
         }
     }
 
+    /** Another mesh is shown in between. */
     @Test
     void aGridShownFromItsCachedImageKeepsItsBoxes() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
@@ -100,6 +102,47 @@ class HintBoxRectangleTest {
         show(hintMeshRenderer, hintMesh(false));
         show(hintMeshRenderer, grid);
         assertNotNull(hintMeshRenderer.hintBoxRectangle(grid.hints().getFirst()));
+        hintMeshRenderer.hideHintMesh(true);
+        for (TransparentWindow window : hintMeshRenderer.windows())
+            window.disposeLater();
+    }
+
+    /** A saved position is a hint without a cell. */
+    @Test
+    void theBoxOfAHintWithoutACellIsAtItsCenter() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(() -> {
+            TransparentWindow window = new TransparentWindow();
+            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            return window;
+        }, null, () -> {
+        });
+        Hint hint = new Hint(600, 700, -1, -1, List.of(Key.ofName("a")), null);
+        show(hintMeshRenderer, hintMesh(false).builder().hints(List.of(hint)).build());
+        Point boxCenter = hintMeshRenderer.hintBoxRectangle(hint).center();
+        assertEquals(600, boxCenter.x(), 1);
+        assertEquals(700, boxCenter.y(), 1);
+        hintMeshRenderer.hideHintMesh(true);
+        for (TransparentWindow window : hintMeshRenderer.windows())
+            window.disposeLater();
+    }
+
+    @Test
+    void theBoxOfAHintIsAtItsBoxCenter() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(() -> {
+            TransparentWindow window = new TransparentWindow();
+            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            return window;
+        }, null, () -> {
+        });
+        HintMesh hintMesh = hintMesh(false).builder()
+                .boxCenterByCell(Map.of(new Rectangle(200, 400, 100, 60), new Point(600, 700)))
+                .build();
+        show(hintMeshRenderer, hintMesh);
+        Point boxCenter = hintMeshRenderer.hintBoxRectangle(hintMesh.hints().getFirst()).center();
+        assertEquals(600, boxCenter.x(), 1);
+        assertEquals(700, boxCenter.y(), 1);
         hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();

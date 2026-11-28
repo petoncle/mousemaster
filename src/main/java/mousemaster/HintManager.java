@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.HintMesh.HintMeshBuilder;
 import mousemaster.HintMeshType.HintMeshTypeType;
 import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.HintMeshType.BoxCenter;
 import mousemaster.HistoryIsolationKey.ActiveAppHistoryIsolationKey;
 import mousemaster.HistoryIsolationKey.NoneHistoryIsolationKey;
 import mousemaster.RecognizedText.BracketPair;
@@ -2250,7 +2251,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             hintMesh.hints(hints)
                     .prefixLength(-1)
                     .area(uiArea)
-                    .backgroundArea(uiArea);
+                    .backgroundArea(uiArea)
+                    .boxCenterByCell(boxCenterByCell(type, uiElements));
         }
         else {
             List<Point> positions = currentPositionHistory.positions();
@@ -2323,6 +2325,16 @@ public class HintManager implements ModeListener, MousePositionListener {
                        .hotspotByKeySequence(hotspotByKeySequence(savedPositionHistory,
                                hintMesh.hints(), zoom, hintMeshConfiguration.type()))
                        .build();
+    }
+
+    private Map<Rectangle, Point> boxCenterByCell(HintMeshType type, List<UiElement> uiElements) {
+        if (type.boxCenter() == BoxCenter.CELL_CENTER)
+            return Map.of();
+        Map<Rectangle, Point> boxCenterByCell = new HashMap<>();
+        for (UiElement uiElement : uiElements)
+            boxCenterByCell.put(uiElement.rectangle(),
+                    recognizedText.nextCharacterRectangle(uiElement.rectangle()).center());
+        return boxCenterByCell;
     }
 
     private PositionHistory savedPositionHistory(HintMeshConfiguration hintMeshConfiguration) {
@@ -2934,7 +2946,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                     childDecoration, null);
         }
         return new HintMesh(true, false, decorationHints, prefixLength, List.of(),
-                decorationStyleByFilter, area, area, null, childMesh, List.of(), Map.of());
+                decorationStyleByFilter, area, area, null, childMesh, List.of(), Map.of(),
+                Map.of());
     }
 
     private FixedSizeHintGrid fixedSizeHintGrid(Rectangle areaRectangle, int maxRowCount,

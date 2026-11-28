@@ -392,12 +392,12 @@ public class RecognizedText {
                 paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
     }
 
-    /** A negative characterCount moves back; in a blank, -1 and 1 are the characters around it. */
     public boolean blank(Rectangle cell) {
         return characters.stream().map(character -> character.rectangle().center())
                          .noneMatch(center -> cell.contains(center.x(), center.y()));
     }
 
+    /** A negative characterCount moves back; in a blank, -1 and 1 are the characters around it. */
     public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             Point center = characters.get(characterIndex).rectangle().center();
@@ -418,6 +418,30 @@ public class RecognizedText {
                                  .rectangle();
         }
         return cell;
+    }
+
+    /**
+     * The character after the last character of the cell, or the blank after it. After the last
+     * character of a line, a rectangle of its size after it.
+     */
+    public Rectangle nextCharacterRectangle(Rectangle cell) {
+        int lastCharacterIndex = -1;
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            Point center = characters.get(characterIndex).rectangle().center();
+            if (cell.contains(center.x(), center.y()))
+                lastCharacterIndex = characterIndex;
+        }
+        if (lastCharacterIndex == -1)
+            return movedCharacterRectangle(cell, 1);
+        TextCharacter character = characters.get(lastCharacterIndex);
+        Rectangle rectangle = character.rectangle();
+        if (!nextCharacterInSameLine(lastCharacterIndex))
+            return new Rectangle(rectangle.x() + rectangle.width(), rectangle.y(),
+                    rectangle.width(), rectangle.height());
+        TextCharacter nextCharacter = characters.get(lastCharacterIndex + 1);
+        return nextCharacter.firstColumn() > character.lastColumn() + 1 ?
+                blankRectangle(rectangle, nextCharacter.rectangle()) :
+                nextCharacter.rectangle();
     }
 
     private static Rectangle blankRectangle(Rectangle before, Rectangle after) {

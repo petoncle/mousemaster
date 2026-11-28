@@ -417,6 +417,38 @@ class TextHintTest {
         assertEquals(new Point(115, 10), hintManager.target());
     }
 
+    /**
+     * The character after foo is the dot, a blank is after the parenthesis, qux ends its line,
+     * and q is after the blank before it.
+     */
+    @Test
+    void theBoxOfAHintWithNextCharacterIsOnTheCharacterAfterItsCell() throws IOException {
+        String nextCharacterLine = "text-hint-mode.overlay.box-center=next-character\n";
+        HintMesh hintMesh = hintManager(textHintMode("word") + nextCharacterLine).hintMesh();
+        List<Hint> hints = hintMesh.hints();
+        assertEquals(List.of(new Point(35, 10), new Point(125, 10), new Point(165, 10)),
+                List.of(hintMesh.boxCenter(hints.get(0)), hintMesh.boxCenter(hints.get(5)),
+                        hintMesh.boxCenter(hints.get(6))));
+        HintMesh blankHintMesh = blankMatchHintManager(nextCharacterLine).hintMesh();
+        assertEquals(new Point(135, 10),
+                blankHintMesh.boxCenter(blankHintMesh.hints().getFirst()));
+    }
+
+    @Test
+    void theBoxOfAHintIsAtTheCenterOfItsCellByDefault() throws IOException {
+        HintMesh hintMesh = hintManager(textHintMode("word")).hintMesh();
+        assertEquals(new Point(15, 10), hintMesh.boxCenter(hintMesh.hints().getFirst()));
+    }
+
+    @Test
+    void onlyAUiOcrOverlayHasABoxCenterOnTheNextCharacter() {
+        assertThrows(IllegalArgumentException.class, () -> hintManager("""
+                idle-mode.to.grid-mode=+g
+                grid-mode.overlay.type=grid
+                grid-mode.overlay.box-center=next-character
+                """));
+    }
+
     @Test
     void aCycleGoesToTheHotspotOfTheNextOrThePreviousHint() throws IOException {
         HintManager hintManager = hintManager(filterMode("ba"));

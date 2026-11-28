@@ -9,7 +9,7 @@ import java.util.function.Function;
 public record HintMeshType(HintMeshTypeType type, Area area,
                            ScreenFilterMap<HintGridShape> gridShapeByFilter,
                            UiHintOrder order, LabelLength labelLength, int density,
-                           double minSize, OcrUnit unit, Locale language,
+                           double minSize, OcrUnit unit, BoxCenter boxCenter, Locale language,
                            String positionHistoryName) {
 
     public HintGridShape shape(ScreenFilter filter) {
@@ -32,6 +32,12 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
     }
 
+    public enum BoxCenter {
+
+        CELL_CENTER, NEXT_CHARACTER
+
+    }
+
     public record TypeChange(HintMeshTypeType type, String positionHistoryName)
             implements Function<HintMeshType, HintMeshType> {
 
@@ -39,7 +45,8 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         public HintMeshType apply(HintMeshType hintMeshType) {
             return new HintMeshType(type, hintMeshType.area, hintMeshType.gridShapeByFilter,
                     hintMeshType.order, hintMeshType.labelLength, hintMeshType.density,
-                    hintMeshType.minSize, hintMeshType.unit, hintMeshType.language,
+                    hintMeshType.minSize, hintMeshType.unit, hintMeshType.boxCenter,
+                    hintMeshType.language,
                     positionHistoryName == null ? hintMeshType.positionHistoryName :
                             positionHistoryName);
         }
@@ -56,6 +63,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         private Integer visionDensity;
         private Double visionMinSize;
         private OcrUnit ocrUnit;
+        private BoxCenter boxCenter;
         private Locale ocrLanguage;
         private String positionHistoryName;
         private final ScreenFilterMapBuilder<HintGridShapeBuilder, HintGridShape>
@@ -97,6 +105,15 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
         public HintMeshTypeBuilder ocrUnit(OcrUnit ocrUnit) {
             this.ocrUnit = ocrUnit;
+            return this;
+        }
+
+        public BoxCenter boxCenter() {
+            return boxCenter;
+        }
+
+        public HintMeshTypeBuilder boxCenter(BoxCenter boxCenter) {
+            this.boxCenter = boxCenter;
             return this;
         }
 
@@ -154,10 +171,13 @@ public record HintMeshType(HintMeshTypeType type, Area area,
             if (uiOrder == UiHintOrder.READING && type != HintMeshTypeType.UI_OCR)
                 throw new IllegalArgumentException("Invalid overlay.ui-order=reading: " +
                                                    "only a ui-ocr overlay has a reading order");
+            if (boxCenter == BoxCenter.NEXT_CHARACTER && type != HintMeshTypeType.UI_OCR)
+                throw new IllegalArgumentException("Invalid overlay.box-center=next-character: " +
+                                                   "only a ui-ocr overlay has characters");
             return new HintMeshType(type, area.build(),
                     gridShapeByFilter.build(HintGridShapeBuilder::build), uiOrder,
-                    labelLength, visionDensity, visionMinSize, ocrUnit, ocrLanguage,
-                    positionHistoryName);
+                    labelLength, visionDensity, visionMinSize, ocrUnit, boxCenter,
+                    ocrLanguage, positionHistoryName);
         }
     }
 

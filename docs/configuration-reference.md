@@ -1282,13 +1282,14 @@ text-hint-mode.overlay.ocr-unit=word
   get equal parts of that ink.
 - The cell of a word goes from its first character to its last character.
 
-A switch between two modes that differ only by `ocr-unit` or `ui-order` builds the hints from the
-text of the last scan: it does not scan again.
+A switch between two modes that differ only by `ocr-unit`, `ui-order` or `box-center` builds the
+hints from the text of the last scan: it does not scan again.
 
 A gap between two lines of a block that has room for one line or more is empty lines. Each
 empty line is a cell at the left edge of the block, with each `ocr-unit`. The number of empty
 lines is the height of the gap divided by the pitch of the lines. The pitch is the height of a
 line plus the smallest gap between two lines of the block.
+
 
 **`ocr-language`**: The language that the OCR engine reads, as a language tag: `fr-FR`, `ja`.
 Default: none, which is the first language of the Windows profile that has its OCR installed. If
@@ -1451,7 +1452,8 @@ object of the text:
 ### Hotspots
 
 The hotspot of a hint is the point where a selection of the hint puts the target. (The hotspot of a
-cursor is the point that clicks.) The box of a hint stays at the center of its cell.
+cursor is the point that clicks.) The box of a hint stays where [`box-center`](#box) puts it, at
+the center of its cell by default.
 
 ```properties
 hint-mode.hotspots.cell-x-percent=0.5 | _{ishotspotscentered} +leftarrow -> 0 \
@@ -1511,6 +1513,7 @@ hint-mode.overlay.font-size=18
 
 | Property | Default | Description |
 |----------|---------|-------------|
+| `box-center` | `cell-center` | Where the center of a box is. `cell-center`: the center of its cell. `next-character`, in a [`ui-ocr`](#ocr-ui-hints) overlay only: the character after the cell, or the blank after it. After the last character of a line, a place of the size of that character, after it. The box then does not hide the text of its cell. |
 | `box-color` | `#000000` | The fill of a hint box. |
 | `box-opacity` | `0.3` | The opacity of the fill. |
 | `box-border-thickness` | `1` | The thickness of the border. |

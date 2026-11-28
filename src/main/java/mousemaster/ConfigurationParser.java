@@ -354,6 +354,7 @@ public class ConfigurationParser {
         hintMeshTypeBuilder.visionDensity(6);
         hintMeshTypeBuilder.visionMinSize(0d);
         hintMeshTypeBuilder.ocrUnit(HintMeshType.OcrUnit.WORD);
+        hintMeshTypeBuilder.boxCenter(HintMeshType.BoxCenter.CELL_CENTER);
         return hintMesh;
     }
 
@@ -3640,6 +3641,7 @@ public class ConfigurationParser {
             case "vision-density" -> ModePropertyHandler.of(prefix.append("type", "density"), v -> parseUnsignedInteger(v, 1, Vision.densities), v -> hintMeshBuilder.type().visionDensity(v));
             case "vision-min-size" -> ModePropertyHandler.of(prefix.append("type", "minSize"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.type().visionMinSize(v));
             case "ocr-unit" -> ModePropertyHandler.of(prefix.append("type", "unit"), v -> parseOcrUnit("overlay.ocr-unit", v), v -> hintMeshBuilder.type().ocrUnit(v));
+            case "box-center" -> ModePropertyHandler.of(prefix.append("type", "boxCenter"), v -> parseBoxCenter("overlay.box-center", v), v -> hintMeshBuilder.type().boxCenter(v));
             case "ocr-language" -> ModePropertyHandler.of(prefix.append("type", "language"), v -> parseOcrLanguage("overlay.ocr-language", v), v -> hintMeshBuilder.type().ocrLanguage(v));
             // Area = size + center. Mutations set the record component directly
             // (the mutator keeps the sibling component), so no Function is needed.
@@ -4365,6 +4367,17 @@ public class ConfigurationParser {
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
                     List.of("character", "word", "long-word", "line", "block"));
+        };
+    }
+
+    private static HintMeshType.BoxCenter parseBoxCenter(String propertyKey,
+                                                         String propertyValue) {
+        return switch (propertyValue) {
+            case "cell-center" -> HintMeshType.BoxCenter.CELL_CENTER;
+            case "next-character" -> HintMeshType.BoxCenter.NEXT_CHARACTER;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("cell-center", "next-character"));
         };
     }
 
@@ -5153,6 +5166,8 @@ public class ConfigurationParser {
                     builder.type().visionMinSize(parent.type().visionMinSize());
                 if (builder.type().ocrUnit() == null)
                     builder.type().ocrUnit(parent.type().ocrUnit());
+                if (builder.type().boxCenter() == null)
+                    builder.type().boxCenter(parent.type().boxCenter());
                 if (builder.type().ocrLanguage() == null)
                     builder.type().ocrLanguage(parent.type().ocrLanguage());
                 if (builder.type().positionHistoryName() == null)

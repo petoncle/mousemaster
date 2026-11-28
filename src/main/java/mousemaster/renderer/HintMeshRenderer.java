@@ -1800,8 +1800,9 @@ public final class HintMeshRenderer {
                                2 * boxHorizontalPadding;
             double cellHeight = (isHintPartOfGrid ? hint.cellHeight() : lineHeightPixels) +
                                 2 * boxVerticalPadding;
-            double x = hintRoundedX(hint.centerX(), cellWidth, qtScaleFactor);
-            double y = hintRoundedY(hint.centerY(), cellHeight, qtScaleFactor);
+            Point boxCenter = hintMesh.boxCenter(hint);
+            double x = hintRoundedX(boxCenter.x(), cellWidth, qtScaleFactor);
+            double y = hintRoundedY(boxCenter.y(), cellHeight, qtScaleFactor);
             double fullBoxWidth = cellWidth / qtScaleFactor;
             double fullBoxHeight = cellHeight / qtScaleFactor;
             if (isHintPartOfGrid) {
@@ -1878,7 +1879,7 @@ public final class HintMeshRenderer {
             hintLabel.top =
                     (int) ((fullBoxHeight - boxHeight) / 2 * qtScaleFactor) / qtScaleFactor;
             x = isHintPartOfGrid ? x + hintLabel.left :
-                    hintRoundedX(hint.centerX(), boxWidth * qtScaleFactor, qtScaleFactor);
+                    hintRoundedX(boxCenter.x(), boxWidth * qtScaleFactor, qtScaleFactor);
             y += hintLabel.top;
             // Not sure why required, but this help having the grid match the screen
             // right and bottom borders (pixel perfect).

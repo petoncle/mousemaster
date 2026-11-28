@@ -16,7 +16,8 @@ public record HintMesh(boolean visible, boolean excludeFromCapture, List<Hint> h
                        ScreenFilterMap<HintMeshStyle> styleByFilter,
                        Rectangle area, Rectangle backgroundArea, HintMesh decoration,
                        HintMesh subDecoration, List<Hint> savedHints,
-                       Map<List<Key>, Point> hotspotByKeySequence) {
+                       Map<List<Key>, Point> hotspotByKeySequence,
+                       Map<Rectangle, Point> boxCenterByCell) {
 
     public HintMeshBuilder builder() {
         return new HintMeshBuilder(this);
@@ -25,6 +26,12 @@ public record HintMesh(boolean visible, boolean excludeFromCapture, List<Hint> h
     public Point hotspot(Hint hint) {
         return hotspotByKeySequence.getOrDefault(hint.keySequence(),
                 new Point(hint.centerX(), hint.centerY()));
+    }
+
+    public Point boxCenter(Hint hint) {
+        Point boxCenter = hint.elementRectangle() == null ? null :
+                boxCenterByCell.get(hint.elementRectangle());
+        return boxCenter == null ? new Point(hint.centerX(), hint.centerY()) : boxCenter;
     }
 
     public HintMesh withTransitionsOf(HintMesh other) {
@@ -53,6 +60,7 @@ public record HintMesh(boolean visible, boolean excludeFromCapture, List<Hint> h
         private HintMesh subDecoration;
         private List<Hint> savedHints = List.of();
         private Map<List<Key>, Point> hotspotByKeySequence = Map.of();
+        private Map<Rectangle, Point> boxCenterByCell = Map.of();
 
         public HintMeshBuilder() {
         }
@@ -70,6 +78,7 @@ public record HintMesh(boolean visible, boolean excludeFromCapture, List<Hint> h
             this.subDecoration = hintMesh.subDecoration;
             this.savedHints = hintMesh.savedHints;
             this.hotspotByKeySequence = hintMesh.hotspotByKeySequence;
+            this.boxCenterByCell = hintMesh.boxCenterByCell;
         }
 
 
@@ -170,10 +179,15 @@ public record HintMesh(boolean visible, boolean excludeFromCapture, List<Hint> h
             return this;
         }
 
+        public HintMeshBuilder boxCenterByCell(Map<Rectangle, Point> boxCenterByCell) {
+            this.boxCenterByCell = boxCenterByCell;
+            return this;
+        }
+
         public HintMesh build() {
             return new HintMesh(visible, excludeFromCapture, hints, prefixLength,
                     selectedKeySequence, styleByFilter, area, backgroundArea, decoration,
-                    subDecoration, savedHints, hotspotByKeySequence);
+                    subDecoration, savedHints, hotspotByKeySequence, boxCenterByCell);
         }
     }
 
