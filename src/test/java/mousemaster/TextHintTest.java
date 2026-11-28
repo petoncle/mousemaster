@@ -196,6 +196,24 @@ class TextHintTest {
         assertEquals(19, hintManager.hintMesh().hints().size());
     }
 
+    /** The mouse moves after the scan, and the target follows it. */
+    @Test
+    void aSwitchToAModeWithAnotherUiOrderOrdersTheHintsOfTheLastScanFromWhereThePointIs()
+            throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word") + """
+                text-hint-mode.to.nearest-mode=+n
+                nearest-mode=text-hint-mode
+                nearest-mode.overlay.ui-order=target
+                """);
+        hintManager.mouseMoved(135, 10);
+        hintManager.modeChanged(modeMap.get("nearest-mode"));
+        assertFalse(hintManager.waitingForUiElements());
+        assertEquals(1, readLanguages.size());
+        assertEquals(List.of(new Rectangle(130, 0, 30, 20), new Rectangle(110, 0, 10, 20)),
+                hintManager.hintMesh().hints().subList(0, 2).stream()
+                           .map(Hint::elementRectangle).toList());
+    }
+
     @Test
     void theOverlayAreaMovesWithTheActiveWindowAndToAnotherWindow() throws IOException {
         HintManager hintManager = hintManager(textHintMode("word") + """

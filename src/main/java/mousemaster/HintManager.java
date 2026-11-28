@@ -1520,13 +1520,14 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private boolean sameUiElementQuery(HintMeshType type, HintMeshType currentType) {
         if (type.type() != currentType.type() ||
-            !Objects.equals(scannedArea(type.area()), scannedArea(currentType.area())) ||
-            type.order().center() != currentType.order().center())
+            !Objects.equals(scannedArea(type.area()), scannedArea(currentType.area())))
+            return false;
+        if (type.type() == HintMeshTypeType.UI_OCR)
+            return Objects.equals(type.language(), currentType.language());
+        if (type.order().center() != currentType.order().center())
             return false;
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY)
             return true;
-        if (type.type() == HintMeshTypeType.UI_OCR)
-            return Objects.equals(type.language(), currentType.language());
         return type.type() == HintMeshTypeType.UI_VISION &&
                type.density() == currentType.density() &&
                type.minSize() == currentType.minSize();
@@ -2207,9 +2208,11 @@ public class HintManager implements ModeListener, MousePositionListener {
                  type.type() == HintMeshTypeType.UI_OCR) {
             int hintCount = uiElements.size();
             List<Hint> hints = new ArrayList<>(hintCount);
+            AreaCenter orderCenter = type.order().center();
             buildUiHints(hintMeshConfiguration, screenFilter,
-                    sortedUiElements(uiElements, type.order(),
-                            activeScreen.scale(), orderPoint),
+                    sortedUiElements(uiElements, type.order(), activeScreen.scale(),
+                            type.type() == HintMeshTypeType.UI_OCR && orderCenter != null ?
+                                    areaCenterPoint(orderCenter) : orderPoint),
                     hints);
             hintMesh.hints(hints)
                     .prefixLength(-1)

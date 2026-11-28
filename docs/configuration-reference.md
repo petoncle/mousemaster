@@ -941,7 +941,7 @@ hint-mode.overlay.group-column-count=5
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
 | `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
-| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block or its region](#ocr-ui-hints). An indicator layer with `target-block` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ui-order` point. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
+| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block or its region](#ocr-ui-hints). An indicator layer with `target-block` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language`. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.
@@ -1114,7 +1114,9 @@ ui-hint-mode.overlay.area-center=mouse
     than the center before it. The 6 pixels are at a 100% scale. For example, with
     `left-to-right`, the icons of a taskbar on the left edge are one column.
 - A value of [`area-center`](#overlay-area-and-grid): the elements nearest to that point come
-  first. The point is where it was when the scan started.
+  first. The point is where it was when the scan started. In a [`ui-ocr`](#ocr-ui-hints)
+  overlay, it is where it is when the hints are made. A new text of the match register makes
+  them again.
 - `random`: an order that looks random but does not change. The same elements always get the same
   labels.
 - `reading`, for a [`ui-ocr`](#ocr-ui-hints) overlay only: the elements are in the reading order
@@ -1279,8 +1281,8 @@ text-hint-mode.overlay.ocr-unit=word
   get equal parts of that ink.
 - The cell of a word goes from its first character to its last character.
 
-A switch between two modes that differ only by `ocr-unit` builds the hints from the text of the last
-scan: it does not scan again.
+A switch between two modes that differ only by `ocr-unit` or `ui-order` builds the hints from the
+text of the last scan: it does not scan again.
 
 A gap between two lines of a block that has room for one line or more is empty lines. Each
 empty line is a cell at the left edge of the block, with each `ocr-unit`. The number of empty
