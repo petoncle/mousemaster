@@ -356,6 +356,7 @@ normal-mode.nudge.down=+j
   `cycle-wrap-enabled=true`, the count continues at the other end.
 - The [points of the text](#points-of-the-text) take the multiplier, in `move-target-to`,
   `move-caret-to` and `delete-field-to`. `matching-bracket` does not take it.
+- `first-hint` of `move-to` and `move-target-to` takes the multiplier: it goes to the n-th hint.
 - `undo.field` and `redo.field` take the multiplier: they go n steps back or forward. The
   `cycle-` commands of a [field history](#field-history) take it too: they go n texts further.
 - A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
@@ -1375,6 +1376,8 @@ The commands:
   - `last-selected-hint`: the [hotspot](#hotspots) of the last selected hint.
   - `overlay-center`: the center of the hints that the typed selection keys keep. It is the point of
     `target-follows=overlay-center`.
+  - `first-hint`: the hotspot of the first hint that the typed selection keys keep, in the order of
+    the hints. With a [multiplier](#multiplier) n, the n-th one, or the last one if there are fewer.
   - `cell-center`: the center of the cell that the mouse or the target is in, or of the nearest cell.
     If it is in more than one cell, such as nested UI elements, the smallest cell applies.
   - `cell-top`, `cell-bottom`, `cell-left` and `cell-right`: the nearest point of a cell edge on that

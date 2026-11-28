@@ -632,6 +632,19 @@ class FieldTest {
         assertEquals(new Point(145, 10), harness.target());
     }
 
+    /** The second match of "ba" is in baz. The first move takes the multiplier. */
+    @Test
+    void moveToFirstHintMovesTheMouseToTheNthHint() throws IOException {
+        MousemasterHarness harness = open("key-alias.digit=0 1 2 3 4 5 6 7 8 9",
+                "search-mode.write.multiplier=_{leftctrl} +digit",
+                "search-mode.overlay.mouse-follows=none",
+                "search-mode.move-to.first-hint=+f2");
+        harness.keys("b a +leftctrl 2 -leftctrl f2");
+        assertEquals(new Point(145, 10), harness.mouse());
+        harness.keys("f2");
+        assertEquals(new Point(55, 10), harness.mouse());
+    }
+
     @Test
     void aMacroWritesTheCharacterOfTheKeyThatStartedItAfterATap() throws IOException {
         MousemasterHarness harness = open("virtual-key.tapped=released",

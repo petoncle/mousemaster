@@ -326,6 +326,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTo(overlayCenter);
     }
 
+    public void moveToFirstHint(int multiplier) {
+        Point firstHintHotspot = firstHintHotspot(multiplier);
+        if (firstHintHotspot == null)
+            return;
+        moveTo(firstHintHotspot);
+    }
+
     public void moveToCellCenter() {
         moveToNearestCell(nearestCellCenter(new Point(mouseX, mouseY)));
     }
@@ -454,6 +461,32 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (overlayCenter == null)
             return;
         moveTargetTo(overlayCenter);
+    }
+
+    public void moveTargetToFirstHint(int multiplier) {
+        Point firstHintHotspot = firstHintHotspot(multiplier);
+        if (firstHintHotspot == null)
+            moveFailed = true;
+        else
+            moveTargetTo(firstHintHotspot);
+    }
+
+    /**
+     * The hotspot of the n-th hint that the typed selection keys keep, or of the last one. Null
+     * without such a hint.
+     */
+    private Point firstHintHotspot(int multiplier) {
+        if (hintMesh == null)
+            return null;
+        List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
+        List<Rectangle> cells = hintMesh.hints().stream()
+                .filter(hint -> hasCell(hint) && hint.startsWith(selectedKeySequence))
+                .map(hint -> unzoomedHintCell(hint, currentZoom))
+                .toList();
+        if (cells.isEmpty())
+            return null;
+        Rectangle cell = cells.get(Math.min(Math.max(1, multiplier), cells.size()) - 1);
+        return hotspotByCell(List.of(cell)).get(cell);
     }
 
     public void moveTargetToCellCenter() {

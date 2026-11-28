@@ -404,6 +404,19 @@ class TextHintTest {
         assertEquals(captureCountBeforeTheScan + 1, captureCount);
     }
 
+    /** The labels in the order of the hints: a, b, ca, cb, cc, cd, da, db. c keeps bar ( baz ). */
+    @Test
+    void firstHintGoesToTheHotspotOfTheNthHintThatTheTypedKeysKeep() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word"));
+        hintManager.moveTargetToFirstHint(2);
+        assertEquals(new Point(35, 10), hintManager.target());
+        hintManager.selectHintKey(Key.ofName("c"));
+        hintManager.moveTargetToFirstHint(1);
+        assertEquals(new Point(55, 10), hintManager.target());
+        hintManager.moveTargetToFirstHint(9);
+        assertEquals(new Point(115, 10), hintManager.target());
+    }
+
     @Test
     void aCycleGoesToTheHotspotOfTheNextOrThePreviousHint() throws IOException {
         HintManager hintManager = hintManager(filterMode("ba"));

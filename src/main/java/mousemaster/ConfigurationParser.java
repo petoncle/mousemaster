@@ -4794,6 +4794,7 @@ public class ConfigurationParser {
                         new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.SQUARE_BRACKETS);
                 case "braces-outer-end" ->
                         new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.BRACES);
+                case "first-hint" -> new MoveTargetToFirstHint();
                 case null, default -> {
                     Command textPointCommand = textPointCommandByName.get(argument);
                     if (textPointCommand == null)
@@ -4810,6 +4811,7 @@ public class ConfigurationParser {
                 case "cell-bottom" -> new MoveToCellBottom();
                 case "cell-left" -> new MoveToCellLeft();
                 case "cell-right" -> new MoveToCellRight();
+                case "first-hint" -> new MoveToFirstHint();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-to property key");
             };
