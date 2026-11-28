@@ -66,7 +66,9 @@ class WheelNudge {
     }
 
     int advance(Double lastScrollPixelCount) {
-        if (!measured || lastScrollPixelCount == null)
+        if (lastScrollPixelCount == null)
+            stopMeasuring();
+        if (!measured)
             return 0;
         scrolledPixelCount += lastScrollPixelCount;
         int unitCount = switch (lastScroll) {

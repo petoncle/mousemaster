@@ -4,6 +4,7 @@ import mousemaster.WheelNudge.WheelRatio;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class WheelNudgeTest {
@@ -92,6 +93,14 @@ class WheelNudgeTest {
         assertEquals(60, nudge.advance(0d));
         assertEquals(0, nudge.advance(0d));
         assertNull(nudge.ratio());
+    }
+
+    @Test
+    void aFailedMeasureIsNotAScrollOfNothing() {
+        WheelNudge nudge = new WheelNudge(750, null, 1.4, allowedErrorPixelCount);
+        assertEquals(60, nudge.start());
+        assertEquals(0, nudge.advance(null));
+        assertFalse(nudge.scrolledNothing());
     }
 
 }

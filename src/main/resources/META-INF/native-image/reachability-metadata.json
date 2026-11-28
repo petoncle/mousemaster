@@ -7673,8 +7673,13 @@
             "boolean",
             "double",
             "double",
-            "mousemaster.NudgeUnit"
+            "mousemaster.NudgeUnit",
+            "boolean"
           ]
+        },
+        {
+          "name": "nudgeScrollsAtLastCell",
+          "parameterTypes": []
         },
         {
           "name": "nudgeDistance",

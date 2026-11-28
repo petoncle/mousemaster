@@ -135,6 +135,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Rectangle wheelWindowRectangle;
     private DesktopCapture wheelWindowCapture;
 
+    private record RemainingNudge(MovementConfiguration movement, boolean movesTarget,
+                                  boolean horizontal, boolean forward, long cellCount) {
+    }
+
+    private RemainingNudge remainingNudge;
+    private Direction textEndDirection;
+
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
      * (one ZoomConfiguration could lead to two different HintMeshes on two screens),
@@ -395,8 +402,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void nudge(boolean horizontal, boolean forward, int multiplier) {
-        moveTo(nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse(), horizontal,
-                forward, multiplier));
+        NudgedPoint nudged = nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse(),
+                horizontal, forward, multiplier);
+        moveTo(nudged.point());
+        scrollAtLastCell(new RemainingNudge(currentMode.mouse(), false, horizontal, forward,
+                nudged.remainingCellCount()));
     }
 
     public void shrinkOverlayUp() {
@@ -639,65 +649,74 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void nudgeTarget(boolean horizontal, boolean forward, int multiplier) {
         MovementConfiguration movement = currentMode.hintMesh().mouseFollowsTarget() ?
                 currentMode.mouse() : currentMode.target();
-        moveTargetTo(nudgedPoint(target(), movement, horizontal, forward, multiplier));
+        NudgedPoint nudged = nudgedPoint(target(), movement, horizontal, forward, multiplier);
+        moveTargetTo(nudged.point());
+        scrollAtLastCell(new RemainingNudge(movement, true, horizontal, forward,
+                nudged.remainingCellCount()));
     }
 
-    private Point nudgedPoint(Point point, MovementConfiguration movement, boolean horizontal,
-                              boolean forward, int multiplier) {
+    private record NudgedPoint(Point point, long remainingCellCount) {
+    }
+
+    private NudgedPoint nudgedPoint(Point point, MovementConfiguration movement,
+                                    boolean horizontal, boolean forward, int multiplier) {
         long nudgeCount = Math.max(1, multiplier);
         if (movement.nudgeUnit() == NudgeUnit.CELL)
             return cellNudgedPoint(point, nudgeCount * (long) movement.nudgeDistance(),
                     horizontal, forward);
+        double distance;
         if (movement.nudgeUnit() == NudgeUnit.AREA) {
             Rectangle area = overlayArea();
             if (area == null) {
                 moveFailed = true;
-                return point;
+                return new NudgedPoint(point, 0);
             }
-            long areaDistance = (forward ? 1 : -1) * Math.round(nudgeCount *
-                    movement.nudgeDistance() * (horizontal ? area.width() : area.height()));
-            return screenManager.movedPoint(point, horizontal ? areaDistance : 0,
-                    horizontal ? 0 : areaDistance);
+            distance = movement.nudgeDistance() * (horizontal ? area.width() : area.height());
         }
-        long distance = (forward ? 1 : -1) * Math.round(nudgeCount * movement.nudgeDistance() *
-                screenManager.nearestScreenContaining(point.x(), point.y()).scale());
-        return screenManager.movedPoint(point, horizontal ? distance : 0,
-                horizontal ? 0 : distance);
+        else
+            distance = movement.nudgeDistance() *
+                       screenManager.nearestScreenContaining(point.x(), point.y()).scale();
+        long signedDistance = (forward ? 1 : -1) * Math.round(nudgeCount * distance);
+        return new NudgedPoint(screenManager.movedPoint(point, horizontal ? signedDistance : 0,
+                horizontal ? 0 : signedDistance), 0);
     }
 
-    private Point cellNudgedPoint(Point point, long cellCount, boolean horizontal,
-                                  boolean forward) {
+    private NudgedPoint cellNudgedPoint(Point point, long cellCount, boolean horizontal,
+                                        boolean forward) {
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty()) {
             moveFailed = true;
-            return point;
+            return new NudgedPoint(point, 0);
         }
-        double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
         Rectangle cell = nearestCell(cells, point);
         if (horizontal && currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
             currentMode.hintMesh().type().unit() == OcrUnit.CHARACTER) {
             Point lineCharacterCenter =
                     viewportOrAreaText().lineCharacterCenter(point, cellCount, forward);
-            if (lineCharacterCenter == null)
+            if (lineCharacterCenter == null) {
                 moveFailed = true;
-            return lineCharacterCenter == null ? cell.center() : lineCharacterCenter;
-        }
-        for (long nudge = 0; nudge < cellCount; nudge++) {
-            Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
-            if (nextCell == null) {
-                if (nudge == 0) {
-                    moveFailed = true;
-                    return point;
-                }
-                break;
+                return new NudgedPoint(cell.center(), 0);
             }
+            return new NudgedPoint(lineCharacterCenter, 0);
+        }
+        double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
+        long movedCellCount = 0;
+        while (movedCellCount < cellCount) {
+            Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
+            if (nextCell == null)
+                break;
             cell = nextCell;
+            movedCellCount++;
+        }
+        if (movedCellCount == 0) {
+            moveFailed = true;
+            return new NudgedPoint(point, cellCount);
         }
         Point nudgedPoint = cellHotspot(cell, cell.center(), screenManager.screens(),
                 currentMode.hintMesh().type());
         if (!horizontal)
             keepVerticalNudgeColumn(nudgedPoint, columnX);
-        return nudgedPoint;
+        return new NudgedPoint(nudgedPoint, cellCount - movedCellCount);
     }
 
     private void keepVerticalNudgeColumn(Point point, double columnX) {
@@ -1537,6 +1556,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         scanningAfterWheel = false;
         boolean firstScan = firstScanOfMode;
         firstScanOfMode = false;
+        if (!scannedAfterWheel)
+            textEndDirection = null;
         List<UiElement> uiElements;
         try {
             uiElements = pending.future().get();
@@ -1600,9 +1621,40 @@ public class HintManager implements ModeListener, MousePositionListener {
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
+        runRemainingNudge();
+    }
+
+    private void runRemainingNudge() {
+        if (wheelNudge != null || pendingUiHintQuery != null || remainingNudge == null)
+            return;
+        RemainingNudge nudge = remainingNudge;
+        remainingNudge = null;
+        Point start = nudge.movesTarget() ? target() : new Point(mouseX, mouseY);
+        NudgedPoint nudged =
+                cellNudgedPoint(start, nudge.cellCount(), nudge.horizontal(), nudge.forward());
+        if (nudge.movesTarget())
+            moveTargetTo(nudged.point());
+        else
+            moveTo(nudged.point());
+        scrollAtLastCell(new RemainingNudge(nudge.movement(), nudge.movesTarget(),
+                nudge.horizontal(), nudge.forward(), nudged.remainingCellCount()));
+    }
+
+    private void scrollAtLastCell(RemainingNudge nudge) {
+        Direction direction = Direction.of(nudge.horizontal(), nudge.forward());
+        if (nudge.cellCount() == 0 || nudge.horizontal() || !readsText(currentMode.hintMesh()) ||
+            currentMode.hintMesh().targetFollows() != TargetFollows.TEXT ||
+            !nudge.movement().nudgeScrollsAtLastCell() || direction == textEndDirection)
+            return;
+        nudgeWheel(nudge.horizontal(), nudge.forward(), 1);
+        if (wheelNudge == null)
+            return;
+        moveFailed = false;
+        remainingNudge = nudge;
     }
 
     public void mouseWheeled() {
+        textEndDirection = null;
         scrollTargetFollows = currentMode.hintMesh().targetFollows();
         if (wheelNudge != null)
             wheelNudge.stopMeasuring();
@@ -1642,6 +1694,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             moveFailed = true;
             return;
         }
+        textEndDirection = null;
         double askedPixelCount = Math.max(1, multiplier) * pixelCount;
         if (wheelNudge != null && wheelNudgeHorizontal == horizontal &&
             wheelNudgeForward == forward) {
@@ -1668,6 +1721,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         wheelNudgeApp = app;
         scrollTargetFollows = currentMode.hintMesh().targetFollows();
         nudgeTextOffset = new Offset(0, 0);
+        remainingNudge = null;
         wheelWindowRectangle = overlay.activeWindowRectangle();
         sendScrollUnits(wheelNudge.start());
     }
@@ -1747,6 +1801,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (unitCount != 0)
             sendScrollUnits(unitCount);
         else {
+            if (remainingNudge != null && wheelNudge.scrolledNothing())
+                textEndDirection = Direction.of(wheelNudgeHorizontal, wheelNudgeForward);
             if (readsText(currentMode.hintMesh()))
                 moveTargetAfterWheelNudge();
             wheelNudge = null;
@@ -1818,6 +1874,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void stopWheelNudge() {
         wheelNudge = null;
+        remainingNudge = null;
     }
 
     private static boolean readsText(HintMeshConfiguration hintMeshConfiguration) {
@@ -1863,6 +1920,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             scanAfterWheel();
         else if (wheelNudge != null)
             advanceWheelNudge(new Offset(0, 0));
+        runRemainingNudge();
     }
 
     private void scanAfterWheel() {
@@ -1904,6 +1962,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         moveTargetTo(newTarget);
+        if (target.equals(lastVerticalNudgePoint))
+            keepVerticalNudgeColumn(target(), verticalNudgeColumnX == Integer.MAX_VALUE ?
+                    Integer.MAX_VALUE : verticalNudgeColumnX + offset.x());
     }
 
     private ScreenFilter screenFilter(HintMeshConfiguration hintMeshConfiguration) {

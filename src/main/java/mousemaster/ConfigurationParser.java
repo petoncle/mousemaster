@@ -78,7 +78,8 @@ public class ConfigurationParser {
         mouse.smoothJumpEnabled(true)
              .smoothJumpVelocity(30000d)
              .nudgeDistance(1d)
-             .nudgeUnit(NudgeUnit.PIXEL);
+             .nudgeUnit(NudgeUnit.PIXEL)
+             .nudgeScrollsAtLastCell(false);
         MovementConfigurationBuilder target = new MovementConfigurationBuilder();
         target.smoothJumpEnabled(false)
               .smoothJumpVelocity(0d);
@@ -3363,6 +3364,7 @@ public class ConfigurationParser {
         return switch (key) {
             case "nudge-distance" -> ModePropertyHandler.of(prefix.append("nudgeDistance"), v -> Double.parseDouble(v), v -> movement.nudgeDistance(v));
             case "nudge-unit" -> ModePropertyHandler.of(prefix.append("nudgeUnit"), v -> parseNudgeUnit("nudge-unit", v, List.of("pixel", "cell", "area")), v -> movement.nudgeUnit(v));
+            case "nudge-scrolls-at-last-cell" -> ModePropertyHandler.of(prefix.append("nudgeScrollsAtLastCell"), v -> Boolean.parseBoolean(v), v -> movement.nudgeScrollsAtLastCell(v));
             default -> velocityHandler(prefix.append("velocity"), movement.velocity(), key);
         };
     }
@@ -3395,6 +3397,7 @@ public class ConfigurationParser {
             case "cell-x-percent" -> ModePropertyHandler.of(prefix.append("cellXPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellXPercent(v));
             case "cell-y-percent" -> ModePropertyHandler.of(prefix.append("cellYPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellYPercent(v));
             case "nudge-unit" -> ModePropertyHandler.of(prefix.append("movement").append("nudgeUnit"), v -> parseNudgeUnit("hotspots.nudge-unit", v, List.of("pixel")), v -> hotspots.movement().nudgeUnit(v));
+            case "nudge-scrolls-at-last-cell" -> null;
             default -> movementHandler(prefix.append("movement"), hotspots.movement(), key);
         };
     }
@@ -4596,6 +4599,8 @@ public class ConfigurationParser {
             builder.nudgeDistance(parent.nudgeDistance());
         if (builder.nudgeUnit() == null)
             builder.nudgeUnit(parent.nudgeUnit());
+        if (builder.nudgeScrollsAtLastCell() == null)
+            builder.nudgeScrollsAtLastCell(parent.nudgeScrollsAtLastCell());
     }
 
     private static void extendVelocity(

@@ -257,6 +257,7 @@ normal-mode.wheel.max-velocity=2000
 | `deceleration`         | `20`                                   | `0`              |
 | `nudge-distance`       | `1`                                    | `1`              |
 | `nudge-unit`           | `pixel`                                | `pixel`          |
+| `nudge-scrolls-at-last-cell` | `false` (`mouse` and `target` only) | Does not apply   |
 | `smooth-jump-enabled`  | `true` (`mouse` only)                  | Does not apply   |
 | `smooth-jump-velocity` | `30000` (`mouse` only)                 | Does not apply   |
 
@@ -303,6 +304,13 @@ normal-mode.wheel.max-velocity=2000
       block of the region on that side.
     - The mouse or the target goes to the [hotspot](#hotspots) of the new cell. If no cell is on
       that side, it does not move.
+- **`nudge-scrolls-at-last-cell`**: For `mouse` and `target`: if `true`, a nudge up or down by
+  `cell` scrolls the wheel when no cell is on that side. It needs a `ui-ocr` overlay and
+  `overlay.target-follows=text`. The nudge goes to the last cell, then the wheel scrolls by
+  `wheel.nudge-distance`, and the target stays on its text. After the scan, the nudge continues
+  with the cells that are left, and it can scroll again. If a scroll moves nothing, the text is at
+  its end on that side. Then a nudge to that side does not scroll until the next wheel event, or
+  the next scan that is not after a wheel event.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.

@@ -364,6 +364,125 @@ class ScrollSequenceTest {
         assertEquals(List.of(60, 60, 240), harness.wheelUnitCounts());
     }
 
+    /**
+     * The target is on the last line, 54. The scroll of a third of the area, 358 pixels, keeps
+     * it on its text, then it goes to line 55.
+     */
+    @Test
+    void aNudgeAtTheLastCellScrollsThenNudgesFromItsText() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-600");
+        assertEquals(List.of(60, 83), harness.wheelUnitCounts());
+        assertEquals(new Point(65, 732), harness.target());
+    }
+
+    @Test
+    void aNudgeAtTheEndOfTheTextDoesNotMove() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-1500");
+        assertEquals(List.of(60, 60), harness.wheelUnitCounts());
+        assertEquals(new Point(55, 1070), harness.target());
+    }
+
+    /** The page is at its top: the scroll up moves nothing. */
+    @Test
+    void aNudgeUpAtTheFirstCellScrollsUp() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(1, 6));
+        harness.keys("t wait-100 k wait-600");
+        assertEquals(List.of(-60, -60), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeOnAScreenWithNoTextDoesNotScroll() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.setBlocks(List.of());
+        harness.keys("t wait-100 j wait-600");
+        assertEquals(List.of(), harness.wheelUnitCounts());
+    }
+
+    private static MousemasterHarness lastCellHarness() throws IOException {
+        return nudgeHarness("area", "0.33", "text-mode.overlay.target-follows=text",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.mouse.nudge-scrolls-at-last-cell=true", "text-mode.nudge-target.down=+j",
+                "text-mode.nudge-target.up=+k", "text-mode.scan=+s");
+    }
+
+    @Test
+    void aUiVisionOverlayDoesNotScrollAtTheLastCell() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.vision-mode=+t",
+                "vision-mode.overlay.type=ui-vision",
+                "vision-mode.wheel.nudge-unit=area",
+                "vision-mode.wheel.nudge-distance=0.33",
+                "vision-mode.mouse.nudge-unit=cell",
+                "vision-mode.mouse.nudge-scrolls-at-last-cell=true",
+                "vision-mode.overlay.target-follows=text",
+                "vision-mode.mouse.smooth-jump-enabled=false",
+                "vision-mode.nudge-target.down=+j"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-300 j wait-1500");
+        assertEquals(List.of(), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeAtTheLastCellDoesNotScrollWithoutTargetFollowsText() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.33",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.mouse.nudge-scrolls-at-last-cell=true", "text-mode.nudge.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-1500");
+        assertEquals(List.of(), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aGridDoesNotScrollAtTheLastCell() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.grid-mode=+t",
+                "grid-mode.overlay.type=grid",
+                "grid-mode.wheel.nudge-distance=100",
+                "grid-mode.mouse.nudge-unit=cell",
+                "grid-mode.mouse.nudge-scrolls-at-last-cell=true",
+                "grid-mode.nudge.down=+j"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(new Point(960, 1075));
+        harness.keys("t wait-100 j wait-1500");
+        assertEquals(List.of(), harness.wheelUnitCounts());
+    }
+
+    /** 27 is the last word of line 27: no word is on its right. */
+    @Test
+    void aNudgeToTheRightAtTheLastWordOfALineDoesNotScroll() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.33",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.mouse.nudge-scrolls-at-last-cell=true",
+                "text-mode.overlay.target-follows=text", "text-mode.nudge-target.right=+l");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 l wait-1500");
+        assertEquals(List.of(), harness.horizontalWheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeOfTheWheelAfterTheEndOfTheTextLetsTheNextNudgeScroll() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-1500 u wait-1500 j wait-1500");
+        assertEquals(List.of(60, 60, -60, -60, 60, 60), harness.wheelUnitCounts());
+    }
+
     @Test
     void theStopOfStartWheelIsNotBuffered() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
@@ -470,6 +589,43 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void aNudgeOfTheMouseAtTheLastCellScrollsToo() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.33",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.mouse.nudge-scrolls-at-last-cell=true",
+                "text-mode.overlay.target-follows=text", "text-mode.nudge.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-600");
+        assertEquals(List.of(60, 83), harness.wheelUnitCounts());
+        assertEquals(new Point(65, 732), harness.mouse());
+    }
+
+    /** After the scroll, the target goes three lines down from line 54. */
+    @Test
+    void aNudgeAtTheLastCellNudgesItsCountAfterTheScroll() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 3 j wait-600");
+        assertEquals(new Point(65, 772), harness.target());
+    }
+
+    @Test
+    void aScanThatFindsNothingAfterTheScrollAtTheLastCellDropsItsNudge() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j");
+        harness.setBlocks(List.of());
+        harness.keys("wait-600");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(27, 6));
+        harness.keys("s wait-100");
+        assertEquals(new Point(55, 530), harness.target());
+    }
+
+    @Test
     void aNudgeOfCellsAtTheLastLineScrollsTheDistanceToTheLineAbove() throws IOException {
         MousemasterHarness harness = nudgeHarness("cell", "3");
         harness.showPage(page, browserNotchPixelCount, false);
@@ -518,6 +674,83 @@ class ScrollSequenceTest {
         harness.setCapturesFail(true);
         harness.keys("d wait-600");
         assertEquals(List.of(60), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aCountPastTheLastLineScrollsForTheRest() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(52, 6));
+        harness.keys("t wait-100 5 j wait-600");
+        assertEquals(new Point(65, 772), harness.target());
+    }
+
+    @Test
+    void aSecondNudgeAtTheEndOfTheTextDoesNotScroll() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-1500 +j wait-100");
+        assertEquals(List.of(60, 60), harness.wheelUnitCounts());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+    }
+
+    @Test
+    void aWheelEventAfterTheEndOfTheTextLetsTheNextNudgeScroll() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-1500");
+        harness.wheel();
+        harness.keys("wait-600 j wait-1500");
+        assertEquals(List.of(60, 60, 60, 60), harness.wheelUnitCounts());
+    }
+
+    /** The scan finds the page longer: the text goes on. */
+    @Test
+    void aScanAfterTheEndOfTheTextLetsTheNextNudgeScroll() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j wait-1500");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("s wait-100 j wait-600");
+        assertEquals(List.of(60, 60, 60, 83), harness.wheelUnitCounts());
+    }
+
+    /** u scrolls up a third of the area: the nudge of j does not run after it. */
+    @Test
+    void aNudgeOfTheWheelDuringTheScrollAtTheLastCellDropsItsNudge() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j u wait-1500");
+        assertEquals(center(54, 6), harness.target());
+    }
+
+    /** The wheel event of the user leaves the scroll unknown: the text may go on. */
+    @Test
+    void aWheelEventDuringTheScrollAtTheLastCellDoesNotEndTheText() throws IOException {
+        MousemasterHarness harness = lastCellHarness();
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 j");
+        harness.wheel();
+        harness.keys("wait-1500 j wait-1500");
+        assertEquals(List.of(60, 60, 60), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeOfTheTargetAtTheLastCellScrollsWithoutTheMouse() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.33",
+                "text-mode.overlay.mouse-follows=none", "text-mode.target.nudge-unit=cell",
+                "text-mode.target.nudge-scrolls-at-last-cell=true",
+                "text-mode.overlay.target-follows=text", "text-mode.nudge-target.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("wait-100 t wait-100 j wait-600");
+        assertEquals(List.of(60, 83), harness.wheelUnitCounts());
+        assertEquals(new Point(65, 732), harness.target());
     }
 
     /** x was pressed before the wait, and y during it. */
@@ -594,9 +827,10 @@ class ScrollSequenceTest {
     }
 
     @Test
-    void theHotspotsTakeNoUnitOfACellOrAnArea() throws IOException {
+    void theHotspotsTakeNoUnitOfACellOrAnAreaAndNoWheel() throws IOException {
         for (String property : List.of("idle-mode.hotspots.nudge-unit=area",
-                "idle-mode.hotspots.nudge-unit=cell")) {
+                "idle-mode.hotspots.nudge-unit=cell",
+                "idle-mode.hotspots.nudge-scrolls-at-last-cell=true")) {
             Path configurationPath = Files.createTempFile("hotspots", ".properties");
             Files.write(configurationPath, List.of(property));
             assertThrows(IllegalArgumentException.class,

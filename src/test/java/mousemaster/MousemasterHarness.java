@@ -59,6 +59,7 @@ class MousemasterHarness {
     private int pageOffset;
     private int keptUnitCount;
     private final List<Integer> wheelUnitCounts = new ArrayList<>();
+    private final List<Integer> horizontalWheelUnitCounts = new ArrayList<>();
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private static final Duration keyRepeatDelay = Duration.ofMillis(500);
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
@@ -222,6 +223,10 @@ class MousemasterHarness {
 
     List<Integer> wheelUnitCounts() {
         return wheelUnitCounts;
+    }
+
+    List<Integer> horizontalWheelUnitCounts() {
+        return horizontalWheelUnitCounts;
     }
 
     void scrollPageByTheUser(int unitCount) {
@@ -440,6 +445,8 @@ class MousemasterHarness {
                 case "synchronousMoveTo" -> moveMouse((int) args[0], (int) args[1]);
                 case "wheelVerticallyBy" -> wheelPage(
                         (int) (double) args[1] * ((boolean) args[0] ? 1 : -1));
+                case "wheelHorizontallyBy" -> horizontalWheelUnitCounts.add(
+                        (int) (double) args[1] * ((boolean) args[0] ? 1 : -1));
                 case "wheelScrollLineCount" -> {
                     return 3;
                 }
@@ -494,7 +501,18 @@ class MousemasterHarness {
                                                              Rectangle area, int density,
                                                              double minSize) {
                 scanCount++;
-                return super.startFindElements(screens, area, density, minSize);
+                Future<List<UiElement>> elements =
+                        super.startFindElements(screens, area, density, minSize);
+                try {
+                    elements.get();
+                }
+                catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                catch (ExecutionException e) {
+                    // The future keeps the failure of the scan for HintManager.
+                }
+                return elements;
             }
 
             @Override
