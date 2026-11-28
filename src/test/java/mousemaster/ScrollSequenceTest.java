@@ -213,6 +213,85 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void withoutAnOverlayANudgeMeasuresItsScrollsFromThePixels() throws IOException {
+        MousemasterHarness harness = noOverlayNudgeHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("d wait-600");
+        assertEquals(List.of(60, 140), harness.wheelUnitCounts());
+        assertEquals(500, harness.pageOffset());
+    }
+
+    /** No correction can make 480 pixels nearer to 500: a notch is 60 pixels. */
+    @Test
+    void withoutAnOverlayAnAppOfWholeNotchesGetsWholeNotches() throws IOException {
+        MousemasterHarness harness = noOverlayNudgeHarness();
+        harness.showPage(page, wholeNotchPixelCount, true);
+        harness.keys("d wait-1500");
+        assertEquals(List.of(60, 60, 840), harness.wheelUnitCounts());
+        assertEquals(480, harness.pageOffset());
+    }
+
+    @Test
+    void aNudgeInAUiVisionOverlayMeasuresItsScrollsFromThePixelsThenScans() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.vision-mode=+t",
+                "vision-mode.overlay.type=ui-vision",
+                "vision-mode.wheel.nudge-distance=500",
+                "vision-mode.nudge-wheel.down=+d"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-300");
+        int scanCount = harness.scanCount();
+        harness.keys("d wait-1000");
+        assertEquals(List.of(60, 140), harness.wheelUnitCounts());
+        assertEquals(scanCount + 1, harness.scanCount());
+    }
+
+    /**
+     * The wheel event of the user restarts the wait of the nudge on the active window, which does
+     * not move after it. Its band is not compared with the band of the area of the overlay.
+     */
+    @Test
+    void aWheelEventDuringANudgeOfAUiVisionOverlayWaitsOnTheWindow() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.vision-mode=+t",
+                "vision-mode.overlay.type=ui-vision",
+                "vision-mode.overlay.area=active-screen",
+                "vision-mode.wheel.nudge-distance=500",
+                "vision-mode.nudge-wheel.down=+d"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
+        harness.keys("t wait-300 d wait-100");
+        int scanCount = harness.scanCount();
+        harness.wheel();
+        harness.keys("wait-200");
+        assertEquals(scanCount, harness.scanCount());
+    }
+
+    /** The scan error of the text mode does not leave the nudge of the idle mode unmeasured. */
+    @Test
+    void aScanErrorDoesNotLeaveTheNudgeOfTheNextModeUnmeasured() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc",
+                "idle-mode.wheel.nudge-distance=500", "idle-mode.nudge-wheel.down=+n");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.setScansFail(true);
+        harness.keys("d wait-300 esc n wait-600");
+        assertEquals(List.of(60, 60, 140), harness.wheelUnitCounts());
+    }
+
+    private static MousemasterHarness noOverlayNudgeHarness() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.wheel.nudge-distance=500",
+                "idle-mode.nudge-wheel.down=+d"));
+        return new MousemasterHarness(configurationPath, List.of());
+    }
+
+    @Test
     void aNudgeByAreaWithoutAnOverlaySendsNoWheelEvent() throws IOException {
         Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
         Files.write(configurationPath, List.of(
@@ -328,6 +407,36 @@ class ScrollSequenceTest {
         harness.wheel();
         harness.keys("wait-600");
         assertEquals(scanCount + 1, harness.scanCount());
+    }
+
+    @Test
+    void withoutAnOverlayACaptureThatFailsEndsTheNudge() throws IOException {
+        MousemasterHarness harness = noOverlayNudgeHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.setCapturesFail(true);
+        harness.keys("d wait-600");
+        assertEquals(List.of(60), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeWithoutAnOverlayPressesNoStaleOverlay() throws IOException {
+        MousemasterHarness harness = noOverlayNudgeHarness();
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("d wait-50");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    @Test
+    void aRepeatOfANudgeKeyWithoutAnOverlayWaitsForTheNudge() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.wheel.nudge-distance=150",
+                "idle-mode.nudge-wheel.down=+d",
+                "idle-mode.key-repeat.enabled=true"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, wholeNotchPixelCount, true);
+        harness.keys("+d wait-700 -d wait-800");
+        assertEquals(List.of(60, 60, 240), harness.wheelUnitCounts());
     }
 
     /** The second nudge goes with the ratio of the first, and the third adds its units. */

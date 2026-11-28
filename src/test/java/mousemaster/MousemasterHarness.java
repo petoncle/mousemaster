@@ -490,6 +490,14 @@ class MousemasterHarness {
         // The scan ends before the turn that starts it ends: the next turn gets its hints.
         Vision vision = new Vision(overlay, textRecognizer) {
             @Override
+            public Future<List<UiElement>> startFindElements(Set<Screen> screens,
+                                                             Rectangle area, int density,
+                                                             double minSize) {
+                scanCount++;
+                return super.startFindElements(screens, area, density, minSize);
+            }
+
+            @Override
             public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
                                                          HintMeshType.OcrUnit ocrUnit,
                                                          Locale ocrLanguage) {

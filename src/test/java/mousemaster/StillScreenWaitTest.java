@@ -5,9 +5,11 @@ import mousemaster.platform.DesktopCapture;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.function.IntBinaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StillScreenWaitTest {
@@ -35,6 +37,83 @@ class StillScreenWaitTest {
             }
         return new DesktopCapture(new Rectangle(0, 0, width, rows.length), rgb, width,
                 rows.length);
+    }
+
+    private static DesktopCapture capture(IntBinaryOperator colorAt) {
+        int width = 100;
+        int height = 40;
+        byte[] rgb = new byte[width * height * 3];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) {
+                int color = colorAt.applyAsInt(x, y);
+                rgb[(y * width + x) * 3] = (byte) (color >> 16);
+                rgb[(y * width + x) * 3 + 1] = (byte) (color >> 8);
+                rgb[(y * width + x) * 3 + 2] = (byte) color;
+            }
+        return new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
+    }
+
+    private static int textColor(int x, int y) {
+        return (y * 7919 + x / 3 * 104729) & 0xFFFFFF;
+    }
+
+    private static int otherTextColor(int x, int y) {
+        return (y * 31 + 12345 + x / 3 * 101) & 0xFFFFFF;
+    }
+
+    @Test
+    void theRowsThatMovedUpGiveTheirOffset() {
+        assertEquals(new Offset(0, -6), StillScreenWait.offset(
+                capture(StillScreenWaitTest::textColor),
+                capture((x, y) -> y + 6 < 40 ? textColor(x, y + 6) : otherTextColor(x, y)),
+                false));
+    }
+
+    /** The panel is eight of the ten chunks of each row. */
+    @Test
+    void aSidePanelThatDoesNotMoveDoesNotVote() {
+        IntBinaryOperator panel = (x, y) -> otherTextColor(x, y);
+        assertEquals(new Offset(0, -6), StillScreenWait.offset(
+                capture((x, y) -> x < 80 ? panel.applyAsInt(x, y) : textColor(x, y)),
+                capture((x, y) -> x < 80 ? panel.applyAsInt(x, y) :
+                        y + 6 < 40 ? textColor(x, y + 6) : 0), false));
+    }
+
+    /**
+     * The right half of each row is stripes that repeat each 4 rows, and 6 of the 40 rows stay.
+     * With one vote for each pair of chunks, -2 and 2 would get 190 votes each, and -34 only 60.
+     */
+    @Test
+    void aChunkOnManyRowsVotesLittleForEachOne() {
+        IntBinaryOperator before = (x, y) -> x < 50 ? textColor(x, y) : stripeColor(x, y);
+        assertEquals(new Offset(0, -34), StillScreenWait.offset(capture(before), capture((x, y) ->
+                y + 34 < 40 ? before.applyAsInt(x, y + 34) :
+                        x < 50 ? otherTextColor(x, y) : stripeColor(x, y + 34)), false));
+    }
+
+    private static int stripeColor(int x, int y) {
+        return (y % 4 * 7919 + x / 3 * 104729) & 0xFFFFFF;
+    }
+
+    @Test
+    void aPageThatChangesHasNoOffset() {
+        assertNull(StillScreenWait.offset(capture(StillScreenWaitTest::textColor),
+                capture(StillScreenWaitTest::otherTextColor), false));
+    }
+
+    /** Two of the 34 rows that stay match: less than a quarter. */
+    @Test
+    void aFewEqualRowsGiveNoOffset() {
+        assertNull(StillScreenWait.offset(capture(StillScreenWaitTest::textColor),
+                capture((x, y) -> y == 3 || y == 4 ? textColor(x, y + 6) :
+                        otherTextColor(x, y)), false));
+    }
+
+    @Test
+    void theColumnsThatMovedRightGiveTheirOffset() {
+        IntBinaryOperator columnColor = (x, y) -> (x * 7919 + y / 3 * 104729) & 0xFFFFFF;
+        assertEquals(new Offset(5, 0), StillScreenWait.offset(capture(columnColor),
+                capture((x, y) -> x >= 5 ? columnColor.applyAsInt(x - 5, y) : 0), true));
     }
 
     private static Instant at(int millis) {

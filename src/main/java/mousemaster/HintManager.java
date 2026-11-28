@@ -117,6 +117,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Area lastScannedArea;
     private DesktopCapture scanBand;
     private StillScreenWait stillScreenWait;
+    private Rectangle stillScreenWaitArea;
     private boolean scanningAfterWheel;
     private TargetFollows scrollTargetFollows;
     private Offset nudgeTextOffset;
@@ -131,6 +132,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private boolean wheelNudgeHorizontal;
     private boolean wheelNudgeForward;
     private App wheelNudgeApp;
+    private Rectangle wheelWindowRectangle;
+    private DesktopCapture wheelWindowCapture;
 
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
@@ -1188,6 +1191,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!sameUiElementQuery && currentMode != null && readsCapture(currentMode.hintMesh())) {
             stillScreenWait = null;
             scanningAfterWheel = false;
+            scanAfterWheelFailed = false;
             stopWheelNudge();
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
@@ -1581,8 +1585,6 @@ public class HintManager implements ModeListener, MousePositionListener {
             }
             setMatchPattern(matchPattern(currentMode.hintMesh()));
         }
-        else if (wheelNudge != null && scannedAfterWheel)
-            advanceWheelNudge(null);
         // The query found other elements, which get other hints.
         if (hintMesh != null)
             hintMesh = hintMesh.builder().selectedKeySequence(List.of()).build();
@@ -1609,8 +1611,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         if (stillScreenWait != null)
             stillScreenWait.restart(clock.now());
-        else
+        else {
+            stillScreenWaitArea = uiElementQueryArea;
             stillScreenWait = new StillScreenWait(scanBand, clock.now());
+        }
     }
 
     public void nudgeWheelUp(int multiplier) {
@@ -1660,6 +1664,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         wheelNudgeApp = app;
         scrollTargetFollows = currentMode.hintMesh().targetFollows();
         nudgeTextOffset = new Offset(0, 0);
+        wheelWindowRectangle = overlay.activeWindowRectangle();
         sendScrollUnits(wheelNudge.start());
     }
 
@@ -1690,12 +1695,21 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void sendScrollUnits(int unitCount) {
+        boolean readsText = readsText(currentMode.hintMesh());
+        DesktopCapture windowBand = null;
+        if (!readsText) {
+            wheelWindowCapture = capture(wheelWindowRectangle, wheelWindowRectangle.width(),
+                    wheelWindowRectangle.height());
+            windowBand = captureBand(wheelWindowRectangle);
+        }
         mouseManager.wheelBy(wheelNudgeHorizontal, unitCount > 0 == wheelNudgeForward,
                 Math.abs(unitCount));
-        if (readsCapture(currentMode.hintMesh()))
+        if (readsText)
             startStillScreenWait();
-        else
-            wheelNudge = null;
+        else {
+            stillScreenWaitArea = wheelWindowRectangle;
+            stillScreenWait = new StillScreenWait(windowBand, clock.now());
+        }
     }
 
     private DesktopCapture capture(Rectangle rectangle, int scaledWidth, int scaledHeight) {
@@ -1708,6 +1722,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
+    private Offset windowTextOffset() {
+        DesktopCapture capture = capture(wheelWindowRectangle, wheelWindowRectangle.width(),
+                wheelWindowRectangle.height());
+        if (capture == null || wheelWindowCapture == null)
+            return null;
+        return StillScreenWait.offset(wheelWindowCapture, capture, wheelNudgeHorizontal);
+    }
+
     private void advanceWheelNudge(Offset textOffset) {
         Double scrolledPixelCount = null;
         if (textOffset != null) {
@@ -1718,13 +1740,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         int unitCount = wheelNudge.advance(scrolledPixelCount);
         if (wheelNudge.ratio() != null)
             wheelRatioByApp.put(wheelNudgeApp, wheelNudge.ratio());
-        if (unitCount == 0) {
+        if (unitCount != 0)
+            sendScrollUnits(unitCount);
+        else {
             if (readsText(currentMode.hintMesh()))
                 moveTargetAfterWheelNudge();
             wheelNudge = null;
+            if (!readsText(currentMode.hintMesh()) && readsCapture(currentMode.hintMesh()))
+                scanAfterWheel();
         }
-        else
-            sendScrollUnits(unitCount);
     }
 
     /**
@@ -1798,7 +1822,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean overlayStale() {
-        return stillScreenWait != null || scanningAfterWheel && pendingUiHintQuery != null;
+        return (stillScreenWait != null || scanningAfterWheel && pendingUiHintQuery != null) &&
+               readsCapture(currentMode.hintMesh());
+    }
+
+    public boolean wheelNudging() {
+        return wheelNudge != null;
     }
 
     private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
@@ -1808,13 +1837,16 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void updateStillScreenWait() {
         if (stillScreenWait == null || !stillScreenWait.captureDue(clock.now()))
             return;
-        DesktopCapture band = captureBand(uiElementQueryArea);
+        DesktopCapture band = captureBand(stillScreenWaitArea);
         StillScreenWait.State state = band == null ? StillScreenWait.State.MOVED :
                 stillScreenWait.add(band, clock.now());
         if (state == StillScreenWait.State.WAITING)
             return;
         stillScreenWait = null;
-        if (state == StillScreenWait.State.MOVED || areaChangedSinceScan())
+        if (wheelNudge != null && !readsText(currentMode.hintMesh()))
+            advanceWheelNudge(state == StillScreenWait.State.UNCHANGED ? new Offset(0, 0) :
+                    windowTextOffset());
+        else if (state == StillScreenWait.State.MOVED || areaChangedSinceScan())
             scanAfterWheel();
         else if (wheelNudge != null)
             advanceWheelNudge(new Offset(0, 0));

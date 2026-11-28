@@ -335,7 +335,9 @@ normal-mode.stop-wheel.down=-n
   what the target does.
   - Each app scrolls its own number of pixels for a scroll unit. The pixels of a scroll unit are
     kept for each app, from the measured scrolls.
-  - The scans of a `ui-ocr` overlay measure each scroll.
+  - The scans of a `ui-ocr` overlay measure each scroll. Without a `ui-ocr` overlay, two captures
+    of the active window measure it: one before the scroll, and one when the window is
+    [still](#ui-hints). A `ui-vision` overlay scans again when the nudge ends.
   - The first nudge in an app sends half a notch or less, then the rest of the distance. If that
     first scroll moves nothing, the nudge sends the rest of the notch. If the screen then moves,
     the app scrolls only whole notches. Each later scroll in the app is whole notches, and a
@@ -344,7 +346,8 @@ normal-mode.stop-wheel.down=-n
   - After the distance, if the scrolled distance and the asked distance differ, one correction
     scrolls the difference. With a `ui-ocr` overlay, the rest and the correction do not scroll if
     they are half the pitch of the lines or less.
-  - Any other scroll that moves nothing ends the nudge.
+  - Any other scroll that moves nothing ends the nudge. A scroll that the nudge cannot measure
+    also ends it.
   - A nudge in the same direction, before the last one ends, adds its distance. A nudge in another
     direction replaces it. It cannot measure its scroll, so it sends only its first scroll. So does
     the first nudge after a scan error.
@@ -425,9 +428,9 @@ normal-mode.nudge.right=^{iskeyrepeating} +l
 - Each repeat goes to the current mode, and the settings of that mode give the time to the next
   repeat. A mode without key repeat stops the repeat, and so does a repeat that no combo of the
   mode uses.
-- A repeat waits while a command of `iscommandrunning` runs, a scan runs, or the overlay waits for a
-  still screen. The repeats that the wait misses do not come later: nothing repeats after you
-  release the key.
+- A repeat waits while a command of `iscommandrunning` runs, a scan runs, the overlay waits for a
+  still screen, or a `nudge-wheel` runs. The repeats that the wait misses do not come later: nothing
+  repeats after you release the key.
 - `iskeyrepeating` is pressed from the first repeat until the repeat stops. A combo with
   `^{iskeyrepeating}` runs only at the first press: in the example, a held l nudges one time.
 - A combo that needs the key held for a time (`+j-500`) does not complete if a repeat comes first:
