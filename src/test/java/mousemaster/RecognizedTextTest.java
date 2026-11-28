@@ -394,6 +394,38 @@ class RecognizedTextTest {
         assertEquals(new Offset(0, -340), before.offsetIn(after, new Point(5, 350), screen));
     }
 
+    /** The lines are 20 pixels high, and the smallest gap is 10 pixels. */
+    @Test
+    void theLinePitchIsTheHeightOfALinePlusTheSmallestGap() {
+        assertEquals(30, paragraphText.linePitch(new Point(5, 10)));
+        assertEquals(20, text(MousemasterHarness.block(0, 0, "one")).linePitch(new Point(5, 10)));
+    }
+
+    /**
+     * The bar at the top stays, and the page under it moves up one line. The two lines of the
+     * bar are menu: a word of the bar is at the offset of the scroll, but it is at its place too.
+     */
+    @Test
+    void theTextThatMovedLeavesOutTheTextThatStayed() {
+        TextBlock bar = MousemasterHarness.block(0, 0, "menu", "menu");
+        RecognizedText before = text(bar, MousemasterHarness.block(0, 60, "alpha one",
+                "bravo two", "charlie three"));
+        RecognizedText after = text(bar, MousemasterHarness.block(0, 60, "bravo two",
+                "charlie three", "delta four"));
+        assertEquals(new Rectangle(0, 60, 130, 60),
+                before.movedTextRectangle(after, new Offset(0, -20)));
+    }
+
+    /** After a page scroll, the line that the two texts share is in a block of each text. */
+    @Test
+    void theTextThatMovedHasTheBlocksOfTheTwoTexts() {
+        RecognizedText before = text(MousemasterHarness.block(0, 200, "alpha one", "bravo two"));
+        RecognizedText after = text(MousemasterHarness.block(0, 60, "bravo two",
+                "charlie three", "delta four"));
+        assertEquals(new Rectangle(0, 60, 130, 180),
+                before.movedTextRectangle(after, new Offset(0, -160)));
+    }
+
     @Test
     void aPageWithOtherWordsHasNoOffset() {
         RecognizedText before = text(MousemasterHarness.block(0, 0, "alpha one", "bravo two"));

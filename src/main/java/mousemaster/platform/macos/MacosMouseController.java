@@ -185,6 +185,16 @@ public class MacosMouseController implements MouseController {
         wheelBy(forward ? -(int) delta : (int) delta, 0);
     }
 
+    @Override
+    public int wheelScrollLineCount() {
+        return 0;
+    }
+
+    @Override
+    public boolean scrollUnitIsPixel() {
+        return true;
+    }
+
     /** Wheel 1 is the vertical axis and wheel 2 the horizontal one, and both grow the
      * opposite way from Windows: a positive delta scrolls up and left. */
     private void wheelBy(int vertical, int horizontal) {

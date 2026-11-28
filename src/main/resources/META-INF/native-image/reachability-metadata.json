@@ -7830,8 +7830,18 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.VelocityConfiguration"
+            "mousemaster.VelocityConfiguration",
+            "double",
+            "mousemaster.NudgeUnit"
           ]
+        },
+        {
+          "name": "nudgeDistance",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeUnit",
+          "parameterTypes": []
         },
         {
           "name": "velocity",

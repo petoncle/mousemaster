@@ -93,6 +93,7 @@ public class ConfigurationParser {
                  .acceleration(500d)
                  .accelerationEasing(new Easing.Polynomial(1))
                  .deceleration(0d);
+        wheel.nudgeDistance(1d).nudgeUnit(NudgeUnit.PIXEL);
         HintMeshConfigurationBuilder hintMesh = defaultHintMesh();
         // The deprecated grid's defaults.
         HintMeshConfigurationBuilder gridHintMesh = defaultHintMesh();
@@ -1942,9 +1943,9 @@ public class ConfigurationParser {
                     throw new IllegalArgumentException(
                             "Invalid wheel property key");
                 else {
-                    ModePropertyHandler handler = velocityHandler(
-                            new ModePropertyPath(List.of("wheel", "velocity")),
-                            mode.wheel.builder.velocity(), keyMatcher.group(group4));
+                    ModePropertyHandler handler = wheelHandler(
+                            new ModePropertyPath(List.of("wheel")), mode.wheel.builder,
+                            keyMatcher.group(group4));
                     if (handler == null)
                         throw new IllegalArgumentException(
                                 "Invalid wheel property key");
@@ -3360,18 +3361,30 @@ public class ConfigurationParser {
             ModePropertyPath prefix, MovementConfigurationBuilder movement, String key) {
         return switch (key) {
             case "nudge-distance" -> ModePropertyHandler.of(prefix.append("nudgeDistance"), v -> Double.parseDouble(v), v -> movement.nudgeDistance(v));
-            case "nudge-unit" -> ModePropertyHandler.of(prefix.append("nudgeUnit"), v -> parseNudgeUnit("nudge-unit", v), v -> movement.nudgeUnit(v));
+            case "nudge-unit" -> ModePropertyHandler.of(prefix.append("nudgeUnit"), v -> parseNudgeUnit("nudge-unit", v, List.of("pixel", "cell", "area")), v -> movement.nudgeUnit(v));
             default -> velocityHandler(prefix.append("velocity"), movement.velocity(), key);
         };
     }
 
-    private static NudgeUnit parseNudgeUnit(String propertyKey, String propertyValue) {
-        return switch (propertyValue) {
-            case "pixel" -> NudgeUnit.PIXEL;
-            case "cell" -> NudgeUnit.CELL;
-            default -> throw new IllegalArgumentException(
+    private static ModePropertyHandler wheelHandler(
+            ModePropertyPath prefix, WheelBuilder wheel, String key) {
+        return switch (key) {
+            case "nudge-distance" -> ModePropertyHandler.of(prefix.append("nudgeDistance"), v -> Double.parseDouble(v), v -> wheel.nudgeDistance(v));
+            case "nudge-unit" -> ModePropertyHandler.of(prefix.append("nudgeUnit"), v -> parseNudgeUnit("nudge-unit", v, List.of("pixel", "cell", "area")), v -> wheel.nudgeUnit(v));
+            default -> velocityHandler(prefix.append("velocity"), wheel.velocity(), key);
+        };
+    }
+
+    private static NudgeUnit parseNudgeUnit(String propertyKey, String propertyValue,
+                                            List<String> units) {
+        if (!units.contains(propertyValue))
+            throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
-                    ": should be one of " + List.of("pixel", "cell"));
+                    ": should be one of " + units);
+        return switch (propertyValue) {
+            case "cell" -> NudgeUnit.CELL;
+            case "area" -> NudgeUnit.AREA;
+            default -> NudgeUnit.PIXEL;
         };
     }
 
@@ -3380,6 +3393,7 @@ public class ConfigurationParser {
         return switch (key) {
             case "cell-x-percent" -> ModePropertyHandler.of(prefix.append("cellXPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellXPercent(v));
             case "cell-y-percent" -> ModePropertyHandler.of(prefix.append("cellYPercent"), v -> parseDouble(v, true, 0, 1), v -> hotspots.cellYPercent(v));
+            case "nudge-unit" -> ModePropertyHandler.of(prefix.append("movement").append("nudgeUnit"), v -> parseNudgeUnit("hotspots.nudge-unit", v, List.of("pixel")), v -> hotspots.movement().nudgeUnit(v));
             default -> movementHandler(prefix.append("movement"), hotspots.movement(), key);
         };
     }
@@ -4435,10 +4449,12 @@ public class ConfigurationParser {
             case "next-match" -> TargetFollows.NEXT_MATCH;
             case "previous-match" -> TargetFollows.PREVIOUS_MATCH;
             case "text" -> TargetFollows.TEXT;
+            case "wheel" -> TargetFollows.WHEEL;
+            case "page" -> TargetFollows.PAGE;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " + List.of("none", "overlay-center", "next-match",
-                            "previous-match", "text"));
+                            "previous-match", "text", "wheel", "page"));
         };
     }
 
@@ -4723,6 +4739,14 @@ public class ConfigurationParser {
                 case "right" -> new NudgeTargetRight();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid nudge-target property key");
+            };
+            case "nudge-wheel" -> switch (argument) {
+                case "up" -> new NudgeWheelUp();
+                case "down" -> new NudgeWheelDown();
+                case "left" -> new NudgeWheelLeft();
+                case "right" -> new NudgeWheelRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid nudge-wheel property key");
             };
             case "nudge-hotspots" -> switch (argument) {
                 case "up" -> new NudgeHotspotsUp();
@@ -5058,6 +5082,10 @@ public class ConfigurationParser {
                 void extend(Object parent_) {
                     WheelBuilder parent = (WheelBuilder) parent_;
                     extendVelocity(builder.velocity(), parent.velocity());
+                    if (builder.nudgeDistance() == null)
+                        builder.nudgeDistance(parent.nudgeDistance());
+                    if (builder.nudgeUnit() == null)
+                        builder.nudgeUnit(parent.nudgeUnit());
                 }
             };
             hintMesh = new HintMeshProperty("overlay", modeName, propertyByKey);
@@ -5773,9 +5801,9 @@ public class ConfigurationParser {
         static final List<String> commandPropertyNames = List.of("select", "deselect",
                 "deselect-all", "to", "start-move", "stop-move", "start-move-target",
                 "stop-move-target", "start-move-hotspots", "stop-move-hotspots", "nudge",
-                "nudge-target", "nudge-hotspots", "shrink-overlay", "move-overlay-to",
-                "move-target-to", "move-to", "press", "release", "toggle", "start-wheel",
-                "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
+                "nudge-target", "nudge-wheel", "nudge-hotspots", "shrink-overlay",
+                "move-overlay-to", "move-target-to", "move-to", "press", "release", "toggle",
+                "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
                 "cycle-previous", "cycle-next-completion", "cycle-previous-completion", "start",
                 "stop", "break-combo-preparation", "scan", "write", "break-macro", "move-caret-to",
                 "move-field-range-to", "delete-field-to", "undo", "redo", "copy", "cut", "paste",

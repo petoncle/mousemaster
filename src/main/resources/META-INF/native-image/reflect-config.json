@@ -909,7 +909,7 @@
 {
   "name":"mousemaster.Wheel",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration"] }, {"name":"velocity","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration","double","mousemaster.NudgeUnit"] }, {"name":"nudgeDistance","parameterTypes":[] }, {"name":"nudgeUnit","parameterTypes":[] }, {"name":"velocity","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.ZoomAreaSize",

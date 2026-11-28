@@ -5,11 +5,13 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScrollSequenceTest {
@@ -18,6 +20,255 @@ class ScrollSequenceTest {
             IntStream.rangeClosed(1, 15).mapToObj(number -> "line " + number).toList();
     private static final List<String> fixedPage =
             IntStream.rangeClosed(1, 80).mapToObj(number -> "line " + number).toList();
+    private static final List<String> page =
+            IntStream.rangeClosed(1, 200).mapToObj(number -> "line " + number).toList();
+    private static final double browserNotchPixelCount = 300;
+    private static final double wholeNotchPixelCount = 60;
+
+    /**
+     * The first scroll is half a notch at most. Then the rest of the distance, half of the 1080
+     * pixels of the area, goes with the ratio of the first scroll.
+     */
+    @Test
+    void theFirstNudgeInAnAppIsHalfANotchThenTheRestOfTheDistance() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-500");
+        assertEquals(List.of(60, 156), harness.wheelUnitCounts());
+        assertEquals(540, harness.pageOffset());
+    }
+
+    @Test
+    void anAppOfWholeNotchesGetsTheRestOfTheNotchThenWholeNotches() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.45");
+        harness.showPage(page, wholeNotchPixelCount, true);
+        harness.keys("t wait-100 d wait-1200");
+        assertEquals(List.of(60, 60, 840), harness.wheelUnitCounts());
+        assertEquals(480, harness.pageOffset());
+    }
+
+    @Test
+    void theNextNudgeInTheAppGoesWithItsRatio() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-500 d wait-500");
+        assertEquals(List.of(60, 156, 216), harness.wheelUnitCounts());
+        assertEquals(1080, harness.pageOffset());
+    }
+
+    @Test
+    void aNudgeUpScrollsBackWithTheRatioOfTheApp() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-500 u wait-500");
+        assertEquals(List.of(60, 156, -216), harness.wheelUnitCounts());
+        assertEquals(0, harness.pageOffset());
+    }
+
+    /** Half a notch scrolls 150 pixels: the correction scrolls 50 back. */
+    @Test
+    void aNudgeThatGoesTooFarComesBack() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "100");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-500");
+        assertEquals(List.of(60, -20), harness.wheelUnitCounts());
+        assertEquals(100, harness.pageOffset());
+    }
+
+    /** The page can scroll 120 pixels. */
+    @Test
+    void theEndOfThePageEndsTheNudge() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page.subList(0, 60), browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-1000");
+        assertEquals(List.of(60, 210), harness.wheelUnitCounts());
+        assertEquals(120, harness.pageOffset());
+    }
+
+    @Test
+    void aWheelEventOfTheUserEndsTheNudge() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d");
+        harness.wheel();
+        harness.keys("wait-1000");
+        assertEquals(List.of(60), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void theTargetDoesNotMoveOnTheScreenAfterANudge() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        Point target = harness.target();
+        harness.keys("d wait-500");
+        assertEquals(target, harness.target());
+    }
+
+    /** The text goes up 540 pixels: line 27 goes to the top of the screen. */
+    @Test
+    void aNudgeKeepsTheTargetOnItsTextWithTargetFollowsText() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.target-follows=text");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(30, 6));
+        harness.keys("t wait-100 d wait-600");
+        assertEquals(center(3, 6), harness.target());
+    }
+
+    /**
+     * The page can scroll 160 pixels of the 540 of the nudge: the target moves down the other
+     * 380, from line 6 of the screen to line 25.
+     */
+    @Test
+    void aNudgeNearTheEndOfTheTextMovesTheTargetTheRestWithTargetFollowsWheel()
+            throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.target-follows=wheel");
+        harness.showPage(page.subList(0, 62), browserNotchPixelCount, false);
+        harness.moveMouse(center(6, 6));
+        harness.keys("t wait-100 d wait-1500");
+        assertEquals(160, harness.pageOffset());
+        assertEquals(center(25, 6), harness.target());
+    }
+
+    @Test
+    void aNudgeUpAtTheTopOfTheTextMovesTheTargetUpWithTargetFollowsWheel()
+            throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.target-follows=wheel");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(40, 6));
+        harness.keys("t wait-100 u wait-1500");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(center(13, 6), harness.target());
+    }
+
+    /**
+     * The first scroll of one line is 40 units, 100 pixels: line 2 goes above the screen for a
+     * moment. The correction brings it to the top, and the target stays on it.
+     */
+    @Test
+    void aFirstScrollThatGoesTooFarKeepsTheTargetOnItsText() throws IOException {
+        MousemasterHarness harness = nudgeHarness("cell", "1",
+                "text-mode.overlay.target-follows=text");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(2, 6));
+        harness.keys("t wait-100 d wait-1500");
+        assertEquals(20, harness.pageOffset());
+        assertEquals(center(1, 6), harness.target());
+    }
+
+    /** The nudge does not know how far the page went: the target keeps its place. */
+    @Test
+    void aWheelEventOfTheUserLeavesNoRestToTheTargetWithTargetFollowsWheel()
+            throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.target-follows=wheel");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        Point target = harness.target();
+        harness.keys("d");
+        harness.wheel();
+        harness.keys("wait-1000");
+        assertEquals(target, harness.target());
+    }
+
+    @Test
+    void theOverlayIsStaleUntilTheLastScanOfTheNudge() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-150");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+        harness.keys("wait-400");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    @Test
+    void aNudgeBeforeTheScanOfTheLastOneAddsItsDistance() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d d wait-600");
+        assertEquals(List.of(60, 372), harness.wheelUnitCounts());
+        assertEquals(1080, harness.pageOffset());
+    }
+
+    /** Three cells of words are three lines of 20 pixels. */
+    @Test
+    void aNudgeOfCellsScrollsTheDistanceBetweenTheCells() throws IOException {
+        MousemasterHarness harness = nudgeHarness("cell", "3");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-500");
+        assertEquals(List.of(60, -36), harness.wheelUnitCounts());
+        assertEquals(60, harness.pageOffset());
+    }
+
+    @Test
+    void aMultiplierMultipliesTheDistance() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 2 d wait-600");
+        assertEquals(List.of(60, 372), harness.wheelUnitCounts());
+        assertEquals(1080, harness.pageOffset());
+    }
+
+    @Test
+    void aNudgeByAreaWithoutAnOverlaySendsNoWheelEvent() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.wheel.nudge-unit=area",
+                "idle-mode.nudge-wheel.down=+d"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.keys("+d wait-100");
+        assertEquals(List.of(), harness.wheelUnitCounts());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+    }
+
+    @Test
+    void aNudgeOfTheMouseByAreaMovesItByAFractionOfTheArea() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.mouse.nudge-unit=area", "text-mode.mouse.nudge-distance=0.25",
+                "text-mode.nudge.down=+j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 j");
+        assertEquals(new Point(55, 800), harness.mouse());
+    }
+
+    /**
+     * The first nudge in an app of whole notches takes about 750 ms. The repeat at 500 ms waits
+     * for it, and the release at 700 ms ends the repeats before the wait ends.
+     */
+    @Test
+    void aRepeatOfAKeyWaitsWhileTheOverlayIsStale() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.key-repeat.enabled=true");
+        harness.showPage(page, wholeNotchPixelCount, true);
+        harness.keys("t wait-100 +d wait-700 -d wait-800");
+        assertEquals(List.of(60, 60, 240), harness.wheelUnitCounts());
+    }
+
+    /** The text mode starts again before the screen is still: the nudge does not go on. */
+    @Test
+    void aModeWithoutTheOverlayEndsTheWaitAndTheNudge() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d esc t wait-600");
+        assertEquals(List.of(60), harness.wheelUnitCounts());
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    /** The next nudge has no text to measure from, and the one after it measures again. */
+    @Test
+    void aScanErrorEndsTheNudge() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.setScansFail(true);
+        harness.keys("d wait-300");
+        harness.setScansFail(false);
+        harness.keys("d wait-500 d wait-500");
+        assertEquals(List.of(60, 60, 60, 156), harness.wheelUnitCounts());
+    }
 
     @Test
     void theFirstScanOfAModeDoesNotMoveTheTargetWithTheTextOfTheLastTime() throws IOException {
@@ -26,6 +277,46 @@ class ScrollSequenceTest {
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
         assertEquals(center(5, 6), harness.target());
+    }
+
+    /** The second nudge scrolls up while the first one waits: neither distance is known. */
+    @Test
+    void aNudgeInTheOtherDirectionHasNoKnownDistance() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d u wait-800");
+        assertEquals(List.of(60, -60), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeOfCellsAtTheLastLineScrollsTheDistanceToTheLineAbove() throws IOException {
+        MousemasterHarness harness = nudgeHarness("cell", "3");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 d wait-500");
+        assertEquals(60, harness.pageOffset());
+    }
+
+    /** A scroll unit of one pixel needs no first scroll of half a notch. */
+    @Test
+    void aScrollUnitThatIsAPixelSendsTheWholeDistance() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150");
+        harness.setScrollUnitIsPixel(true);
+        harness.showPage(page, 120, false);
+        harness.keys("t wait-100 d wait-500");
+        assertEquals(List.of(150), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void aNudgeOfTheMouseByAreaWithoutAnOverlayDoesNotMove() throws IOException {
+        Path configurationPath = Files.createTempFile("nudge", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.mouse.nudge-unit=area",
+                "idle-mode.nudge.down=+j"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        Point mouse = harness.mouse();
+        harness.keys("j wait-100");
+        assertEquals(mouse, harness.mouse());
     }
 
     /** The band is below the text: the capture of all the area decides, and it fails. */
@@ -37,6 +328,136 @@ class ScrollSequenceTest {
         harness.wheel();
         harness.keys("wait-600");
         assertEquals(scanCount + 1, harness.scanCount());
+    }
+
+    /** The second nudge goes with the ratio of the first, and the third adds its units. */
+    @Test
+    void aNudgeInTheSameDirectionAddsItsUnitsAtOnce() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-800 d d wait-800");
+        assertEquals(List.of(60, 156, 216, 216), harness.wheelUnitCounts());
+    }
+
+    @Test
+    void startWheelDuringANudgeEndsIt() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.start-wheel.down=+n", "text-mode.stop-wheel.down=-n");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d +n wait-50 -n wait-800");
+        assertFalse(harness.wheelUnitCounts().contains(156));
+    }
+
+    /** Three lines of 20 pixels for a notch: 0.5 pixel for a unit. */
+    @Test
+    void theFirstScrollOfAShortNudgeComesFromTheLinePitch() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "20");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 d wait-800");
+        assertEquals(40, harness.wheelUnitCounts().getFirst());
+    }
+
+    @Test
+    void theHotspotsTakeNoUnitOfACellOrAnArea() throws IOException {
+        for (String property : List.of("idle-mode.hotspots.nudge-unit=area",
+                "idle-mode.hotspots.nudge-unit=cell")) {
+            Path configurationPath = Files.createTempFile("hotspots", ".properties");
+            Files.write(configurationPath, List.of(property));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new MousemasterHarness(configurationPath, List.of()));
+        }
+    }
+
+    /**
+     * The user scrolls a notch, 300 pixels, and d comes before the scan of that scroll. The text of
+     * the last scan is from before the scroll, so the nudge cannot measure its own scroll.
+     */
+    @Test
+    void aNudgeBeforeTheScanOfAWheelEventSendsOnlyItsFirstScroll() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.scrollPageByTheUser(120);
+        harness.keys("d wait-1000");
+        assertEquals(List.of(60), harness.wheelUnitCounts());
+    }
+
+    /**
+     * Two lines of tabs and of an address at the top, and a status line at the bottom: the page
+     * shows 51 lines from 40 to 1060 pixels.
+     */
+    private static MousemasterHarness pageWithBarsHarness(List<String> lines, String targetFollows)
+            throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.target-follows=" + targetFollows);
+        harness.showPage(List.of("tabs", "address"), lines, List.of("status"),
+                browserNotchPixelCount, false);
+        return harness;
+    }
+
+    /** Line 1 goes under the bars: the target goes to line 2, the nearest line of the viewport. */
+    @Test
+    void aTargetWhoseTextGoesUnderABarGoesToTheNearestLineOfTheViewport() throws IOException {
+        MousemasterHarness harness = nudgeHarness("cell", "1",
+                "text-mode.overlay.target-follows=text");
+        harness.showPage(List.of("tabs", "address"), page, List.of("status"),
+                browserNotchPixelCount, false);
+        harness.moveMouse(new Point(55, 50));
+        harness.keys("t wait-100 d wait-600");
+        assertEquals(20, harness.pageOffset());
+        assertEquals(new Point(55, 50), harness.target());
+    }
+
+    /** 540 pixels: line 28 is the first line under the bars. */
+    @Test
+    void withTargetFollowsPageANudgeDownGoesToTheFirstLineOfTheViewport() throws IOException {
+        MousemasterHarness harness = pageWithBarsHarness(page, "page");
+        harness.moveMouse(new Point(55, 570));
+        harness.keys("t wait-100 d wait-600");
+        assertEquals(540, harness.pageOffset());
+        assertEquals(new Point(5, 50), harness.target());
+    }
+
+    @Test
+    void withTargetFollowsPageANudgeUpGoesToTheLastLineOfTheViewport() throws IOException {
+        MousemasterHarness harness = pageWithBarsHarness(page, "page");
+        harness.moveMouse(new Point(55, 570));
+        harness.keys("t wait-100 d wait-600 u wait-600");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(new Point(5, 1050), harness.target());
+    }
+
+    /**
+     * The page of 60 lines scrolls 180 pixels at most. The second nudge down moves nothing, and
+     * the target goes to the other end of the viewport: line 60.
+     */
+    @Test
+    void withTargetFollowsPageANudgeThatMovesNothingGoesToTheOtherEnd() throws IOException {
+        MousemasterHarness harness = pageWithBarsHarness(page.subList(0, 60), "page");
+        harness.moveMouse(new Point(55, 570));
+        harness.keys("t wait-100 d wait-1500 d wait-1500");
+        assertEquals(180, harness.pageOffset());
+        assertEquals(new Point(5, 1050), harness.target());
+    }
+
+    private static MousemasterHarness nudgeHarness(String unit, String distance,
+                                                   String... properties) throws IOException {
+        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
+        List<String> lines = new ArrayList<>(List.of(
+                "key-alias.digit=0 1 2 3 4 5 6 7 8 9",
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.write.multiplier=+digit",
+                "text-mode.wheel.nudge-unit=" + unit,
+                "text-mode.wheel.nudge-distance=" + distance,
+                "text-mode.nudge-wheel.down=+d",
+                "text-mode.nudge-wheel.up=+u",
+                "text-mode.mouse.smooth-jump-enabled=false"));
+        lines.addAll(List.of(properties));
+        Files.write(configurationPath, lines);
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.moveMouse(center(27, 6));
+        return harness;
     }
 
     @Test

@@ -200,6 +200,17 @@ public class WindowsMouseController implements MouseController {
                 ExtendedUser32.MOUSEEVENTF_WHEEL));
     }
 
+    /** The setting "one screen at a time" is -1. */
+    @Override
+    public int wheelScrollLineCount() {
+        return ExtendedUser32.systemParameter(ExtendedUser32.SPI_GETWHEELSCROLLLINES);
+    }
+
+    @Override
+    public boolean scrollUnitIsPixel() {
+        return false;
+    }
+
     private void sendInOrder(long dx, long dy, int wheelDelta, int eventFlag) {
         WinUser.INPUT input = new WinUser.INPUT();
         input.type = new WinDef.DWORD(WinUser.INPUT.INPUT_MOUSE);

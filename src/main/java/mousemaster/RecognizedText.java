@@ -78,6 +78,7 @@ public class RecognizedText {
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
     private final List<Integer> blockStartCharacterIndexes = new ArrayList<>();
     private final List<Rectangle> blockRectangles = new ArrayList<>();
+    private final List<Integer> blockSmallestLineGaps = new ArrayList<>();
     /** For each block, the regions around it, from the smallest to all the text. */
     private final List<List<Region>> regionsAroundBlocks = new ArrayList<>();
 
@@ -101,6 +102,7 @@ public class RecognizedText {
             for (int lineIndex = 1; lineIndex < lineRectangles.size(); lineIndex++)
                 smallestLineGap = Math.min(smallestLineGap, Math.max(0,
                         lineGap(lineRectangles.get(lineIndex - 1), lineRectangles.get(lineIndex))));
+            blockSmallestLineGaps.add(lineRectangles.size() > 1 ? smallestLineGap : 0);
             int blockLeft = lineRectangles.stream().mapToInt(Rectangle::x).min().orElse(0);
             int[] characterWidths =
                     blockLines.stream()
@@ -863,11 +865,7 @@ public class RecognizedText {
                                       .stream()
                                       .flatMap(List::stream)
                                       .toList();
-        Map<String, List<Rectangle>> newRectanglesByWordText = new HashMap<>();
-        for (List<Word> line : newText.lines)
-            for (Word word : line)
-                newRectanglesByWordText.computeIfAbsent(word.text(), text -> new ArrayList<>())
-                                       .add(word.rectangle());
+        Map<String, List<Rectangle>> newRectanglesByWordText = newText.rectanglesByWordText();
         Map<Offset, Double> voteByOffset = new HashMap<>();
         for (Word word : blockWords) {
             List<Rectangle> newRectangles =
@@ -908,6 +906,95 @@ public class RecognizedText {
                 bestOffset;
     }
 
+    /**
+     * The box around the blocks that have a word that moved by the offset, in the two texts. A
+     * word moved if the other text has it at the offset and not at its place. Null without such
+     * a word.
+     */
+    public Rectangle movedTextRectangle(RecognizedText newText, Offset offset) {
+        List<Rectangle> rectangles = new ArrayList<>(movedBlockRectangles(newText, offset));
+        rectangles.addAll(newText.movedBlockRectangles(this, new Offset(-offset.x(), -offset.y())));
+        return rectangles.isEmpty() ? null : Rectangle.union(rectangles);
+    }
+
+    private List<Rectangle> movedBlockRectangles(RecognizedText otherText, Offset offset) {
+        Map<String, List<Rectangle>> otherRectanglesByWordText = otherText.rectanglesByWordText();
+        List<Rectangle> rectangles = new ArrayList<>();
+        for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
+            boolean moved = blocks.get(blockIndex).lines().stream().flatMap(List::stream)
+                                  .anyMatch(word -> moved(word, otherRectanglesByWordText,
+                                          offset));
+            if (moved)
+                rectangles.add(blockRectangles.get(blockIndex));
+        }
+        return rectangles;
+    }
+
+    private static boolean moved(Word word,
+                                 Map<String, List<Rectangle>> otherRectanglesByWordText,
+                                 Offset offset) {
+        boolean atOffset = false;
+        for (Rectangle otherRectangle :
+                otherRectanglesByWordText.getOrDefault(word.text(), List.of())) {
+            Offset wordOffset = Offset.between(word.rectangle(), otherRectangle);
+            if (wordOffset.near(new Offset(0, 0), allowedOffsetDifferencePixelCount))
+                return false;
+            atOffset |= wordOffset.near(offset, allowedOffsetDifferencePixelCount);
+        }
+        return atOffset;
+    }
+
+    private Map<String, List<Rectangle>> rectanglesByWordText() {
+        Map<String, List<Rectangle>> rectanglesByWordText = new HashMap<>();
+        for (List<Word> line : lines)
+            for (Word word : line)
+                rectanglesByWordText.computeIfAbsent(word.text(), text -> new ArrayList<>())
+                                    .add(word.rectangle());
+        return rectanglesByWordText;
+    }
+
+    /**
+     * The center of a character of line n among the lines that have a character in the area, or
+     * of the last of these lines. The character has that number in its line, or it is the last
+     * one. Null without such a line.
+     */
+    public Point characterCenterInLine(Rectangle area, int lineNumber, int characterNumber) {
+        List<Integer> startCharacterIndexes = new ArrayList<>();
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            TextCharacter character = characters.get(characterIndex);
+            Point center = character.rectangle().center();
+            if (!area.contains(center.x(), center.y()) || !startCharacterIndexes.isEmpty() &&
+                characters.get(startCharacterIndexes.getLast()).lineIndex() ==
+                character.lineIndex())
+                continue;
+            startCharacterIndexes.add(objectStartCharacterIndex(TextObject.LINE, characterIndex));
+        }
+        if (startCharacterIndexes.isEmpty())
+            return null;
+        int startCharacterIndex = startCharacterIndexes.get(
+                Math.min(Math.max(1, lineNumber), startCharacterIndexes.size()) - 1);
+        return characterCenter(Math.min(startCharacterIndex + characterNumber,
+                objectEndCharacterIndex(TextObject.LINE, startCharacterIndex)));
+    }
+
+    public Point nearestCharacterCenter(Point point, Rectangle area) {
+        Point nearestCenter = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (TextCharacter character : characters) {
+            Point center = character.rectangle().center();
+            if (!area.contains(center.x(), center.y()))
+                continue;
+            Point nearestPixel = character.rectangle().nearestPixel(point.x(), point.y());
+            double distance = Math.hypot(nearestPixel.x() - point.x(),
+                    nearestPixel.y() - point.y());
+            if (distance < nearestDistance) {
+                nearestCenter = center;
+                nearestDistance = distance;
+            }
+        }
+        return nearestCenter;
+    }
+
     private static double nearOffsetVote(Map<Offset, Double> voteByOffset, Offset offset) {
         double nearOffsetVote = 0;
         for (int x = offset.x() - allowedOffsetDifferencePixelCount;
@@ -941,8 +1028,32 @@ public class RecognizedText {
         };
     }
 
+    public int linePitch(Point point) {
+        int characterIndex = nearestCharacterIndex(point);
+        return characters.get(characterIndex).rectangle().height() +
+               blockSmallestLineGaps.get(blockIndex(characterIndex));
+    }
+
     public Rectangle textRectangle() {
         return Rectangle.union(blockRectangles);
+    }
+
+    public RecognizedText textIn(Rectangle area) {
+        List<TextBlock> areaBlocks = new ArrayList<>();
+        for (TextBlock block : blocks) {
+            List<List<Word>> areaLines = new ArrayList<>();
+            for (List<Word> line : block.lines()) {
+                if (line.isEmpty())
+                    continue;
+                Point center =
+                        Rectangle.union(line.stream().map(Word::rectangle).toList()).center();
+                if (area.contains(center.x(), center.y()))
+                    areaLines.add(line);
+            }
+            if (!areaLines.isEmpty())
+                areaBlocks.add(new TextBlock(areaLines));
+        }
+        return new RecognizedText(areaBlocks);
     }
 
     /** The smallest region around the block of the character nearest to the point. */

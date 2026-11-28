@@ -386,21 +386,16 @@ public class WindowsKeyboardController implements KeyboardController {
     @Override
     public Duration keyRepeatDelay() {
         return Duration.ofMillis(
-                (systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) * 250L);
+                (ExtendedUser32.systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) *
+                250L);
     }
 
     /** SPI_GETKEYBOARDSPEED goes from 0 (2.5 repeats each second) to 31 (30). */
     @Override
     public Duration keyRepeatInterval() {
         return Duration.ofNanos((long) (1e9 /
-                (2.5 + systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) * 27.5 / 31)));
-    }
-
-    private static int systemParameter(int action) {
-        WinDef.DWORD[] value = {new WinDef.DWORD(0)};
-        ExtendedUser32.INSTANCE.SystemParametersInfoA(new WinDef.UINT(action),
-                new WinDef.UINT(0), value, new WinDef.UINT(0));
-        return value[0].intValue();
+                (2.5 + ExtendedUser32.systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) *
+                       27.5 / 31)));
     }
 
     public void sendStringInOrder(String string) {

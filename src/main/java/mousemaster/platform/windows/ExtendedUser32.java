@@ -144,8 +144,15 @@ public interface ExtendedUser32 extends User32 {
 
     boolean SystemParametersInfoA(UINT uiAction, UINT uiParam, Object pvParam, UINT fWinIni);
 
+    static int systemParameter(int action) {
+        WinDef.DWORD[] value = {new WinDef.DWORD(0)};
+        INSTANCE.SystemParametersInfoA(new UINT(action), new UINT(0), value, new UINT(0));
+        return value[0].intValue();
+    }
+
     int SPI_SETCURSORS = 0x0057;
     int SPI_GETMOUSESPEED = 0x0070;
+    int SPI_GETWHEELSCROLLLINES = 0x0068;
     int SPI_SETMOUSESPEED = 0x0071;
     int SPI_GETKEYBOARDSPEED = 0x000A;
     int SPI_GETKEYBOARDDELAY = 0x0016;

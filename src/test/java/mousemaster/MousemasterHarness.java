@@ -48,6 +48,17 @@ class MousemasterHarness {
     private int scanCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
+    private boolean scansFail;
+    private boolean scrollUnitIsPixel;
+    private boolean cutLinesRead;
+    private List<String> pageTopBarLines = List.of();
+    private List<String> pageLines;
+    private List<String> pageBottomBarLines = List.of();
+    private double pageNotchPixelCount;
+    private boolean pageWholeNotches;
+    private int pageOffset;
+    private int keptUnitCount;
+    private final List<Integer> wheelUnitCounts = new ArrayList<>();
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private static final Duration keyRepeatDelay = Duration.ofMillis(500);
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
@@ -166,6 +177,99 @@ class MousemasterHarness {
 
     void setAreaCapturesFail(boolean areaCapturesFail) {
         this.areaCapturesFail = areaCapturesFail;
+    }
+
+    void setScansFail(boolean scansFail) {
+        this.scansFail = scansFail;
+    }
+
+    void setScrollUnitIsPixel(boolean scrollUnitIsPixel) {
+        this.scrollUnitIsPixel = scrollUnitIsPixel;
+    }
+
+    void setCutLinesRead(boolean cutLinesRead) {
+        this.cutLinesRead = cutLinesRead;
+    }
+
+    void showPage(List<String> lines, double notchPixelCount, boolean wholeNotches) {
+        showPage(List.of(), lines, List.of(), notchPixelCount, wholeNotches);
+    }
+
+    /**
+     * The page scrolls between a bar at the top and a bar at the bottom, as the text of an app
+     * between its toolbar and its status bar. A wheel event scrolls it only with the mouse on it.
+     */
+    void showPage(List<String> topBarLines, List<String> lines, List<String> bottomBarLines,
+                  double notchPixelCount, boolean wholeNotches) {
+        pageTopBarLines = topBarLines;
+        pageLines = lines;
+        pageBottomBarLines = bottomBarLines;
+        pageNotchPixelCount = notchPixelCount;
+        pageWholeNotches = wholeNotches;
+        pageOffset = 0;
+        showPageLines();
+    }
+
+    private Rectangle pageRectangle() {
+        int top = pageTopBarLines.size() * lineHeight;
+        return new Rectangle(0, top, screenRectangle.width(),
+                screenRectangle.height() - top - pageBottomBarLines.size() * lineHeight);
+    }
+
+    int pageOffset() {
+        return pageOffset;
+    }
+
+    List<Integer> wheelUnitCounts() {
+        return wheelUnitCounts;
+    }
+
+    void scrollPageByTheUser(int unitCount) {
+        scrollPage(unitCount);
+        hintManager.mouseWheeled();
+    }
+
+    private void wheelPage(int unitCount) {
+        wheelUnitCounts.add(unitCount);
+        if (pageLines != null && pageRectangle().contains(mouseX, mouseY))
+            scrollPage(unitCount);
+    }
+
+    private void scrollPage(int unitCount) {
+        if (pageLines == null)
+            return;
+        int scrolledUnitCount = unitCount;
+        if (pageWholeNotches) {
+            keptUnitCount += unitCount;
+            scrolledUnitCount = keptUnitCount / WheelNudge.notchUnitCount *
+                                WheelNudge.notchUnitCount;
+            keptUnitCount -= scrolledUnitCount;
+        }
+        int maxOffset = Math.max(0, pageLines.size() * lineHeight - pageRectangle().height());
+        pageOffset = (int) Math.clamp(
+                pageOffset + Math.round(
+                        scrolledUnitCount * pageNotchPixelCount / WheelNudge.notchUnitCount), 0,
+                maxOffset);
+        showPageLines();
+    }
+
+    private void showPageLines() {
+        Rectangle page = pageRectangle();
+        int firstLineIndex = cutLinesRead ? Math.floorDiv(pageOffset, lineHeight) :
+                Math.ceilDiv(pageOffset, lineHeight);
+        int visibleHeight = page.height() - (firstLineIndex * lineHeight - pageOffset);
+        int lineCount = Math.min(pageLines.size() - firstLineIndex, cutLinesRead ?
+                Math.ceilDiv(visibleHeight, lineHeight) : visibleHeight / lineHeight);
+        List<TextBlock> pageBlocks = new ArrayList<>();
+        if (!pageTopBarLines.isEmpty())
+            pageBlocks.add(block(0, 0, pageTopBarLines.toArray(String[]::new)));
+        pageBlocks.add(block(0, page.y() + firstLineIndex * lineHeight - pageOffset,
+                pageLines.subList(firstLineIndex, firstLineIndex + lineCount)
+                         .toArray(String[]::new)));
+        if (!pageBottomBarLines.isEmpty())
+            pageBlocks.add(block(0, page.y() + page.height(),
+                    pageBottomBarLines.toArray(String[]::new)));
+        blocks = pageBlocks;
     }
 
     void setDarkTheme(boolean darkTheme) {
@@ -334,6 +438,14 @@ class MousemasterHarness {
                         mouseX + (int) ((boolean) args[0] ? (double) args[1] : -(double) args[1]),
                         mouseY + (int) ((boolean) args[2] ? (double) args[3] : -(double) args[3]));
                 case "synchronousMoveTo" -> moveMouse((int) args[0], (int) args[1]);
+                case "wheelVerticallyBy" -> wheelPage(
+                        (int) (double) args[1] * ((boolean) args[0] ? 1 : -1));
+                case "wheelScrollLineCount" -> {
+                    return 3;
+                }
+                case "scrollUnitIsPixel" -> {
+                    return scrollUnitIsPixel;
+                }
                 case "releaseLeft" -> leftReleaseCount++;
                 case "supportsRenderAsCursor" -> {
                     return true;
@@ -365,6 +477,8 @@ class MousemasterHarness {
             @Override
             public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
                 scanCount++;
+                if (scansFail)
+                    throw new IllegalStateException("the scan failed");
                 return new RecognizedText(blocks);
             }
 
@@ -386,8 +500,11 @@ class MousemasterHarness {
                 try {
                     elements.get();
                 }
-                catch (InterruptedException | ExecutionException e) {
+                catch (InterruptedException e) {
                     throw new IllegalStateException(e);
+                }
+                catch (ExecutionException e) {
+                    // The future keeps the failure of the scan for HintManager.
                 }
                 return elements;
             }

@@ -2,6 +2,6 @@ package mousemaster;
 
 public enum NudgeUnit {
 
-    PIXEL, CELL
+    PIXEL, CELL, AREA
 
 }

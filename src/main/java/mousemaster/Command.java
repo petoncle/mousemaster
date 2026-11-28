@@ -119,6 +119,11 @@ public sealed interface Command {
     record NudgeHotspotsLeft() implements Command {}
     record NudgeHotspotsRight() implements Command {}
 
+    record NudgeWheelUp() implements Command {}
+    record NudgeWheelDown() implements Command {}
+    record NudgeWheelLeft() implements Command {}
+    record NudgeWheelRight() implements Command {}
+
     record SavePosition(String positionHistoryName) implements Command {}
     record UnsavePosition(String positionHistoryName) implements Command {}
     record ToggleSavePosition(String positionHistoryName) implements Command {}

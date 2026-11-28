@@ -241,7 +241,7 @@ Four sets of properties set the speed of a move:
 | `mouse`    | The mouse: `start-move`, `nudge` and the jumps.                                           |
 | `target`   | The [target](#target), when the mouse does not follow it: `start-move-target`, `nudge-target`. |
 | `hotspots` | The [hotspots](#hotspots): `start-move-hotspots`, `nudge-hotspots`.                       |
-| `wheel`    | The wheel: `start-wheel`.                                                                 |
+| `wheel`    | The wheel: `start-wheel`, `nudge-wheel`.                                                  |
 
 ```properties
 normal-mode.mouse.initial-velocity=1600
@@ -255,15 +255,16 @@ normal-mode.wheel.max-velocity=2000
 | `acceleration`         | `3000`                                 | `500`            |
 | `acceleration-easing`  | `smootherstep`                         | `1`              |
 | `deceleration`         | `20`                                   | `0`              |
-| `nudge-distance`       | `1`                                    | Does not apply   |
-| `nudge-unit`           | `pixel`                                | Does not apply   |
+| `nudge-distance`       | `1`                                    | `1`              |
+| `nudge-unit`           | `pixel`                                | `pixel`          |
 | `smooth-jump-enabled`  | `true` (`mouse` only)                  | Does not apply   |
 | `smooth-jump-velocity` | `30000` (`mouse` only)                 | Does not apply   |
 
-- **Units**: For `mouse`, `target` and `hotspots`, a velocity is in pixels per second and a distance
-  is in pixels, at a 100% scale. On a 200% screen, the mouse moves two times more pixels. For
-  `wheel`, the unit is a scroll unit, and the screen scale does not apply. On Windows, 120 scroll
-  units are one wheel notch. On macOS, a scroll unit is a scroll pixel.
+- **Units**: A velocity of `mouse`, `target` and `hotspots` is in pixels per second, and a distance
+  in `pixel` is in pixels, at a 100% scale. On a 200% screen, the mouse moves two times more
+  pixels. A velocity of `wheel` is in scroll units per second, and the screen scale does not apply
+  to it. On Windows, 120 scroll units are one wheel notch. On macOS, a scroll unit is a scroll
+  pixel.
 - **Speed**: The speed starts at `initial-velocity` and increases to `max-velocity`. `t` is the
   time in seconds since the move started:
 
@@ -279,23 +280,29 @@ normal-mode.wheel.max-velocity=2000
 - **`deceleration`**: After you release the move keys, the speed decreases to 0 as
   `speed × e^(−deceleration × t)`. `0` stops the move immediately.
 - **`nudge-distance`**: The distance of a nudge, in `nudge-unit`.
-- **`nudge-unit`**: `pixel`, or `cell` for `mouse` and `target`: a number of cells of the overlay.
-  - A horizontal nudge goes to the next cell of the row.
-  - A vertical nudge goes to the next row. In a series of vertical nudges, it goes to the cell
-    nearest to the column where the series started.
-  - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. The next row is the next
-    line in the reading order.
-  - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
-    cell. A nudge that ends on a blank continues to the next character.
-  - With `ocr-unit=block`, a nudge goes to the nearest block on that side. It looks first
-    in the smallest [region](#ocr-ui-hints) around the block, then in the next larger
-    region. In a region, the blocks or regions that share rows or columns with the block
-    come first.
-    Then come the others that are fully on that side, and then those that overlap it with their
-    center on that side. Into a region of more than one block, the nudge goes to the nearest
-    block of the region on that side.
-  - The mouse or the target goes to the [hotspot](#hotspots) of the new cell. If no cell is on
-    that side, it does not move.
+- **`nudge-unit`**: `pixel`, or for `mouse`, `target` and `wheel`, `cell` or `area`. `cell` is a
+  number of cells of the overlay. `area` is a fraction of the area of the overlay: `0.5` is half
+  its height, or half its width for a horizontal nudge.
+  - For the wheel, `cell` and `area` need a `ui-ocr` or `ui-vision` overlay. One cell is the
+    distance from the start of the cell of the target to the start of the next cell. At the last
+    cell, it is the distance to the cell before.
+  - For `mouse` and `target`, with `cell`:
+    - A horizontal nudge goes to the next cell of the row.
+    - A vertical nudge goes to the next row. In a series of vertical nudges, it goes to the cell
+      nearest to the column where the series started.
+    - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. The next row is the next
+      line in the reading order.
+    - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
+      cell. A nudge that ends on a blank continues to the next character.
+    - With `ocr-unit=block`, a nudge goes to the nearest block on that side. It looks first
+      in the smallest [region](#ocr-ui-hints) around the block, then in the next larger
+      region. In a region, the blocks or regions that share rows or columns with the block
+      come first.
+      Then come the others that are fully on that side, and then those that overlap it with their
+      center on that side. Into a region of more than one block, the nudge goes to the nearest
+      block of the region on that side.
+    - The mouse or the target goes to the [hotspot](#hotspots) of the new cell. If no cell is on
+      that side, it does not move.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.
@@ -323,6 +330,37 @@ normal-mode.stop-wheel.down=-n
   a mouse button. The buttons are `left`, `middle` and `right`.
 - **`start-wheel.<direction>`** / **`stop-wheel.<direction>`**: Start and stop a wheel scroll, with
   the `wheel` speed. The directions are `up`, `down`, `left` and `right`.
+- **`nudge-wheel.<direction>`**: Scrolls by `wheel.nudge-distance`. The wheel event goes to the
+  window under the mouse. The `overlay.target-follows` of the mode where the nudge starts says
+  what the target does.
+  - Each app scrolls its own number of pixels for a scroll unit. The pixels of a scroll unit are
+    kept for each app, from the measured scrolls.
+  - The scans of a `ui-ocr` overlay measure each scroll.
+  - The first nudge in an app sends half a notch or less, then the rest of the distance. If that
+    first scroll moves nothing, the nudge sends the rest of the notch. If the screen then moves,
+    the app scrolls only whole notches. Each later scroll in the app is whole notches, and a
+    nudge sends one notch at least.
+  - A later nudge in the app sends all its distance at once.
+  - After the distance, if the scrolled distance and the asked distance differ, one correction
+    scrolls the difference. With a `ui-ocr` overlay, the rest and the correction do not scroll if
+    they are half the pitch of the lines or less.
+  - Any other scroll that moves nothing ends the nudge.
+  - A nudge in the same direction, before the last one ends, adds its distance. A nudge in another
+    direction replaces it. It cannot measure its scroll, so it sends only its first scroll. So does
+    the first nudge after a scan error.
+  - With a `ui-ocr` overlay, a nudge that starts before the scan of a wheel event ends sends only
+    its first scroll.
+  - `start-wheel` during a nudge ends it, with no correction. On Windows, a scroll of the mouse
+    wheel does the same.
+  - On macOS, the first nudge in an app also sends all its distance at once.
+  - With a `ui-ocr` overlay, each scroll gives the viewport: the part of the overlay area where the
+    text moved at the last scroll in the active window. It is made of the blocks of text that have a
+    word that moved with the scroll, before and after the scroll. A title bar, a toolbar, a side
+    panel or a status bar does not move, so it is not in the viewport. The viewport counts only
+    while the target is in it, and until the area or the active window changes. While it counts, a
+    [point of the text](#points-of-the-text) and a nudge by `cell` move the target only to the text
+    of the viewport. A pattern matches all the text of the area. A nudge by `cell` with
+    `ocr-unit=block` can leave the viewport.
 
 ## Multiplier
 
@@ -349,8 +387,8 @@ normal-mode.nudge.down=+j
   a digit.
 - `{multiplier}` in the [text](#text) of an indicator layer shows the multiplier. It shows nothing
   while there is no multiplier.
-- `nudge`, `nudge-target` and `nudge-hotspots` take the multiplier: they move n times their
-  distance.
+- `nudge`, `nudge-target`, `nudge-hotspots` and `nudge-wheel` take the multiplier: they move n
+  times their distance.
 - `cycle-next` and `cycle-previous` of a hint and of a [pattern](#patterns) take the multiplier:
   they go n hints or n matches further. If fewer than n are left, the target does not move. With
   `cycle-wrap-enabled=true`, the count continues at the other end.
@@ -387,8 +425,9 @@ normal-mode.nudge.right=^{iskeyrepeating} +l
 - Each repeat goes to the current mode, and the settings of that mode give the time to the next
   repeat. A mode without key repeat stops the repeat, and so does a repeat that no combo of the
   mode uses.
-- A repeat waits while `iscommandrunning` or `isscanning` is pressed. The repeats that the wait
-  misses do not come later: nothing repeats after you release the key.
+- A repeat waits while a command of `iscommandrunning` runs, a scan runs, or the overlay waits for a
+  still screen. The repeats that the wait misses do not come later: nothing repeats after you
+  release the key.
 - `iskeyrepeating` is pressed from the first repeat until the repeat stops. A combo with
   `^{iskeyrepeating}` runs only at the first press: in the example, a held l nudges one time.
 - A combo that needs the key held for a time (`+j-500`) does not complete if a repeat comes first:
@@ -1303,8 +1342,10 @@ hints from the text of the last scan: it does not scan again.
 With `overlay.target-follows=text`, after a new scan, the target stays on its text if that text
 moved. The move of the text is the offset by which the most words of the block of the target
 moved. The move counts only if a quarter or more of the words that are still in the area moved by
-it. If the text of the target left the area, the target goes to the nearest character in the
-area. A target outside the area does not move. The first scan of a mode does not move the target.
+it. If the text of the target left the [viewport](#mouse-commands), the target goes to the
+nearest character in the viewport. Without a viewport that has the target in it, the area takes
+its place. A target outside the area does not move. The first scan of a mode does not move the
+target.
 
 A gap between two lines of a block that has room for one line or more is empty lines. Each
 empty line is a cell at the left edge of the block, with each `ocr-unit`. The number of empty
@@ -1379,7 +1420,7 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start point, when the overlay shows and when its matches change. At the start of the mode, the start point is where the target is. `previous-match` uses `cycle-previous`. When the cycle finds no match, the target goes to the start point. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start point where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. With `text` and a [`ui-ocr`](#ocr-ui-hints) overlay, the target stays on its text after a scan. |
+| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start point, when the overlay shows and when its matches change. At the start of the mode, the start point is where the target is. `previous-match` uses `cycle-previous`. When the cycle finds no match, the target goes to the start point. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start point where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. With `text` and a [`ui-ocr`](#ocr-ui-hints) overlay, the target stays on its text after a scan. With `wheel` and a `ui-ocr` overlay, the target keeps its place on the screen after a scan, and when a `nudge-wheel` scrolls less than its distance, the target moves by the rest, in the direction of the scroll. With `page` and a `ui-ocr` overlay, after a scroll down, the target goes to the first character of the first line of the [viewport](#mouse-commands), and after a scroll up, to the first character of its last line. If a scroll down moves nothing, the target goes to the last line. A scroll up that moves nothing does not move the target. After a scroll left or right, the target stays on its text. A scroll, of `nudge-wheel` or of the user, uses the `target-follows` of the mode where it starts. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 

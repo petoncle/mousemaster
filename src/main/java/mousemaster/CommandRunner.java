@@ -83,7 +83,9 @@ public class CommandRunner {
                command instanceof NudgeTargetUp || command instanceof NudgeTargetDown ||
                command instanceof NudgeTargetLeft || command instanceof NudgeTargetRight ||
                command instanceof NudgeHotspotsUp || command instanceof NudgeHotspotsDown ||
-               command instanceof NudgeHotspotsLeft || command instanceof NudgeHotspotsRight;
+               command instanceof NudgeHotspotsLeft || command instanceof NudgeHotspotsRight ||
+               command instanceof NudgeWheelUp || command instanceof NudgeWheelDown ||
+               command instanceof NudgeWheelLeft || command instanceof NudgeWheelRight;
     }
 
     public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
@@ -202,6 +204,11 @@ public class CommandRunner {
             case NudgeHotspotsDown nudgeHotspotsDown -> hintManager.nudgeHotspotsDown(multiplier);
             case NudgeHotspotsLeft nudgeHotspotsLeft -> hintManager.nudgeHotspotsLeft(multiplier);
             case NudgeHotspotsRight nudgeHotspotsRight -> hintManager.nudgeHotspotsRight(multiplier);
+
+            case NudgeWheelUp nudgeWheelUp -> hintManager.nudgeWheelUp(multiplier);
+            case NudgeWheelDown nudgeWheelDown -> hintManager.nudgeWheelDown(multiplier);
+            case NudgeWheelLeft nudgeWheelLeft -> hintManager.nudgeWheelLeft(multiplier);
+            case NudgeWheelRight nudgeWheelRight -> hintManager.nudgeWheelRight(multiplier);
 
             case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName);
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName);

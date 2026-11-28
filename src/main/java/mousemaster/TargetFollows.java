@@ -6,6 +6,8 @@ public enum TargetFollows {
     OVERLAY_CENTER,
     NEXT_MATCH,
     PREVIOUS_MATCH,
-    TEXT
+    TEXT,
+    WHEEL,
+    PAGE
 
 }

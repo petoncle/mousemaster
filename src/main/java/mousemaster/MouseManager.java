@@ -305,6 +305,21 @@ public class MouseManager implements ModeListener, MousePositionListener {
             startWheelDeceleration();
     }
 
+    public void wheelBy(boolean horizontal, boolean forward, int unitCount) {
+        if (horizontal)
+            mouseController.wheelHorizontallyBy(forward, unitCount);
+        else
+            mouseController.wheelVerticallyBy(forward, unitCount);
+    }
+
+    public int wheelScrollLineCount() {
+        return mouseController.wheelScrollLineCount();
+    }
+
+    public boolean scrollUnitIsPixel() {
+        return mouseController.scrollUnitIsPixel();
+    }
+
     public void stopWheelDown() {
         Mover.removeFirst(yWheelForwardStack, true);
         if (xWheelForwardStack.isEmpty() && yWheelForwardStack.isEmpty())
