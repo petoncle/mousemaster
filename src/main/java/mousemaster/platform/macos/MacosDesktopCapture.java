@@ -6,6 +6,8 @@ import com.sun.jna.Pointer;
 import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.Map;
@@ -19,6 +21,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /** One stream per display covering it whole: the frame it delivered last is that display
  *  until it delivers another. */
 final class MacosDesktopCapture {
+
+    private static final Logger logger = LoggerFactory.getLogger(MacosDesktopCapture.class);
 
     private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
     private static final Pointer alloc = objectiveC.sel_registerName("alloc");
@@ -59,14 +63,21 @@ final class MacosDesktopCapture {
                 (int) Math.round(frame.width), (int) Math.round(frame.height));
     }
 
-    private static final ObjectiveC.BlockHandler handler = (block, first, second) -> {
-        if (first != null)
-            CoreFoundation.INSTANCE.CFRetain(first);
+    private static final ObjectiveC.BlockHandler contentHandler = (block, content, error) -> {
         CompletableFuture<Pointer> answer = completion.get();
-        if (answer != null)
-            answer.complete(first);
+        if (content == null)
+            answer.completeExceptionally(
+                    new IllegalStateException(ObjectiveC.errorMessage(error)));
+        else if (!answer.complete(CoreFoundation.INSTANCE.CFRetain(content)))
+            CoreFoundation.INSTANCE.CFRelease(content);
     };
-    private static final Pointer handlerBlock = ObjectiveC.block(handler);
+    private static final Pointer contentBlock = ObjectiveC.block(contentHandler);
+
+    private static final ObjectiveC.BlockHandler startHandler = (block, error, unused) -> {
+        if (error != null)
+            logger.warn("Desktop capture failed to start: " + ObjectiveC.errorMessage(error));
+    };
+    private static final Pointer startBlock = ObjectiveC.block(startHandler);
 
     private static final ObjectiveC.FrameOutput frameOutput =
             (self, selector, ofStream, sampleBuffer, type) -> {
@@ -101,10 +112,7 @@ final class MacosDesktopCapture {
             return;
         NativeLibrary.getInstance(
                 "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
-        Pointer content = awaitCompletion(objectiveC.objc_getClass("SCShareableContent"),
-                objectiveC.sel_registerName("getShareableContentWithCompletionHandler:"));
-        if (content == null)
-            throw new IllegalStateException("no shareable content");
+        Pointer content = shareableContent();
         try {
             QPoint center = new QPoint((int) bounds.center().x(), (int) bounds.center().y());
             Pointer display = displayContaining(content, center);
@@ -145,7 +153,7 @@ final class MacosDesktopCapture {
                     null);
             objectiveC.objc_msgSend(stream,
                     objectiveC.sel_registerName("startCaptureWithCompletionHandler:"),
-                    handlerBlock);
+                    startBlock);
         }
         finally {
             CoreFoundation.INSTANCE.CFRelease(content);
@@ -190,19 +198,26 @@ final class MacosDesktopCapture {
         return CoreFoundation.INSTANCE.CFRetain(pixelBuffer);
     }
 
-    private static Pointer awaitCompletion(Pointer receiver, Pointer selector) {
+    private static Pointer shareableContent() {
         CompletableFuture<Pointer> answer = new CompletableFuture<>();
         completion.set(answer);
-        objectiveC.objc_msgSend(receiver, selector, handlerBlock);
+        objectiveC.objc_msgSend(objectiveC.objc_getClass("SCShareableContent"),
+                objectiveC.sel_registerName("getShareableContentWithCompletionHandler:"),
+                contentBlock);
         try {
             return answer.get(maxWait.toMillis(), TimeUnit.MILLISECONDS);
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return null;
+            throw new IllegalStateException("no shareable content", e);
         }
-        catch (ExecutionException | TimeoutException e) {
-            return null;
+        catch (ExecutionException e) {
+            throw new IllegalStateException(
+                    "no shareable content: " + e.getCause().getMessage());
+        }
+        catch (TimeoutException e) {
+            throw new IllegalStateException(
+                    "no shareable content after " + maxWait.toMillis() + " ms");
         }
     }
 

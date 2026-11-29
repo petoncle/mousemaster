@@ -133,4 +133,15 @@ public interface ObjectiveC extends Library {
     /** Held: a block or a callback collected while a framework still calls it crashes. */
     List<Object> blocks = new ArrayList<>();
 
+    static String errorMessage(Pointer error) {
+        Pointer utf8String = INSTANCE.sel_registerName("UTF8String");
+        Pointer description = INSTANCE.objc_msgSend(error,
+                INSTANCE.sel_registerName("localizedDescription"));
+        Pointer domain = INSTANCE.objc_msgSend(error, INSTANCE.sel_registerName("domain"));
+        long code = Pointer.nativeValue(
+                INSTANCE.objc_msgSend(error, INSTANCE.sel_registerName("code")));
+        return INSTANCE.objc_msgSend(description, utf8String).getString(0) + " (" +
+               INSTANCE.objc_msgSend(domain, utf8String).getString(0) + " " + code + ")";
+    }
+
 }

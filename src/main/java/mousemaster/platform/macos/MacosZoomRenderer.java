@@ -8,11 +8,15 @@ import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 import mousemaster.Zoom;
 import mousemaster.qt.TransparentWindow;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Below the other overlays, which the stream leaves out by excluding mousemaster itself. */
 public final class MacosZoomRenderer {
+
+    private static final Logger logger = LoggerFactory.getLogger(MacosZoomRenderer.class);
 
     private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
     private static final Pointer alloc = objectiveC.sel_registerName("alloc");
@@ -63,12 +67,20 @@ public final class MacosZoomRenderer {
     };
 
     private final ObjectiveC.BlockHandler contentHandler = (block, content, error) -> {
-        if (content != null)
+        if (content == null)
+            logger.warn("Desktop capture failed, no zoom on that screen: " +
+                        ObjectiveC.errorMessage(error));
+        else
             startStream(content);
     };
+    private final Pointer contentBlock = ObjectiveC.block(contentHandler);
 
-    private final ObjectiveC.BlockHandler completionHandler = (block, error, unused) -> {
+    private final ObjectiveC.BlockHandler startHandler = (block, error, unused) -> {
+        if (error != null)
+            logger.warn("Desktop capture failed to start, no zoom on that screen: " +
+                        ObjectiveC.errorMessage(error));
     };
+    private final Pointer startBlock = ObjectiveC.block(startHandler);
 
     public MacosZoomRenderer() {
         // Showing the window before it holds a frame would flash whatever it last held.
@@ -121,14 +133,14 @@ public final class MacosZoomRenderer {
         if (stream != null) {
             objectiveC.objc_msgSend(stream,
                     objectiveC.sel_registerName("stopCaptureWithCompletionHandler:"),
-                    ObjectiveC.block(completionHandler));
+                    (Pointer) null);
             stream = null;
         }
         NativeLibrary.getInstance(
                 "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
         objectiveC.objc_msgSend(objectiveC.objc_getClass("SCShareableContent"),
                 objectiveC.sel_registerName("getShareableContentWithCompletionHandler:"),
-                ObjectiveC.block(contentHandler));
+                contentBlock);
     }
 
     private void startStream(Pointer content) {
@@ -163,8 +175,7 @@ public final class MacosZoomRenderer {
                 frameOutput(), 0,
                 Libc.INSTANCE.dispatch_queue_create("mousemaster.zoom", null), null);
         objectiveC.objc_msgSend(stream,
-                objectiveC.sel_registerName("startCaptureWithCompletionHandler:"),
-                ObjectiveC.block(completionHandler));
+                objectiveC.sel_registerName("startCaptureWithCompletionHandler:"), startBlock);
     }
 
     /** Excluded from the stream, so the overlays drawn above the zoom stay out of it. */
