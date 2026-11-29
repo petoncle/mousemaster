@@ -22,6 +22,11 @@ public interface Carbon extends Library {
     int keyActionDown = 0;
     int translateNoDeadKeys = 1;
 
+    /** The modifierKeyState of UCKeyTranslate: the Carbon event modifiers shifted right by 8. */
+    int shiftKeyState = 0x02;
+    int alphaLockKeyState = 0x04;
+    int optionKeyState = 0x08;
+
     Pointer TISCopyCurrentKeyboardInputSource();
 
     /** A null filter lists every enabled source, which is enough to find one by id. */

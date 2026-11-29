@@ -32,14 +32,15 @@ public interface CoreFoundation extends Library {
 
     Pointer CFDataGetBytePtr(Pointer data);
 
-    /** kCFPreferencesAnyHost is a global variable, not a function. */
-    Pointer anyHost = NativeLibrary.getInstance("CoreFoundation")
-                                   .getGlobalVariableAddress("kCFPreferencesAnyHost")
-                                   .getPointer(0);
+    /** Global variables, not functions. */
+    NativeLibrary library = NativeLibrary.getInstance("CoreFoundation");
 
-    Pointer booleanTrue = NativeLibrary.getInstance("CoreFoundation")
-                                       .getGlobalVariableAddress("kCFBooleanTrue")
-                                       .getPointer(0);
+    Pointer anyHost = library.getGlobalVariableAddress("kCFPreferencesAnyHost").getPointer(0);
+
+    Pointer booleanTrue = library.getGlobalVariableAddress("kCFBooleanTrue").getPointer(0);
+
+    Pointer runLoopCommonModes =
+            library.getGlobalVariableAddress("kCFRunLoopCommonModes").getPointer(0);
 
     /**
      * Reading another user's preference: running as root, the current user is root, whose
@@ -51,5 +52,11 @@ public interface CoreFoundation extends Library {
     Pointer CFRetain(Pointer ref);
 
     void CFRelease(Pointer ref);
+
+    Pointer CFMachPortCreateRunLoopSource(Pointer allocator, Pointer port, long order);
+
+    Pointer CFRunLoopGetMain();
+
+    void CFRunLoopAddSource(Pointer runLoop, Pointer source, Pointer mode);
 
 }

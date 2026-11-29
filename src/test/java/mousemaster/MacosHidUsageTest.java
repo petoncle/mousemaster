@@ -35,6 +35,15 @@ class MacosHidUsageTest {
         assertEquals(MacosHidUsage.enter, MacosHidUsage.hidUsageFromKey(Key.enter, usQwerty));
         assertEquals(MacosHidUsage.numpadenter,
                 MacosHidUsage.hidUsageFromKey(Key.numpadenter, usQwerty));
+        // kVK_ANSI_KeypadEnter.
+        assertEquals(Key.numpadenter, MacosHidUsage.keyFromVirtualKeyCode(0x4C, usQwerty));
+    }
+
+    /** 0x0C is kVK_ANSI_Q, the key right of tab. */
+    @Test
+    void aVirtualKeyCodeFollowsTheLayout() {
+        KeyboardLayout frAzerty = KeyboardLayout.keyboardLayout("0000040C", null);
+        assertEquals(Key.ofName("a"), MacosHidUsage.keyFromVirtualKeyCode(0x0C, frAzerty));
     }
 
 }

@@ -7745,6 +7745,20 @@
       ]
     },
     {
+      "type": "mousemaster.platform.macos.CoreGraphics$EventTapCallback",
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "int",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
       "type": "mousemaster.platform.macos.Driverkit$DKEvent",
       "fields": [
         {

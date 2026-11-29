@@ -124,7 +124,8 @@ permissions are needed.
    survive replacing mousemaster.app with a new build. Quit and reopen that terminal after
    granting, then run mousemaster again.
    - **Input Monitoring**, to read the keys you press. Always needed.
-   - **Accessibility**, only for UI hints (`overlay.type=ui-accessibility`).
+   - **Accessibility**, only for UI hints (`overlay.type=ui-accessibility`) and for the keys
+     that other apps send, like a software KVM or a remote desktop.
    - **Screen Recording**, only for zoom (`mode.zoom`) and vision UI hints
      (`overlay.type=ui-vision`).
 

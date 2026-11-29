@@ -1,5 +1,6 @@
 package mousemaster.platform.macos;
 
+import com.sun.jna.Callback;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -10,6 +11,9 @@ public interface CoreGraphics extends Library {
     CoreGraphics INSTANCE = Native.load("CoreGraphics", CoreGraphics.class);
 
     int hidEventTap = 0;
+    int sessionEventTap = 1;
+    int headInsertEventTap = 0;
+    int eventTapOptionDefault = 0;
 
     int leftMouseDown = 1;
     int leftMouseUp = 2;
@@ -18,6 +22,9 @@ public interface CoreGraphics extends Library {
     int mouseMoved = 5;
     int leftMouseDragged = 6;
     int rightMouseDragged = 7;
+    int keyDown = 10;
+    int keyUp = 11;
+    int flagsChanged = 12;
     int scrollWheel = 22;
     int otherMouseDown = 25;
     int otherMouseUp = 26;
@@ -120,8 +127,20 @@ public interface CoreGraphics extends Library {
                                     int button);
 
     int mouseEventClickState = 1;
+    int keyboardEventKeycode = 9;
+    int eventSourceUnixProcessId = 41;
 
     void CGEventSetIntegerValueField(Pointer event, int field, long value);
+
+    long CGEventGetIntegerValueField(Pointer event, int field);
+
+    long eventFlagMaskAlphaShift = 0x10000;
+    long eventFlagMaskShift = 0x20000;
+    long eventFlagMaskControl = 0x40000;
+    long eventFlagMaskAlternate = 0x80000;
+    long eventFlagMaskCommand = 0x100000;
+
+    long CGEventGetFlags(Pointer event);
 
     /** The non-variadic variant: arm64 passes variadic arguments on the stack. */
     Pointer CGEventCreateScrollWheelEvent2(Pointer source, int units, int wheelCount,
@@ -132,6 +151,21 @@ public interface CoreGraphics extends Library {
     /** Types the characters whatever the layout, the counterpart of KEYEVENTF_UNICODE. */
     void CGEventKeyboardSetUnicodeString(Pointer event, long length, char[] characters);
 
+    void CGEventKeyboardGetUnicodeString(Pointer event, long maxLength, long[] length,
+                                         char[] characters);
+
     void CGEventPost(int tap, Pointer event);
+
+    interface EventTapCallback extends Callback {
+        Pointer callback(Pointer proxy, int type, Pointer event, Pointer userInfo);
+    }
+
+    int eventTapDisabledByTimeout = 0xFFFFFFFE;
+    int eventTapDisabledByUserInput = 0xFFFFFFFF;
+
+    Pointer CGEventTapCreate(int tap, int place, int options, long eventsOfInterest,
+                             EventTapCallback callback, Pointer userInfo);
+
+    void CGEventTapEnable(Pointer tap, boolean enable);
 
 }

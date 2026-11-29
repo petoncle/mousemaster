@@ -74,7 +74,7 @@ public class MacosMain {
         }
         Platform platform = createPlatform(options.multipleInstancesAllowed(),
                 options.keyRegurgitationEnabled(), options.pauseOnError(),
-                options.simulationKeyEvents());
+                options.ignoreInjectedEvents(), options.simulationKeyEvents());
         logger.info("mousemaster v" + version + " (" + commitId + ")");
         if (platform == null)
             return;
@@ -87,13 +87,14 @@ public class MacosMain {
         }
     }
 
-    /** ignoreInjectedEvents is unused: the grab reads the device, so a posted event never arrives. */
     private static Platform createPlatform(boolean multipleInstancesAllowed,
                                            boolean keyRegurgitationEnabled,
-                                           boolean pauseOnError, String simulationKeyEvents) {
+                                           boolean pauseOnError,
+                                           boolean ignoreInjectedEvents,
+                                           String simulationKeyEvents) {
         try {
             return new MacosPlatform(multipleInstancesAllowed, keyRegurgitationEnabled,
-                    null, simulationKeyEvents);
+                    ignoreInjectedEvents, null, simulationKeyEvents);
         } catch (Exception e) {
             MousemasterApplication.shutdownAfterException(e, null, false, pauseOnError);
         }
