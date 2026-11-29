@@ -78,6 +78,8 @@ public class QtManager {
         // filling a path per glyph, ~50x slower. The default 64 is reached by a 16pt font at 300%
         // scaling, well within what a hint mesh uses.
         QtUtilities.putenv("QT_MAX_CACHED_GLYPH_SIZE", "256");
+        // Otherwise Qt activates mousemaster when it starts, and the terminal loses the keyboard.
+        QtUtilities.putenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
         logger.trace("High DPI scale factor rounding policy is " + QApplication.highDpiScaleFactorRoundingPolicy());
         // Default font engine on Windows is directwrite. Antialiasing seems better with gdi.
         QApplication.initialize(Os.macos ? new String[] {} :
