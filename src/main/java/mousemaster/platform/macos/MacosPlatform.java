@@ -29,6 +29,7 @@ import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
 import com.sun.jna.Native;
+import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import mousemaster.Vision;
 import io.qt.core.QPoint;
@@ -136,6 +137,7 @@ public class MacosPlatform implements Platform {
             sleepMillis(100);
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
         handleTerminationSignals();
+        handleApplicationTermination();
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */
@@ -150,6 +152,22 @@ public class MacosPlatform implements Platform {
         };
         Signal.handle(new Signal("INT"), handler);
         Signal.handle(new Signal("TERM"), handler);
+    }
+
+    /** AppKit ends a quit with exit, which destroys Qt under its running threads. */
+    private void handleApplicationTermination() {
+        ObjectiveC.NotificationHandler handler = (block, notification) -> {
+            logger.info("macOS requested a quit");
+            killProcess(0);
+        };
+        objectiveC.objc_msgSend(
+                objectiveC.objc_msgSend(objectiveC.objc_getClass("NSNotificationCenter"),
+                        objectiveC.sel_registerName("defaultCenter")),
+                objectiveC.sel_registerName("addObserverForName:object:queue:usingBlock:"),
+                NativeLibrary.getInstance("AppKit")
+                             .getGlobalVariableAddress("NSApplicationWillTerminateNotification")
+                             .getPointer(0),
+                null, null, ObjectiveC.block(handler));
     }
 
     @Override
