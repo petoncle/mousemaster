@@ -79,7 +79,7 @@ public record TextBlock(List<List<Word>> lines) {
             }
         }
         int[] wordBackgroundColors = new int[wordCount];
-        for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+        IntStream.range(0, wordCount).parallel().forEach(wordIndex -> {
             Rectangle wordRectangle = wordRectangles[wordIndex];
             int wordRight = wordRectangle.x() + wordRectangle.width();
             int wordCharacterWidth = averageCharacterWidthByWordIndex.get(wordIndex);
@@ -91,8 +91,8 @@ public record TextBlock(List<List<Word>> lines) {
                     Math.max(wordRight, Math.min(reachableRightByWordIndex[wordIndex],
                             wordRight + wordCharacterWidth)),
                     capture));
-        }
-        for (int ocrLineIndex = 0; ocrLineIndex < ocrLines.size(); ocrLineIndex++) {
+        });
+        IntStream.range(0, ocrLines.size()).parallel().forEach(ocrLineIndex -> {
             int firstWordIndex = firstWordIndexByOcrLineIndex[ocrLineIndex];
             List<Rectangle> sortedWordRectangles = new ArrayList<>(Arrays.asList(wordRectangles)
                     .subList(firstWordIndex, firstWordIndex + ocrLines.get(ocrLineIndex).size()));
@@ -105,7 +105,7 @@ public record TextBlock(List<List<Word>> lines) {
                     borderY(capture, ocrLineRectangle, ocrLineBackgroundColor, true);
             bottomBorderYs[ocrLineIndex] =
                     borderY(capture, ocrLineRectangle, ocrLineBackgroundColor, false);
-        }
+        });
         int characterWidth = Math.max(1, median(averageCharacterWidthByWordIndex));
         // The rectangle of a word can be the one of its ink.
         Rectangle[] ocrLineTallWordRectangles = new Rectangle[wordCount];
