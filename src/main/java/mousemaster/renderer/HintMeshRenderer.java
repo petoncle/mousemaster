@@ -48,6 +48,7 @@ public final class HintMeshRenderer {
     private final Map<PixmapKey, PixmapsAndPosition> hintMeshPixmaps = new HashMap<>();
     private final Set<PixmapKey> preWarmedPixmapKeys = new HashSet<>();
     private final Map<ShadowKey, List<QPixmap>> boxShadowPixmaps = new HashMap<>();
+    /** In the pixels of the container the boxes are drawn in. */
     private final Map<HintMesh, Map<List<Key>, Rectangle>> hintBoxRectanglesByHintMeshKey =
             new HashMap<>();
     private boolean hintMeshEndAnimation;
@@ -108,11 +109,12 @@ public final class HintMeshRenderer {
                                  AtomicBoolean lastWasMatchCrop) {
     }
 
-    /** The current border layer and its running morph, so the next transition continues from it. */
+    /** The current border layer and its running morph, so the next transition continues from it.
+     *  Its rectangles are in window pixels, and its enclosing ink in window points. */
     private static final class BorderMorph {
         private HintPaintLayer layer;
         private List<Rectangle> targets; // Each layer box's target rect, to settle to on interruption.
-        private List<Rectangle> enclosingInk; // In window coordinates, like targets.
+        private List<Rectangle> enclosingInk;
         private List<TransitionedRectangle> transitionedBoxes = List.of(); // One per layer box.
         private Map<List<Key>, TransitionedRectangle> transitionedBoxByKeySequence = Map.of();
     }
@@ -269,7 +271,7 @@ public final class HintMeshRenderer {
             TransitionedRectangle transitionedBox = morph.transitionedBoxes.get(i);
             transitionedBox.update(delta);
             rectangles.add(borderBox.rectangle());
-            borderBox.setGeometry(transitionedBox.rectangle());
+            borderBox.setPixelRectangle(transitionedBox.rectangle());
             rectangles.add(borderBox.rectangle());
         }
         Rectangle dirty = Rectangle.union(rectangles);
@@ -481,12 +483,11 @@ public final class HintMeshRenderer {
             double qtScaleFactor = hotspotBox.qtScaleFactor;
             double x = hotspot.x() - window.xInPixels();
             double y = hotspot.y() - window.yInPixels();
-            int left = (int) Math.round((x - container.hotspotBoxWidth / 2d) / qtScaleFactor);
-            int top = (int) Math.round((y - container.hotspotBoxHeight / 2d) / qtScaleFactor);
-            int right = (int) Math.round((x + container.hotspotBoxWidth / 2d) / qtScaleFactor);
-            int bottom = (int) Math.round((y + container.hotspotBoxHeight / 2d) / qtScaleFactor);
-            hotspotBox.setGeometry(left - container.x(), top - container.y(), right - left,
-                    bottom - top);
+            double left = Math.round(x - container.hotspotBoxWidth / 2d) / qtScaleFactor;
+            double top = Math.round(y - container.hotspotBoxHeight / 2d) / qtScaleFactor;
+            hotspotBox.setGeometry(left - container.x(), top - container.y(),
+                    container.hotspotBoxWidth / qtScaleFactor,
+                    container.hotspotBoxHeight / qtScaleFactor);
             HotspotBoxShadow shadow = hotspotBox.shadow;
             if (shadow == null)
                 continue;
@@ -566,13 +567,11 @@ public final class HintMeshRenderer {
                 continue;
             double qtScaleFactor = qtScaleFactor(entry.getKey().scale());
             QWidget container = containers.getLast();
-            int left = container.x() + rectangle.x();
-            int top = container.y() + rectangle.y();
-            return new Rectangle(
-                    hintMeshWindow.window.xInPixels() + (int) Math.round(left * qtScaleFactor),
-                    hintMeshWindow.window.yInPixels() + (int) Math.round(top * qtScaleFactor),
-                    (int) Math.round(rectangle.width() * qtScaleFactor),
-                    (int) Math.round(rectangle.height() * qtScaleFactor));
+            int left = (int) Math.round(container.x() * qtScaleFactor) + rectangle.x();
+            int top = (int) Math.round(container.y() * qtScaleFactor) + rectangle.y();
+            return new Rectangle(hintMeshWindow.window.xInPixels() + left,
+                    hintMeshWindow.window.yInPixels() + top, rectangle.width(),
+                    rectangle.height());
         }
         return null;
     }
@@ -935,7 +934,7 @@ public final class HintMeshRenderer {
             BorderMorph morph = borderMorphByWindow.get(window);
             if (morph != null && morph.layer != null && morph.targets != null)
                 for (int i = 0; i < morph.layer.boxes.size(); i++)
-                    morph.layer.boxes.get(i).setGeometry(morph.targets.get(i));
+                    morph.layer.boxes.get(i).setPixelRectangle(morph.targets.get(i));
             if (morph != null)
                 morph.transitionedBoxByKeySequence.values().forEach(TransitionedRectangle::settle);
         }
@@ -1262,12 +1261,16 @@ public final class HintMeshRenderer {
         Map<List<Key>, TransitionedRectangle> oldTransitionedBoxByKeySequence =
                 animateTransition ? morph.transitionedBoxByKeySequence : Map.of();
         int boxCount = newBoxes.size();
+        // In the window's pixels: a box can start on half a point.
+        double qtScaleFactor = newBoxes.getFirst().qtScaleFactor;
+        int originXInPixels = (int) Math.round(originX * qtScaleFactor);
+        int originYInPixels = (int) Math.round(originY * qtScaleFactor);
         List<Rectangle> targets = new ArrayList<>(boxCount);
         for (HintBox box : newBoxes)
-            targets.add(new Rectangle(box.x() + originX, box.y() + originY, box.width(), box.height()));
+            targets.add(box.pixelRectangle(originXInPixels, originYInPixels));
         Rectangle newBounds = Rectangle.union(targets);
-        Rectangle oldBounds = oldBoxes.isEmpty() ? null :
-                Rectangle.union(oldBoxes.stream().map(HintBox::rectangle).toList());
+        Rectangle oldBounds = oldBoxes.isEmpty() ? null : Rectangle.union(
+                oldBoxes.stream().map(box -> box.pixelRectangle(0, 0)).toList());
         List<TransitionedRectangle> transitionedBoxes = new ArrayList<>(boxCount);
         Map<List<Key>, TransitionedRectangle> transitionedBoxByKeySequence = new HashMap<>();
         boolean boxesMove = false;
@@ -1296,14 +1299,22 @@ public final class HintMeshRenderer {
             // Carry over the borders of every grid whose content is still shrinking, dropping the ones
             // this grid covers: it draws their area itself now, and backing out of a drill returns to a
             // grid that is in the list, whose borders would then be drawn twice.
+            // In points, as a clip is.
             Rectangle previousBounds = Rectangle.union(morph.targets);
+            Rectangle previousBoundsInPoints = Rectangle.covering(
+                    previousBounds.x() / qtScaleFactor, previousBounds.y() / qtScaleFactor,
+                    previousBounds.width() / qtScaleFactor,
+                    previousBounds.height() / qtScaleFactor);
+            Rectangle newBoundsInPoints = Rectangle.covering(newBounds.x() / qtScaleFactor,
+                    newBounds.y() / qtScaleFactor, newBounds.width() / qtScaleFactor,
+                    newBounds.height() / qtScaleFactor);
             outgoing = new ArrayList<>();
             for (OutgoingBorders previous : morph.layer.outgoing)
-                if (!newBounds.contains(previous.bounds()))
+                if (!newBoundsInPoints.contains(previous.bounds()))
                     outgoing.add(previous);
-            if (!newBounds.contains(previousBounds))
+            if (!newBoundsInPoints.contains(previousBoundsInPoints))
                 outgoing.add(new OutgoingBorders(morph.layer.boxes, morph.enclosingInk,
-                        previousBounds, newBounds));
+                        previousBoundsInPoints, newBoundsInPoints));
         }
         boolean lockstepCrop =
                 !boxesMove && containerCrop != null && (growCrop || !outgoing.isEmpty());
@@ -1312,7 +1323,7 @@ public final class HintMeshRenderer {
         List<HintBox> borderBoxes = new ArrayList<>(boxCount);
         for (int i = 0; i < boxCount; i++) {
             HintBox copy = new HintBox(newBoxes.get(i));
-            copy.setGeometry(transitionedBoxes.get(i).rectangle());
+            copy.setPixelRectangle(transitionedBoxes.get(i).rectangle());
             borderBoxes.add(copy);
         }
         List<Rectangle> windowInk = new ArrayList<>(enclosingInk.size());
@@ -1575,13 +1586,12 @@ public final class HintMeshRenderer {
         double maxHintCenterY = -Double.MAX_VALUE;
         boolean atLeastOneHintVisible = false;
         boolean atLeastOneHintSelectable = false;
-        int left = Integer.MAX_VALUE;
-        int top = Integer.MAX_VALUE;
-        int right = Integer.MIN_VALUE;
-        int bottom = Integer.MIN_VALUE;
+        double left = Double.MAX_VALUE;
+        double top = Double.MAX_VALUE;
+        double right = -Double.MAX_VALUE;
+        double bottom = -Double.MAX_VALUE;
         HintBox groupBox;
         HintLabel prefixHintLabel;
-        int x, y;
 
         HintGroup(int turn) {
             this.turn = turn;
@@ -1781,10 +1791,10 @@ public final class HintMeshRenderer {
                                2 * boxHorizontalPadding;
             double cellHeight = (isHintPartOfGrid ? hint.cellHeight() : lineHeightPixels) +
                                 2 * boxVerticalPadding;
-            int x = hintRoundedX(hint.centerX(), cellWidth, qtScaleFactor);
-            int y = hintRoundedY(hint.centerY(), cellHeight, qtScaleFactor);
-            int fullBoxWidth = (int) (cellWidth / qtScaleFactor);
-            int fullBoxHeight = (int) (cellHeight / qtScaleFactor);
+            double x = hintRoundedX(hint.centerX(), cellWidth, qtScaleFactor);
+            double y = hintRoundedY(hint.centerY(), cellHeight, qtScaleFactor);
+            double fullBoxWidth = cellWidth / qtScaleFactor;
+            double fullBoxHeight = cellHeight / qtScaleFactor;
             if (isHintPartOfGrid) {
                 // Size each box by its rounded cell boundaries so columns and rows tile exactly and
                 // the last column/row reaches the cell's edge. Otherwise the grid falls a pixel short
@@ -1802,8 +1812,8 @@ public final class HintMeshRenderer {
                     HintLabel.of(
                             labelOverridden ? labelKeys :
                                     (style.prefixInBackground() ? suffix : hint.keySequence()),
-                            xAdvancesByString, fullBoxWidth,
-                            fullBoxHeight, totalXAdvance,
+                            xAdvancesByString, (int) Math.round(fullBoxWidth),
+                            (int) Math.round(fullBoxHeight), totalXAdvance,
                             labelOverridden ? -1 :
                                     (style.prefixInBackground() ? -1 : hintMesh.prefixLength()),
                             hintSaved ? savedLabelFontStyle : labelFontStyle,
@@ -1840,67 +1850,77 @@ public final class HintMeshRenderer {
                             boxBorderRadius
                     );
             hintBoxes.add(hintBox);
-            int labelBoxWidth = (int) ((hintLabel.tightHintBoxWidth * qtScaleFactor +
-                                        2 * boxHorizontalPadding) / qtScaleFactor);
-            int scaledBoxWidth = style.boxWidthPercent() == 1 ? fullBoxWidth : Math.max(
-                    (int) (fullBoxWidth * style.boxWidthPercent()), labelBoxWidth);
-            int scaledBoxHeight = style.boxHeightPercent() == 1 ? fullBoxHeight : Math.max(
-                    (int) (fullBoxHeight * style.boxHeightPercent()),
-                    (int) ((lineHeightPixels + 2 * boxVerticalPadding) / qtScaleFactor));
-            int boxWidth = !isHintPartOfGrid ? labelBoxWidth :
+            double labelBoxWidth = (hintLabel.tightHintBoxWidth * qtScaleFactor +
+                                    2 * boxHorizontalPadding) / qtScaleFactor;
+            double scaledBoxWidth = style.boxWidthPercent() == 1 ? fullBoxWidth : Math.max(
+                    (int) (fullBoxWidth * style.boxWidthPercent() * qtScaleFactor) /
+                    qtScaleFactor, labelBoxWidth);
+            double scaledBoxHeight = style.boxHeightPercent() == 1 ? fullBoxHeight : Math.max(
+                    (int) (fullBoxHeight * style.boxHeightPercent() * qtScaleFactor) /
+                    qtScaleFactor, (lineHeightPixels + 2 * boxVerticalPadding) / qtScaleFactor);
+            double boxWidth = !isHintPartOfGrid ? labelBoxWidth :
                     isHintPartOfTiledGrid ? scaledBoxWidth :
                             Math.max(hintLabel.tightHintBoxWidth, scaledBoxWidth);
-            int boxHeight = isHintPartOfTiledGrid ? scaledBoxHeight :
+            double boxHeight = isHintPartOfTiledGrid ? scaledBoxHeight :
                     Math.max(hintLabel.tightHintBoxHeight, scaledBoxHeight);
-            hintLabel.left = isHintPartOfGrid ? (fullBoxWidth - boxWidth) / 2 :
-                    hintLabel.tightHintBoxLeft - (boxWidth - hintLabel.tightHintBoxWidth) / 2;
-            hintLabel.top = (fullBoxHeight - boxHeight) / 2;
+            // Centered on whole device pixels, as the box itself is.
+            hintLabel.left = isHintPartOfGrid ?
+                    (int) ((fullBoxWidth - boxWidth) / 2 * qtScaleFactor) / qtScaleFactor :
+                    hintLabel.tightHintBoxLeft - (int) ((boxWidth - hintLabel.tightHintBoxWidth)
+                                                        / 2 * qtScaleFactor) / qtScaleFactor;
+            hintLabel.top =
+                    (int) ((fullBoxHeight - boxHeight) / 2 * qtScaleFactor) / qtScaleFactor;
             x = isHintPartOfGrid ? x + hintLabel.left :
                     hintRoundedX(hint.centerX(), boxWidth * qtScaleFactor, qtScaleFactor);
             y += hintLabel.top;
             // Not sure why required, but this help having the grid match the screen
             // right and bottom borders (pixel perfect).
-            if (x + boxWidth == windowX + hintMeshWindow.window.width() - 1)
-                boxWidth++;
-            else if (x + boxWidth == windowX + hintMeshWindow.window.width() + 1)
-                boxWidth--;
-            if (y + boxHeight == windowY + hintMeshWindow.window.height() - 1)
-                boxHeight++;
-            else if (y + boxHeight == windowY + hintMeshWindow.window.height() + 1)
-                boxHeight--;
+            if (isHintPartOfGrid) {
+                if (x + boxWidth == windowX + hintMeshWindow.window.width() - 1)
+                    boxWidth++;
+                else if (x + boxWidth == windowX + hintMeshWindow.window.width() + 1)
+                    boxWidth--;
+                if (y + boxHeight == windowY + hintMeshWindow.window.height() - 1)
+                    boxHeight++;
+                else if (y + boxHeight == windowY + hintMeshWindow.window.height() + 1)
+                    boxHeight--;
+            }
 //            logger.debug("x + boxWidth: " + (x+boxWidth) + ", (y+boxHeight): " + (y+boxHeight));
-            minHintLeft = Math.min(minHintLeft, x);
-            minHintTop = Math.min(minHintTop, y);
-            maxHintRight = Math.max(maxHintRight, x + boxWidth);
-            maxHintBottom = Math.max(maxHintBottom, y + boxHeight);
+            minHintLeft = Math.min(minHintLeft, (int) Math.floor(x));
+            minHintTop = Math.min(minHintTop, (int) Math.floor(y));
+            maxHintRight = Math.max(maxHintRight, (int) Math.ceil(x + boxWidth));
+            maxHintBottom = Math.max(maxHintBottom, (int) Math.ceil(y + boxHeight));
             if ((elementBoxVisible || savedElementBoxVisible && hintSaved) &&
                 hint.elementRectangle() != null) {
-                int elementBoxLeft = (int) Math.round(
-                        (hint.elementRectangle().x() - elementBoxHorizontalPadding) / qtScaleFactor);
-                int elementBoxTop = (int) Math.round(
-                        (hint.elementRectangle().y() - elementBoxVerticalPadding) / qtScaleFactor);
-                int elementBoxRight = (int) Math.round((hint.elementRectangle().x()
-                        + hint.elementRectangle().width() + elementBoxHorizontalPadding) / qtScaleFactor);
-                int elementBoxBottom = (int) Math.round((hint.elementRectangle().y()
-                        + hint.elementRectangle().height() + elementBoxVerticalPadding) / qtScaleFactor);
+                Rectangle elementRectangle = hint.elementRectangle();
+                double elementBoxLeft =
+                        (elementRectangle.x() - elementBoxHorizontalPadding) / qtScaleFactor;
+                double elementBoxTop =
+                        (elementRectangle.y() - elementBoxVerticalPadding) / qtScaleFactor;
+                double elementBoxWidth =
+                        (elementRectangle.width() + 2 * elementBoxHorizontalPadding) /
+                        qtScaleFactor;
+                double elementBoxHeight =
+                        (elementRectangle.height() + 2 * elementBoxVerticalPadding) /
+                        qtScaleFactor;
                 HintBox elementBox = new HintBox(hint, elementBoxBorderLength,
                         elementBoxBorderThickness, null, null,
                         false, true, true, true, true, true, qtScaleFactor,
                         elementBoxBorderRadius);
-                elementBox.setGeometry(elementBoxLeft - windowX,
-                        elementBoxTop - windowY,
-                        elementBoxRight - elementBoxLeft, elementBoxBottom - elementBoxTop);
+                elementBox.setGeometry(elementBoxLeft - windowX, elementBoxTop - windowY,
+                        elementBoxWidth, elementBoxHeight);
                 elementBoxes.add(elementBox);
-                minHintLeft = Math.min(minHintLeft, elementBoxLeft);
-                minHintTop = Math.min(minHintTop, elementBoxTop);
-                maxHintRight = Math.max(maxHintRight, elementBoxRight);
-                maxHintBottom = Math.max(maxHintBottom, elementBoxBottom);
+                minHintLeft = Math.min(minHintLeft, (int) Math.floor(elementBoxLeft));
+                minHintTop = Math.min(minHintTop, (int) Math.floor(elementBoxTop));
+                maxHintRight = Math.max(maxHintRight,
+                        (int) Math.ceil(elementBoxLeft + elementBoxWidth));
+                maxHintBottom = Math.max(maxHintBottom,
+                        (int) Math.ceil(elementBoxTop + elementBoxHeight));
             }
             hintBox.setGeometry(x - windowX,
                     y - windowY,
                     boxWidth,
                     boxHeight);
-            hintLabel.setFixedSize(boxWidth, boxHeight);
             if (hintGroup != null) {
                 hintGroup.left = Math.min(hintGroup.left, hintBox.x());
                 hintGroup.top = Math.min(hintGroup.top, hintBox.y());
@@ -1970,11 +1990,12 @@ public final class HintMeshRenderer {
                 int totalXAdvance = prefixXAdvancesByString.computeIfAbsent(
                         prefix.stream().map(Key::hintLabel).collect(Collectors.joining()),
                         prefixQtHintFontStyle.defaultStyle().metrics()::horizontalAdvance);
-                int fullBoxWidth = hintGroup.right - hintGroup.left;
-                int fullBoxHeight = hintGroup.bottom - hintGroup.top;
+                double fullBoxWidth = hintGroup.right - hintGroup.left;
+                double fullBoxHeight = hintGroup.bottom - hintGroup.top;
                 HintLabel prefixHintLabel =
-                        HintLabel.of(prefix, prefixXAdvancesByString, fullBoxWidth,
-                                fullBoxHeight, totalXAdvance,
+                        HintLabel.of(prefix, prefixXAdvancesByString,
+                                (int) Math.round(fullBoxWidth),
+                                (int) Math.round(fullBoxHeight), totalXAdvance,
                                 hintMesh.prefixLength(),
                                 prefixQtHintFontStyle,
                                 prefixHintKeyMaxXAdvance,
@@ -1982,23 +2003,18 @@ public final class HintMeshRenderer {
                                         hintMesh.selectedKeySequence().size() - 1 : -1,
                                 style.prefixFontStyle().defaultFontStyle().verticalAlignment(),
                                 isHintPartOfTiledGrid, qtScaleFactor);
-                // The group bounds come from boxes that are already scaled down.
-                int x = hintRoundedX((hintGroup.left + hintGroup.right-1) / 2d, fullBoxWidth, 1);
-                int y = hintRoundedY((hintGroup.top + hintGroup.bottom-1) / 2d, fullBoxHeight, 1);
-                int boxWidth = Math.max(prefixHintLabel.tightHintBoxWidth, fullBoxWidth);
-                int boxHeight = Math.max(prefixHintLabel.tightHintBoxHeight, fullBoxHeight);
+                double boxWidth = Math.max(prefixHintLabel.tightHintBoxWidth, fullBoxWidth);
+                double boxHeight = Math.max(prefixHintLabel.tightHintBoxHeight, fullBoxHeight);
                 prefixHintLabel.left =
                         prefixHintLabel.tightHintBoxWidth >= fullBoxWidth ?
                                 prefixHintLabel.tightHintBoxLeft :
                                 (fullBoxWidth - boxWidth) / 2;
-                prefixHintLabel.top = (fullBoxHeight - boxHeight) / 2;
-                x += prefixHintLabel.left;
-                y += prefixHintLabel.top;
+                prefixHintLabel.top =
+                        (int) ((fullBoxHeight - boxHeight) / 2 * qtScaleFactor) / qtScaleFactor;
                 prefixHintLabel.move(
-                        x - (minHintLeft - windowX),
-                        y - (minHintTop - windowY)
+                        hintGroup.left + prefixHintLabel.left - (minHintLeft - windowX),
+                        hintGroup.top + prefixHintLabel.top - (minHintTop - windowY)
                 );
-                prefixHintLabel.setFixedSize(boxWidth, boxHeight);
                 hintGroup.prefixHintLabel = prefixHintLabel;
             }
         }
@@ -2028,12 +2044,12 @@ public final class HintMeshRenderer {
             int verticalPadding =
                     scaledLength(style.decorations().getFirst().boxVerticalPadding(), screenScale);
             minHintLeft = Math.min(minHintLeft,
-                    (int) Math.round((area.x() - horizontalPadding) / qtScaleFactor));
+                    (int) Math.floor((area.x() - horizontalPadding) / qtScaleFactor));
             minHintTop = Math.min(minHintTop,
-                    (int) Math.round((area.y() - verticalPadding) / qtScaleFactor));
-            maxHintRight = Math.max(maxHintRight, (int) Math.round(
+                    (int) Math.floor((area.y() - verticalPadding) / qtScaleFactor));
+            maxHintRight = Math.max(maxHintRight, (int) Math.ceil(
                     (area.x() + area.width() + horizontalPadding) / qtScaleFactor));
-            maxHintBottom = Math.max(maxHintBottom, (int) Math.round(
+            maxHintBottom = Math.max(maxHintBottom, (int) Math.ceil(
                     (area.y() + area.height() + verticalPadding) / qtScaleFactor));
         }
         // A grid stays in one window until its hotspots move: two windows can change in
@@ -2104,8 +2120,7 @@ public final class HintMeshRenderer {
             }
             setDecorationColors(hintBox, hintBox.pixelRectangle(0, 0),
                     subDecorationStyles, 0, hintGroup, turn, sweepOrigin);
-            hintBoxRectangles.put(hintBox.hint.keySequence(),
-                    new Rectangle(hintBox.x(), hintBox.y(), hintBox.width(), hintBox.height()));
+            hintBoxRectangles.put(hintBox.hint.keySequence(), hintBox.pixelRectangle(0, 0));
         }
         for (HintBox elementBox : elementBoxes) {
             elementBox.move(elementBox.x() - offsetX, elementBox.y() - offsetY);
@@ -2269,14 +2284,10 @@ public final class HintMeshRenderer {
         List<HintPaintLayer> areaDecorationLabelLayers = List.of();
         if (hintMesh.decoration() != null) {
             Rectangle area = hintMesh.decoration().backgroundArea();
-            int areaLeft = (int) Math.round(area.x() / qtScaleFactor) - minHintLeft;
-            int areaTop = (int) Math.round(area.y() / qtScaleFactor) - minHintTop;
-            int areaWidth =
-                    (int) Math.round((area.x() + area.width()) / qtScaleFactor) -
-                    minHintLeft - areaLeft;
-            int areaHeight =
-                    (int) Math.round((area.y() + area.height()) / qtScaleFactor) -
-                    minHintTop - areaTop;
+            double areaLeft = area.x() / qtScaleFactor - minHintLeft;
+            double areaTop = area.y() / qtScaleFactor - minHintTop;
+            double areaWidth = area.width() / qtScaleFactor;
+            double areaHeight = area.height() / qtScaleFactor;
             areaBox = new HintBox(null, 0, 0, null, QtColorUtil.qBrush(0),
                     true, false, false, false, false, false, qtScaleFactor, 0);
             areaBox.setGeometry(areaLeft, areaTop, areaWidth, areaHeight);
@@ -2332,7 +2343,7 @@ public final class HintMeshRenderer {
 
     /** Whether the box shares its parent's center, and so the position of its label. Tolerance absorbs
      *  the rounding of the cell rects. */
-    private static boolean concentric(HintBox box, int parentWidth, int parentHeight) {
+    private static boolean concentric(HintBox box, double parentWidth, double parentHeight) {
         return Math.abs(2 * box.x() + box.width() - parentWidth) <= 1
                && Math.abs(2 * box.y() + box.height() - parentHeight) <= 1;
     }
@@ -2626,7 +2637,7 @@ public final class HintMeshRenderer {
 
     /** Maps a decoration mesh's cells proportionally into parentBox, recursing one depth
      *  deeper for each cell (subdecoration boxes, then subsubdecoration boxes, ...). */
-    private void addDecorationBoxes(HintBox parentBox, int parentWidth, int parentHeight,
+    private void addDecorationBoxes(HintBox parentBox, double parentWidth, double parentHeight,
                                     HintMesh decorationMesh, List<DecorationStyle> decorationStyles,
                                     int depth, double qtScaleFactor) {
         if (decorationMesh == null || depth >= decorationStyles.size())
@@ -2638,20 +2649,20 @@ public final class HintMeshRenderer {
                 decorationStyle.labelOverride(),
                 decorationStyle.labelFontStyle().defaultStyle().metrics(), xAdvancesByString);
         for (Hint cell : decorationMesh.hints()) {
-            // Map the cell (in area coordinates) into the parent box proportionally,
-            // so cells of any size tile cleanly.
-            int decorationBoxLeft = (int) Math.round(
+            // Map the cell (in area coordinates) into the parent box proportionally, on device
+            // pixels, so cells of any size tile cleanly.
+            double decorationBoxLeft = Math.round(
                     (cell.centerX() - cell.cellWidth() / 2 - area.x())
-                    / area.width() * parentWidth);
-            int decorationBoxTop = (int) Math.round(
+                    / area.width() * parentWidth * qtScaleFactor) / qtScaleFactor;
+            double decorationBoxTop = Math.round(
                     (cell.centerY() - cell.cellHeight() / 2 - area.y())
-                    / area.height() * parentHeight);
-            int decorationBoxRight = (int) Math.round(
+                    / area.height() * parentHeight * qtScaleFactor) / qtScaleFactor;
+            double decorationBoxRight = Math.round(
                     (cell.centerX() + cell.cellWidth() / 2 - area.x())
-                    / area.width() * parentWidth);
-            int decorationBoxBottom = (int) Math.round(
+                    / area.width() * parentWidth * qtScaleFactor) / qtScaleFactor;
+            double decorationBoxBottom = Math.round(
                     (cell.centerY() + cell.cellHeight() / 2 - area.y())
-                    / area.height() * parentHeight);
+                    / area.height() * parentHeight * qtScaleFactor) / qtScaleFactor;
             List<Key> labelKeys = decorationStyle.labelOverride().isEmpty() ?
                     cell.keySequence() : decorationStyle.labelOverride();
             HintBox decorationBox = new HintBox(null, decorationStyle.borderLengthPx(),
@@ -2660,13 +2671,11 @@ public final class HintMeshRenderer {
                     decorationBoxLeft == 0, decorationBoxTop == 0,
                     decorationBoxRight == parentWidth, decorationBoxBottom == parentHeight,
                     decorationStyle.boxFramed(), qtScaleFactor, decorationStyle.borderRadiusPx());
-            int horizontalPadding =
-                    (int) Math.round(decorationStyle.horizontalPaddingPx() / qtScaleFactor);
-            int verticalPadding =
-                    (int) Math.round(decorationStyle.verticalPaddingPx() / qtScaleFactor);
-            int decorationBoxWidth =
+            double horizontalPadding = decorationStyle.horizontalPaddingPx() / qtScaleFactor;
+            double verticalPadding = decorationStyle.verticalPaddingPx() / qtScaleFactor;
+            double decorationBoxWidth =
                     decorationBoxRight - decorationBoxLeft + 2 * horizontalPadding;
-            int decorationBoxHeight =
+            double decorationBoxHeight =
                     decorationBoxBottom - decorationBoxTop + 2 * verticalPadding;
             decorationBox.setGeometry(decorationBoxLeft - horizontalPadding,
                     decorationBoxTop - verticalPadding, decorationBoxWidth, decorationBoxHeight);
@@ -2866,8 +2875,12 @@ public final class HintMeshRenderer {
             minHintCenterX = Math.min(minHintCenterX, roundedHint.centerX());
             minHintCenterY = Math.min(minHintCenterY, roundedHint.centerY());
         }
+        // Only a move by whole points keeps the key. The pixmap shows on a whole point, and a move
+        // by half a point puts the boxes on other pixels.
+        double qtScaleFactor = qtScaleFactor(screenScale);
         return trimmedHintMesh(visibleHintMesh.builder().backgroundArea(null).build(), style,
-                screenScale, minHintCenterX, minHintCenterY);
+                screenScale, Math.floor(minHintCenterX / qtScaleFactor) * qtScaleFactor,
+                Math.floor(minHintCenterY / qtScaleFactor) * qtScaleFactor);
     }
 
     private static boolean hotspotBoxVisible(HintMeshStyle style) {
@@ -2916,7 +2929,7 @@ public final class HintMeshRenderer {
                 rectangle.height());
     }
 
-    /** A grid hint at the box it is drawn in, whose edges are whole points. */
+    /** A grid hint at the box it is drawn in, whose edges are whole pixels. */
     private Hint roundedHint(Hint hint, HintMeshStyle style, double screenScale) {
         if (hint.cellWidth() == -1)
             return hint;
@@ -2925,10 +2938,10 @@ public final class HintMeshRenderer {
                 hint.cellWidth() + 2 * scaledLength(style.boxHorizontalPadding(), screenScale);
         double cellHeight =
                 hint.cellHeight() + 2 * scaledLength(style.boxVerticalPadding(), screenScale);
-        int left = hintRoundedX(hint.centerX(), cellWidth, qtScaleFactor);
-        int top = hintRoundedY(hint.centerY(), cellHeight, qtScaleFactor);
-        int right = hintRoundedRight(hint.centerX(), cellWidth, qtScaleFactor);
-        int bottom = hintRoundedBottom(hint.centerY(), cellHeight, qtScaleFactor);
+        double left = hintRoundedX(hint.centerX(), cellWidth, qtScaleFactor);
+        double top = hintRoundedY(hint.centerY(), cellHeight, qtScaleFactor);
+        double right = hintRoundedRight(hint.centerX(), cellWidth, qtScaleFactor);
+        double bottom = hintRoundedBottom(hint.centerY(), cellHeight, qtScaleFactor);
         return new Hint((left + right) / 2d * qtScaleFactor, (top + bottom) / 2d * qtScaleFactor,
                 (right - left) * qtScaleFactor, (bottom - top) * qtScaleFactor,
                 hint.keySequence(), hint.elementRectangle());
@@ -3008,24 +3021,21 @@ public final class HintMeshRenderer {
         return Os.windows ? 1 : screenScale;
     }
 
-    private int hintRoundedX(double centerX, double cellWidth,
-                                    double qtScaleFactor) {
-        return (int) Math.round((centerX - cellWidth / 2) / qtScaleFactor);
+    /** An edge of a box around a hint, in points, on the nearest device pixel. */
+    private double hintRoundedX(double centerX, double cellWidth, double qtScaleFactor) {
+        return Math.round(centerX - cellWidth / 2) / qtScaleFactor;
     }
 
-    private int hintRoundedY(double centerY, double cellHeight,
-                                    double qtScaleFactor) {
-        return (int) Math.round((centerY - cellHeight / 2) / qtScaleFactor);
+    private double hintRoundedY(double centerY, double cellHeight, double qtScaleFactor) {
+        return Math.round(centerY - cellHeight / 2) / qtScaleFactor;
     }
 
-    private int hintRoundedRight(double centerX, double cellWidth,
-                                    double qtScaleFactor) {
-        return (int) Math.round((centerX + cellWidth / 2) / qtScaleFactor);
+    private double hintRoundedRight(double centerX, double cellWidth, double qtScaleFactor) {
+        return Math.round(centerX + cellWidth / 2) / qtScaleFactor;
     }
 
-    private int hintRoundedBottom(double centerY, double cellHeight,
-                                    double qtScaleFactor) {
-        return (int) Math.round((centerY + cellHeight / 2) / qtScaleFactor);
+    private double hintRoundedBottom(double centerY, double cellHeight, double qtScaleFactor) {
+        return Math.round(centerY + cellHeight / 2) / qtScaleFactor;
     }
 
     public static class HintBox {
@@ -3044,7 +3054,8 @@ public final class HintMeshRenderer {
         private QBrush borderColor;
         private QBrush shadowColor;
         private final int borderRadius;
-        private int x, y, width, height;
+        /** In points, on device pixels: on a Retina screen, a value can be half a point. */
+        private double x, y, width, height;
         private Rectangle lineFrom;
         private QPen linePen;
         private int lineThickness;
@@ -3098,33 +3109,40 @@ public final class HintMeshRenderer {
             this.shadowColor = shadowColor;
         }
 
+        /** lineFrom is in the pixels of the container, as {@link #pixelRectangle} is. */
         void setLine(Rectangle lineFrom, QBrush lineColor, int lineThickness) {
             this.lineFrom = lineFrom;
             linePen = createPen(lineColor, lineThickness);
             this.lineThickness = lineThickness;
         }
 
-        /** On the edge of the rectangle the line comes from, null when the box is in it. */
+        /** On the edge of the rectangle the line comes from, in pixels from the box's top left,
+         *  null when the box is in it. */
         private Point lineStart() {
             if (linePen == null)
                 return null;
+            Rectangle pixelRectangle = pixelRectangle(0, 0);
             Point fromCenter = lineFrom.center();
-            Point center = rectangle().center();
+            Point center = pixelRectangle.center();
             double exit = lineFrom.exit(fromCenter, center);
             return exit >= 1 ? null : new Point(
-                    Math.round(fromCenter.x() + exit * (center.x() - fromCenter.x())) - x,
-                    Math.round(fromCenter.y() + exit * (center.y() - fromCenter.y())) - y);
+                    Math.round(fromCenter.x() + exit * (center.x() - fromCenter.x())) -
+                    pixelRectangle.x(),
+                    Math.round(fromCenter.y() + exit * (center.y() - fromCenter.y())) -
+                    pixelRectangle.y());
         }
 
-        public void setGeometry(int x, int y, int width, int height) {
+        public void setGeometry(double x, double y, double width, double height) {
             this.x = x;
             this.y = y;
             this.width = width;
             this.height = height;
         }
 
-        void setGeometry(Rectangle r) {
-            setGeometry(r.x(), r.y(), r.width(), r.height());
+        void setPixelRectangle(Rectangle pixelRectangle) {
+            setGeometry(pixelRectangle.x() / qtScaleFactor, pixelRectangle.y() / qtScaleFactor,
+                    pixelRectangle.width() / qtScaleFactor,
+                    pixelRectangle.height() / qtScaleFactor);
         }
 
         public void setDecorationLabel(List<Key> labelKeys, Map<String, Integer> xAdvancesByString,
@@ -3135,9 +3153,10 @@ public final class HintMeshRenderer {
             int totalXAdvance = xAdvancesByString.computeIfAbsent(
                     labelKeys.stream().map(Key::hintLabel).collect(Collectors.joining()),
                     labelFontStyle.defaultStyle().metrics()::horizontalAdvance);
-            decorationLabel = HintLabel.of(labelKeys, xAdvancesByString, width, height,
-                    totalXAdvance, -1, labelFontStyle, hintKeyMaxXAdvance, -1, verticalAlignment,
-                    true, qtScaleFactor);
+            decorationLabel = HintLabel.of(labelKeys, xAdvancesByString,
+                    (int) Math.round(width), (int) Math.round(height), totalXAdvance, -1,
+                    labelFontStyle, hintKeyMaxXAdvance, -1, verticalAlignment, true,
+                    qtScaleFactor);
         }
 
         /** Where painting the box can put ink: its border reaches past its edges, and the labels
@@ -3148,9 +3167,9 @@ public final class HintMeshRenderer {
             return Rectangle.union(ink);
         }
 
-        private void collectInk(int offsetX, int offsetY, List<Rectangle> ink) {
-            int padding = (int) Math.ceil(borderThickness / qtScaleFactor);
-            ink.add(new Rectangle(offsetX + x - padding, offsetY + y - padding,
+        private void collectInk(double offsetX, double offsetY, List<Rectangle> ink) {
+            double padding = borderThickness / qtScaleFactor;
+            ink.add(Rectangle.covering(offsetX + x - padding, offsetY + y - padding,
                     width + 2 * padding, height + 2 * padding));
             collectDecorationLabelBounds(0, offsetX, offsetY, ink);
             for (HintBox decorationBox : decorationBoxes)
@@ -3162,18 +3181,18 @@ public final class HintMeshRenderer {
             Point lineStart = lineStart();
             if (lineStart == null)
                 return null;
-            int lineStartX = (int) lineStart.x(), lineStartY = (int) lineStart.y();
-            int linePadding = (int) Math.ceil(lineThickness / qtScaleFactor);
-            return new Rectangle(x + Math.min(lineStartX, width / 2) - linePadding,
-                    y + Math.min(lineStartY, height / 2) - linePadding,
-                    Math.abs(lineStartX - width / 2) + 2 * linePadding,
-                    Math.abs(lineStartY - height / 2) + 2 * linePadding);
+            int lineEndX = pixels(width) / 2, lineEndY = pixels(height) / 2;
+            return Rectangle.covering(
+                    x + (Math.min(lineStart.x(), lineEndX) - lineThickness) / qtScaleFactor,
+                    y + (Math.min(lineStart.y(), lineEndY) - lineThickness) / qtScaleFactor,
+                    (Math.abs(lineStart.x() - lineEndX) + 2 * lineThickness) / qtScaleFactor,
+                    (Math.abs(lineStart.y() - lineEndY) + 2 * lineThickness) / qtScaleFactor);
         }
 
         /** Where painting the shadow of the box can put ink. */
         Rectangle shadowInk() {
-            int padding = (int) Math.ceil(shadow.padding() / qtScaleFactor);
-            return new Rectangle(x - padding, y - padding, width + 2 * padding,
+            double padding = shadow.padding() / qtScaleFactor;
+            return Rectangle.covering(x - padding, y - padding, width + 2 * padding,
                     height + 2 * padding);
         }
 
@@ -3190,12 +3209,12 @@ public final class HintMeshRenderer {
 
         /** Where this depth's decoration labels put ink, in the coordinates they are painted in.
          *  Descends accumulating the offset paintDecorationLabels translates by. */
-        void collectDecorationLabelBounds(int depth, int offsetX, int offsetY,
+        void collectDecorationLabelBounds(int depth, double offsetX, double offsetY,
                                           List<Rectangle> bounds) {
             if (depth == 0) {
                 if (decorationLabel != null) {
                     Rectangle ink = decorationLabel.ink();
-                    bounds.add(new Rectangle(offsetX + x + ink.x(), offsetY + y + ink.y(),
+                    bounds.add(Rectangle.covering(offsetX + x + ink.x(), offsetY + y + ink.y(),
                             ink.width(), ink.height()));
                 }
                 return;
@@ -3205,18 +3224,18 @@ public final class HintMeshRenderer {
                         offsetY + y, bounds);
         }
 
-        public void move(int x, int y) {
+        public void move(double x, double y) {
             this.x = x;
             this.y = y;
         }
 
-        public int x() { return x; }
-        public int y() { return y; }
-        public int width() { return width; }
-        public int height() { return height; }
+        public double x() { return x; }
+        public double y() { return y; }
+        public double width() { return width; }
+        public double height() { return height; }
 
         Rectangle rectangle() {
-            return new Rectangle(x, y, width, height);
+            return Rectangle.covering(x, y, width, height);
         }
 
         /**
@@ -3228,9 +3247,8 @@ public final class HintMeshRenderer {
                 painter.scale(1 / qtScaleFactor, 1 / qtScaleFactor);
         }
 
-        private int pixels(int points) {
-            return qtScaleFactor == 1 ? points :
-                    (int) Math.round(points * qtScaleFactor);
+        private int pixels(double points) {
+            return (int) Math.round(points * qtScaleFactor);
         }
 
         Rectangle pixelRectangle(int parentLeft, int parentTop) {
@@ -3255,8 +3273,7 @@ public final class HintMeshRenderer {
             Point lineStart = lineStart();
             if (lineStart == null)
                 return;
-            Point start = new Point(pixels(x) + pixels((int) lineStart.x()),
-                    pixels(y) + pixels((int) lineStart.y()));
+            Point start = new Point(pixels(x) + lineStart.x(), pixels(y) + lineStart.y());
             Point end = new Point(pixels(x) + pixels(width) / 2, pixels(y) + pixels(height) / 2);
             int margin = lineThickness + 1;
             Rectangle clip = new Rectangle(pixels(area.x()) - margin, pixels(area.y()) - margin,
@@ -3286,9 +3303,8 @@ public final class HintMeshRenderer {
             if (lineStart == null)
                 return;
             painter.setPen(createPen(lineShadowColor, lineThickness));
-            painter.drawLine(pixels(x) + pixels((int) lineStart.x()),
-                    pixels(y) + pixels((int) lineStart.y()), pixels(x) + pixels(width) / 2,
-                    pixels(y) + pixels(height) / 2);
+            painter.drawLine(pixels(x) + (int) lineStart.x(), pixels(y) + (int) lineStart.y(),
+                    pixels(x) + pixels(width) / 2, pixels(y) + pixels(height) / 2);
         }
 
         /** The box is drawn where it lands, so one gradient brush can span every box. */
@@ -3426,22 +3442,16 @@ public final class HintMeshRenderer {
 
         /** Where this box's border, and its decorations' in turn, put ink, in the coordinates its
          *  parent paints it in. */
-        void collectBorderInk(int offsetX, int offsetY, List<Rectangle> ink) {
+        void collectBorderInk(double offsetX, double offsetY, List<Rectangle> ink) {
             if (borderThickness != 0 && borderColor.color().alpha() != 0) {
                 this.ink = new ArrayList<>();
                 drawBorders(null, 0, 0);
-                for (Rectangle rectangle : this.ink) {
-                    // Recorded in pixels, given back in the points the parent paints in, and
-                    // grown to whole ones so it still covers what the border draws.
-                    int left = (int) Math.floor(rectangle.x() / qtScaleFactor);
-                    int top = (int) Math.floor(rectangle.y() / qtScaleFactor);
-                    int right = (int) Math.ceil(
-                            (rectangle.x() + rectangle.width()) / qtScaleFactor);
-                    int bottom = (int) Math.ceil(
-                            (rectangle.y() + rectangle.height()) / qtScaleFactor);
-                    ink.add(new Rectangle(offsetX + x + left, offsetY + y + top,
-                            right - left, bottom - top));
-                }
+                // Recorded in pixels, given back in the points the parent paints in.
+                for (Rectangle rectangle : this.ink)
+                    ink.add(Rectangle.covering(offsetX + x + rectangle.x() / qtScaleFactor,
+                            offsetY + y + rectangle.y() / qtScaleFactor,
+                            rectangle.width() / qtScaleFactor,
+                            rectangle.height() / qtScaleFactor));
                 this.ink = null;
             }
             for (HintBox decorationBox : decorationBoxes)
@@ -3884,9 +3894,10 @@ public final class HintMeshRenderer {
         final int tightHintBoxHeight;
         /** Where the key texts put ink, from the top left of the label. */
         private final Rectangle keyTextsInk;
-        int left;
-        int top;
-        int x, y, width, height;
+        double left;
+        double top;
+        /** In points, each on a device pixel, as its box's are. */
+        double x, y;
 
         public HintLabel(List<Key> keySequence, Map<String, Integer> xAdvancesByString,
                          int boxWidth,
@@ -4035,19 +4046,14 @@ public final class HintMeshRenderer {
                     keyIndex == selectedKeyEndIndex + 1);
         }
 
-        public void setFixedSize(int width, int height) {
-            this.width = width;
-            this.height = height;
-        }
-
-        public void move(int x, int y) {
+        public void move(double x, double y) {
             this.x = x;
             this.y = y;
         }
 
         /** Where the glyphs land, unlike the box, which for a grid hint is the whole cell. */
         Rectangle ink() {
-            return new Rectangle(x - left + keyTextsInk.x(), y - top + keyTextsInk.y(),
+            return Rectangle.covering(x - left + keyTextsInk.x(), y - top + keyTextsInk.y(),
                     keyTextsInk.width(), keyTextsInk.height());
         }
 
@@ -4063,9 +4069,7 @@ public final class HintMeshRenderer {
                 inkRight = Math.max(inkRight, keyText.x() + ink.right() + outlineThickness);
                 inkBottom = Math.max(inkBottom, keyText.y() + ink.bottom() + outlineThickness);
             }
-            int inkX = (int) Math.floor(inkLeft), inkY = (int) Math.floor(inkTop);
-            return new Rectangle(inkX, inkY, (int) Math.ceil(inkRight) - inkX,
-                    (int) Math.ceil(inkBottom) - inkY);
+            return Rectangle.covering(inkLeft, inkTop, inkRight - inkLeft, inkBottom - inkTop);
         }
 
         public void paint(QPainter painter) {
@@ -5065,21 +5069,23 @@ public final class HintMeshRenderer {
         Rectangle hintBoxRectangle =
                 hintBoxRectanglesByHintMeshKey.get(lastHintMeshKey).get(hint.keySequence());
         QWidget container = containers(hintMeshWindow.window).getLast();
-        QRect containerGeom = container.geometry();
-        int boxWindowX = containerGeom.x() + hintBoxRectangle.x();
-        int boxWindowY = containerGeom.y() + hintBoxRectangle.y();
-        containerGeom.dispose();
         // Grab the box's fill and label from the container, not the composited window: the border
         // layer is clipped in lockstep by clipMatchCropBorderLayer, so grabbing borders here too
         // would draw them twice (doubled opacity). Keep the extra right/bottom margin (a cell's
         // right/bottom border lines are its neighbours', just past its rect) so the crop's target
         // extent covers them and the clipped layer keeps all four borders.
-        int boxBorderThickness = (int) Math.round(
-                scaledLength(style.boxBorderThickness(), screen.scale()) /
-                qtScaleFactor(screen.scale()));
-        QRect containerBoxRect = new QRect(hintBoxRectangle.x(), hintBoxRectangle.y(),
-                hintBoxRectangle.width() + boxBorderThickness,
-                hintBoxRectangle.height() + boxBorderThickness);
+        double qtScaleFactor = qtScaleFactor(screen.scale());
+        int boxBorderThickness = scaledLength(style.boxBorderThickness(), screen.scale());
+        Rectangle grabbedRectangle = Rectangle.covering(hintBoxRectangle.x() / qtScaleFactor,
+                hintBoxRectangle.y() / qtScaleFactor,
+                (hintBoxRectangle.width() + boxBorderThickness) / qtScaleFactor,
+                (hintBoxRectangle.height() + boxBorderThickness) / qtScaleFactor);
+        QRect containerGeometry = container.geometry();
+        int boxWindowX = containerGeometry.x() + grabbedRectangle.x();
+        int boxWindowY = containerGeometry.y() + grabbedRectangle.y();
+        containerGeometry.dispose();
+        QRect containerBoxRect = new QRect(grabbedRectangle.x(), grabbedRectangle.y(),
+                grabbedRectangle.width(), grabbedRectangle.height());
         QPixmap pixmap = container.grab(containerBoxRect); // Expensive.
         containerBoxRect.dispose();
         HintMesh hintMesh = currentHintMesh.builder().hints(List.of(hint)).build();

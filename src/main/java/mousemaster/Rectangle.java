@@ -67,6 +67,13 @@ public record Rectangle(int x, int y, int width, int height) {
                 Math.max(0, bottom - top));
     }
 
+    public static Rectangle covering(double x, double y, double width, double height) {
+        int left = (int) Math.floor(x);
+        int top = (int) Math.floor(y);
+        return new Rectangle(left, top, (int) Math.ceil(x + width) - left,
+                (int) Math.ceil(y + height) - top);
+    }
+
     public static Rectangle union(Collection<Rectangle> rectangles) {
         int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE;
         int right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;

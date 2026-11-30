@@ -239,6 +239,38 @@ class HintLabelAlignmentTest {
         assertTrue(wrongBoxes.isEmpty(), String.join("\n", wrongBoxes));
     }
 
+    /** The hints are centered on odd and even pixels, which a box on whole points misses by one
+     *  where Qt paints in points. */
+    @Test
+    void aBoxIsCenteredOnItsHint() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        double screenScale = Os.macos ? 2 :
+                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        List<Hint> hints = new ArrayList<>();
+        for (int labelIndex = 0; labelIndex < boxLabels.size(); labelIndex++)
+            hints.add(new Hint(101 * (labelIndex + 1), 100 + labelIndex, -1, -1,
+                    keys(boxLabels.get(labelIndex)), null));
+        List<String> offCenter = drawn(boxProperties(0),
+                new HintMesh.HintMeshBuilder().hints(hints),
+                new Screen(new Rectangle(0, 0, 600, 200), 96, screenScale),
+                (image, hintMeshRenderer) -> {
+                    List<String> found = new ArrayList<>();
+                    for (Hint hint : hints) {
+                        Rectangle hintBoxRectangle = hintMeshRenderer.hintBoxRectangle(hint);
+                        double offsetX = hintBoxRectangle.x() + hintBoxRectangle.width() / 2d -
+                                         hint.centerX();
+                        double offsetY = hintBoxRectangle.y() + hintBoxRectangle.height() / 2d -
+                                         hint.centerY();
+                        if (Math.abs(offsetX) > 0.5 || Math.abs(offsetY) > 0.5)
+                            found.add(String.format("%s at %s, %s: box center off by %s, %s",
+                                    hint.keySequence(), hint.centerX(), hint.centerY(),
+                                    offsetX, offsetY));
+                    }
+                    return found;
+                });
+        assertTrue(offCenter.isEmpty(), String.join("\n", offCenter));
+    }
+
     private static String boxFontName() {
         return Os.macos ? "Helvetica Neue" : "Segoe UI";
     }
