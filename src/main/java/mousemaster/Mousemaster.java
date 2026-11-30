@@ -232,6 +232,7 @@ public class Mousemaster {
         mouseManager = new MouseManager(screenManager, platform.mouse());
         MouseState mouseState = new MouseState(mouseManager);
         KeyRedactor keyRedactor = new KeyRedactor(configuration.keyRedaction());
+        platform.overlay().unwatchDesktop();
         hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
                         configuration.fieldHistoryConfigurationByName(),

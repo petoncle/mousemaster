@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Console;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
@@ -45,7 +46,7 @@ class MousemasterHarness {
     private final List<KeyEvent> passedKeyEvents = new ArrayList<>();
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
     private int leftReleaseCount;
-    private int scanCount;
+    private int detectionCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
     private boolean scansFail;
@@ -81,6 +82,7 @@ class MousemasterHarness {
     private final List<HintMesh> shownHintMeshes = new ArrayList<>();
     private Map<Area, List<Rectangle>> drawnRectanglesByArea = Map.of();
     private final List<IndicatorConfiguration> indicatorsAtTextScans = new ArrayList<>();
+    private final DesktopChanges desktopChanges = new DesktopChanges();
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
     private List<MousePositionListener> mousePositionListeners = List.of();
@@ -162,14 +164,15 @@ class MousemasterHarness {
 
     void setBlocks(List<TextBlock> blocks) {
         this.blocks = blocks;
+        desktopChanges.add(List.of(screenRectangle));
     }
 
     void wheel() {
         hintManager.mouseWheeled();
     }
 
-    int scanCount() {
-        return scanCount;
+    int detectionCount() {
+        return detectionCount;
     }
 
     void setCapturesFail(boolean capturesFail) {
@@ -275,6 +278,7 @@ class MousemasterHarness {
             pageBlocks.add(block(0, page.y() + page.height(),
                     pageBottomBarLines.toArray(String[]::new)));
         blocks = pageBlocks;
+        desktopChanges.add(List.of(screenRectangle));
     }
 
     void setDarkTheme(boolean darkTheme) {
@@ -421,6 +425,16 @@ class MousemasterHarness {
             case "activeWindowId" -> activeWindowId;
             case "canZoom" -> true;
             case "darkTheme" -> darkTheme;
+            case "desktopChanges" -> desktopChanges;
+            case "watchDesktop" -> {
+                desktopChanges.watch(screenRectangle);
+                yield null;
+            }
+            case "unwatchDesktop" -> {
+                desktopChanges.unwatch(screenRectangle);
+                yield null;
+            }
+            case "capturedOverlayShowing" -> false;
             case "setIndicator" -> {
                 drawnRectanglesByArea = (Map<Area, List<Rectangle>>) args[4];
                 yield drawnIndicators.add((IndicatorConfiguration) args[0]);
@@ -481,7 +495,7 @@ class MousemasterHarness {
                 method.getReturnType() == Future.class ?
                         CompletableFuture.completedFuture(List.of()) : defaultValue(method));
         TextRecognizer textRecognizer = (captures, language) -> {
-            scanCount++;
+            detectionCount++;
             if (scansFail)
                 throw new IllegalStateException("the scan failed");
             return new RecognizedText(blocks);
@@ -492,7 +506,7 @@ class MousemasterHarness {
             public Future<List<UiElement>> startFindElements(Set<Screen> screens,
                                                              Rectangle area, int density,
                                                              double minSize) {
-                scanCount++;
+                detectionCount++;
                 Future<List<UiElement>> elements =
                         super.startFindElements(screens, area, density, minSize);
                 try {
@@ -505,6 +519,14 @@ class MousemasterHarness {
                     // The future keeps the failure of the scan for HintManager.
                 }
                 return elements;
+            }
+
+            @Override
+            public void startBackgroundScan(Set<Screen> screens, Rectangle area,
+                                            Locale ocrLanguage) {
+                indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
+                        drawnIndicators.getLast());
+                super.startBackgroundScan(screens, area, ocrLanguage);
             }
 
             @Override

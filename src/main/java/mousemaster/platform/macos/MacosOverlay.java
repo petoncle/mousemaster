@@ -16,6 +16,7 @@ import mousemaster.Screen;
 import mousemaster.Zoom;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
 import mousemaster.qt.QtHintFont;
 import mousemaster.qt.TransparentWindow;
 import mousemaster.renderer.HintMeshRenderer;
@@ -39,6 +40,8 @@ public class MacosOverlay implements Overlay {
     private final MacosMouseController mouse;
     private final HintMeshRenderer hintMeshRenderer;
     private final List<MacosDesktopCapture> desktopCaptures = new ArrayList<>();
+    private boolean desktopWatched;
+    private final DesktopChanges desktopChanges = new DesktopChanges();
 
     private IndicatorRenderer followingIndicatorRenderer;
     private final List<IndicatorRenderer> followingIndicatorRenderers = new ArrayList<>();
@@ -119,9 +122,30 @@ public class MacosOverlay implements Overlay {
         for (MacosDesktopCapture capture : desktopCaptures)
             if (capture.covers(captureRectangle))
                 return capture;
-        MacosDesktopCapture capture = new MacosDesktopCapture(captureRectangle);
+        MacosDesktopCapture capture = new MacosDesktopCapture(captureRectangle, desktopChanges);
         desktopCaptures.add(capture);
+        if (desktopWatched)
+            capture.watch();
         return capture;
+    }
+
+    @Override
+    public DesktopChanges desktopChanges() {
+        return desktopChanges;
+    }
+
+    @Override
+    public void watchDesktop() {
+        desktopWatched = true;
+        for (MacosDesktopCapture capture : desktopCaptures)
+            capture.watch();
+    }
+
+    @Override
+    public void unwatchDesktop() {
+        desktopWatched = false;
+        for (MacosDesktopCapture capture : desktopCaptures)
+            capture.unwatch();
     }
 
     @Override

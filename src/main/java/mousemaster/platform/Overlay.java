@@ -56,6 +56,25 @@ public interface Overlay {
     Future<DesktopCapture> startDesktopCapture(Rectangle captureRectangle, int scaledWidth,
                                                int scaledHeight);
 
+    /** The changes of the desktop that the capture streams report. */
+    DesktopChanges desktopChanges();
+
+    /** Makes the capture streams report the frames that they hold now. */
+    default void reportDesktopChanges() {
+    }
+
+    /** While watching, the capture streams report the changes of the desktop: a scan can then
+     *  reuse the text of an area that did not change. */
+    void watchDesktop();
+
+    void unwatchDesktop();
+
+    /** Whether an overlay that captures include shows now: a capture hides it for a moment,
+     *  which makes it flicker. */
+    default boolean capturedOverlayShowing() {
+        return false;
+    }
+
     /** Builds a hint mesh that update() would otherwise only build on the next frame. */
     void runPendingHintMeshWork();
 

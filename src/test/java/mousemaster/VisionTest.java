@@ -1,6 +1,9 @@
 package mousemaster;
 
+import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
+import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
@@ -12,8 +15,10 @@ import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,6 +28,15 @@ public class VisionTest {
     private static final int defaultDensity = 6;
 
     private static final int width = 400, height = 300;
+
+    private static final Rectangle screenRectangle = new Rectangle(0, 0, 1920, 1080);
+    private static final Set<Screen> screens = Set.of(new Screen(screenRectangle, 96, 1));
+    private static final Rectangle textArea = new Rectangle(100, 100, 400, 300);
+
+    private final DesktopChanges desktopChanges = new DesktopChanges();
+    private byte[] screenPixels = {0};
+    private int captureCount;
+    private int detectionCount;
 
     private static BufferedImage screen(Color background) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -82,6 +96,29 @@ public class VisionTest {
                                           && element.centerY() >= y
                                           && element.centerY() <= bottom)
                        .count();
+    }
+
+    private Vision visionOfAWatchedScreen() {
+        desktopChanges.watch(screenRectangle);
+        return vision();
+    }
+
+    private Vision vision() {
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
+                        switch (method.getName()) {
+                            case "desktopChanges" -> desktopChanges;
+                            case "captureDesktop" -> {
+                                captureCount++;
+                                yield new DesktopCapture((Rectangle) args[0], screenPixels,
+                                        (int) args[1], (int) args[2]);
+                            }
+                            default -> null;
+                        });
+        return new Vision(overlay, () -> (captures, language) -> {
+            detectionCount++;
+            return new RecognizedText(List.of());
+        });
     }
 
     @Test
@@ -396,5 +433,84 @@ public class VisionTest {
             assertEquals(1, elements.size(), "density " + density);
             assertEquals(1, within(elements, 180, 130, 220, 170), "density " + density);
         }
+    }
+
+    @Test
+    public void aScanOfAnAreaThatDidNotChangeTakesTheTextOfTheLastScan() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(1, captureCount);
+        assertEquals(1, detectionCount);
+    }
+
+    @Test
+    public void aScanOfAnAreaThatChangedReadsItAgain() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        desktopChanges.add(List.of(new Rectangle(450, 350, 100, 100)));
+        screenPixels = new byte[] {1};
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(2, captureCount);
+        assertEquals(2, detectionCount);
+    }
+
+    @Test
+    public void aScanOfAnAreaThatChangedBackToItsPixelsTakesTheTextOfTheLastScan()
+            throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        desktopChanges.add(List.of(new Rectangle(450, 350, 100, 100)));
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(2, captureCount);
+        assertEquals(1, detectionCount);
+    }
+
+    @Test
+    public void aScanOfAnAreaAfterAChangeOutsideItTakesTheTextOfTheLastScan() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        desktopChanges.add(List.of(new Rectangle(1800, 1040, 120, 40)));
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(1, captureCount);
+    }
+
+    @Test
+    public void aScanOfAnAreaOnAScreenThatNoStreamWatchesCapturesItAgain() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        Set<Screen> twoScreens = Set.of(new Screen(screenRectangle, 96, 1),
+                new Screen(new Rectangle(1920, 0, 1920, 1080), 96, 1));
+        Rectangle area = new Rectangle(1800, 100, 400, 300);
+        vision.startReadText(twoScreens, area, OcrUnit.WORD, null).get();
+        vision.startReadText(twoScreens, area, OcrUnit.WORD, null).get();
+        assertEquals(4, captureCount);
+    }
+
+    @Test
+    public void aSecondWatchOfTheScreenKeepsTheTextOfTheLastScan() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        desktopChanges.watch(screenRectangle);
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(1, captureCount);
+    }
+
+    @Test
+    public void aScanBeforeTheWatchGivesNoTextWithoutACapture() throws Exception {
+        Vision vision = vision();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        desktopChanges.watch(screenRectangle);
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(2, captureCount);
+    }
+
+    @Test
+    public void aScanTakesTheTextOfTheBackgroundScan() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startBackgroundScan(screens, textArea, null);
+        assertEquals(1, captureCount);
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        assertEquals(1, captureCount);
+        assertEquals(1, detectionCount);
     }
 }

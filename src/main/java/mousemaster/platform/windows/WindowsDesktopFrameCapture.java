@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * Captures the desktop of an output, read back to the CPU. Any failure closes the capture and
@@ -35,8 +35,8 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
 
     private static final int D3D_DRIVER_TYPE_UNKNOWN = 0;
 
-    private static final ExecutorService captureThread =
-            Executors.newSingleThreadExecutor(runnable -> {
+    static final ScheduledExecutorService captureThread =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
                 Thread thread = new Thread(() -> {
                     Ole32.INSTANCE.CoInitializeEx(Pointer.NULL, Ole32.COINIT_MULTITHREADED);
                     runnable.run();

@@ -242,10 +242,10 @@ class ScrollSequenceTest {
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-300");
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.keys("d wait-1000");
         assertEquals(List.of(60, 140), harness.wheelUnitCounts());
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
     /**
@@ -265,10 +265,10 @@ class ScrollSequenceTest {
         harness.showPage(page, browserNotchPixelCount, false);
         harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
         harness.keys("t wait-300 d wait-100");
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-200");
-        assertEquals(scanCount, harness.scanCount());
+        assertEquals(detectionCount, harness.detectionCount());
     }
 
     /** The scan error of the text mode does not leave the nudge of the idle mode unmeasured. */
@@ -1135,15 +1135,39 @@ class ScrollSequenceTest {
         assertEquals(mouse, harness.mouse());
     }
 
-    /** The band is below the text: the capture of all the area decides, and it fails. */
+    /**
+     * The band is below the text: the capture of all the area decides, and it fails. The area did
+     * not change, so the scan takes the text of the last scan.
+     */
     @Test
     void aCaptureOfTheAreaThatFailsScans() throws IOException {
         MousemasterHarness harness = open(numberedLines, 5, 6);
-        int scanCount = harness.scanCount();
+        harness.keys("wait-1000");
+        int textScanCount = harness.indicatorsAtTextScans().size();
+        int detectionCount = harness.detectionCount();
         harness.setAreaCapturesFail(true);
         harness.wheel();
         harness.keys("wait-600");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(textScanCount + 1, harness.indicatorsAtTextScans().size());
+        assertEquals(detectionCount, harness.detectionCount());
+    }
+
+    /**
+     * A background scan reads the moved text, and the next wheel event still finds the move: its
+     * scan takes the text of the background scan.
+     */
+    @Test
+    void aMoveThatABackgroundScanReadIsFoundAfterTheNextWheelEvent() throws IOException {
+        MousemasterHarness harness = open(numberedLines, 5, 6);
+        int detectionCount = harness.detectionCount();
+        int textScanCount = harness.indicatorsAtTextScans().size();
+        harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
+        harness.keys("wait-1000");
+        harness.wheel();
+        harness.keys("wait-600");
+        assertEquals(center(2, 6), harness.target());
+        assertEquals(textScanCount + 2, harness.indicatorsAtTextScans().size());
+        assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
     @Test
@@ -1300,6 +1324,7 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 esc wait-100");
+        harness.setBlocks(List.of(block(page.subList(1, 40))));
         harness.setScansFail(true);
         harness.keys("t wait-100");
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
@@ -1564,13 +1589,13 @@ class ScrollSequenceTest {
     @Test
     void theOverlayScansWhenTheScreenIsStillAfterAWheelEventOfTheUser() throws IOException {
         MousemasterHarness harness = open(fixedPage, 30, 6);
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-100");
-        assertEquals(scanCount, harness.scanCount());
+        assertEquals(detectionCount, harness.detectionCount());
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
         harness.keys("wait-200");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
         assertEquals(center(27, 6), harness.target());
     }
 
@@ -1641,10 +1666,10 @@ class ScrollSequenceTest {
     @Test
     void aWheelEventThatMovesNothingScansNothing() throws IOException {
         MousemasterHarness harness = open(fixedPage, 30, 6);
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-600");
-        assertEquals(scanCount, harness.scanCount());
+        assertEquals(detectionCount, harness.detectionCount());
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
     }
 
@@ -1652,7 +1677,7 @@ class ScrollSequenceTest {
     @Test
     void aSecondWheelEventStartsTheWaitAgain() throws IOException {
         MousemasterHarness harness = open(fixedPage, 30, 6);
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-30");
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
@@ -1661,7 +1686,7 @@ class ScrollSequenceTest {
         harness.keys("wait-150");
         harness.setBlocks(List.of(block(fixedPage.subList(6, 80))));
         harness.keys("wait-200");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
         assertEquals(center(24, 6), harness.target());
     }
 
@@ -1669,24 +1694,25 @@ class ScrollSequenceTest {
     @Test
     void aMoveOutsideTheBandIsScannedAfterTheWait() throws IOException {
         MousemasterHarness harness = open(numberedLines, 5, 6);
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
         harness.keys("wait-300");
-        assertEquals(scanCount, harness.scanCount());
+        assertEquals(detectionCount, harness.detectionCount());
         harness.keys("wait-300");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
         assertEquals(center(2, 6), harness.target());
     }
 
     @Test
     void aWheelEventScansAtOnceWhenTheCaptureFails() throws IOException {
         MousemasterHarness harness = open(fixedPage, 30, 6);
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.setCapturesFail(true);
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
         harness.wheel();
         harness.keys("wait-100");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
     /** Without a band of the last scan, the overlay scans when the screen is still. */
@@ -1698,10 +1724,10 @@ class ScrollSequenceTest {
         harness.setCapturesFail(true);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
         harness.setCapturesFail(false);
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-200");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
     @Test
@@ -1716,13 +1742,13 @@ class ScrollSequenceTest {
         MousemasterHarness harness =
                 new MousemasterHarness(configurationPath, List.of(block(fixedPage)));
         harness.keys("t wait-100");
-        int scanCount = harness.scanCount();
+        int detectionCount = harness.detectionCount();
         harness.keys("+n wait-50");
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
         harness.keys("wait-600");
-        assertEquals(scanCount, harness.scanCount());
+        assertEquals(detectionCount, harness.detectionCount());
         harness.keys("-n wait-700");
-        assertEquals(scanCount + 1, harness.scanCount());
+        assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
     @Test

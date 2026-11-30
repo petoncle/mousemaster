@@ -154,6 +154,11 @@ final class WindowsLayeredWindow implements LayeredWindow {
             updateLayeredWindow(0);
     }
 
+    /** Whether the window shows on the screen: an alpha of 0 hides it. */
+    boolean onScreen() {
+        return showing && sentAlpha > 0;
+    }
+
     /** Puts on the screen what {@link #draw} changed. */
     void send() {
         sentAlpha = alpha();

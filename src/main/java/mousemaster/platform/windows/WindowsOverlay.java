@@ -11,6 +11,7 @@ import io.qt.widgets.QApplication;
 import mousemaster.*;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
 import mousemaster.qt.*;
 import mousemaster.renderer.*;
 import org.slf4j.Logger;
@@ -69,6 +70,8 @@ public class WindowsOverlay implements Overlay {
     /** Reused across vision captures; created on first use. */
     private final List<WindowsDesktopFrameCapture> desktopCaptures = new ArrayList<>();
     private final List<PendingCapture> pendingCaptures = new ArrayList<>();
+    private boolean desktopWatched;
+    private final DesktopChanges desktopChanges = new DesktopChanges();
     private WindowsDesktopDuplication zoomDuplication;
     private Zoom currentZoom;
     private boolean zoomWindowShowing;
@@ -961,14 +964,63 @@ public class WindowsOverlay implements Overlay {
             updateCaptureExclusions();
     }
 
+    /** The windows of the overlays that show now and that their setting does not exclude from
+     *  captures. */
+    private List<WinDef.HWND> capturedOverlayHwnds() {
+        List<WinDef.HWND> hwnds = new ArrayList<>();
+        if (hintMeshRenderer.showing() && !hintMeshExcludedFromCapture)
+            hwnds.addAll(hintMeshHwnds());
+        if (!indicatorExcludedFromCapture)
+            for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
+                if (indicatorWindow.onScreen())
+                    hwnds.add(indicatorWindow.hwnd());
+        return hwnds;
+    }
+
+    @Override
+    public DesktopChanges desktopChanges() {
+        return desktopChanges;
+    }
+
+    @Override
+    public void reportDesktopChanges() {
+        for (WindowsDesktopFrameCapture capture : desktopCaptures)
+            if (capture instanceof WindowsGraphicsCapture graphicsCapture)
+                graphicsCapture.reportChanges();
+    }
+
+    /** Watches the output of each capture, and of each later capture until unwatchDesktop. */
+    @Override
+    public void watchDesktop() {
+        desktopWatched = true;
+        for (WindowsDesktopFrameCapture capture : desktopCaptures)
+            if (capture instanceof WindowsGraphicsCapture graphicsCapture)
+                graphicsCapture.watch();
+    }
+
+    @Override
+    public void unwatchDesktop() {
+        desktopWatched = false;
+        for (WindowsDesktopFrameCapture capture : desktopCaptures)
+            if (capture instanceof WindowsGraphicsCapture graphicsCapture)
+                graphicsCapture.unwatch();
+    }
+
+    @Override
+    public boolean capturedOverlayShowing() {
+        return currentZoom == null && !capturedOverlayHwnds().isEmpty();
+    }
+
     private WindowsDesktopFrameCapture captureCovering(Rectangle captureRectangle) {
         for (WindowsDesktopFrameCapture capture : desktopCaptures)
             if (capture.covers(captureRectangle))
                 return capture;
         WindowsDesktopFrameCapture capture = WindowsGraphicsCapture.supported() ?
-                new WindowsGraphicsCapture(captureRectangle) :
+                new WindowsGraphicsCapture(captureRectangle, desktopChanges) :
                 new WindowsDesktopDuplicationCapture(captureRectangle);
         desktopCaptures.add(capture);
+        if (desktopWatched && capture instanceof WindowsGraphicsCapture graphicsCapture)
+            graphicsCapture.watch();
         return capture;
     }
 

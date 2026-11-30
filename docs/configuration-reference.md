@@ -1411,6 +1411,15 @@ text-hint-mode.overlay.ocr-unit=word
   order in the same way.
 - On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
   scan is faster, and the text stays at 150% of its size or more.
+- For 10 minutes after a scan, a scan of an area that did not change shows its hints at once.
+  Both scans must have the same `ocr-language`. A background scan reads an area again once it
+  changed and then stayed the same for half a second. The background scan waits while hints show or
+  the mouse or the target moves. On Windows, it also waits while an indicator that is not excluded
+  from captures ([`exclude-from-capture`](#capture-exclusion)) shows.
+  - A scan after `shrink-overlay` or `move-overlay-to`, or with an `area` of the text at the
+    target, gets no background scan.
+  - On Windows 10, every scan captures the screen, and no background scan runs.
+  - Before Windows 11 24H2, an area changes when anything on its screen changes.
 
 **`ocr-unit`**: The [object of the text](#points-of-the-text) that gets a hint: `character`,
 `word`, `long-word`, `line` or `block`. Default: `word`.

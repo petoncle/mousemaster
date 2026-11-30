@@ -10,4 +10,7 @@ public interface CoreMedia extends Library {
 
     Pointer CMSampleBufferGetImageBuffer(Pointer sampleBuffer);
 
+    Pointer CMSampleBufferGetSampleAttachmentsArray(Pointer sampleBuffer,
+                                                    boolean createIfNecessary);
+
 }

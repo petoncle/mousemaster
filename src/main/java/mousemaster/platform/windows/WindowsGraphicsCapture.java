@@ -1,6 +1,7 @@
 package mousemaster.platform.windows;
 
 import com.sun.jna.Library;
+import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.WString;
@@ -13,9 +14,15 @@ import com.sun.jna.ptr.ByteByReference;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import mousemaster.Rectangle;
+import mousemaster.platform.DesktopChanges;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
@@ -76,6 +83,8 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
             new Guid.IID("30d5a829-7fa4-4026-83bb-d75bae4ea99e");
     private static final Guid.IID IID_IApiInformationStatics =
             new Guid.IID("997439fe-f681-4a11-b416-c13a47e8ba36");
+    private static final Guid.IID IID_IDirect3D11CaptureFrame2 =
+            new Guid.IID("37869cfa-2b48-5ebf-9afb-dffd805defdb");
 
     // Vtable indices. IInspectable: 3 GetIids, 4 GetRuntimeClassName, 5 GetTrustLevel.
     private static final int IGRAPHICSCAPTUREITEMINTEROP_CREATEFORMONITOR = 4;
@@ -90,6 +99,11 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
     private static final int IDIRECT3DDXGIINTERFACEACCESS_GETINTERFACE = 3;
     private static final int ICLOSABLE_CLOSE = 6;
     private static final int IAPIINFORMATIONSTATICS_ISPROPERTYPRESENT = 10;
+    private static final int IDIRECT3D11CAPTUREFRAME2_GET_DIRTYREGIONS = 6;
+    private static final int IVECTORVIEW_GETAT = 6;
+    private static final int IVECTORVIEW_GET_SIZE = 7;
+    /** How often a watching capture takes the frames of its session. */
+    private static final Duration watchInterval = Duration.ofMillis(30);
 
     private static Boolean supported;
 
@@ -98,9 +112,17 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
     private Pointer item;
     private Pointer framePoolStatics;
     private WindowsBoxDownscale boxDownscale;
+    private final DesktopChanges desktopChanges;
+    private Pointer watchFramePool;
+    private Pointer watchSession;
+    private boolean watched;
+    private ScheduledFuture<?> watchTask;
+    /** Before Windows 11 24H2, a frame does not tell the rectangles that it changed. */
+    private boolean dirtyRegionsReported;
 
-    WindowsGraphicsCapture(Rectangle captureRectangle) {
+    WindowsGraphicsCapture(Rectangle captureRectangle, DesktopChanges desktopChanges) {
         super(captureRectangle);
+        this.desktopChanges = desktopChanges;
     }
 
     /** Windows 10 only captures with a border around the screen. */
@@ -177,19 +199,15 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
         framePoolStatics = factory(DIRECT3D11_CAPTURE_FRAME_POOL,
                 IID_IDirect3D11CaptureFramePoolStatics2);
         boxDownscale = new WindowsBoxDownscale(device, context, srgbByHalf);
+        if (watched)
+            startWatching();
     }
 
-    /** A frame pool takes one session only. */
     @Override
     byte[] acquire(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
-        Rectangle outputRectangle = outputRectangle();
-        if (!outputRectangle.equals(monitorBounds()))
+        if (!outputRectangle().equals(monitorBounds()))
             throw new IllegalStateException("display changed");
-        // SizeInt32 is passed by value, in one register.
-        Pointer framePool = out(framePoolStatics,
-                IDIRECT3D11CAPTUREFRAMEPOOLSTATICS2_CREATEFREETHREADED, "CreateFreeThreaded",
-                graphicsDevice, format, 1,
-                (long) outputRectangle.height() << 32 | outputRectangle.width());
+        Pointer framePool = framePool();
         try {
             Pointer session = out(framePool, IDIRECT3D11CAPTUREFRAMEPOOL_CREATECAPTURESESSION,
                     "CreateCaptureSession", item);
@@ -205,6 +223,15 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
         finally {
             closeAndRelease(framePool);
         }
+    }
+
+    /** A frame pool of one buffer on the output. A frame pool takes one session only. */
+    private Pointer framePool() {
+        Rectangle outputRectangle = outputRectangle();
+        // SizeInt32 is passed by value, in one register.
+        return out(framePoolStatics, IDIRECT3D11CAPTUREFRAMEPOOLSTATICS2_CREATEFREETHREADED,
+                "CreateFreeThreaded", graphicsDevice, format, 1,
+                (long) outputRectangle.height() << 32 | outputRectangle.width());
     }
 
     private static void start(Pointer session) {
@@ -290,8 +317,130 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
         release(object);
     }
 
+    /**
+     * Keeps a session of one buffer open on the output and reports the rectangles that each of
+     * its frames changed. While the buffer holds a frame, Windows reports the later rectangles
+     * with the next frame. A capture that has not started, or that starts again after a
+     * failure, opens the session when it starts.
+     */
+    void watch() {
+        onCaptureThread(() -> {
+            watched = true;
+            if (watchSession == null && device != null)
+                startWatching();
+            return null;
+        });
+    }
+
+    void unwatch() {
+        onCaptureThread(() -> {
+            watched = false;
+            if (watchSession != null)
+                stopWatching();
+            return null;
+        });
+    }
+
+    /** Reports the changes of the frames that the session holds now, before the next report at
+     *  the watch interval. */
+    void reportChanges() {
+        onCaptureThread(() -> {
+            if (watchSession != null)
+                takeWatchFrames();
+            return null;
+        });
+    }
+
+    private void startWatching() {
+        Rectangle outputRectangle = outputRectangle();
+        try {
+            dirtyRegionsReported = propertyPresent(
+                    "Windows.Graphics.Capture.Direct3D11CaptureFrame", "DirtyRegions");
+            watchFramePool = framePool();
+            watchSession = out(watchFramePool, IDIRECT3D11CAPTUREFRAMEPOOL_CREATECAPTURESESSION,
+                    "CreateCaptureSession", item);
+            start(watchSession);
+        }
+        catch (Throwable e) {
+            logger.debug("Watching the desktop failed: " + e.getMessage());
+            if (watchSession != null)
+                closeAndRelease(watchSession);
+            if (watchFramePool != null)
+                closeAndRelease(watchFramePool);
+            watchSession = null;
+            watchFramePool = null;
+            return;
+        }
+        desktopChanges.watch(outputRectangle);
+        watchTask = captureThread.scheduleWithFixedDelay(this::takeWatchFrames,
+                watchInterval.toNanos(), watchInterval.toNanos(), TimeUnit.NANOSECONDS);
+    }
+
+    private void takeWatchFrames() {
+        try {
+            if (!outputRectangle().equals(monitorBounds()))
+                throw new IllegalStateException("display changed");
+            Pointer frame;
+            while ((frame = out(watchFramePool, IDIRECT3D11CAPTUREFRAMEPOOL_TRYGETNEXTFRAME,
+                    "TryGetNextFrame")) != null) {
+                try {
+                    desktopChanges.add(changedRectangles(frame));
+                }
+                finally {
+                    closeAndRelease(frame);
+                }
+            }
+        }
+        catch (Throwable e) {
+            logger.debug("Watching the desktop failed: " + e.getMessage());
+            stopWatching();
+        }
+    }
+
+    /** The rectangles of the desktop that the frame changed. */
+    private List<Rectangle> changedRectangles(Pointer frame) {
+        Rectangle outputRectangle = outputRectangle();
+        if (!dirtyRegionsReported)
+            return List.of(outputRectangle);
+        Pointer frame2 = queryInterface(frame, IID_IDirect3D11CaptureFrame2);
+        Pointer regions;
+        try {
+            regions = out(frame2, IDIRECT3D11CAPTUREFRAME2_GET_DIRTYREGIONS, "get_DirtyRegions");
+        }
+        finally {
+            release(frame2);
+        }
+        try {
+            IntByReference size = new IntByReference();
+            check(call(regions, IVECTORVIEW_GET_SIZE, size), "get_Size");
+            List<Rectangle> rectangles = new ArrayList<>(size.getValue());
+            Memory region = new Memory(16);
+            for (int index = 0; index < size.getValue(); index++) {
+                check(call(regions, IVECTORVIEW_GETAT, index, region), "GetAt");
+                rectangles.add(new Rectangle(outputRectangle.x() + region.getInt(0),
+                        outputRectangle.y() + region.getInt(4), region.getInt(8),
+                        region.getInt(12)));
+            }
+            return rectangles;
+        }
+        finally {
+            release(regions);
+        }
+    }
+
+    private void stopWatching() {
+        watchTask.cancel(false);
+        desktopChanges.unwatch(outputRectangle());
+        closeAndRelease(watchSession);
+        closeAndRelease(watchFramePool);
+        watchSession = null;
+        watchFramePool = null;
+    }
+
     @Override
     public void close() {
+        if (watchSession != null)
+            stopWatching();
         if (boxDownscale != null) {
             boxDownscale.close();
             boxDownscale = null;

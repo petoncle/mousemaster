@@ -107,6 +107,8 @@ public interface CoreGraphics extends Library {
 
     long CGImageGetHeight(Pointer image);
 
+    boolean CGRectMakeWithDictionaryRepresentation(Pointer dictionary, CGRect rectangle);
+
     int alphaNone = 0;
     int renderingIntentDefault = 0;
 

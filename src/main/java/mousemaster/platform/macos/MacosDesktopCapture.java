@@ -6,10 +6,13 @@ import com.sun.jna.Pointer;
 import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,8 +23,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
-/** One stream per display covering it whole: the frame it delivered last is that display
- *  until it delivers another. */
+/** One stream per display, covering it whole. The frame it delivered last is that display until
+ *  it delivers another. Each frame tells the rectangles that it changed. */
 final class MacosDesktopCapture {
 
     private static final Logger logger = LoggerFactory.getLogger(MacosDesktopCapture.class);
@@ -35,6 +38,11 @@ final class MacosDesktopCapture {
     private static final Pointer frame = objectiveC.sel_registerName("frame");
     private static final Duration maxWait = Duration.ofSeconds(5);
     private static final long bgraPixelFormat = 0x42475241;
+    private static final String screenCaptureKitPath =
+            "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit";
+    /** The key of the rectangles that a frame changed, in its attachments. */
+    private static final Pointer dirtyRectsKey = NativeLibrary.getInstance(screenCaptureKitPath)
+            .getGlobalVariableAddress("SCStreamFrameInfoDirtyRects").getPointer(0);
 
     private static final AtomicReference<CompletableFuture<Pointer>> completion =
             new AtomicReference<>();
@@ -44,6 +52,7 @@ final class MacosDesktopCapture {
     private static Pointer outputClass;
 
     private final Rectangle captureRectangle;
+    private final DesktopChanges desktopChanges;
     private final Pointer frameDispatchQueue =
             Libc.INSTANCE.dispatch_queue_create("mousemaster.capture", null);
     private final Lock latestLock = new ReentrantLock();
@@ -51,9 +60,12 @@ final class MacosDesktopCapture {
     private final AtomicReference<Pointer> stream = new AtomicReference<>();
     private Pointer streamOutput;
     private Rectangle displayRectangle;
+    /** A stream that starts while its display is watched watches it from its start. */
+    private volatile boolean watched;
 
-    MacosDesktopCapture(Rectangle captureRectangle) {
+    MacosDesktopCapture(Rectangle captureRectangle, DesktopChanges desktopChanges) {
         this.captureRectangle = captureRectangle;
+        this.desktopChanges = desktopChanges;
     }
 
     /** Always serves the capture rectangle it was made for, whatever display it settled on. */
@@ -100,7 +112,45 @@ final class MacosDesktopCapture {
                 if (capture == null || !ofStream.equals(capture.stream.get()))
                     return;
                 capture.replaceLatest(CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
+                if (capture.watched)
+                    capture.desktopChanges.add(capture.changedRectangles(sampleBuffer));
             };
+
+    /** The rectangles of the desktop that the frame changed: the whole display when the frame
+     *  does not tell them. */
+    private List<Rectangle> changedRectangles(Pointer sampleBuffer) {
+        Pointer attachments =
+                CoreMedia.INSTANCE.CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, false);
+        Pointer dirtyRects = attachments == null ? null :
+                CoreFoundation.INSTANCE.CFDictionaryGetValue(
+                        CoreFoundation.INSTANCE.CFArrayGetValueAtIndex(attachments, 0),
+                        dirtyRectsKey);
+        if (dirtyRects == null)
+            return List.of(displayRectangle);
+        List<Rectangle> rectangles = new ArrayList<>();
+        CoreGraphics.CGRect rect = new CoreGraphics.CGRect();
+        for (long index = 0; index < CoreFoundation.INSTANCE.CFArrayGetCount(dirtyRects);
+             index++) {
+            if (!CoreGraphics.INSTANCE.CGRectMakeWithDictionaryRepresentation(
+                    CoreFoundation.INSTANCE.CFArrayGetValueAtIndex(dirtyRects, index), rect))
+                return List.of(displayRectangle);
+            rectangles.add(Rectangle.covering(displayRectangle.x() + rect.x,
+                    displayRectangle.y() + rect.y, rect.width, rect.height));
+        }
+        return rectangles;
+    }
+
+    void watch() {
+        watched = true;
+        if (stream.get() != null)
+            desktopChanges.watch(displayRectangle);
+    }
+
+    void unwatch() {
+        watched = false;
+        if (stream.get() != null)
+            desktopChanges.unwatch(displayRectangle);
+    }
 
     byte[] capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         startStreaming();
@@ -145,6 +195,7 @@ final class MacosDesktopCapture {
         Pointer oldStream = stream.getAndSet(null);
         if (oldStream == null)
             return;
+        desktopChanges.unwatch(displayRectangle);
         objectiveC.objc_msgSend(oldStream,
                 objectiveC.sel_registerName("stopCaptureWithCompletionHandler:"),
                 (Pointer) null);
@@ -155,8 +206,6 @@ final class MacosDesktopCapture {
     private void startStreaming() {
         if (stream.get() != null)
             return;
-        NativeLibrary.getInstance(
-                "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
         Pointer content = shareableContent();
         try {
             QPoint center = new QPoint((int) captureRectangle.center().x(),
@@ -202,6 +251,8 @@ final class MacosDesktopCapture {
             objectiveC.objc_msgSend(newStream,
                     objectiveC.sel_registerName("startCaptureWithCompletionHandler:"),
                     startBlock);
+            if (watched)
+                desktopChanges.watch(displayRectangle);
         }
         finally {
             CoreFoundation.INSTANCE.CFRelease(content);

@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.TextRecognizer.Word;
@@ -9,6 +11,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.BreakIterator;
@@ -41,6 +44,7 @@ class TextHintTest {
     private Rectangle activeWindowRectangle = new Rectangle(0, 0, 1920, 1080);
     private long activeWindowId = 1;
     private int captureCount;
+    private final DesktopChanges desktopChanges = new DesktopChanges();
 
     @Test
     void aWordIsLettersDigitsAndUnderscoresOrOtherCharacters() throws IOException {
@@ -747,6 +751,39 @@ class TextHintTest {
     }
 
     @Test
+    void theBackgroundScanRunsHalfASecondAfterTheHintsHideAndTheNextScanTakesItsText()
+            throws IOException {
+        Path configurationPath = Files.createTempFile("background-scan", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.to.idle-mode=+esc"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, blocks);
+        harness.keys("t wait-1000");
+        assertEquals(1, harness.indicatorsAtTextScans().size());
+        harness.setBlocks(List.of(new TextBlock(List.of(
+                List.of(word("other", new Rectangle(0, 0, 50, 20)))))));
+        harness.keys("esc wait-300");
+        assertEquals(1, harness.indicatorsAtTextScans().size());
+        harness.keys("wait-400");
+        assertEquals(2, harness.indicatorsAtTextScans().size());
+        harness.keys("t wait-100");
+        assertEquals(2, harness.detectionCount());
+    }
+
+    @Test
+    void anAreaThatDidNotChangeIsReadOnce() throws IOException {
+        Path configurationPath = Files.createTempFile("background-scan", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.to.idle-mode=+esc"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, blocks);
+        harness.keys("t wait-1000 esc wait-1000 t wait-100");
+        assertEquals(1, harness.detectionCount());
+    }
+
+    @Test
     void aModeWithTheTargetLineAsItsAreaKeepsTheHintsOfTheLastScanOnThatLine()
             throws IOException {
         HintManager hintManager = hintManager(textHintMode("long-word") + """
@@ -918,8 +955,12 @@ class TextHintTest {
                             case "activeWindowId" -> activeWindowId;
                             case "captureDesktop" -> {
                                 captureCount++;
-                                yield null;
+                                yield new DesktopCapture((Rectangle) args[0],
+                                        blocks.toString().getBytes(StandardCharsets.UTF_8),
+                                        (int) args[1], (int) args[2]);
                             }
+                            case "desktopChanges" -> desktopChanges;
+                            case "capturedOverlayShowing" -> false;
                             default -> null;
                         });
         ScreenManager screenManager = new ScreenManager(
