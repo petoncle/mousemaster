@@ -7848,6 +7848,20 @@
       ]
     },
     {
+      "type": "mousemaster.platform.macos.ObjectiveC$StreamStopHandler",
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
       "type": "mousemaster.platform.windows.ExtendedGDI32",
       "allPublicFields": true
     },
