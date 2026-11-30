@@ -44,8 +44,12 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -96,7 +100,13 @@ public class MacosPlatform implements Platform {
     private double grabPausedCheckTimer;
     private volatile boolean regrabbed;
     private Thread hidThread;
+    private Thread cgEventTapThread;
     private Thread simulationThread;
+    private volatile Pointer tapPort;
+    private volatile Pointer tapRunLoop;
+    private CoreGraphics.CGEventTapCallBack cgEventTapCallback;
+    private final Map<KeyEvent, CompletableFuture<Boolean>> tapEatenFutures =
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private volatile boolean grabbed;
     /** Read by the hid thread, which regrabs a released library if it misses the write. */
     private volatile boolean shutdown;
@@ -207,13 +217,21 @@ public class MacosPlatform implements Platform {
     }
 
     private void keyEvent(KeyEvent keyEvent) {
+        CompletableFuture<Boolean> eatenFuture = tapEatenFutures.remove(keyEvent);
         // Whatever was already queued when the keyboard was released still has to reach the os.
         if (grabPaused) {
-            keyboard.send(keyEvent.key(), keyEvent.isPress());
+            if (eatenFuture != null)
+                eatenFuture.complete(false);
+            else
+                keyboard.send(keyEvent.key(), keyEvent.isPress());
             return;
         }
         KeyboardManager.EatAndRegurgitates eatAndRegurgitates =
                 keyboardManager.keyEvent(keyEvent);
+        if (eatenFuture != null) {
+            eatenFuture.complete(eatAndRegurgitates.mustBeEaten());
+            return;
+        }
         if (keyRegurgitationEnabled) {
             for (KeyboardManager.Regurgitate regurgitate : eatAndRegurgitates.regurgitates())
                 keyRegurgitator.regurgitate(regurgitate);
@@ -306,6 +324,8 @@ public class MacosPlatform implements Platform {
         overlay.setMessagePump(QtManager::processEvents);
         if (hidThread == null)
             startHidThread();
+        if (cgEventTapThread == null)
+            startCgEventTapThread();
         if (simulationKeyEvents != null && simulationThread == null)
             simulationThread = startSimulationThread(simulationKeyEvents, keyEventQueue::add);
     }
@@ -345,6 +365,91 @@ public class MacosPlatform implements Platform {
         hidThread.setName("macos-hid");
         hidThread.setDaemon(true);
         hidThread.start();
+    }
+
+    private void startCgEventTapThread() {
+        long myPid = ProcessHandle.current().pid();
+        long eventMask = (1L << CoreGraphics.keyDown)
+                         | (1L << CoreGraphics.keyUp)
+                         | (1L << CoreGraphics.flagsChanged);
+        cgEventTapCallback = (proxy, type, event, userInfo) -> {
+            if (type == CoreGraphics.tapDisabledByTimeout ||
+                type == CoreGraphics.tapDisabledByUserInput) {
+                Pointer tap = tapPort;
+                if (tap != null)
+                    CoreGraphics.INSTANCE.CGEventTapEnable(tap, true);
+                return event;
+            }
+            if (type != CoreGraphics.keyDown && type != CoreGraphics.keyUp &&
+                type != CoreGraphics.flagsChanged)
+                return event;
+            long sourcePid = CoreGraphics.INSTANCE.CGEventGetIntegerValueField(
+                    event, CoreGraphics.eventSourceUnixProcessID);
+            // 0 = hardware / Karabiner VirtualHID (already handled by hidThread);
+            // myPid = mousemaster's own CGEventPost.
+            if (sourcePid == 0 || sourcePid == myPid)
+                return event;
+            if ((type == CoreGraphics.keyDown || type == CoreGraphics.keyUp) &&
+                CoreGraphics.INSTANCE.CGEventGetIntegerValueField(
+                        event, CoreGraphics.keyboardEventAutorepeat) != 0)
+                return event;
+            int keyCode = (int) CoreGraphics.INSTANCE.CGEventGetIntegerValueField(
+                    event, CoreGraphics.keyboardEventKeycode);
+            MacosHidUsage hidUsage = MacosVirtualKeyCode.hidUsageFromKeyCode(keyCode);
+            if (hidUsage == null)
+                return event;
+            Key key = MacosHidUsage.keyFromHidEvent(MacosHidUsage.keyboardPage,
+                    hidUsage.usage, keyboard.activeKeyboardLayout);
+            if (key == null)
+                return event;
+            boolean press;
+            if (type == CoreGraphics.flagsChanged) {
+                long mask = MacosVirtualKeyCode.modifierFlagMask(keyCode);
+                if (mask == 0)
+                    return event;
+                press = (CoreGraphics.INSTANCE.CGEventGetFlags(event) & mask) != 0;
+            }
+            else {
+                press = type == CoreGraphics.keyDown;
+            }
+            KeyEvent keyEvent = press ? new PressKeyEvent(clock.now(), key) :
+                    new ReleaseKeyEvent(clock.now(), key);
+            CompletableFuture<Boolean> eatenFuture = new CompletableFuture<>();
+            tapEatenFutures.put(keyEvent, eatenFuture);
+            keyEventQueue.add(keyEvent);
+            try {
+                return eatenFuture.get(100, TimeUnit.MILLISECONDS) ? null : event;
+            }
+            catch (Exception e) {
+                tapEatenFutures.remove(keyEvent);
+                return event;
+            }
+        };
+        cgEventTapThread = new Thread(() -> {
+            Pointer tap = CoreGraphics.INSTANCE.CGEventTapCreate(
+                    CoreGraphics.sessionEventTap, CoreGraphics.headInsertEventTap,
+                    CoreGraphics.eventTapOptionDefault, eventMask,
+                    cgEventTapCallback, null);
+            if (tap == null) {
+                logger.warn("Unable to create CGEventTap for software-injected keys");
+                return;
+            }
+            tapPort = tap;
+            Pointer source = CoreFoundation.INSTANCE.CFMachPortCreateRunLoopSource(
+                    null, tap, 0);
+            Pointer runLoop = CoreFoundation.INSTANCE.CFRunLoopGetCurrent();
+            tapRunLoop = runLoop;
+            CoreFoundation.INSTANCE.CFRunLoopAddSource(
+                    runLoop, source, CoreFoundation.runLoopCommonModes);
+            CoreGraphics.INSTANCE.CGEventTapEnable(tap, true);
+            logger.debug("Listening for software-injected CGEvent keystrokes");
+            CoreFoundation.INSTANCE.CFRunLoopRun();
+            CoreFoundation.INSTANCE.CFRelease(source);
+            CoreFoundation.INSTANCE.CFRelease(tap);
+        });
+        cgEventTapThread.setName("macos-cgevent-tap");
+        cgEventTapThread.setDaemon(true);
+        cgEventTapThread.start();
     }
 
     /** Returns once the input is released. */
@@ -403,6 +508,8 @@ public class MacosPlatform implements Platform {
             Driverkit.INSTANCE.release();
             logger.info("Released the keyboard");
         }
+        if (tapRunLoop != null)
+            CoreFoundation.INSTANCE.CFRunLoopStop(tapRunLoop);
         if (singleInstanceChannel != null) {
             try {
                 singleInstanceChannel.close();

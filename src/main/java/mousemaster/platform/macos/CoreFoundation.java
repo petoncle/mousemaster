@@ -41,6 +41,20 @@ public interface CoreFoundation extends Library {
                                        .getGlobalVariableAddress("kCFBooleanTrue")
                                        .getPointer(0);
 
+    Pointer runLoopCommonModes = NativeLibrary.getInstance("CoreFoundation")
+                                              .getGlobalVariableAddress("kCFRunLoopCommonModes")
+                                              .getPointer(0);
+
+    Pointer CFRunLoopGetCurrent();
+
+    void CFRunLoopRun();
+
+    void CFRunLoopStop(Pointer rl);
+
+    Pointer CFMachPortCreateRunLoopSource(Pointer allocator, Pointer port, long order);
+
+    void CFRunLoopAddSource(Pointer rl, Pointer source, Pointer mode);
+
     /**
      * Reading another user's preference: running as root, the current user is root, whose
      * keyboard layout is not the one being typed on.
