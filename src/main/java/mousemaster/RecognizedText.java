@@ -472,6 +472,54 @@ public class RecognizedText {
         return lineRectangles;
     }
 
+    private record BlockLine(Rectangle lineRectangle, Rectangle blockRectangle) {
+    }
+
+    /**
+     * The nearest line below or above the character nearest to the point, in the blocks that share
+     * columns with its block. Of the blocks side by side with the block of that line, the line is
+     * in the one nearest to columnX. Null if there is none.
+     */
+    public Rectangle nudgedLineRectangle(Point point, boolean forward, double columnX) {
+        int pointCharacterIndex = nearestCharacterIndex(point);
+        Rectangle character = characters.get(pointCharacterIndex).rectangle();
+        Rectangle blockRectangle = blockRectangles.get(blockIndex(pointCharacterIndex));
+        List<BlockLine> blockLines = new ArrayList<>();
+        int lineStartCharacterIndex = 0;
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            if (nextCharacterInSameLine(characterIndex))
+                continue;
+            Rectangle lineRectangle = Rectangle.union(characters.subList(lineStartCharacterIndex,
+                    characterIndex + 1).stream().map(TextCharacter::rectangle).toList());
+            Rectangle lineBlockRectangle = blockRectangles.get(blockIndex(characterIndex));
+            double centerY = lineRectangle.center().y();
+            boolean onThatSide = forward ? centerY >= character.y() + character.height() :
+                    centerY < character.y();
+            if (onThatSide && gap(blockRectangle.x(), blockRectangle.width(),
+                    lineBlockRectangle.x(), lineBlockRectangle.width()) == 0)
+                blockLines.add(new BlockLine(lineRectangle, lineBlockRectangle));
+            lineStartCharacterIndex = characterIndex + 1;
+        }
+        Comparator<BlockLine> byLineDistance = Comparator.comparingDouble(
+                blockLine -> Math.abs(blockLine.lineRectangle().center().y() - point.y()));
+        BlockLine nearestLine = blockLines.stream().min(byLineDistance).orElse(null);
+        if (nearestLine == null)
+            return null;
+        Rectangle rowBlock = nearestLine.blockRectangle();
+        return blockLines.stream()
+                         .filter(blockLine -> gap(rowBlock.y(), rowBlock.height(),
+                                 blockLine.blockRectangle().y(),
+                                 blockLine.blockRectangle().height()) == 0)
+                         .min(Comparator.comparingDouble((BlockLine blockLine) -> {
+                                            Rectangle block = blockLine.blockRectangle();
+                                            return Math.abs(Math.clamp(columnX, block.x(),
+                                                    block.x() + block.width()) - columnX);
+                                        })
+                                        .thenComparing(byLineDistance))
+                         .orElseThrow()
+                         .lineRectangle();
+    }
+
     public List<TextCharacter> objectCharacters(TextObject textObject, Point point) {
         int characterIndex = objectCharacterIndex(textObject, point, 1);
         return characterIndex < 0 ? List.of() :

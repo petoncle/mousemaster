@@ -291,8 +291,10 @@ normal-mode.wheel.max-velocity=2000
     - A horizontal nudge goes to the next cell of the row.
     - A vertical nudge goes to the next row. In a series of vertical nudges, it goes to the cell
       nearest to the column where the series started.
-    - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. The next row is the next
-      line in the reading order.
+    - In a [`ui-ocr`](#ocr-ui-hints) overlay, a row is a line of the text. A vertical nudge goes
+      only to the lines of the blocks that share columns with the block that it leaves. When blocks
+      are side by side below or above, it goes into the one nearest to the column where the series
+      started.
     - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
       cell. A nudge that ends on a blank continues to the next character.
     - With `ocr-unit=block`, a nudge goes to the nearest block on that side. It looks first

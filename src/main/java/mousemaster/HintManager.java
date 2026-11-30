@@ -733,14 +733,14 @@ public class HintManager implements ModeListener, MousePositionListener {
             return block == null ? null : nearestCell(cells, block.center());
         }
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
-            List<Rectangle> lines = viewportOrAreaText().lineRectangles();
-            if (lines.isEmpty())
+            RecognizedText text = viewportOrAreaText();
+            if (text.empty())
                 return null;
-            int lineIndex = lines.indexOf(nearestCell(lines, cell.center())) +
-                            (horizontal ? 0 : forward ? 1 : -1);
-            if (lineIndex < 0 || lineIndex >= lines.size())
+            Rectangle line = horizontal ?
+                    nearestCell(text.lineRectangles(), cell.center()) :
+                    text.nudgedLineRectangle(cell.center(), forward, columnX);
+            if (line == null)
                 return null;
-            Rectangle line = lines.get(lineIndex);
             Predicate<Rectangle> inLine =
                     candidate -> line.contains(candidate.center().x(), candidate.center().y());
             return horizontal ? nextCellInRow(cells, cell, forward, inLine) :

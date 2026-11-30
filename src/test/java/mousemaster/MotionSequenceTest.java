@@ -149,13 +149,15 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "+leftctrl p p -leftctrl"));
     }
 
+    /** The block on the right comes after the block on the left in the order of the text. */
     @Test
-    void jAtTheLastLineOfABlockGoesToTheFirstLineOfTheNextBlock() throws IOException {
+    void jAtTheLastLineOfAColumnScrollsAndDoesNotGoToTheColumnBeside() throws IOException {
         MousemasterHarness harness = openBlocks(
                 List.of(MousemasterHarness.block(0, 0, "left one", "left two"),
                         MousemasterHarness.block(400, 0, "right one", "right two")), 5, 30);
-        harness.keys("j");
-        assertEquals(new Point(405, 10), harness.target());
+        harness.keys("j wait-1500");
+        assertEquals(new Point(5, 30), harness.target());
+        assertEquals(List.of(60, 60), harness.wheelUnitCounts());
     }
 
     /**

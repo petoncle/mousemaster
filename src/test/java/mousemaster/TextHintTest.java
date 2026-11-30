@@ -98,22 +98,74 @@ class TextHintTest {
                         mode.indicator().layerByName().get("target-indicator").area()));
     }
 
+    /**
+     * The second line on the left is indented. The block on the right comes first in the order of
+     * the text, but it is not below.
+     */
     @Test
-    void aNudgeByCellGoesThroughTheLinesInTheOrderOfTheText() throws IOException {
+    void aVerticalNudgeByCellGoesOnlyToTheLinesInTheColumnsOfItsBlock() throws IOException {
         blocks = List.of(
                 new TextBlock(List.of(List.of(word("ab", new Rectangle(0, 0, 20, 20))),
-                        List.of(word("ab", new Rectangle(0, 30, 20, 20))))),
+                        List.of(word("ab", new Rectangle(40, 30, 20, 20))))),
                 new TextBlock(List.of(List.of(word("cd", new Rectangle(200, 0, 20, 20))),
                         List.of(word("cd", new Rectangle(200, 30, 20, 20))))),
-                new TextBlock(List.of(List.of(word("ef", new Rectangle(0, 60, 20, 20))))));
+                new TextBlock(List.of(List.of(word("ef", new Rectangle(0, 60, 20, 20))))),
+                new TextBlock(List.of(List.of(word("gh", new Rectangle(200, 90, 20, 20))))));
         HintManager hintManager = hintManager(characterNudgeMode());
-        hintManager.mouseMoved(15, 40);
+        hintManager.mouseMoved(15, 10);
         hintManager.nudgeTargetRight(1);
+        assertEquals(new Point(15, 10), hintManager.target());
+        hintManager.nudgeTargetDown(1);
+        assertEquals(new Point(45, 40), hintManager.target());
+        hintManager.nudgeTargetDown(1);
+        assertEquals(new Point(15, 70), hintManager.target());
+        hintManager.nudgeTargetDown(1);
+        assertTrue(hintManager.moveFailed());
+        assertEquals(new Point(15, 70), hintManager.target());
+        hintManager.nudgeTargetUp(1);
+        assertEquals(new Point(45, 40), hintManager.target());
+    }
+
+    /**
+     * The block on the left starts lower and ends higher than the block on the right. The series
+     * goes down through the block on the left, then up from below it.
+     */
+    @Test
+    void aVerticalNudgeByCellGoesIntoTheBlockNearestToItsColumnOfTheBlocksSideBySide()
+            throws IOException {
+        blocks = List.of(
+                new TextBlock(List.of(List.of(
+                        word("abcdefghijklmnopqrstuv", new Rectangle(0, 0, 220, 20))))),
+                new TextBlock(List.of(List.of(word("ab", new Rectangle(0, 40, 20, 20))),
+                        List.of(word("ab", new Rectangle(0, 70, 20, 20))))),
+                new TextBlock(List.of(List.of(word("cd", new Rectangle(200, 30, 20, 20))),
+                        List.of(word("cd", new Rectangle(200, 60, 20, 20))),
+                        List.of(word("cd", new Rectangle(200, 90, 20, 20))))),
+                new TextBlock(List.of(List.of(
+                        word("abcdefghijklmnopqrstuv", new Rectangle(0, 120, 220, 20))))));
+        HintManager hintManager = hintManager(characterNudgeMode());
+        hintManager.mouseMoved(15, 10);
+        hintManager.nudgeTargetDown(1);
+        assertEquals(new Point(15, 50), hintManager.target());
+        hintManager.nudgeTargetDown(2);
+        assertEquals(new Point(15, 130), hintManager.target());
+        hintManager.nudgeTargetUp(1);
+        assertEquals(new Point(15, 80), hintManager.target());
+    }
+
+    /** The short line is a block of its own, and that block is not under the column. */
+    @Test
+    void aVerticalNudgeByCellKeepsTheColumnAcrossAShortBlock() throws IOException {
+        blocks = List.of(
+                new TextBlock(List.of(List.of(word("abcd", new Rectangle(0, 0, 40, 20))))),
+                new TextBlock(List.of(List.of(word("ab", new Rectangle(0, 30, 20, 20))))),
+                new TextBlock(List.of(List.of(word("abcd", new Rectangle(0, 60, 40, 20))))));
+        HintManager hintManager = hintManager(characterNudgeMode());
+        hintManager.mouseMoved(35, 10);
+        hintManager.nudgeTargetDown(1);
         assertEquals(new Point(15, 40), hintManager.target());
         hintManager.nudgeTargetDown(1);
-        assertEquals(new Point(205, 10), hintManager.target());
-        hintManager.nudgeTargetUp(1);
-        assertEquals(new Point(15, 40), hintManager.target());
+        assertEquals(new Point(35, 70), hintManager.target());
     }
 
     @Test
