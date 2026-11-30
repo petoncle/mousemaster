@@ -43,6 +43,8 @@ public final class MacosZoomRenderer {
     private static final int ownProcessId = (int) ProcessHandle.current().pid();
 
     private final TransparentWindow widget = new TransparentWindow();
+    private final Pointer frameDispatchQueue =
+            Libc.INSTANCE.dispatch_queue_create("mousemaster.zoom", null);
 
     private final AtomicReference<Pointer> captured = new AtomicReference<>();
 
@@ -51,7 +53,7 @@ public final class MacosZoomRenderer {
     private boolean showing;
     private boolean holdsFrame;
     private volatile Pointer stream;
-    private volatile boolean streamActive;
+    private volatile boolean streamStopped;
 
     /** The stream hands its frames to an instance of a class built here, so it needs one. */
     private final ObjectiveC.FrameOutput frameOutput = (self, selector, stream, sampleBuffer,
@@ -67,38 +69,25 @@ public final class MacosZoomRenderer {
             CoreFoundation.INSTANCE.CFRelease(dropped);
     };
 
-    private final ObjectiveC.StreamStopHandler streamStopped =
+    private final ObjectiveC.StreamStopHandler stopHandler =
             (self, selector, stoppedStream, error) -> {
-                if (!stoppedStream.equals(this.stream))
-                    return;
-                if (error != null)
-                    logger.warn("Desktop capture stopped, no zoom on that screen: " +
-                                ObjectiveC.errorMessage(error));
-                this.stream = null;
-                this.streamActive = false;
-                Pointer dropped = captured.getAndSet(null);
-                if (dropped != null)
-                    CoreFoundation.INSTANCE.CFRelease(dropped);
+                logger.debug("Desktop capture stopped: " + ObjectiveC.errorMessage(error));
+                streamStopped = true;
             };
 
     private final ObjectiveC.BlockHandler contentHandler = (block, content, error) -> {
-        if (content == null) {
-            streamActive = false;
+        if (content == null)
             logger.warn("Desktop capture failed, no zoom on that screen: " +
                         ObjectiveC.errorMessage(error));
-        }
         else
             startStream(content);
     };
     private final Pointer contentBlock = ObjectiveC.block(contentHandler);
 
     private final ObjectiveC.BlockHandler startHandler = (block, error, unused) -> {
-        if (error != null) {
-            stream = null;
-            streamActive = false;
+        if (error != null)
             logger.warn("Desktop capture failed to start, no zoom on that screen: " +
                         ObjectiveC.errorMessage(error));
-        }
     };
     private final Pointer startBlock = ObjectiveC.block(startHandler);
 
@@ -116,13 +105,10 @@ public final class MacosZoomRenderer {
             widget.show();
             createContentLayer();
             windowRectangle = screen;
-            holdsFrame = false;
             requestStream();
         }
-        else if (!streamActive) {
-            holdsFrame = false;
+        else if (streamStopped)
             requestStream();
-        }
         Pointer transaction = objectiveC.objc_getClass("CATransaction");
         objectiveC.objc_msgSend(transaction, begin);
         objectiveC.objc_msgSend(transaction, setDisableActions, 1);
@@ -154,13 +140,18 @@ public final class MacosZoomRenderer {
      * per frame and macOS asks about every one of them.
      */
     private void requestStream() {
-        streamActive = true;
+        streamStopped = false;
         if (stream != null) {
             objectiveC.objc_msgSend(stream,
                     objectiveC.sel_registerName("stopCaptureWithCompletionHandler:"),
                     (Pointer) null);
+            CoreFoundation.INSTANCE.CFRelease(stream);
             stream = null;
         }
+        Pointer dropped = captured.getAndSet(null);
+        if (dropped != null)
+            CoreFoundation.INSTANCE.CFRelease(dropped);
+        holdsFrame = false;
         NativeLibrary.getInstance(
                 "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
         objectiveC.objc_msgSend(objectiveC.objc_getClass("SCShareableContent"),
@@ -172,8 +163,9 @@ public final class MacosZoomRenderer {
         Pointer display = MacosDesktopCapture.displayContaining(content,
                 new QPoint((int) windowRectangle.center().x(),
                         (int) windowRectangle.center().y()));
+        // macOS lists no display while the displays sleep.
         if (display == null) {
-            streamActive = false;
+            streamStopped = true;
             return;
         }
         Pointer filter = objectiveC.objc_msgSend(
@@ -196,14 +188,13 @@ public final class MacosZoomRenderer {
                 objectiveC.objc_msgSend(objectiveC.objc_getClass("SCStream"), alloc),
                 objectiveC.sel_registerName("initWithFilter:configuration:delegate:"), filter,
                 configuration, output);
-        if (stream == null) {
-            streamActive = false;
+        CoreFoundation.INSTANCE.CFRelease(filter);
+        CoreFoundation.INSTANCE.CFRelease(configuration);
+        if (stream == null)
             return;
-        }
         ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(stream,
                 objectiveC.sel_registerName("addStreamOutput:type:sampleHandlerQueue:error:"),
-                output, 0,
-                Libc.INSTANCE.dispatch_queue_create("mousemaster.zoom", null), null);
+                output, 0, frameDispatchQueue, null);
         objectiveC.objc_msgSend(stream,
                 objectiveC.sel_registerName("startCaptureWithCompletionHandler:"), startBlock);
     }
@@ -237,14 +228,14 @@ public final class MacosZoomRenderer {
                 CallbackReference.getFunctionPointer(frameOutput), "v@:@@q");
         objectiveC.class_addMethod(outputClass,
                 objectiveC.sel_registerName("stream:didStopWithError:"),
-                CallbackReference.getFunctionPointer(streamStopped), "v@:@@");
+                CallbackReference.getFunctionPointer(stopHandler), "v@:@@");
         objectiveC.class_addProtocol(outputClass,
                 objectiveC.objc_getProtocol("SCStreamOutput"));
         objectiveC.class_addProtocol(outputClass,
                 objectiveC.objc_getProtocol("SCStreamDelegate"));
         objectiveC.objc_registerClassPair(outputClass);
         ObjectiveC.blocks.add(frameOutput);
-        ObjectiveC.blocks.add(streamStopped);
+        ObjectiveC.blocks.add(stopHandler);
         return streamOutput =
                 objectiveC.objc_msgSend(objectiveC.objc_msgSend(outputClass, alloc), init);
     }
