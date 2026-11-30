@@ -1755,12 +1755,11 @@ public final class HintMeshRenderer {
                 subDecorationStyles.add(decorationStyle(style.decorations().get(2),
                         screenScale, hintMeshWindow, hintMesh));
         }
-        Map<String, Integer> xAdvancesByString = new HashMap<>();
         List<Key> labelOverride = style.labelOverride();
         boolean labelOverridden = labelOverride != null && !labelOverride.isEmpty();
-        int hintKeyMaxXAdvance = hintKeyMaxXAdvance(hints,
+        double hintKeyMaxXAdvance = hintKeyMaxXAdvance(hints,
                 labelOverridden ? labelOverride : List.of(),
-                labelFontStyle.defaultStyle().metrics(), xAdvancesByString);
+                labelFontStyle.defaultStyle().metrics());
 //            hintKeyMaxXAdvance = metrics.maxWidth();
         List<HintBox> hintBoxes = new ArrayList<>();
         List<HintLabel> hintLabels = new ArrayList<>();
@@ -1775,14 +1774,13 @@ public final class HintMeshRenderer {
             if (!selectable && !hintSaved)
                 continue;
             List<Key> labelKeys = labelOverridden ? labelOverride : hint.keySequence();
-            int totalXAdvance = xAdvancesByString.computeIfAbsent(
-                    labelKeys.stream().map(Key::hintLabel).collect(Collectors.joining()),
-                    labelFontStyle.defaultStyle().metrics()::horizontalAdvance);
             int lineHeight = labelFontStyle.defaultStyle().metrics().height();
             // A cell is in pixels, as the padding and the grid's own cell are, but metrics are
             // in the points Qt draws text in. Outside a grid, the label is its text, or its
             // columns.
-            double advancePixels = (labelFontStyle.fontSpacingPercent() < 0.5 ? totalXAdvance :
+            double advancePixels = (labelFontStyle.fontSpacingPercent() < 0.5 ?
+                    QtHintFont.horizontalAdvance(labelFontStyle.defaultStyle().metrics(),
+                            labelKeys.stream().map(Key::hintLabel).collect(Collectors.joining())) :
                     hintKeyMaxXAdvance * labelKeys.size()) * qtScaleFactor;
             double lineHeightPixels = lineHeight * qtScaleFactor;
             // A grid cell is used as-is so boxes tile perfectly. Text that overflows is handled
@@ -1812,8 +1810,7 @@ public final class HintMeshRenderer {
                     HintLabel.of(
                             labelOverridden ? labelKeys :
                                     (style.prefixInBackground() ? suffix : hint.keySequence()),
-                            xAdvancesByString, (int) Math.round(fullBoxWidth),
-                            (int) Math.round(fullBoxHeight), totalXAdvance,
+                            (int) Math.round(fullBoxWidth), (int) Math.round(fullBoxHeight),
                             labelOverridden ? -1 :
                                     (style.prefixInBackground() ? -1 : hintMesh.prefixLength()),
                             hintSaved ? savedLabelFontStyle : labelFontStyle,
@@ -1973,13 +1970,13 @@ public final class HintMeshRenderer {
         QtHintFontStyle prefixQtHintFontStyle = null;
         if (style.prefixInBackground() && hintMesh.prefixLength() != -1) {
             prefixQtHintFontStyle = QtHintFont.qtHintFontStyle(style.prefixFontStyle(), null, screenScale, lastSelectedHintColors);
-            Map<String, Integer> prefixXAdvancesByString = new HashMap<>();
-            int prefixHintKeyMaxXAdvance = 0;
+            double prefixHintKeyMaxXAdvance = 0;
             for (List<Key> prefix : hintGroupByPrefix.keySet()) {
                 for (Key key : prefix) {
                     prefixHintKeyMaxXAdvance = Math.max(prefixHintKeyMaxXAdvance,
-                            prefixXAdvancesByString.computeIfAbsent(key.hintLabel(),
-                                    prefixQtHintFontStyle.defaultStyle().metrics()::horizontalAdvance));
+                            QtHintFont.horizontalAdvance(
+                                    prefixQtHintFontStyle.defaultStyle().metrics(),
+                                    key.hintLabel()));
                 }
             }
             for (Map.Entry<List<Key>, HintGroup> entry : hintGroupByPrefix.entrySet()) {
@@ -1987,16 +1984,11 @@ public final class HintMeshRenderer {
                 HintGroup hintGroup = entry.getValue();
                 if (!hintGroup.atLeastOneHintVisible)
                     continue;
-                int totalXAdvance = prefixXAdvancesByString.computeIfAbsent(
-                        prefix.stream().map(Key::hintLabel).collect(Collectors.joining()),
-                        prefixQtHintFontStyle.defaultStyle().metrics()::horizontalAdvance);
                 double fullBoxWidth = hintGroup.right - hintGroup.left;
                 double fullBoxHeight = hintGroup.bottom - hintGroup.top;
                 HintLabel prefixHintLabel =
-                        HintLabel.of(prefix, prefixXAdvancesByString,
-                                (int) Math.round(fullBoxWidth),
-                                (int) Math.round(fullBoxHeight), totalXAdvance,
-                                hintMesh.prefixLength(),
+                        HintLabel.of(prefix, (int) Math.round(fullBoxWidth),
+                                (int) Math.round(fullBoxHeight), hintMesh.prefixLength(),
                                 prefixQtHintFontStyle,
                                 prefixHintKeyMaxXAdvance,
                                 hintGroup.atLeastOneHintSelectable ?
@@ -2007,7 +1999,8 @@ public final class HintMeshRenderer {
                 double boxHeight = Math.max(prefixHintLabel.tightHintBoxHeight, fullBoxHeight);
                 prefixHintLabel.left =
                         prefixHintLabel.tightHintBoxWidth >= fullBoxWidth ?
-                                prefixHintLabel.tightHintBoxLeft :
+                                Math.floor(prefixHintLabel.tightHintBoxLeft * qtScaleFactor) /
+                                qtScaleFactor :
                                 (fullBoxWidth - boxWidth) / 2;
                 prefixHintLabel.top =
                         (int) ((fullBoxHeight - boxHeight) / 2 * qtScaleFactor) / qtScaleFactor;
@@ -2644,10 +2637,9 @@ public final class HintMeshRenderer {
             return;
         DecorationStyle decorationStyle = decorationStyles.get(depth);
         Rectangle area = decorationMesh.backgroundArea();
-        Map<String, Integer> xAdvancesByString = new HashMap<>();
-        int hintKeyMaxXAdvance = hintKeyMaxXAdvance(decorationMesh.hints(),
+        double hintKeyMaxXAdvance = hintKeyMaxXAdvance(decorationMesh.hints(),
                 decorationStyle.labelOverride(),
-                decorationStyle.labelFontStyle().defaultStyle().metrics(), xAdvancesByString);
+                decorationStyle.labelFontStyle().defaultStyle().metrics());
         for (Hint cell : decorationMesh.hints()) {
             // Map the cell (in area coordinates) into the parent box proportionally, on device
             // pixels, so cells of any size tile cleanly.
@@ -2679,7 +2671,7 @@ public final class HintMeshRenderer {
                     decorationBoxBottom - decorationBoxTop + 2 * verticalPadding;
             decorationBox.setGeometry(decorationBoxLeft - horizontalPadding,
                     decorationBoxTop - verticalPadding, decorationBoxWidth, decorationBoxHeight);
-            decorationBox.setDecorationLabel(labelKeys, xAdvancesByString, hintKeyMaxXAdvance,
+            decorationBox.setDecorationLabel(labelKeys, hintKeyMaxXAdvance,
                     decorationStyle.labelFontStyle(), decorationStyle.labelVerticalAlignment());
             parentBox.decorationBoxes.add(decorationBox);
             addDecorationBoxes(decorationBox, decorationBoxWidth, decorationBoxHeight,
@@ -2688,15 +2680,13 @@ public final class HintMeshRenderer {
         }
     }
 
-    private static int hintKeyMaxXAdvance(List<Hint> hints, List<Key> labelOverride,
-                                          QFontMetrics metrics,
-                                          Map<String, Integer> xAdvancesByString) {
-        int hintKeyMaxXAdvance = 0;
+    private static double hintKeyMaxXAdvance(List<Hint> hints, List<Key> labelOverride,
+                                             QFontMetrics metrics) {
+        double hintKeyMaxXAdvance = 0;
         for (Hint hint : hints)
             for (Key key : labelOverride.isEmpty() ? hint.keySequence() : labelOverride)
                 hintKeyMaxXAdvance = Math.max(hintKeyMaxXAdvance,
-                        xAdvancesByString.computeIfAbsent(key.hintLabel(),
-                                metrics::horizontalAdvance));
+                        QtHintFont.horizontalAdvance(metrics, key.hintLabel()));
         return hintKeyMaxXAdvance;
     }
 
@@ -3145,18 +3135,14 @@ public final class HintMeshRenderer {
                     pixelRectangle.height() / qtScaleFactor);
         }
 
-        public void setDecorationLabel(List<Key> labelKeys, Map<String, Integer> xAdvancesByString,
-                                       int hintKeyMaxXAdvance, QtHintFontStyle labelFontStyle,
+        public void setDecorationLabel(List<Key> labelKeys, double hintKeyMaxXAdvance,
+                                       QtHintFontStyle labelFontStyle,
                                        FontVerticalAlignment verticalAlignment) {
             if (labelKeys.isEmpty())
                 return;
-            int totalXAdvance = xAdvancesByString.computeIfAbsent(
-                    labelKeys.stream().map(Key::hintLabel).collect(Collectors.joining()),
-                    labelFontStyle.defaultStyle().metrics()::horizontalAdvance);
-            decorationLabel = HintLabel.of(labelKeys, xAdvancesByString,
-                    (int) Math.round(width), (int) Math.round(height), totalXAdvance, -1,
-                    labelFontStyle, hintKeyMaxXAdvance, -1, verticalAlignment, true,
-                    qtScaleFactor);
+            decorationLabel = HintLabel.of(labelKeys, (int) Math.round(width),
+                    (int) Math.round(height), -1, labelFontStyle, hintKeyMaxXAdvance, -1,
+                    verticalAlignment, true, qtScaleFactor);
         }
 
         /** Where painting the box can put ink: its border reaches past its edges, and the labels
@@ -3839,9 +3825,9 @@ public final class HintMeshRenderer {
 
         /** A label's glyph placement and tight bounds are identical every trigger once its
          *  screen position is stripped, so it is built once and copied. */
-        private record LabelKey(String label, int boxWidth, int boxHeight, int totalXAdvance,
-                                int prefixLength, int hintKeyMaxXAdvance, int selectedKeyEndIndex,
-                                FontVerticalAlignment verticalAlignment,
+        private record LabelKey(String label, int boxWidth, int boxHeight,
+                                int prefixLength, double hintKeyMaxXAdvance,
+                                int selectedKeyEndIndex, FontVerticalAlignment verticalAlignment,
                                 boolean tiledGrid, double qtScaleFactor,
                                 QtHintFontStyle labelFontStyle) {
         }
@@ -3852,24 +3838,22 @@ public final class HintMeshRenderer {
             labelCache.clear();
         }
 
-        static HintLabel of(List<Key> keySequence, Map<String, Integer> xAdvancesByString,
-                            int boxWidth, int boxHeight, int totalXAdvance, int prefixLength,
-                            QtHintFontStyle labelFontStyle, int hintKeyMaxXAdvance,
+        static HintLabel of(List<Key> keySequence, int boxWidth, int boxHeight, int prefixLength,
+                            QtHintFontStyle labelFontStyle, double hintKeyMaxXAdvance,
                             int selectedKeyEndIndex, FontVerticalAlignment verticalAlignment,
                             boolean isHintPartOfTiledGrid, double qtScaleFactor) {
             StringBuilder label = new StringBuilder();
             for (Key key : keySequence)
                 label.append(key.hintLabel()).append('\n');
-            LabelKey key = new LabelKey(label.toString(), boxWidth, boxHeight, totalXAdvance,
+            LabelKey key = new LabelKey(label.toString(), boxWidth, boxHeight,
                     prefixLength, hintKeyMaxXAdvance, selectedKeyEndIndex, verticalAlignment,
                     isHintPartOfTiledGrid, qtScaleFactor, labelFontStyle);
             HintLabel cached = labelCache.get(key);
             if (cached != null)
                 return new HintLabel(cached);
-            HintLabel built = new HintLabel(keySequence, xAdvancesByString, boxWidth, boxHeight,
-                    totalXAdvance, prefixLength, labelFontStyle, hintKeyMaxXAdvance,
-                    selectedKeyEndIndex, verticalAlignment, isHintPartOfTiledGrid,
-                    qtScaleFactor);
+            HintLabel built = new HintLabel(keySequence, boxWidth, boxHeight, prefixLength,
+                    labelFontStyle, hintKeyMaxXAdvance, selectedKeyEndIndex, verticalAlignment,
+                    isHintPartOfTiledGrid, qtScaleFactor);
             labelCache.put(key, built);
             return new HintLabel(built);
         }
@@ -3889,8 +3873,8 @@ public final class HintMeshRenderer {
         private final List<HintKeyText> keyTexts;
         /** Only a non-grid hint's box is sized and placed to fit its label; a grid hint's box is its
          *  cell, so its left is left at 0. */
-        final int tightHintBoxLeft;
-        final int tightHintBoxWidth;
+        final double tightHintBoxLeft;
+        final double tightHintBoxWidth;
         final int tightHintBoxHeight;
         /** Where the key texts put ink, from the top left of the label. */
         private final Rectangle keyTextsInk;
@@ -3899,16 +3883,18 @@ public final class HintMeshRenderer {
         /** In points, each on a device pixel, as its box's are. */
         double x, y;
 
-        public HintLabel(List<Key> keySequence, Map<String, Integer> xAdvancesByString,
-                         int boxWidth,
-                         int boxHeight, int totalXAdvance, int prefixLength,
+        public HintLabel(List<Key> keySequence, int boxWidth, int boxHeight, int prefixLength,
                          QtHintFontStyle labelFontStyle,
-                         int hintKeyMaxXAdvance, int selectedKeyEndIndex,
+                         double hintKeyMaxXAdvance, int selectedKeyEndIndex,
                          FontVerticalAlignment verticalAlignment,
                          boolean isHintPartOfTiledGrid, double qtScaleFactor) {
             this.labelFontStyle = labelFontStyle;
 
             QFontMetrics labelMetrics = labelFontStyle.defaultStyle().metrics();
+            double labelXAdvance = QtHintFont.horizontalAdvance(labelMetrics,
+                    keySequence.stream().map(Key::hintLabel).collect(Collectors.joining()));
+            double glyphPositionsPerUnit = qtScaleFactor *
+                    QtHintFont.glyphPositionsPerPixel(labelMetrics, qtScaleFactor);
             double smallestColAlignedFontBoxWidth = hintKeyMaxXAdvance * keySequence.size();
             double smallestColAlignedFontBoxWidthPercent =
                     Math.min(1, smallestColAlignedFontBoxWidth / boxWidth);
@@ -3923,8 +3909,7 @@ public final class HintMeshRenderer {
                     : smallestColAlignedFontBoxWidthPercent + (fontSpacingPercent - 0.5d) * 2 * (1 - smallestColAlignedFontBoxWidthPercent) ;
             boolean doNotColAlign = keySequence.size() != 1 &&
                                     adjustedFontBoxWidthPercent < smallestColAlignedFontBoxWidthPercent;
-            double extraNotAlignedWidth = smallestColAlignedFontBoxWidth -
-                                          totalXAdvance;
+            double extraNotAlignedWidth = smallestColAlignedFontBoxWidth - labelXAdvance;
             extraNotAlignedWidth = adjustedFontBoxWidthPercent * extraNotAlignedWidth;
             double fontBoxWidth = boxWidth * adjustedFontBoxWidthPercent;
 
@@ -3941,84 +3926,79 @@ public final class HintMeshRenderer {
                 inkTop = Math.min(inkTop, ink.top());
                 inkBottom = Math.max(inkBottom, ink.bottom());
             }
-            int smallestHintBoxLeft = 0;
-            int smallestHintBoxWidth = 0;
-            String labelText = "";
+            // Qt starts a glyph only on a glyph position. The centering further down moves a
+            // label onto one, but a tiled grid's label skips that centering, so it moves here.
+            double labelLeft = boxWidth / 2d - (labelXAdvance + extraNotAlignedWidth) / 2;
+            if (isHintPartOfTiledGrid)
+                labelLeft = (int) (labelLeft * glyphPositionsPerUnit) / glyphPositionsPerUnit;
+            double smallestHintBoxLeft = 0;
+            double smallestHintBoxWidth = 0;
+            String textUpToKey = "";
             for (int keyIndex = 0; keyIndex < keySequence.size(); keyIndex++) {
                 Key key = keySequence.get(keyIndex);
                 String keyText = key.hintLabel();
-                int textWidth = xAdvancesByString.get(keyText);
-                int x;
-                int keyWidth;
+                double textWidth = QtHintFont.horizontalAdvance(labelMetrics, keyText);
+                double x;
                 if (doNotColAlign) {
-                    labelText += keyText;
+                    textUpToKey += keyText;
                     // The advance of the label's text up to this key has the kerning. Extra is
                     // added between each letter (not to the left of the leftmost letter, nor to
                     // the right of the rightmost letter).
-                    int xAdvance = xAdvancesByString.computeIfAbsent(labelText,
-                            labelMetrics::horizontalAdvance) - textWidth + keyIndex *
-                            (int) (extraNotAlignedWidth / (keySequence.size() - 1));
-                    x = (int) (boxWidth / 2d - (totalXAdvance + extraNotAlignedWidth) / 2
-                                                   + xAdvance
-                    );
-                    if (keyIndex == 0) {
-                        smallestHintBoxLeft = x;
-                    }
-                    if (keyIndex == keySequence.size() - 1) {
-                        smallestHintBoxWidth = x - smallestHintBoxLeft + textWidth;
-                    }
-                    keyWidth = textWidth;
+                    double extraBetweenKeys = (int) (extraNotAlignedWidth /
+                                                     (keySequence.size() - 1) *
+                                                     glyphPositionsPerUnit) /
+                                              glyphPositionsPerUnit;
+                    x = labelLeft + QtHintFont.horizontalAdvance(labelMetrics, textUpToKey) -
+                        textWidth + keyIndex * extraBetweenKeys;
                 }
                 else {
                     // 0.8d adjustedFontBoxWidthPercent means characters spread over 80% of the cell width.
                     // If we are here, hint.keySequence().size() is 2 or more (else, doNotColAlign would be true).
                     double unusedBoxWidth = boxWidth - fontBoxWidth;
                     double keyBoxWidth = fontBoxWidth / keySequence.size();
-                    x = (int) (unusedBoxWidth / 2 + keyBoxWidth * keyIndex + (keyBoxWidth - textWidth) / 2);
-                    keyWidth = (int) keyBoxWidth;
-                    if (keyIndex == 0) {
-                        smallestHintBoxLeft = x;
-                    }
-                    if (keyIndex == keySequence.size() - 1) {
-                        smallestHintBoxWidth = x - smallestHintBoxLeft + textWidth;
-                    }
+                    x = (int) ((unusedBoxWidth / 2 + keyBoxWidth * keyIndex +
+                                (keyBoxWidth - textWidth) / 2) * glyphPositionsPerUnit) /
+                        glyphPositionsPerUnit;
                 }
+                if (keyIndex == 0)
+                    smallestHintBoxLeft = x;
+                if (keyIndex == keySequence.size() - 1)
+                    smallestHintBoxWidth = x - smallestHintBoxLeft + textWidth;
                 boolean isPrefix = prefixLength != -1 && keyIndex <= prefixLength - 1;
                 boolean isSelected = keyIndex <= selectedKeyEndIndex;
                 boolean isFocused = keyIndex == selectedKeyEndIndex + 1;
-                int textX = x;
+                double textX = x;
                 QFontMetrics keyMetrics =
                         keyMetrics(keyIndex, labelMetrics, prefixLength, selectedKeyEndIndex);
                 if (labelFontStyle.perKeyFont()) {
-                    int actualTextWidth = keyMetrics.horizontalAdvance(keyText);
-                    textX += (textWidth - actualTextWidth) / 2;
+                    double actualTextWidth = QtHintFont.horizontalAdvance(keyMetrics, keyText);
+                    textX += (int) ((textWidth - actualTextWidth) / 2 * glyphPositionsPerUnit) /
+                             glyphPositionsPerUnit;
                 }
                 double textY = baselineY(verticalAlignment, boxHeight, keyMetrics, inkTop,
                         inkBottom - inkTop, qtScaleFactor);
-                keyTexts.add(new HintKeyText(keyText, textX, textY, keyWidth,
-                        isSelected, isFocused, isPrefix));
+                keyTexts.add(new HintKeyText(keyText, textX, textY, isSelected, isFocused,
+                        isPrefix));
             }
             // No columns to align to: center the keys' advances instead of per-key slots.
             if (!isHintPartOfTiledGrid) {
-                double glyphPositionsPerUnit = qtScaleFactor *
-                        QtHintFont.glyphPositionsPerPixel(labelMetrics, qtScaleFactor);
-                double shiftX = Math.round(
-                        ((boxWidth - smallestHintBoxWidth) / 2d - smallestHintBoxLeft)
-                        * glyphPositionsPerUnit) / glyphPositionsPerUnit;
+                double shiftX = Math.round((boxWidth - smallestHintBoxWidth) / 2d *
+                                           glyphPositionsPerUnit) / glyphPositionsPerUnit -
+                                smallestHintBoxLeft;
                 if (shiftX != 0) {
                     keyTexts.replaceAll(k -> new HintKeyText(k.text(), k.x() + shiftX, k.y(),
-                            k.width(), k.isSelected(), k.isFocused(), k.isPrefix()));
+                            k.isSelected(), k.isFocused(), k.isPrefix()));
                     smallestHintBoxLeft += shiftX;
                 }
             }
-            if (!doNotColAlign && !keySequence.isEmpty()) {
-                // The box holds the columns, not only the keys.
-                smallestHintBoxWidth =
-                        Math.max(smallestHintBoxWidth, (int) Math.ceil(fontBoxWidth));
-                smallestHintBoxLeft = (boxWidth - smallestHintBoxWidth) / 2;
-            }
-            this.tightHintBoxLeft = smallestHintBoxLeft;
-            this.tightHintBoxWidth = smallestHintBoxWidth;
+            // The box holds the columns, not only the keys.
+            if (!doNotColAlign && !keySequence.isEmpty())
+                smallestHintBoxWidth = Math.max(smallestHintBoxWidth, fontBoxWidth);
+            this.tightHintBoxWidth =
+                    Math.ceil(smallestHintBoxWidth * qtScaleFactor) / qtScaleFactor;
+            this.tightHintBoxLeft = doNotColAlign || keySequence.isEmpty() ? smallestHintBoxLeft :
+                    (int) ((boxWidth - tightHintBoxWidth) / 2 * glyphPositionsPerUnit) /
+                    glyphPositionsPerUnit;
             this.tightHintBoxHeight = keySequence.isEmpty() ? 0 : labelMetrics.height();
             this.keyTextsInk = keyTextsInk();
         }
@@ -4349,7 +4329,7 @@ public final class HintMeshRenderer {
                                   double horizontalOffset, double verticalOffset) {
     }
 
-    private record HintKeyText(String text, double x, double y, int width, boolean isSelected,
+    private record HintKeyText(String text, double x, double y, boolean isSelected,
                                boolean isFocused,
                                boolean isPrefix) {
 

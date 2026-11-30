@@ -2571,6 +2571,18 @@
       ]
     },
     {
+      "type": "io.qt.gui.QFontMetrics",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QGradient",
       "jniAccessible": true,
       "methods": [

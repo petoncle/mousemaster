@@ -9,6 +9,7 @@ import io.qt.gui.QColor;
 import io.qt.gui.QFont;
 import io.qt.gui.QFontDatabase;
 import io.qt.gui.QFontMetrics;
+import io.qt.gui.QFontMetricsF;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPainterPath;
@@ -56,6 +57,8 @@ public final class QtHintFont {
             tightBoundsByTextByMetrics = new IdentityHashMap<>();
     private static final Map<QFontMetrics, Map<String, Ink>> inkByTextByMetrics =
             new IdentityHashMap<>();
+    private static final Map<QFontMetrics, Map<String, Double>>
+            horizontalAdvanceByTextByMetrics = new IdentityHashMap<>();
 
     /** The ink bounds of the text, kept once measured: ~100us a query under the GDI font engine. */
     public static Rectangle tightBounds(QFontMetrics metrics, String text) {
@@ -97,6 +100,19 @@ public final class QtHintFont {
             return bottom - top;
         }
 
+    }
+
+    /** Unlike {@link QFontMetrics#horizontalAdvance}, not rounded to a whole point. */
+    public static double horizontalAdvance(QFontMetrics metrics, String text) {
+        return horizontalAdvanceByTextByMetrics.computeIfAbsent(metrics, m -> new HashMap<>())
+                                               .computeIfAbsent(text, t -> {
+                                                   QFontMetricsF fractionalMetrics =
+                                                           new QFontMetricsF(metrics);
+                                                   double horizontalAdvance =
+                                                           fractionalMetrics.horizontalAdvance(t);
+                                                   fractionalMetrics.dispose();
+                                                   return horizontalAdvance;
+                                               });
     }
 
     private static final Map<QFontMetrics, Double> capHeightByMetrics = new IdentityHashMap<>();
@@ -198,6 +214,7 @@ public final class QtHintFont {
         textPathsByMetrics.clear();
         tightBoundsByTextByMetrics.clear();
         inkByTextByMetrics.clear();
+        horizontalAdvanceByTextByMetrics.clear();
     }
 
     /** Adds the text's glyph outline to {@code path}, baseline origin at (x, y). Outlines are kept
