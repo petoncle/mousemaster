@@ -404,7 +404,7 @@ public class ComboWatcher {
             runCommands(commands.stream()
                                 .distinct()
                                 .sorted(Comparator.comparing(ComboWatcher::commandOrder))
-                                .toList(), false);
+                                .toList(), false, lastKeyEvent == null ? null : lastKeyEvent.key());
         return commands.stream().anyMatch(Command.BreakComboPreparation.class::isInstance);
     }
 
@@ -609,7 +609,8 @@ public class ComboWatcher {
                              .anyMatch(command -> command instanceof Command.SwitchMode switchMode &&
                                                   switchMode.modeName().equals(baseMode.name()));
         Mode beforeMode = baseMode;
-        runCommands(completedCombosCommands, false);
+        runCommands(completedCombosCommands, false,
+                lastKeyEvent == null ? null : lastKeyEvent.key());
         if (baseMode != beforeMode)
             hasComboPreparationBreaker |= runLeavingModeCombos(activeApp);
         combosWaitingForLastMoveToComplete.removeAll(completedCombosWaitingForLastMoveToComplete);
@@ -1300,7 +1301,8 @@ public class ComboWatcher {
             }
         }
         long beforeRunCommandsNanos = System.nanoTime();
-        runCommands(completeCombosCommandsToRun, event != null);
+        runCommands(completeCombosCommandsToRun, event != null,
+                lastKeyEvent == null ? null : lastKeyEvent.key());
         long runCommandsMs = (long) ((System.nanoTime() - beforeRunCommandsNanos) / 1e6);
         if (runCommandsMs >= SLOW_COMMANDS_MS && logger.isDebugEnabled())
             logger.debug("Ran commands in " + runCommandsMs + "ms");
@@ -1308,14 +1310,13 @@ public class ComboWatcher {
     }
 
 
-    private void runCommands(List<Command> newCommands, boolean ofKeyEvent) {
+    void runCommands(List<Command> newCommands, boolean ofKeyEvent, Key comboCompletingKey) {
         List<Command> commands = new ArrayList<>(commandsWaitingForJump);
         commandsWaitingForJump.clear();
         int waitingCommandCount = commands.size();
         commands.addAll(newCommands);
         if (commands.isEmpty())
             return;
-        Key lastEventKey = lastKeyEvent == null ? null : lastKeyEvent.key();
         // Run hint selection/deselection commands first, before variable and
         // mutation commands. If a hint command supersedes the other commands of
         // its key event, skip them: the commands still waiting from earlier events run.
@@ -1324,7 +1325,7 @@ public class ComboWatcher {
             if (command instanceof Command.SelectHintKey ||
                 command instanceof Command.DeselectHintKey ||
                 command instanceof Command.DeselectAllHintKeys) {
-                commandRunner.run(command, lastEventKey);
+                commandRunner.run(command, comboCompletingKey);
                 commands.remove(i);
                 i--;
                 if (hintManager.pollLastHintCommandSupercedesOtherCommands() && ofKeyEvent) {
@@ -1375,10 +1376,10 @@ public class ComboWatcher {
             else if (command instanceof Command.StartAnimation(String animationName)) {
                 anyStateChange |=
                         currentlyPressedComboKeys.add(new Key(animationName, null, null));
-                commandRunner.run(command, lastEventKey);
+                commandRunner.run(command, comboCompletingKey);
             }
             else if (command instanceof Command.StopAnimation) {
-                commandRunner.run(command, lastEventKey);
+                commandRunner.run(command, comboCompletingKey);
             }
         }
         commands.removeIf(c -> c instanceof Command.SetVariable ||
@@ -1409,7 +1410,7 @@ public class ComboWatcher {
                                        !mustWaitForJump(commands.getFirst()))) {
             Command command = commands.removeFirst();
             long commandBefore = System.nanoTime();
-            commandRunner.run(command, lastEventKey);
+            commandRunner.run(command, comboCompletingKey);
             long commandMs = (System.nanoTime() - commandBefore) / 1_000_000;
             if (commandMs > 1)
                 logger.trace("Slow command: " + commandMs + "ms for " + command);
@@ -1420,7 +1421,7 @@ public class ComboWatcher {
             if (command instanceof Command.BreakComboPreparation ||
                 command instanceof Command.SwitchMode) {
                 long commandBefore = System.nanoTime();
-                commandRunner.run(command, lastEventKey);
+                commandRunner.run(command, comboCompletingKey);
                 long commandMs = (System.nanoTime() - commandBefore) / 1_000_000;
                 if (commandMs > 1)
                     logger.trace("Slow deferred command: " + commandMs + "ms for " + command);

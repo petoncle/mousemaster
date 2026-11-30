@@ -1651,26 +1651,31 @@ ui-hint-mode.overlay.saved-font-color=#000000
 
 ## Macros
 
-A macro sends a sequence of key presses and releases when its combo completes:
+A macro sends a sequence of key presses and releases, and runs commands, when its combo completes:
 
 ```properties
 <mode>.macro.<name>=<combo> -> <output>
 ```
 
-The output sends keys to the OS or to mousemaster:
+The output sends keys to the OS or to mousemaster, and runs commands:
 
-| Output   | Meaning                                                             | Example     |
-|----------|---------------------------------------------------------------------|-------------|
-| `+key`   | Press the key. The OS gets it.                                      | `+leftctrl` |
-| `-key`   | Release the key. The OS gets it.                                    | `-leftctrl` |
-| `'text'` | Type the text, whatever the active keyboard layout. The OS gets it. | `'hello'`   |
-| `#key`   | Press the key. mousemaster gets it, and its combos can complete.    | `#rightalt` |
-| `~key`   | Release the key. mousemaster gets it.                               | `~rightalt` |
-| `wait-N` | Wait N milliseconds.                                                | `wait-50`   |
-| `key`    | Tap: `#key ~key`.                                                   | `rightalt`  |
+| Output     | Meaning                                                             | Example     |
+|------------|---------------------------------------------------------------------|-------------|
+| `+key`     | Press the key. The OS gets it.                                      | `+leftctrl` |
+| `-key`     | Release the key. The OS gets it.                                    | `-leftctrl` |
+| `'text'`   | Type the text, whatever the active keyboard layout. The OS gets it. | `'hello'`   |
+| `#key`     | Press the key. mousemaster gets it, and its combos can complete.    | `#rightalt` |
+| `~key`     | Release the key. mousemaster gets it.                               | `~rightalt` |
+| `wait-N`   | Wait N milliseconds.                                                | `wait-50`   |
+| `key`      | Tap: `#key ~key`.                                                   | `rightalt`  |
+| `@command` | Run the command. Write it as in a property, without the mode name.  | `@exit`     |
 
 A key that `+key` presses repeats until its release, as a held key does, at the repeat delay and the
 repeat rate of the OS.
+
+A command of the output runs as the same command of a combo runs, in the mode that is current when
+it plays. A command that reads the key, as `select` does, gets the key that completed the combo of
+the macro. `@` alone is a tap of the key that types `@`.
 
 For the full output syntax, see [combo-reference.md](combo-reference.md#macro-output-syntax).
 
@@ -1681,6 +1686,8 @@ normal-mode.macro.paste=+v -> +leftctrl +v -v -leftctrl
 idle-mode.macro.notepad=_{leftwin} +f1 -> +leftwin +r -r -leftwin wait-100 'notepad' +enter -enter
 # f12 taps c, then k. In neo-mousekeys-ijkl, c shows the screen hints, and k selects screen 2.
 normal-mode.macro.selectsecondscreen=+f12 -> c k
+# f9 clicks, then sends ctrl+v.
+normal-mode.macro.clickpaste=+f9 -> @press.left @release.left +leftctrl +v -v -leftctrl
 ```
 
 `break-macro` stops the macros that play and the macros that wait for their turn, also a macro

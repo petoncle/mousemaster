@@ -34,7 +34,7 @@ public class CommandRunner {
         return mouseManager.jumping();
     }
 
-    public void run(Command command, Key eventKey) {
+    public void run(Command command, Key comboCompletingKey) {
         switch (command) {
             // @formatter:off
             case SwitchMode switchMode -> modeController.switchMode(switchMode.modeName());
@@ -145,7 +145,7 @@ public class CommandRunner {
             case StopAnimation(String animationName) -> animationPlayer.stop(animationName);
 
             case MacroCommand(Macro macro, AliasResolution aliasResolution) ->
-                    macroPlayer.submit(macro.resolve(aliasResolution));
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKey);
 
             // Complex command that is manually handled by ComboWatcher and KeyManager.
             case BreakComboPreparation breakComboPreparation -> {}
@@ -169,7 +169,7 @@ public class CommandRunner {
 
             case Noop noop -> {}
 
-            case SelectHintKey selectHintKey -> hintManager.selectHintKey(eventKey);
+            case SelectHintKey selectHintKey -> hintManager.selectHintKey(comboCompletingKey);
             case DeselectHintKey deselectHintKey -> hintManager.deselectHintKey();
             case DeselectAllHintKeys deselectAllHintKeys -> hintManager.deselectAllHintKeys();
             // @formatter:on

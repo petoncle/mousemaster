@@ -307,6 +307,7 @@ public class WindowsKeyboardController implements KeyboardController {
                     sendInputString(stringMove.string());
                     // Continue processing the next queued move.
                 }
+                case CommandMacroMove commandMove -> {}
             }
         }
         return false;

@@ -15,8 +15,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * A macro that only presses and releases virtual keys waits on its own clock: several play at
- * once, pressing one again starts it over, and a reset releases the keys it pressed.
+ * A macro that only presses and releases virtual keys does not wait for its turn: several play
+ * at once, pressing one again starts it over, and a reset releases the keys it pressed.
  */
 class VirtualKeyMacroTest {
 
@@ -43,7 +43,7 @@ class VirtualKeyMacroTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, Key comboCompletingKey) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
                 else if (command instanceof Command.BreakMacro)
@@ -83,7 +83,8 @@ class VirtualKeyMacroTest {
     }
 
     private void submit(String macroName) {
-        macroPlayer.submit(macroByName.get(macroName).resolve(new AliasResolution(Map.of())));
+        macroPlayer.submit(macroByName.get(macroName).resolve(new AliasResolution(Map.of())),
+                null);
     }
 
     private Color color() {

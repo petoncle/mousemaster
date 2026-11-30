@@ -59,9 +59,9 @@ class ModeSwitchKeyTest {
                 overlay, null, () -> new App("test.exe"), keyRedactor, null);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, Key comboCompletingKey) {
                 ranCommands.add(command);
-                super.run(command, eventKey);
+                super.run(command, comboCompletingKey);
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,

@@ -45,7 +45,7 @@ class ComboWatcherWaitPreconditionTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, Key comboCompletingKey) {
                 ranCommands.add(command);
             }
         };

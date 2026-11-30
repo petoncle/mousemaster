@@ -68,11 +68,11 @@ class AnimationTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, Key comboCompletingKey) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
                 else
-                    super.run(command, eventKey);
+                    super.run(command, comboCompletingKey);
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,

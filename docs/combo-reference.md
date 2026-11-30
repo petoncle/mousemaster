@@ -669,6 +669,7 @@ For `macro` properties, the output after `->` defines what to send.
 #key              press key (send to ComboWatcher, triggers other combos)
 ~key              release key (send to ComboWatcher)
 key               press key, then release key (send to ComboWatcher)
+@command          run the command, written as in a property without the mode name
 ```
 
 ### Typed text

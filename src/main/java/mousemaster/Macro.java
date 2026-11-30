@@ -2,6 +2,7 @@ package mousemaster;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,11 +43,13 @@ public record Macro(String name, MacroSequence output,
      * - key (no prefix) = shorthand for #key ~key (press+release to ComboWatcher)
      * - wait-N = wait N milliseconds
      * - 'text' = send string to OS
+     * - @command = run the command, written as in a property after the mode name
      */
     public static Macro of(String name, String string,
                            Map<String, KeyAlias> keyAliases, KeyResolver keyResolver,
                            Map<String, AliasRemap<Key>> aliasRemapByAliasName,
-                           Map<String, List<Key>> outputAliasAllKeys) {
+                           Map<String, List<Key>> outputAliasAllKeys,
+                           Function<String, Command> parseCommand) {
         List<MacroParallel> parallels = new ArrayList<>();
         Duration parallelDuration;
         List<MacroMove> moves = new ArrayList<>();
@@ -54,6 +57,11 @@ public record Macro(String name, MacroSequence output,
             if (token.startsWith("'") && token.endsWith("'")) {
                 String content = token.substring(1, token.length() - 1);
                 moves.add(new StringMacroMove(parseUnicodeEscapes(content)));
+                continue;
+            }
+            if (token.startsWith("@") && token.length() > 1) {
+                String commandName = token.substring(1);
+                moves.add(new CommandMacroMove(commandName, parseCommand.apply(commandName)));
                 continue;
             }
             Matcher waitMatcher = Pattern.compile("wait-(\\d+)").matcher(token);
@@ -250,6 +258,7 @@ public record Macro(String name, MacroSequence output,
                         }
                     }
                     case StringMacroMove stringMove -> resolvedMoves.add(stringMove);
+                    case CommandMacroMove commandMove -> resolvedMoves.add(commandMove);
                 }
             }
             resolvedParallels.add(

@@ -45,7 +45,7 @@ class TypedKeyKeyboardTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, Key comboCompletingKey) {
                 ranCommands.add(command);
             }
         };
@@ -152,7 +152,7 @@ class TypedKeyKeyboardTest {
                              .map(command -> ((Command.MacroCommand) command).macro())
                              .findFirst()
                              .orElseThrow();
-        macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())));
+        macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null);
         macroPlayer.update(0.01);
         assertEquals("[+leftshift, +/, -/, -leftshift]", sentMoves.toString());
     }

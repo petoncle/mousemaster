@@ -152,7 +152,7 @@ public class ConfigurationParser {
             .duration(Duration.ofMillis(200))
             .easing(new Easing.Smootherstep());
         // @formatter:off
-        return Stream.of( //
+        return Stream.concat(Stream.<Property<?>>of( //
                 new Property<>("push-mode-to-history-stack", pushModeToHistoryStack),
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
                 new Property<>("mouse", mouse),
@@ -165,46 +165,10 @@ public class ConfigurationParser {
                 new Property<>("indicator", indicator), 
                 new Property<>("hide-cursor", hideCursor),
                 new Property<>("zoom", zoom),
-                new Property<>("to", Map.of()),
-                new Property<>("start-move", Map.of()),
-                new Property<>("stop-move", Map.of()),
-                new Property<>("start-move-target", Map.of()),
-                new Property<>("stop-move-target", Map.of()),
-                new Property<>("start-move-hotspots", Map.of()),
-                new Property<>("stop-move-hotspots", Map.of()),
-                new Property<>("nudge", Map.of()),
-                new Property<>("nudge-target", Map.of()),
-                new Property<>("nudge-hotspots", Map.of()),
-                new Property<>("press", Map.of()),
-                new Property<>("release", Map.of()),
-                new Property<>("toggle", Map.of()),
-                new Property<>("start-wheel", Map.of()),
-                new Property<>("stop-wheel", Map.of()),
-                new Property<>("shrink-overlay", Map.of()),
-                new Property<>("move-overlay-to", Map.of()),
-                new Property<>("move-target-to", Map.of()),
-                new Property<>("move-to", Map.of()),
-                new Property<>("save", Map.of()),
-                new Property<>("unsave", Map.of()),
-                new Property<>("toggle-save", Map.of()),
-                new Property<>("clear", Map.of()),
-                new Property<>("cycle-next", Map.of()),
-                new Property<>("cycle-previous", Map.of()),
-                new Property<>("start", Map.of()),
-                new Property<>("stop", Map.of()),
-                new Property<>("select", Map.of()),
-                new Property<>("deselect", Map.of()),
-                new Property<>("deselect-all", Map.of()),
-                new Property<>("break-combo-preparation", Map.of()),
-                new Property<>("break-macro", Map.of()),
-                new Property<>("exit", Map.of()),
-                new Property<>("restart", Map.of()),
                 new Property<>("macro", Map.of()),
-                new Property<>("mutate-mode", Map.of()),
-                new Property<>("set-variable", Map.of()),
-                new Property<>("unset-variable", Map.of()),
-                new Property<>("reset-variables", Map.of()),
-                new Property<>("noop", Map.of())
+                new Property<>("mutate-mode", Map.of())
+        ), ComboMapConfigurationBuilder.commandPropertyNames.stream()
+                .map(commandPropertyName -> new Property<>(commandPropertyName, Map.of()))
         ).collect(Collectors.toMap(property -> property.propertyKey.propertyName, Function.identity()));
         // @formatter:on
     }
@@ -710,13 +674,23 @@ public class ConfigurationParser {
             Set<String> referencedModes =
                     referencedModesByReferencerMode.computeIfAbsent(mode.modeName,
                             modeName_ -> new HashSet<>());
-            mode.comboMap.to.builder.values()
-                                    .stream()
-                                    .flatMap(Collection::stream)
-                                    .filter(SwitchMode.class::isInstance)
-                                    .map(SwitchMode.class::cast)
-                                    .map(SwitchMode::modeName)
-                                    .forEach(referencedModes::add);
+            mode.comboMap.commandPropertyByName.values()
+                                               .stream()
+                                               .flatMap(commandProperty ->
+                                                       commandProperty.builder.values().stream())
+                                               .flatMap(Collection::stream)
+                                               .filter(SwitchMode.class::isInstance)
+                                               .map(SwitchMode.class::cast)
+                                               .map(SwitchMode::modeName)
+                                               .forEach(referencedModes::add);
+            for (List<Command> commands : mode.comboMap.macro.builder.values())
+                for (Command command : commands)
+                    for (MacroParallel parallel : ((MacroCommand) command).macro()
+                                                                         .output()
+                                                                         .parallels())
+                        for (MacroMove move : parallel.moves())
+                            if (move instanceof CommandMacroMove(var __, SwitchMode switchMode))
+                                referencedModes.add(switchMode.modeName());
             if (mode.modeAfterUnhandledKeyPress.builder.get() != null)
                 referencedModes.add(mode.modeAfterUnhandledKeyPress.builder.get());
             if (mode.hintMesh.builder.modeAfterSelection() != null)
@@ -742,18 +716,21 @@ public class ConfigurationParser {
         for (ModeBuilder mode : modeByName.values()) {
             checkMissingProperties(mode);
             if (mode.hintMesh.builder.enabled() && hintSelectionKeys(mode).isEmpty() &&
-                Stream.of(mode.comboMap.select.builder, mode.comboMap.deselect.builder,
-                                mode.comboMap.deselectAll.builder)
+                Stream.of("select", "deselect", "deselect-all")
+                      .map(commandPropertyName ->
+                              mode.comboMap.commandPropertyByName.get(commandPropertyName).builder)
                       .anyMatch(commandsByCombo -> commandsByCombo.keySet().stream()
                                                                   .anyMatch(Objects::nonNull)))
                 throw new IllegalArgumentException(
                         "Invalid definition of overlay for " + mode.modeName +
                         ": select, deselect and deselect-all need overlay.selection-keys");
-            if (mode.hintMesh.builder.enabled() && mode.comboMap.select.builder.isEmpty()) {
+            Map<Combo, List<Command>> selectCommandsByCombo =
+                    mode.comboMap.commandPropertyByName.get("select").builder;
+            if (mode.hintMesh.builder.enabled() && selectCommandsByCombo.isEmpty()) {
                 logger.trace(mode.modeName + ".select is missing, using selection keys");
                 for (Combo combo : deriveSelectCombosFromHintSelectionKeys(mode,
                         defaultComboMoveDuration, mode.modeName))
-                    mode.comboMap.select.builder.put(combo, List.of(new SelectHintKey()));
+                    selectCommandsByCombo.put(combo, List.of(new SelectHintKey()));
             }
             usedKeys(mode.comboMap, allComboAndMacroKeys);
         }
@@ -963,9 +940,12 @@ public class ConfigurationParser {
             "grid-center-follows-mouse", List.of("area-center=mouse"));
 
     private static boolean usesGridCommands(ModeBuilder mode) {
-        return !mode.comboMap.shrinkOverlay.builder.isEmpty() ||
-               !mode.comboMap.moveOverlayTo.builder.isEmpty() ||
-               Stream.of(mode.comboMap.moveTo.builder, mode.comboMap.moveTargetTo.builder)
+        Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
+                mode.comboMap.commandPropertyByName;
+        return !commandPropertyByName.get("shrink-overlay").builder.isEmpty() ||
+               !commandPropertyByName.get("move-overlay-to").builder.isEmpty() ||
+               Stream.of(commandPropertyByName.get("move-to").builder,
+                         commandPropertyByName.get("move-target-to").builder)
                      .flatMap(commandsByCombo -> commandsByCombo.values().stream())
                      .flatMap(List::stream)
                      .anyMatch(command -> !(command instanceof MoveToTarget ||
@@ -1624,9 +1604,13 @@ public class ConfigurationParser {
             Map<String, KeyAlias> keyAliases,
             Map<String, AppAlias> appAliases,
             Map<Combo, List<Command>> builder, KeyResolver keyResolver,
-            Set<String> allVariableNames) {
+            Set<String> allVariableNames, Set<String> modeReferences,
+            Map<String, AnimationConfiguration> animationConfigurationByName) {
+        Function<String, Command> parseCommand = commandName ->
+                command(commandName, modeReferences, animationConfigurationByName);
         if (propertyValue.equals("none")) {
-            Macro macro = Macro.of(name, "", keyAliases, keyResolver, Map.of(), Map.of());
+            Macro macro = Macro.of(name, "", keyAliases, keyResolver, Map.of(), Map.of(),
+                    parseCommand);
             builder.computeIfAbsent(null, combo -> new ArrayList<>())
                    .add(new MacroCommand(macro, null));
             return;
@@ -1695,7 +1679,7 @@ public class ConfigurationParser {
             aliasRemapByAliasName = Map.of();
         }
         Macro macro = Macro.of(name, outputString, keyAliases, keyResolver,
-                aliasRemapByAliasName, outputAliasAllKeys);
+                aliasRemapByAliasName, outputAliasAllKeys, parseCommand);
         Command command = new MacroCommand(macro, null);
         for (Combo combo : combos)
             builder.computeIfAbsent(combo, combo1 -> new ArrayList<>())
@@ -1726,6 +1710,8 @@ public class ConfigurationParser {
         }
         final int group3 = 4;
         final int group4 = 5;
+        String commandName = keyMatcher.group(group4) == null ? group2 :
+                group2 + "." + keyMatcher.group(group4);
         final int group5 = 7;
         switch (group2) {
             case "push-mode-to-history-stack" ->
@@ -1941,24 +1927,6 @@ public class ConfigurationParser {
                     }
                 }
             }
-            case "to" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.to.parsePropertyReference(propertyKey, propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid to (mode switch) property key");
-                else {
-                    String newModeName = keyMatcher.group(group4);
-                    modeReferences.add(checkModeReference(newModeName));
-                    setCommand(mode.comboMap.to.builder, propertyValue,
-                            new SwitchMode(newModeName), propertyKey,
-                            defaultComboMoveDuration,
-                            keyAliases, appAliases, keyResolver,
-                            allVariableNames);
-                }
-            }
             case "remapping" -> {
                 if (keyMatcher.group(group3) == null) {
                     mode.comboMap.macro.parsePropertyReference(propertyKey,
@@ -1974,7 +1942,7 @@ public class ConfigurationParser {
                             propertyKey, propertyValue, defaultComboMoveDuration,
                             keyAliases, appAliases,
                             mode.comboMap.macro.builder, keyResolver,
-                            allVariableNames);
+                            allVariableNames, modeReferences, animationConfigurationByName);
                 }
             }
             case "macro" -> {
@@ -1991,7 +1959,7 @@ public class ConfigurationParser {
                             propertyKey, propertyValue, defaultComboMoveDuration,
                             keyAliases, appAliases,
                             mode.comboMap.macro.builder, keyResolver,
-                            allVariableNames);
+                            allVariableNames, modeReferences, animationConfigurationByName);
                 }
             }
             case "timeout" -> {
@@ -2074,341 +2042,24 @@ public class ConfigurationParser {
                         handler.modeBuilderSetter().accept(propertyValue);
                 }
             }
-            case "start-move" -> {
+            case "shrink-grid" -> {
+                logger.warn(propertyKey + " has been deprecated: use " + modeName +
+                            ".shrink-overlay" + (keyMatcher.group(group4) == null ? "" :
+                        "." + keyMatcher.group(group4)) + " instead");
+                Property<Map<Combo, List<Command>>> shrinkOverlay =
+                        mode.comboMap.commandPropertyByName.get("shrink-overlay");
                 if (keyMatcher.group(group3) == null)
-                    mode.comboMap.startMove.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid start-move property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.startMove.builder,  propertyValue, new StartMoveUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.startMove.builder,  propertyValue, new StartMoveDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.startMove.builder,  propertyValue, new StartMoveLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.startMove.builder,  propertyValue, new StartMoveRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid start-move property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "stop-move" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.stopMove.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid stop-move property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.stopMove.builder,  propertyValue, new StopMoveUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.stopMove.builder,  propertyValue, new StopMoveDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.stopMove.builder,  propertyValue, new StopMoveLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.stopMove.builder,  propertyValue, new StopMoveRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid stop-move property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "start-move-target" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.startMoveTarget.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid start-move-target property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.startMoveTarget.builder,  propertyValue, new StartMoveTargetUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.startMoveTarget.builder,  propertyValue, new StartMoveTargetDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.startMoveTarget.builder,  propertyValue, new StartMoveTargetLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.startMoveTarget.builder,  propertyValue, new StartMoveTargetRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid start-move-target property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "stop-move-target" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.stopMoveTarget.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid stop-move-target property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.stopMoveTarget.builder,  propertyValue, new StopMoveTargetUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.stopMoveTarget.builder,  propertyValue, new StopMoveTargetDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.stopMoveTarget.builder,  propertyValue, new StopMoveTargetLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.stopMoveTarget.builder,  propertyValue, new StopMoveTargetRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid stop-move-target property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "start-move-hotspots" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.startMoveHotspots.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid start-move-hotspots property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.startMoveHotspots.builder,  propertyValue, new StartMoveHotspotsUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.startMoveHotspots.builder,  propertyValue, new StartMoveHotspotsDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.startMoveHotspots.builder,  propertyValue, new StartMoveHotspotsLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.startMoveHotspots.builder,  propertyValue, new StartMoveHotspotsRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid start-move-hotspots property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "stop-move-hotspots" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.stopMoveHotspots.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid stop-move-hotspots property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.stopMoveHotspots.builder,  propertyValue, new StopMoveHotspotsUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.stopMoveHotspots.builder,  propertyValue, new StopMoveHotspotsDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.stopMoveHotspots.builder,  propertyValue, new StopMoveHotspotsLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.stopMoveHotspots.builder,  propertyValue, new StopMoveHotspotsRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid stop-move-hotspots property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "nudge" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.nudge.parsePropertyReference(propertyKey, propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid nudge property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.nudge.builder,  propertyValue, new NudgeUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.nudge.builder,  propertyValue, new NudgeDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.nudge.builder,  propertyValue, new NudgeLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.nudge.builder,  propertyValue, new NudgeRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid nudge property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "nudge-target" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.nudgeTarget.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid nudge-target property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.nudgeTarget.builder,  propertyValue, new NudgeTargetUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.nudgeTarget.builder,  propertyValue, new NudgeTargetDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.nudgeTarget.builder,  propertyValue, new NudgeTargetLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.nudgeTarget.builder,  propertyValue, new NudgeTargetRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid nudge-target property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "nudge-hotspots" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.nudgeHotspots.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid nudge-hotspots property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.nudgeHotspots.builder,  propertyValue, new NudgeHotspotsUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.nudgeHotspots.builder,  propertyValue, new NudgeHotspotsDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.nudgeHotspots.builder,  propertyValue, new NudgeHotspotsLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.nudgeHotspots.builder,  propertyValue, new NudgeHotspotsRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid nudge-hotspots property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "press" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.press.parsePropertyReference(propertyKey, propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid press property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "left" -> setCommand(mode.comboMap.press.builder,  propertyValue, new PressLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "middle" -> setCommand(mode.comboMap.press.builder,  propertyValue, new PressMiddle(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.press.builder,  propertyValue, new PressRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid press property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "release" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.release.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid release property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "left" -> setCommand(mode.comboMap.release.builder,  propertyValue, new ReleaseLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "middle" -> setCommand(mode.comboMap.release.builder,  propertyValue, new ReleaseMiddle(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.release.builder,  propertyValue, new ReleaseRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid release property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "toggle" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.toggle.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid toggle property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "left" -> setCommand(mode.comboMap.toggle.builder,  propertyValue, new ToggleLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "middle" -> setCommand(mode.comboMap.toggle.builder,  propertyValue, new ToggleMiddle(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.toggle.builder,  propertyValue, new ToggleRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid toggle property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "start-wheel" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.startWheel.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid start-wheel property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.startWheel.builder,  propertyValue, new StartWheelUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.startWheel.builder,  propertyValue, new StartWheelDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.startWheel.builder,  propertyValue, new StartWheelLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.startWheel.builder,  propertyValue, new StartWheelRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid start-wheel property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "stop-wheel" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.stopWheel.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid stop-wheel property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.stopWheel.builder,  propertyValue, new StopWheelUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.stopWheel.builder,  propertyValue, new StopWheelDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.stopWheel.builder,  propertyValue, new StopWheelLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.stopWheel.builder,  propertyValue, new StopWheelRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid stop-wheel property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "shrink-overlay", "shrink-grid" -> {
-                if (group2.equals("shrink-grid"))
-                    logger.warn(propertyKey + " has been deprecated: use " + modeName +
-                                ".shrink-overlay" + (keyMatcher.group(group4) == null ? "" :
-                            "." + keyMatcher.group(group4)) + " instead");
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.shrinkOverlay.parsePropertyReference(
+                    shrinkOverlay.parsePropertyReference(
                             propertyKey.replaceFirst("\\.shrink-grid$", ".shrink-overlay"),
                             propertyValue.replaceFirst("\\.shrink-grid$", ".shrink-overlay"),
                             childPropertiesByParentProperty,
                             nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid shrink-overlay property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.shrinkOverlay.builder,  propertyValue, new ShrinkOverlayUp(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.shrinkOverlay.builder,  propertyValue, new ShrinkOverlayDown(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.shrinkOverlay.builder,  propertyValue, new ShrinkOverlayLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.shrinkOverlay.builder,  propertyValue, new ShrinkOverlayRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid shrink-overlay property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "move-overlay-to" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.moveOverlayTo.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid move-overlay-to property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "area-above" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaAbove(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "area-below" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaBelow(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "area-left" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "area-right" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid move-overlay-to property key");
-                        // @formatter:on
-                    }
-                }
+                else
+                    setCommand(shrinkOverlay.builder, propertyValue,
+                            command(commandName.replaceFirst("^shrink-grid", "shrink-overlay"),
+                                    modeReferences, animationConfigurationByName),
+                            propertyKey, defaultComboMoveDuration, keyAliases, appAliases,
+                            keyResolver, allVariableNames);
             }
             case "move-grid" -> {
                 String direction = keyMatcher.group(group4);
@@ -2419,8 +2070,10 @@ public class ConfigurationParser {
                             case "down" -> "below";
                             default -> direction;
                         }) + " instead");
+                Property<Map<Combo, List<Command>>> moveOverlayTo =
+                        mode.comboMap.commandPropertyByName.get("move-overlay-to");
                 if (keyMatcher.group(group3) == null)
-                    mode.comboMap.moveOverlayTo.parsePropertyReference(
+                    moveOverlayTo.parsePropertyReference(
                             propertyKey.replaceFirst("\\.move-grid$", ".move-overlay-to"),
                             propertyValue.replaceFirst("\\.move-grid$", ".move-overlay-to"),
                             childPropertiesByParentProperty,
@@ -2431,60 +2084,11 @@ public class ConfigurationParser {
                 else {
                     switch (keyMatcher.group(group4)) {
                         // @formatter:off
-                        case "up" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaAbove(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaBelow(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "up" -> setCommand(moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaAbove(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "down" -> setCommand(moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaBelow(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "left" -> setCommand(moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "right" -> setCommand(moveOverlayTo.builder,  propertyValue, new MoveOverlayToAreaRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
                         default -> throw new IllegalArgumentException("Invalid move-grid property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "move-target-to" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.moveTargetTo.parsePropertyReference(propertyKey,
-                            propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid move-target-to property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "mouse" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToMouse(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "last-selected-hint" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToLastSelectedHint(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "overlay-center" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToOverlayCenter(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-center" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToCellCenter(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-top" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToCellTop(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-bottom" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToCellBottom(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-left" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToCellLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-right" -> setCommand(mode.comboMap.moveTargetTo.builder,  propertyValue, new MoveTargetToCellRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid move-target-to property key");
-                        // @formatter:on
-                    }
-                }
-            }
-            case "move-to" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.moveTo.parsePropertyReference(propertyKey, propertyValue,
-                            childPropertiesByParentProperty,
-                            nonRootPropertyKeys);
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "Invalid move-to property key");
-                else {
-                    switch (keyMatcher.group(group4)) {
-                        // @formatter:off
-                        case "target" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToTarget(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "last-selected-hint" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToLastSelectedHint(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "overlay-center" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToOverlayCenter(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-center" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellCenter(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-top" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellTop(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-bottom" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellBottom(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-left" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "cell-right" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        default -> throw new IllegalArgumentException("Invalid move-to property key");
                         // @formatter:on
                     }
                 }
@@ -2494,20 +2098,20 @@ public class ConfigurationParser {
                 logger.warn(propertyKey + " has been deprecated: use " + modeName + ".move-to" +
                             (propertyValue.endsWith(".move-to-grid-center") ? "" :
                                     ".overlay-center") + " instead");
-                mode.comboMap.moveTo.parseReferenceOr(
+                mode.comboMap.commandPropertyByName.get("move-to").parseReferenceOr(
                         propertyKey.replaceFirst("\\.move-to-grid-center$", ".move-to"),
                         propertyValue.replaceFirst("\\.move-to-grid-center$", ".move-to"),
-                        commandsByCombo -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToOverlayCenter(), propertyKey, finalDefaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
+                        commandsByCombo -> setCommand(commandsByCombo, propertyValue, new MoveToOverlayCenter(), propertyKey, finalDefaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
                         childPropertiesByParentProperty, nonRootPropertyKeys);
             }
             case "move-to-last-selected-hint" -> {
                 logger.warn(propertyKey + " has been deprecated: use " + modeName + ".move-to" +
                             (propertyValue.endsWith(".move-to-last-selected-hint") ? "" :
                                     ".last-selected-hint") + " instead");
-                mode.comboMap.moveTo.parseReferenceOr(
+                mode.comboMap.commandPropertyByName.get("move-to").parseReferenceOr(
                         propertyKey.replaceFirst("\\.move-to-last-selected-hint$", ".move-to"),
                         propertyValue.replaceFirst("\\.move-to-last-selected-hint$", ".move-to"),
-                        commandsByCombo -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToLastSelectedHint(), propertyKey, finalDefaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
+                        commandsByCombo -> setCommand(commandsByCombo, propertyValue, new MoveToLastSelectedHint(), propertyKey, finalDefaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
                         childPropertiesByParentProperty, nonRootPropertyKeys);
             }
             case "snap" -> {
@@ -2519,8 +2123,10 @@ public class ConfigurationParser {
                             case "down" -> "bottom";
                             default -> direction;
                         }) + " instead");
+                Property<Map<Combo, List<Command>>> moveTo =
+                        mode.comboMap.commandPropertyByName.get("move-to");
                 if (keyMatcher.group(group3) == null)
-                    mode.comboMap.moveTo.parsePropertyReference(
+                    moveTo.parsePropertyReference(
                             propertyKey.replaceFirst("\\.snap$", ".move-to"),
                             propertyValue.replaceFirst("\\.snap$", ".move-to"),
                             childPropertiesByParentProperty,
@@ -2530,109 +2136,28 @@ public class ConfigurationParser {
                             "Invalid snap property key");
                 else {
                     switch (keyMatcher.group(group4)) {
-                        case "up" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellTop(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "down" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellBottom(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "left" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-                        case "right" -> setCommand(mode.comboMap.moveTo.builder,  propertyValue, new MoveToCellRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "up" -> setCommand(moveTo.builder,  propertyValue, new MoveToCellTop(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "down" -> setCommand(moveTo.builder,  propertyValue, new MoveToCellBottom(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "left" -> setCommand(moveTo.builder,  propertyValue, new MoveToCellLeft(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
+                        case "right" -> setCommand(moveTo.builder,  propertyValue, new MoveToCellRight(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
                         default -> throw new IllegalArgumentException("Invalid snap property key");
                     }
                 }
             }
-            case "save" -> mode.comboMap.savePosition.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.savePosition.builder, propertyValue, new SavePosition(checkedPositionHistoryName(group2, keyMatcher.group(group4))), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "unsave" -> mode.comboMap.unsavePosition.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.unsavePosition.builder, propertyValue, new UnsavePosition(checkedPositionHistoryName(group2, keyMatcher.group(group4))), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "toggle-save" -> mode.comboMap.toggleSavePosition.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.toggleSavePosition.builder, propertyValue, new ToggleSavePosition(checkedPositionHistoryName(group2, keyMatcher.group(group4))), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "clear" -> mode.comboMap.clearPositionHistory.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.clearPositionHistory.builder, propertyValue, new ClearPositionHistory(checkedPositionHistoryName(group2, keyMatcher.group(group4))), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "cycle-next" -> mode.comboMap.cycleNextPosition.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.cycleNextPosition.builder, propertyValue, new CycleNextPosition(checkedPositionHistoryName(group2, keyMatcher.group(group4))), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "cycle-previous" -> mode.comboMap.cyclePreviousPosition.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.cyclePreviousPosition.builder, propertyValue, new CyclePreviousPosition(checkedPositionHistoryName(group2, keyMatcher.group(group4))), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "start" -> mode.comboMap.startAnimation.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.startAnimation.builder, propertyValue, new StartAnimation(checkedAnimationName(group2, keyMatcher.group(group4), animationConfigurationByName)), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "stop" -> mode.comboMap.stop.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.stop.builder, propertyValue, "commands".equals(keyMatcher.group(group4)) ? new StopCommands() : new StopAnimation(checkedAnimationName(group2, keyMatcher.group(group4), animationConfigurationByName)), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "select" -> mode.comboMap.select.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.select.builder, propertyValue, new SelectHintKey(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "deselect" -> mode.comboMap.deselect.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.deselect.builder, propertyValue, new DeselectHintKey(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "deselect-all" -> mode.comboMap.deselectAll.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.deselectAll.builder, propertyValue, new DeselectAllHintKeys(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "break-combo-preparation" -> mode.comboMap.breakComboPreparation.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.breakComboPreparation.builder,  propertyValue, new BreakComboPreparation(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "break-macro" -> mode.comboMap.breakMacro.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.breakMacro.builder, propertyValue, new BreakMacro(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "exit" -> mode.comboMap.exit.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.exit.builder, propertyValue, new Exit(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "restart" -> mode.comboMap.restart.parseReferenceOr(propertyKey, propertyValue,
-                    commandsByCombo -> setCommand(mode.comboMap.restart.builder, propertyValue, new Restart(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                    childPropertiesByParentProperty, nonRootPropertyKeys);
-            case "noop" -> {
-                if (keyMatcher.group(group3) == null)
-                    mode.comboMap.noop.parseReferenceOr(propertyKey, propertyValue,
-                            commandsByCombo -> setCommand(mode.comboMap.noop.builder, propertyValue, new Noop(""), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                            childPropertiesByParentProperty, nonRootPropertyKeys);
-                else
-                    setCommand(mode.comboMap.noop.builder, propertyValue, new Noop(keyMatcher.group(group4)),
-                            propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames);
-            }
-            case "set-variable" -> {
-                if (keyMatcher.group(group3) == null)
-                    throw new IllegalArgumentException(
-                            "set-variable requires a variable name: set-variable.<name>");
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "set-variable requires a variable name: set-variable.<name>");
-                else {
-                    String variableName = keyMatcher.group(group4);
-                    setCommand(mode.comboMap.setVariable.builder, propertyValue,
-                            new Command.SetVariable(variableName), propertyKey,
-                            defaultComboMoveDuration, keyAliases, appAliases, keyResolver,
-                            allVariableNames);
-                }
-            }
-            case "unset-variable" -> {
-                if (keyMatcher.group(group3) == null)
-                    throw new IllegalArgumentException(
-                            "unset-variable requires a variable name: unset-variable.<name>");
-                else if (keyMatcher.group(group4) == null)
-                    throw new IllegalArgumentException(
-                            "unset-variable requires a variable name: unset-variable.<name>");
-                else {
-                    String variableName = keyMatcher.group(group4);
-                    if (BuiltInVirtualKey.STATIC_KEY_NAMES.contains(variableName))
-                        throw new IllegalArgumentException(
-                                "Variable name '" + variableName +
-                                "' is a built-in virtual key and cannot be unset");
-                    setCommand(mode.comboMap.unsetVariable.builder, propertyValue,
-                            new Command.UnsetVariable(variableName), propertyKey,
-                            defaultComboMoveDuration, keyAliases, appAliases, keyResolver,
-                            allVariableNames);
-                }
-            }
-            case "reset-variables" -> {
-                mode.comboMap.resetVariables.parseReferenceOr(propertyKey, propertyValue,
-                        commandsByCombo -> setCommand(mode.comboMap.resetVariables.builder, propertyValue, new Command.ResetVariables(), propertyKey, defaultComboMoveDuration, keyAliases, appAliases, keyResolver, allVariableNames),
-                        childPropertiesByParentProperty, nonRootPropertyKeys);
-            }
             // @formatter:on
             default -> {
+                Property<Map<Combo, List<Command>>> commandProperty =
+                        mode.comboMap.commandPropertyByName.get(group2);
+                if (commandProperty != null) {
+                    commandProperty.parseReferenceOr(propertyKey, propertyValue,
+                            commandsByCombo -> setCommand(commandsByCombo, propertyValue,
+                                    command(commandName, modeReferences,
+                                            animationConfigurationByName),
+                                    propertyKey, defaultComboMoveDuration, keyAliases,
+                                    appAliases, keyResolver, allVariableNames),
+                            childPropertiesByParentProperty, nonRootPropertyKeys);
+                    return;
+                }
                 if (isIndicatorName(group2)) {
                     if (keyMatcher.group(group3) == null) {
                         if (!group2.equals("indicator"))
@@ -4622,6 +4147,215 @@ public class ConfigurationParser {
                            .add(command);
     }
 
+    /**
+     * The command of a name, written as in a property after the mode name: nudge.up, exit.
+     */
+    private static Command command(
+            String commandName, Set<String> modeReferences,
+            Map<String, AnimationConfiguration> animationConfigurationByName) {
+        int dotIndex = commandName.indexOf('.');
+        String propertyName = dotIndex < 0 ? commandName : commandName.substring(0, dotIndex);
+        String argument = dotIndex < 0 ? null : commandName.substring(dotIndex + 1);
+        return switch (propertyName) {
+            case "to" -> {
+                if (argument == null)
+                    throw new IllegalArgumentException("Invalid to (mode switch) property key");
+                modeReferences.add(checkModeReference(argument));
+                yield new SwitchMode(argument);
+            }
+            case "start-move" -> switch (argument) {
+                case "up" -> new StartMoveUp();
+                case "down" -> new StartMoveDown();
+                case "left" -> new StartMoveLeft();
+                case "right" -> new StartMoveRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid start-move property key");
+            };
+            case "stop-move" -> switch (argument) {
+                case "up" -> new StopMoveUp();
+                case "down" -> new StopMoveDown();
+                case "left" -> new StopMoveLeft();
+                case "right" -> new StopMoveRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid stop-move property key");
+            };
+            case "start-move-target" -> switch (argument) {
+                case "up" -> new StartMoveTargetUp();
+                case "down" -> new StartMoveTargetDown();
+                case "left" -> new StartMoveTargetLeft();
+                case "right" -> new StartMoveTargetRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid start-move-target property key");
+            };
+            case "stop-move-target" -> switch (argument) {
+                case "up" -> new StopMoveTargetUp();
+                case "down" -> new StopMoveTargetDown();
+                case "left" -> new StopMoveTargetLeft();
+                case "right" -> new StopMoveTargetRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid stop-move-target property key");
+            };
+            case "start-move-hotspots" -> switch (argument) {
+                case "up" -> new StartMoveHotspotsUp();
+                case "down" -> new StartMoveHotspotsDown();
+                case "left" -> new StartMoveHotspotsLeft();
+                case "right" -> new StartMoveHotspotsRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid start-move-hotspots property key");
+            };
+            case "stop-move-hotspots" -> switch (argument) {
+                case "up" -> new StopMoveHotspotsUp();
+                case "down" -> new StopMoveHotspotsDown();
+                case "left" -> new StopMoveHotspotsLeft();
+                case "right" -> new StopMoveHotspotsRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid stop-move-hotspots property key");
+            };
+            case "nudge" -> switch (argument) {
+                case "up" -> new NudgeUp();
+                case "down" -> new NudgeDown();
+                case "left" -> new NudgeLeft();
+                case "right" -> new NudgeRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid nudge property key");
+            };
+            case "nudge-target" -> switch (argument) {
+                case "up" -> new NudgeTargetUp();
+                case "down" -> new NudgeTargetDown();
+                case "left" -> new NudgeTargetLeft();
+                case "right" -> new NudgeTargetRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid nudge-target property key");
+            };
+            case "nudge-hotspots" -> switch (argument) {
+                case "up" -> new NudgeHotspotsUp();
+                case "down" -> new NudgeHotspotsDown();
+                case "left" -> new NudgeHotspotsLeft();
+                case "right" -> new NudgeHotspotsRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid nudge-hotspots property key");
+            };
+            case "press" -> switch (argument) {
+                case "left" -> new PressLeft();
+                case "middle" -> new PressMiddle();
+                case "right" -> new PressRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid press property key");
+            };
+            case "release" -> switch (argument) {
+                case "left" -> new ReleaseLeft();
+                case "middle" -> new ReleaseMiddle();
+                case "right" -> new ReleaseRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid release property key");
+            };
+            case "toggle" -> switch (argument) {
+                case "left" -> new ToggleLeft();
+                case "middle" -> new ToggleMiddle();
+                case "right" -> new ToggleRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid toggle property key");
+            };
+            case "start-wheel" -> switch (argument) {
+                case "up" -> new StartWheelUp();
+                case "down" -> new StartWheelDown();
+                case "left" -> new StartWheelLeft();
+                case "right" -> new StartWheelRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid start-wheel property key");
+            };
+            case "stop-wheel" -> switch (argument) {
+                case "up" -> new StopWheelUp();
+                case "down" -> new StopWheelDown();
+                case "left" -> new StopWheelLeft();
+                case "right" -> new StopWheelRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid stop-wheel property key");
+            };
+            case "shrink-overlay" -> switch (argument) {
+                case "up" -> new ShrinkOverlayUp();
+                case "down" -> new ShrinkOverlayDown();
+                case "left" -> new ShrinkOverlayLeft();
+                case "right" -> new ShrinkOverlayRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid shrink-overlay property key");
+            };
+            case "move-overlay-to" -> switch (argument) {
+                case "area-above" -> new MoveOverlayToAreaAbove();
+                case "area-below" -> new MoveOverlayToAreaBelow();
+                case "area-left" -> new MoveOverlayToAreaLeft();
+                case "area-right" -> new MoveOverlayToAreaRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid move-overlay-to property key");
+            };
+            case "move-target-to" -> switch (argument) {
+                case "mouse" -> new MoveTargetToMouse();
+                case "last-selected-hint" -> new MoveTargetToLastSelectedHint();
+                case "overlay-center" -> new MoveTargetToOverlayCenter();
+                case "cell-center" -> new MoveTargetToCellCenter();
+                case "cell-top" -> new MoveTargetToCellTop();
+                case "cell-bottom" -> new MoveTargetToCellBottom();
+                case "cell-left" -> new MoveTargetToCellLeft();
+                case "cell-right" -> new MoveTargetToCellRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid move-target-to property key");
+            };
+            case "move-to" -> switch (argument) {
+                case "target" -> new MoveToTarget();
+                case "last-selected-hint" -> new MoveToLastSelectedHint();
+                case "overlay-center" -> new MoveToOverlayCenter();
+                case "cell-center" -> new MoveToCellCenter();
+                case "cell-top" -> new MoveToCellTop();
+                case "cell-bottom" -> new MoveToCellBottom();
+                case "cell-left" -> new MoveToCellLeft();
+                case "cell-right" -> new MoveToCellRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid move-to property key");
+            };
+            case "save" -> new SavePosition(checkedPositionHistoryName(propertyName, argument));
+            case "unsave" ->
+                    new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
+            case "toggle-save" ->
+                    new ToggleSavePosition(checkedPositionHistoryName(propertyName, argument));
+            case "clear" ->
+                    new ClearPositionHistory(checkedPositionHistoryName(propertyName, argument));
+            case "cycle-next" ->
+                    new CycleNextPosition(checkedPositionHistoryName(propertyName, argument));
+            case "cycle-previous" ->
+                    new CyclePreviousPosition(checkedPositionHistoryName(propertyName, argument));
+            case "start" -> new StartAnimation(
+                    checkedAnimationName(propertyName, argument, animationConfigurationByName));
+            case "stop" -> "commands".equals(argument) ? new StopCommands() : new StopAnimation(
+                    checkedAnimationName(propertyName, argument, animationConfigurationByName));
+            case "select" -> new SelectHintKey();
+            case "deselect" -> new DeselectHintKey();
+            case "deselect-all" -> new DeselectAllHintKeys();
+            case "break-combo-preparation" -> new BreakComboPreparation();
+            case "break-macro" -> new BreakMacro();
+            case "exit" -> new Exit();
+            case "restart" -> new Restart();
+            case "noop" -> new Noop(argument == null ? "" : argument);
+            case "set-variable" -> {
+                if (argument == null)
+                    throw new IllegalArgumentException(
+                            "set-variable requires a variable name: set-variable.<name>");
+                yield new SetVariable(argument);
+            }
+            case "unset-variable" -> {
+                if (argument == null)
+                    throw new IllegalArgumentException(
+                            "unset-variable requires a variable name: unset-variable.<name>");
+                if (BuiltInVirtualKey.STATIC_KEY_NAMES.contains(argument))
+                    throw new IllegalArgumentException(
+                            "Variable name '" + argument +
+                            "' is a built-in virtual key and cannot be unset");
+                yield new UnsetVariable(argument);
+            }
+            case "reset-variables" -> new ResetVariables();
+            default -> throw new IllegalArgumentException("Invalid command " + commandName);
+        };
+    }
+
     private static List<Combo> parseCombos(String multiComboString,
                                            String label,
                                            ComboMoveDuration defaultComboMoveDuration,
@@ -5406,89 +5140,27 @@ public class ConfigurationParser {
 
       @SuppressWarnings("unchecked")
     private static class ComboMapConfigurationBuilder {
-        Property<Map<Combo, List<Command>>> to;
-        Property<Map<Combo, List<Command>>> startMove;
-        Property<Map<Combo, List<Command>>> stopMove;
-        Property<Map<Combo, List<Command>>> startMoveTarget;
-        Property<Map<Combo, List<Command>>> stopMoveTarget;
-        Property<Map<Combo, List<Command>>> startMoveHotspots;
-        Property<Map<Combo, List<Command>>> stopMoveHotspots;
-        Property<Map<Combo, List<Command>>> nudge;
-        Property<Map<Combo, List<Command>>> nudgeTarget;
-        Property<Map<Combo, List<Command>>> nudgeHotspots;
-        Property<Map<Combo, List<Command>>> press;
-        Property<Map<Combo, List<Command>>> release;
-        Property<Map<Combo, List<Command>>> toggle;
-        Property<Map<Combo, List<Command>>> startWheel;
-        Property<Map<Combo, List<Command>>> stopWheel;
-        Property<Map<Combo, List<Command>>> shrinkOverlay;
-        Property<Map<Combo, List<Command>>> moveOverlayTo;
-        Property<Map<Combo, List<Command>>> moveTargetTo;
-        Property<Map<Combo, List<Command>>> moveTo;
-        Property<Map<Combo, List<Command>>> savePosition;
-        Property<Map<Combo, List<Command>>> unsavePosition;
-        Property<Map<Combo, List<Command>>> toggleSavePosition;
-        Property<Map<Combo, List<Command>>> clearPositionHistory;
-        Property<Map<Combo, List<Command>>> cycleNextPosition;
-        Property<Map<Combo, List<Command>>> cyclePreviousPosition;
-        Property<Map<Combo, List<Command>>> startAnimation;
-        Property<Map<Combo, List<Command>>> stop;
-        Property<Map<Combo, List<Command>>> breakComboPreparation;
-        Property<Map<Combo, List<Command>>> breakMacro;
-        Property<Map<Combo, List<Command>>> exit;
-        Property<Map<Combo, List<Command>>> restart;
+        /** A combo gets the commands of these properties in this order. */
+        static final List<String> commandPropertyNames = List.of("select", "deselect",
+                "deselect-all", "to", "start-move", "stop-move", "start-move-target",
+                "stop-move-target", "start-move-hotspots", "stop-move-hotspots", "nudge",
+                "nudge-target", "nudge-hotspots", "shrink-overlay", "move-overlay-to",
+                "move-target-to", "move-to", "press", "release", "toggle", "start-wheel",
+                "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
+                "cycle-previous", "start", "stop", "break-combo-preparation", "break-macro",
+                "exit", "restart", "noop", "set-variable", "unset-variable", "reset-variables");
+        final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
+                new LinkedHashMap<>();
         Property<Map<Combo, List<Command>>> macro;
         Property<Map<Combo, List<Command>>> mutateMode;
-        Property<Map<Combo, List<Command>>> noop;
-        Property<Map<Combo, List<Command>>> setVariable;
-        Property<Map<Combo, List<Command>>> unsetVariable;
-        Property<Map<Combo, List<Command>>> resetVariables;
-        Property<Map<Combo, List<Command>>> select;
-        Property<Map<Combo, List<Command>>> deselect;
-        Property<Map<Combo, List<Command>>> deselectAll;
 
         public ComboMapConfigurationBuilder(String modeName,
                                             Map<PropertyKey, Property<?>> propertyByKey) {
-            to = new ComboMapProperty("to", modeName, propertyByKey);
-            startMove = new ComboMapProperty("start-move", modeName, propertyByKey);
-            stopMove = new ComboMapProperty("stop-move", modeName, propertyByKey);
-            startMoveTarget = new ComboMapProperty("start-move-target", modeName, propertyByKey);
-            stopMoveTarget = new ComboMapProperty("stop-move-target", modeName, propertyByKey);
-            startMoveHotspots = new ComboMapProperty("start-move-hotspots", modeName, propertyByKey);
-            stopMoveHotspots = new ComboMapProperty("stop-move-hotspots", modeName, propertyByKey);
-            nudge = new ComboMapProperty("nudge", modeName, propertyByKey);
-            nudgeTarget = new ComboMapProperty("nudge-target", modeName, propertyByKey);
-            nudgeHotspots = new ComboMapProperty("nudge-hotspots", modeName, propertyByKey);
-            press = new ComboMapProperty("press", modeName, propertyByKey);
-            release = new ComboMapProperty("release", modeName, propertyByKey);
-            toggle = new ComboMapProperty("toggle", modeName, propertyByKey);
-            startWheel = new ComboMapProperty("start-wheel", modeName, propertyByKey);
-            stopWheel = new ComboMapProperty("stop-wheel", modeName, propertyByKey);
-            shrinkOverlay = new ComboMapProperty("shrink-overlay", modeName, propertyByKey);
-            moveOverlayTo = new ComboMapProperty("move-overlay-to", modeName, propertyByKey);
-            moveTargetTo = new ComboMapProperty("move-target-to", modeName, propertyByKey);
-            moveTo = new ComboMapProperty("move-to", modeName, propertyByKey);
-            savePosition = new ComboMapProperty("save", modeName, propertyByKey);
-            unsavePosition = new ComboMapProperty("unsave", modeName, propertyByKey);
-            toggleSavePosition = new ComboMapProperty("toggle-save", modeName, propertyByKey);
-            clearPositionHistory = new ComboMapProperty("clear", modeName, propertyByKey);
-            cycleNextPosition = new ComboMapProperty("cycle-next", modeName, propertyByKey);
-            cyclePreviousPosition = new ComboMapProperty("cycle-previous", modeName, propertyByKey);
-            startAnimation = new ComboMapProperty("start", modeName, propertyByKey);
-            stop = new ComboMapProperty("stop", modeName, propertyByKey);
-            breakComboPreparation = new ComboMapProperty("break-combo-preparation", modeName, propertyByKey);
-            breakMacro = new ComboMapProperty("break-macro", modeName, propertyByKey);
-            exit = new ComboMapProperty("exit", modeName, propertyByKey);
-            restart = new ComboMapProperty("restart", modeName, propertyByKey);
+            for (String commandPropertyName : commandPropertyNames)
+                commandPropertyByName.put(commandPropertyName,
+                        new ComboMapProperty(commandPropertyName, modeName, propertyByKey));
             macro = new ComboMapProperty("macro", modeName, propertyByKey);
             mutateMode = new ComboMapProperty("mutate-mode", modeName, propertyByKey);
-            noop = new ComboMapProperty("noop", modeName, propertyByKey);
-            setVariable = new ComboMapProperty("set-variable", modeName, propertyByKey);
-            unsetVariable = new ComboMapProperty("unset-variable", modeName, propertyByKey);
-            resetVariables = new ComboMapProperty("reset-variables", modeName, propertyByKey);
-            select = new ComboMapProperty("select", modeName, propertyByKey);
-            deselect = new ComboMapProperty("deselect", modeName, propertyByKey);
-            deselectAll = new ComboMapProperty("deselect-all", modeName, propertyByKey);
         }
 
           private static class ComboMapProperty extends Property<Map<Combo, List<Command>>> {
@@ -5540,46 +5212,11 @@ public class ConfigurationParser {
 
         public Map<Combo, List<Command>> commandsByCombo() {
             Map<Combo, List<Command>> commandsByCombo = new LinkedHashMap<>();
-            add(commandsByCombo, select.builder);
-            add(commandsByCombo, deselect.builder);
-            add(commandsByCombo, deselectAll.builder);
-            add(commandsByCombo, to.builder);
-            add(commandsByCombo, startMove.builder);
-            add(commandsByCombo, stopMove.builder);
-            add(commandsByCombo, startMoveTarget.builder);
-            add(commandsByCombo, stopMoveTarget.builder);
-            add(commandsByCombo, startMoveHotspots.builder);
-            add(commandsByCombo, stopMoveHotspots.builder);
-            add(commandsByCombo, nudge.builder);
-            add(commandsByCombo, nudgeTarget.builder);
-            add(commandsByCombo, nudgeHotspots.builder);
-            add(commandsByCombo, shrinkOverlay.builder);
-            add(commandsByCombo, moveOverlayTo.builder);
-            add(commandsByCombo, moveTargetTo.builder);
-            add(commandsByCombo, moveTo.builder);
-            add(commandsByCombo, press.builder);
-            add(commandsByCombo, release.builder);
-            add(commandsByCombo, toggle.builder);
-            add(commandsByCombo, startWheel.builder);
-            add(commandsByCombo, stopWheel.builder);
-            add(commandsByCombo, savePosition.builder);
-            add(commandsByCombo, unsavePosition.builder);
-            add(commandsByCombo, toggleSavePosition.builder);
-            add(commandsByCombo, clearPositionHistory.builder);
-            add(commandsByCombo, cycleNextPosition.builder);
-            add(commandsByCombo, cyclePreviousPosition.builder);
-            add(commandsByCombo, startAnimation.builder);
-            add(commandsByCombo, stop.builder);
-            add(commandsByCombo, breakComboPreparation.builder);
-            add(commandsByCombo, breakMacro.builder);
-            add(commandsByCombo, exit.builder);
-            add(commandsByCombo, restart.builder);
+            for (Property<Map<Combo, List<Command>>> commandProperty :
+                    commandPropertyByName.values())
+                add(commandsByCombo, commandProperty.builder);
             add(commandsByCombo, macro.builder);
             add(commandsByCombo, mutateMode.builder);
-            add(commandsByCombo, noop.builder);
-            add(commandsByCombo, setVariable.builder);
-            add(commandsByCombo, unsetVariable.builder);
-            add(commandsByCombo, resetVariables.builder);
             return commandsByCombo;
         }
 
