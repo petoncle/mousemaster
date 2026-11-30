@@ -182,7 +182,7 @@ class HintLabelAlignmentTest {
                     cellHeight * (labelIndex / 2 + 0.5), cellWidth, cellHeight,
                     keys(boxLabels.get(labelIndex)), null));
         List<DrawnHint> drawnHints = drawnHints(
-                boxProperties(0.5) + "hint-mode.overlay.box-width-percent=0\n", hints,
+                boxProperties(0.5) + "hint-mode.overlay.box-width-percent=0\n", hints, List.of(),
                 new Rectangle(0, 0, 2 * cellWidth, 2 * cellHeight), screenScale, cellWidth,
                 cellHeight);
         List<String> wrongBoxes = inkOutsideBoxes(drawnHints, "");
@@ -194,7 +194,8 @@ class HintLabelAlignmentTest {
     }
 
     /** Outside a grid, a box holds its text, or from a spacing of 0.5 its columns as wide as the
-     *  widest key, and the padding: a spacing above 0.5 acts as 0.5. */
+     *  widest key, and the padding: a spacing above 0.5 acts as 0.5. A saved hint's box is
+     *  measured in the saved font. */
     @Test
     void aBoxOutsideAGridHoldsItsTextOrItsColumns() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
@@ -206,33 +207,43 @@ class HintLabelAlignmentTest {
         for (int labelIndex = 0; labelIndex < boxLabels.size(); labelIndex++)
             hints.add(new Hint(areaWidth * (labelIndex + 0.5), areaWidth / 2d, -1, -1,
                     keys(boxLabels.get(labelIndex)), null));
-        FontStyle fontStyle = fontStyle(boxFontName(), 10, FontWeight.BOLD);
-        QFontMetrics metrics = QtHintFont.qtHintFontStyle(
-                new HintFontStyle(fontStyle, 0, fontStyle, fontStyle, fontStyle), null,
-                screenScale, white).defaultStyle().metrics();
-        double columnsWidth = 2 * boxLabels.stream()
-                                           .flatMap(label -> keys(label).stream())
-                                           .mapToDouble(key -> QtHintFont.horizontalAdvance(
-                                                   metrics, key.hintLabel()))
-                                           .max()
-                                           .orElseThrow();
-        int padding = (int) Math.round(3 * screenScale);
+        List<Hint> savedHints = List.of(hints.get(1), hints.get(3));
+        int horizontalPadding = (int) Math.round(3 * screenScale);
+        int verticalPadding = (int) Math.round(2 * screenScale);
         List<String> wrongBoxes = new ArrayList<>();
         for (double fontSpacingPercent : new double[] {0, 0.5, 0.7, 1}) {
-            List<DrawnHint> drawnHints = drawnHints(boxProperties(fontSpacingPercent), hints,
+            List<DrawnHint> drawnHints = drawnHints(boxProperties(fontSpacingPercent) + """
+                            hint-mode.overlay.saved-font-size=14
+                            hint-mode.overlay.box-vertical-padding=2
+                            """, hints, savedHints,
                     new Rectangle(0, 0, boxLabels.size() * areaWidth, areaWidth), screenScale,
                     areaWidth, areaWidth);
             wrongBoxes.addAll(inkOutsideBoxes(drawnHints, " at spacing " + fontSpacingPercent));
             for (DrawnHint drawnHint : drawnHints) {
+                FontStyle fontStyle = fontStyle(boxFontName(),
+                        savedHints.contains(drawnHint.hint()) ? 14 : 10, FontWeight.BOLD);
+                QFontMetrics metrics = QtHintFont.qtHintFontStyle(
+                        new HintFontStyle(fontStyle, 0, fontStyle, fontStyle, fontStyle), null,
+                        screenScale, white).defaultStyle().metrics();
                 String text = drawnHint.hint().keySequence().stream().map(Key::hintLabel)
                                        .collect(Collectors.joining());
+                double columnsWidth = 2 * boxLabels.stream()
+                                                   .flatMap(label -> keys(label).stream())
+                                                   .mapToDouble(key -> QtHintFont.horizontalAdvance(
+                                                           metrics, key.hintLabel()))
+                                                   .max()
+                                                   .orElseThrow();
                 double width = fontSpacingPercent < 0.5 ?
                         QtHintFont.horizontalAdvance(metrics, text) : columnsWidth;
-                int expectedBoxWidth = (int) Math.ceil(width * qtScaleFactor) + 2 * padding;
-                if (drawnHint.box().width() != expectedBoxWidth)
-                    wrongBoxes.add(String.format("%s at spacing %s: box %d wide, %d expected",
+                int expectedBoxWidth =
+                        (int) Math.ceil(width * qtScaleFactor) + 2 * horizontalPadding;
+                int expectedBoxHeight =
+                        (int) Math.round(metrics.height() * qtScaleFactor) + 2 * verticalPadding;
+                if (drawnHint.box().width() != expectedBoxWidth ||
+                    drawnHint.box().height() != expectedBoxHeight)
+                    wrongBoxes.add(String.format("%s at spacing %s: box %dx%d, %dx%d expected",
                             text, fontSpacingPercent, drawnHint.box().width(),
-                            expectedBoxWidth));
+                            drawnHint.box().height(), expectedBoxWidth, expectedBoxHeight));
             }
         }
         assertTrue(wrongBoxes.isEmpty(), String.join("\n", wrongBoxes));
@@ -317,10 +328,11 @@ class HintLabelAlignmentTest {
     /** Each hint's box, and where its keys ink in the area around its center, from the mesh of
      *  the config's hint-mode drawn off the screen. */
     private static List<DrawnHint> drawnHints(String properties, List<Hint> hints,
-                                              Rectangle screenRectangle, double screenScale,
-                                              int areaWidth, int areaHeight)
+                                              List<Hint> savedHints, Rectangle screenRectangle,
+                                              double screenScale, int areaWidth, int areaHeight)
             throws IOException {
-        return drawn(properties, new HintMesh.HintMeshBuilder().hints(hints),
+        return drawn(properties,
+                new HintMesh.HintMeshBuilder().hints(hints).savedHints(savedHints),
                 new Screen(screenRectangle, 96, screenScale), (image, hintMeshRenderer) -> {
                     List<DrawnHint> drawnHints = new ArrayList<>();
                     for (Hint hint : hints) {

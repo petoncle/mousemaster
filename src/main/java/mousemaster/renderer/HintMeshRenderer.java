@@ -1757,9 +1757,12 @@ public final class HintMeshRenderer {
         }
         List<Key> labelOverride = style.labelOverride();
         boolean labelOverridden = labelOverride != null && !labelOverride.isEmpty();
-        double hintKeyMaxXAdvance = hintKeyMaxXAdvance(hints,
+        double unsavedHintKeyMaxXAdvance = hintKeyMaxXAdvance(hints,
                 labelOverridden ? labelOverride : List.of(),
                 labelFontStyle.defaultStyle().metrics());
+        double savedHintKeyMaxXAdvance = savedHints.isEmpty() ? 0 : hintKeyMaxXAdvance(hints,
+                labelOverridden ? labelOverride : List.of(),
+                savedLabelFontStyle.defaultStyle().metrics());
 //            hintKeyMaxXAdvance = metrics.maxWidth();
         List<HintBox> hintBoxes = new ArrayList<>();
         List<HintLabel> hintLabels = new ArrayList<>();
@@ -1774,12 +1777,15 @@ public final class HintMeshRenderer {
             if (!selectable && !hintSaved)
                 continue;
             List<Key> labelKeys = labelOverridden ? labelOverride : hint.keySequence();
-            int lineHeight = labelFontStyle.defaultStyle().metrics().height();
+            QtHintFontStyle hintLabelFontStyle = hintSaved ? savedLabelFontStyle : labelFontStyle;
+            double hintKeyMaxXAdvance =
+                    hintSaved ? savedHintKeyMaxXAdvance : unsavedHintKeyMaxXAdvance;
+            int lineHeight = hintLabelFontStyle.defaultStyle().metrics().height();
             // A cell is in pixels, as the padding and the grid's own cell are, but metrics are
             // in the points Qt draws text in. Outside a grid, the label is its text, or its
             // columns.
-            double advancePixels = (labelFontStyle.fontSpacingPercent() < 0.5 ?
-                    QtHintFont.horizontalAdvance(labelFontStyle.defaultStyle().metrics(),
+            double advancePixels = (hintLabelFontStyle.fontSpacingPercent() < 0.5 ?
+                    QtHintFont.horizontalAdvance(hintLabelFontStyle.defaultStyle().metrics(),
                             labelKeys.stream().map(Key::hintLabel).collect(Collectors.joining())) :
                     hintKeyMaxXAdvance * labelKeys.size()) * qtScaleFactor;
             double lineHeightPixels = lineHeight * qtScaleFactor;
@@ -1813,8 +1819,7 @@ public final class HintMeshRenderer {
                             (int) Math.round(fullBoxWidth), (int) Math.round(fullBoxHeight),
                             labelOverridden ? -1 :
                                     (style.prefixInBackground() ? -1 : hintMesh.prefixLength()),
-                            hintSaved ? savedLabelFontStyle : labelFontStyle,
-                            hintKeyMaxXAdvance,
+                            hintLabelFontStyle, hintKeyMaxXAdvance,
                             labelOverridden || !selectable ? -1 :
                                     (hintMesh.selectedKeySequence().size() - 1
                                     - (style.prefixInBackground() && hintMesh.prefixLength() != -1 ? prefix.size() : 0)),
