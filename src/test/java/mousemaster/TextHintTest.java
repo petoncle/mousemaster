@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.DesktopChanges;
 import mousemaster.platform.MouseController;
@@ -33,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TextHintTest {
 
     private final List<Locale> readLanguages = new ArrayList<>();
+    private final List<OcrEngine> readEngines = new ArrayList<>();
     private List<TextBlock> blocks = List.of(new TextBlock(List.of(
             List.of(word("foo.bar(baz)", new Rectangle(0, 0, 120, 20)),
                     word("qux", new Rectangle(130, 0, 30, 20))),
@@ -253,6 +255,17 @@ class TextHintTest {
         assertEquals(19, hintManager.hintMesh().hints().size());
     }
 
+    @Test
+    void aSwitchToAModeWithAnotherOcrEngineScansAgain() throws IOException {
+        HintManager hintManager = hintManager(textHintMode("word") + """
+                text-hint-mode.to.fast-mode=+f
+                fast-mode=text-hint-mode
+                fast-mode.overlay.ocr-engine=fast
+                """);
+        hintManager.modeChanged(modeMap.get("fast-mode"));
+        assertTrue(hintManager.waitingForUiElements());
+    }
+
     /** The mouse moves after the scan, and the target follows it. */
     @Test
     void aSwitchToAModeWithAnotherUiOrderOrdersTheHintsOfTheLastScanFromWhereThePointIs()
@@ -305,6 +318,13 @@ class TextHintTest {
         hintRectangles(textHintMode("word"));
         hintRectangles(textHintMode("word") + "text-hint-mode.overlay.ocr-language=fr-FR\n");
         assertEquals(Arrays.asList(null, Locale.forLanguageTag("fr-FR")), readLanguages);
+    }
+
+    @Test
+    void theReaderReadsWithTheEngineOfOcrEngine() throws IOException {
+        hintRectangles(textHintMode("word"));
+        hintRectangles(textHintMode("word") + "text-hint-mode.overlay.ocr-engine=fast\n");
+        assertEquals(List.of(OcrEngine.ACCURATE, OcrEngine.FAST), readEngines);
     }
 
     @Test
@@ -971,8 +991,9 @@ class TextHintTest {
                 configuration.textByRegisterName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
-                new Vision(overlay, () -> (captures, language) -> {
+                new Vision(overlay, () -> (captures, language, engine) -> {
                     readLanguages.add(language);
+                    readEngines.add(engine);
                     return new RecognizedText(blocks);
                 }), Instant::now);
         mouseManager.modeChanged(mode);

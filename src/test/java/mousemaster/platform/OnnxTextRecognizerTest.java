@@ -1,5 +1,6 @@
 package mousemaster.platform;
 
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.MousemasterApplication;
 import mousemaster.Point;
 import mousemaster.RecognizedText;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import javax.imageio.ImageIO;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,23 +27,33 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OnnxTextRecognizerTest {
 
+    private static final Path visionDirectory = Path.of("src/test/resources/vision");
+
     private final TextRecognizer recognizer =
             new OnnxTextRecognizer(MousemasterApplication::resourceStream);
 
     @Test
-    void aWordHasItsBoxInDesktopCoordinates() throws IOException {
-        List<Word> firstLine = recognizer.recognize(List.of(capture("hn.png", 2)), null)
-                                         .blocks().getFirst().lines().getFirst();
-        assertTrue(firstLine.stream().anyMatch(word -> word.text().equals("News") &&
-                                                       word.rectangle().contains(624, 61)));
+    void eachEngineGivesAWordItsBoxInDesktopCoordinates() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(recognizer.recognize(
+                                       List.of(capture(visionDirectory.resolve("hn.png"), 2)),
+                                       null, engine)
+                               .blocks()
+                               .stream()
+                               .flatMap(block -> block.lines().stream())
+                               .flatMap(List::stream)
+                               .anyMatch(word -> word.text().equals("News") &&
+                                                 word.rectangle().contains(624, 61)),
+                       engine.name());
     }
 
     /** The rectangle of a line grows around its text and stops at the edges of the capture. The
      *  bottom edge of this page goes through its last line. */
     @Test
     void eachWordIsInsideItsCapture() throws IOException {
-        DesktopCapture capture = capture("github.png", 2);
-        for (TextBlock block : recognizer.recognize(List.of(capture), null).blocks())
+        DesktopCapture capture = capture(visionDirectory.resolve("github.png"), 2);
+        for (TextBlock block :
+                recognizer.recognize(List.of(capture), null, OcrEngine.ACCURATE).blocks())
             for (List<Word> line : block.lines())
                 for (Word word : line)
                     assertEquals(word.rectangle(), word.rectangle().intersection(capture.rectangle()));
@@ -54,7 +64,8 @@ class OnnxTextRecognizerTest {
     void eachLineIsReadInItsScript() throws IOException {
         List<String> lines = new ArrayList<>();
         for (TextBlock block : recognizer.recognize(
-                List.of(capture("scripts.png", 2)), null).blocks())
+                List.of(capture(visionDirectory.resolve("scripts.png"), 2)), null,
+                OcrEngine.ACCURATE).blocks())
             for (List<Word> line : block.lines())
                 lines.add(String.join(" ", line.stream().map(Word::text).toList()));
         assertEquals(List.of("The quick brown fox jumps over the lazy dog.",
@@ -67,7 +78,7 @@ class OnnxTextRecognizerTest {
     private static List<Rectangle> htmlBlocks() throws IOException {
         List<Rectangle> htmlBlocks = new ArrayList<>();
         for (String row : Files.readAllLines(
-                Path.of("src/test/resources/vision/blocks-blocks.tsv"))) {
+                visionDirectory.resolve("blocks-blocks.tsv"))) {
             String[] parts = row.split("\t");
             int x = Integer.parseInt(parts[0]), y = Integer.parseInt(parts[1]);
             htmlBlocks.add(new Rectangle(x, y, Integer.parseInt(parts[2]) - x,
@@ -81,7 +92,8 @@ class OnnxTextRecognizerTest {
         List<Rectangle> htmlBlocks = htmlBlocks();
         List<Set<Integer>> htmlBlockIndexesOfBlocks = new ArrayList<>();
         for (TextBlock block : recognizer.recognize(
-                List.of(capture("blocks.png", 2)), null).blocks()) {
+                List.of(capture(visionDirectory.resolve("blocks.png"), 2)), null,
+                OcrEngine.ACCURATE).blocks()) {
             Set<Integer> htmlBlockIndexes = new TreeSet<>();
             for (List<Word> line : block.lines())
                 for (Word word : line)
@@ -108,8 +120,9 @@ class OnnxTextRecognizerTest {
         Set<Integer> bar = Set.of(0, 1), underTheBar = Set.of(2, 3, 4, 5, 6, 7, 8, 9, 10),
                 article = Set.of(3, 4, 5), listing = Set.of(4, 5),
                 cards = Set.of(6, 7, 8, 9, 10), settings = Set.of(8, 9, 10);
-        List<TextBlock> blocks =
-                recognizer.recognize(List.of(capture("blocks.png", 2)), null).blocks();
+        List<TextBlock> blocks = recognizer.recognize(
+                List.of(capture(visionDirectory.resolve("blocks.png"), 2)), null,
+                OcrEngine.ACCURATE).blocks();
         RecognizedText text = new RecognizedText(blocks);
         List<Point> firstWordCenters = blocks.stream()
                 .map(block -> block.lines().getFirst().getFirst().rectangle().center())
@@ -133,11 +146,12 @@ class OnnxTextRecognizerTest {
         int characterCount = 0, offCharacterCount = 0;
         for (String page : List.of("characters", "blocks")) {
             List<String[]> pageCharacters = Files.readAllLines(
-                    Path.of("src/test/resources/vision/" + page + "-characters.tsv")).stream()
+                    visionDirectory.resolve(page + "-characters.tsv")).stream()
                                                  .map(row -> row.split("\t", -1))
                                                  .toList();
-            for (TextBlock block : recognizer.recognize(
-                    List.of(capture(page + ".png", 2)), null).blocks()) {
+            DesktopCapture capture = capture(visionDirectory.resolve(page + ".png"), 2);
+            for (TextBlock block :
+                    recognizer.recognize(List.of(capture), null, OcrEngine.ACCURATE).blocks()) {
                 for (List<Word> line : block.lines()) {
                     for (Word word : line) {
                         List<String[]> wordCharacters = new ArrayList<>();
@@ -174,8 +188,8 @@ class OnnxTextRecognizerTest {
     }
 
     /** Scaled down as Vision does: by 2 for a screen at 300%, not for a screen at 100%. */
-    static DesktopCapture capture(String name, int downscale) throws IOException {
-        BufferedImage source = ImageIO.read(new File("src/test/resources/vision/" + name));
+    static DesktopCapture capture(Path file, int downscale) throws IOException {
+        BufferedImage source = ImageIO.read(file.toFile());
         int width = source.getWidth() / downscale, height = source.getHeight() / downscale;
         BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         scaled.getGraphics().drawImage(

@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.DesktopChanges;
@@ -115,7 +116,7 @@ public class VisionTest {
                             }
                             default -> null;
                         });
-        return new Vision(overlay, () -> (captures, language) -> {
+        return new Vision(overlay, () -> (captures, language, engine) -> {
             detectionCount++;
             return new RecognizedText(List.of());
         });
@@ -438,8 +439,8 @@ public class VisionTest {
     @Test
     public void aScanOfAnAreaThatDidNotChangeTakesTheTextOfTheLastScan() throws Exception {
         Vision vision = visionOfAWatchedScreen();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(1, captureCount);
         assertEquals(1, detectionCount);
     }
@@ -447,10 +448,10 @@ public class VisionTest {
     @Test
     public void aScanOfAnAreaThatChangedReadsItAgain() throws Exception {
         Vision vision = visionOfAWatchedScreen();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         desktopChanges.add(List.of(new Rectangle(450, 350, 100, 100)));
         screenPixels = new byte[] {1};
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(2, captureCount);
         assertEquals(2, detectionCount);
     }
@@ -459,9 +460,9 @@ public class VisionTest {
     public void aScanOfAnAreaThatChangedBackToItsPixelsTakesTheTextOfTheLastScan()
             throws Exception {
         Vision vision = visionOfAWatchedScreen();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         desktopChanges.add(List.of(new Rectangle(450, 350, 100, 100)));
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(2, captureCount);
         assertEquals(1, detectionCount);
     }
@@ -469,9 +470,9 @@ public class VisionTest {
     @Test
     public void aScanOfAnAreaAfterAChangeOutsideItTakesTheTextOfTheLastScan() throws Exception {
         Vision vision = visionOfAWatchedScreen();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         desktopChanges.add(List.of(new Rectangle(1800, 1040, 120, 40)));
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(1, captureCount);
     }
 
@@ -481,35 +482,44 @@ public class VisionTest {
         Set<Screen> twoScreens = Set.of(new Screen(screenRectangle, 96, 1),
                 new Screen(new Rectangle(1920, 0, 1920, 1080), 96, 1));
         Rectangle area = new Rectangle(1800, 100, 400, 300);
-        vision.startReadText(twoScreens, area, OcrUnit.WORD, null).get();
-        vision.startReadText(twoScreens, area, OcrUnit.WORD, null).get();
+        vision.startReadText(twoScreens, area, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
+        vision.startReadText(twoScreens, area, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(4, captureCount);
     }
 
     @Test
     public void aSecondWatchOfTheScreenKeepsTheTextOfTheLastScan() throws Exception {
         Vision vision = visionOfAWatchedScreen();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         desktopChanges.watch(screenRectangle);
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(1, captureCount);
     }
 
     @Test
     public void aScanBeforeTheWatchGivesNoTextWithoutACapture() throws Exception {
         Vision vision = vision();
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         desktopChanges.watch(screenRectangle);
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(2, captureCount);
+    }
+
+    @Test
+    public void aScanWithAnotherEngineReadsTheAreaAgain() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.FAST).get();
+        assertEquals(2, captureCount);
+        assertEquals(2, detectionCount);
     }
 
     @Test
     public void aScanTakesTheTextOfTheBackgroundScan() throws Exception {
         Vision vision = visionOfAWatchedScreen();
-        vision.startBackgroundScan(screens, textArea, null);
+        vision.startBackgroundScan(screens, textArea, null, OcrEngine.ACCURATE);
         assertEquals(1, captureCount);
-        vision.startReadText(screens, textArea, OcrUnit.WORD, null).get();
+        vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(1, captureCount);
         assertEquals(1, detectionCount);
     }

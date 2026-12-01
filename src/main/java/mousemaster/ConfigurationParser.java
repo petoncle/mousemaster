@@ -383,6 +383,7 @@ public class ConfigurationParser {
         hintMeshTypeBuilder.visionMinSize(0d);
         hintMeshTypeBuilder.ocrUnit(HintMeshType.OcrUnit.WORD);
         hintMeshTypeBuilder.boxCenter(HintMeshType.BoxCenter.CELL_CENTER);
+        hintMeshTypeBuilder.ocrEngine(HintMeshType.OcrEngine.ACCURATE);
         return hintMesh;
     }
 
@@ -3744,6 +3745,7 @@ public class ConfigurationParser {
             case "ocr-unit" -> ModePropertyHandler.of(prefix.append("type", "unit"), v -> parseOcrUnit("overlay.ocr-unit", v), v -> hintMeshBuilder.type().ocrUnit(v));
             case "box-center" -> ModePropertyHandler.of(prefix.append("type", "boxCenter"), v -> parseBoxCenter("overlay.box-center", v), v -> hintMeshBuilder.type().boxCenter(v));
             case "ocr-language" -> ModePropertyHandler.of(prefix.append("type", "language"), v -> parseOcrLanguage("overlay.ocr-language", v), v -> hintMeshBuilder.type().ocrLanguage(v));
+            case "ocr-engine" -> ModePropertyHandler.of(prefix.append("type", "engine"), v -> parseOcrEngine("overlay.ocr-engine", v), v -> hintMeshBuilder.type().ocrEngine(v));
             // Area = size + center. Mutations set the record component directly
             // (the mutator keeps the sibling component), so no Function is needed.
             case "area" -> ModePropertyHandler.of(prefix.append("type", "area", "size", "source"), v -> parseOverlayAreaSizeSource("overlay.area", v), v -> hintMeshBuilder.type().area().source(v));
@@ -4479,6 +4481,17 @@ public class ConfigurationParser {
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " + List.of("cell-center", "next-character"));
+        };
+    }
+
+    private static HintMeshType.OcrEngine parseOcrEngine(String propertyKey,
+                                                         String propertyValue) {
+        return switch (propertyValue) {
+            case "accurate" -> HintMeshType.OcrEngine.ACCURATE;
+            case "fast" -> HintMeshType.OcrEngine.FAST;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("accurate", "fast"));
         };
     }
 
@@ -5311,6 +5324,8 @@ public class ConfigurationParser {
                     builder.type().boxCenter(parent.type().boxCenter());
                 if (builder.type().ocrLanguage() == null)
                     builder.type().ocrLanguage(parent.type().ocrLanguage());
+                if (builder.type().ocrEngine() == null)
+                    builder.type().ocrEngine(parent.type().ocrEngine());
                 if (builder.type().positionHistoryName() == null)
                     builder.type().positionHistoryName(parent.type().positionHistoryName());
                 for (var parentEntry : parent.type()

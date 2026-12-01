@@ -1,0 +1,1020 @@
+package mousemaster;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import static mousemaster.platform.DesktopCapture.bytesPerPixel;
+
+/** The text lines of a capture, found in its ink without a model. */
+public final class TextLineFinder {
+
+    private static final int minimumWidthToHalve = 2560;
+    /** A line taller than this would take in its neighbors once grown by its margins. */
+    private static final int maximumGlyphHeight = 90;
+    private static final int minimumGlyphHeight = 5;
+    private static final int maximumSeparatorHeight = 3;
+    private static final int minimumSeparatorAspectRatio = 12;
+    /** 口 looks like a border, but a border around text is wider. */
+    private static final double minimumBorderAspectRatio = 1.5;
+    private static final int minimumBorderHeight = 8;
+    private static final double minimumBorderEdgeInkPercent = 0.6;
+    private static final int borderThickness = 3;
+    /** A run of touching Chinese characters looks like a border but inks its inside. */
+    private static final double maximumBorderInnerInkPercent = 0.05;
+    private static final int minimumPaneHeight = 12;
+    private static final double minimumInnerComponentHeightPercent = 0.1;
+    private static final int minimumPaneAspectRatio = 2;
+    private static final int minimumPaneToInnerComponentHeightRatio = 2;
+    private static final double minimumPaneEnclosedPercent = 0.15;
+    private static final double minimumNarrowerPieceXOverlapPercent = 0.5;
+    private static final double maximumStackedSizePercent = 0.6;
+    private static final double maximumStackGapToLargerPieceHeightRatio = 0.3;
+    private static final double maximumSmallerPieceYOverlapPercent = 0.5;
+    private static final double maximumGlyphToTallestPieceHeightRatio = 2.6;
+    private static final double maximumJoinGapToTallerGlyphHeightRatio = 1.6;
+    private static final double maximumJoinTallerToShorterGlyphHeightRatio = 2.5;
+    private static final double maximumJoinCenterOffsetToShorterGlyphHeightRatio = 0.6;
+    private static final double minimumTwoRowGroupToMedianPieceHeightRatio = 1.8;
+    private static final double maximumDividingPixelRowCoveragePercent = 0.25;
+    /** A piece taller than the maximum holds touching letters of two rows. */
+    private static final double minimumLetterToMedianHeightRatio = 0.7,
+            maximumLetterToMedianHeightRatio = 1.5;
+    private static final double maximumJoinGapToTallerRowHeightRatio = 0.5;
+    private static final double maximumJoinXOverlapToShorterRowHeightRatio = 0.5;
+    private static final double minimumJoinShorterBandOverlapPercent = 0.5;
+    private static final double maximumJoinTallerToShorterBandHeightRatio = 2.0;
+    private static final double minimumWordGapToRowHeightRatio = 0.15;
+    private static final double maximumWordGapToRowHeightRatio = 1.4;
+    private static final int maximumBarWidth = 2;
+    private static final double maximumBarWidthToHeightRatio = 0.15;
+    private static final int inkColorTolerance = 90;
+    private static final double minimumColorChangeGapToRowHeightRatio = 0.2;
+    private static final double minimumIconToTextHeightRatio = 1.3;
+    private static final double minimumIconGapToTextHeightRatio = 0.25;
+    private static final double maximumRowToMedianGlyphHeightRatio = 2.2;
+    private static final double minimumBandOverlapPercent = 0.3;
+    private static final double maximumOffBandGlyphPercent = 0.1;
+    private static final double minimumTwoRowGlyphToMedianGlyphHeightRatio = 1.6;
+    private static final double maximumBandDistanceToMedianGlyphHeightRatio = 0.5;
+    private static final double minimumRowCenterGapToMedianGlyphHeightRatio = 0.7;
+    private static final double minimumOutlierToMedianGlyphHeightRatio = 2.5;
+    private static final double minimumShorterLineYOverlapPercent = 0.6;
+    private static final double maximumTallerToShorterLineHeightRatio = 1.4;
+    private static final double maximumJoinedToTallerLineHeightRatio = 1.4;
+    private static final double maximumBaselineShiftToMedianGlyphHeightRatio = 0.4;
+    private static final double minimumShorterLineAreaOverlapPercent = 0.5;
+    private static final double maximumTallerToShorterMedianGlyphHeightRatio = 1.3;
+    private static final double minimumNarrowerLineXOverlapPercent = 0.5;
+    private static final double maximumLineGapToMedianGlyphHeightRatio = 0.6;
+    private static final double minimumValleyDistanceToMedianGlyphHeightRatio = 0.6;
+    private static final double maximumValleyInkPercent = 0.35;
+    private static final double maximumMarkYDistanceToLineHeightRatio = 1.0 / 3;
+    private static final double maximumMarkXDistanceToLineHeightRatio = 0.4;
+    private static final int minimumLineWidth = 4;
+    private static final double maximumTrimmedShorterLineYOverlapPercent = 0.5;
+
+    private final byte[] rgb;
+    private final int width;
+    private final int height;
+    private final int words;
+    private final long[] ink;
+
+    private TextLineFinder(byte[] rgb, int width, int height) {
+        this.rgb = rgb;
+        this.width = width;
+        this.height = height;
+        words = Dilation.words(width);
+        ink = InkDetector.ink(rgb, width, height);
+    }
+
+    /** The rectangles around the ink of the lines of the RGB capture. */
+    public static List<Rectangle> lines(byte[] rgb, int width, int height) {
+        if (width < minimumWidthToHalve)
+            return new TextLineFinder(rgb, width, height).lines();
+        return new TextLineFinder(halvedRgb(rgb, width, height), width / 2, height / 2)
+                .lines()
+                .stream()
+                .map(line -> new Rectangle(line.x() * 2, line.y() * 2, line.width() * 2,
+                        line.height() * 2))
+                .toList();
+    }
+
+    private static byte[] halvedRgb(byte[] rgb, int width, int height) {
+        int halfWidth = width / 2, halfHeight = height / 2;
+        byte[] halvedRgb = new byte[halfWidth * halfHeight * bytesPerPixel];
+        IntStream.range(0, halfHeight).parallel().forEach(y -> {
+            for (int x = 0; x < halfWidth; x++)
+                for (int channel = 0; channel < bytesPerPixel; channel++) {
+                    int topLeft = (2 * y * width + 2 * x) * bytesPerPixel + channel;
+                    int bottomLeft = topLeft + width * bytesPerPixel;
+                    int sum = (rgb[topLeft] & 0xff) + (rgb[topLeft + bytesPerPixel] & 0xff) +
+                              (rgb[bottomLeft] & 0xff) + (rgb[bottomLeft + bytesPerPixel] & 0xff);
+                    halvedRgb[(y * halfWidth + x) * bytesPerPixel + channel] =
+                            (byte) ((sum + 2) / 4);
+                }
+        });
+        return halvedRgb;
+    }
+
+    private List<Rectangle> lines() {
+        List<Rectangle> components =
+                ConnectedComponentFinder.boundingBoxes(ink, width, height, 1);
+        List<Rectangle> sortedComponents = new ArrayList<>(components);
+        sortedComponents.sort(Comparator.comparingInt(Rectangle::x));
+        List<Rectangle> pieces =
+                components.stream()
+                          .filter(component -> isGlyphPiece(component, sortedComponents))
+                          .toList();
+        List<Glyph> glyphs = new ArrayList<>();
+        List<Rectangle> marks = new ArrayList<>();
+        for (Glyph glyph : glyphs(pieces)) {
+            if (glyph.rectangle().height() >= minimumGlyphHeight)
+                glyphs.add(glyph);
+            else
+                marks.add(glyph.rectangle());
+        }
+        List<List<Glyph>> rows = new ArrayList<>();
+        for (List<Glyph> glyphGroup : glyphGroups(glyphs))
+            divideIntoRows(glyphGroup, rows);
+        List<Line> lines = new ArrayList<>();
+        for (List<Glyph> row : joinedRows(rows))
+            divideIntoLines(row, lines);
+        lines = dividedNearLines(resolvedLines(dividedMultiRowLines(trimmedLines(lines))));
+        List<Rectangle> lineRectangles =
+                new ArrayList<>(lines.stream().map(Line::rectangle).toList());
+        for (Rectangle mark : marks)
+            joinMark(mark, lineRectangles);
+        return trimmedLineRectangles(
+                lineRectangles.stream()
+                              .filter(lineRectangle ->
+                                      lineRectangle.width() >= minimumLineWidth &&
+                                      lineRectangle.height() >= minimumGlyphHeight &&
+                                      lineRectangle.height() <= maximumGlyphHeight)
+                              .toList());
+    }
+
+    private boolean isGlyphPiece(Rectangle component, List<Rectangle> sortedComponents) {
+        boolean separator = component.height() <= maximumSeparatorHeight &&
+                            component.width() > minimumSeparatorAspectRatio * component.height();
+        return component.height() <= maximumGlyphHeight && !separator &&
+               !isBorderAroundGlyphs(component, sortedComponents) &&
+               !isPane(component, sortedComponents);
+    }
+
+    private boolean isBorderAroundGlyphs(Rectangle component, List<Rectangle> sortedComponents) {
+        if (!isBorder(component))
+            return false;
+        List<Rectangle> innerComponents = innerComponents(component, sortedComponents);
+        return !innerComponents.isEmpty() &&
+               innerInkPercent(component, innerComponents) <= maximumBorderInnerInkPercent;
+    }
+
+    private boolean isBorder(Rectangle component) {
+        return component.width() >= minimumBorderAspectRatio * component.height() &&
+               component.height() >= minimumBorderHeight &&
+               inkedPixelRowPercent(component, component.y()) >= minimumBorderEdgeInkPercent &&
+               inkedPixelRowPercent(component, component.y() + component.height() - 2) >=
+               minimumBorderEdgeInkPercent;
+    }
+
+    /** A card or a selection around text is a pane, but 国 and an underlined link are not. */
+    private boolean isPane(Rectangle component, List<Rectangle> sortedComponents) {
+        if (component.height() < minimumPaneHeight)
+            return false;
+        int[] innerComponentHeights =
+                innerComponents(component, sortedComponents)
+                        .stream()
+                        .mapToInt(Rectangle::height)
+                        .filter(innerComponentHeight -> innerComponentHeight >=
+                                Math.max(minimumGlyphHeight,
+                                        minimumInnerComponentHeightPercent * component.height()))
+                        .toArray();
+        return innerComponentHeights.length >= 2 &&
+               (component.width() >= minimumPaneAspectRatio * component.height() ||
+                component.height() >= minimumPaneToInnerComponentHeightRatio *
+                                      Arrays.stream(innerComponentHeights).max().getAsInt()) &&
+               (enclosedPercent(component) >= minimumPaneEnclosedPercent ||
+                inkedPixelRowPercent(component, component.y()) >= minimumBorderEdgeInkPercent);
+    }
+
+    private static List<Rectangle> innerComponents(Rectangle component,
+                                                   List<Rectangle> sortedComponents) {
+        List<Rectangle> innerComponents = new ArrayList<>();
+        int right = component.x() + component.width();
+        for (int i = RecognizedText.firstIndexFailing(sortedComponents.size(),
+                     index -> sortedComponents.get(index).x() < component.x());
+             i < sortedComponents.size() && sortedComponents.get(i).x() < right; i++) {
+            Rectangle sortedComponent = sortedComponents.get(i);
+            if (sortedComponent != component && component.contains(sortedComponent))
+                innerComponents.add(sortedComponent);
+        }
+        return innerComponents;
+    }
+
+    private double innerInkPercent(Rectangle border, List<Rectangle> innerComponents) {
+        int left = border.x() + borderThickness, top = border.y() + borderThickness;
+        int innerWidth = border.width() - 2 * borderThickness;
+        int innerHeight = border.height() - 2 * borderThickness;
+        boolean[] covered = new boolean[innerWidth * innerHeight];
+        for (Rectangle innerComponent : innerComponents) {
+            int fromX = Math.max(0, innerComponent.x() - left);
+            int toX = Math.min(innerWidth, innerComponent.x() + innerComponent.width() + 1 - left);
+            for (int y = Math.max(0, innerComponent.y() - top);
+                 y < Math.min(innerHeight, innerComponent.y() + innerComponent.height() + 1 - top);
+                 y++)
+                for (int x = fromX; x < toX; x++)
+                    covered[y * innerWidth + x] = true;
+        }
+        int inkedPixelCount = 0, uncoveredPixelCount = 0;
+        for (int y = 0; y < innerHeight; y++)
+            for (int x = 0; x < innerWidth; x++) {
+                if (covered[y * innerWidth + x])
+                    continue;
+                uncoveredPixelCount++;
+                if (Dilation.isSet(ink, words, left + x, top + y))
+                    inkedPixelCount++;
+            }
+        return uncoveredPixelCount == 0 ? 0 : (double) inkedPixelCount / uncoveredPixelCount;
+    }
+
+    private double inkedPixelRowPercent(Rectangle component, int y) {
+        int inkedPixelCount = 0;
+        for (int x = component.x(); x < component.x() + component.width(); x++)
+            if (Dilation.isSet(ink, words, x, y) ||
+                y + 1 < component.y() + component.height() && Dilation.isSet(ink, words, x, y + 1))
+                inkedPixelCount++;
+        return (double) inkedPixelCount / component.width();
+    }
+
+    private double enclosedPercent(Rectangle component) {
+        int componentWidth = component.width(), componentHeight = component.height();
+        boolean[] open = new boolean[componentWidth * componentHeight];
+        int[] stack = new int[open.length];
+        int stackPixelCount = 0;
+        for (int y = 0; y < componentHeight; y++)
+            for (int x = 0; x < componentWidth; x++) {
+                int pixelIndex = y * componentWidth + x;
+                open[pixelIndex] =
+                        !Dilation.isSet(ink, words, component.x() + x, component.y() + y);
+                if (x == 0 || y == 0 || x == componentWidth - 1 || y == componentHeight - 1)
+                    stackPixelCount = flood(pixelIndex, open, stack, stackPixelCount);
+            }
+        while (stackPixelCount > 0) {
+            int pixelIndex = stack[--stackPixelCount];
+            int x = pixelIndex % componentWidth;
+            if (x > 0)
+                stackPixelCount = flood(pixelIndex - 1, open, stack, stackPixelCount);
+            if (x + 1 < componentWidth)
+                stackPixelCount = flood(pixelIndex + 1, open, stack, stackPixelCount);
+            if (pixelIndex >= componentWidth)
+                stackPixelCount =
+                        flood(pixelIndex - componentWidth, open, stack, stackPixelCount);
+            if (pixelIndex + componentWidth < open.length)
+                stackPixelCount =
+                        flood(pixelIndex + componentWidth, open, stack, stackPixelCount);
+        }
+        int enclosedPixelCount = 0;
+        for (boolean pixelOpen : open)
+            if (pixelOpen)
+                enclosedPixelCount++;
+        return (double) enclosedPixelCount / open.length;
+    }
+
+    private static int flood(int pixelIndex, boolean[] open, int[] stack, int stackPixelCount) {
+        if (!open[pixelIndex])
+            return stackPixelCount;
+        open[pixelIndex] = false;
+        stack[stackPixelCount] = pixelIndex;
+        return stackPixelCount + 1;
+    }
+
+    private record Glyph(Rectangle rectangle, List<Rectangle> pieces) {
+    }
+
+    /** Each piece joins one larger piece only, so a mark between two rows does not join them. */
+    private static List<Glyph> glyphs(List<Rectangle> pieces) {
+        List<Rectangle> sortedPieces = new ArrayList<>(pieces);
+        sortedPieces.sort(Comparator.comparingInt(Rectangle::x));
+        int[] largerPieceIndexByPieceIndex = new int[sortedPieces.size()];
+        int[] largerPieceGapByPieceIndex = new int[sortedPieces.size()];
+        Arrays.fill(largerPieceIndexByPieceIndex, -1);
+        Arrays.fill(largerPieceGapByPieceIndex, Integer.MAX_VALUE);
+        for (int i = 0; i < sortedPieces.size(); i++) {
+            Rectangle piece = sortedPieces.get(i);
+            for (int j = i + 1; j < sortedPieces.size(); j++) {
+                Rectangle otherPiece = sortedPieces.get(j);
+                if (otherPiece.x() > piece.x() + piece.width())
+                    break;
+                int xOverlap = Math.min(piece.x() + piece.width(),
+                        otherPiece.x() + otherPiece.width()) - Math.max(piece.x(), otherPiece.x());
+                if (xOverlap < minimumNarrowerPieceXOverlapPercent *
+                               Math.min(piece.width(), otherPiece.width()))
+                    continue;
+                boolean pieceSmaller = piece.height() < otherPiece.height() ||
+                                       piece.height() == otherPiece.height() &&
+                                       piece.width() < otherPiece.width();
+                Rectangle smallerPiece = pieceSmaller ? piece : otherPiece;
+                Rectangle largerPiece = pieceSmaller ? otherPiece : piece;
+                if (smallerPiece.height() > maximumStackedSizePercent * largerPiece.height() &&
+                    smallerPiece.width() > maximumStackedSizePercent * largerPiece.width())
+                    continue;
+                int gap = Math.max(piece.y(), otherPiece.y()) - Math.min(piece.y() + piece.height(),
+                        otherPiece.y() + otherPiece.height());
+                if (gap > maximumStackGapToLargerPieceHeightRatio * largerPiece.height() ||
+                    -gap > maximumSmallerPieceYOverlapPercent * smallerPiece.height())
+                    continue;
+                int smallerPieceIndex = pieceSmaller ? i : j;
+                if (gap < largerPieceGapByPieceIndex[smallerPieceIndex]) {
+                    largerPieceGapByPieceIndex[smallerPieceIndex] = gap;
+                    largerPieceIndexByPieceIndex[smallerPieceIndex] = pieceSmaller ? j : i;
+                }
+            }
+        }
+        int[] parent = IntStream.range(0, sortedPieces.size()).toArray();
+        int[] tops = sortedPieces.stream().mapToInt(Rectangle::y).toArray();
+        int[] bottoms =
+                sortedPieces.stream().mapToInt(piece -> piece.y() + piece.height()).toArray();
+        int[] tallestPieceHeights = sortedPieces.stream().mapToInt(Rectangle::height).toArray();
+        Integer[] stackedPieceIndexes =
+                IntStream.range(0, sortedPieces.size())
+                         .filter(pieceIndex -> largerPieceIndexByPieceIndex[pieceIndex] >= 0)
+                         .boxed()
+                         .toArray(Integer[]::new);
+        Arrays.sort(stackedPieceIndexes,
+                Comparator.comparingInt(pieceIndex -> largerPieceGapByPieceIndex[pieceIndex]));
+        for (int stackedPieceIndex : stackedPieceIndexes) {
+            int root = find(parent, stackedPieceIndex);
+            int largerPieceRoot = find(parent, largerPieceIndexByPieceIndex[stackedPieceIndex]);
+            if (root == largerPieceRoot)
+                continue;
+            int top = Math.min(tops[root], tops[largerPieceRoot]);
+            int bottom = Math.max(bottoms[root], bottoms[largerPieceRoot]);
+            int tallestPieceHeight =
+                    Math.max(tallestPieceHeights[root], tallestPieceHeights[largerPieceRoot]);
+            if (bottom - top > Math.min(maximumGlyphHeight,
+                    maximumGlyphToTallestPieceHeightRatio * tallestPieceHeight))
+                continue;
+            parent[root] = largerPieceRoot;
+            tops[largerPieceRoot] = top;
+            bottoms[largerPieceRoot] = bottom;
+            tallestPieceHeights[largerPieceRoot] = tallestPieceHeight;
+        }
+        return groups(sortedPieces, parent)
+                .stream()
+                .map(glyphPieces -> new Glyph(Rectangle.union(glyphPieces), glyphPieces))
+                .toList();
+    }
+
+    private static List<List<Glyph>> glyphGroups(List<Glyph> glyphs) {
+        List<Glyph> sortedGlyphs = new ArrayList<>(glyphs);
+        sortedGlyphs.sort(Comparator.comparingInt(glyph -> glyph.rectangle().x()));
+        int[] parent = IntStream.range(0, sortedGlyphs.size()).toArray();
+        for (int i = 0; i < sortedGlyphs.size(); i++) {
+            Rectangle glyphRectangle = sortedGlyphs.get(i).rectangle();
+            int glyphRight = glyphRectangle.x() + glyphRectangle.width();
+            double glyphCenterY = glyphRectangle.y() + glyphRectangle.height() / 2d;
+            int nearestIndex = -1, nearestGap = Integer.MAX_VALUE;
+            for (int j = i + 1; j < sortedGlyphs.size(); j++) {
+                Rectangle otherGlyphRectangle = sortedGlyphs.get(j).rectangle();
+                if (otherGlyphRectangle.x() >
+                    glyphRight + maximumJoinGapToTallerGlyphHeightRatio * maximumGlyphHeight)
+                    break;
+                int tallerHeight = Math.max(glyphRectangle.height(), otherGlyphRectangle.height());
+                int shorterHeight = Math.min(glyphRectangle.height(), otherGlyphRectangle.height());
+                int gap = otherGlyphRectangle.x() - glyphRight;
+                double otherGlyphCenterY =
+                        otherGlyphRectangle.y() + otherGlyphRectangle.height() / 2d;
+                if (gap > maximumJoinGapToTallerGlyphHeightRatio * tallerHeight ||
+                    otherGlyphRectangle.x() + otherGlyphRectangle.width() <= glyphRight ||
+                    tallerHeight > maximumJoinTallerToShorterGlyphHeightRatio * shorterHeight ||
+                    Math.abs(glyphCenterY - otherGlyphCenterY) >
+                    maximumJoinCenterOffsetToShorterGlyphHeightRatio * shorterHeight)
+                    continue;
+                if (gap < nearestGap) {
+                    nearestGap = gap;
+                    nearestIndex = j;
+                }
+            }
+            if (nearestIndex >= 0)
+                union(parent, i, nearestIndex);
+        }
+        return groups(sortedGlyphs, parent);
+    }
+
+    /** A glyph group spans two rows when a mark of one row is stacked on a glyph of the next. */
+    private void divideIntoRows(List<Glyph> glyphGroup, List<List<Glyph>> rows) {
+        Rectangle glyphGroupRectangle =
+                Rectangle.union(glyphGroup.stream().map(Glyph::rectangle).toList());
+        List<Rectangle> pieces =
+                glyphGroup.stream().flatMap(glyph -> glyph.pieces().stream()).toList();
+        List<Integer> pieceHeights = pieces.stream()
+                                           .map(Rectangle::height)
+                                           .filter(pieceHeight -> pieceHeight >= minimumGlyphHeight)
+                                           .toList();
+        if (pieceHeights.size() < 2) {
+            rows.add(glyphGroup);
+            return;
+        }
+        int medianPieceHeight = TextBlock.median(pieceHeights);
+        if (glyphGroupRectangle.height() <=
+            minimumTwoRowGroupToMedianPieceHeightRatio * medianPieceHeight) {
+            rows.add(glyphGroup);
+            return;
+        }
+        int[] coverage = new int[glyphGroupRectangle.height()];
+        for (Rectangle piece : pieces)
+            if (piece.height() >= minimumLetterToMedianHeightRatio * medianPieceHeight &&
+                piece.height() <= maximumLetterToMedianHeightRatio * medianPieceHeight)
+                for (int y = piece.y() - glyphGroupRectangle.y();
+                     y < piece.y() + piece.height() - glyphGroupRectangle.y(); y++)
+                    coverage[y]++;
+        int maximumCoverage = Arrays.stream(coverage).max().getAsInt();
+        int leastCoveredY = 0, minimumCoverage = Integer.MAX_VALUE;
+        for (int y = medianPieceHeight / 2;
+             y < glyphGroupRectangle.height() - medianPieceHeight / 2; y++)
+            if (coverage[y] < minimumCoverage) {
+                minimumCoverage = coverage[y];
+                leastCoveredY = y;
+            }
+        if (minimumCoverage > maximumDividingPixelRowCoveragePercent * maximumCoverage) {
+            rows.add(glyphGroup);
+            return;
+        }
+        int leastCoveredEndY = leastCoveredY;
+        while (leastCoveredEndY + 1 < glyphGroupRectangle.height() &&
+               coverage[leastCoveredEndY + 1] == minimumCoverage)
+            leastCoveredEndY++;
+        int dividingY = glyphGroupRectangle.y() + (leastCoveredY + leastCoveredEndY + 1) / 2;
+        List<Rectangle> upperPieces = new ArrayList<>(), lowerPieces = new ArrayList<>();
+        int upperLetterCount = 0, lowerLetterCount = 0;
+        for (Rectangle piece : pieces) {
+            if (piece.height() > maximumLetterToMedianHeightRatio * medianPieceHeight &&
+                piece.y() < dividingY && piece.y() + piece.height() > dividingY) {
+                addInked(upperPieces, new Rectangle(piece.x(), piece.y(), piece.width(),
+                        dividingY - piece.y()));
+                addInked(lowerPieces, new Rectangle(piece.x(), dividingY, piece.width(),
+                        piece.y() + piece.height() - dividingY));
+                continue;
+            }
+            boolean upper = piece.y() + piece.height() / 2d < dividingY;
+            (upper ? upperPieces : lowerPieces).add(piece);
+            if (piece.height() >= minimumLetterToMedianHeightRatio * medianPieceHeight) {
+                if (upper)
+                    upperLetterCount++;
+                else
+                    lowerLetterCount++;
+            }
+        }
+        if (upperLetterCount == 0 || lowerLetterCount == 0) {
+            rows.add(glyphGroup);
+            return;
+        }
+        divideIntoRows(glyphs(upperPieces), rows);
+        divideIntoRows(glyphs(lowerPieces), rows);
+    }
+
+    /** Glyph groups break a line at punctuation and at touching rows. */
+    private static List<List<Glyph>> joinedRows(List<List<Glyph>> rows) {
+        int rowCount = rows.size();
+        Rectangle[] rowRectangles = new Rectangle[rowCount];
+        int[] bandTops = new int[rowCount], bandBottoms = new int[rowCount];
+        for (int rowIndex = 0; rowIndex < rowCount; rowIndex++) {
+            List<Glyph> row = rows.get(rowIndex);
+            rowRectangles[rowIndex] = Rectangle.union(row.stream().map(Glyph::rectangle).toList());
+            bandTops[rowIndex] =
+                    TextBlock.median(row.stream().map(glyph -> glyph.rectangle().y()).toList());
+            bandBottoms[rowIndex] = TextBlock.median(
+                    row.stream()
+                       .map(glyph -> glyph.rectangle().y() + glyph.rectangle().height())
+                       .toList());
+        }
+        Integer[] sortedRowIndexes = IntStream.range(0, rowCount).boxed().toArray(Integer[]::new);
+        Arrays.sort(sortedRowIndexes,
+                Comparator.comparingInt(rowIndex -> rowRectangles[rowIndex].x()));
+        int[] parent = IntStream.range(0, rowCount).toArray();
+        for (int i = 0; i < rowCount; i++) {
+            int rowIndex = sortedRowIndexes[i];
+            Rectangle rowRectangle = rowRectangles[rowIndex];
+            int rowRight = rowRectangle.x() + rowRectangle.width();
+            int bandHeight = bandBottoms[rowIndex] - bandTops[rowIndex];
+            int nearestRowIndex = -1, nearestGap = Integer.MAX_VALUE;
+            for (int j = i + 1; j < rowCount; j++) {
+                int otherRowIndex = sortedRowIndexes[j];
+                Rectangle otherRowRectangle = rowRectangles[otherRowIndex];
+                if (otherRowRectangle.x() >
+                    rowRight + maximumJoinGapToTallerRowHeightRatio * maximumGlyphHeight)
+                    break;
+                int gap = otherRowRectangle.x() - rowRight;
+                int otherBandHeight = bandBottoms[otherRowIndex] - bandTops[otherRowIndex];
+                int tallerBandHeight = Math.max(bandHeight, otherBandHeight);
+                int shorterBandHeight = Math.min(bandHeight, otherBandHeight);
+                int bandOverlap = Math.min(bandBottoms[rowIndex], bandBottoms[otherRowIndex]) -
+                                  Math.max(bandTops[rowIndex], bandTops[otherRowIndex]);
+                if (gap < -maximumJoinXOverlapToShorterRowHeightRatio *
+                          Math.min(rowRectangle.height(), otherRowRectangle.height()) ||
+                    gap > maximumJoinGapToTallerRowHeightRatio *
+                          Math.max(rowRectangle.height(), otherRowRectangle.height()) ||
+                    bandOverlap < minimumJoinShorterBandOverlapPercent * shorterBandHeight ||
+                    tallerBandHeight >
+                    maximumJoinTallerToShorterBandHeightRatio * shorterBandHeight)
+                    continue;
+                if (gap < nearestGap) {
+                    nearestGap = gap;
+                    nearestRowIndex = otherRowIndex;
+                }
+            }
+            if (nearestRowIndex >= 0)
+                union(parent, rowIndex, nearestRowIndex);
+        }
+        return groups(rows, parent)
+                .stream()
+                .map(rowGroup -> rowGroup.stream().flatMap(List::stream).toList())
+                .toList();
+    }
+
+    private void divideIntoLines(List<Glyph> row, List<Line> lines) {
+        List<Glyph> sortedGlyphs = new ArrayList<>(row);
+        sortedGlyphs.sort(Comparator.comparingInt(glyph -> glyph.rectangle().x()));
+        int rowHeight = Rectangle.union(sortedGlyphs.stream().map(Glyph::rectangle).toList())
+                                 .height();
+        int[] gaps = new int[sortedGlyphs.size()];
+        int right = Integer.MIN_VALUE;
+        for (int i = 0; i < sortedGlyphs.size(); i++) {
+            Rectangle glyphRectangle = sortedGlyphs.get(i).rectangle();
+            gaps[i] = i == 0 ? 0 : glyphRectangle.x() - right;
+            right = Math.max(right, glyphRectangle.x() + glyphRectangle.width());
+        }
+        List<Glyph> lineGlyphs = new ArrayList<>();
+        for (int i = 0; i < sortedGlyphs.size(); i++) {
+            if (i > 0 && i + 1 < sortedGlyphs.size() &&
+                isBar(sortedGlyphs.get(i).rectangle(), sortedGlyphs.get(i - 1).rectangle(),
+                        sortedGlyphs.get(i + 1).rectangle(), gaps[i], gaps[i + 1], rowHeight)) {
+                if (!lineGlyphs.isEmpty())
+                    lines.add(Line.of(lineGlyphs));
+                lineGlyphs = new ArrayList<>();
+                continue;
+            }
+            if (!lineGlyphs.isEmpty() &&
+                (gaps[i] > maximumWordGapToRowHeightRatio * rowHeight ||
+                 gaps[i] >= minimumColorChangeGapToRowHeightRatio * rowHeight &&
+                 TextBlock.colorDifference(averageInkColor(sortedGlyphs.get(i - 1)),
+                         averageInkColor(sortedGlyphs.get(i))) > inkColorTolerance)) {
+                lines.add(Line.of(lineGlyphs));
+                lineGlyphs = new ArrayList<>();
+            }
+            lineGlyphs.add(sortedGlyphs.get(i));
+        }
+        lines.add(Line.of(lineGlyphs));
+    }
+
+    private static boolean isBar(Rectangle glyphRectangle, Rectangle previousGlyphRectangle,
+                                 Rectangle nextGlyphRectangle, int gapBefore, int gapAfter,
+                                 int rowHeight) {
+        if (glyphRectangle.width() >
+            Math.max(maximumBarWidth, maximumBarWidthToHeightRatio * glyphRectangle.height()) ||
+            Math.min(gapBefore, gapAfter) < minimumWordGapToRowHeightRatio * rowHeight)
+            return false;
+        Rectangle neighborsRectangle =
+                Rectangle.union(List.of(previousGlyphRectangle, nextGlyphRectangle));
+        return glyphRectangle.y() < neighborsRectangle.y() &&
+               glyphRectangle.y() + glyphRectangle.height() >
+               neighborsRectangle.y() + neighborsRectangle.height();
+    }
+
+    private int averageInkColor(Glyph glyph) {
+        long redSum = 0, greenSum = 0, blueSum = 0;
+        int inkPixelCount = 0;
+        for (Rectangle piece : glyph.pieces())
+            for (int y = piece.y(); y < piece.y() + piece.height(); y++)
+                for (int x = piece.x(); x < piece.x() + piece.width(); x++)
+                    if (Dilation.isSet(ink, words, x, y)) {
+                        int pixelIndex = (y * width + x) * bytesPerPixel;
+                        redSum += rgb[pixelIndex] & 0xff;
+                        greenSum += rgb[pixelIndex + 1] & 0xff;
+                        blueSum += rgb[pixelIndex + 2] & 0xff;
+                        inkPixelCount++;
+                    }
+        return (int) (redSum / inkPixelCount) << 16 | (int) (greenSum / inkPixelCount) << 8 |
+               (int) (blueSum / inkPixelCount);
+    }
+
+    private static List<Line> trimmedLines(List<Line> lines) {
+        List<Line> trimmedLines = new ArrayList<>();
+        for (Line line : lines) {
+            List<Glyph> rest = new ArrayList<>(line.glyphs());
+            rest.sort(Comparator.comparingInt(glyph -> glyph.rectangle().x()));
+            boolean trimming = true;
+            while (trimming && rest.size() >= 2) {
+                trimming = false;
+                for (int end : new int[]{0, rest.size() - 1}) {
+                    Rectangle endRectangle = rest.get(end).rectangle();
+                    List<Glyph> textGlyphs = end == 0 ? rest.subList(1, rest.size()) :
+                            rest.subList(0, rest.size() - 1);
+                    Rectangle textRectangle =
+                            Rectangle.union(textGlyphs.stream().map(Glyph::rectangle).toList());
+                    int gap = end == 0 ?
+                            textRectangle.x() - (endRectangle.x() + endRectangle.width()) :
+                            endRectangle.x() - (textRectangle.x() + textRectangle.width());
+                    if (endRectangle.height() >=
+                        minimumIconToTextHeightRatio * textRectangle.height() &&
+                        endRectangle.y() < textRectangle.y() &&
+                        endRectangle.y() + endRectangle.height() >
+                        textRectangle.y() + textRectangle.height() &&
+                        gap >= minimumIconGapToTextHeightRatio * textRectangle.height()) {
+                        trimmedLines.add(Line.of(List.of(rest.get(end))));
+                        rest.remove(end);
+                        trimming = true;
+                        break;
+                    }
+                }
+            }
+            trimmedLines.add(rest.size() < line.glyphs().size() ? Line.of(rest) : line);
+        }
+        return trimmedLines;
+    }
+
+    private record Line(List<Glyph> glyphs, Rectangle rectangle, int medianGlyphHeight,
+                        int bandTop, int bandBottom) {
+
+        private static Line of(List<Glyph> glyphs) {
+            return new Line(glyphs, Rectangle.union(glyphs.stream().map(Glyph::rectangle).toList()),
+                    TextBlock.median(
+                            glyphs.stream().map(glyph -> glyph.rectangle().height()).toList()),
+                    TextBlock.median(
+                            glyphs.stream().map(glyph -> glyph.rectangle().y()).toList()),
+                    TextBlock.median(
+                            glyphs.stream()
+                                  .map(glyph -> glyph.rectangle().y() + glyph.rectangle().height())
+                                  .toList()));
+        }
+
+        private boolean isRow() {
+            if (rectangle.height() > maximumRowToMedianGlyphHeightRatio * medianGlyphHeight)
+                return false;
+            int offBandGlyphCount = 0;
+            for (Glyph glyph : glyphs) {
+                Rectangle glyphRectangle = glyph.rectangle();
+                int bandOverlap =
+                        Math.min(bandBottom, glyphRectangle.y() + glyphRectangle.height()) -
+                        Math.max(bandTop, glyphRectangle.y());
+                if (bandOverlap < minimumBandOverlapPercent * (bandBottom - bandTop))
+                    offBandGlyphCount++;
+            }
+            return offBandGlyphCount <= maximumOffBandGlyphPercent * glyphs.size();
+        }
+
+    }
+
+    /** Returns the glyphs of the row of the line, and adds its other pieces to lines. */
+    private List<Glyph> divideTwoRowGlyphs(Line line, List<Line> lines) {
+        double maximumBandDistance =
+                maximumBandDistanceToMedianGlyphHeightRatio * line.medianGlyphHeight();
+        double rowTop = line.bandTop() - maximumBandDistance;
+        double rowBottom = line.bandBottom() + maximumBandDistance;
+        List<Glyph> rowGlyphs = new ArrayList<>();
+        List<Rectangle> offRowPieces = new ArrayList<>();
+        for (Glyph glyph : line.glyphs()) {
+            if (glyph.rectangle().height() <=
+                minimumTwoRowGlyphToMedianGlyphHeightRatio * line.medianGlyphHeight()) {
+                rowGlyphs.add(glyph);
+                continue;
+            }
+            List<Rectangle> rowPieces = new ArrayList<>();
+            for (Rectangle piece : glyph.pieces()) {
+                int top = piece.y(), bottom = piece.y() + piece.height();
+                double pieceCenterY = (top + bottom) / 2d;
+                if (piece.height() >
+                    minimumTwoRowGlyphToMedianGlyphHeightRatio * line.medianGlyphHeight() &&
+                    (top < rowTop || bottom > rowBottom)) {
+                    int from = (int) Math.max(top, rowTop);
+                    int to = (int) Math.min(bottom, rowBottom);
+                    if (to > from)
+                        addInked(rowPieces, new Rectangle(piece.x(), from, piece.width(),
+                                to - from));
+                    if (top < from)
+                        addInked(offRowPieces, new Rectangle(piece.x(), top, piece.width(),
+                                from - top));
+                    if (bottom > to)
+                        addInked(offRowPieces, new Rectangle(piece.x(), to, piece.width(),
+                                bottom - to));
+                }
+                else if (pieceCenterY >= rowTop && pieceCenterY <= rowBottom)
+                    rowPieces.add(piece);
+                else
+                    offRowPieces.add(piece);
+            }
+            rowGlyphs.addAll(glyphs(rowPieces));
+        }
+        if (!offRowPieces.isEmpty())
+            divideIntoLines(glyphs(offRowPieces), lines);
+        return rowGlyphs;
+    }
+
+    private List<Line> dividedMultiRowLines(List<Line> lines) {
+        List<Line> dividedLines = new ArrayList<>();
+        for (Line line : lines) {
+            List<Glyph> glyphs = divideTwoRowGlyphs(line, dividedLines);
+            Line lineWithoutTwoRowGlyphs = Line.of(glyphs);
+            if (lineWithoutTwoRowGlyphs.isRow()) {
+                dividedLines.add(lineWithoutTwoRowGlyphs);
+                continue;
+            }
+            int medianGlyphHeight = lineWithoutTwoRowGlyphs.medianGlyphHeight();
+            List<Glyph> sortedGlyphs = new ArrayList<>();
+            for (Glyph glyph : glyphs)
+                if (glyph.rectangle().height() >
+                    minimumOutlierToMedianGlyphHeightRatio * medianGlyphHeight)
+                    dividedLines.add(Line.of(List.of(glyph)));
+                else
+                    sortedGlyphs.add(glyph);
+            sortedGlyphs.sort(Comparator.comparingDouble(
+                    glyph -> glyph.rectangle().y() + glyph.rectangle().height() / 2d));
+            List<Glyph> row = new ArrayList<>();
+            double previousCenterY = Double.NaN;
+            for (Glyph glyph : sortedGlyphs) {
+                double glyphCenterY = glyph.rectangle().y() + glyph.rectangle().height() / 2d;
+                if (!row.isEmpty() && glyphCenterY - previousCenterY >
+                                      minimumRowCenterGapToMedianGlyphHeightRatio *
+                                      medianGlyphHeight) {
+                    divideIntoLines(row, dividedLines);
+                    row = new ArrayList<>();
+                }
+                row.add(glyph);
+                previousCenterY = glyphCenterY;
+            }
+            divideIntoLines(row, dividedLines);
+        }
+        return dividedLines;
+    }
+
+    private static List<Line> resolvedLines(List<Line> lines) {
+        List<Line> resolvedLines = new ArrayList<>(lines);
+        boolean resolved = true;
+        while (resolved)
+            resolved = resolveFirstOverlap(resolvedLines);
+        return resolvedLines;
+    }
+
+    private static boolean resolveFirstOverlap(List<Line> lines) {
+        lines.sort(Comparator.comparingInt(line -> line.rectangle().x()));
+        for (int i = 0; i < lines.size(); i++) {
+            Rectangle lineRectangle = lines.get(i).rectangle();
+            for (int j = i + 1;
+                 j < lines.size() &&
+                 lines.get(j).rectangle().x() < lineRectangle.x() + lineRectangle.width(); j++) {
+                Rectangle otherLineRectangle = lines.get(j).rectangle();
+                long overlapArea = lineRectangle.intersection(otherLineRectangle).area();
+                if (overlapArea == 0)
+                    continue;
+                int yOverlap = Math.min(lineRectangle.y() + lineRectangle.height(),
+                        otherLineRectangle.y() + otherLineRectangle.height()) -
+                               Math.max(lineRectangle.y(), otherLineRectangle.y());
+                boolean lineShorter = lineRectangle.height() <= otherLineRectangle.height();
+                Line shorterLine = lines.get(lineShorter ? i : j);
+                Line tallerLine = lines.get(lineShorter ? j : i);
+                Rectangle shorterRectangle = shorterLine.rectangle();
+                Rectangle tallerRectangle = tallerLine.rectangle();
+                if (yOverlap >= minimumShorterLineYOverlapPercent * shorterRectangle.height() &&
+                    tallerRectangle.height() <=
+                    maximumTallerToShorterLineHeightRatio * shorterRectangle.height()) {
+                    List<Glyph> joinedGlyphs = new ArrayList<>(tallerLine.glyphs());
+                    joinedGlyphs.addAll(shorterLine.glyphs());
+                    Line joinedLine = Line.of(joinedGlyphs);
+                    int baselineShift =
+                            Math.abs(tallerLine.bandBottom() - shorterLine.bandBottom());
+                    int medianGlyphHeight = Math.max(tallerLine.medianGlyphHeight(),
+                            shorterLine.medianGlyphHeight());
+                    if (joinedLine.rectangle().height() <=
+                        maximumJoinedToTallerLineHeightRatio * tallerRectangle.height() &&
+                        joinedLine.isRow() && baselineShift <=
+                                              maximumBaselineShiftToMedianGlyphHeightRatio *
+                                              medianGlyphHeight) {
+                        lines.remove(tallerLine);
+                        lines.remove(shorterLine);
+                        lines.add(joinedLine);
+                        return true;
+                    }
+                }
+                if (overlapArea >=
+                    minimumShorterLineAreaOverlapPercent * shorterRectangle.area()) {
+                    // A taller line with fewer glyphs is a border around text.
+                    boolean tallerLineGoes =
+                            !tallerLine.isRow() ||
+                            tallerLine.glyphs().size() < shorterLine.glyphs().size();
+                    lines.remove(tallerLineGoes ? tallerLine : shorterLine);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<Line> dividedNearLines(List<Line> lines) {
+        int[] parent = IntStream.range(0, lines.size()).toArray();
+        for (int i = 0; i < lines.size(); i++)
+            for (int j = i + 1; j < lines.size(); j++)
+                if (near(lines.get(i), lines.get(j)))
+                    union(parent, i, j);
+        List<Line> dividedLines = new ArrayList<>();
+        for (List<Line> lineGroup : groups(lines, parent))
+            if (lineGroup.size() < 2)
+                dividedLines.add(lineGroup.getFirst());
+            else
+                divideAtProfileValleys(lineGroup, dividedLines);
+        return dividedLines;
+    }
+
+    private static boolean near(Line line, Line otherLine) {
+        Rectangle lineRectangle = line.rectangle(), otherLineRectangle = otherLine.rectangle();
+        int shorterGlyphHeight = Math.min(line.medianGlyphHeight(), otherLine.medianGlyphHeight());
+        int tallerGlyphHeight = Math.max(line.medianGlyphHeight(), otherLine.medianGlyphHeight());
+        int xOverlap = Math.min(lineRectangle.x() + lineRectangle.width(),
+                otherLineRectangle.x() + otherLineRectangle.width()) -
+                       Math.max(lineRectangle.x(), otherLineRectangle.x());
+        int gap = Math.max(lineRectangle.y(), otherLineRectangle.y()) -
+                  Math.min(lineRectangle.y() + lineRectangle.height(),
+                          otherLineRectangle.y() + otherLineRectangle.height());
+        return tallerGlyphHeight <=
+               maximumTallerToShorterMedianGlyphHeightRatio * shorterGlyphHeight &&
+               xOverlap >= minimumNarrowerLineXOverlapPercent *
+                           Math.min(lineRectangle.width(), otherLineRectangle.width()) &&
+               gap <= maximumLineGapToMedianGlyphHeightRatio * shorterGlyphHeight;
+    }
+
+    private void divideAtProfileValleys(List<Line> lineGroup, List<Line> lines) {
+        Rectangle lineGroupRectangle =
+                Rectangle.union(lineGroup.stream().map(Line::rectangle).toList());
+        int medianGlyphHeight =
+                TextBlock.median(lineGroup.stream().map(Line::medianGlyphHeight).toList());
+        int[] profile = new int[lineGroupRectangle.height()];
+        for (int y = 0; y < lineGroupRectangle.height(); y++)
+            profile[y] = inkCount(lineGroupRectangle.y() + y, lineGroupRectangle.x(),
+                    lineGroupRectangle.x() + lineGroupRectangle.width());
+        int valleyDistance = Math.max(1,
+                (int) (minimumValleyDistanceToMedianGlyphHeightRatio * medianGlyphHeight));
+        List<Integer> rowEdgeYs = new ArrayList<>();
+        rowEdgeYs.add(0);
+        for (int y = valleyDistance; y < lineGroupRectangle.height() - valleyDistance; y++) {
+            boolean leastInky = true;
+            int maximumInkCount = 0;
+            for (int otherY = Math.max(0, y - medianGlyphHeight);
+                 otherY < Math.min(lineGroupRectangle.height(), y + medianGlyphHeight + 1);
+                 otherY++) {
+                if (Math.abs(otherY - y) <= valleyDistance && profile[otherY] < profile[y])
+                    leastInky = false;
+                maximumInkCount = Math.max(maximumInkCount, profile[otherY]);
+            }
+            if (leastInky && profile[y] <= maximumValleyInkPercent * maximumInkCount &&
+                (rowEdgeYs.size() == 1 || y - rowEdgeYs.getLast() > valleyDistance))
+                rowEdgeYs.add(y);
+        }
+        if (rowEdgeYs.size() == 1) {
+            lines.addAll(lineGroup);
+            return;
+        }
+        rowEdgeYs.add(lineGroupRectangle.height());
+        List<List<Rectangle>> piecesByRowIndex = new ArrayList<>();
+        for (int rowIndex = 0; rowIndex + 1 < rowEdgeYs.size(); rowIndex++)
+            piecesByRowIndex.add(new ArrayList<>());
+        List<Rectangle> pieces = lineGroup.stream()
+                                          .flatMap(line -> line.glyphs().stream())
+                                          .flatMap(glyph -> glyph.pieces().stream())
+                                          .toList();
+        for (Rectangle piece : pieces) {
+            int top = piece.y() - lineGroupRectangle.y(), bottom = top + piece.height();
+            double pieceCenterY = (top + bottom) / 2d;
+            for (int rowIndex = 0; rowIndex + 1 < rowEdgeYs.size(); rowIndex++) {
+                int rowTop = rowEdgeYs.get(rowIndex), rowBottom = rowEdgeYs.get(rowIndex + 1);
+                int from = Math.max(top, rowTop), to = Math.min(bottom, rowBottom);
+                if (to <= from)
+                    continue;
+                boolean crossing = top < rowTop - 1 || bottom > rowBottom + 1;
+                if (!crossing)
+                    piecesByRowIndex.get(rowIndex).add(piece);
+                else if (piece.height() > maximumLetterToMedianHeightRatio * medianGlyphHeight)
+                    addInked(piecesByRowIndex.get(rowIndex), new Rectangle(piece.x(),
+                            lineGroupRectangle.y() + from, piece.width(), to - from));
+                else if (pieceCenterY >= rowTop && pieceCenterY < rowBottom)
+                    piecesByRowIndex.get(rowIndex).add(piece);
+            }
+        }
+        for (int rowIndex = 0; rowIndex < piecesByRowIndex.size(); rowIndex++)
+            if (piecesByRowIndex.get(rowIndex)
+                                .stream()
+                                .noneMatch(piece -> piece.height() >=
+                                                    minimumLetterToMedianHeightRatio *
+                                                    medianGlyphHeight)) {
+                int joinedRowIndex =
+                        rowIndex + 1 < piecesByRowIndex.size() ? rowIndex + 1 : rowIndex - 1;
+                piecesByRowIndex.get(joinedRowIndex).addAll(piecesByRowIndex.get(rowIndex));
+                piecesByRowIndex.get(rowIndex).clear();
+            }
+        for (List<Rectangle> rowPieces : piecesByRowIndex)
+            if (!rowPieces.isEmpty())
+                divideIntoLines(glyphs(rowPieces), lines);
+    }
+
+    private static void joinMark(Rectangle mark, List<Rectangle> lineRectangles) {
+        int nearestIndex = -1, nearestYDistance = Integer.MAX_VALUE;
+        for (int i = 0; i < lineRectangles.size(); i++) {
+            Rectangle lineRectangle = lineRectangles.get(i);
+            double maximumXDistance =
+                    maximumMarkXDistanceToLineHeightRatio * lineRectangle.height();
+            if (mark.x() < lineRectangle.x() - maximumXDistance ||
+                mark.x() + mark.width() >
+                lineRectangle.x() + lineRectangle.width() + maximumXDistance)
+                continue;
+            int yDistance = Math.max(0,
+                    Math.max(lineRectangle.y() - (mark.y() + mark.height()),
+                            mark.y() - (lineRectangle.y() + lineRectangle.height())));
+            if (yDistance <= maximumMarkYDistanceToLineHeightRatio * lineRectangle.height() &&
+                yDistance < nearestYDistance) {
+                nearestYDistance = yDistance;
+                nearestIndex = i;
+            }
+        }
+        if (nearestIndex >= 0)
+            lineRectangles.set(nearestIndex,
+                    Rectangle.union(List.of(lineRectangles.get(nearestIndex), mark)));
+    }
+
+    /** A line grown by its margins would otherwise hold words of the line it overlaps. */
+    private static List<Rectangle> trimmedLineRectangles(List<Rectangle> lineRectangles) {
+        List<Rectangle> trimmedRectangles = new ArrayList<>(lineRectangles);
+        trimmedRectangles.sort(Comparator.comparingInt(Rectangle::x));
+        for (int i = 0; i < trimmedRectangles.size(); i++)
+            for (int j = i + 1;
+                 j < trimmedRectangles.size() &&
+                 trimmedRectangles.get(j).x() <
+                 trimmedRectangles.get(i).x() + trimmedRectangles.get(i).width();
+                 j++) {
+                Rectangle lineRectangle = trimmedRectangles.get(i);
+                Rectangle otherLineRectangle = trimmedRectangles.get(j);
+                boolean lineUpper = lineRectangle.y() + lineRectangle.height() / 2d <=
+                                    otherLineRectangle.y() + otherLineRectangle.height() / 2d;
+                Rectangle upper = lineUpper ? lineRectangle : otherLineRectangle;
+                Rectangle lower = lineUpper ? otherLineRectangle : lineRectangle;
+                int overlap = upper.y() + upper.height() - lower.y();
+                if (overlap <= 0 || overlap >= maximumTrimmedShorterLineYOverlapPercent *
+                                               Math.min(upper.height(), lower.height()))
+                    continue;
+                int middle = lower.y() + overlap / 2;
+                trimmedRectangles.set(lineUpper ? i : j, new Rectangle(upper.x(), upper.y(),
+                        upper.width(), middle - upper.y()));
+                trimmedRectangles.set(lineUpper ? j : i, new Rectangle(lower.x(), middle,
+                        lower.width(), lower.y() + lower.height() - middle));
+            }
+        return trimmedRectangles;
+    }
+
+    private void addInked(List<Rectangle> pieces, Rectangle slice) {
+        for (int y = slice.y(); y < slice.y() + slice.height(); y++)
+            if (inkCount(y, slice.x(), slice.x() + slice.width()) > 0) {
+                pieces.add(slice);
+                return;
+            }
+    }
+
+    private int inkCount(int y, int left, int right) {
+        int count = 0;
+        int pixelRowStart = y * words;
+        for (int word = left >>> 6; word <= (right - 1) >>> 6; word++) {
+            long bits = ink[pixelRowStart + word];
+            if (word == left >>> 6)
+                bits &= -1L << (left & 63);
+            if (word == (right - 1) >>> 6 && (right & 63) != 0)
+                bits &= -1L >>> (64 - (right & 63));
+            count += Long.bitCount(bits);
+        }
+        return count;
+    }
+
+    private static <T> List<List<T>> groups(List<T> items, int[] parent) {
+        List<List<T>> groups = new ArrayList<>();
+        int[] groupIndexByRoot = new int[items.size()];
+        Arrays.fill(groupIndexByRoot, -1);
+        for (int i = 0; i < items.size(); i++) {
+            int root = find(parent, i);
+            if (groupIndexByRoot[root] < 0) {
+                groupIndexByRoot[root] = groups.size();
+                groups.add(new ArrayList<>());
+            }
+            groups.get(groupIndexByRoot[root]).add(items.get(i));
+        }
+        return groups;
+    }
+
+    private static int find(int[] parent, int i) {
+        while (parent[i] != i)
+            i = parent[i] = parent[parent[i]];
+        return i;
+    }
+
+    private static void union(int[] parent, int i, int j) {
+        parent[find(parent, i)] = find(parent, j);
+    }
+
+}

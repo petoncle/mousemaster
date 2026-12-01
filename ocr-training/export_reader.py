@@ -1,19 +1,22 @@
-"""Exports a TinyReader checkpoint to ONNX for lines READER_HEIGHT pixels high. The basic graph
-optimizations of ONNX Runtime fold Conv and BatchNormalization.
+"""Exports a checkpoint of TinyReader, or of FastReader with READER_MODEL set to fast, to ONNX for
+lines READER_HEIGHT pixels high. The basic graph optimizations of ONNX Runtime fold Conv and
+BatchNormalization.
 
 export_reader.py <checkpoint> <output.onnx>
 """
 
 import collections
+import os
 import sys
 
 import onnx
 import onnxruntime as ort
 import torch
 
+from fast_reader import FastReader
 from tiny_reader import HEIGHT, TinyReader
 
-model = TinyReader().eval()
+model = (FastReader() if os.environ.get("READER_MODEL") == "fast" else TinyReader()).eval()
 model.load_state_dict(torch.load(sys.argv[1], map_location="cpu"))
 raw = sys.argv[2] + ".raw.onnx"
 torch.onnx.export(

@@ -1,7 +1,7 @@
 """Trains the script model, which tells which reader reads a line, on the lines of every reader, and
-exports it to ONNX. text_script.py gives the script of a line. Half of the training lines are
-cropped to a log-uniform width, from half their height to their whole width: short words are then
-common.
+exports it to ONNX. text_script.py gives the class of a line. NoTextLineCorpus takes the no-text
+lines from the training pages. Half of the training lines are cropped to a log-uniform width, from
+half their height to their whole width: short words are then common.
 
 train_script.py <data directories, comma separated> <output.onnx> <epochs>
 
@@ -9,10 +9,13 @@ With SCRIPT_START set to a script model in ONNX, it fine-tunes that model in pla
 a lower learning rate. It saves the result in the same graph. With SCRIPT_VALIDATION set to data
 directories, comma separated, the validation lines come from these directories only.
 
-From each script, an epoch takes at most 4 times the lines of the script with the fewest lines, and
+From each class, an epoch takes at most 4 times the lines of the script with the fewest lines, and
 at most SCRIPT_MAXIMUM_LINE_COUNT. SCRIPT_HEIGHT is the height of the lines, 32 by default. With
 READER_MARGINS, each line is cropped at its ink grown by the margins of a random box, as in
 train_reader.py. The validation lines take the median margins.
+
+With SCRIPT_NO_TEXT_OUTPUT_ONLY set, only the no-text output of SCRIPT_START trains. The other
+outputs stay as they are: every line keeps the script that SCRIPT_START gives it.
 """
 
 import glob
@@ -122,6 +125,28 @@ def report(model, validation, stage):
     print(confusion, flush=True)
 
 
+def freeze_all_but_no_text_output(model):
+    """Returns the weight and the bias of the output layer, where only the no-text row trains."""
+    for parameter in model.parameters():
+        parameter.requires_grad = False
+    weight = next(
+        parameter
+        for parameter in model.parameters()
+        if parameter.dim() == 4 and parameter.shape[0] == len(SCRIPTS)
+    )
+    bias = next(
+        parameter
+        for parameter in model.parameters()
+        if parameter.dim() == 1 and parameter.shape[0] == len(SCRIPTS)
+    )
+    for parameter in (weight, bias):
+        parameter.requires_grad = True
+        mask = torch.zeros_like(parameter)
+        mask[SCRIPTS.index("no-text")] = 1
+        parameter.register_hook(lambda gradient, mask=mask: gradient * mask)
+    return [weight, bias]
+
+
 def main():
     data, output, epochs = sys.argv[1], sys.argv[2], int(sys.argv[3])
     random.seed(0)
@@ -134,8 +159,13 @@ def main():
         {script: len(script_samples) for script, script_samples in zip(SCRIPTS, samples_by_script)},
         flush=True,
     )
+    text_line_counts = [
+        len(script_samples)
+        for script, script_samples in zip(SCRIPTS, samples_by_script)
+        if script != "no-text"
+    ]
     line_count = min(
-        min(len(script_samples) for script_samples in samples_by_script) * 4,
+        min(text_line_counts) * 4,
         int(os.environ.get("SCRIPT_MAXIMUM_LINE_COUNT", "1000000000")),
     )
     validation_pool = (
@@ -151,8 +181,13 @@ def main():
         for script_samples in samples_by_script
     ]
     start = os.environ.get("SCRIPT_START")
+    no_text_output_only = bool(os.environ.get("SCRIPT_NO_TEXT_OUTPUT_ONLY"))
     model = (OnnxModule(start) if start else ScriptModel()).to(DEVICE)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4 if start else 2e-3, weight_decay=1e-4)
+    optimizer = (
+        torch.optim.AdamW(freeze_all_but_no_text_output(model), lr=2e-3, weight_decay=0)
+        if no_text_output_only
+        else torch.optim.AdamW(model.parameters(), lr=2e-4 if start else 2e-3, weight_decay=1e-4)
+    )
     if start:
         report(model, validation, "before")
     for epoch in range(epochs):

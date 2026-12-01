@@ -10,7 +10,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
                            ScreenFilterMap<HintGridShape> gridShapeByFilter,
                            UiHintOrder order, LabelLength labelLength, int density,
                            double minSize, OcrUnit unit, BoxCenter boxCenter, Locale language,
-                           String positionHistoryName) {
+                           OcrEngine engine, String positionHistoryName) {
 
     public HintGridShape shape(ScreenFilter filter) {
         HintGridShape shape = gridShapeByFilter.get(filter);
@@ -38,6 +38,12 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
     }
 
+    public enum OcrEngine {
+
+        ACCURATE, FAST
+
+    }
+
     public record TypeChange(HintMeshTypeType type, String positionHistoryName)
             implements Function<HintMeshType, HintMeshType> {
 
@@ -46,7 +52,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
             return new HintMeshType(type, hintMeshType.area, hintMeshType.gridShapeByFilter,
                     hintMeshType.order, hintMeshType.labelLength, hintMeshType.density,
                     hintMeshType.minSize, hintMeshType.unit, hintMeshType.boxCenter,
-                    hintMeshType.language,
+                    hintMeshType.language, hintMeshType.engine,
                     positionHistoryName == null ? hintMeshType.positionHistoryName :
                             positionHistoryName);
         }
@@ -65,6 +71,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         private OcrUnit ocrUnit;
         private BoxCenter boxCenter;
         private Locale ocrLanguage;
+        private OcrEngine ocrEngine;
         private String positionHistoryName;
         private final ScreenFilterMapBuilder<HintGridShapeBuilder, HintGridShape>
                 gridShapeByFilter;
@@ -126,6 +133,15 @@ public record HintMeshType(HintMeshTypeType type, Area area,
             return this;
         }
 
+        public OcrEngine ocrEngine() {
+            return ocrEngine;
+        }
+
+        public HintMeshTypeBuilder ocrEngine(OcrEngine ocrEngine) {
+            this.ocrEngine = ocrEngine;
+            return this;
+        }
+
         public UiHintOrder uiOrder() {
             return uiOrder;
         }
@@ -177,7 +193,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
             return new HintMeshType(type, area.build(),
                     gridShapeByFilter.build(HintGridShapeBuilder::build), uiOrder,
                     labelLength, visionDensity, visionMinSize, ocrUnit, boxCenter,
-                    ocrLanguage, positionHistoryName);
+                    ocrLanguage, ocrEngine, positionHistoryName);
         }
     }
 

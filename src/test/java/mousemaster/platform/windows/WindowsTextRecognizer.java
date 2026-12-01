@@ -4,6 +4,7 @@ import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.Guid;
 import com.sun.jna.ptr.IntByReference;
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
@@ -83,7 +84,8 @@ public class WindowsTextRecognizer implements TextRecognizer {
     private final Map<Locale, Pointer> engineByLanguage = new HashMap<>();
 
     @Override
-    public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
+    public RecognizedText recognize(List<DesktopCapture> captures, Locale language,
+                                    OcrEngine ocrEngine) {
         return onCaptureThread(() -> {
             if (bitmapFactory == null)
                 initialize();

@@ -1054,7 +1054,7 @@ hint-mode.overlay.group-column-count=5
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
 | `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
-| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block or its region](#ocr-ui-hints). An indicator layer with `target-block` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language`. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
+| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block`, `target-region` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block or its region](#ocr-ui-hints). An indicator layer with `target-block` or `target-region` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ocr-engine`. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.
@@ -1412,10 +1412,10 @@ text-hint-mode.overlay.ocr-unit=word
 - On a screen at 300% or more, the OCR engine reads the capture at a lower resolution. The
   scan is faster, and the text stays at 150% of its size or more.
 - For 10 minutes after a scan, a scan of an area that did not change shows its hints at once.
-  Both scans must have the same `ocr-language`. A background scan reads an area again once it
-  changed and then stayed the same for half a second. The background scan waits while hints show or
-  the mouse or the target moves. On Windows, it also waits while an indicator that is not excluded
-  from captures ([`exclude-from-capture`](#capture-exclusion)) shows.
+  Both scans must have the same `ocr-language` and `ocr-engine`. A background scan reads an area
+  again once it changed and then stayed the same for half a second. The background scan waits while
+  hints show or the mouse or the target moves. On Windows, it also waits while an indicator that is
+  not excluded from captures ([`exclude-from-capture`](#capture-exclusion)) shows.
   - A scan after `shrink-overlay` or `move-overlay-to`, or with an `area` of the text at the
     target, gets no background scan.
   - On Windows 10, every scan captures the screen, and no background scan runs.
@@ -1451,6 +1451,17 @@ Chinese, Japanese, Korean, Arabic, Persian, Urdu, Hebrew and Thai as Latin, Cyri
 
 ```properties
 text-hint-mode.overlay.ocr-language=fr-FR
+```
+
+**`ocr-engine`**: The OCR engine that reads the text: `accurate` or `fast`. Default: `accurate`.
+The `fast` engine reads faster and gets fewer words right. Without an `ocr-language`, it reads all
+the lines of a screen in the script of most of its widest lines. When no script has most of them,
+each line gets its own script. It reads a line in another script only when it cannot read the line
+well. So it can read some lines of another script wrong, such as the Korean labels of an app around
+an English text.
+
+```properties
+text-hint-mode.overlay.ocr-engine=fast
 ```
 
 ### The match

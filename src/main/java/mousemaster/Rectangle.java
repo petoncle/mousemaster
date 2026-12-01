@@ -58,6 +58,10 @@ public record Rectangle(int x, int y, int width, int height) {
         return width == 0 || height == 0;
     }
 
+    public long area() {
+        return (long) width * height;
+    }
+
     public Rectangle intersection(Rectangle other) {
         int left = Math.max(this.x, other.x);
         int top = Math.max(this.y, other.y);
@@ -90,11 +94,10 @@ public record Rectangle(int x, int y, int width, int height) {
         Rectangle intersection = intersection(other);
         if (intersection.isEmpty())
             return 0;
-        long largerArea = Math.max((long) this.width * this.height,
-                                   (long) other.width * other.height);
+        long largerArea = Math.max(area(), other.area());
         if (largerArea == 0)
             return 0;
-        return (double) ((long) intersection.width * intersection.height) / largerArea;
+        return (double) intersection.area() / largerArea;
     }
 
     public boolean sharesEdgeWith(Rectangle other) {

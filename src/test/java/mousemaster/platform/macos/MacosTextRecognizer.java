@@ -4,6 +4,7 @@ import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
@@ -59,7 +60,8 @@ public class MacosTextRecognizer implements TextRecognizer {
     }
 
     @Override
-    public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
+    public RecognizedText recognize(List<DesktopCapture> captures, Locale language,
+                                    OcrEngine ocrEngine) {
         Pointer pool = objectiveC.objc_autoreleasePoolPush();
         try {
             List<TextBlock> blocks = new ArrayList<>();

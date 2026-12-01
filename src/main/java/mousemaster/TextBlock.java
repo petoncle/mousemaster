@@ -389,7 +389,7 @@ public record TextBlock(List<List<Word>> lines) {
         return median(gaps);
     }
 
-    private static int median(List<Integer> values) {
+    static int median(List<Integer> values) {
         return values.stream().sorted().toList().get(values.size() / 2);
     }
 
@@ -426,7 +426,7 @@ public record TextBlock(List<List<Word>> lines) {
                lower.height() <= allowedLowerToUpperLineHeightRatio * upper.height();
     }
 
-    private static int colorDifference(int color, int otherColor) {
+    static int colorDifference(int color, int otherColor) {
         int colorDifference = 0;
         for (int shift = 0; shift <= 16; shift += 8)
             colorDifference = Math.max(colorDifference,

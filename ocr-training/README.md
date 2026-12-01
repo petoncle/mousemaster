@@ -9,10 +9,14 @@ on Apple Silicon (MPS).
 
 - `text-detection.onnx`: the PP-OCRv6 tiny text detection model, unchanged. `train_detector.py` can
   fine-tune it.
-- `text-script.onnx`: the script model of `train_script.py`, which chooses the reader of a line.
+- `text-script.onnx`: the script model of `train_script.py`, which chooses the reader of a line, or
+  finds that it has no text, such as an icon.
 - `text-recognition-<script>.onnx`: a reader of `export_reader.py`.
 - `text-recognition-<script>.txt`: the characters of that reader. The Latin and Cyrillic reader also
   reads Greek, and the Arabic reader also reads Persian, Urdu and Hebrew.
+- `text-recognition-latin-cyrillic-fast.onnx`, `text-recognition-korean-fast.onnx`: the smaller
+  readers of the `fast` engine (`FastReader` of `fast_reader.py`), with the characters of the
+  reader of their script. The `fast` engine reads the other scripts with their reader.
 
 ## Inputs that are not in the repository
 
@@ -40,7 +44,7 @@ it. The tool that measured the margins is not in the repository.
 Run every step from one data directory: the scripts read and write paths relative to it.
 
 1. `make_v6.py`: `v6.txt`, `v6-without-cjk-and-hangul.txt` and `runs/v6.pt`, which every reader
-   starts from.
+   of the `accurate` engine starts from.
 2. `build_characters.py`: the character file of each reader.
 3. `fetch_leipzig.py` and `fetch_wikipedia.py`, then `prepare_text.py` and `fetch_fonts.py`: the
    text and the fonts of the generated lines. `grep ъ text/rus.txt > text/rus_rare.txt` writes the
@@ -49,13 +53,18 @@ Run every step from one data directory: the scripts read and write paths relativ
 5. `split_lines.py`, then `filter_ink.py`: the lines of the captures by script, without the lines
    that are not drawn.
 6. `train_reader.py`, then `export_reader.py`: the reader of each script, in rounds. Each round
-   starts from a checkpoint of the round before.
+   starts from a checkpoint of the round before. A reader of the `fast` engine trains from no
+   checkpoint, with `READER_MODEL=fast` and a `TinyReader` checkpoint of its script as
+   `READER_TEACHER`. The Korean one also takes `READER_FAST_NARROWING=64` and `READER_STEP=8`, the
+   step of its teacher.
 7. `drop_characters.py`: removes the outputs of characters from a reader.
-8. `train_script.py`: the script model.
+8. `train_script.py`: the script model. Its no-text lines come from the test class
+   `NoTextLineCorpus`: run its `main` with an output directory and the capture directories.
+   `SCRIPT_NO_TEXT_OUTPUT_ONLY` then trains only the no-text output.
 9. `train_detector.py`: fine-tunes the text detection model on the pages of the captures.
 10. `summarize_language_scores.py` and `summarize_screen_scores.py`: the scores of
     `RecognizeCorpus` outputs, side by side.
 
-Each script gives its arguments and options in its docstring, and `tiny_reader.py` gives the options
-of the scripts that import it. The data and the exact rounds of the models in `src/main/resources`
-are not in the repository.
+Each script gives its arguments and options in its docstring, and `tiny_reader.py` and
+`fast_reader.py` give the options of the scripts that import them. The data and the exact rounds of
+the models in `src/main/resources` are not in the repository.

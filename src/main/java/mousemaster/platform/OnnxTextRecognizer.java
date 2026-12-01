@@ -1,8 +1,10 @@
 package mousemaster.platform;
 
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
+import mousemaster.TextLineFinder;
 import mousemaster.platform.OnnxModel.ArrayPool;
 import mousemaster.platform.OnnxModel.Tensor;
 
@@ -17,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,9 +36,11 @@ import java.util.stream.Stream;
 import static mousemaster.platform.DesktopCapture.bytesPerPixel;
 
 /**
- * Reads the text as PaddleOCR does. A text detection model finds the lines, and a text recognition
- * model for each group of scripts reads them. Without a language, a script model chooses the text
- * recognition model of each line.
+ * Reads the text as PaddleOCR does with the ACCURATE engine. A text detection model finds the
+ * lines, and a text recognition model for each group of scripts reads them. Without a language,
+ * a script model chooses the text recognition model of each line. The FAST engine finds the lines
+ * with TextLineFinder, and smaller text recognition models read the Latin, Cyrillic and Korean
+ * lines.
  */
 public class OnnxTextRecognizer implements TextRecognizer {
 
@@ -58,6 +61,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** The fewest lines that the script model gives to the Arabic or the Thai model on a capture
      *  of that script. */
     private static final int minScriptGroupLineCount = 10;
+    private static final int captureScriptSampleLineCount = 8;
     /** Another model reads again a line with a lower confidence. */
     private static final double minKeptConfidence = 0.9;
     /** Letters that look alike in Latin, Cyrillic and Greek in every font, and the digit 3, which
@@ -96,17 +100,18 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final double allowedHeightDifferenceToLineHeightRatio = 0.2;
     private static final double defaultCharacterWidthToLineHeightRatio = 0.5;
 
+    /** The lines of the text detection model have these margins around their ink, and the text
+     *  recognition models were trained on such lines. */
+    private static final double leftMarginToInkHeightRatio = 0.2,
+            topMarginToInkHeightRatio = 0.16666667, rightMarginToInkHeightRatio = 0.10526316,
+            bottomMarginToInkHeightRatio = 0.04347826;
     private static final String detectionResourcePath = "text-detection.onnx",
             scriptResourcePath = "text-script.onnx";
-    public static final List<String> resourcePaths = Stream.concat(
-            Stream.of(detectionResourcePath, scriptResourcePath),
-            Stream.of(ScriptGroup.values()).flatMap(scriptGroup -> Stream.of(
-                    scriptGroup.modelResourcePath, scriptGroup.characterResourcePath))).toList();
 
-    private final OnnxModel detectionModel;
-    private final OnnxModel scriptModel;
-    private final Map<ScriptGroup, RecognitionModel> recognitionModelByScriptGroup =
-            new EnumMap<>(ScriptGroup.class);
+    private final Function<String, InputStream> openResource;
+    private final Map<String, OnnxModel> modelByResourcePath = new ConcurrentHashMap<>();
+    private final Map<ScriptGroup, List<String>> charactersByScriptGroup =
+            new ConcurrentHashMap<>();
     /** The line texts of the last scan: a scan does not read again a line with the same
      *  pixels. */
     private Map<LineKey, LineText> lastLineTextByKey = Map.of();
@@ -132,7 +137,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The groups of scripts of the text recognition models, in the order of the outputs of the
-     *  script model. */
+     *  script model. Its last output is for a line without text. */
     private enum ScriptGroup {
 
         LATIN_CYRILLIC("text-recognition-latin-cyrillic", Set.of(Character.UnicodeScript.LATIN,
@@ -144,13 +149,22 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 Set.of(Character.UnicodeScript.ARABIC, Character.UnicodeScript.HEBREW)),
         THAI("text-recognition-thai", Set.of(Character.UnicodeScript.THAI));
 
-        private final String modelResourcePath, characterResourcePath;
+        private final String resourceName;
         private final Set<Character.UnicodeScript> letterScripts;
 
         ScriptGroup(String resourceName, Set<Character.UnicodeScript> letterScripts) {
-            modelResourcePath = resourceName + ".onnx";
-            characterResourcePath = resourceName + ".txt";
+            this.resourceName = resourceName;
             this.letterScripts = letterScripts;
+        }
+
+        String modelResourcePath(OcrEngine engine) {
+            boolean smallerModel =
+                    engine == OcrEngine.FAST && (this == LATIN_CYRILLIC || this == KOREAN);
+            return resourceName + (smallerModel ? "-fast" : "") + ".onnx";
+        }
+
+        String characterResourcePath() {
+            return resourceName + ".txt";
         }
 
     }
@@ -172,85 +186,81 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     }
 
-    /** The pixels of a line of a capture, and the script group of the model that reads it: null
-     *  when the script model chooses. */
-    private record LineKey(int width, ScriptGroup scriptGroup, byte[] pixels) {
+    /** The pixels of a line of a capture, and the engine and the script group of the model that
+     *  reads it: a null script group when the script model chooses. */
+    private record LineKey(int width, OcrEngine engine, ScriptGroup scriptGroup, byte[] pixels) {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof LineKey key && width == key.width &&
+            return other instanceof LineKey key && width == key.width && engine == key.engine &&
                    scriptGroup == key.scriptGroup && Arrays.equals(pixels, key.pixels);
         }
 
         @Override
         public int hashCode() {
-            return 31 * (31 * width + Objects.hashCode(scriptGroup)) + Arrays.hashCode(pixels);
+            return 31 * (31 * (31 * width + engine.hashCode()) + Objects.hashCode(scriptGroup)) +
+                   Arrays.hashCode(pixels);
         }
 
     }
 
+    /** The script group that the script model gives to a line, and whether the script model finds
+     *  text in the line: an icon or a picture has none. */
+    private record ScriptGuess(ScriptGroup scriptGroup, boolean hasText) {
+    }
+
     public OnnxTextRecognizer(Function<String, InputStream> openResource) {
-        detectionModel = new OnnxModel(bytes(openResource.apply(detectionResourcePath)), true);
-        scriptModel = new OnnxModel(bytes(openResource.apply(scriptResourcePath)), false);
-        for (ScriptGroup scriptGroup : ScriptGroup.values())
-            recognitionModelByScriptGroup.put(scriptGroup, new RecognitionModel(
-                    new OnnxModel(bytes(openResource.apply(scriptGroup.modelResourcePath)), false),
-                    characters(openResource.apply(scriptGroup.characterResourcePath))));
+        this.openResource = openResource;
+    }
+
+    /** The FAST engine reads some lines again with the ACCURATE Latin and Cyrillic model. */
+    public static List<String> resourcePaths(OcrEngine engine) {
+        List<String> resourcePaths = new ArrayList<>();
+        resourcePaths.add(engine == OcrEngine.ACCURATE ? detectionResourcePath :
+                ScriptGroup.LATIN_CYRILLIC.modelResourcePath(OcrEngine.ACCURATE));
+        resourcePaths.add(scriptResourcePath);
+        for (ScriptGroup scriptGroup : ScriptGroup.values()) {
+            resourcePaths.add(scriptGroup.modelResourcePath(engine));
+            resourcePaths.add(scriptGroup.characterResourcePath());
+        }
+        return resourcePaths;
+    }
+
+    private OnnxModel model(String resourcePath, boolean parallel) {
+        return modelByResourcePath.computeIfAbsent(resourcePath,
+                path -> new OnnxModel(bytes(openResource.apply(path)), parallel));
+    }
+
+    private RecognitionModel recognitionModel(ScriptGroup scriptGroup, OcrEngine engine) {
+        return new RecognitionModel(model(scriptGroup.modelResourcePath(engine), false),
+                charactersByScriptGroup.computeIfAbsent(scriptGroup, group ->
+                        characters(openResource.apply(group.characterResourcePath()))));
     }
 
     @Override
-    public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
-        RecognizedText recognizedText = new RecognizedText(blocks(captures, language));
+    public RecognizedText recognize(List<DesktopCapture> captures, Locale language,
+                                    OcrEngine engine) {
+        RecognizedText recognizedText = new RecognizedText(blocks(captures, language, engine));
         // A full collection gives the memory of the dead arrays back: an idle program runs none.
         System.gc();
         return recognizedText;
     }
 
-    public List<TextBlock> blocks(List<DesktopCapture> captures, Locale language) {
+    public List<TextBlock> blocks(List<DesktopCapture> captures, Locale language,
+                                  OcrEngine engine) {
         List<TextBlock> blocks = new ArrayList<>();
         ScriptGroup languageScriptGroup = scriptGroup(language);
         Map<LineKey, LineText> lineTextByKey = new ConcurrentHashMap<>();
         for (DesktopCapture capture : captures) {
             ArrayPool arrayPool = new ArrayPool();
-            List<Rectangle> lineRectangles = lineRectangles(capture, arrayPool);
+            List<Rectangle> lineRectangles = engine == OcrEngine.FAST ?
+                    foundLineRectangles(capture) : detectedLineRectangles(capture, arrayPool);
             lineRectangles.sort(Comparator.comparingInt(Rectangle::width).reversed());
-            byte[][] linePixels = new byte[lineRectangles.size()][];
-            List<LineText> lineTexts = lineTexts(lineRectangles.size(), index -> {
-                linePixels[index] = pixels(capture, lineRectangles.get(index));
-                return readLine(capture, lineRectangles.get(index), linePixels[index],
-                        languageScriptGroup, arrayPool, lineTextByKey);
-            });
-            List<ScriptGroup> captureScriptGroups =
-                    Stream.of(ScriptGroup.THAI, ScriptGroup.ARABIC)
-                          .filter(scriptGroup -> lineCount(lineTexts, scriptGroup) >=
-                                                 minScriptGroupLineCount)
-                          .toList();
-            ScriptGroup mostLinesScriptGroup = ScriptGroup.LATIN_CYRILLIC;
-            for (ScriptGroup scriptGroup : ScriptGroup.values())
-                if (lineCount(lineTexts, scriptGroup) > lineCount(lineTexts, mostLinesScriptGroup))
-                    mostLinesScriptGroup = scriptGroup;
-            List<ScriptGroup> rereadScriptGroups = captureScriptGroups.isEmpty() ?
-                    List.of(mostLinesScriptGroup) : captureScriptGroups;
-            // The script model can give bold Thai to Latin, prices to Arabic and gray text to CJK.
-            List<LineText> bestLineTexts = languageScriptGroup != null ? lineTexts :
-                    lineTexts(lineRectangles.size(), index -> {
-                        LineText lineText = lineTexts.get(index);
-                        if (captureScriptGroups.isEmpty() &&
-                            lineText.scriptGroup() != ScriptGroup.THAI &&
-                            lineText.scriptGroup() != ScriptGroup.ARABIC &&
-                            lineText.confidence() >= minKeptConfidence)
-                            return lineText;
-                        LineText bestLineText = lineText;
-                        for (ScriptGroup rereadScriptGroup : rereadScriptGroups)
-                            if (rereadScriptGroup != lineText.scriptGroup()) {
-                                LineText rereadLineText = readLine(capture,
-                                        lineRectangles.get(index), linePixels[index],
-                                        rereadScriptGroup, arrayPool, lineTextByKey);
-                                if (rereadLineText.confidence() > bestLineText.confidence())
-                                    bestLineText = rereadLineText;
-                            }
-                        return bestLineText;
-                    });
+            List<LineText> bestLineTexts = engine == OcrEngine.FAST ?
+                    fastLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
+                            lineTextByKey) :
+                    accurateLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
+                            lineTextByKey);
             Map<String, Map<Character.UnicodeScript, String>> votingLookAlikeByScriptByLetter =
                     bestLineTexts.stream()
                                  .filter(lineText -> lineText.scriptGroup() ==
@@ -288,13 +298,148 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return blocks;
     }
 
+    private List<LineText> accurateLineTexts(DesktopCapture capture,
+                                             List<Rectangle> lineRectangles,
+                                             ScriptGroup languageScriptGroup, ArrayPool arrayPool,
+                                             Map<LineKey, LineText> lineTextByKey) {
+        byte[][] linePixels = new byte[lineRectangles.size()][];
+        List<LineText> lineTexts = lineTexts(lineRectangles.size(), index -> {
+            linePixels[index] = pixels(capture, lineRectangles.get(index));
+            return readLine(capture, lineRectangles.get(index), linePixels[index],
+                    languageScriptGroup, OcrEngine.ACCURATE, arrayPool, lineTextByKey);
+        });
+        if (languageScriptGroup != null)
+            return lineTexts;
+        List<ScriptGroup> captureScriptGroups =
+                Stream.of(ScriptGroup.THAI, ScriptGroup.ARABIC)
+                      .filter(scriptGroup -> lineCount(lineTexts, scriptGroup) >=
+                                             minScriptGroupLineCount)
+                      .toList();
+        ScriptGroup mostLinesScriptGroup = ScriptGroup.LATIN_CYRILLIC;
+        for (ScriptGroup scriptGroup : ScriptGroup.values())
+            if (lineCount(lineTexts, scriptGroup) > lineCount(lineTexts, mostLinesScriptGroup))
+                mostLinesScriptGroup = scriptGroup;
+        List<ScriptGroup> rereadScriptGroups = captureScriptGroups.isEmpty() ?
+                List.of(mostLinesScriptGroup) : captureScriptGroups;
+        // The script model can give bold Thai to Latin, prices to Arabic and gray text to CJK.
+        return lineTexts(lineRectangles.size(), index -> {
+            LineText lineText = lineTexts.get(index);
+            if (captureScriptGroups.isEmpty() &&
+                lineText.scriptGroup() != ScriptGroup.THAI &&
+                lineText.scriptGroup() != ScriptGroup.ARABIC &&
+                lineText.confidence() >= minKeptConfidence)
+                return lineText;
+            LineText bestLineText = lineText;
+            for (ScriptGroup rereadScriptGroup : rereadScriptGroups)
+                if (rereadScriptGroup != lineText.scriptGroup()) {
+                    LineText rereadLineText = readLine(capture,
+                            lineRectangles.get(index), linePixels[index],
+                            rereadScriptGroup, OcrEngine.ACCURATE, arrayPool,
+                            lineTextByKey);
+                    if (rereadLineText.confidence() > bestLineText.confidence())
+                        bestLineText = rereadLineText;
+                }
+            return bestLineText;
+        });
+    }
+
+    /** Without a language, the script model guesses the script group of the widest lines. When
+     *  it gives one group to most of them, the model of that group reads every line. */
+    private List<LineText> fastLineTexts(DesktopCapture capture, List<Rectangle> lineRectangles,
+                                         ScriptGroup languageScriptGroup, ArrayPool arrayPool,
+                                         Map<LineKey, LineText> lineTextByKey) {
+        List<ScriptGuess> sampleScriptGuesses = languageScriptGroup != null ? List.of() :
+                IntStream.range(0, Math.min(captureScriptSampleLineCount, lineRectangles.size()))
+                         .parallel()
+                         .mapToObj(index -> scriptGuess(input(capture, lineRectangles.get(index),
+                                 model(scriptResourcePath, false)), arrayPool))
+                         .toList();
+        List<ScriptGroup> sampleScriptGroups =
+                sampleScriptGuesses.stream().map(ScriptGuess::scriptGroup).toList();
+        ScriptGroup readScriptGroup = languageScriptGroup != null ? languageScriptGroup :
+                sampleScriptGroups.stream()
+                                  .filter(scriptGroup -> Collections.frequency(sampleScriptGroups,
+                                          scriptGroup) * 2 > sampleScriptGroups.size())
+                                  .findFirst()
+                                  .orElse(null);
+        return lineTexts(lineRectangles.size(), index -> {
+            Rectangle line = lineRectangles.get(index);
+            byte[] pixels = pixels(capture, line);
+            LineText lineText = readLine(capture, line, pixels, readScriptGroup, OcrEngine.FAST,
+                    arrayPool, lineTextByKey);
+            if (lineText.text().isEmpty() || lineText.confidence() >= minKeptConfidence)
+                return lineText;
+            ScriptGuess scriptGuess = languageScriptGroup != null || readScriptGroup == null ?
+                    new ScriptGuess(lineText.scriptGroup(), true) :
+                    index < sampleScriptGuesses.size() ? sampleScriptGuesses.get(index) :
+                    scriptGuess(input(capture, line, model(scriptResourcePath, false)), arrayPool);
+            return surerLineText(capture, line, pixels, lineText, scriptGuess, arrayPool,
+                    lineTextByKey);
+        });
+    }
+
+    /**
+     * A line can be of another script group than the model that reads it with a low confidence,
+     * such as the Korean labels of an app around an English text. When the script model finds
+     * text of another group in the line, the model of that group reads the line, and its text
+     * must have letters of its group. The ACCURATE model reads a Latin or Cyrillic line again.
+     */
+    private LineText surerLineText(DesktopCapture capture, Rectangle line, byte[] pixels,
+                                   LineText lineText, ScriptGuess scriptGuess,
+                                   ArrayPool arrayPool, Map<LineKey, LineText> lineTextByKey) {
+        if (scriptGuess.scriptGroup() != lineText.scriptGroup()) {
+            if (!scriptGuess.hasText())
+                return lineText;
+            LineText guessedLineText = readLine(capture, line, pixels, scriptGuess.scriptGroup(),
+                    OcrEngine.FAST, arrayPool, lineTextByKey);
+            return guessedLineText.confidence() > lineText.confidence() &&
+                   !Collections.disjoint(letterScripts(guessedLineText),
+                           guessedLineText.scriptGroup().letterScripts) ? guessedLineText :
+                    lineText;
+        }
+        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC)
+            return lineText;
+        LineText accurateLineText = readLine(capture, line, pixels, ScriptGroup.LATIN_CYRILLIC,
+                OcrEngine.ACCURATE, arrayPool, lineTextByKey);
+        return accurateLineText.confidence() > lineText.confidence() ? accurateLineText : lineText;
+    }
+
+    private ScriptGuess scriptGuess(Tensor input, ArrayPool arrayPool) {
+        Tensor output = model(scriptResourcePath, false).run(input, arrayPool);
+        int scriptGroupCount = ScriptGroup.values().length;
+        int scriptGroupIndex = OnnxModel.largestIndex(output.data(), 0, scriptGroupCount);
+        boolean hasText = output.data()[scriptGroupCount] <= output.data()[scriptGroupIndex];
+        arrayPool.add(output.data());
+        return new ScriptGuess(ScriptGroup.values()[scriptGroupIndex], hasText);
+    }
+
+    /** The lines of TextLineFinder, with the margins of the lines of the text detection model. */
+    static List<Rectangle> foundLineRectangles(DesktopCapture capture) {
+        List<Rectangle> lineRectangles = new ArrayList<>();
+        for (Rectangle ink : TextLineFinder.lines(capture.scaledRgb(), capture.scaledWidth(),
+                capture.scaledHeight())) {
+            int left = Math.max(0,
+                    (int) Math.floor(ink.x() - leftMarginToInkHeightRatio * ink.height()));
+            int top = Math.max(0,
+                    (int) Math.floor(ink.y() - topMarginToInkHeightRatio * ink.height()));
+            int right = Math.min(capture.scaledWidth(), (int) Math.ceil(
+                    ink.x() + ink.width() + rightMarginToInkHeightRatio * ink.height()));
+            int bottom = Math.min(capture.scaledHeight(), (int) Math.ceil(
+                    ink.y() + ink.height() + bottomMarginToInkHeightRatio * ink.height()));
+            lineRectangles.add(new Rectangle(left, top, right - left, bottom - top));
+        }
+        return lineRectangles;
+    }
+
     private LineText readLine(DesktopCapture capture, Rectangle line, byte[] pixels,
-                              ScriptGroup scriptGroup, ArrayPool arrayPool,
+                              ScriptGroup scriptGroup, OcrEngine engine, ArrayPool arrayPool,
                               Map<LineKey, LineText> lineTextByKey) {
-        LineKey key = new LineKey(line.width(), scriptGroup, pixels);
-        LineText lineText = lastLineTextByKey.get(key);
+        LineKey key = new LineKey(line.width(), engine, scriptGroup, pixels);
+        LineText lineText = lineTextByKey.get(key);
         if (lineText == null)
-            lineText = lineText(capture, line, scriptGroup, arrayPool);
+            lineText = lastLineTextByKey.get(key);
+        if (lineText == null)
+            lineText = lineText(capture, line, scriptGroup, engine, arrayPool);
         lineTextByKey.put(key, lineText);
         return lineText;
     }
@@ -332,11 +477,12 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The text detection model finds shrunk areas of text, so each area grows back. */
-    private List<Rectangle> lineRectangles(DesktopCapture capture, ArrayPool arrayPool) {
+    private List<Rectangle> detectedLineRectangles(DesktopCapture capture, ArrayPool arrayPool) {
         int width = capture.scaledWidth(), height = capture.scaledHeight();
         double ratio = Math.min(1, (double) maxDetectionSide / Math.max(width, height));
         int mapWidth = Math.max(32, (int) Math.rint((int) (width * ratio) / 32d) * 32);
         int mapHeight = Math.max(32, (int) Math.rint((int) (height * ratio) / 32d) * 32);
+        OnnxModel detectionModel = model(detectionResourcePath, true);
         float[] map = detectionModel.run(tensor(capture, new Rectangle(0, 0, width, height),
                 mapWidth, mapHeight, mapWidth, detectionAverages, detectionDeviations,
                 detectionModel), arrayPool).data();
@@ -406,23 +552,20 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** The Arabic or the Thai model can get a Latin line, such as a price in zloty, and read only
      *  Latin letters. */
     private LineText lineText(DesktopCapture capture, Rectangle line, ScriptGroup scriptGroup,
-                              ArrayPool arrayPool) {
-        Tensor input = input(capture, line, scriptGroup != null ?
-                recognitionModelByScriptGroup.get(scriptGroup).onnxModel() : scriptModel);
-        ScriptGroup readScriptGroup = scriptGroup;
-        if (readScriptGroup == null) {
-            Tensor scriptOutput = scriptModel.run(input, arrayPool);
-            readScriptGroup = ScriptGroup.values()[OnnxModel.largestIndex(scriptOutput.data(), 0,
-                    scriptOutput.valueCountFrom(0))];
-            arrayPool.add(scriptOutput.data());
-        }
-        LineText lineText = modelLineText(capture, line, input, readScriptGroup, arrayPool);
+                              OcrEngine engine, ArrayPool arrayPool) {
+        Tensor input = input(capture, line, model(scriptGroup != null ?
+                scriptGroup.modelResourcePath(engine) : scriptResourcePath, false));
+        ScriptGroup readScriptGroup = scriptGroup != null ? scriptGroup :
+                scriptGuess(input, arrayPool).scriptGroup();
+        LineText lineText = modelLineText(capture, line, input, readScriptGroup, engine,
+                arrayPool);
         Set<Character.UnicodeScript> letterScripts = letterScripts(lineText);
         if ((lineText.scriptGroup() == ScriptGroup.ARABIC ||
              lineText.scriptGroup() == ScriptGroup.THAI) &&
             Collections.disjoint(letterScripts, lineText.scriptGroup().letterScripts) &&
             letterScripts.contains(Character.UnicodeScript.LATIN))
-            return modelLineText(capture, line, input, ScriptGroup.LATIN_CYRILLIC, arrayPool);
+            return modelLineText(capture, line, input, ScriptGroup.LATIN_CYRILLIC, engine,
+                    arrayPool);
         return lineText;
     }
 
@@ -490,8 +633,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
-                                   ScriptGroup scriptGroup, ArrayPool arrayPool) {
-        RecognitionModel recognitionModel = recognitionModelByScriptGroup.get(scriptGroup);
+                                   ScriptGroup scriptGroup, OcrEngine engine,
+                                   ArrayPool arrayPool) {
+        RecognitionModel recognitionModel = recognitionModel(scriptGroup, engine);
         Tensor lineInput = input.shape()[2] == recognitionModel.onnxModel().inputShape()[2] ?
                 input : input(capture, line, recognitionModel.onnxModel());
         Tensor output = recognitionModel.onnxModel().run(lineInput, arrayPool);

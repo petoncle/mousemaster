@@ -1,5 +1,6 @@
 package mousemaster.platform;
 
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.MousemasterApplication;
 import mousemaster.Os;
 import mousemaster.Point;
@@ -45,17 +46,23 @@ public class RecognizeCorpus {
 
     /**
      * With a directory as the first argument, the recognized words of each page are the words
-     * that another recognizer wrote there, in the format of the words of the page. With onnx as
-     * the first argument, OnnxTextRecognizer reads the pages. The other arguments keep the pages
-     * whose name starts with one of them. The mistakes of the held-out pages are not printed.
-     * The recognizer reads the pages once for their words, then three times in a random order for
-     * the fastest run of each page. So the run before a page is of another page, and a recognizer
-     * that keeps the text of its last run reads the page again.
+     * that another recognizer wrote there, in the format of the words of the page. With onnx or
+     * onnx-fast as the first argument, OnnxTextRecognizer reads the pages with the ACCURATE or
+     * the FAST engine. The other arguments keep the pages whose name starts with one of them. The
+     * mistakes of the held-out pages are not printed. The recognizer reads the pages once for
+     * their words, then three times in a random order for the fastest run of each page. So the
+     * run before a page is of another page, and a recognizer that keeps the text of its last run
+     * reads the page again.
      */
     public static void main(String[] args) throws IOException {
         Path recognizedWordDirectory = args.length > 0 && Files.isDirectory(Path.of(args[0])) ?
                 Path.of(args[0]) : null;
-        boolean onnx = args.length > 0 && args[0].equals("onnx");
+        OcrEngine onnxEngine = args.length == 0 ? null : switch (args[0]) {
+            case "onnx" -> OcrEngine.ACCURATE;
+            case "onnx-fast" -> OcrEngine.FAST;
+            default -> null;
+        };
+        boolean onnx = onnxEngine != null;
         List<String> prefixes = List.of(args).subList(
                 recognizedWordDirectory == null && !onnx ? 0 : 1, args.length);
         TextRecognizer recognizer = recognizedWordDirectory != null ? null :
@@ -86,10 +93,10 @@ public class RecognizeCorpus {
                 if (round > 0)
                     Collections.shuffle(pageIndexes, new Random(round));
                 for (int pageIndex : pageIndexes) {
-                    DesktopCapture capture =
-                            OnnxTextRecognizerTest.capture(pages.get(pageIndex) + ".png", 1);
+                    DesktopCapture capture = OnnxTextRecognizerTest.capture(
+                            directory.resolve(pages.get(pageIndex) + ".png"), 1);
                     long start = System.nanoTime();
-                    RecognizedText text = recognizer.recognize(List.of(capture), null);
+                    RecognizedText text = recognizer.recognize(List.of(capture), null, onnxEngine);
                     Duration runTime = Duration.ofNanos(System.nanoTime() - start);
                     if (round == 0) {
                         if (pageIndex == 0)

@@ -1,4 +1,5 @@
-"""Fine-tunes TinyReader on the lines of the data directories.
+"""Trains TinyReader, or FastReader with READER_MODEL set to fast, on the lines of the data
+directories.
 
 train_reader.py <data directories, comma separated> <output directory> <epochs> [checkpoint
 [characters of the checkpoint]]
@@ -13,6 +14,10 @@ left, right. With READER_MARGINS, each line is cropped at its ink grown by the m
 box, as the reader gets lines from that model. The validation lines take the median margins.
 READER_MARGINS_PERCENT is the percent of the training lines cropped that way, 1 by default.
 READER_LEARNING_RATE is the peak learning rate, 3e-4 by default.
+
+READER_TEACHER is a TinyReader checkpoint of the same characters. With it, the reader also
+learns the class distribution of each output of the teacher. The loss adds their
+Kullback-Leibler divergence with the weight READER_DISTILLATION, 1 by default.
 """
 
 import glob
@@ -28,6 +33,7 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
+from fast_reader import FastReader
 from tiny_reader import (
     CLASS_COUNT,
     CLASS_INDEX_BY_CHARACTER,
@@ -45,6 +51,7 @@ MARGINS = (
 MARGINS_PERCENT = float(os.environ.get("READER_MARGINS_PERCENT", "1"))
 LEARNING_RATE = float(os.environ.get("READER_LEARNING_RATE", "3e-4"))
 MEDIAN_MARGINS = np.median(MARGINS, 0)
+DISTILLATION = float(os.environ.get("READER_DISTILLATION", "1"))
 
 
 def ink_box(path):
@@ -288,7 +295,13 @@ def main():
         f"{len(samples)} lines, {len(training)} for training, {len(validation)} for validation",
         flush=True,
     )
-    model = TinyReader().to(DEVICE)
+    model = (FastReader() if os.environ.get("READER_MODEL") == "fast" else TinyReader()).to(DEVICE)
+    teacher = None
+    if os.environ.get("READER_TEACHER"):
+        teacher = TinyReader().to(DEVICE).eval()
+        teacher.load_state_dict(torch.load(os.environ["READER_TEACHER"], map_location="cpu"))
+        for parameter in teacher.parameters():
+            parameter.requires_grad_(False)
     if len(sys.argv) > 5:
         model.start_from(sys.argv[4], open(sys.argv[5], encoding="utf-8").read().splitlines())
     elif len(sys.argv) > 4:
@@ -317,9 +330,19 @@ def main():
         )
         start, losses = time.time(), []
         for pixels, targets, target_lengths, input_lengths, _ in loader:
-            loss = ctc_loss(
-                ctc, model(pixels.to(DEVICE)).float(), targets, input_lengths, target_lengths
-            )
+            pixels = pixels.to(DEVICE)
+            logits = model(pixels).float()
+            loss = ctc_loss(ctc, logits, targets, input_lengths, target_lengths)
+            if teacher is not None:
+                with torch.no_grad():
+                    distribution = teacher(pixels).float().softmax(-1)
+                valid_steps = (torch.arange(logits.shape[1])[None, :] < input_lengths[:, None]).to(
+                    DEVICE
+                )
+                divergence = F.kl_div(logits.log_softmax(-1), distribution, reduction="none").sum(
+                    -1
+                )
+                loss = loss + DISTILLATION * (divergence * valid_steps).sum() / valid_steps.sum()
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5)

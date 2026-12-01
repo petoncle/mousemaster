@@ -7136,6 +7136,7 @@
             "mousemaster.HintMeshType$OcrUnit",
             "mousemaster.HintMeshType$BoxCenter",
             "java.util.Locale",
+            "mousemaster.HintMeshType$OcrEngine",
             "java.lang.String"
           ]
         },
@@ -7177,6 +7178,10 @@
         },
         {
           "name": "language",
+          "parameterTypes": []
+        },
+        {
+          "name": "engine",
           "parameterTypes": []
         },
         {

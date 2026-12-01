@@ -2138,7 +2138,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             !Objects.equals(scannedArea(type.area()), scannedArea(currentType.area())))
             return false;
         if (type.type() == HintMeshTypeType.UI_OCR)
-            return Objects.equals(type.language(), currentType.language());
+            return Objects.equals(type.language(), currentType.language()) &&
+                   type.engine() == currentType.engine();
         if (type.order().center() != currentType.order().center())
             return false;
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY)
@@ -2520,7 +2521,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (backgroundScanAreaChanged && backgroundScanSettleTimer <= 0) {
             backgroundScanAreaChanged = false;
             vision.startBackgroundScan(screenManager.screens(), area,
-                    backgroundScanType.language());
+                    backgroundScanType.language(), backgroundScanType.engine());
         }
     }
 
@@ -2544,7 +2545,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     vision.startFindElements(screenManager.screens(), uiElementQueryArea,
                             type.density(), type.minSize()) :
                     vision.startReadText(screenManager.screens(), uiElementQueryArea,
-                            type.unit(), type.language());
+                            type.unit(), type.language(), type.engine());
             scanBand = captureBand(uiElementQueryArea);
             return elements;
         }

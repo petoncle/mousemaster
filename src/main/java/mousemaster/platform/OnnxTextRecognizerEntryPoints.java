@@ -1,5 +1,6 @@
 package mousemaster.platform;
 
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.Rectangle;
 import mousemaster.TextBlock;
 import mousemaster.platform.TextRecognizer.Word;
@@ -21,22 +22,25 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
 /**
  * The entry points of OnnxTextRecognizer in a shared library built for x86-64-v3, for
- * WindowsOnnxTextRecognizer. create_recognizer and read_blocks give a result, which
- * copy_result copies: 1 then their output, or 0 then the stack trace of their exception. The
- * result holds the stack trace because an exception cannot leave the library. copy_result then
- * starts a full collection on another thread: the caller does not wait for it.
+ * WindowsOnnxTextRecognizer. add_resource gives the bytes of a resource that a model loads from.
+ * read_blocks gives a result, which copy_result copies: 1 then its output, or 0 then the stack
+ * trace of its exception. The result holds the stack trace because an exception cannot leave the
+ * library. copy_result then starts a full collection on another thread: the caller does not wait
+ * for it.
  */
 public class OnnxTextRecognizerEntryPoints {
 
-    private static OnnxTextRecognizer recognizer;
+    private static final Map<String, byte[]> resourceByPath = new ConcurrentHashMap<>();
+    private static final OnnxTextRecognizer recognizer = new OnnxTextRecognizer(
+            resourcePath -> new ByteArrayInputStream(resourceByPath.remove(resourcePath)));
 
     private interface Output {
         void write(DataOutputStream outputStream) throws IOException;
@@ -50,26 +54,17 @@ public class OnnxTextRecognizerEntryPoints {
         }
     }
 
-    @CEntryPoint(name = "create_recognizer", include = InSharedLibrary.class)
-    static ObjectHandle createRecognizer(IsolateThread thread, CCharPointer resources,
-                                         int resourcesLength, CIntPointer resultLength) {
-        ByteBuffer buffer = CTypeConversion.asByteBuffer(resources, resourcesLength)
-                                           .order(ByteOrder.BIG_ENDIAN);
-        return result(outputStream -> {
-            Map<String, byte[]> bytesByResourcePath = new HashMap<>();
-            for (String resourcePath : OnnxTextRecognizer.resourcePaths) {
-                byte[] bytes = new byte[buffer.getInt()];
-                buffer.get(bytes);
-                bytesByResourcePath.put(resourcePath, bytes);
-            }
-            recognizer = new OnnxTextRecognizer(resourcePath ->
-                    new ByteArrayInputStream(bytesByResourcePath.get(resourcePath)));
-        }, resultLength);
+    @CEntryPoint(name = "add_resource", include = InSharedLibrary.class)
+    static void addResource(IsolateThread thread, CCharPointer resourcePath,
+                            CCharPointer resource, int resourceLength) {
+        byte[] bytes = new byte[resourceLength];
+        CTypeConversion.asByteBuffer(resource, resourceLength).get(bytes);
+        resourceByPath.put(CTypeConversion.toJavaString(resourcePath), bytes);
     }
 
     @CEntryPoint(name = "read_blocks", include = InSharedLibrary.class)
     static ObjectHandle readBlocks(IsolateThread thread, CCharPointer captures,
-                                   int capturesLength, CCharPointer language,
+                                   int capturesLength, CCharPointer language, int engineOrdinal,
                                    CIntPointer resultLength) {
         ByteBuffer buffer = CTypeConversion.asByteBuffer(captures, capturesLength)
                                            .order(ByteOrder.BIG_ENDIAN);
@@ -86,7 +81,8 @@ public class OnnxTextRecognizerEntryPoints {
                         new DesktopCapture(bounds, scaledRgb, scaledWidth, scaledHeight));
             }
             List<TextBlock> blocks = recognizer.blocks(desktopCaptures,
-                    languageTag == null ? null : Locale.forLanguageTag(languageTag));
+                    languageTag == null ? null : Locale.forLanguageTag(languageTag),
+                    OcrEngine.values()[engineOrdinal]);
             outputStream.writeInt(blocks.size());
             for (TextBlock block : blocks) {
                 outputStream.writeInt(block.lines().size());

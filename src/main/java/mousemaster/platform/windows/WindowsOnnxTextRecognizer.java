@@ -3,6 +3,7 @@ package mousemaster.platform.windows;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
+import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.MousemasterApplication;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
@@ -23,8 +24,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Reads text with OnnxTextRecognizer in its library built for x86-64-v3,
@@ -39,6 +42,7 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
 
     private final OnnxTextRecognizerDll dll;
     private final Pointer isolate;
+    private final Set<String> addedResourcePaths = new HashSet<>();
 
     public static TextRecognizer textRecognizer() {
         if (!OnnxModel.vectorApiCompiled) {
@@ -56,7 +60,7 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
             PointerByReference isolate = new PointerByReference();
             PointerByReference thread = new PointerByReference();
             if (dll.graal_create_isolate(null, isolate, thread) == 0)
-                return new WindowsOnnxTextRecognizer(dll, isolate.getValue(), thread.getValue());
+                return new WindowsOnnxTextRecognizer(dll, isolate.getValue());
         }
         return new OnnxTextRecognizer(MousemasterApplication::resourceStream);
     }
@@ -68,41 +72,35 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
 
         int graal_attach_thread(Pointer isolate, PointerByReference thread);
 
-        Pointer create_recognizer(Pointer thread, byte[] resources, int resourcesLength,
-                                  int[] resultLength);
+        void add_resource(Pointer thread, String resourcePath, byte[] resource,
+                          int resourceLength);
 
         Pointer read_blocks(Pointer thread, byte[] captures, int capturesLength, String language,
-                            int[] resultLength);
+                            int engineOrdinal, int[] resultLength);
 
         void copy_result(Pointer thread, Pointer result, byte[] buffer);
 
     }
 
-    private WindowsOnnxTextRecognizer(OnnxTextRecognizerDll dll, Pointer isolate,
-                                      Pointer thread) {
+    private WindowsOnnxTextRecognizer(OnnxTextRecognizerDll dll, Pointer isolate) {
         this.dll = dll;
         this.isolate = isolate;
-        List<byte[]> resources = new ArrayList<>();
-        int resourcesLength = 0;
-        for (String resourcePath : OnnxTextRecognizer.resourcePaths) {
-            try (InputStream stream = MousemasterApplication.resourceStream(resourcePath)) {
-                resources.add(stream.readAllBytes());
-            }
-            catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-            resourcesLength += Integer.BYTES + resources.getLast().length;
-        }
-        ByteBuffer buffer = ByteBuffer.allocate(resourcesLength);
-        for (byte[] resource : resources)
-            buffer.putInt(resource.length).put(resource);
-        int[] resultLength = new int[1];
-        copyOutput(thread, dll.create_recognizer(thread, buffer.array(), resourcesLength,
-                resultLength), resultLength[0]);
     }
 
     @Override
-    public RecognizedText recognize(List<DesktopCapture> captures, Locale language) {
+    public RecognizedText recognize(List<DesktopCapture> captures, Locale language,
+                                    OcrEngine engine) {
+        PointerByReference thread = new PointerByReference();
+        dll.graal_attach_thread(isolate, thread);
+        for (String resourcePath : OnnxTextRecognizer.resourcePaths(engine))
+            if (addedResourcePaths.add(resourcePath))
+                try (InputStream stream = MousemasterApplication.resourceStream(resourcePath)) {
+                    byte[] resource = stream.readAllBytes();
+                    dll.add_resource(thread.getValue(), resourcePath, resource, resource.length);
+                }
+                catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
         int capturesLength = Integer.BYTES;
         for (DesktopCapture capture : captures)
             capturesLength += 7 * Integer.BYTES + capture.scaledRgb().length;
@@ -112,11 +110,10 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
                   .putInt(capture.rectangle().width()).putInt(capture.rectangle().height())
                   .putInt(capture.scaledWidth()).putInt(capture.scaledHeight())
                   .putInt(capture.scaledRgb().length).put(capture.scaledRgb());
-        PointerByReference thread = new PointerByReference();
-        dll.graal_attach_thread(isolate, thread);
         int[] resultLength = new int[1];
         Pointer result = dll.read_blocks(thread.getValue(), buffer.array(), capturesLength,
-                language == null ? null : language.toLanguageTag(), resultLength);
+                language == null ? null : language.toLanguageTag(), engine.ordinal(),
+                resultLength);
         try (DataInputStream input = copyOutput(thread.getValue(), result, resultLength[0])) {
             List<TextBlock> blocks = new ArrayList<>();
             for (int blockCount = input.readInt(); blocks.size() < blockCount; ) {

@@ -494,7 +494,7 @@ class MousemasterHarness {
         UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) ->
                 method.getReturnType() == Future.class ?
                         CompletableFuture.completedFuture(List.of()) : defaultValue(method));
-        TextRecognizer textRecognizer = (captures, language) -> {
+        TextRecognizer textRecognizer = (captures, language, engine) -> {
             detectionCount++;
             if (scansFail)
                 throw new IllegalStateException("the scan failed");
@@ -523,20 +523,22 @@ class MousemasterHarness {
 
             @Override
             public void startBackgroundScan(Set<Screen> screens, Rectangle area,
-                                            Locale ocrLanguage) {
+                                            Locale ocrLanguage,
+                                            HintMeshType.OcrEngine ocrEngine) {
                 indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());
-                super.startBackgroundScan(screens, area, ocrLanguage);
+                super.startBackgroundScan(screens, area, ocrLanguage, ocrEngine);
             }
 
             @Override
             public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
                                                          HintMeshType.OcrUnit ocrUnit,
-                                                         Locale ocrLanguage) {
+                                                         Locale ocrLanguage,
+                                                         HintMeshType.OcrEngine ocrEngine) {
                 indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());
                 Future<List<UiElement>> elements =
-                        super.startReadText(screens, area, ocrUnit, ocrLanguage);
+                        super.startReadText(screens, area, ocrUnit, ocrLanguage, ocrEngine);
                 try {
                     elements.get();
                 }
