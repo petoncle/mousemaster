@@ -42,8 +42,9 @@ final class MacosDesktopCapture {
     private static Pointer outputClass;
 
     private final Rectangle bounds;
-    private final AtomicReference<Pointer> latest = new AtomicReference<>();
-    private Pointer stream;
+    private final Object frameLock = new Object();
+    private Pointer latest;
+    private final AtomicReference<Pointer> stream = new AtomicReference<>();
     private Pointer streamOutput;
     private Rectangle displayBounds;
 
@@ -73,11 +74,23 @@ final class MacosDesktopCapture {
     };
     private static final Pointer contentBlock = ObjectiveC.block(contentHandler);
 
-    private static final ObjectiveC.BlockHandler startHandler = (block, error, unused) -> {
-        if (error != null)
+    private final ObjectiveC.BlockHandler startHandler = (block, error, unused) -> {
+        if (error != null) {
             logger.warn("Desktop capture failed to start: " + ObjectiveC.errorMessage(error));
+            resetStream(stream.get());
+        }
     };
-    private static final Pointer startBlock = ObjectiveC.block(startHandler);
+    private final Pointer startBlock = ObjectiveC.block(startHandler);
+
+    private static final ObjectiveC.StreamStopHandler streamStopped =
+            (self, selector, ofStream, error) -> {
+                MacosDesktopCapture capture = capturesByOutput.get(self);
+                if (capture == null)
+                    return;
+                if (error != null)
+                    logger.warn("Desktop capture stopped: " + ObjectiveC.errorMessage(error));
+                capture.resetStream(ofStream);
+            };
 
     private static final ObjectiveC.FrameOutput frameOutput =
             (self, selector, ofStream, sampleBuffer, type) -> {
@@ -86,19 +99,18 @@ final class MacosDesktopCapture {
                 if (pixelBuffer == null)
                     return;
                 MacosDesktopCapture capture = capturesByOutput.get(self);
-                if (capture == null)
+                if (capture == null || !ofStream.equals(capture.stream.get()))
                     return;
-                Pointer dropped = capture.latest.getAndSet(
-                        CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
-                if (dropped != null)
-                    CoreFoundation.INSTANCE.CFRelease(dropped);
+                capture.replaceLatest(CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
             };
 
     byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
         startStreaming();
         Pointer pixelBuffer = awaitFrame();
-        if (pixelBuffer == null)
+        if (pixelBuffer == null) {
+            stopAndResetStream();
             throw new IllegalStateException("no frame of " + bounds);
+        }
         try {
             return rgb(pixelBuffer, bounds, scaledWidth, scaledHeight);
         }
@@ -107,8 +119,39 @@ final class MacosDesktopCapture {
         }
     }
 
+    private void replaceLatest(Pointer pixelBuffer) {
+        Pointer dropped;
+        synchronized (frameLock) {
+            dropped = latest;
+            latest = pixelBuffer;
+        }
+        if (dropped != null)
+            CoreFoundation.INSTANCE.CFRelease(dropped);
+    }
+
+    private Pointer retainLatest() {
+        synchronized (frameLock) {
+            return latest == null ? null : CoreFoundation.INSTANCE.CFRetain(latest);
+        }
+    }
+
+    private void resetStream(Pointer stoppedStream) {
+        if (stoppedStream == null || !stream.compareAndSet(stoppedStream, null))
+            return;
+        replaceLatest(null);
+    }
+
+    private void stopAndResetStream() {
+        Pointer current = stream.getAndSet(null);
+        if (current != null)
+            objectiveC.objc_msgSend(current,
+                    objectiveC.sel_registerName("stopCaptureWithCompletionHandler:"),
+                    (Pointer) null);
+        replaceLatest(null);
+    }
+
     private void startStreaming() {
-        if (stream != null)
+        if (stream.get() != null)
             return;
         NativeLibrary.getInstance(
                 "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
@@ -139,19 +182,21 @@ final class MacosDesktopCapture {
             // Left alone the pointer is in the frames, and vision detects it as an element.
             objectiveC.objc_msgSend(configuration,
                     objectiveC.sel_registerName("setShowsCursor:"), 0);
-            stream = objectiveC.objc_msgSend(
+            Pointer output = streamOutput();
+            Pointer started = objectiveC.objc_msgSend(
                     objectiveC.objc_msgSend(objectiveC.objc_getClass("SCStream"), alloc),
                     objectiveC.sel_registerName("initWithFilter:configuration:delegate:"),
-                    filter, configuration, null);
-            if (stream == null)
+                    filter, configuration, output);
+            if (started == null)
                 throw new IllegalStateException("no stream of " + bounds);
-            ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(stream,
+            stream.set(started);
+            ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(started,
                     objectiveC.sel_registerName(
                             "addStreamOutput:type:sampleHandlerQueue:error:"),
-                    streamOutput(), 0,
+                    output, 0,
                     Libc.INSTANCE.dispatch_queue_create("mousemaster.capture", null),
                     null);
-            objectiveC.objc_msgSend(stream,
+            objectiveC.objc_msgSend(started,
                     objectiveC.sel_registerName("startCaptureWithCompletionHandler:"),
                     startBlock);
         }
@@ -160,7 +205,7 @@ final class MacosDesktopCapture {
         }
     }
 
-    /** The stream hands its frames to an instance of a class registered once. */
+    /** The stream hands its frames and stop events to an instance of a class registered once. */
     private Pointer streamOutput() {
         if (streamOutput != null)
             return streamOutput;
@@ -170,10 +215,16 @@ final class MacosDesktopCapture {
             objectiveC.class_addMethod(outputClass,
                     objectiveC.sel_registerName("stream:didOutputSampleBuffer:ofType:"),
                     CallbackReference.getFunctionPointer(frameOutput), "v@:@@q");
+            objectiveC.class_addMethod(outputClass,
+                    objectiveC.sel_registerName("stream:didStopWithError:"),
+                    CallbackReference.getFunctionPointer(streamStopped), "v@:@@");
             objectiveC.class_addProtocol(outputClass,
                     objectiveC.objc_getProtocol("SCStreamOutput"));
+            objectiveC.class_addProtocol(outputClass,
+                    objectiveC.objc_getProtocol("SCStreamDelegate"));
             objectiveC.objc_registerClassPair(outputClass);
             ObjectiveC.blocks.add(frameOutput);
+            ObjectiveC.blocks.add(streamStopped);
         }
         streamOutput =
                 objectiveC.objc_msgSend(objectiveC.objc_msgSend(outputClass, alloc), init);
@@ -184,8 +235,8 @@ final class MacosDesktopCapture {
     private Pointer awaitFrame() {
         long deadline = System.currentTimeMillis() + maxWait.toMillis();
         Pointer pixelBuffer;
-        while ((pixelBuffer = latest.get()) == null) {
-            if (System.currentTimeMillis() > deadline)
+        while ((pixelBuffer = retainLatest()) == null) {
+            if (stream.get() == null || System.currentTimeMillis() > deadline)
                 return null;
             try {
                 Thread.sleep(5);
@@ -195,7 +246,7 @@ final class MacosDesktopCapture {
                 return null;
             }
         }
-        return CoreFoundation.INSTANCE.CFRetain(pixelBuffer);
+        return pixelBuffer;
     }
 
     private static Pointer shareableContent() {

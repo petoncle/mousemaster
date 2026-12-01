@@ -109,6 +109,10 @@ public interface ObjectiveC extends Library {
                       long type);
     }
 
+    interface StreamStopHandler extends Callback {
+        void callback(Pointer self, Pointer selector, Pointer stream, Pointer error);
+    }
+
     interface ReturningBoolean extends Library {
 
         ReturningBoolean INSTANCE = Native.load("objc", ReturningBoolean.class);
