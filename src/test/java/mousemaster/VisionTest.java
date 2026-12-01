@@ -13,6 +13,7 @@ import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -354,6 +355,25 @@ public class VisionTest {
                         "density " + density + ", icon " + icon);
             assertEquals(0, within(elements, 44, 0, 52, height),
                     "density " + density + ", the border");
+        }
+    }
+
+    @Test
+    public void iconOnAGrainyGradientBarIsHintedOnce() {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Random grain = new Random(0);
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                image.setRGB(x, y, new Color(40 + x / 8 + grain.nextInt(7),
+                        50 + y / 4 + grain.nextInt(7), 60 + grain.nextInt(7)).getRGB());
+        Graphics2D pen = pen(image);
+        pen.setColor(new Color(0x5865F2));
+        pen.fillRoundRect(180, 130, 40, 40, 12, 12);
+        pen.dispose();
+        for (int density = 1; density <= Vision.densities; density++) {
+            List<UiElement> elements = elements(image, density);
+            assertEquals(1, elements.size(), "density " + density);
+            assertEquals(1, within(elements, 180, 130, 220, 170), "density " + density);
         }
     }
 }

@@ -412,8 +412,10 @@ public class Vision {
                && (long) width * height >= minimumBoundedArea;
     }
 
-    /** A box straddling unrelated content has corners of its own at every outset: -1. */
+    /** A box straddling unrelated content has corners of its own at every outset and ink on
+     *  every ring around it: -1. */
     private static int cornerBackground(byte[] rgb, int width, int height, Rectangle box) {
+        int background = -1;
         for (int outset : cornerOutsets) {
             int x0 = box.x() - outset;
             int x1 = box.x() + box.width() + outset;
@@ -427,8 +429,28 @@ public class Vision {
                 for (int other = corner + 1; other < corners.length; other++)
                     if (corners[corner] == corners[other])
                         return corners[corner];
+            int top = y0 - outset;
+            int bottom = y1 + outset;
+            if (background >= 0 || outset == 0 || top < 0 || bottom >= height)
+                continue;
+            if (!crossesInk(rgb, width, x0, top, x1, top)
+                && !crossesInk(rgb, width, x0, bottom, x1, bottom)
+                && !crossesInk(rgb, width, x0, top, x0, bottom)
+                && !crossesInk(rgb, width, x1, top, x1, bottom))
+                background = corners[0];
         }
-        return -1;
+        return background;
+    }
+
+    private static boolean crossesInk(byte[] rgb, int width, int left, int top, int right,
+                                      int bottom) {
+        int dx = right > left ? 1 : 0;
+        int dy = bottom > top ? 1 : 0;
+        for (int x = left, y = top; x != right || y != bottom; x += dx, y += dy)
+            if (isInk(distance(color(rgb, width, x, y),
+                    color(rgb, width, x + dx, y + dy))))
+                return true;
+        return false;
     }
 
     private static int color(byte[] rgb, int width, int x, int y) {
