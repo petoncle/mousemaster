@@ -342,11 +342,12 @@ public class Vision {
         return false;
     }
 
-    /** The box parted at each gap between ink of two colours. */
+    /** The box parted at each gap between ink of two colors. */
     private static List<Rectangle> inkParts(byte[] rgb, int width, Rectangle box,
                                             int background) {
         int[] inks = new int[box.width()];
         int[] distances = new int[box.width()];
+        int[] rows = new int[box.width()];
         for (int y = box.y(); y < box.y() + box.height(); y++) {
             for (int column = 0; column < box.width(); column++) {
                 int color = color(rgb, width, box.x() + column, y);
@@ -354,11 +355,13 @@ public class Vision {
                 if (distance > distances[column]) {
                     inks[column] = color;
                     distances[column] = distance;
+                    rows[column] = y;
                 }
             }
         }
         List<Rectangle> parts = new ArrayList<>();
         int left = 0, right = -1, ink = 0;
+        double[] stroke = null;
         for (int column = 0; column < box.width(); column++) {
             if (distances[column] <= InkDetector.inkThreshold)
                 continue;
@@ -367,15 +370,18 @@ public class Vision {
                    && distances[column + 1] > InkDetector.inkThreshold)
                 if (distances[++column] > distances[farthest])
                     farthest = column;
+            double[] runStroke = stroke(rgb, width, box, background, box.x() + farthest,
+                    rows[farthest]);
             if (right < 0)
                 left = runLeft;
-            else if (!sameInk(background, ink, inks[farthest])) {
+            else if (!sameInk(background, ink, inks[farthest], stroke, runStroke)) {
                 parts.add(new Rectangle(box.x() + left, box.y(), right - left + 1,
                         box.height()));
                 left = runLeft;
             }
             right = column;
             ink = inks[farthest];
+            stroke = runStroke;
         }
         if (parts.isEmpty())
             return List.of(box);
@@ -383,18 +389,42 @@ public class Vision {
         return parts;
     }
 
-    private static boolean sameInk(int background, int ink, int otherInk) {
-        double dot = 0, length = 0, otherLength = 0;
-        for (int shift = 0; shift <= 16; shift += 8) {
+    /** The ink summed along the row of the pixel, up to the background on each side:
+     *  across a stroke, the colored fringes of subpixel text add up to the color of the text. */
+    private static double[] stroke(byte[] rgb, int width, Rectangle box, int background,
+                                   int x, int y) {
+        int left = x, right = x;
+        while (left > box.x() && isInk(distance(color(rgb, width, left - 1, y), background)))
+            left--;
+        while (right < box.x() + box.width() - 1
+               && isInk(distance(color(rgb, width, right + 1, y), background)))
+            right++;
+        double[] stroke = new double[3];
+        for (int strokeX = left; strokeX <= right; strokeX++) {
+            int color = color(rgb, width, strokeX, y);
+            for (int shift = 0, channel = 0; shift <= 16; shift += 8, channel++)
+                stroke[channel] += (color >> shift & 0xff) - (background >> shift & 0xff);
+        }
+        return stroke;
+    }
+
+    /** The strokes give the direction of the ink from the background, the farthest pixels
+     *  its length. */
+    private static boolean sameInk(int background, int ink, int otherInk, double[] stroke,
+                                   double[] otherStroke) {
+        double dot = 0, strokeLength = 0, otherStrokeLength = 0, length = 0, otherLength = 0;
+        for (int shift = 0, index = 0; shift <= 16; shift += 8, index++) {
             int channel = (ink >> shift & 0xff) - (background >> shift & 0xff);
             int otherChannel = (otherInk >> shift & 0xff) - (background >> shift & 0xff);
-            dot += channel * otherChannel;
+            dot += stroke[index] * otherStroke[index];
+            strokeLength += stroke[index] * stroke[index];
+            otherStrokeLength += otherStroke[index] * otherStroke[index];
             length += channel * channel;
             otherLength += otherChannel * otherChannel;
         }
         length = Math.sqrt(length);
         otherLength = Math.sqrt(otherLength);
-        return dot >= minimumInkCosine * length * otherLength
+        return dot >= minimumInkCosine * Math.sqrt(strokeLength * otherStrokeLength)
                && Math.min(length, otherLength)
                   >= minimumInkLengthRatio * Math.max(length, otherLength);
     }

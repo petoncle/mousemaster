@@ -315,6 +315,27 @@ public class VisionTest {
     }
 
     @Test
+    public void subpixelTextIsNotCutInsideAWord() {
+        BufferedImage image = screen(new Color(0x0D1117));
+        Graphics2D pen = pen(image);
+        pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+        pen.setFont(new Font("Segoe UI", Font.PLAIN, 16));
+        pen.setColor(new Color(0x9198A1));
+        FontMetrics metrics = pen.getFontMetrics();
+        String text = "and a collaborative community";
+        pen.drawString(text, 40, 150);
+        pen.dispose();
+        List<UiElement> elements = elements(image, defaultDensity);
+        int x = 40;
+        for (String word : text.split(" ")) {
+            int right = x + metrics.stringWidth(word);
+            assertTrue(within(elements, x, 130, right, 160) <= 1, word);
+            x = right + metrics.stringWidth(" ");
+        }
+    }
+
+    @Test
     public void barThinnerThanTheMinSizeIsNotHinted() {
         BufferedImage drawn = new BufferedImage(3 * width, 3 * height,
                 BufferedImage.TYPE_INT_RGB);
