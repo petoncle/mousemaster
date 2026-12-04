@@ -1850,6 +1850,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             return area == null ? null :
                     wheel.nudgeDistance() * (horizontal ? area.width() : area.height());
         }
+        if (horizontal && readsText(currentMode.hintMesh()) &&
+            currentMode.hintMesh().type().unit() == OcrUnit.CHARACTER)
+            return recognizedText.empty() ? null :
+                    wheel.nudgeDistance() * recognizedText.columnPitch(target);
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty())
             return null;

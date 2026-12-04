@@ -737,6 +737,215 @@ class ScrollSequenceTest {
         assertEquals(2, harness.leftReleaseCount());
     }
 
+    /** Line 27 of the page is the 26th line of the screen. */
+    @Test
+    void ctrlEScrollsOneLineAndKeepsTheTargetOnItsText() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl e -leftctrl wait-600");
+        assertEquals(20, harness.pageOffset());
+        assertEquals(center(26, 6), harness.target());
+    }
+
+    @Test
+    void aCountOfCtrlEScrollsThatManyLines() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("3 +leftctrl e -leftctrl wait-600");
+        assertEquals(60, harness.pageOffset());
+        assertEquals(center(24, 6), harness.target());
+    }
+
+    @Test
+    void ctrlYScrollsBackOneLine() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("3 +leftctrl e -leftctrl wait-600 +leftctrl y -leftctrl wait-600");
+        assertEquals(40, harness.pageOffset());
+        assertEquals(center(25, 6), harness.target());
+    }
+
+    @Test
+    void ztPutsTheLineOfTheTargetAtTheTop() throws IOException {
+        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        harness.keys("z t wait-600");
+        assertEquals(580, harness.pageOffset());
+        assertEquals(center(1, 6), harness.target());
+    }
+
+    @Test
+    void zzPutsTheLineOfTheTargetAtTheMiddle() throws IOException {
+        MousemasterHarness harness = openPage(40, 6, browserNotchPixelCount);
+        harness.keys("z z wait-600");
+        assertEquals(250, harness.pageOffset());
+        assertEquals(new Point(center(40, 6).x(), 540), harness.target());
+    }
+
+    /** After Ctrl+D, the target is on line 54 of the page. */
+    @Test
+    void zbPutsTheLineOfTheTargetAtTheBottom() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-600 z b wait-600");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(center(54, 6), harness.target());
+    }
+
+    @Test
+    void zEnterPutsTheLineAtTheTopAndTheTargetAtItsStart() throws IOException {
+        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        harness.keys("z enter wait-600");
+        assertEquals(580, harness.pageOffset());
+        assertEquals(center(1, 1), harness.target());
+    }
+
+    @Test
+    void zDotPutsTheLineAtTheMiddleAndTheTargetAtItsStart() throws IOException {
+        MousemasterHarness harness = openPage(40, 6, browserNotchPixelCount);
+        harness.keys("z . wait-600");
+        assertEquals(250, harness.pageOffset());
+        assertEquals(new Point(center(40, 1).x(), 540), harness.target());
+    }
+
+    @Test
+    void zMinusPutsTheLineAtTheBottomAndTheTargetAtItsStart() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl d -leftctrl wait-600 z minus wait-600");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(center(54, 1), harness.target());
+    }
+
+    /** Line 5 of the viewport goes to the top, and the target keeps its column, as in vim. */
+    @Test
+    void aCountOfZtPutsThatLineOfTheViewportAtTheTopInTheSameColumn() throws IOException {
+        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        harness.keys("5 z t wait-600");
+        assertEquals(80, harness.pageOffset());
+        assertEquals(center(1, 6), harness.target());
+    }
+
+    /** After Ctrl+E, line 5 of the viewport is line 6 of the page. */
+    @Test
+    void aCountOfZtAfterAScrollPutsThatLineAtTheTopInTheSameColumn() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl e -leftctrl wait-600 5 z t wait-600");
+        assertEquals(100, harness.pageOffset());
+        assertEquals(center(1, 6), harness.target());
+    }
+
+    /** After Ctrl+E, line 5 of the viewport is line 6 of the page. The target goes to its start. */
+    @Test
+    void aCountOfZEnterAfterAScrollPutsThatLineAtTheTopAndTheTargetAtItsStart()
+            throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl e -leftctrl wait-600 5 z enter wait-600");
+        assertEquals(100, harness.pageOffset());
+        assertEquals(center(1, 1), harness.target());
+    }
+
+    /** A count of zt is no count of the next key. */
+    @Test
+    void ztTakesTheMultiplier() throws IOException {
+        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        harness.keys("5 z t wait-600");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MULTIPLYING));
+    }
+
+    /** The count goes to the first command of the macro: the line start is that of line 5. */
+    @Test
+    void aCountOfZEnterPutsThatLineAtTheTopAndTheTargetAtItsStart() throws IOException {
+        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        harness.keys("5 z enter wait-600");
+        assertEquals(80, harness.pageOffset());
+        assertEquals(center(1, 1), harness.target());
+    }
+
+    /**
+     * Ctrl+E gives the viewport and 2.5 pixels for a unit. Character 6 is 50 pixels from the left
+     * edge.
+     */
+    @Test
+    void zsScrollsTheCharacterOfTheTargetToTheLeftEdge() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftctrl e -leftctrl wait-600 z s wait-600");
+        assertEquals(20, harness.horizontalWheelUnitCounts().getFirst());
+    }
+
+    /** The longest lines of the viewport end 70 pixels from the left edge. */
+    @Test
+    void zeScrollsTheCharacterOfTheTargetToTheRightEdge() throws IOException {
+        MousemasterHarness harness = openPage(27, 1, browserNotchPixelCount);
+        harness.keys("+leftctrl e -leftctrl wait-600 z e wait-600");
+        assertEquals(-24, harness.horizontalWheelUnitCounts().getFirst());
+    }
+
+    /** Line 30 goes under the bars, to 40 pixels, not to the top of the window. */
+    @Test
+    void ztPutsTheLineOfTheTargetUnderTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 30, 6);
+        harness.keys("z t wait-600");
+        assertEquals(580, harness.pageOffset());
+        assertEquals(new Point(55, 50), harness.target());
+    }
+
+    /** After Ctrl+D, the target is on line 54 of the page, and it goes to 1040 pixels. */
+    @Test
+    void zbPutsTheLineOfTheTargetAboveTheBars() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        harness.keys("+leftctrl d -leftctrl wait-600 z b wait-600");
+        assertEquals(60, harness.pageOffset());
+        assertEquals(new Point(55, 1050), harness.target());
+    }
+
+    /** The lines of the bars are not lines of the viewport: line 5 is line 5 of the page. */
+    @Test
+    void aCountOfZtCountsTheLinesOfTheViewport() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        harness.keys("5 z t wait-600");
+        assertEquals(80, harness.pageOffset());
+        assertEquals(new Point(55, 50), harness.target());
+    }
+
+    /** Line 1 goes under the bars: the target goes to line 2, the nearest line of the page. */
+    @Test
+    void ctrlEOnTheFirstLineMovesTheTargetToTheNextLine() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 1, 6);
+        harness.keys("+leftctrl e -leftctrl wait-600");
+        assertEquals(20, harness.pageOffset());
+        assertEquals(new Point(55, 50), harness.target());
+    }
+
+    /** A count of zs is no count of the next key. */
+    @Test
+    void zsRemovesTheMultiplier() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("3 z s wait-600");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MULTIPLYING));
+    }
+
+    /** Character 7 is 10 pixels from character 6: 20 units of the estimate of the line pitch. */
+    @Test
+    void zlAndZhScrollOneCharacter() throws IOException {
+        MousemasterHarness harness = openPage(27, 7, browserNotchPixelCount);
+        harness.keys("z l wait-1500");
+        assertEquals(20, harness.horizontalWheelUnitCounts().getFirst());
+        harness.keys("z h wait-600");
+        assertTrue(harness.horizontalWheelUnitCounts().contains(-20));
+    }
+
+    /** Character 6 starts a word, and the blank before it is a character, as in vim. */
+    @Test
+    void zhFromTheFirstLetterOfAWordScrollsOneCharacter() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("z h wait-600");
+        assertEquals(-20, harness.horizontalWheelUnitCounts().getFirst());
+    }
+
+    @Test
+    void zLAndZHScrollHalfOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("z +leftshift l -leftshift wait-1500");
+        assertEquals(60, harness.horizontalWheelUnitCounts().getFirst());
+        harness.keys("z +leftshift h -leftshift wait-600");
+        assertTrue(harness.horizontalWheelUnitCounts().contains(-60));
+    }
+
     private static MousemasterHarness openPage(int lineNumber, int characterNumber,
                                                double notchPixelCount) throws IOException {
         return openPage(page, lineNumber, characterNumber, notchPixelCount);
