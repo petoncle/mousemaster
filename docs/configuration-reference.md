@@ -425,8 +425,9 @@ normal-mode.nudge.down=+j
 - `undo.field` and `redo.field` take the multiplier: they go n steps back or forward. The
   `cycle-` commands of a [field history](#field-history) take it too: they go n texts further.
 - A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
-  the OS. It then plays n times, one play after the other. Another macro plays one time, and the
-  commands of the keys that it presses take the multiplier.
+  the OS, and none of its `@` commands takes the multiplier. It then plays n times, one play
+  after the other. Another macro plays one time, and the commands of the keys that it presses
+  and its `@` commands take the multiplier.
 - The multiplier is for the next command that takes it. That command removes it. If a key runs
   more than one command that takes the multiplier, each one takes it. Only these commands and
   `clear.multiplier` remove the multiplier.

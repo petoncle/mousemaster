@@ -168,6 +168,24 @@ class MultiplierTest {
     }
 
     @Test
+    void aMacroOfCommandsThatDoNotTakeTheMultiplierPlaysTheMultiplierTimes() throws IOException {
+        MousemasterHarness harness =
+                open("idle-mode.macro.click=+c -> @press.left @release.left");
+        harness.keys("3 c wait-64");
+        assertEquals(3, harness.leftReleaseCount());
+    }
+
+    /** The nudge takes the multiplier: the macro plays one time. */
+    @Test
+    void aMacroWithACommandThatTakesTheMultiplierPlaysOneTime() throws IOException {
+        MousemasterHarness harness = open(
+                "idle-mode.macro.click=+c -> @nudge.right @press.left @release.left",
+                "idle-mode.mouse.nudge-distance=1");
+        assertEquals(3, nudgedDistance(harness, "3 c wait-64"));
+        assertEquals(1, harness.leftReleaseCount());
+    }
+
+    @Test
     void breakMacroStopsTheMacrosThatPlay() throws IOException {
         MousemasterHarness harness =
                 open("idle-mode.macro.undo=+u -> +leftctrl +z -z -leftctrl",

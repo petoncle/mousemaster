@@ -99,10 +99,10 @@ public class MacroPlayer {
      *  before this returns. */
     public void submit(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent, int playCount) {
         // A macro that sends nothing to the OS does not wait for its turn and does not hold back
-        // the others. Pressing it again starts it over.
+        // the others, unless it plays more than one time. Pressing it again starts it over.
         // A macro that restarts itself plays again at the next update.
         comboWatcher.suspendMutatedModeNotification();
-        if (!sendsToOs(macro)) {
+        if (!sendsToOs(macro) && playCount == 1) {
             MacroInProgress started = new MacroInProgress(macro, comboCompletingKeyEvent);
             macrosSendingNothingToOs.removeIf(
                     inProgress -> inProgress.macro.name().equals(macro.name()));

@@ -5,21 +5,18 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public record Macro(String name, MacroSequence output,
                     Map<String, AliasRemap<Key>> aliasRemapByAliasName,
                     Map<String, List<Key>> outputAliasAllKeys) {
 
     public boolean sendsToOs() {
-        return output.parallels().stream()
-                     .flatMap(parallel -> parallel.moves().stream())
-                     .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
+        return moves().anyMatch(move -> move.destination() == MacroMoveDestination.OS);
     }
 
-    public boolean sendsOnlyToOs() {
-        return output.parallels().stream()
-                     .flatMap(parallel -> parallel.moves().stream())
-                     .allMatch(move -> move.destination() == MacroMoveDestination.OS);
+    public Stream<MacroMove> moves() {
+        return output.parallels().stream().flatMap(parallel -> parallel.moves().stream());
     }
 
     /**

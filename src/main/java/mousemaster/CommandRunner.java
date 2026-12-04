@@ -43,10 +43,16 @@ public class CommandRunner {
                hintManager.hotspotsMoving() || macroPlayer.playing();
     }
 
-    /** A macro plays n times when nothing in it takes the multiplier: all its keys go to the OS. */
+    /**
+     * A macro plays n times when nothing in it takes the multiplier: its keys go to the OS, and
+     * its commands do not take the multiplier.
+     */
     public static boolean takesMultiplier(Command command) {
         if (command instanceof MacroCommand macroCommand)
-            return macroCommand.macro().sendsOnlyToOs();
+            return macroCommand.macro().moves().allMatch(move ->
+                    move instanceof CommandMacroMove commandMove ?
+                            !takesMultiplier(commandMove.command()) :
+                            move.destination() == MacroMoveDestination.OS);
         return command instanceof MoveTargetToNextObjectStart ||
                command instanceof MoveTargetToPreviousObjectStart ||
                command instanceof MoveTargetToNextObjectEnd ||
