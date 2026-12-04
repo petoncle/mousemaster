@@ -5281,6 +5281,12 @@ public class ConfigurationParser {
                     throw new IllegalArgumentException(
                             "Invalid property reference " + propertyKey + "=" +
                             propertyValue + ": a property cannot reference itself");
+                if (parentPropertyKey != null &&
+                    !parentPropertyKey.modeName().equals(propertyValueMode))
+                    throw new IllegalArgumentException(
+                            "Invalid property reference " + propertyKey + "=" +
+                            propertyValue + ": " + this.propertyKey +
+                            " already references " + parentPropertyKey);
                 parentPropertyKey =
                         new PropertyKey(propertyValueMode, this.propertyKey.propertyName);
                 childPropertiesByParentProperty.computeIfAbsent(
