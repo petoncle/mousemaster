@@ -531,6 +531,12 @@ public class RecognizedText {
         return movedCharacterCenter(point, characterCount, forward, false);
     }
 
+    /** 0 for the first character of the line of the character nearest to the point. */
+    public int lineCharacterNumber(Point point) {
+        int characterIndex = nearestCharacterIndex(point);
+        return characterIndex - objectStartCharacterIndex(TextObject.LINE, characterIndex);
+    }
+
     public Point nextObjectStartCenter(TextObject textObject, Point point, int multiplier) {
         if (textObject == TextObject.CHARACTER)
             return movedCharacterCenter(point, Math.max(1, multiplier), true, true);
@@ -1080,6 +1086,12 @@ public class RecognizedText {
         int characterIndex = nearestCharacterIndex(point);
         return characters.get(characterIndex).rectangle().height() +
                blockSmallestLineGaps.get(blockIndex(characterIndex));
+    }
+
+    public double columnPitch(Point point) {
+        int characterIndex = nearestCharacterIndex(point);
+        return (double) characters.get(characterIndex).rectangle().width() /
+               columnWidth(characterIndex);
     }
 
     public Rectangle textRectangle() {

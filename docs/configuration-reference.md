@@ -373,6 +373,21 @@ normal-mode.stop-wheel.down=-n
     [point of the text](#points-of-the-text) and a nudge by `cell` move the target only to the text
     of the viewport. A pattern matches all the text of the area. A nudge by `cell` with
     `ocr-unit=block` can leave the viewport.
+- **`wheel-to.<place>`**: Scrolls until the line of the [target](#target) is at the top, the
+  center or the bottom of the viewport: `viewport-top`, `viewport-center` and
+  `viewport-bottom`. With `viewport-left` and `viewport-right`, the character of the target
+  goes to the left or the right edge of the viewport. It needs a [`ui-ocr`](#ocr-ui-hints)
+  overlay, and it takes the line and the character from the last scan. It scrolls as
+  `nudge-wheel` does. When the line or the character is at the place already, within half the
+  pitch of the lines, it does not scroll. With `overlay.target-follows=text`, the target stays
+  on its text.
+  - Without a viewport, the command first scrolls one line toward the place, or one column for
+    `viewport-left` and `viewport-right`. That scroll gives the viewport, and the command then
+    scrolls the rest. If that scroll moves nothing, the command stops, and `ismovefailed` is
+    pressed.
+  - With a [multiplier](#multiplier) n, the target first goes to line n of the viewport, to the
+    character that has the same number in its line. `viewport-left` and `viewport-right` do
+    not take the multiplier.
 
 ## Multiplier
 
@@ -1945,6 +1960,7 @@ The name of a command tells what it moves:
 | The hotspots | – | `nudge-hotspots` | `start-move-hotspots`, `stop-move-hotspots` |
 | The overlay area | `move-overlay-to`, `shrink-overlay` | – | – |
 | The caret of a [field](#registers) | `move-caret-to` | – | – |
+| The wheel | `wheel-to` | `nudge-wheel` | `start-wheel`, `stop-wheel` |
 
 After `shrink-overlay` or `move-overlay-to`, the overlay shows what is in its new area:
 

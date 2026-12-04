@@ -60,6 +60,8 @@ public class CommandRunner {
                command instanceof MoveTargetToLastObject ||
                command instanceof MoveTargetToBracketOuterStart ||
                command instanceof MoveTargetToBracketOuterEnd ||
+               command instanceof WheelToViewportCenter || command instanceof WheelToViewportTop ||
+               command instanceof WheelToViewportBottom ||
                command instanceof MoveToFirstHint || command instanceof MoveTargetToFirstHint ||
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
                command instanceof CycleNextPattern || command instanceof CyclePreviousPattern ||
@@ -209,6 +211,15 @@ public class CommandRunner {
             case NudgeWheelDown nudgeWheelDown -> hintManager.nudgeWheelDown(multiplier);
             case NudgeWheelLeft nudgeWheelLeft -> hintManager.nudgeWheelLeft(multiplier);
             case NudgeWheelRight nudgeWheelRight -> hintManager.nudgeWheelRight(multiplier);
+
+            case WheelToViewportCenter wheelToViewportCenter ->
+                    hintManager.wheelToViewportCenter(multiplier);
+            case WheelToViewportTop wheelToViewportTop ->
+                    hintManager.wheelToViewportTop(multiplier);
+            case WheelToViewportBottom wheelToViewportBottom ->
+                    hintManager.wheelToViewportBottom(multiplier);
+            case WheelToViewportLeft wheelToViewportLeft -> hintManager.wheelToViewportLeft();
+            case WheelToViewportRight wheelToViewportRight -> hintManager.wheelToViewportRight();
 
             case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName);
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName);

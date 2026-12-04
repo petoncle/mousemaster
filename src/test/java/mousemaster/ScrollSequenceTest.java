@@ -1161,6 +1161,112 @@ class ScrollSequenceTest {
         assertEquals(List.of(60), harness.wheelUnitCounts());
     }
 
+    private static MousemasterHarness wheelToHarness(String place) throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.overlay.target-follows=text", "text-mode.wheel-to." + place + "=+o");
+        harness.showPage(page, browserNotchPixelCount, false);
+        return harness;
+    }
+
+    /** Line 30 starts 580 pixels from the top. */
+    @Test
+    void wheelToViewportTopScrollsTheLineOfTheTargetToTheTop() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-top");
+        harness.moveMouse(center(30, 6));
+        harness.keys("t wait-100 o wait-600");
+        assertEquals(580, harness.pageOffset());
+        assertEquals(center(1, 6), harness.target());
+    }
+
+    /** The middle of line 40 is 790 pixels from the top, and the middle of the area 540. */
+    @Test
+    void wheelToViewportCenterScrollsTheLineOfTheTargetToTheMiddle() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-center");
+        harness.moveMouse(center(40, 6));
+        harness.keys("t wait-100 o wait-600");
+        assertEquals(250, harness.pageOffset());
+        assertEquals(new Point(center(40, 6).x(), 540), harness.target());
+    }
+
+    /** After d, line 54 of the page is the 27th line of the screen. */
+    @Test
+    void wheelToViewportBottomScrollsTheLineOfTheTargetToTheBottom() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-bottom");
+        harness.moveMouse(center(54, 6));
+        harness.keys("t wait-100 d wait-600 o wait-600");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(center(54, 6), harness.target());
+    }
+
+    /**
+     * d gives the viewport and 2.5 pixels for a unit. The character is 50 pixels from the left
+     * edge.
+     */
+    @Test
+    void wheelToViewportLeftScrollsTheCharacterOfTheTargetToTheLeft() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-left");
+        harness.keys("t wait-100 d wait-1500 o wait-600");
+        assertEquals(20, harness.horizontalWheelUnitCounts().getFirst());
+    }
+
+    /** The longest lines of the viewport end 70 pixels from the left edge. */
+    @Test
+    void wheelToViewportRightScrollsTheCharacterOfTheTargetToTheRight() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-right");
+        harness.moveMouse(center(27, 1));
+        harness.keys("t wait-100 d wait-1500 o wait-600");
+        assertEquals(-24, harness.horizontalWheelUnitCounts().getFirst());
+    }
+
+    /**
+     * The first wheel-to has no viewport: it scrolls one line down, 40 units of the estimate,
+     * and the scan of that scroll gives the viewport. A line at the top then needs no scroll.
+     */
+    @Test
+    void wheelToALineAtItsPlaceDoesNotScroll() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-top");
+        harness.moveMouse(center(30, 6));
+        harness.keys("t wait-100 o wait-600");
+        assertEquals(40, harness.wheelUnitCounts().getFirst());
+        int wheelUnitCount = harness.wheelUnitCounts().size();
+        harness.keys("o wait-600");
+        assertEquals(wheelUnitCount, harness.wheelUnitCounts().size());
+    }
+
+    /** Line 1 goes under nothing: the scroll of one line down comes back. */
+    @Test
+    void wheelToWithoutAViewportComesBackFromTheScrollThatFindsIt() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-top");
+        harness.moveMouse(center(1, 6));
+        harness.keys("t wait-100 o wait-1500");
+        assertEquals(0, harness.pageOffset());
+        assertEquals(center(1, 6), harness.target());
+    }
+
+    /** The page cannot scroll down: the scroll that finds the viewport moves nothing. */
+    @Test
+    void wheelToFailsWhenTheScrollThatFindsTheViewportMovesNothing() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-top");
+        harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
+        harness.moveMouse(center(30, 6));
+        harness.keys("t wait-100 o wait-1500");
+        assertEquals(0, harness.pageOffset());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+    }
+
+    /** The grid has an area, and the text of the scan of text-mode is still there. */
+    @Test
+    void wheelToWithoutAUiOcrOverlayFails() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.to.grid-mode=+g", "grid-mode.overlay.type=grid",
+                "grid-mode.wheel-to.viewport-top=+o");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(30, 6));
+        harness.keys("t wait-100 g +o");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertEquals(List.of(), harness.wheelUnitCounts());
+    }
+
     /**
      * Two lines of tabs and of an address at the top, and a status line at the bottom: the page
      * shows 51 lines from 40 to 1060 pixels.

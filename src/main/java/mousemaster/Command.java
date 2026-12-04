@@ -124,6 +124,12 @@ public sealed interface Command {
     record NudgeWheelLeft() implements Command {}
     record NudgeWheelRight() implements Command {}
 
+    record WheelToViewportCenter() implements Command {}
+    record WheelToViewportTop() implements Command {}
+    record WheelToViewportBottom() implements Command {}
+    record WheelToViewportLeft() implements Command {}
+    record WheelToViewportRight() implements Command {}
+
     record SavePosition(String positionHistoryName) implements Command {}
     record UnsavePosition(String positionHistoryName) implements Command {}
     record ToggleSavePosition(String positionHistoryName) implements Command {}

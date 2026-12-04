@@ -4860,6 +4860,15 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-to property key");
             };
+            case "wheel-to" -> switch (argument) {
+                case "viewport-center" -> new WheelToViewportCenter();
+                case "viewport-top" -> new WheelToViewportTop();
+                case "viewport-bottom" -> new WheelToViewportBottom();
+                case "viewport-left" -> new WheelToViewportLeft();
+                case "viewport-right" -> new WheelToViewportRight();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid wheel-to property key");
+            };
             case "save" -> fieldHistoryCommand ? new SaveFieldText(argument) :
                     new SavePosition(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
@@ -5811,13 +5820,14 @@ public class ConfigurationParser {
                 "deselect-all", "to", "start-move", "stop-move", "start-move-target",
                 "stop-move-target", "start-move-hotspots", "stop-move-hotspots", "nudge",
                 "nudge-target", "nudge-wheel", "nudge-hotspots", "shrink-overlay",
-                "move-overlay-to", "move-target-to", "move-to", "press", "release", "toggle",
-                "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear", "cycle-next",
-                "cycle-previous", "cycle-next-completion", "cycle-previous-completion", "start",
-                "stop", "break-combo-preparation", "scan", "write", "break-macro", "move-caret-to",
-                "move-field-range-to", "delete-field-to", "undo", "redo", "copy", "cut", "paste",
-                "set-copy-destination-to", "set-paste-source-to", "exit", "restart", "noop",
-                "set-variable", "unset-variable", "reset-variables");
+                "move-overlay-to", "move-target-to", "move-to", "wheel-to", "press", "release",
+                "toggle", "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear",
+                "cycle-next", "cycle-previous", "cycle-next-completion",
+                "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",
+                "write", "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to",
+                "undo", "redo", "copy", "cut", "paste", "set-copy-destination-to",
+                "set-paste-source-to", "exit", "restart", "noop", "set-variable", "unset-variable",
+                "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();
         Property<Map<Combo, List<Command>>> macro;

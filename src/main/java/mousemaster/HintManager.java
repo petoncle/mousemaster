@@ -142,6 +142,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     private RemainingNudge remainingNudge;
     private Direction textEndDirection;
 
+    /** A wheel-to that waits for the scroll that finds the viewport. */
+    private record PendingWheelTo(boolean horizontal, double viewportPart, int lineNumber,
+                                  RecognizedText textBefore) {
+    }
+
+    private PendingWheelTo pendingWheelTo;
+
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
      * (one ZoomConfiguration could lead to two different HintMeshes on two screens),
@@ -1622,6 +1629,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
         runRemainingNudge();
+        runPendingWheelTo();
     }
 
     private void runRemainingNudge() {
@@ -1688,14 +1696,116 @@ public class HintManager implements ModeListener, MousePositionListener {
         nudgeWheel(true, true, multiplier);
     }
 
+    public void wheelToViewportCenter(int multiplier) {
+        wheelTo(false, 0.5, multiplier);
+    }
+
+    public void wheelToViewportTop(int multiplier) {
+        wheelTo(false, 0, multiplier);
+    }
+
+    public void wheelToViewportBottom(int multiplier) {
+        wheelTo(false, 1, multiplier);
+    }
+
+    public void wheelToViewportLeft() {
+        wheelTo(true, 0, 0);
+    }
+
+    public void wheelToViewportRight() {
+        wheelTo(true, 1, 0);
+    }
+
+    /**
+     * Scrolls the line of the target, or its character for a horizontal scroll, to that part of
+     * the viewport: 0 is the top or the left edge, and 1 the bottom or the right edge. With a
+     * line number, the target first goes to that line of the viewport.
+     */
+    private void wheelTo(boolean horizontal, double viewportPart, int lineNumber) {
+        if (!readsText(currentMode.hintMesh()) || recognizedText.empty()) {
+            moveFailed = true;
+            return;
+        }
+        Rectangle viewport = viewport();
+        if (viewport == null) {
+            findViewport(horizontal, viewportPart, lineNumber);
+            return;
+        }
+        if (lineNumber > 0)
+            moveTargetTo(recognizedText.characterCenterInLine(viewport, lineNumber,
+                    recognizedText.lineCharacterNumber(target())));
+        double pixelCount = wheelToPixelCount(recognizedText, horizontal, viewportPart, viewport);
+        if (Math.abs(pixelCount) >
+            recognizedText.linePitch(target()) * allowedWheelNudgeErrorLinePitchPercent)
+            wheelBy(horizontal, pixelCount > 0, Math.abs(pixelCount));
+    }
+
+    /**
+     * A scroll of one line toward the place, with no move of the target: its scan gives the
+     * viewport. The target stays on the text from before that scroll until the wheel-to ends.
+     */
+    private void findViewport(boolean horizontal, double viewportPart, int lineNumber) {
+        RecognizedText textBefore = recognizedText;
+        wheelBy(horizontal,
+                wheelToPixelCount(textBefore, horizontal, viewportPart, overlayArea()) >= 0,
+                horizontal ? textBefore.columnPitch(target()) : textBefore.linePitch(target()));
+        scrollTargetFollows = TargetFollows.NONE;
+        pendingWheelTo = new PendingWheelTo(horizontal, viewportPart, lineNumber, textBefore);
+    }
+
+    private void runPendingWheelTo() {
+        if (wheelNudge != null || pendingUiHintQuery != null || pendingWheelTo == null)
+            return;
+        PendingWheelTo pending = pendingWheelTo;
+        pendingWheelTo = null;
+        Rectangle viewport = viewport();
+        if (viewport == null) {
+            moveFailed = true;
+            return;
+        }
+        RecognizedText textBefore = pending.textBefore();
+        Offset scrolledTextOffset = nudgeTextOffset;
+        if (pending.lineNumber() > 0)
+            moveTargetTo(textBefore.characterCenterInLine(viewport, pending.lineNumber(),
+                    textBefore.lineCharacterNumber(target())));
+        double pixelCount = wheelToPixelCount(textBefore, pending.horizontal(),
+                pending.viewportPart(), viewport) +
+                            (pending.horizontal() ? scrolledTextOffset.x() :
+                                    scrolledTextOffset.y());
+        if (Math.abs(pixelCount) <=
+            textBefore.linePitch(target()) * allowedWheelNudgeErrorLinePitchPercent) {
+            if (currentMode.hintMesh().targetFollows() == TargetFollows.TEXT)
+                moveTargetBy(scrolledTextOffset);
+            return;
+        }
+        wheelBy(pending.horizontal(), pixelCount > 0, Math.abs(pixelCount));
+        nudgeTextOffset = scrolledTextOffset;
+    }
+
+    /** The pixels from the line or the character of the target to its place in the viewport. */
+    private double wheelToPixelCount(RecognizedText text, boolean horizontal,
+                                     double viewportPart, Rectangle viewport) {
+        Rectangle textRectangle = Rectangle.union(text.objectCharacters(
+                horizontal ? TextObject.CHARACTER : TextObject.LINE, target()).stream()
+                .map(TextCharacter::rectangle).toList());
+        return horizontal ?
+                textRectangle.x() + viewportPart * textRectangle.width() - viewport.x() -
+                viewportPart * viewport.width() :
+                textRectangle.y() + viewportPart * textRectangle.height() - viewport.y() -
+                viewportPart * viewport.height();
+    }
+
     private void nudgeWheel(boolean horizontal, boolean forward, int multiplier) {
         Double pixelCount = wheelNudgePixelCount(horizontal, forward);
         if (pixelCount == null) {
             moveFailed = true;
             return;
         }
+        wheelBy(horizontal, forward, Math.max(1, multiplier) * pixelCount);
+    }
+
+    private void wheelBy(boolean horizontal, boolean forward, double askedPixelCount) {
         textEndDirection = null;
-        double askedPixelCount = Math.max(1, multiplier) * pixelCount;
         if (wheelNudge != null && wheelNudgeHorizontal == horizontal &&
             wheelNudgeForward == forward) {
             int unitCount = wheelNudge.addDistance(askedPixelCount);
@@ -1722,6 +1832,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         scrollTargetFollows = currentMode.hintMesh().targetFollows();
         nudgeTextOffset = new Offset(0, 0);
         remainingNudge = null;
+        pendingWheelTo = null;
         wheelWindowRectangle = overlay.activeWindowRectangle();
         sendScrollUnits(wheelNudge.start());
     }
@@ -1875,6 +1986,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void stopWheelNudge() {
         wheelNudge = null;
         remainingNudge = null;
+        pendingWheelTo = null;
     }
 
     private static boolean readsText(HintMeshConfiguration hintMeshConfiguration) {
@@ -1921,6 +2033,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         else if (wheelNudge != null)
             advanceWheelNudge(new Offset(0, 0));
         runRemainingNudge();
+        runPendingWheelTo();
     }
 
     private void scanAfterWheel() {
