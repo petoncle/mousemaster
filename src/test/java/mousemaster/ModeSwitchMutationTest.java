@@ -77,6 +77,7 @@ class ModeSwitchMutationTest {
     private final List<String> notifiedModes = new ArrayList<>();
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private ComboWatcher comboWatcher;
+    private MacroPlayer macroPlayer;
 
     private ComboWatcher comboWatcher(Configuration configuration) {
         ModeMap modeMap = configuration.modeMap();
@@ -90,6 +91,9 @@ class ModeSwitchMutationTest {
             public void run(Command command, Key comboCompletingKey) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
+                else if (command instanceof Command.MacroCommand(Macro macro,
+                        AliasResolution aliasResolution))
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKey);
             }
         };
         comboWatcher =
@@ -100,6 +104,8 @@ class ModeSwitchMutationTest {
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
                         configuration.initiallyPressedVirtualKeys(),
                         configuration.activeKeyboardLayout());
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, null, null,
+                new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         comboWatcher.setModeListeners(List.of(new ModeListener() {
             @Override
             public void modeChanged(Mode newMode) {

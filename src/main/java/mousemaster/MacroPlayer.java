@@ -25,6 +25,7 @@ public class MacroPlayer {
     private final List<MacroInProgress> macrosToExecute = new ArrayList<>();
     private MacroInProgress macroInProgress;
     private final List<MacroInProgress> macrosSendingNothingToOs = new ArrayList<>();
+    private final Set<String> playingMacroNames = new HashSet<>();
     private final Set<Key> keysPressedByMacro = new HashSet<>();
     /**
      * Used to prevent keyReleasedNotEaten from removing a key that was just pressed
@@ -85,20 +86,36 @@ public class MacroPlayer {
         }
     }
 
+    /** Plays the moves before the first wait now: they can complete combos and run commands
+     *  before this returns. */
     public void submit(ResolvedMacro macro, Key comboCompletingKey) {
+        MacroInProgress started = new MacroInProgress(macro, comboCompletingKey);
         // A macro that sends nothing to the OS does not wait for its turn and does not hold back
         // the others. Pressing it again starts it over.
+        // A macro that restarts itself plays again at the next update.
+        comboWatcher.suspendMutatedModeNotification();
         if (!sendsToOs(macro)) {
             macrosSendingNothingToOs.removeIf(
                     inProgress -> inProgress.macro.name().equals(macro.name()));
-            macrosSendingNothingToOs.add(new MacroInProgress(macro, comboCompletingKey));
-            return;
+            macrosSendingNothingToOs.add(started);
+            if (!playingMacroNames.contains(macro.name()) && !playDueParallels(started, true))
+                macrosSendingNothingToOs.remove(started);
         }
-        macrosToExecute.add(new MacroInProgress(macro, comboCompletingKey));
-        // Execute the first parallel immediately (without waiting for the next update tick)
-        // if it contains only OS-destination key moves. ComboWatcher-destination moves are
-        // deferred because the combo watcher state may not be fully settled yet.
-        tryExecuteFirstParallelImmediately();
+        else {
+            macrosToExecute.add(started);
+            if (macroInProgress == null) {
+                startNextMacro();
+                playDueParallels(macroInProgress, false);
+                // Its moves can stop it with break-macro.
+                if (macroInProgress != null &&
+                    macroInProgress.currentIndex ==
+                    macroInProgress.macro.output().parallels().size() - 1) {
+                    macroInProgress = null;
+                    processDeferredReleases();
+                }
+            }
+        }
+        comboWatcher.resumeMutatedModeNotification();
     }
 
     private static boolean sendsToOs(ResolvedMacro macro) {
@@ -109,29 +126,13 @@ public class MacroPlayer {
                     .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
     }
 
-    private void tryExecuteFirstParallelImmediately() {
-        if (macroInProgress != null)
-            return;
-        ResolvedMacroParallel firstParallel =
-                macrosToExecute.getFirst().macro.output().parallels().getFirst();
-        if (firstParallel.moves().isEmpty())
-            return;
-        boolean allOsMoves = firstParallel.moves().stream().allMatch(
-                move -> move instanceof StringMacroMove ||
-                        (move instanceof ResolvedKeyMacroMove keyMove &&
-                         keyMove.destination() == MacroMoveDestination.OS));
-        if (!allOsMoves)
+    private void startNextMacro() {
+        if (macroInProgress != null || macrosToExecute.isEmpty())
             return;
         macroInProgress = macrosToExecute.removeFirst();
-        macroInProgress.currentIndex = 0;
-        macroInProgress.remainingWait = firstParallel.duration().toNanos() / 1e9;
-        logger.debug("Executing macro parallel immediately: " + firstParallel);
-        executeParallel(macroInProgress, firstParallel);
-        if (macroInProgress.currentIndex ==
-            macroInProgress.macro.output().parallels().size() - 1) {
-            macroInProgress = null;
-            processDeferredReleases();
-        }
+        ResolvedMacroParallel firstParallel = macroInProgress.macro.output().parallels().getFirst();
+        if (firstParallel.moves().isEmpty())
+            macroInProgress.remainingWait = firstParallel.duration().toNanos() / 1e9;
     }
 
     public boolean macroInProgress() {
@@ -264,36 +265,37 @@ public class MacroPlayer {
         for (MacroInProgress inProgress : List.copyOf(macrosSendingNothingToOs))
             if (!advance(inProgress, delta, true))
                 macrosSendingNothingToOs.remove(inProgress);
-        comboWatcher.resumeMutatedModeNotification();
-        if (macroInProgress == null && !macrosToExecute.isEmpty()) {
-            macroInProgress = macrosToExecute.removeFirst();
-            ResolvedMacroParallel firstParallel = macroInProgress.macro.output().parallels().getFirst();
-            if (firstParallel.moves().isEmpty())
-                macroInProgress.remainingWait = firstParallel.duration().toNanos() / 1e9;
-        }
-        if (macroInProgress == null)
-            return;
-        if (!advance(macroInProgress, delta, false)) {
+        startNextMacro();
+        if (macroInProgress != null && !advance(macroInProgress, delta, false)) {
             macroInProgress = null;
             processDeferredReleases();
         }
+        comboWatcher.resumeMutatedModeNotification();
     }
 
-    /** Plays the parallel the wait was for, and returns false once there is none left. */
     private boolean advance(MacroInProgress inProgress, double delta,
                             boolean playElapsedParallels) {
-        // The delta of the update that plays a macro's first parallel elapsed before the
-        // macro was submitted, so the wait that parallel starts does not pay for it.
+        // Part of the first update's delta passed before the macro started: its first wait
+        // does not count it.
         if (inProgress.advanced)
             inProgress.remainingWait -= delta;
         else
             inProgress.advanced = true;
+        return playDueParallels(inProgress, playElapsedParallels);
+    }
+
+    /** Plays the parallel the wait was for, and returns false once there is none left. */
+    private boolean playDueParallels(MacroInProgress inProgress, boolean playElapsedParallels) {
+        playingMacroNames.add(inProgress.macro.name());
+        boolean parallelLeft = true;
         do {
             if (inProgress.remainingWait > 0)
-                return true;
+                break;
             if (inProgress.currentIndex ==
-                inProgress.macro.output().parallels().size() - 1)
-                return false;
+                inProgress.macro.output().parallels().size() - 1) {
+                parallelLeft = false;
+                break;
+            }
             inProgress.currentIndex++;
             ResolvedMacroParallel parallel = inProgress.currentParallel();
             double wait = parallel.duration().toNanos() / 1e9;
@@ -303,7 +305,8 @@ public class MacroPlayer {
             if (!parallel.moves().isEmpty())
                 executeParallel(inProgress, parallel);
         } while (playElapsedParallels);
-        return true;
+        playingMacroNames.remove(inProgress.macro.name());
+        return parallelLeft;
     }
 
     /**

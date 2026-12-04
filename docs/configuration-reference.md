@@ -1677,6 +1677,20 @@ A command of the output runs as the same command of a combo runs, in the mode th
 it plays. A command that reads the key, as `select` does, gets the key that completed the combo of
 the macro. `@` alone is a tap of the key that types `@`.
 
+A macro plays its moves up to its first `wait` as soon as its combo completes. If the same combo
+also switches the mode, the macro plays first, then the mode switches.
+
+The mode you are in when a `#` or `~` move plays sees it:
+
+```properties
+virtual-key.isdual=released
+idle-mode.macro.open=+d -> @to.hint-mode #isdual
+```
+
+`hint-mode` sees the press of `isdual`, because the macro switches to `hint-mode` first.
+
+A macro that sends keys to the OS waits for the previous one to end.
+
 For the full output syntax, see [combo-reference.md](combo-reference.md#macro-output-syntax).
 
 ```properties

@@ -461,7 +461,15 @@ A virtual key has no OS side, so `+name` and `-name` mean the same thing here â€
 
 Together those two lines are the toggle pattern: pressing z while it is released presses it, pressing z while it is pressed releases it.
 
-A virtual key pressed at the start of a macro's output takes effect before the combo's other commands, so a mode switch on the same combo already sees it.
+When a combo runs a macro and also switches the mode, the macro plays first, up to its first `wait`. Then the mode switches. So a virtual key that the macro presses is already pressed when the mode switches:
+
+```properties
+virtual-key.isheld=released
+normal-mode.macro.setheld=+a-250 -> #isheld
+normal-mode.to.click-mode=+a-250
+```
+
+When you hold `a` for 250 ms, the macro presses `isheld`, then the mode switches to `click-mode`. `normal-mode` sees `isheld` before it ends, and `click-mode` starts with `isheld` pressed.
 
 ### Reading
 
@@ -535,7 +543,8 @@ search-mode.break-combo-preparation=+isleavingmode
 The mode that starts sees the key event of the switch, so a combo can start in one mode and
 continue in the next. `break-combo-preparation` on `+isleavingmode` stops this at each switch out
 of the mode: the key of the switch runs no combo of the next mode, and the next mode does not see
-its release.
+its release. When a macro switches the mode with `@to.<mode>`, the mode that starts does not see
+the key that started the macro.
 
 ### Mode property mutation
 

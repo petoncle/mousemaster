@@ -14,7 +14,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** What a mode that a key or a macro switches to starts with, and what it sees after. */
+/** When the moves of a macro play, and what a mode that a key or a macro switches to starts
+ *  with. */
 class MacroModeSwitchTest {
 
     private final Instant now = Instant.parse("2020-01-01T00:00:00Z");
@@ -129,33 +130,121 @@ class MacroModeSwitchTest {
         return timeline.stream().filter(entry -> entry.startsWith(modeName + " ")).toList();
     }
 
-    /** neverclick: the hotkey arms the mouse action after the virtual key that opens the
-     *  hints. */
-    private static final List<String> toolHotkey = List.of(
+    /** neverclick: the hotkey opens the hints, then arms the mouse action. */
+    private static String[] toolHotkey(String... openingLines) {
+        List<String> lines = new ArrayList<>(List.of(openingLines));
+        lines.addAll(List.of("virtual-key.isdual=released",
+                "hint-mode.overlay.selection-keys=a b",
+                "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
+                "toast-animation.duration-millis=3000",
+                "hint-mode.start.toast-animation=+isdual",
+                "hint-mode.to.idle-mode=+esc"));
+        return lines.toArray(String[]::new);
+    }
+
+    private static final String[] toolHotkeyWithAVirtualKey = toolHotkey(
             "virtual-key.opentool=released",
-            "virtual-key.isdual=released",
             "idle-mode.macro.opendual=+d -> #opentool ~opentool #isdual",
-            "idle-mode.to.hint-mode=+opentool",
-            "hint-mode.overlay.selection-keys=a b",
-            "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
-            "toast-animation.duration-millis=3000",
-            "hint-mode.start.toast-animation=+isdual",
-            "hint-mode.to.idle-mode=+esc");
+            "idle-mode.to.hint-mode=+opentool");
+
+    private static final String[] toolHotkeyWithACommand = toolHotkey(
+            "idle-mode.macro.opendual=+d -> @to.hint-mode #isdual");
 
     @Test
-    void theHintsThatAToolHotkeyOpensStartWithTheMouseActionItArms() {
-        load(toolHotkey.toArray(String[]::new));
+    void theHintsThatAToolHotkeyOpensWithAVirtualKeyStartWithTheMouseActionItArms() {
+        load(toolHotkeyWithAVirtualKey);
         press("d");
         assertEquals(List.of("hint-mode mouse-follows none"),
                 modesGot("hint-mode").stream().distinct().toList(), timeline.toString());
     }
 
     @Test
-    void theHintsThatAToolHotkeyOpensAnnounceTheMouseActionItArms() {
-        load(toolHotkey.toArray(String[]::new));
+    void theHintsThatAToolHotkeyOpensWithAVirtualKeyAnnounceTheMouseActionItArms() {
+        load(toolHotkeyWithAVirtualKey);
         press("d");
         assertTrue(timeline.contains("ran StartAnimation[animationName=toastanimation]"),
                 timeline.toString());
+    }
+
+    @Test
+    void theHintsThatAToolHotkeyOpensWithACommandStartWithTheMouseActionItArms() {
+        load(toolHotkeyWithACommand);
+        press("d");
+        assertEquals(List.of("hint-mode mouse-follows none"),
+                modesGot("hint-mode").stream().distinct().toList(), timeline.toString());
+    }
+
+    @Test
+    void theHintsThatAToolHotkeyOpensWithACommandAnnounceTheMouseActionItArms() {
+        load(toolHotkeyWithACommand);
+        press("d");
+        assertTrue(timeline.contains("ran StartAnimation[animationName=toastanimation]"),
+                timeline.toString());
+    }
+
+    /** The hotkey also moves the mouse to the center of the hints when it arms a dual select. */
+    @Test
+    void aCommandOfAKeySeesTheModeThatThePressOfTheKeyMakes() {
+        load("virtual-key.isdual=released",
+                "idle-mode.macro.opendual=+d -> @to.hint-mode #isdual",
+                "hint-mode.overlay.selection-keys=a b",
+                "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
+                "hint-mode.move-to.overlay-center=+isdual",
+                "hint-mode.to.idle-mode=+esc");
+        press("d");
+        assertEquals(List.of("hint-mode mouse-follows none"),
+                modesGot("hint-mode").stream().distinct().toList(), timeline.toString());
+    }
+
+    /** The click colors the indicator and starts an animation that grows it. */
+    @Test
+    void aClickThatStartsAnAnimationGivesTheListenersTheModeOnce() {
+        load("idle-mode.press.left=+space",
+                "idle-mode.indicator.fill-color=#FF0000 | _{isleftmousepressed} -> #00FF00",
+                "burst-animation.duration-millis=200",
+                "idle-mode.start.burst-animation=+isleftmousepressed",
+                "idle-mode.indicator.size=26 | _{burstanimation} -> 30");
+        press("space");
+        assertEquals(1, modesGot("idle-mode").size(), timeline.toString());
+    }
+
+    /** The click colors the indicator, starts a macro, and grows the indicator. */
+    @Test
+    void aClickThatStartsAMacroGivesTheListenersTheModeOnce() {
+        load("virtual-key.flag=released",
+                "idle-mode.press.left=+space",
+                "idle-mode.indicator.fill-color=#FF0000 | _{ismousepressed} -> #00FF00",
+                "idle-mode.macro.setflag=+ismousepressed -> #flag",
+                "idle-mode.indicator.size=26 | _{isleftmousepressed} -> 30");
+        press("space");
+        assertEquals(1, modesGot("idle-mode").size(), timeline.toString());
+    }
+
+    /** The macro types b, then opens the hints and arms a dual select after the wait. */
+    @Test
+    void theHintsThatATypingMacroOpensAfterAWaitStartWithTheMouseActionItArms() {
+        load("virtual-key.isdual=released",
+                "idle-mode.macro.opendual=+d -> +b -b wait-20 @to.hint-mode #isdual",
+                "hint-mode.overlay.selection-keys=a b",
+                "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
+                "hint-mode.to.idle-mode=+esc");
+        press("d");
+        assertEquals(List.of("hint-mode mouse-follows none"),
+                modesGot("hint-mode").stream().distinct().toList(), timeline.toString());
+    }
+
+    /** neverclick: pressing the hotkey again in the hints arms a double click. */
+    @Test
+    void aModeThatAMacroSwitchesToDoesNotSeeTheKeyOfTheMacroAgain() {
+        load("virtual-key.isdouble=released",
+                "idle-mode.macro.open=+d -> @to.hint-mode",
+                "hint-mode.macro.armdouble=+d -> #isdouble",
+                "hint-mode.overlay.selection-keys=a b",
+                "hint-mode.overlay.mouse-follows=target | _{isdouble} -> none",
+                "hint-mode.to.idle-mode=+esc");
+        press("d");
+        assertEquals(List.of("hint-mode mouse-follows target"),
+                modesGot("hint-mode").stream().distinct().toList(), timeline.toString());
     }
 
     /** The key switches the mode, and a macro of the same key presses the virtual key that the
@@ -178,8 +267,7 @@ class MacroModeSwitchTest {
     @Test
     void eachTapOfADrillSelectsACellOfTheGridThatTheTapBeforeItOpened() {
         load("virtual-key.drilling=released",
-                "idle-mode.macro.drill=+d -> #drilling a a ~drilling",
-                "idle-mode.to.level1-mode=+drilling",
+                "idle-mode.macro.drill=+d -> #drilling @to.level1-mode a a ~drilling",
                 "_level-mode.overlay.selection-keys=a b c d",
                 "_level-mode.overlay.grid-max-row-count=2",
                 "_level-mode.overlay.grid-max-column-count=2",
@@ -197,6 +285,18 @@ class MacroModeSwitchTest {
         Hint firstHint = hintManager.hintMesh().hints().getFirst();
         assertEquals(1920 / 8d, firstHint.cellWidth(), timeline.toString());
         assertEquals(1920 / 16d, firstHint.centerX(), timeline.toString());
+    }
+
+    /** Its press of flag starts it again. */
+    @Test
+    void aMacroThatStartsItselfAgainPlaysAgainAtTheNextUpdate() {
+        load("virtual-key.flag=released",
+                "idle-mode.macro.start=+d -> #flag",
+                "idle-mode.macro.again=+flag -> ~flag @noop.again #flag");
+        keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("d")));
+        assertEquals(1, timeline.stream().filter("ran Noop[name=again]"::equals).count());
+        macroPlayer.update(0.016);
+        assertEquals(2, timeline.stream().filter("ran Noop[name=again]"::equals).count());
     }
 
 }
