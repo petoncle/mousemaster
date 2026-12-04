@@ -730,6 +730,13 @@ class ScrollSequenceTest {
         assertTrue(harness.drawnIndicator().layerByName().get("target-indicator").enabled());
     }
 
+    @Test
+    void twoEnterClicksTwoTimes() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("2 enter wait-100");
+        assertEquals(2, harness.leftReleaseCount());
+    }
+
     private static MousemasterHarness openPage(int lineNumber, int characterNumber,
                                                double notchPixelCount) throws IOException {
         return openPage(page, lineNumber, characterNumber, notchPixelCount);
