@@ -5,6 +5,7 @@ import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
+import com.sun.jna.platform.win32.BaseTSD.SIZE_T;
 import com.sun.jna.platform.win32.COM.Unknown;
 import com.sun.jna.platform.win32.Guid;
 import com.sun.jna.platform.win32.WinNT.HRESULT;
@@ -87,7 +88,7 @@ final class WindowsDesktopDuplication {
     private interface D3DCompiler extends Library {
         D3DCompiler INSTANCE = Native.load("d3dcompiler_47", D3DCompiler.class);
 
-        HRESULT D3DCompile(byte[] src, int srcSize, String sourceName, Pointer defines,
+        HRESULT D3DCompile(byte[] src, SIZE_T srcSize, String sourceName, Pointer defines,
                            Pointer include, String entrypoint, String target, int flags1,
                            int flags2, PointerByReference code, PointerByReference errors);
     }
@@ -445,7 +446,7 @@ final class WindowsDesktopDuplication {
         byte[] bytes = source.getBytes();
         PointerByReference code = new PointerByReference();
         PointerByReference errors = new PointerByReference();
-        HRESULT hr = D3DCompiler.INSTANCE.D3DCompile(bytes, bytes.length, sourceName,
+        HRESULT hr = D3DCompiler.INSTANCE.D3DCompile(bytes, new SIZE_T(bytes.length), sourceName,
                 Pointer.NULL, Pointer.NULL, entrypoint, target, 0, 0, code, errors);
         if (hr.intValue() != S_OK) {
             Pointer blob = errors.getValue();
