@@ -88,7 +88,7 @@ class PreWarmedHintMeshTest {
         hintMeshRenderer.preWarmHintMesh(hintMesh, zoom, Set.of(screen));
         hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
         boolean buildPending = hintMeshRenderer.buildPending();
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         hintMeshRenderer.flushCache();
         return buildPending;
     }

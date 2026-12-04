@@ -727,6 +727,8 @@ zoom-mode.zoom.transition-easing=smootherstep
   starts at rest, such as `smootherstep`, it also keeps its speed.
 - A change without a transition (`-enabled=false` or `-duration-millis=0`) stops the transitions
   that run.
+- The overlay does not show while the zoom moves. It hides without a fade when the zoom starts to
+  move, and it shows again without a fade when the zoom stops.
 
 ## Easings
 

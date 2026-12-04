@@ -87,7 +87,7 @@ public class ZoomManager implements ModeListener {
         hintMeshHidden = newMode.hintMesh().enabled() && hintMesh != null &&
                          hintMesh.visible();
         if (hintMeshHidden)
-            overlay.hideHintMesh();
+            overlay.hideHintMesh(false);
         overlay.setZoom(zoom());
     }
 

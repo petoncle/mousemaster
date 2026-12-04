@@ -921,7 +921,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             currentMode = newMode;
             hintMeshStates.clear();
             hintMesh = null;
-            overlay.hideHintMesh();
+            overlay.hideHintMesh(true);
             return;
         }
         if (!hintMeshConfiguration.visible()) {
@@ -929,7 +929,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             // An alternative would be a setting like hint.reset-selected-key-sequence-history-after-selection=true.
             hintMeshStates.clear();
             hintMesh = null;
-            overlay.hideHintMesh();
+            overlay.hideHintMesh(true);
         }
         Zoom newZoom = zoom(newMode);
         HintMesh newHintMesh;
@@ -1018,7 +1018,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         drawnAreaCenterPoint = areaCenterPoint(center);
         if (!hintMeshUnchanged) {
             if (hintMesh.hints().isEmpty())
-                overlay.hideHintMesh();
+                overlay.hideHintMesh(true);
             else
                 overlay.setHintMesh(hintMesh, newZoom, animate);
         }

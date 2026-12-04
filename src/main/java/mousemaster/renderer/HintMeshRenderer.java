@@ -348,7 +348,7 @@ public final class HintMeshRenderer {
     public void setHintMesh(HintMesh hintMesh, Zoom zoom, boolean animate, Set<Screen> screens) {
         Objects.requireNonNull(hintMesh);
         if (!hintMesh.visible()) {
-            hideHintMesh();
+            hideHintMesh(animate);
             return;
         }
         if (hintMeshFadeAnimator != null && hintMeshFadeAnimator.isFadingOut())
@@ -576,16 +576,17 @@ public final class HintMeshRenderer {
         return null;
     }
 
-    public void hideHintMesh() {
+    public void hideHintMesh(boolean animate) {
         if (!showingHintMesh)
             return;
-        if (isHintMeshEndAnimation())
+        if (animate && isHintMeshEndAnimation())
             return;
-        if (hintMeshFadeAnimator != null && !hintMeshWindows.isEmpty() &&
+        if (animate && hintMeshFadeAnimator != null && !hintMeshWindows.isEmpty() &&
             style(currentHintMesh).fade().enabled()) {
             hintMeshFadeAnimator.fadeOut(style(currentHintMesh).fade());
             return;
         }
+        setHintMeshEndAnimation(false);
         doHideHintMesh();
     }
 

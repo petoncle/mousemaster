@@ -50,6 +50,7 @@ class LastSelectedHintCellZoomTest {
     private ZoomManager zoomManager;
     private Zoom zoom;
     private boolean hintMatchAnimationStopped;
+    private Boolean lastHideAnimated;
 
     @Test
     void zoomsIntoTheCellSelectedInThePreviousMode() throws IOException {
@@ -147,6 +148,17 @@ class LastSelectedHintCellZoomTest {
         assertFalse(hintMatchAnimationStopped);
     }
 
+    /** The hints are laid out for the end of the zoom, so they do not match the image while it
+     *  moves. */
+    @Test
+    void aZoomThatMovesHidesTheHintsWithoutAFade() throws IOException {
+        start("zoom-hint-mode.zoom.transition-enabled=true");
+        switchMode("screen-hint-mode");
+        selectBottomRightHint();
+        switchMode("zoom-hint-mode");
+        assertEquals(false, lastHideAnimated);
+    }
+
     private void start(String extraProperties) throws IOException {
         modeMap = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
                 new BufferedReader(new StringReader(configuration + extraProperties))),
@@ -159,6 +171,8 @@ class LastSelectedHintCellZoomTest {
                         zoom = (Zoom) args[0];
                     else if (method.getName().equals("stopHintMatchAnimation"))
                         hintMatchAnimationStopped = true;
+                    else if (method.getName().equals("hideHintMesh"))
+                        lastHideAnimated = (Boolean) args[0];
                     return method.getName().equals("canZoom") ? true : null;
                 });
         hintManager = new HintManager(Map.of(), screenManager, null, overlay, null, null,

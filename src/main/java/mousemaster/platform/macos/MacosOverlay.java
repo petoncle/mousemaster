@@ -60,7 +60,7 @@ public class MacosOverlay implements Overlay {
     public MacosOverlay(MacosMouseController mouse) {
         this.mouse = mouse;
         hintMeshRenderer = new HintMeshRenderer(this::createStyledHintMeshWindow, null,
-                this::hideHintMesh);
+                () -> hideHintMesh(true));
     }
 
     @Override
@@ -347,8 +347,8 @@ public class MacosOverlay implements Overlay {
     }
 
     @Override
-    public void hideHintMesh() {
-        hintMeshRenderer.hideHintMesh();
+    public void hideHintMesh(boolean animate) {
+        hintMeshRenderer.hideHintMesh(animate);
     }
 
     @Override

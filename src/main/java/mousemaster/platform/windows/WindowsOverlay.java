@@ -89,7 +89,7 @@ public class WindowsOverlay implements Overlay {
     }
 
     private void hintMeshEndAnimationEndedCallback() {
-        hideHintMesh();
+        hideHintMesh(true);
     }
 
     @Override
@@ -800,8 +800,8 @@ public class WindowsOverlay implements Overlay {
     }
 
     @Override
-    public void hideHintMesh() {
-        hintMeshRenderer.hideHintMesh();
+    public void hideHintMesh(boolean animate) {
+        hintMeshRenderer.hideHintMesh(animate);
         sendHintMeshLayeredWindows();
     }
 

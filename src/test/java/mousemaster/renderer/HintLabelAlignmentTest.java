@@ -396,7 +396,7 @@ class HintLabelAlignmentTest {
         T found = read.apply(image, hintMeshRenderer);
         painter.dispose();
         image.dispose();
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();
         return found;

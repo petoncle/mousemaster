@@ -100,7 +100,7 @@ class HintBoxRectangleTest {
         show(hintMeshRenderer, hintMesh(false));
         show(hintMeshRenderer, grid);
         assertNotNull(hintMeshRenderer.hintBoxRectangle(grid.hints().getFirst()));
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();
     }
