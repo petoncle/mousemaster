@@ -104,6 +104,9 @@ public sealed interface Command {
     record MoveTargetToBracketOuterStart(BracketPair bracketPair) implements Command {}
     record MoveTargetToBracketOuterEnd(BracketPair bracketPair) implements Command {}
 
+    record SwapRange() implements Command {}
+    record SwapRangeColumns() implements Command {}
+
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}
     record NudgeLeft() implements Command {}

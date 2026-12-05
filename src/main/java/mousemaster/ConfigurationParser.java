@@ -357,6 +357,9 @@ public class ConfigurationParser {
         hintMesh.filter(HintFilter.NONE);
         hintMesh.cycleWrapEnabled(false);
         hintMesh.bufferKeyEventsDuringScan(false);
+        hintMesh.rangeEnabled(false);
+        hintMesh.rangeUnit(TextObject.CHARACTER);
+        hintMesh.rangeRectangleEnabled(false);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -3727,6 +3730,9 @@ public class ConfigurationParser {
             case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
             case "cycle-wrap-enabled" -> ModePropertyHandler.of(prefix.append("cycleWrapEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.cycleWrapEnabled(v));
             case "buffer-key-events-during-scan" -> ModePropertyHandler.of(prefix.append("bufferKeyEventsDuringScan"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.bufferKeyEventsDuringScan(v));
+            case "range-enabled" -> ModePropertyHandler.of(prefix.append("rangeEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeEnabled(v));
+            case "range-unit" -> ModePropertyHandler.of(prefix.append("rangeUnit"), v -> parseRangeUnit("overlay.range-unit", v), v -> hintMeshBuilder.rangeUnit(v));
+            case "range-rectangle-enabled" -> ModePropertyHandler.of(prefix.append("rangeRectangleEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeRectangleEnabled(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -4458,6 +4464,17 @@ public class ConfigurationParser {
         };
     }
 
+    private static TextObject parseRangeUnit(String propertyKey, String propertyValue) {
+        for (TextObject textObject : TextObject.values())
+            if (textObjectName(textObject).equals(propertyValue))
+                return textObject;
+        throw new IllegalArgumentException(
+                "Invalid property value in " + propertyKey + "=" + propertyValue +
+                ": should be one of " + Arrays.stream(TextObject.values())
+                                              .map(ConfigurationParser::textObjectName)
+                                              .toList());
+    }
+
     private static HintMeshType.OcrUnit parseOcrUnit(String propertyKey,
                                                        String propertyValue) {
         return switch (propertyValue) {
@@ -4511,6 +4528,7 @@ public class ConfigurationParser {
             case "target-region" -> AreaSizeSource.TARGET_REGION;
             case "target-match" -> AreaSizeSource.TARGET_MATCH;
             case "matches" -> AreaSizeSource.MATCHES;
+            case "range" -> AreaSizeSource.RANGE;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
@@ -4518,14 +4536,15 @@ public class ConfigurationParser {
                             "last-selected-hint-cell", "last-overlay-area", "target-cell",
                             "target-character", "target-word", "target-line",
                             "target-paragraph", "target-block", "target-region",
-                            "target-match", "matches"));
+                            "target-match", "matches", "range"));
         };
     }
 
     private static AreaSizeSource parseOverlayAreaSizeSource(String propertyKey,
                                                              String propertyValue) {
         AreaSizeSource source = parseAreaSizeSource(propertyKey, propertyValue);
-        if (source == AreaSizeSource.TARGET_MATCH || source == AreaSizeSource.MATCHES)
+        if (source == AreaSizeSource.TARGET_MATCH || source == AreaSizeSource.MATCHES ||
+            source == AreaSizeSource.RANGE)
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": only an indicator layer has this area");
@@ -4968,6 +4987,12 @@ public class ConfigurationParser {
                 case "first-hint" -> new MoveToFirstHint();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-to property key");
+            };
+            case "swap" -> switch (argument) {
+                case "range" -> new SwapRange();
+                case "range-columns" -> new SwapRangeColumns();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid swap property key");
             };
             case "wheel-to" -> switch (argument) {
                 case "viewport-center" -> new WheelToViewportCenter();
@@ -5729,6 +5754,12 @@ public class ConfigurationParser {
                     builder.cycleWrapEnabled(parent.cycleWrapEnabled());
                 if (builder.bufferKeyEventsDuringScan() == null)
                     builder.bufferKeyEventsDuringScan(parent.bufferKeyEventsDuringScan());
+                if (builder.rangeEnabled() == null)
+                    builder.rangeEnabled(parent.rangeEnabled());
+                if (builder.rangeUnit() == null)
+                    builder.rangeUnit(parent.rangeUnit());
+                if (builder.rangeRectangleEnabled() == null)
+                    builder.rangeRectangleEnabled(parent.rangeRectangleEnabled());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }
@@ -5931,7 +5962,8 @@ public class ConfigurationParser {
                 "deselect-all", "to", "start-move", "stop-move", "start-move-target",
                 "stop-move-target", "start-move-hotspots", "stop-move-hotspots", "nudge",
                 "nudge-target", "nudge-wheel", "nudge-hotspots", "shrink-overlay",
-                "move-overlay-to", "move-target-to", "move-to", "wheel-to", "press", "release",
+                "move-overlay-to", "move-target-to", "move-to", "swap", "wheel-to", "press",
+                "release",
                 "toggle", "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear",
                 "cycle-next", "cycle-previous", "cycle-next-completion",
                 "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",

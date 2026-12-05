@@ -134,6 +134,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Rectangle lastScrolledViewport;
     private Rectangle lastScrolledViewportArea;
     private long lastScrolledViewportWindowId;
+    private Point rangeOtherEnd;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
     private boolean overlayScanFailed;
@@ -639,6 +640,41 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void moveTargetToBracketOuterEnd(BracketPair bracketPair, int multiplier) {
         moveTargetToCharacterCenter(
                 viewportOrAreaText().bracketOuterEndCenter(bracketPair, target(), multiplier));
+    }
+
+    public void swapRange() {
+        if (rangeOtherEnd == null)
+            return;
+        Point target = target();
+        moveTargetTo(rangeOtherEnd);
+        rangeOtherEnd = target;
+    }
+
+    public void swapRangeColumns() {
+        if (rangeOtherEnd == null)
+            return;
+        Point target = target();
+        moveTargetTo(new Point(rangeOtherEnd.x(), target.y()));
+        rangeOtherEnd = new Point(target.x(), rangeOtherEnd.y());
+    }
+
+    private List<TextCharacter> rangeCharacters() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
+            return List.of();
+        Point target = target();
+        return recognizedText.rangeCharacters(target,
+                rangeOtherEnd == null ? target : rangeOtherEnd,
+                hintMeshConfiguration.rangeUnit(),
+                hintMeshConfiguration.rangeRectangleEnabled());
+    }
+
+    private List<Rectangle> rangeLineRectangles() {
+        Map<Integer, List<Rectangle>> characterRectanglesByLineIndex = new LinkedHashMap<>();
+        for (TextCharacter character : rangeCharacters())
+            characterRectanglesByLineIndex.computeIfAbsent(character.lineIndex(),
+                    lineIndex -> new ArrayList<>()).add(character.rectangle());
+        return characterRectanglesByLineIndex.values().stream().map(Rectangle::union).toList();
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {
@@ -1195,6 +1231,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             detachedTarget = new Point(mouseX, mouseY);
         if (!sameMode)
             matchCycleStartPoint = target();
+        if (!newMode.hintMesh().rangeEnabled())
+            rangeOtherEnd = null;
+        else if (rangeOtherEnd == null)
+            rangeOtherEnd = target();
         targetMover.modeChanged(newMode.target());
         if (newMode.hintMesh().mouseFollowsTarget())
             targetMover.stopMoves();
@@ -1614,6 +1654,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                 if (offset != null && scannedAfterWheel)
                     updateLastScrolledViewport(
                             previousText.movedTextRectangle(recognizedText, offset));
+                if (offset != null && rangeOtherEnd != null)
+                    rangeOtherEnd = new Point(rangeOtherEnd.x() + offset.x(),
+                            rangeOtherEnd.y() + offset.y());
                 if (nudgeScan) {
                     if (offset != null)
                         nudgeTextOffset = nudgeTextOffset.plus(offset);
@@ -2119,7 +2162,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
                  TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
-                 TARGET_REGION, TARGET_MATCH, MATCHES ->
+                 TARGET_REGION, TARGET_MATCH, MATCHES, RANGE ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -2567,6 +2610,11 @@ public class HintManager implements ModeListener, MousePositionListener {
                                          .map(match -> cellGridArea(match.rectangle(),
                                                  sizeWithoutInsets, area.centerOrDefault()))
                                          .toList();
+            case RANGE -> rangeLineRectangles().stream()
+                                               .map(line -> cellGridArea(line,
+                                                       sizeWithoutInsets,
+                                                       area.centerOrDefault()))
+                                               .toList();
             case TARGET_MATCH -> {
                 int targetMatchIndex = targetMatchIndex();
                 yield targetMatchIndex == -1 ? List.of() : List.of(cellGridArea(

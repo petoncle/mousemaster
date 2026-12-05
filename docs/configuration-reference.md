@@ -266,8 +266,8 @@ hint-mode.zoom.percent=1 | _{iszoom} -> 30
 ## Target
 
 The target is the point where the mouse goes. These move the target: a hint selection,
-`move-target-to`, `nudge-target`, `start-move-target`, `cycle-next`, `cycle-previous` and
-`overlay.target-follows`.
+`move-target-to`, `nudge-target`, `start-move-target`, `cycle-next`, `cycle-previous`,
+`swap.range` and `overlay.target-follows`.
 
 - **`overlay.mouse-follows`**: With `target`, the target is at the cursor, and a command that moves
   the target moves the mouse. With `none`, the target is a separate point, and the mouse stays where
@@ -788,12 +788,13 @@ grid-mode.element-indicator.area-right-inset=-0.5
 grid-mode.element-indicator.fill-opacity=0
 ```
 
-A layer also takes two areas of the [match](#the-match) of a `ui-ocr` overlay. The overlay `area`
-does not take them.
+A layer also takes three areas of the text of a `ui-ocr` overlay. The overlay `area` does not
+take them.
 
-- `target-match`: the match that the target is in. With no target match, the layer does not
-  show.
+- `target-match`: the [match](#the-match) that the target is in. With no target match, the
+  layer does not show.
 - `matches`: each match. The layer shows on each one.
+- `range`: each line of the [range](#the-range). The layer shows on each one.
 
 ### Shadow
 
@@ -1508,6 +1509,33 @@ search-mode.overlay.filter=matches
   the target is in, from 1, or `-` if the target is in no match.
 - A switch between two modes that differ only by these properties builds the hints from the text
   of the last scan.
+
+### The range
+
+A `ui-ocr` overlay has a range of its text. The target is one end of the range. While
+`range-enabled` is `true`, the other end stays where it is when the target moves.
+
+```properties
+visual-mode.overlay.type=ui-ocr
+visual-mode.overlay.range-enabled=true
+visual-mode.swap.range=+o
+visual-mode.range-indicator.shape=rectangle
+visual-mode.range-indicator.area=range
+```
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `range-enabled` | `false` | If `true`, the other end is where the target is when the value becomes `true`. If `false`, the range is the unit at the target. |
+| `range-unit` | `character` | The range grows at its two ends to full units: `character`, `word`, `long-word`, `line`, `sentence`, `gap` or `block` (see [Points of the text](#points-of-the-text)). |
+| `range-rectangle-enabled` | `false` | If `true`, the range is a rectangle. On each of its lines, it has the characters between the left and the right edges of its two end characters. A rectangle does not take `range-unit`. |
+
+- The range goes from the character nearest to the target to the character nearest to the
+  other end.
+- After a scan, the other end moves by the distance that the text at the target moved.
+- **`swap.range`**: The target and the other end change places.
+- **`swap.range-columns`**: The target and the other end change their x coordinates. A
+  rectangle thus changes the corner of the target.
+- Without `range-enabled`, the two `swap` commands do nothing.
 
 ### Hint selection
 

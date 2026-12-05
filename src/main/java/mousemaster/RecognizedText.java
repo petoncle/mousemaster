@@ -1098,6 +1098,30 @@ public class RecognizedText {
         return Rectangle.union(blockRectangles);
     }
 
+    public List<TextCharacter> rangeCharacters(Point point, Point otherPoint, TextObject unit,
+                                               boolean rangeRectangleEnabled) {
+        if (characters.isEmpty())
+            return List.of();
+        int characterIndex = nearestCharacterIndex(point);
+        int otherCharacterIndex = nearestCharacterIndex(otherPoint);
+        int firstCharacterIndex = Math.min(characterIndex, otherCharacterIndex);
+        int lastCharacterIndex = Math.max(characterIndex, otherCharacterIndex);
+        if (!rangeRectangleEnabled)
+            return characters.subList(objectStartCharacterIndex(unit, firstCharacterIndex),
+                    objectEndCharacterIndex(unit, lastCharacterIndex) + 1);
+        Rectangle end = characters.get(characterIndex).rectangle();
+        Rectangle otherEnd = characters.get(otherCharacterIndex).rectangle();
+        int left = Math.min(end.x(), otherEnd.x());
+        int right = Math.max(end.x() + end.width(), otherEnd.x() + otherEnd.width());
+        return characters.subList(
+                objectStartCharacterIndex(TextObject.LINE, firstCharacterIndex),
+                objectEndCharacterIndex(TextObject.LINE, lastCharacterIndex) + 1
+        ).stream().filter(character -> {
+            double centerX = character.rectangle().center().x();
+            return centerX >= left && centerX < right;
+        }).toList();
+    }
+
     public RecognizedText textIn(Rectangle area) {
         List<TextBlock> areaBlocks = new ArrayList<>();
         for (TextBlock block : blocks) {

@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.HintMeshKeys.HintMeshKeysBuilder;
 import mousemaster.HintMeshStyle.HintMeshStyleBuilder;
 import mousemaster.HintMeshType.HintMeshTypeBuilder;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
 
 public record HintMeshConfiguration(boolean enabled,
@@ -20,6 +21,9 @@ public record HintMeshConfiguration(boolean enabled,
                                     HintFilter filter,
                                     boolean cycleWrapEnabled,
                                     boolean bufferKeyEventsDuringScan,
+                                    boolean rangeEnabled,
+                                    TextObject rangeUnit,
+                                    boolean rangeRectangleEnabled,
                                     int z) {
 
     public static class HintMeshConfigurationBuilder {
@@ -40,6 +44,9 @@ public record HintMeshConfiguration(boolean enabled,
         private HintFilter filter;
         private Boolean cycleWrapEnabled;
         private Boolean bufferKeyEventsDuringScan;
+        private Boolean rangeEnabled;
+        private TextObject rangeUnit;
+        private Boolean rangeRectangleEnabled;
         private Integer z;
 
         public HintMeshConfigurationBuilder enabled(Boolean enabled) {
@@ -120,6 +127,21 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
+        public HintMeshConfigurationBuilder rangeEnabled(Boolean rangeEnabled) {
+            this.rangeEnabled = rangeEnabled;
+            return this;
+        }
+
+        public HintMeshConfigurationBuilder rangeUnit(TextObject rangeUnit) {
+            this.rangeUnit = rangeUnit;
+            return this;
+        }
+
+        public HintMeshConfigurationBuilder rangeRectangleEnabled(
+                Boolean rangeRectangleEnabled) {
+            this.rangeRectangleEnabled = rangeRectangleEnabled;
+            return this;
+        }
 
         public HintMeshConfigurationBuilder z(Integer z) {
             this.z = z;
@@ -182,6 +204,17 @@ public record HintMeshConfiguration(boolean enabled,
             return bufferKeyEventsDuringScan;
         }
 
+        public Boolean rangeEnabled() {
+            return rangeEnabled;
+        }
+
+        public TextObject rangeUnit() {
+            return rangeUnit;
+        }
+
+        public Boolean rangeRectangleEnabled() {
+            return rangeRectangleEnabled;
+        }
 
         public Integer z() {
             return z;
@@ -196,7 +229,8 @@ public record HintMeshConfiguration(boolean enabled,
                     modeAfterSelection,
                     savedPositionHistory,
                     eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled,
-                    bufferKeyEventsDuringScan, z);
+                    bufferKeyEventsDuringScan, rangeEnabled, rangeUnit,
+                    rangeRectangleEnabled, z);
         }
 
     }

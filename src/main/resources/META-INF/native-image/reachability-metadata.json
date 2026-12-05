@@ -6650,6 +6650,9 @@
             "mousemaster.HintFilter",
             "boolean",
             "boolean",
+            "boolean",
+            "mousemaster.RecognizedText$TextObject",
+            "boolean",
             "int"
           ]
         },
@@ -6659,6 +6662,18 @@
         },
         {
           "name": "bufferKeyEventsDuringScan",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeUnit",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeRectangleEnabled",
           "parameterTypes": []
         },
         {

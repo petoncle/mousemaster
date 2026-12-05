@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static mousemaster.RecognizedText.BracketPair.SQUARE_BRACKETS;
@@ -491,6 +492,35 @@ class RecognizedTextTest {
                 emptyLine, closingBrace), patternMatchRectangles("^"));
         assertEquals(List.of(new Rectangle(40, 0, 10, 20), new Rectangle(20, 20, 10, 20),
                 emptyLine, closingBrace), patternMatchRectangles("$"));
+    }
+
+
+    /** Characters of 10 by 20 pixels: the ends are on c of the first line and f of the second. */
+    private static String rangeText(TextObject unit, boolean rangeRectangleEnabled) {
+        RecognizedText text = new RecognizedText(
+                List.of(MousemasterHarness.block(0, 0, "ab cd", "ef gh")));
+        return text.rangeCharacters(new Point(35, 10), new Point(15, 30), unit,
+                           rangeRectangleEnabled)
+                   .stream()
+                   .map(RecognizedText.TextCharacter::text)
+                   .collect(Collectors.joining());
+    }
+
+    @Test
+    void aRangeHasTheCharactersFromOneEndToTheOtherInTheOrderOfTheText() {
+        assertEquals("cdef", rangeText(CHARACTER, false));
+    }
+
+    @Test
+    void aRangeGrowsToFullUnitsAtItsTwoEnds() {
+        assertEquals("cdef", rangeText(WORD, false));
+        assertEquals("abcdefgh", rangeText(LINE, false));
+    }
+
+    @Test
+    void aRectangleHasTheColumnsOfItsTwoEndsOnEachLineAndNoUnit() {
+        assertEquals("bcfg", rangeText(CHARACTER, true));
+        assertEquals("bcfg", rangeText(LINE, true));
     }
 
 }
