@@ -414,8 +414,8 @@ normal-mode.stop-wheel.down=-n
     panel or a status bar does not move, so it is not in the viewport. The viewport counts only
     while the target is in it, and until the area or the active window changes. While it counts, a
     [point of the text](#points-of-the-text) and a nudge by `cell` move the target only to the text
-    of the viewport. A pattern matches all the text of the area. A nudge by `cell` with
-    `ocr-unit=block` can leave the viewport.
+    of the viewport. The [range](#the-range) has only that text. A pattern matches all the text of
+    the area. A nudge by `cell` with `ocr-unit=block` can leave the viewport.
 - **`wheel-to.<place>`**: Scrolls until the line of the [target](#target) is at the top, the
   center or the bottom of the viewport: `viewport-top`, `viewport-center` and
   `viewport-bottom`. With `viewport-left` and `viewport-right`, the character of the target
@@ -1534,6 +1534,11 @@ visual-mode.range-indicator.area=range
 - The range goes from the character nearest to the target to the character nearest to the
   other end.
 - After a scan, the other end moves by the distance that the text at the target moved.
+- A scroll can move a part of the range out of the area: the viewport while the target is in
+  it, else the area of the overlay. The range keeps that part, and `copy.range` copies it with
+  the rest. A layer with `area=range` shows only the part in the area.
+- When a scan does not find the text of the target, the other end goes to the target.
+  `israngelost` is then pressed until the next key event.
 - **`swap.range`**: The target and the other end change places.
 - **`swap.range-columns`**: The target and the other end change their x coordinates. A
   rectangle thus changes the corner of the target.

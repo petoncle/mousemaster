@@ -260,6 +260,12 @@ public class RecognizedText {
         return blocks;
     }
 
+    public List<TextCharacter> charactersIn(Rectangle area) {
+        return characters.stream()
+                         .filter(character -> area.contains(character.rectangle()))
+                         .toList();
+    }
+
     public List<UiElement> elements(OcrUnit ocrUnit) {
         TextObject textObject = switch (ocrUnit) {
             case CHARACTER -> TextObject.CHARACTER;
@@ -1128,20 +1134,28 @@ public class RecognizedText {
         }).toList();
     }
 
-    public static String rangeText(List<TextCharacter> rangeCharacters, TextObject unit,
+    public static String rangeText(List<List<TextCharacter>> rangeLines, TextObject unit,
                                    boolean rangeRectangleEnabled) {
-        if (rangeRectangleEnabled) {
-            int leftColumn = rangeCharacters.stream()
-                                            .mapToInt(TextCharacter::firstColumn)
-                                            .min()
-                                            .orElseThrow();
-            return columnText(rangeCharacters, leftColumn, leftColumn).text();
+        int leftColumn = rangeLines.stream()
+                                   .flatMap(List::stream)
+                                   .mapToInt(TextCharacter::firstColumn)
+                                   .min()
+                                   .orElseThrow();
+        boolean fullLines = !rangeRectangleEnabled && (unit == TextObject.LINE ||
+                                                       unit == TextObject.GAP ||
+                                                       unit == TextObject.BLOCK);
+        StringBuilder text = new StringBuilder();
+        for (int lineIndex = 0; lineIndex < rangeLines.size(); lineIndex++) {
+            List<TextCharacter> line = rangeLines.get(lineIndex);
+            int startColumn = rangeRectangleEnabled ? leftColumn :
+                    lineIndex == 0 && !fullLines ? line.getFirst().firstColumn() : 1;
+            if (lineIndex > 0)
+                text.append('\n');
+            text.append(columnText(line, startColumn, startColumn).text());
         }
-        boolean fullLines = unit == TextObject.LINE || unit == TextObject.GAP ||
-                            unit == TextObject.BLOCK;
-        String text = columnText(rangeCharacters,
-                fullLines ? 1 : rangeCharacters.getFirst().firstColumn(), 1).text();
-        return fullLines ? text + "\n" : text;
+        if (fullLines)
+            text.append('\n');
+        return text.toString();
     }
 
     public RecognizedText textIn(Rectangle area) {

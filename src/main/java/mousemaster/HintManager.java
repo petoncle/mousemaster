@@ -137,6 +137,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private String copiedText = "";
     private List<Rectangle> lastCopyLineRectangles = List.of();
     private Point rangeOtherEnd;
+    private List<List<TextCharacter>> rangeKeptLines = List.of();
+    private boolean rangeLost;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
     private boolean overlayScanFailed;
@@ -683,11 +685,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void copyRange(Platform platform) {
-        List<TextCharacter> rangeCharacters = rangeCharacters();
-        if (rangeCharacters.isEmpty())
+        List<List<TextCharacter>> rangeLines = rangeLines();
+        if (rangeLines.isEmpty())
             return;
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        copy(RecognizedText.rangeText(rangeCharacters, hintMeshConfiguration.rangeUnit(),
+        copy(RecognizedText.rangeText(rangeLines, hintMeshConfiguration.rangeUnit(),
                 hintMeshConfiguration.rangeRectangleEnabled()), rangeLineRectangles(), platform);
     }
 
@@ -709,19 +711,114 @@ public class HintManager implements ModeListener, MousePositionListener {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
             return List.of();
+        boolean rangeRectangleEnabled = hintMeshConfiguration.rangeRectangleEnabled();
+        RecognizedText text = viewportOrAreaText();
         Point target = target();
-        return recognizedText.rangeCharacters(target,
-                rangeOtherEnd == null ? target : rangeOtherEnd,
-                hintMeshConfiguration.rangeUnit(),
-                hintMeshConfiguration.rangeRectangleEnabled());
+        return text.rangeCharacters(target,
+                rangeOtherEnd == null ? target : rangeOtherEndInArea(text, rangeRectangleEnabled),
+                hintMeshConfiguration.rangeUnit(), rangeRectangleEnabled);
+    }
+
+    private Point rangeOtherEndInArea(RecognizedText text, boolean rangeRectangleEnabled) {
+        Rectangle area = viewportOrArea();
+        boolean above = rangeOtherEnd.y() < area.y();
+        if (!above && rangeOtherEnd.y() < area.y() + area.height())
+            return rangeOtherEnd;
+        List<TextCharacter> areaCharacters = text.charactersIn(area);
+        if (areaCharacters.isEmpty())
+            return rangeOtherEnd;
+        Point edgeCharacterCenter = (above ? areaCharacters.getFirst() :
+                areaCharacters.getLast()).rectangle().center();
+        return rangeRectangleEnabled ? new Point(rangeOtherEnd.x(), edgeCharacterCenter.y()) :
+                edgeCharacterCenter;
+    }
+
+    /** The lines that a scroll moved out of the area are on the side of the other end. */
+    private List<List<TextCharacter>> rangeLines() {
+        List<List<TextCharacter>> rangeLines = new ArrayList<>(lines(rangeCharacters()));
+        if (!rangeKeptLines.isEmpty())
+            rangeLines.addAll(rangeOtherEnd.y() < viewportOrArea().y() ? 0 : rangeLines.size(),
+                    rangeKeptLines);
+        return rangeLines;
+    }
+
+    private static List<List<TextCharacter>> lines(List<TextCharacter> characters) {
+        Map<Integer, List<TextCharacter>> charactersByLineIndex = new LinkedHashMap<>();
+        for (TextCharacter character : characters)
+            charactersByLineIndex.computeIfAbsent(character.lineIndex(),
+                    lineIndex -> new ArrayList<>()).add(character);
+        return List.copyOf(charactersByLineIndex.values());
+    }
+
+    private void keepRangeText(RecognizedText previousText, Offset offset) {
+        rangeOtherEnd = new Point(rangeOtherEnd.x() + offset.x(),
+                rangeOtherEnd.y() + offset.y());
+        Rectangle area = viewportOrArea();
+        boolean above = rangeOtherEnd.y() < area.y();
+        boolean below = rangeOtherEnd.y() >= area.y() + area.height();
+        if (!above && !below) {
+            rangeKeptLines = List.of();
+            return;
+        }
+        boolean rangeRectangleEnabled = currentMode.hintMesh().rangeRectangleEnabled();
+        double targetX = target().x();
+        List<List<TextCharacter>> candidateLines =
+                new ArrayList<>(lines(previousText.charactersIn(area)));
+        candidateLines.addAll(above ? 0 : candidateLines.size(), rangeKeptLines);
+        List<List<TextCharacter>> keptLines = new ArrayList<>();
+        for (List<TextCharacter> candidateLine : candidateLines) {
+            List<TextCharacter> keptLine = new ArrayList<>();
+            for (TextCharacter candidate : candidateLine) {
+                TextCharacter character = movedCharacter(candidate, offset);
+                Rectangle characterRectangle = character.rectangle();
+                boolean partlyOut = above ? characterRectangle.y() < area.y() :
+                        characterRectangle.y() + characterRectangle.height() >
+                        area.y() + area.height();
+                if (partlyOut && inRange(character, above, rangeRectangleEnabled, targetX))
+                    keptLine.add(character);
+            }
+            if (!keptLine.isEmpty())
+                keptLines.add(keptLine);
+        }
+        rangeKeptLines = keptLines;
+    }
+
+    private boolean inRange(TextCharacter character, boolean above, boolean rangeRectangleEnabled,
+                            double targetX) {
+        Point center = character.rectangle().center();
+        double halfHeight = character.rectangle().height() / 2d;
+        double distanceFromOtherEnd =
+                above ? center.y() - rangeOtherEnd.y() : rangeOtherEnd.y() - center.y();
+        if (rangeRectangleEnabled)
+            return distanceFromOtherEnd > -halfHeight &&
+                   center.x() >= Math.min(rangeOtherEnd.x(), targetX) &&
+                   center.x() <= Math.max(rangeOtherEnd.x(), targetX);
+        if (Math.abs(distanceFromOtherEnd) < halfHeight)
+            return above ? center.x() >= rangeOtherEnd.x() : center.x() <= rangeOtherEnd.x();
+        return distanceFromOtherEnd > 0;
+    }
+
+    private static TextCharacter movedCharacter(TextCharacter character, Offset offset) {
+        Rectangle rectangle = character.rectangle();
+        return new TextCharacter(character.text(),
+                new Rectangle(rectangle.x() + offset.x(), rectangle.y() + offset.y(),
+                        rectangle.width(), rectangle.height()),
+                character.lineIndex(), character.longWordStart(), character.keyword(),
+                character.sentenceStart(), character.firstColumn(), character.lastColumn());
+    }
+
+    private void loseRange() {
+        rangeOtherEnd = target();
+        rangeKeptLines = List.of();
+        rangeLost = true;
     }
 
     private List<Rectangle> rangeLineRectangles() {
-        Map<Integer, List<Rectangle>> characterRectanglesByLineIndex = new LinkedHashMap<>();
-        for (TextCharacter character : rangeCharacters())
-            characterRectanglesByLineIndex.computeIfAbsent(character.lineIndex(),
-                    lineIndex -> new ArrayList<>()).add(character.rectangle());
-        return characterRectanglesByLineIndex.values().stream().map(Rectangle::union).toList();
+        return lines(rangeCharacters()).stream()
+                                       .map(line -> Rectangle.union(line.stream()
+                                               .map(TextCharacter::rectangle)
+                                               .toList()))
+                                       .toList();
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {
@@ -1278,8 +1375,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             detachedTarget = new Point(mouseX, mouseY);
         if (!sameMode)
             matchCycleStartPoint = target();
-        if (!newMode.hintMesh().rangeEnabled())
+        if (!newMode.hintMesh().rangeEnabled()) {
             rangeOtherEnd = null;
+            rangeKeptLines = List.of();
+        }
         else if (rangeOtherEnd == null)
             rangeOtherEnd = target();
         targetMover.modeChanged(newMode.target());
@@ -1593,6 +1692,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         return recognizedText.objectCharacters(textObject, target());
     }
 
+    public boolean rangeLost() {
+        return rangeLost;
+    }
+
+    public void resetRangeLost() {
+        rangeLost = false;
+    }
+
     public boolean moveFailed() {
         return moveFailed;
     }
@@ -1701,9 +1808,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                 if (offset != null && scannedAfterWheel)
                     updateLastScrolledViewport(
                             previousText.movedTextRectangle(recognizedText, offset));
-                if (offset != null && rangeOtherEnd != null)
-                    rangeOtherEnd = new Point(rangeOtherEnd.x() + offset.x(),
-                            rangeOtherEnd.y() + offset.y());
+                if (rangeOtherEnd != null && offset == null)
+                    loseRange();
+                else if (rangeOtherEnd != null)
+                    keepRangeText(previousText, offset);
                 if (nudgeScan) {
                     if (offset != null)
                         nudgeTextOffset = nudgeTextOffset.plus(offset);
@@ -2082,6 +2190,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                lastScrolledViewport.contains(target.x(), target.y()) ? lastScrolledViewport : null;
     }
 
+    private Rectangle viewportOrArea() {
+        return Objects.requireNonNullElse(viewport(), uiElementQueryArea);
+    }
+
     private RecognizedText viewportOrAreaText() {
         Rectangle viewport = viewport();
         if (viewport == null)
@@ -2171,7 +2283,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** A target whose text left the viewport, or the area, goes to the nearest character there. */
     private void moveTargetBy(Offset offset) {
         Point target = target();
-        Rectangle area = Objects.requireNonNullElse(viewport(), uiElementQueryArea);
+        Rectangle area = viewportOrArea();
         if (offset.equals(new Offset(0, 0)) || !area.contains(target.x(), target.y()))
             return;
         Point movedTarget = new Point(target.x() + offset.x(), target.y() + offset.y());

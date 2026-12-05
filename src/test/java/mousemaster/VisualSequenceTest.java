@@ -23,6 +23,8 @@ class VisualSequenceTest {
             "The quick brown fox jumps over the lazy dog.",
             "It was the best of times, it was the worst",
             "of times.");
+    private static final List<String> page =
+            IntStream.rangeClosed(1, 200).mapToObj(number -> "line " + number).toList();
     private static final List<String> code = List.of(
             "if (a) {",
             "    call(b);",
@@ -134,16 +136,111 @@ class VisualSequenceTest {
     /** Line 27, where v was pressed, is the 26th line of the screen after Ctrl+E. */
     @Test
     void aScrollKeepsTheOtherEndOnItsText() throws IOException {
-        MousemasterHarness harness = new MousemasterHarness(
-                Path.of("src/test/resources/vim-only.properties"), List.of());
-        harness.showPage(IntStream.rangeClosed(1, 200).mapToObj(number -> "line " + number)
-                                  .toList(), 300, false);
-        harness.moveMouse(55, 530);
-        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100 " +
-                     "v j +leftctrl e -leftctrl wait-600");
+        MousemasterHarness harness = openPage(27, 6);
+        harness.keys("v j +leftctrl e -leftctrl wait-600");
         assertEquals(20, harness.pageOffset());
         assertEquals(List.of(new Rectangle(50, 500, 20, 20), new Rectangle(0, 520, 60, 20)),
                 rangeRectangles(harness));
+    }
+
+    /** After Ctrl+D, the range goes from line 5, out of the window, to line 32. */
+    @Test
+    void aRangeOutOfTheWindowShowsFromTheFirstLineOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.keys("v +leftctrl d -leftctrl wait-600");
+        assertEquals(540, harness.pageOffset());
+        List<Rectangle> rangeRectangles = rangeRectangles(harness);
+        assertEquals(new Rectangle(0, 0, 70, 20), rangeRectangles.getFirst());
+        assertEquals(new Rectangle(0, 80, 60, 20), rangeRectangles.getLast());
+    }
+
+    /** y copies the lines of the three screens: from line 5 to line 59. */
+    @Test
+    void yCopiesTheLinesThatTheScrollsMovedOutOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.keys("v +leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600 y");
+        assertEquals(1080, harness.pageOffset());
+        assertEquals("5\n" + String.join("\n", page.subList(5, 58)) + "\nline 5",
+                harness.clipboardText());
+    }
+
+    /** The first scroll of Ctrl+D is half a notch: the top of the window cuts line 8. */
+    @Test
+    void aLineThatTheEdgeOfTheWindowCutsIsCopiedOneTime() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.setCutLinesRead(true);
+        harness.keys("v +leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600 y");
+        assertEquals("5\n" + String.join("\n", page.subList(5, 58)) + "\nline 5",
+                harness.clipboardText());
+    }
+
+    /** A scroll of 30 pixels more: the top of the window cuts line 29, which the range kept. */
+    @Test
+    void aCutLineThatTheRangeKeptIsNotInItsShownPart() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.setCutLinesRead(true);
+        harness.keys("v +leftctrl d -leftctrl wait-600");
+        harness.scrollPageByTheUser(12);
+        harness.keys("wait-600 y");
+        assertEquals(570, harness.pageOffset());
+        assertEquals("5\n" + String.join("\n", page.subList(5, 31)) + "\nline 3",
+                harness.clipboardText());
+    }
+
+    /** A scroll of the user moves line 56 of the kept lines to the bottom edge of the window. */
+    @Test
+    void aLineThatTheBottomOfTheWindowCutsStaysInTheRange() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600 v " +
+                     "+leftctrl u -leftctrl wait-600 +leftctrl u -leftctrl wait-600");
+        harness.scrollPageByTheUser(12);
+        harness.keys("wait-600 y");
+        assertEquals(30, harness.pageOffset());
+        assertEquals("5\n" + String.join("\n", page.subList(5, 58)) + "\nline 5",
+                harness.clipboardText());
+    }
+
+    @Test
+    void aNewRangeHasNoLineOfTheLastOne() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.keys("v +leftctrl d -leftctrl wait-600 esc v l y");
+        assertEquals("32", harness.clipboardText());
+    }
+
+    /** The same range from its other end: v on line 59, then two Ctrl+U to line 5. */
+    @Test
+    void yCopiesTheLinesThatTheScrollsMovedOutOfTheWindowBelow() throws IOException {
+        MousemasterHarness harness = openPage(5, 6);
+        harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600 v " +
+                     "+leftctrl u -leftctrl wait-600 +leftctrl u -leftctrl wait-600 y");
+        assertEquals(0, harness.pageOffset());
+        assertEquals("5\n" + String.join("\n", page.subList(5, 58)) + "\nline 5",
+                harness.clipboardText());
+    }
+
+    @Test
+    void aScanOfAnotherTextLosesTheRange() throws IOException {
+        MousemasterHarness harness = open(1, 6);
+        harness.keys("v l l");
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "Anotherpage")));
+        harness.keys("+leftctrl l -leftctrl wait-100");
+        assertTrue(statusText(harness).contains("the selection is gone"));
+        assertEquals(List.of(new Rectangle(70, 0, 10, 20)), rangeRectangles(harness));
+        harness.keys("h");
+        assertFalse(statusText(harness).contains("the selection is gone"));
+    }
+
+    private static MousemasterHarness openPage(int lineNumber, int characterNumber)
+            throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of());
+        harness.showPage(page, 300, false);
+        harness.moveMouse(MousemasterHarness.columnWidth * (characterNumber - 1) +
+                          MousemasterHarness.columnWidth / 2,
+                MousemasterHarness.lineHeight * (lineNumber - 1) +
+                MousemasterHarness.lineHeight / 2);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        return harness;
     }
 
     @Test
@@ -190,6 +287,18 @@ class VisualSequenceTest {
         MousemasterHarness harness = open(1, 36);
         harness.keys("v j y");
         assertEquals("lazy dog.\nIt was the best of times, it was the", harness.clipboardText());
+    }
+
+    @Test
+    void aCopyOfTwoBlocksSideBySideHasTheirLinesInTheReadingOrder() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"),
+                List.of(MousemasterHarness.block(0, 0, "left one", "left two"),
+                        MousemasterHarness.block(400, 0, "right one", "right two")));
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl " +
+                     "v +leftctrl w -leftctrl l y");
+        assertEquals("left one\nleft two\nr", harness.clipboardText());
     }
 
     @Test
