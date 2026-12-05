@@ -670,7 +670,7 @@ class ScrollSequenceTest {
     private static MousemasterHarness openPageWithBars(List<String> lines, int lineNumber,
                                                        int characterNumber) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
-                Path.of("configuration/vim.properties"), List.of());
+                Path.of("src/test/resources/vim-only.properties"), List.of());
         harness.showPage(List.of("tabs", "address"), lines, List.of("status"),
                 browserNotchPixelCount, false);
         Point center = center(lineNumber, characterNumber);
@@ -955,7 +955,7 @@ class ScrollSequenceTest {
                                                int characterNumber, double notchPixelCount)
             throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
-                Path.of("configuration/vim.properties"), List.of());
+                Path.of("src/test/resources/vim-only.properties"), List.of());
         harness.showPage(lines, notchPixelCount, false);
         harness.moveMouse(center(lineNumber, characterNumber));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
@@ -1632,7 +1632,7 @@ class ScrollSequenceTest {
     @Test
     void aWheelEventInAModeWithoutAnOverlayIsNoStaleOverlay() throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
-                Path.of("configuration/vim.properties"), List.of(block(fixedPage)));
+                Path.of("src/test/resources/vim-only.properties"), List.of(block(fixedPage)));
         harness.wheel();
         harness.keys("wait-16");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
@@ -1693,7 +1693,7 @@ class ScrollSequenceTest {
     @Test
     void aWheelEventAfterAScanWhoseCaptureFailedScans() throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
-                Path.of("configuration/vim.properties"), List.of(block(fixedPage)));
+                Path.of("src/test/resources/vim-only.properties"), List.of(block(fixedPage)));
         harness.moveMouse(center(30, 6));
         harness.setCapturesFail(true);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
@@ -1776,7 +1776,7 @@ class ScrollSequenceTest {
     private static MousemasterHarness open(List<String> lines, int lineNumber,
                                           int characterNumber) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
-                Path.of("configuration/vim.properties"), List.of(block(lines)));
+                Path.of("src/test/resources/vim-only.properties"), List.of(block(lines)));
         harness.moveMouse(center(lineNumber, characterNumber));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
         return harness;

@@ -338,7 +338,7 @@ class IndicatorWindowImageTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         IndicatorLayerConfiguration layer = ConfigurationParser.parse(
                 PropertiesReader.readPropertiesFile(
-                        Files.newBufferedReader(Path.of("configuration/vim.properties"))),
+                        Files.newBufferedReader(Path.of("src/test/resources/vim-only.properties"))),
                 KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("vim-mode")
                 .indicator().layerByName().get("matches-indicator");
         IndicatorConfiguration indicator = new IndicatorConfiguration(false, false,
@@ -1186,7 +1186,7 @@ class IndicatorWindowImageTest {
     void theTwoModeChipsOfTheVimFileHaveTheSameInkedBounds() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         ModeMap modeMap = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
-                        Files.newBufferedReader(Path.of("configuration/vim.properties"))),
+                        Files.newBufferedReader(Path.of("src/test/resources/vim-only.properties"))),
                 KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap();
         for (int scale : new int[]{1, 2})
             assertEquals(modeChipInkedBounds(modeMap, "vim-mode", scale),

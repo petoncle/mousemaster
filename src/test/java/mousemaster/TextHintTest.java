@@ -37,6 +37,7 @@ class TextHintTest {
                     word("qux", new Rectangle(130, 0, 30, 20))),
             List.of(word("next", new Rectangle(0, 30, 40, 20))))));
     private ModeMap modeMap;
+    private String modeName = "text-hint-mode";
     private Mode mode;
     private Map<String, PatternConfiguration> patternConfigurationByName;
     private Rectangle activeWindowRectangle = new Rectangle(0, 0, 1920, 1080);
@@ -45,11 +46,12 @@ class TextHintTest {
 
     @Test
     void aWordIsLettersDigitsAndUnderscoresOrOtherCharacters() throws IOException {
+        modeName = "vim-text-hint-mode";
         assertEquals(List.of(new Rectangle(0, 0, 30, 20), new Rectangle(30, 0, 10, 20),
                         new Rectangle(40, 0, 30, 20), new Rectangle(70, 0, 10, 20),
                         new Rectangle(80, 0, 30, 20), new Rectangle(110, 0, 10, 20),
                         new Rectangle(130, 0, 30, 20), new Rectangle(0, 30, 40, 20)),
-                hintRectangles(Files.readString(Path.of("configuration/vim.properties"))));
+                hintRectangles(Files.readString(Path.of("src/test/resources/vim-only.properties"))));
     }
 
     @Test
@@ -909,7 +911,7 @@ class TextHintTest {
                         new BufferedReader(new StringReader(properties))),
                 KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
         modeMap = configuration.modeMap();
-        mode = modeMap.get("text-hint-mode");
+        mode = modeMap.get(modeName);
         patternConfigurationByName = configuration.patternConfigurationByName();
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->

@@ -14,18 +14,18 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The keys of _field-keys-mode of configuration/vim.properties. Ctrl+A then Ctrl+C copies all the
- * text of the field.
+ * The keys of _vim-field-keys-mode, the field keys of the vim mode. Ctrl+A then Ctrl+C copies all
+ * the text of the field.
  */
 class FieldKeysTest {
 
     private static MousemasterHarness open(String... lines) throws IOException {
         Path configurationPath = Files.createTempFile("field-keys", ".properties");
         Files.writeString(configurationPath,
-                Files.readString(Path.of("configuration/vim.properties")) + """
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) + """
 
                 idle-mode.to.search-mode=+f1
-                search-mode=_field-keys-mode
+                search-mode=_vim-field-keys-mode
                 search-mode.field-register=search-register
                 """ + String.join("\n", lines) + "\n");
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());

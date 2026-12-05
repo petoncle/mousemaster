@@ -8,6 +8,7 @@ describes each property. For the combo syntax, see [combo-reference.md](combo-re
 - [Key aliases](#key-aliases)
 - [Combos](#combos)
 - [Modes](#modes)
+- [Vim mode](#vim-mode)
 - [Mode property mutation](#mode-property-mutation)
 - [Target](#target)
 - [Movement properties](#movement-properties)
@@ -47,6 +48,7 @@ normal-mode.to.idle-mode=+exit
 ```
 
 - An alias can name other aliases: `key-alias.digit=0 nonzerodigit`.
+- An alias set to `none` has no key: no combo of it completes.
 - `key-alias.<name>.<layout>` declares the alias for one keyboard layout:
   `key-alias.up.us-qwerty=w`. mousemaster uses the declaration of the active layout. If no
   declaration has the active layout, mousemaster uses the declaration without a layout. For the
@@ -182,6 +184,55 @@ normal-mode.mode-after-unhandled-key-press=idle-mode
   the macros.
 - **`mode-after-unhandled-key-press`**: The mode to switch to when you press a key that no combo of
   the mode can use at that time.
+
+## Vim mode
+
+The vim mode is part of mousemaster. It puts a cursor on the character nearest to the mouse, and the
+motion keys of vim move it. A configuration goes to it with a switch to `vim-mode`, and to its text
+hints with a switch to `vim-text-hint-mode`:
+
+```properties
+idle-mode.to.vim-mode=_{leftctrl leftshift} +v
+idle-mode.to.vim-text-hint-mode=_{leftctrl leftshift} +t
+color-alias.vimaccent=#FF8800
+```
+
+- mousemaster adds the vim mode when the configuration names one of its modes. It drops each vim
+  mode that `idle-mode` cannot reach.
+- `vim-mode` and `vim-text-hint-mode` go back to `idle-mode`.
+- The names that start with `vim` belong to the vim mode: its modes, aliases, virtual keys,
+  patterns and registers.
+- A property of the vim mode cannot be set again, but its aliases can. An alias of the
+  configuration replaces the alias of the vim mode that has its name. An alias of the configuration
+  that starts with `vim` and that the vim mode does not have is an error.
+- The keys of the vim mode use the keyboard layout of the configuration.
+- The vim mode is the file [vim.properties](../src/main/resources/vim.properties).
+
+| Alias                           | Value                                                 | Use                                                                    |
+|---------------------------------|-------------------------------------------------------|------------------------------------------------------------------------|
+| `key-alias.vimjumpkey`          | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | The keys of the labels of a jump and of the text hints.                |
+| `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
+| `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
+| `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
+| `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
+| `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |
+| `key-alias.vimzero`             | `0 numpad0`                                           | The 0 keys.                                                            |
+| `key-alias.vimnonzerodigit`     | `1 2 3 4 5 6 7 8 9 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9` | The keys that start a count. |
+| `key-alias.vimdigit`            | `vimzero vimnonzerodigit`                             | The keys that continue a count.                                        |
+| `key-alias.vimblockmovekey`     | `h j k l w`                                           | The keys after Ctrl+W that use the count. Another key removes it.      |
+| `color-alias.vimaccent`         | `#7AA2F7`                                             | The target, the outlines, the mode chip and the labels of a jump and of the text hints. In a dark theme, also the background of the character at the target in the lens. |
+| `color-alias.vimaccenttext`     | `#1A1B26`                                             | The text of the mode chip. In a dark theme, also the character at the target in the lens and at the caret of a field. |
+| `color-alias.vimsurface`        | `#1A1B26`                                             | The text of the labels of a jump and of the text hints. In a dark theme, also the status bar, the lens and the scan card. |
+| `color-alias.vimtext`           | `#C0CAF5`                                             | In a dark theme, the text of the status bar, of the lens and of the scan card. |
+| `color-alias.vimmatch`          | `#E0AF68`                                             | The matches of a search. In a dark theme, also the background of the caret of a field. |
+| `color-alias.vimrange`          | `#33467C`                                             | In a dark theme, the background of the range of a field.              |
+| `color-alias.vimerror`          | `#F7768E`                                             | The target after a move that fails.                                    |
+| `color-alias.vimlightsurface`   | `#F2F2F7`                                             | In a light theme, the status bar, the lens and the scan card.          |
+| `color-alias.vimlighttext`      | `#1A1B26`                                             | In a light theme, the text of the status bar, of the lens and of the scan card. |
+| `color-alias.vimlightaccent`    | `#2F5FD0`                                             | In a light theme, the background of the character at the target in the lens. |
+| `color-alias.vimlightaccenttext` | `#FFFFFF`                                            | In a light theme, the character at the target in the lens and at the caret of a field. |
+| `color-alias.vimlightmatch`     | `#B5651D`                                             | In a light theme, the background of the caret of a field.             |
+| `color-alias.vimlightrange`     | `#B4C6F0`                                             | In a light theme, the background of the range of a field.             |
 
 ## Mode property mutation
 
@@ -600,6 +651,8 @@ normal-mode.cheatsheet-indicator.fill-color=#1A1B26
 - The letters take their color from the style sheet. Without it, they take the text color of the
   system, usually black. Qt ignores a `body` rule: put a default color on the elements of the text,
   such as `td`.
+- A [color alias](#gradients) can be the value of a CSS property: `td { color: accent; }`. The
+  alias must have one color.
 - `font-size` sets the size of the whole text. In the style sheet, use relative sizes: `small`,
   `medium`, `large`, `x-large` and `xx-large`. An absolute size ignores `font-size`.
 - The padding of an outer table is the margin between the text and its box. The width of the table
@@ -1772,7 +1825,7 @@ hint-mode.overlay.box-color=per-group in-turn #E06C75 #98C379 #61AFEF
 - Where the shadows of labels of different colors meet, their colors mix.
 
 `color-alias.<name>` gives a name to a color or a gradient. Each color property can use the name as
-its value:
+its value, and so can a CSS property of a [text style sheet](#text):
 
 ```properties
 color-alias.accent=left-to-right #FF6B00 #FF006E

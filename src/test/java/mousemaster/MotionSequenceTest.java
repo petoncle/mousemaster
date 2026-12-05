@@ -15,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The keys of the vim mode of configuration/vim.properties, from a character of fixed lines of
- * text. The expected characters are the characters that src/test/vim-oracle.sh gets from vim 9.2,
- * except where vim puts its cursor on a blank: the target is always on a character, so it goes
- * to the next character in the direction of the key.
+ * The keys of the vim mode, from a character of fixed lines of text. The expected characters are
+ * the characters that src/test/vim-oracle.sh gets from vim 9.2, except where vim puts its cursor on
+ * a blank: the target is always on a character, so it goes to the next character in the direction
+ * of the key.
  */
 class MotionSequenceTest {
 
@@ -1659,7 +1659,7 @@ class MotionSequenceTest {
             throws IOException {
         Path configurationPath = Files.createTempFile("vim", ".properties");
         Files.writeString(configurationPath,
-                Files.readString(Path.of("configuration/vim.properties")) +
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
                 "\nforced-active-keyboard-layout=" + keyboardLayout + "\n");
         MousemasterHarness harness =
                 new MousemasterHarness(configurationPath, List.of(block(page)));
@@ -1680,7 +1680,7 @@ class MotionSequenceTest {
     private static MousemasterHarness openBlocks(List<TextBlock> blocks, int x, int y)
             throws IOException {
         MousemasterHarness harness =
-                new MousemasterHarness(Path.of("configuration/vim.properties"), blocks);
+                new MousemasterHarness(Path.of("src/test/resources/vim-only.properties"), blocks);
         harness.moveMouse(x, y);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
         harness.ranCommands().clear();

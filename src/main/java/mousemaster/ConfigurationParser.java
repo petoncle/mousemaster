@@ -22,6 +22,11 @@ import mousemaster.ZoomConfiguration.ZoomConfigurationBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,6 +65,26 @@ public class ConfigurationParser {
                     DeleteFieldToPreviousObjectStart::new, DeleteFieldToNextObjectEnd::new,
                     DeleteFieldToPreviousObjectEnd::new, DeleteFieldToObjectStart::new,
                     DeleteFieldToObjectEnd::new);
+    private static final List<String> vimModeProperties = vimModeProperties();
+    private static final Set<String> vimModeNames =
+            vimModeProperties.stream()
+                             .map(property -> propertyKey(property).split("\\.")[0])
+                             .filter(name -> name.endsWith("-mode"))
+                             .collect(Collectors.toSet());
+    // td { color: vimtext; }: a word after a colon and before a ; or a }
+    private static final Pattern styleSheetColorAliasPattern =
+            Pattern.compile("(?<=:)(\\s*)([a-zA-Z][\\w-]*)(?=\\s*[;}])");
+    private static final Pattern vimModeNamePattern = Pattern.compile(
+            "(?<![\\w-])(" + String.join("|", vimModeNames) + ")(?![\\w-])");
+    // key-alias.vimjumpkey=... and key-alias.vimjumpkey.us-qwerty=...
+    private static final Pattern vimAliasKeyPattern =
+            Pattern.compile("([a-z]+-alias\\.vim[^.=\\s]*)");
+    private static final Set<String> vimAliasKeys =
+            vimModeProperties.stream()
+                             .map(vimAliasKeyPattern::matcher)
+                             .filter(Matcher::lookingAt)
+                             .map(matcher -> matcher.group(1))
+                             .collect(Collectors.toSet());
 
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
@@ -382,8 +407,62 @@ public class ConfigurationParser {
 
     }
 
+    private static List<String> vimModeProperties() {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                ConfigurationParser.class.getResourceAsStream("/vim.properties"),
+                StandardCharsets.UTF_8))) {
+            return PropertiesReader.readPropertiesFile(reader);
+        }
+        catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String propertyKey(String property) {
+        return property.split("=", 2)[0].strip();
+    }
+
+    /**
+     * The properties, and the properties of the vim mode when they name one of its modes. An alias
+     * of the properties replaces the alias of the vim mode that has its name.
+     */
+    private static List<String> withVimMode(List<String> properties) {
+        Set<String> aliasKeys = new HashSet<>();
+        Set<String> propertyKeys = new HashSet<>();
+        boolean vimModeNamed = false;
+        for (String property : properties) {
+            Matcher aliasMatcher = vimAliasKeyPattern.matcher(property);
+            if (aliasMatcher.lookingAt()) {
+                String aliasKey = aliasMatcher.group(1);
+                if (!vimAliasKeys.contains(aliasKey))
+                    throw new IllegalArgumentException(
+                            "Invalid property key " + aliasKey + ": the vim mode has no alias " +
+                            aliasKey.substring(aliasKey.indexOf('.') + 1));
+                aliasKeys.add(aliasKey);
+            }
+            propertyKeys.add(propertyKey(property));
+            vimModeNamed |= vimModeNamePattern.matcher(property).find();
+        }
+        if (!vimModeNamed)
+            return properties;
+        List<String> propertiesAndVimMode = new ArrayList<>(properties);
+        for (String property : vimModeProperties) {
+            Matcher aliasMatcher = vimAliasKeyPattern.matcher(property);
+            if (aliasMatcher.lookingAt() && aliasKeys.contains(aliasMatcher.group(1)))
+                continue;
+            if (propertyKeys.contains(propertyKey(property)))
+                throw new IllegalArgumentException(
+                        "Property " + propertyKey(property) +
+                        " is defined twice: the vim mode defines it, and only its aliases can" +
+                        " be replaced");
+            propertiesAndVimMode.add(property);
+        }
+        return propertiesAndVimMode;
+    }
+
     public static Configuration parse(List<String> properties,
                                       KeyboardLayout platformActiveKeyboardLayout) {
+        properties = withVimMode(properties);
         properties = desugarOverlayKeys(properties);
         properties = desugarBuiltInVirtualKeyNames(properties);
         properties = desugarDeprecatedValues(properties);
@@ -768,6 +847,8 @@ public class ConfigurationParser {
         Map<String, ModeNode> referenceNodeByName = new HashMap<>();
         ModeNode rootReferenceNode = recursivelyBuildReferenceNode(Mode.IDLE_MODE_NAME,
                 referencedModesByReferencerMode, referenceNodeByName);
+        modeByName.keySet().removeIf(modeName -> vimModeNames.contains(modeName) &&
+                                                 !referenceNodeByName.containsKey(modeName));
         if (modeByName.size() != 1 || !modeByName.containsKey(Mode.IDLE_MODE_NAME)) {
             for (String modeName : modeByName.keySet()) {
                 if (modeName.equals(Mode.IDLE_MODE_NAME))
@@ -3008,7 +3089,8 @@ public class ConfigurationParser {
             if (!keyMatcher.matches())
                 throw new IllegalArgumentException(
                         "Invalid key-alias property key");
-            List<String> tokens = List.of(propertyValue.split("\\s+"));
+            List<String> tokens = propertyValue.equals("none") ? List.of() :
+                    List.of(propertyValue.split("\\s+"));
             String aliasName = keyMatcher.group(1);
             if (IndicatorLayerConfiguration.isBuiltInPlaceholder("{" + aliasName + "}"))
                 throw new IllegalArgumentException("Invalid key alias " + aliasName + ": {" +
@@ -3534,7 +3616,7 @@ public class ConfigurationParser {
             case "font-name" -> ModePropertyHandler.of(prefix.append("fontName"), v -> v, v -> layer.fontName(v));
             case "font-size" -> ModePropertyHandler.of(prefix.append("fontSize"), v -> parseDouble(v, false, 0, 1000), v -> layer.fontSize(v));
             case "font-weight" -> ModePropertyHandler.of(prefix.append("fontWeight"), v -> FontWeight.of(v), v -> layer.fontWeight(v));
-            case "text-style-sheet" -> ModePropertyHandler.of(prefix.append("textStyleSheet"), v -> v, v -> layer.textStyleSheet(v));
+            case "text-style-sheet" -> ModePropertyHandler.of(prefix.append("textStyleSheet"), v -> styleSheetWithColors(v, colorAliases), v -> layer.textStyleSheet(v));
             case "text-max-width" -> ModePropertyHandler.of(prefix.append("textMaxWidth"), v -> parseDouble(v, false, 0, 100_000), v -> layer.textMaxWidth(v));
             case "text-ellipsis" -> ModePropertyHandler.of(prefix.append("textEllipsis"), v -> TextEllipsis.fromString(v), v -> layer.textEllipsis(v));
             case "text-ellipsis-text" -> ModePropertyHandler.of(prefix.append("textEllipsisText"), v -> v, v -> layer.textEllipsisText(v));
@@ -4486,6 +4568,20 @@ public class ConfigurationParser {
                             "last-selected-hint", "active-window-center",
                             "last-overlay-area-center"));
         };
+    }
+
+    /** The style sheet, with the color of each color alias that it names in place of the name. */
+    private static String styleSheetWithColors(String styleSheet,
+                                               Map<String, GradientColor> colorAliases) {
+        return styleSheetColorAliasPattern.matcher(styleSheet).replaceAll(word -> {
+            GradientColor color = colorAliases.get(word.group(2));
+            if (color == null)
+                return Matcher.quoteReplacement(word.group());
+            if (color.gradient())
+                throw new IllegalArgumentException("Invalid color " + word.group(2) +
+                                                   " in a style sheet: CSS takes one color");
+            return word.group(1) + Color.hexColor(Color.rgb(color.hexColor()));
+        });
     }
 
     private static Color parseIndicatorColor(String propertyValue,

@@ -31,6 +31,24 @@ class ColorAliasTest {
     }
 
     @Test
+    void aStyleSheetTakesTheColorOfAnAlias() {
+        IndicatorLayerConfiguration layer = parse("color-alias.accent=#FF8800",
+                "idle-mode.indicator.text-style-sheet=td { color: accent; font-weight: bold; }" +
+                " .key { color: #00FF00; border: 1px solid accent }")
+                .modeMap().get(Mode.IDLE_MODE_NAME).indicator().layerByName().get("indicator");
+        assertEquals("td { color: #FF8800; font-weight: bold; }" +
+                     " .key { color: #00FF00; border: 1px solid accent }",
+                layer.textStyleSheet());
+    }
+
+    @Test
+    void aStyleSheetRejectsAGradient() {
+        assertThrows(IllegalArgumentException.class, () -> parse(
+                "color-alias.accent=left-to-right #FF6B00 #FF006E",
+                "idle-mode.indicator.text-style-sheet=td { color: accent; }"));
+    }
+
+    @Test
     void anIndicatorRejectsAnInTurnColor() {
         assertThrows(IllegalArgumentException.class, () -> parse(
                 "color-alias.key-colors=in-turn #F97316 #3B82F6",
