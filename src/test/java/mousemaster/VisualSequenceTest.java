@@ -3,11 +3,14 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * v, V and Ctrl+V of the vim mode: the range from the place of the key to the target, with a
@@ -20,6 +23,10 @@ class VisualSequenceTest {
             "The quick brown fox jumps over the lazy dog.",
             "It was the best of times, it was the worst",
             "of times.");
+    private static final List<String> code = List.of(
+            "if (a) {",
+            "    call(b);",
+            "}");
 
     @Test
     void vAndTwoLsSelectThreeCharacters() throws IOException {
@@ -169,6 +176,103 @@ class VisualSequenceTest {
         assertEquals(List.of(new Rectangle(40, 0, 130, 20)), rangeRectangles(harness));
     }
 
+    @Test
+    void yCopiesTheRangeAndGoesToItsStart() throws IOException {
+        MousemasterHarness harness = open(1, 6);
+        harness.keys("v l l y");
+        assertEquals("uic", harness.clipboardText());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
+    @Test
+    void aCopyOfTwoLinesHasTheEndOfTheFirstAndTheStartOfTheSecond() throws IOException {
+        MousemasterHarness harness = open(1, 36);
+        harness.keys("v j y");
+        assertEquals("lazy dog.\nIt was the best of times, it was the", harness.clipboardText());
+    }
+
+    @Test
+    void aCopyOfTwoLinesKeepsTheIndentationOfTheSecond() throws IOException {
+        MousemasterHarness harness = open(code, 1, 1);
+        harness.keys("v j y");
+        assertEquals("if (a) {\n    c", harness.clipboardText());
+    }
+
+    @Test
+    void aCopyOfFullLinesKeepsTheirIndentation() throws IOException {
+        MousemasterHarness harness = open(code, 2, 5);
+        harness.keys("+leftshift v -leftshift j y");
+        assertEquals("    call(b);\n}\n", harness.clipboardText());
+        harness.keys("v j +leftshift y -leftshift");
+        assertEquals("    call(b);\n}\n", harness.clipboardText());
+    }
+
+    @Test
+    void aCopyOfARectangleHasALineForEachOfItsLines() throws IOException {
+        MousemasterHarness harness = open(1, 5);
+        harness.keys("+leftctrl v -leftctrl j l y");
+        assertEquals("qu\nas", harness.clipboardText());
+    }
+
+    /** The vim file has no key for range-end: F12 runs it here. */
+    @Test
+    void rangeEndMovesTheTargetAndKeepsTheRange() throws IOException {
+        MousemasterHarness harness =
+                openWithLine("vim-visual-mode.move-target-to.range-end=+f12");
+        harness.keys("v l l o f12");
+        assertEquals(new Point(75, 10), harness.target());
+        assertEquals(List.of(new Rectangle(50, 0, 30, 20)), rangeRectangles(harness));
+    }
+
+    @Test
+    void copyRangeWithoutAUiOcrOverlayCopiesNothing() throws IOException {
+        MousemasterHarness harness = openWithLine("idle-mode.copy.range=+f12");
+        harness.keys("esc f12");
+        assertEquals("idle-mode", harness.modeName());
+        assertEquals("", harness.clipboardText());
+    }
+
+    private static MousemasterHarness openWithLine(String line) throws IOException {
+        Path configurationPath = Files.createTempFile("vim", ".properties");
+        Files.writeString(configurationPath,
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\n" + line + "\n");
+        MousemasterHarness harness = new MousemasterHarness(configurationPath,
+                List.of(MousemasterHarness.block(0, 0, prose.toArray(String[]::new))));
+        harness.moveMouse(55, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
+        return harness;
+    }
+
+    @Test
+    void theStatusBarShowsTheSizeOfTheCopyUntilTheNextKey() throws IOException {
+        MousemasterHarness harness = open(code, 2, 5);
+        harness.keys("v l l y");
+        assertTrue(statusText(harness).contains("copied 3 characters"));
+        harness.keys("+leftshift v -leftshift j y");
+        assertTrue(statusText(harness).contains("copied 2 lines"));
+        harness.keys("l");
+        assertFalse(statusText(harness).contains("copied"));
+    }
+
+    @Test
+    void theCopiedTextFlashes() throws IOException {
+        MousemasterHarness harness = open(1, 6);
+        harness.keys("v l l y wait-100");
+        IndicatorLayerConfiguration layer =
+                harness.drawnIndicator().layerByName().get("copy-indicator");
+        assertTrue(layer.enabled());
+        assertEquals(List.of(new Rectangle(50, 0, 30, 20)),
+                harness.drawnRectanglesByArea().get(layer.area()));
+        harness.keys("wait-400");
+        assertFalse(harness.drawnIndicator().layerByName().get("copy-indicator").enabled());
+    }
+
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text();
+    }
+
     private static List<Rectangle> rangeRectangles(MousemasterHarness harness) {
         IndicatorLayerConfiguration layer =
                 harness.drawnIndicator().layerByName().get("range-indicator");
@@ -179,9 +283,14 @@ class VisualSequenceTest {
 
     private static MousemasterHarness open(int lineNumber, int characterNumber)
             throws IOException {
+        return open(prose, lineNumber, characterNumber);
+    }
+
+    private static MousemasterHarness open(List<String> lines, int lineNumber,
+                                           int characterNumber) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"),
-                List.of(MousemasterHarness.block(0, 0, prose.toArray(String[]::new))));
+                List.of(MousemasterHarness.block(0, 0, lines.toArray(String[]::new))));
         harness.moveMouse(MousemasterHarness.columnWidth * (characterNumber - 1) +
                           MousemasterHarness.columnWidth / 2,
                 MousemasterHarness.lineHeight * (lineNumber - 1) +
