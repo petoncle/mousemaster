@@ -654,6 +654,25 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToRangeCharacter(false);
     }
 
+    public void moveToRangeStart() {
+        moveToRangeCharacter(true);
+    }
+
+    public void moveToRangeEnd() {
+        moveToRangeCharacter(false);
+    }
+
+    private void moveToRangeCharacter(boolean first) {
+        if (currentMode.hintMesh().mouseFollowsTarget()) {
+            moveTargetToRangeCharacter(first);
+            return;
+        }
+        List<TextCharacter> rangeCharacters = rangeCharacters();
+        if (!rangeCharacters.isEmpty())
+            moveTo((first ? rangeCharacters.getFirst() : rangeCharacters.getLast())
+                    .rectangle().center());
+    }
+
     private void moveTargetToRangeCharacter(boolean first) {
         List<TextCharacter> rangeCharacters = rangeCharacters();
         if (rangeCharacters.isEmpty()) {

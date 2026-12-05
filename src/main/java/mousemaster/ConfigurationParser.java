@@ -4988,6 +4988,8 @@ public class ConfigurationParser {
                 case "cell-left" -> new MoveToCellLeft();
                 case "cell-right" -> new MoveToCellRight();
                 case "first-hint" -> new MoveToFirstHint();
+                case "range-start" -> new MoveToRangeStart();
+                case "range-end" -> new MoveToRangeEnd();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-to property key");
             };

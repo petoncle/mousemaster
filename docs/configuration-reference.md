@@ -1597,9 +1597,9 @@ The commands:
     cell as for `cell-center`. If it is in no cell and no cell edge is on that side, it goes back
     to the nearest edge of that type: for `cell-left`, the nearest left edge of a cell. A right or
     bottom edge is the last pixel of its cell, so the point stays in the cell.
-  - `range-start` and `range-end` (`move-target-to` only): the first and the last character of
-    the [range](#the-range), in the order of the text. The range stays the same: when the
-    target goes to one of these characters, the other end goes to the other one.
+  - `range-start` and `range-end`: the first and the last character of the
+    [range](#the-range), in the order of the text. The range stays the same: when the target
+    goes to one of these characters, the other end goes to the other one.
   - The [points of the text](#points-of-the-text) (`move-target-to` only).
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then

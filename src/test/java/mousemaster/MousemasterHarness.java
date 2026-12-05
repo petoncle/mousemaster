@@ -46,6 +46,7 @@ class MousemasterHarness {
     private final List<KeyEvent> passedKeyEvents = new ArrayList<>();
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
     private int leftReleaseCount;
+    private final List<Point> leftButtonPoints = new ArrayList<>();
     private int detectionCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
@@ -357,6 +358,10 @@ class MousemasterHarness {
         return sentMacroMoves;
     }
 
+    List<Point> leftButtonPoints() {
+        return leftButtonPoints;
+    }
+
     int leftReleaseCount() {
         return leftReleaseCount;
     }
@@ -467,7 +472,11 @@ class MousemasterHarness {
                 case "scrollUnitIsPixel" -> {
                     return scrollUnitIsPixel;
                 }
-                case "releaseLeft" -> leftReleaseCount++;
+                case "pressLeft" -> leftButtonPoints.add(new Point(mouseX, mouseY));
+                case "releaseLeft" -> {
+                    leftReleaseCount++;
+                    leftButtonPoints.add(new Point(mouseX, mouseY));
+                }
                 case "supportsRenderAsCursor" -> {
                     return true;
                 }

@@ -74,6 +74,8 @@ public sealed interface Command {
     record MoveToLastSelectedHint() implements Command {}
     record MoveToOverlayCenter() implements Command {}
     record MoveToFirstHint() implements Command {}
+    record MoveToRangeStart() implements Command {}
+    record MoveToRangeEnd() implements Command {}
     record MoveToCellCenter() implements Command {}
     record MoveToCellTop() implements Command {}
     record MoveToCellBottom() implements Command {}

@@ -264,6 +264,17 @@ class VisualSequenceTest {
                 rangeRectangles(harness));
     }
 
+    /** u starts at pixel 50, and c ends at pixel 79. */
+    @Test
+    void enterDragsAcrossTheRangeAndGoesToIdleMode() throws IOException {
+        MousemasterHarness harness = open(1, 6);
+        harness.passedKeyEvents().clear();
+        harness.keys("v l l enter");
+        assertEquals(List.of(new Point(50, 10), new Point(79, 10)), harness.leftButtonPoints());
+        assertEquals("idle-mode", harness.modeName());
+        assertEquals(List.of(), harness.passedKeyEvents());
+    }
+
     @Test
     void aSearchInAVisualModeGrowsTheRangeToTheMatch() throws IOException {
         MousemasterHarness harness = open(1, 5);
@@ -331,6 +342,16 @@ class VisualSequenceTest {
                 openWithLine("vim-visual-mode.move-target-to.range-end=+f12");
         harness.keys("v l l o f12");
         assertEquals(new Point(75, 10), harness.target());
+        assertEquals(List.of(new Rectangle(50, 0, 30, 20)), rangeRectangles(harness));
+    }
+
+    @Test
+    void moveToRangeEndMovesOnlyAMouseThatDoesNotFollowTheTarget() throws IOException {
+        MousemasterHarness harness = openWithLine("vim-visual-mode.overlay.mouse-follows=none\n" +
+                                                  "vim-visual-mode.move-to.range-end=+f12");
+        harness.keys("v l l o f12");
+        assertEquals(new Point(75, 10), harness.mouse());
+        assertEquals(new Point(55, 10), harness.target());
         assertEquals(List.of(new Rectangle(50, 0, 30, 20)), rangeRectangles(harness));
     }
 

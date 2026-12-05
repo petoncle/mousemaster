@@ -168,6 +168,8 @@ public class CommandRunner {
             case MoveToLastSelectedHint moveToLastSelectedHint -> hintManager.moveToLastSelectedHint();
             case MoveToOverlayCenter moveToOverlayCenter -> hintManager.moveToOverlayCenter();
             case MoveToFirstHint moveToFirstHint -> hintManager.moveToFirstHint(multiplier);
+            case MoveToRangeStart moveToRangeStart -> hintManager.moveToRangeStart();
+            case MoveToRangeEnd moveToRangeEnd -> hintManager.moveToRangeEnd();
             case MoveToCellCenter moveToCellCenter -> hintManager.moveToCellCenter();
             case MoveToCellTop moveToCellTop -> hintManager.moveToCellTop();
             case MoveToCellBottom moveToCellBottom -> hintManager.moveToCellBottom();
