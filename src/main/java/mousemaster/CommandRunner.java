@@ -197,7 +197,10 @@ public class CommandRunner {
             case MoveTargetToMatchingBracket moveTargetToMatchingBracket -> hintManager.moveTargetToMatchingBracket();
             case MoveTargetToBracketOuterStart moveTargetToBracketOuterStart -> hintManager.moveTargetToBracketOuterStart(moveTargetToBracketOuterStart.bracketPair(), multiplier);
             case MoveTargetToBracketOuterEnd moveTargetToBracketOuterEnd -> hintManager.moveTargetToBracketOuterEnd(moveTargetToBracketOuterEnd.bracketPair(), multiplier);
+            case MoveTargetToRangeStart moveTargetToRangeStart -> hintManager.moveTargetToRangeStart();
+            case MoveTargetToRangeEnd moveTargetToRangeEnd -> hintManager.moveTargetToRangeEnd();
             case SwapRange swapRange -> hintManager.swapRange();
+            case CopyRange copyRange -> hintManager.copyRange(platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);

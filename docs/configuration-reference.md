@@ -795,6 +795,8 @@ take them.
   layer does not show.
 - `matches`: each match. The layer shows on each one.
 - `range`: each line of the [range](#the-range). The layer shows on each one.
+- `last-copy`: each line of the text of the last copy, where it was at the copy. The layer
+  shows on each one. A copy of a field has no line on the screen.
 
 ### Shadow
 
@@ -1536,6 +1538,18 @@ visual-mode.range-indicator.area=range
 - **`swap.range-columns`**: The target and the other end change their x coordinates. A
   rectangle thus changes the corner of the target.
 - Without `range-enabled`, the two `swap` commands do nothing.
+- **`copy.range`**: Copies the text of the range to the copy destination (see
+  [Registers](#registers)). Each character is at its column, and a blank column is a space.
+  A line break separates two lines.
+  - The first line starts at its first character. Each other line starts at the left edge of
+    its block: its indentation is spaces.
+  - With a `range-unit` of `line`, `gap` or `block`, the first line also starts at the left edge
+    of its block, and the text ends with a line break.
+  - In a rectangle, each line starts at the column of the leftmost character of the rectangle.
+  - Without text in the range, it does nothing.
+- `{copiedcharactercount}` and `{copiedlinecount}` in the [text](#text) of an indicator layer
+  show the number of characters and of lines of the text of the last copy: `copy.range`,
+  `copy.field` or `cut.field`.
 
 ### Hint selection
 
@@ -1578,6 +1592,9 @@ The commands:
     cell as for `cell-center`. If it is in no cell and no cell edge is on that side, it goes back
     to the nearest edge of that type: for `cell-left`, the nearest left edge of a cell. A right or
     bottom edge is the last pixel of its cell, so the point stays in the cell.
+  - `range-start` and `range-end` (`move-target-to` only): the first and the last character of
+    the [range](#the-range), in the order of the text. The range stays the same: when the
+    target goes to one of these characters, the other end goes to the other one.
   - The [points of the text](#points-of-the-text) (`move-target-to` only).
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
@@ -2335,10 +2352,11 @@ search-mode.delete-field-to.previous-character=+backspace
 - **`paste.field`**: Writes the text of the paste source at the caret. The text replaces the
   range, and each line break becomes a space. A clipboard with no text, or an empty register,
   writes nothing.
-- **`set-copy-destination-to.<register>`**: `copy.field` and `cut.field` put their text into
-  this register until the next `set-copy-destination-to`. `clipboard-register` is the
-  clipboard, and it is the copy destination at the start. `field-register` and the register of a
-  [pattern](#patterns) cannot be `clipboard-register`: the configuration does not load.
+- **`set-copy-destination-to.<register>`**: `copy.field`, `cut.field` and
+  [`copy.range`](#the-range) put their text into this register until the next
+  `set-copy-destination-to`. `clipboard-register` is the clipboard, and it is the copy
+  destination at the start. `field-register` and the register of a [pattern](#patterns) cannot
+  be `clipboard-register`: the configuration does not load.
 - **`set-paste-source-to.<register>`**: `paste.field` takes its text from this register until
   the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
 - When one key event runs one of these two commands and field commands, the command runs first:

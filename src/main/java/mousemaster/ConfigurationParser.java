@@ -4529,6 +4529,7 @@ public class ConfigurationParser {
             case "target-match" -> AreaSizeSource.TARGET_MATCH;
             case "matches" -> AreaSizeSource.MATCHES;
             case "range" -> AreaSizeSource.RANGE;
+            case "last-copy" -> AreaSizeSource.LAST_COPY;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
@@ -4536,7 +4537,7 @@ public class ConfigurationParser {
                             "last-selected-hint-cell", "last-overlay-area", "target-cell",
                             "target-character", "target-word", "target-line",
                             "target-paragraph", "target-block", "target-region",
-                            "target-match", "matches", "range"));
+                            "target-match", "matches", "range", "last-copy"));
         };
     }
 
@@ -4544,7 +4545,7 @@ public class ConfigurationParser {
                                                              String propertyValue) {
         AreaSizeSource source = parseAreaSizeSource(propertyKey, propertyValue);
         if (source == AreaSizeSource.TARGET_MATCH || source == AreaSizeSource.MATCHES ||
-            source == AreaSizeSource.RANGE)
+            source == AreaSizeSource.RANGE || source == AreaSizeSource.LAST_COPY)
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": only an indicator layer has this area");
@@ -4968,6 +4969,8 @@ public class ConfigurationParser {
                 case "braces-outer-end" ->
                         new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.BRACES);
                 case "first-hint" -> new MoveTargetToFirstHint();
+                case "range-start" -> new MoveTargetToRangeStart();
+                case "range-end" -> new MoveTargetToRangeEnd();
                 case null, default -> {
                     Command textPointCommand = textPointCommandByName.get(argument);
                     if (textPointCommand == null)
@@ -5059,6 +5062,7 @@ public class ConfigurationParser {
             };
             case "copy" -> switch (argument) {
                 case "field" -> new CopyField();
+                case "range" -> new CopyRange();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid copy property key");
             };

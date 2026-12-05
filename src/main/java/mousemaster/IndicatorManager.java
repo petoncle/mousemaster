@@ -242,6 +242,12 @@ public class IndicatorManager implements ModeListener, ComboListener {
             if (text.contains(IndicatorLayerConfiguration.matchCountPlaceholder))
                 text = text.replace(IndicatorLayerConfiguration.matchCountPlaceholder,
                         String.valueOf(hintManager.matchCount()));
+            if (text.contains(IndicatorLayerConfiguration.copiedCharacterCountPlaceholder))
+                text = text.replace(IndicatorLayerConfiguration.copiedCharacterCountPlaceholder,
+                        String.valueOf(hintManager.copiedCharacterCount()));
+            if (text.contains(IndicatorLayerConfiguration.copiedLineCountPlaceholder))
+                text = text.replace(IndicatorLayerConfiguration.copiedLineCountPlaceholder,
+                        String.valueOf(hintManager.copiedLineCount()));
             return text.equals(layer.text()) ? layer : layer.builder().text(text).build();
         });
         return new IndicatorConfiguration(indicator.renderAsCursor(),

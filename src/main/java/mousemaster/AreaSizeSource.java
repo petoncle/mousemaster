@@ -16,6 +16,7 @@ public enum AreaSizeSource {
     TARGET_REGION,
     TARGET_MATCH,
     MATCHES,
-    RANGE
+    RANGE,
+    LAST_COPY
 
 }

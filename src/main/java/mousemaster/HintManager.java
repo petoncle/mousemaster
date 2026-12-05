@@ -134,6 +134,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Rectangle lastScrolledViewport;
     private Rectangle lastScrolledViewportArea;
     private long lastScrolledViewportWindowId;
+    private String copiedText = "";
+    private List<Rectangle> lastCopyLineRectangles = List.of();
     private Point rangeOtherEnd;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
@@ -642,6 +644,28 @@ public class HintManager implements ModeListener, MousePositionListener {
                 viewportOrAreaText().bracketOuterEndCenter(bracketPair, target(), multiplier));
     }
 
+    public void moveTargetToRangeStart() {
+        moveTargetToRangeCharacter(true);
+    }
+
+    public void moveTargetToRangeEnd() {
+        moveTargetToRangeCharacter(false);
+    }
+
+    private void moveTargetToRangeCharacter(boolean first) {
+        List<TextCharacter> rangeCharacters = rangeCharacters();
+        if (rangeCharacters.isEmpty()) {
+            moveTargetToCharacterCenter(null);
+            return;
+        }
+        TextCharacter firstCharacter = rangeCharacters.getFirst();
+        TextCharacter lastCharacter = rangeCharacters.getLast();
+        if (rangeOtherEnd != null)
+            rangeOtherEnd = (first ? lastCharacter : firstCharacter).rectangle().center();
+        moveTargetToCharacterCenter(
+                (first ? firstCharacter : lastCharacter).rectangle().center());
+    }
+
     public void swapRange() {
         if (rangeOtherEnd == null)
             return;
@@ -656,6 +680,29 @@ public class HintManager implements ModeListener, MousePositionListener {
         Point target = target();
         moveTargetTo(new Point(rangeOtherEnd.x(), target.y()));
         rangeOtherEnd = new Point(target.x(), rangeOtherEnd.y());
+    }
+
+    public void copyRange(Platform platform) {
+        List<TextCharacter> rangeCharacters = rangeCharacters();
+        if (rangeCharacters.isEmpty())
+            return;
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        copy(RecognizedText.rangeText(rangeCharacters, hintMeshConfiguration.rangeUnit(),
+                hintMeshConfiguration.rangeRectangleEnabled()), rangeLineRectangles(), platform);
+    }
+
+    private void copy(String text, List<Rectangle> lineRectangles, Platform platform) {
+        copiedText = text;
+        lastCopyLineRectangles = lineRectangles;
+        setRegisterText(copyDestinationRegister, text, platform);
+    }
+
+    public long copiedCharacterCount() {
+        return copiedText.codePoints().count();
+    }
+
+    public long copiedLineCount() {
+        return copiedText.lines().count();
     }
 
     private List<TextCharacter> rangeCharacters() {
@@ -2162,7 +2209,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
                  TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
-                 TARGET_REGION, TARGET_MATCH, MATCHES, RANGE ->
+                 TARGET_REGION, TARGET_MATCH, MATCHES, RANGE, LAST_COPY ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -2348,8 +2395,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (fieldText == null || fieldText.text().isEmpty())
             return;
         String rangeText = fieldText.rangeText();
-        setRegisterText(copyDestinationRegister,
-                rangeText.isEmpty() ? fieldText.text() : rangeText, platform);
+        copy(rangeText.isEmpty() ? fieldText.text() : rangeText, List.of(), platform);
     }
 
     public void cutField(Platform platform) {
@@ -2615,6 +2661,11 @@ public class HintManager implements ModeListener, MousePositionListener {
                                                        sizeWithoutInsets,
                                                        area.centerOrDefault()))
                                                .toList();
+            case LAST_COPY -> lastCopyLineRectangles.stream()
+                                                    .map(line -> cellGridArea(line,
+                                                            sizeWithoutInsets,
+                                                            area.centerOrDefault()))
+                                                    .toList();
             case TARGET_MATCH -> {
                 int targetMatchIndex = targetMatchIndex();
                 yield targetMatchIndex == -1 ? List.of() : List.of(cellGridArea(

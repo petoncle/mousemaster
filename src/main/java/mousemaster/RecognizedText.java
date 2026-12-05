@@ -355,16 +355,22 @@ public class RecognizedText {
                             blockStartCharacterIndexes.get(index + 1) : characters.size())));
         return blockTexts;
     }
+
     private static MatchText blockText(List<TextCharacter> blockCharacters) {
+        return columnText(blockCharacters, 1, 1);
+    }
+
+    private static MatchText columnText(List<TextCharacter> characters,
+                                        int firstLineStartColumn, int lineStartColumn) {
         StringBuilder text = new StringBuilder();
         TreeMap<Integer, TextCharacter> characterByIndex = new TreeMap<>();
-        int lineIndex = blockCharacters.getFirst().lineIndex();
-        int column = 1;
-        for (TextCharacter character : blockCharacters) {
+        int lineIndex = characters.getFirst().lineIndex();
+        int column = firstLineStartColumn;
+        for (TextCharacter character : characters) {
             if (character.lineIndex() != lineIndex) {
                 text.append('\n');
                 lineIndex = character.lineIndex();
-                column = 1;
+                column = lineStartColumn;
             }
             text.repeat(' ', character.firstColumn() - column);
             characterByIndex.put(text.length(), character);
@@ -1120,6 +1126,22 @@ public class RecognizedText {
             double centerX = character.rectangle().center().x();
             return centerX >= left && centerX < right;
         }).toList();
+    }
+
+    public static String rangeText(List<TextCharacter> rangeCharacters, TextObject unit,
+                                   boolean rangeRectangleEnabled) {
+        if (rangeRectangleEnabled) {
+            int leftColumn = rangeCharacters.stream()
+                                            .mapToInt(TextCharacter::firstColumn)
+                                            .min()
+                                            .orElseThrow();
+            return columnText(rangeCharacters, leftColumn, leftColumn).text();
+        }
+        boolean fullLines = unit == TextObject.LINE || unit == TextObject.GAP ||
+                            unit == TextObject.BLOCK;
+        String text = columnText(rangeCharacters,
+                fullLines ? 1 : rangeCharacters.getFirst().firstColumn(), 1).text();
+        return fullLines ? text + "\n" : text;
     }
 
     public RecognizedText textIn(Rectangle area) {

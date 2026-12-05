@@ -224,6 +224,15 @@ class FieldTest {
     }
 
     @Test
+    void copiedcharactercountAndCopiedlinecountShowTheSizeOfAFieldCopy() throws IOException {
+        MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c",
+                "search-mode.indicator.text={copiedcharactercount}/{copiedlinecount}");
+        assertEquals("0/0", harness.drawnIndicator().layerByName().get("indicator").text());
+        harness.keys("b a z +leftctrl c -leftctrl");
+        assertEquals("3/1", harness.drawnIndicator().layerByName().get("indicator").text());
+    }
+
+    @Test
     void copyFieldOfAnEmptyTextKeepsTheClipboard() throws IOException {
         MousemasterHarness harness = open("search-mode.copy.field=_{leftctrl} +c");
         harness.setClipboardText("bar");
