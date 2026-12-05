@@ -1111,7 +1111,8 @@ public class RecognizedText {
     }
 
     public List<TextCharacter> rangeCharacters(Point point, Point otherPoint, TextObject unit,
-                                               boolean rangeRectangleEnabled) {
+                                               boolean rangeRectangleEnabled,
+                                               boolean rectangleReachesLineEnd) {
         if (characters.isEmpty())
             return List.of();
         int characterIndex = nearestCharacterIndex(point);
@@ -1121,17 +1122,44 @@ public class RecognizedText {
         if (!rangeRectangleEnabled)
             return characters.subList(objectStartCharacterIndex(unit, firstCharacterIndex),
                     objectEndCharacterIndex(unit, lastCharacterIndex) + 1);
-        Rectangle end = characters.get(characterIndex).rectangle();
-        Rectangle otherEnd = characters.get(otherCharacterIndex).rectangle();
-        int left = Math.min(end.x(), otherEnd.x());
-        int right = Math.max(end.x() + end.width(), otherEnd.x() + otherEnd.width());
-        return characters.subList(
-                objectStartCharacterIndex(TextObject.LINE, firstCharacterIndex),
-                objectEndCharacterIndex(TextObject.LINE, lastCharacterIndex) + 1
-        ).stream().filter(character -> {
-            double centerX = character.rectangle().center().x();
-            return centerX >= left && centerX < right;
-        }).toList();
+        Rectangle rangeRectangle =
+                Rectangle.union(List.of(characters.get(characterIndex).rectangle(),
+                        characters.get(otherCharacterIndex).rectangle()));
+        List<TextCharacter> rangeCharacters = new ArrayList<>();
+        int leftColumn = 0;
+        for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
+            Rectangle block = blockRectangles.get(blockIndex);
+            if (gap(block.x(), block.width(), rangeRectangle.x(), rangeRectangle.width()) > 0)
+                continue;
+            int right = rangeRectangle.x() + rangeRectangle.width();
+            if (rectangleReachesLineEnd)
+                right = Math.max(right, block.x() + block.width());
+            Rectangle blockRangeRectangle = new Rectangle(rangeRectangle.x(), rangeRectangle.y(),
+                    right - rangeRectangle.x(), rangeRectangle.height());
+            int blockEndIndex = blockIndex + 1 < blockStartCharacterIndexes.size() ?
+                    blockStartCharacterIndexes.get(blockIndex + 1) : characters.size();
+            List<TextCharacter> blockRangeCharacters =
+                    characters.subList(blockStartCharacterIndexes.get(blockIndex), blockEndIndex)
+                              .stream()
+                              .filter(character -> blockRangeRectangle.contains(
+                                      character.rectangle().center().x(),
+                                      character.rectangle().center().y()))
+                              .toList();
+            int blockLeftColumn = blockRangeCharacters.stream()
+                                                      .mapToInt(TextCharacter::firstColumn)
+                                                      .min()
+                                                      .orElse(0);
+            if (rangeCharacters.isEmpty())
+                leftColumn = blockLeftColumn;
+            // The columns of a block count from its left edge: these align with the first block.
+            for (TextCharacter character : blockRangeCharacters)
+                rangeCharacters.add(new TextCharacter(character.text(), character.rectangle(),
+                        character.lineIndex(), character.longWordStart(), character.keyword(),
+                        character.sentenceStart(),
+                        character.firstColumn() - blockLeftColumn + leftColumn,
+                        character.lastColumn() - blockLeftColumn + leftColumn));
+        }
+        return rangeCharacters;
     }
 
     public static String rangeText(List<List<TextCharacter>> rangeLines, TextObject unit,

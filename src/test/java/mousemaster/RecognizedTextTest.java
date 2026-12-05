@@ -497,10 +497,15 @@ class RecognizedTextTest {
 
     /** Characters of 10 by 20 pixels: the ends are on c of the first line and f of the second. */
     private static String rangeText(TextObject unit, boolean rangeRectangleEnabled) {
+        return rangeText(unit, rangeRectangleEnabled, false);
+    }
+
+    private static String rangeText(TextObject unit, boolean rangeRectangleEnabled,
+                                    boolean rectangleReachesLineEnd) {
         RecognizedText text = new RecognizedText(
                 List.of(MousemasterHarness.block(0, 0, "ab cd", "ef gh")));
         return text.rangeCharacters(new Point(35, 10), new Point(15, 30), unit,
-                           rangeRectangleEnabled)
+                           rangeRectangleEnabled, rectangleReachesLineEnd)
                    .stream()
                    .map(RecognizedText.TextCharacter::text)
                    .collect(Collectors.joining());
@@ -521,6 +526,11 @@ class RecognizedTextTest {
     void aRectangleHasTheColumnsOfItsTwoEndsOnEachLineAndNoUnit() {
         assertEquals("bcfg", rangeText(CHARACTER, true));
         assertEquals("bcfg", rangeText(LINE, true));
+    }
+
+    @Test
+    void aRectangleThatReachesTheLineEndHasTheCharactersRightOfItsLeftEdge() {
+        assertEquals("bcdfgh", rangeText(CHARACTER, true, true));
     }
 
 }

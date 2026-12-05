@@ -609,6 +609,29 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void aSelectionOfLinesKeepsItsWholeFirstLineAfterAScroll() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("+leftshift v -leftshift +leftctrl f -leftctrl wait-600 y wait-50");
+        assertTrue(harness.clipboardText().startsWith("line "), harness.clipboardText());
+    }
+
+    @Test
+    void aChangeOfKindAfterAScrollCountsForTheLinesOutOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        harness.keys("v +leftctrl f -leftctrl wait-600 +leftshift v -leftshift y wait-50");
+        assertTrue(harness.clipboardText().startsWith("line "), harness.clipboardText());
+    }
+
+    /** The end of the rectangle goes two columns to the right. */
+    @Test
+    void aRectangleGetsWiderAfterAScrollOnTheLinesOutOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(27, 1, browserNotchPixelCount);
+        harness.keys("+leftctrl v f -leftctrl wait-600 0 l l l y wait-50");
+        String[] lines = harness.clipboardText().split("\n");
+        assertEquals(lines[lines.length - 1].length(), lines[0].length());
+    }
+
+    @Test
     void hMAndLGoToTheLinesOfTheViewport() throws IOException {
         MousemasterHarness harness = openPageWithViewport();
         harness.keys("H");

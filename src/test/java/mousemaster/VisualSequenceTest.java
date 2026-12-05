@@ -276,6 +276,27 @@ class VisualSequenceTest {
     }
 
     @Test
+    void dollarTakesTheRectangleToTheEndOfEachLine() throws IOException {
+        MousemasterHarness harness = open(1, 41);
+        harness.keys("+leftctrl v -leftctrl j $");
+        assertEquals(List.of(new Rectangle(400, 0, 40, 20), new Rectangle(400, 20, 20, 20)),
+                rangeRectangles(harness));
+        harness.keys("h");
+        assertEquals(List.of(new Rectangle(400, 0, 10, 20), new Rectangle(400, 20, 10, 20)),
+                rangeRectangles(harness));
+    }
+
+    /** 80 k go from line 113 to line 33, and lines 100 to 113 have 8 characters. */
+    @Test
+    void theKeptLinesOfARectangleAfterDollarGoToTheirEnds() throws IOException {
+        MousemasterHarness harness = openPage(5, 1);
+        harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600 " +
+                     "+leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600 " +
+                     "+leftctrl v -leftctrl $ 8 0 k wait-2000 y");
+        assertEquals(String.join("\n", page.subList(32, 113)), harness.clipboardText());
+    }
+
+    @Test
     void aSearchInAVisualModeGrowsTheRangeToTheMatch() throws IOException {
         MousemasterHarness harness = open(1, 5);
         harness.keys("v / f o x enter");

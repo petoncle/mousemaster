@@ -1543,6 +1543,8 @@ visual-mode.range-indicator.area=range
 - **`swap.range-columns`**: The target and the other end change their x coordinates. A
   rectangle thus changes the corner of the target.
 - Without `range-enabled`, the two `swap` commands do nothing.
+- While a vertical nudge goes to the last cell of each line (see
+  [Points of the text](#points-of-the-text)), a rectangle goes to the end of each of its lines.
 - **`copy.range`**: Copies the text of the range to the copy destination (see
   [Registers](#registers)). Each character is at its column, and a blank column is a space.
   A line break separates two lines.
