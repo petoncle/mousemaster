@@ -220,19 +220,11 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimnonzerodigit`     | `1 2 3 4 5 6 7 8 9 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9` | The keys that start a count. |
 | `key-alias.vimdigit`            | `vimzero vimnonzerodigit`                             | The keys that continue a count.                                        |
 | `key-alias.vimblockmovekey`     | `h j k l w`                                           | The keys after Ctrl+W that use the count. Another key removes it.      |
-| `color-alias.vimaccent`         | `#7AA2F7`                                             | The target, the outlines, the mode chip and the labels of a jump and of the text hints. In a dark theme, also the background of the character at the target in the lens. |
-| `color-alias.vimaccenttext`     | `#1A1B26`                                             | The text of the mode chip. In a dark theme, also the character at the target in the lens and at the caret of a field. |
-| `color-alias.vimsurface`        | `#1A1B26`                                             | The text of the labels of a jump and of the text hints. In a dark theme, also the status bar, the lens and the scan card. |
-| `color-alias.vimtext`           | `#C0CAF5`                                             | In a dark theme, the text of the status bar, of the lens and of the scan card. |
-| `color-alias.vimmatch`          | `#E0AF68`                                             | The matches of a search. In a dark theme, also the background of the caret of a field. |
-| `color-alias.vimrange`          | `#33467C`                                             | In a dark theme, the background of the range of a field.              |
-| `color-alias.vimerror`          | `#F7768E`                                             | The target after a move that fails.                                    |
-| `color-alias.vimlightsurface`   | `#F2F2F7`                                             | In a light theme, the status bar, the lens and the scan card.          |
-| `color-alias.vimlighttext`      | `#1A1B26`                                             | In a light theme, the text of the status bar, of the lens and of the scan card. |
-| `color-alias.vimlightaccent`    | `#2F5FD0`                                             | In a light theme, the background of the character at the target in the lens. |
-| `color-alias.vimlightaccenttext` | `#FFFFFF`                                            | In a light theme, the character at the target in the lens and at the caret of a field. |
-| `color-alias.vimlightmatch`     | `#B5651D`                                             | In a light theme, the background of the caret of a field.             |
-| `color-alias.vimlightrange`     | `#B4C6F0`                                             | In a light theme, the background of the range of a field.             |
+| `color-alias.vimaccent`         | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | The target, the matches, the outlines, the mode chip, the labels of a jump and of the text hints, the border of the lens and the spinner. |
+| `color-alias.vimaccenttext`     | `#FFFFFF`                                             | The letters of the mode chip and of the labels. The background of the character at the target in the lens and at the caret of a field. |
+| `color-alias.vimsurface`        | `#111111`                                             | The status bar, the lens and the scan card. The character at the target in the lens and at the caret of a field. |
+| `color-alias.vimtext`           | `#E5E5E5`                                             | The text of the status bar, of the lens and of the scan card. The faint border of the status bar and of the scan card. |
+| `color-alias.vimrange`          | `#3B82F6`                                             | The background of the range of a field. |
 
 ## Mode property mutation
 
