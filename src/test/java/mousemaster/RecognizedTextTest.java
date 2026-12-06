@@ -293,26 +293,6 @@ class RecognizedTextTest {
     }
 
     @Test
-    void theRegionOfABlockIsTheSmallestRegionAroundIt() {
-        RecognizedText text = new RecognizedText(twoColumns(true));
-        assertEquals(new Rectangle(0, 0, 100, 120), text.regionRectangle(new Point(5, 10)));
-        assertEquals(new Rectangle(300, 0, 90, 220), text.regionRectangle(new Point(305, 210)));
-        assertEquals(text.textRectangle(), text.regionRectangle(new Point(5, 610)));
-    }
-
-    /** The widest gap is 100: the region is divided at the gaps of 100 and 70, not at 50. */
-    @Test
-    void aRegionIsDividedAtEachGapOf60PercentOfItsWidestGapOrMore() {
-        RecognizedText text = new RecognizedText(List.of(
-                MousemasterHarness.block(0, 0, "one"),
-                MousemasterHarness.block(0, 120, "two"),
-                MousemasterHarness.block(0, 210, "three"),
-                MousemasterHarness.block(0, 280, "four")));
-        assertEquals(new Rectangle(0, 210, 50, 90), text.regionRectangle(new Point(5, 220)));
-        assertEquals(text.textRectangle(), text.regionRectangle(new Point(5, 130)));
-    }
-
-    @Test
     void aBlockIsATextObjectWithItsPoints() {
         RecognizedText text = new RecognizedText(twoColumns(false));
         assertEquals(new Point(5, 110),

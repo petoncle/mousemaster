@@ -4525,7 +4525,6 @@ public class ConfigurationParser {
             case "target-line" -> AreaSizeSource.TARGET_LINE;
             case "target-paragraph" -> AreaSizeSource.TARGET_PARAGRAPH;
             case "target-block" -> AreaSizeSource.TARGET_BLOCK;
-            case "target-region" -> AreaSizeSource.TARGET_REGION;
             case "target-match" -> AreaSizeSource.TARGET_MATCH;
             case "matches" -> AreaSizeSource.MATCHES;
             case "range" -> AreaSizeSource.RANGE;
@@ -4536,7 +4535,7 @@ public class ConfigurationParser {
                     List.of("active-screen", "active-window", "all-screens",
                             "last-selected-hint-cell", "last-overlay-area", "target-cell",
                             "target-character", "target-word", "target-line",
-                            "target-paragraph", "target-block", "target-region",
+                            "target-paragraph", "target-block",
                             "target-match", "matches", "range", "last-copy"));
         };
     }

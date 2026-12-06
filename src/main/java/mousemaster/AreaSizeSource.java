@@ -13,7 +13,6 @@ public enum AreaSizeSource {
     TARGET_LINE,
     TARGET_PARAGRAPH,
     TARGET_BLOCK,
-    TARGET_REGION,
     TARGET_MATCH,
     MATCHES,
     RANGE,

@@ -6,7 +6,6 @@ import mousemaster.platform.UiAutomation.UiElement;
 
 import java.text.BreakIterator;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -60,11 +59,7 @@ public class RecognizedText {
 
     }
 
-    /** A region of the screen in the tree of the blocks, with its blocks. */
-    private record Region(Rectangle rectangle, List<Integer> blockIndexes) {}
-
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
-    private static final double dividingGapMinWidestGapPercent = 0.6;
     private static final int allowedOffsetDifferencePixelCount = 2;
     private static final double minBestOffsetWordPercent = 0.25;
 
@@ -76,8 +71,6 @@ public class RecognizedText {
     private final List<Integer> blockStartCharacterIndexes = new ArrayList<>();
     private final List<Rectangle> blockRectangles = new ArrayList<>();
     private final List<Integer> blockSmallestLineGaps = new ArrayList<>();
-    /** For each block, the regions around it, from the smallest to all the text. */
-    private final List<List<Region>> regionsAroundBlocks = new ArrayList<>();
 
     public RecognizedText(List<TextBlock> blocks) {
         this.blocks = blocks;
@@ -170,79 +163,7 @@ public class RecognizedText {
                     blockIndex + 1 < blockStartCharacterIndexes.size() ?
                             blockStartCharacterIndexes.get(blockIndex + 1) :
                             characters.size()).stream().map(TextCharacter::rectangle).toList()));
-            regionsAroundBlocks.add(new ArrayList<>());
         }
-        addRegions(IntStream.range(0, blockRectangles.size()).boxed().toList());
-    }
-
-    /**
-     * Adds the region of the blocks, then divides it into rows or into columns, at each gap
-     * that goes across it and is 60 percent of its widest gap or more, and adds these regions in
-     * the same way. Of the rows and the columns, the division whose smallest region has the most
-     * blocks, else the one at the widest gap: a division does not take one block away
-     * from the others when the other division does not have to.
-     */
-    private void addRegions(List<Integer> blockIndexes) {
-        if (blockIndexes.size() < 2)
-            return;
-        Region region = new Region(Rectangle.union(
-                blockIndexes.stream().map(blockRectangles::get).toList()),
-                blockIndexes);
-        for (int blockIndex : blockIndexes)
-            regionsAroundBlocks.get(blockIndex).addFirst(region);
-        List<List<Integer>> rows = dividedBlockIndexes(blockIndexes, false);
-        List<List<Integer>> columns = dividedBlockIndexes(blockIndexes, true);
-        if (rows.size() == 1 && columns.size() == 1)
-            return;
-        int rowMinSize = rows.stream().mapToInt(List::size).min().orElse(0);
-        int columnMinSize = columns.stream().mapToInt(List::size).min().orElse(0);
-        boolean intoColumns = rows.size() == 1 || columns.size() > 1 &&
-                (columnMinSize > rowMinSize || columnMinSize == rowMinSize &&
-                 widestGap(blockIndexes, true) > widestGap(blockIndexes, false));
-        for (List<Integer> regionBlockIndexes : intoColumns ? columns : rows)
-            addRegions(regionBlockIndexes);
-    }
-
-    /** One list for each row or each column. */
-    private List<List<Integer>> dividedBlockIndexes(List<Integer> blockIndexes,
-                                                    boolean horizontal) {
-        List<Integer> order = sortedBlockIndexes(blockIndexes, horizontal);
-        int[] gaps = gaps(order, horizontal);
-        int widestGap = widestGap(blockIndexes, horizontal);
-        List<List<Integer>> dividedBlockIndexes = new ArrayList<>();
-        for (int orderIndex = 0; orderIndex < order.size(); orderIndex++) {
-            boolean dividingGap = widestGap > 0 &&
-                    gaps[orderIndex] >= widestGap * dividingGapMinWidestGapPercent;
-            if (orderIndex == 0 || dividingGap)
-                dividedBlockIndexes.add(new ArrayList<>());
-            dividedBlockIndexes.getLast().add(order.get(orderIndex));
-        }
-        return dividedBlockIndexes;
-    }
-
-    private int widestGap(List<Integer> blockIndexes, boolean horizontal) {
-        return Arrays.stream(gaps(sortedBlockIndexes(blockIndexes, horizontal),
-                horizontal)).max().orElse(0);
-    }
-
-    private List<Integer> sortedBlockIndexes(List<Integer> blockIndexes, boolean horizontal) {
-        return blockIndexes.stream().sorted(Comparator.comparingInt(blockIndex ->
-                horizontal ? blockRectangles.get(blockIndex).x() :
-                        blockRectangles.get(blockIndex).y())).toList();
-    }
-
-    /** The gap before each block, along the axis, after the blocks before it. */
-    private int[] gaps(List<Integer> sortedBlockIndexes, boolean horizontal) {
-        int[] gaps = new int[sortedBlockIndexes.size()];
-        int end = Integer.MIN_VALUE;
-        for (int orderIndex = 0; orderIndex < sortedBlockIndexes.size(); orderIndex++) {
-            Rectangle rectangle = blockRectangles.get(sortedBlockIndexes.get(orderIndex));
-            int start = horizontal ? rectangle.x() : rectangle.y();
-            if (orderIndex > 0)
-                gaps[orderIndex] = Math.max(0, start - end);
-            end = Math.max(end, start + (horizontal ? rectangle.width() : rectangle.height()));
-        }
-        return gaps;
     }
 
     static boolean keyword(int codePoint) {
@@ -1199,14 +1120,6 @@ public class RecognizedText {
                 areaBlocks.add(new TextBlock(areaLines));
         }
         return new RecognizedText(areaBlocks);
-    }
-
-    /** The smallest region around the block of the character nearest to the point. */
-    public Rectangle regionRectangle(Point point) {
-        int blockIndex = blockIndex(nearestCharacterIndex(point));
-        List<Region> regions = regionsAroundBlocks.get(blockIndex);
-        return regions.isEmpty() ? blockRectangles.get(blockIndex) :
-                regions.getFirst().rectangle();
     }
 
     private int blockIndex(int characterIndex) {

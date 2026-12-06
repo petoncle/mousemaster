@@ -20,7 +20,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -107,37 +106,6 @@ class OnnxTextRecognizerTest {
         }
         assertEquals(IntStream.range(0, htmlBlocks.size()).mapToObj(Set::of).toList(),
                 htmlBlockIndexesOfBlocks);
-    }
-
-    /**
-     * The region of each block, drawn by hand: the bar at the top for its two blocks, the region
-     * under the bar for the side bar, the article, the listing of the article, the column of the
-     * cards, and the settings.
-     */
-    @Test
-    void theRegionOfEachBlockOfAPageIsTheGroupOfHtmlBlocksAroundIt() throws IOException {
-        List<Rectangle> htmlBlocks = htmlBlocks();
-        Set<Integer> bar = Set.of(0, 1), underTheBar = Set.of(2, 3, 4, 5, 6, 7, 8, 9, 10),
-                article = Set.of(3, 4, 5), listing = Set.of(4, 5),
-                cards = Set.of(6, 7, 8, 9, 10), settings = Set.of(8, 9, 10);
-        List<TextBlock> blocks = recognizer.recognize(
-                List.of(capture(visionDirectory.resolve("blocks.png"), 2)), null,
-                OcrEngine.ACCURATE).blocks();
-        RecognizedText text = new RecognizedText(blocks);
-        List<Point> firstWordCenters = blocks.stream()
-                .map(block -> block.lines().getFirst().getFirst().rectangle().center())
-                .toList();
-        List<Set<Integer>> regionHtmlBlockIndexes = new ArrayList<>();
-        for (Point firstWordCenter : firstWordCenters) {
-            Rectangle region = text.regionRectangle(firstWordCenter);
-            regionHtmlBlockIndexes.add(IntStream.range(0, htmlBlocks.size())
-                    .filter(htmlBlockIndex -> firstWordCenters.stream().anyMatch(center ->
-                            region.contains(center.x(), center.y()) &&
-                            htmlBlocks.get(htmlBlockIndex).contains(center.x(), center.y())))
-                    .boxed().collect(Collectors.toSet()));
-        }
-        assertEquals(List.of(bar, bar, underTheBar, article, listing, listing, cards, cards,
-                settings, settings, settings), regionHtmlBlockIndexes);
     }
 
     @Test

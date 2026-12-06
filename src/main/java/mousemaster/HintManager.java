@@ -2356,7 +2356,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
                  TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
-                 TARGET_REGION, TARGET_MATCH, MATCHES, RANGE, LAST_COPY ->
+                 TARGET_MATCH, MATCHES, RANGE, LAST_COPY ->
                     ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
@@ -2700,15 +2700,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                source == AreaSizeSource.TARGET_WORD ||
                source == AreaSizeSource.TARGET_LINE ||
                source == AreaSizeSource.TARGET_PARAGRAPH ||
-               source == AreaSizeSource.TARGET_BLOCK ||
-               source == AreaSizeSource.TARGET_REGION;
+               source == AreaSizeSource.TARGET_BLOCK;
     }
 
     /** Null when the last scan found no text. */
     private Rectangle targetTextRectangle(AreaSizeSource source) {
         Point target = target();
-        if (source == AreaSizeSource.TARGET_REGION)
-            return recognizedText.empty() ? null : recognizedText.regionRectangle(target);
         List<TextCharacter> unitCharacters = switch (source) {
             case TARGET_CHARACTER -> recognizedText.objectCharacters(TextObject.CHARACTER, target);
             case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
@@ -2820,7 +2817,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         sizeWithoutInsets,
                         area.centerOrDefault()));
             }
-            case TARGET_BLOCK, TARGET_REGION ->
+            case TARGET_BLOCK ->
                     targetTextRectangle(size.source()).equals(recognizedText.textRectangle()) ?
                             List.of() :
                             List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));

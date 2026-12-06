@@ -870,27 +870,21 @@ class TextHintTest {
                                                     .collect(Collectors.toSet()));
     }
 
-    /** The region of the right block is all the text. */
     @Test
-    void theBlockAndTheRegionOfTheTargetAreAreasThatDoNotShowWithAllTheText()
-            throws IOException {
+    void theBlockOfTheTargetIsAnAreaThatDoesNotShowWithAllTheText() throws IOException {
         blocks = List.of(MousemasterHarness.block(0, 0, "left one", "left two"),
                 MousemasterHarness.block(0, 100, "left three"),
                 MousemasterHarness.block(300, 0, "right one"));
         String areaLines = """
                 text-hint-mode.block-indicator.area=target-block
-                text-hint-mode.region-indicator.area=target-region
                 """;
         HintManager hintManager = hintManager(textHintMode("word") + areaLines);
         hintManager.mouseMoved(5, 10);
         assertEquals(List.of(new Rectangle(0, 0, 80, 40)),
                 rectanglesOf(hintManager, "block-indicator"));
-        assertEquals(List.of(new Rectangle(0, 0, 100, 120)),
-                rectanglesOf(hintManager, "region-indicator"));
         hintManager.mouseMoved(305, 10);
         assertEquals(List.of(new Rectangle(300, 0, 90, 20)),
                 rectanglesOf(hintManager, "block-indicator"));
-        assertEquals(List.of(), rectanglesOf(hintManager, "region-indicator"));
         blocks = List.of(MousemasterHarness.block(0, 0, "alone"));
         assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") + areaLines),
                 "block-indicator"));
