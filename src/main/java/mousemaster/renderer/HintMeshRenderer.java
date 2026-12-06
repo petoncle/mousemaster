@@ -700,18 +700,9 @@ public final class HintMeshRenderer {
                     int right = (int) Math.floor(hint.centerX() + hint.cellWidth() / 2);
                     int top = (int) Math.ceil(hint.centerY() - hint.cellHeight() / 2);
                     int bottom = (int) Math.floor(hint.centerY() + hint.cellHeight() / 2);
-                    if (left == screen.rectangle().x() + screen.rectangle().width() ||
-                        right == screen.rectangle().x() ||
-                        top == screen.rectangle().y() + screen.rectangle().height() ||
-                        bottom == screen.rectangle().y())
-                        // Assuming two screens: left and right, with right screen
-                        // at x = 1024. Hint's left is 1024.
-                        // Hint should be on second screen, not on left screen.
-                        continue;
-                    if (!screen.rectangle().contains(left, top) &&
-                        !screen.rectangle().contains(right, top) &&
-                        !screen.rectangle().contains(left, bottom) &&
-                        !screen.rectangle().contains(right, bottom))
+                    if (screen.rectangle()
+                              .intersection(new Rectangle(left, top, right - left, bottom - top))
+                              .isEmpty())
                         continue;
                 }
                 hintsByScreen.computeIfAbsent(screen, screen1 -> new ArrayList<>())

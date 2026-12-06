@@ -26,6 +26,18 @@ class RectangleTest {
                                               .isEmpty());
     }
 
+    /** The pixel at x + width is the first pixel of the next rectangle. */
+    @Test
+    void aRectangleHasItsPixelsFromXToXPlusWidthMinusOne() {
+        Rectangle rectangle = new Rectangle(0, 0, 10, 10);
+        assertTrue(rectangle.contains(9, 9));
+        assertFalse(rectangle.contains(10, 5));
+        assertFalse(rectangle.contains(5, 10));
+        assertTrue(rectangle.contains(new Rectangle(5, 5, 5, 5)));
+        assertFalse(rectangle.contains(new Rectangle(5, 5, 6, 5)));
+        assertEquals(new Point(9, 0), rectangle.nearestPixel(20, -5));
+    }
+
     /** The ratio the hint selection is carried over on. */
     @Test
     void overlapRatioIsTheIntersectionOverTheLargerArea() {

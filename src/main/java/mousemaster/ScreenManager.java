@@ -58,7 +58,7 @@ public class ScreenManager implements MousePositionListener {
             movedPoint = inOtherScreen(movedPoint, screen, movedScreen);
             movedScreen = nearestScreenContaining(screens, movedPoint.x(), movedPoint.y());
         }
-        return movedScreen.rectangle().nearestPoint(movedPoint.x(), movedPoint.y());
+        return movedScreen.rectangle().nearestPixel(movedPoint.x(), movedPoint.y());
     }
 
     /**

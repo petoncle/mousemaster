@@ -1319,7 +1319,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private Point nearestScreenPoint(double x, double y) {
-        return screenManager.nearestScreenContaining(x, y).rectangle().nearestPoint(x, y);
+        return screenManager.nearestScreenContaining(x, y).rectangle().nearestPixel(x, y);
     }
 
     private static Optional<Point> nearestCellEdge(List<Rectangle> cells, Point from,
@@ -3264,7 +3264,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         Point cellPoint = new Point(hotspotCoordinate(cell, true), hotspotCoordinate(cell, false));
         if (type.type() == HintMeshTypeType.UI_OCR)
             cellPoint = recognizedText.cellCharacterCenter(cell, cellPoint);
-        return screen.rectangle().nearestPoint(
+        return screen.rectangle().nearestPixel(
                 Math.round(cellPoint.x() + hotspotXOffset * screen.scale()),
                 Math.round(cellPoint.y() + hotspotYOffset * screen.scale()));
     }
@@ -3279,7 +3279,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         Point center = matchCell.center();
         Screen screen = ScreenManager.nearestScreenContaining(screenManager.screens(),
                 center.x(), center.y());
-        return screen.rectangle().nearestPoint(Math.round(characterCenter.x()),
+        return screen.rectangle().nearestPixel(Math.round(characterCenter.x()),
                 Math.round(characterCenter.y()));
     }
 

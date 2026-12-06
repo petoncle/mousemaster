@@ -5,8 +5,8 @@ import java.util.Collection;
 public record Rectangle(int x, int y, int width, int height) {
     public static boolean rectangleContains(int rectX, int rectY, int rectWidth,
                                             int rectHeight, double pointX, double pointY) {
-        return pointX >= rectX && pointX <= rectX + rectWidth && pointY >= rectY &&
-               pointY <= rectY + rectHeight;
+        return pointX >= rectX && pointX < rectX + rectWidth && pointY >= rectY &&
+               pointY < rectY + rectHeight;
     }
 
     public static double rectangleEdgeDistanceTo(int rectX, int rectY, int rectWidth,
@@ -22,10 +22,6 @@ public record Rectangle(int x, int y, int width, int height) {
         centerX = x() + width() / 2;
         centerY = y() + height() / 2;
         return new Point(centerX, centerY);
-    }
-
-    public Point nearestPoint(double pointX, double pointY) {
-        return new Point(Math.clamp(pointX, x, x + width), Math.clamp(pointY, y, y + height));
     }
 
     /** The last pixel is x + width - 1: x + width is the first pixel of the next rectangle. */
@@ -50,8 +46,8 @@ public record Rectangle(int x, int y, int width, int height) {
     }
 
     public boolean contains(Rectangle other) {
-        return contains(other.x, other.y) &&
-               contains(other.x + other.width, other.y + other.height);
+        return other.x >= x && other.x + other.width <= x + width && other.y >= y &&
+               other.y + other.height <= y + height;
     }
 
     public boolean isEmpty() {

@@ -676,8 +676,8 @@ class HotspotTest {
         down("rightarrow");
         hintManager.update(1);
         up("rightarrow");
-        assertEquals(new Point(1920, 125), shownHotspot("a"));
-        assertEquals(new Point(1920, 550), shownHotspot("b"));
+        assertEquals(new Point(1919, 125), shownHotspot("a"));
+        assertEquals(new Point(1919, 550), shownHotspot("b"));
         press("leftarrow");
         assertEquals(new Point(920, 125), shownHotspot("a"));
         assertEquals(new Point(1270, 550), shownHotspot("b"));

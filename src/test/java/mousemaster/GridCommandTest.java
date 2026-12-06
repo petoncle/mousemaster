@@ -130,7 +130,7 @@ class GridCommandTest {
         switchMode("grid-mode");
         hintManager.moveOverlayToAreaRight();
         hintManager.moveOverlayToAreaRight();
-        assertEquals(List.of(960, 540, 1920, 540), mousePositions);
+        assertEquals(List.of(960, 540, 1919, 540), mousePositions);
     }
 
     @Test
@@ -162,6 +162,21 @@ class GridCommandTest {
         hintManager.moveTargetToCellLeft();
         hintManager.moveTargetToCellCenter();
         assertEquals(List.of(959, 100, 1919, 100, 960, 100, 1440, 270), mousePositions);
+    }
+
+    @Test
+    void theTopEdgeOfACellIsInThatCell() throws IOException {
+        start("""
+                grid-mode.hint.grid-max-row-count=2
+                grid-mode.hint.grid-max-column-count=2
+                """);
+        hintManager.mouseMoved(100, 100);
+        switchMode("grid-mode");
+        hintManager.moveTargetToCellBottom();
+        hintManager.moveTargetToCellBottom();
+        hintManager.moveTargetToCellTop();
+        hintManager.moveTargetToCellRight();
+        assertEquals(List.of(100, 539, 100, 1079, 100, 540, 959, 540), mousePositions);
     }
 
     @Test
