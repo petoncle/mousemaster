@@ -324,27 +324,63 @@ class RecognizedTextTest {
     @Test
     void aNudgeGoesToTheNearestBlockOnThatSideThatSharesItsRows() {
         RecognizedText text = new RecognizedText(twoColumns(false));
-        assertEquals(new Rectangle(300, 0, 90, 20),
-                text.nudgedBlockRectangle(new Rectangle(0, 0, 80, 40), true, true));
+        assertEquals(new Rectangle(300, 0, 90, 20), text.nudgedBlockRectangle(
+                new Rectangle(0, 0, 80, 40), new Point(5, 10), true, true));
     }
 
-    /**
-     * From the last block of the left column, the right column is not below as a whole, and
-     * the footer is.
-     */
+    /** The two blocks on the right share rows with the five lines on the left. */
     @Test
-    void aNudgeGoesOutOfTheRegionAroundTheBlockOnlyToARegionFullyOnThatSide() {
+    void aNudgeGoesToTheBlockNearestToTheRowOfThePoint() {
+        RecognizedText text = new RecognizedText(List.of(
+                MousemasterHarness.block(0, 0, "one", "two", "three", "four", "five"),
+                MousemasterHarness.block(300, 0, "top"),
+                MousemasterHarness.block(300, 80, "bottom")));
+        Rectangle left = new Rectangle(0, 0, 50, 100);
+        assertEquals(new Rectangle(300, 0, 30, 20),
+                text.nudgedBlockRectangle(left, new Point(5, 10), true, true));
+        assertEquals(new Rectangle(300, 80, 60, 20),
+                text.nudgedBlockRectangle(left, new Point(5, 90), true, true));
+    }
+
+    /** Up from the footer: every block shares its columns, and the column of x picks one. */
+    @Test
+    void aNudgeUpOrDownGoesToTheBlockNearestToTheColumnOfThePoint() {
+        RecognizedText text = new RecognizedText(twoColumns(true));
+        Rectangle footer = new Rectangle(0, 600, 500, 20);
+        assertEquals(new Rectangle(0, 100, 100, 20),
+                text.nudgedBlockRectangle(footer, new Point(5, 610), false, false));
+        assertEquals(new Rectangle(300, 200, 90, 20),
+                text.nudgedBlockRectangle(footer, new Point(305, 610), false, false));
+    }
+
+    /** Down from the last block of the left column: without the footer, none shares columns. */
+    @Test
+    void aNudgeWithNoBlockThatSharesColumnsGoesToTheNearestBlockOnThatSide() {
         Rectangle leftThree = new Rectangle(0, 100, 100, 20);
-        assertNull(new RecognizedText(twoColumns(false))
-                .nudgedBlockRectangle(leftThree, false, true));
+        assertEquals(new Rectangle(300, 200, 90, 20), new RecognizedText(twoColumns(false))
+                .nudgedBlockRectangle(leftThree, new Point(5, 110), false, true));
         assertEquals(new Rectangle(0, 600, 500, 20), new RecognizedText(twoColumns(true))
-                .nudgedBlockRectangle(leftThree, false, true));
+                .nudgedBlockRectangle(leftThree, new Point(5, 110), false, true));
     }
 
+    /** The second block is within the columns of the first one, with its center left of it. */
     @Test
-    void aNudgeIntoARegionGoesToItsNearestBlockOnThatSide() {
-        assertEquals(new Rectangle(300, 200, 90, 20), new RecognizedText(twoColumns(true))
-                .nudgedBlockRectangle(new Rectangle(0, 600, 500, 20), false, false));
+    void aBlockThatOverlapsTheBlockByMoreThanHalfIsNotOnThatSide() {
+        RecognizedText text = new RecognizedText(List.of(
+                MousemasterHarness.block(0, 0, "a line of forty characters for the test"),
+                MousemasterHarness.block(100, 10, "overlap")));
+        assertNull(text.nudgedBlockRectangle(new Rectangle(0, 0, 390, 20), new Point(5, 10),
+                true, false));
+    }
+
+    /** The lines of the two blocks overlap by 10 pixels, less than half of a block. */
+    @Test
+    void aBlockThatOverlapsTheBlockByAtMostHalfIsOnThatSide() {
+        RecognizedText text = new RecognizedText(List.of(
+                MousemasterHarness.block(0, 0, "one", "two", "three"),
+                MousemasterHarness.block(200, 50, "four", "five", "six")));
+        assertEquals(new Rectangle(0, 0, 50, 60), text.nudgedBlockRectangle(
+                new Rectangle(200, 50, 40, 60), new Point(205, 60), false, false));
     }
 
     /** The first line of the block starts after three blanks. */

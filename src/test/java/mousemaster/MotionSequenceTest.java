@@ -190,16 +190,24 @@ class MotionSequenceTest {
                 targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl l"));
         assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 10, "+leftctrl w -leftctrl j"));
         assertEquals(new Point(5, 10), targetAfterCtrlW(true, 315, 10, "+leftctrl w -leftctrl h"));
-        assertEquals(new Point(305, 210),
-                targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl k"));
+        assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl k"));
     }
 
-    /** The right column is not below the left column as a whole. */
+    /** The footer is as wide as the two columns. */
     @Test
-    void ctrlWThenJAtTheEndOfAColumnGoesToTheFooterOrDoesNotMove() throws IOException {
+    void ctrlWThenKFromTheFooterGoesToTheBlockAboveTheTarget() throws IOException {
+        assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl k"));
+        assertEquals(new Point(305, 210),
+                targetAfterCtrlW(true, 305, 610, "+leftctrl w -leftctrl k"));
+    }
+
+    /** Without the footer, no block below shares columns: the second right card is the nearest. */
+    @Test
+    void ctrlWThenJAtTheEndOfAColumnGoesToTheFooterElseToTheNearestBlockBelow()
+            throws IOException {
         assertEquals(new Point(5, 610),
                 targetAfterCtrlW(true, 15, 110, "+leftctrl w -leftctrl j"));
-        assertEquals(new Point(15, 110),
+        assertEquals(new Point(305, 210),
                 targetAfterCtrlW(false, 15, 110, "+leftctrl w -leftctrl j"));
     }
 

@@ -12,7 +12,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,8 +65,6 @@ public class RecognizedText {
 
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
     private static final double dividingGapMinWidestGapPercent = 0.6;
-    /** How far a block can go back over the edge that it faces and still be on that side. */
-    private static final int allowedFacingOverlapPixelCount = 4;
     private static final int allowedOffsetDifferencePixelCount = 2;
     private static final double minBestOffsetWordPercent = 0.25;
 
@@ -1219,94 +1216,38 @@ public class RecognizedText {
     }
 
     /**
-     * The block on that side. In the smallest region around the block, the nearest of
-     * the other regions that it is divided into, else in the next larger region, and so on. In
-     * that region, its nearest block on that side, else its first block. Null if there is
-     * none.
+     * The nearest block on that side of the block: it overlaps the block by at most half of the
+     * shorter of the two in that direction. The blocks that share rows with the block come
+     * first, or columns for up and down. The nearest has the smallest gap to it plus two times
+     * its gap to the row of the point, or its column for up and down. Null if there is none.
      */
-    public Rectangle nudgedBlockRectangle(Rectangle blockRectangle, boolean horizontal,
+    public Rectangle nudgedBlockRectangle(Rectangle block, Point point, boolean horizontal,
                                           boolean forward) {
-        int blockIndex = blockRectangles.indexOf(blockRectangle);
-        for (Region region : regionsAroundBlocks.get(blockIndex)) {
-            List<Region> neighborRegions = new ArrayList<>(childRegions(region));
-            neighborRegions.removeIf(neighborRegion ->
-                    neighborRegion.blockIndexes().contains(blockIndex));
-            Region neighborRegion =
-                    regionOnThatSide(blockRectangle, neighborRegions, horizontal, forward);
-            if (neighborRegion == null)
-                continue;
-            List<Region> blockRegions = neighborRegion.blockIndexes().stream()
-                                                          .map(this::blockRegion)
-                                                          .toList();
-            Region blockRegion =
-                    regionOnThatSide(blockRectangle, blockRegions, horizontal, forward);
-            return (blockRegion != null ? blockRegion : blockRegions.getFirst())
-                    .rectangle();
-        }
-        return null;
-    }
-
-    /** The regions that the region is divided into, with a region for each block alone. */
-    private List<Region> childRegions(Region region) {
-        Set<Region> childRegions = new LinkedHashSet<>();
-        for (int blockIndex : region.blockIndexes()) {
-            List<Region> regions = regionsAroundBlocks.get(blockIndex);
-            int regionIndex = regions.indexOf(region);
-            childRegions.add(regionIndex == 0 ? blockRegion(blockIndex) :
-                    regions.get(regionIndex - 1));
-        }
-        return List.copyOf(childRegions);
-    }
-
-    private Region blockRegion(int blockIndex) {
-        return new Region(blockRectangles.get(blockIndex), List.of(blockIndex));
-    }
-
-    /**
-     * Of the regions fully on that side, those that share rows or columns with the origin first,
-     * the nearest one: the smallest gap to it plus two times the gap to its side. Else, of those
-     * that overlap the origin, the one whose center is the nearest on that side. Null if there is
-     * none.
-     */
-    private static Region regionOnThatSide(Rectangle origin, List<Region> regions,
-                                           boolean horizontal, boolean forward) {
         for (boolean sharingRowsOrColumns : List.of(true, false)) {
-            Region nearestRegion = null;
+            Rectangle nearestBlock = null;
             long nearestDistance = 0;
-            for (Region region : regions) {
-                Rectangle rectangle = region.rectangle();
-                int facingGap = facingGap(origin, rectangle, horizontal, forward);
+            for (Rectangle otherBlock : blockRectangles) {
+                int facingGap = facingGap(block, otherBlock, horizontal, forward);
+                int shorterLength = horizontal ? Math.min(block.width(), otherBlock.width()) :
+                        Math.min(block.height(), otherBlock.height());
                 int sideGap = horizontal ?
-                        gap(origin.y(), origin.height(), rectangle.y(), rectangle.height()) :
-                        gap(origin.x(), origin.width(), rectangle.x(), rectangle.width());
-                if (facingGap < -allowedFacingOverlapPixelCount ||
-                    sharingRowsOrColumns && sideGap > 0)
+                        gap(block.y(), block.height(), otherBlock.y(), otherBlock.height()) :
+                        gap(block.x(), block.width(), otherBlock.x(), otherBlock.width());
+                int pointGap = horizontal ?
+                        gap((int) point.y(), 1, otherBlock.y(), otherBlock.height()) :
+                        gap((int) point.x(), 1, otherBlock.x(), otherBlock.width());
+                if (facingGap < -shorterLength / 2 || sharingRowsOrColumns && sideGap > 0)
                     continue;
-                long distance = facingGap + 2L * sideGap;
-                if (nearestRegion == null || distance < nearestDistance) {
-                    nearestRegion = region;
+                long distance = Math.max(0, facingGap) + 2L * pointGap;
+                if (nearestBlock == null || distance < nearestDistance) {
+                    nearestBlock = otherBlock;
                     nearestDistance = distance;
                 }
             }
-            if (nearestRegion != null)
-                return nearestRegion;
+            if (nearestBlock != null)
+                return nearestBlock;
         }
-        Point center = origin.center();
-        Region nearestRegion = null;
-        double nearestDistance = 0;
-        for (Region region : regions) {
-            Point regionCenter = region.rectangle().center();
-            double ahead = (forward ? 1 : -1) * (horizontal ? regionCenter.x() - center.x() :
-                    regionCenter.y() - center.y());
-            double distance =
-                    Math.hypot(regionCenter.x() - center.x(), regionCenter.y() - center.y());
-            if (!origin.intersection(region.rectangle()).isEmpty() && ahead > 0 &&
-                (nearestRegion == null || distance < nearestDistance)) {
-                nearestRegion = region;
-                nearestDistance = distance;
-            }
-        }
-        return nearestRegion;
+        return null;
     }
 
     /** The gap between the edge of the origin on that side and the edge of the other one. */

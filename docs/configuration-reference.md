@@ -340,13 +340,11 @@ normal-mode.wheel.max-velocity=2000
       started.
     - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
       cell. A nudge that ends on a blank continues to the next character.
-    - With `ocr-unit=block`, a nudge goes to the nearest block on that side. It looks first
-      in the smallest [region](#ocr-ui-hints) around the block, then in the next larger
-      region. In a region, the blocks or regions that share rows or columns with the block
-      come first.
-      Then come the others that are fully on that side, and then those that overlap it with their
-      center on that side. Into a region of more than one block, the nudge goes to the nearest
-      block of the region on that side.
+    - With `ocr-unit=block`, a nudge goes to the nearest block on that side of the block of the
+      target: a block that overlaps it by at most half of the shorter of the two in that
+      direction. The blocks that share rows with that block come first, or columns for a nudge up
+      or down. The nearest one has the smallest gap to it plus two times its gap to the row of the
+      target, or for a nudge up or down to the column where the series started.
     - The mouse or the target goes to the [hotspot](#hotspots) of the new cell. If no cell is on
       that side, it does not move.
 - **`nudge-scrolls-at-last-cell`**: For `mouse` and `target`: if `true`, a nudge up or down by

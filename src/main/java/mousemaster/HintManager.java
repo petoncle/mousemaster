@@ -935,7 +935,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
         long movedCellCount = 0;
         while (movedCellCount < cellCount) {
-            Rectangle nextCell = nextCell(cells, cell, horizontal, forward, columnX);
+            Rectangle nextCell = nextCell(cells, cell, horizontal, forward,
+                    new Point(columnX, point.y()));
             if (nextCell == null)
                 break;
             cell = nextCell;
@@ -958,11 +959,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
-                               boolean forward, double columnX) {
+                               boolean forward, Point seriesStart) {
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
             currentMode.hintMesh().type().unit() == OcrUnit.BLOCK) {
-            Rectangle block =
-                    recognizedText.nudgedBlockRectangle(cell, horizontal, forward);
+            Rectangle block = recognizedText.nudgedBlockRectangle(cell, seriesStart,
+                    horizontal, forward);
             return block == null ? null : nearestCell(cells, block.center());
         }
         if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
@@ -971,19 +972,20 @@ public class HintManager implements ModeListener, MousePositionListener {
                 return null;
             Rectangle line = horizontal ?
                     nearestCell(text.lineRectangles(), cell.center()) :
-                    text.nudgedLineRectangle(cell.center(), forward, columnX);
+                    text.nudgedLineRectangle(cell.center(), forward, seriesStart.x());
             if (line == null)
                 return null;
             Predicate<Rectangle> inLine =
                     candidate -> line.contains(candidate.center().x(), candidate.center().y());
             return horizontal ? nextCellInRow(cells, cell, forward, inLine) :
-                    cellNearestToColumn(cells, columnX, inLine);
+                    cellNearestToColumn(cells, seriesStart.x(), inLine);
         }
         if (horizontal)
             return nextCellInRow(cells, cell, forward, candidate -> inRow(candidate, cell));
         Rectangle rowCell = nextRowCell(cells, cell, forward);
         return rowCell == null ? null :
-                cellNearestToColumn(cells, columnX, candidate -> inRow(candidate, rowCell));
+                cellNearestToColumn(cells, seriesStart.x(),
+                        candidate -> inRow(candidate, rowCell));
     }
 
     private static Rectangle nextRowCell(List<Rectangle> cells, Rectangle cell, boolean forward) {
@@ -2103,9 +2105,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (cells == null || cells.isEmpty())
             return null;
         Rectangle cell = nearestCell(cells, target);
-        Rectangle nextCell = nextCell(cells, cell, horizontal, forward, target.x());
+        Rectangle nextCell = nextCell(cells, cell, horizontal, forward, target);
         if (nextCell == null)
-            nextCell = nextCell(cells, cell, horizontal, !forward, target.x());
+            nextCell = nextCell(cells, cell, horizontal, !forward, target);
         if (nextCell == null)
             return null;
         return wheel.nudgeDistance() *
