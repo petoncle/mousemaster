@@ -1627,7 +1627,7 @@ class MotionSequenceTest {
     private static Point targetAfter(List<String> lines, int lineNumber, int characterNumber,
                                      String keys) throws IOException {
         MousemasterHarness harness = open(lines, lineNumber, characterNumber);
-        harness.keys(keys);
+        harness.keys(keys + " wait-100");
         return harness.target();
     }
 

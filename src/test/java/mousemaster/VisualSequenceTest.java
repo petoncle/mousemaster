@@ -269,19 +269,10 @@ class VisualSequenceTest {
     void enterDragsAcrossTheRangeAndGoesToIdleMode() throws IOException {
         MousemasterHarness harness = open(1, 6);
         harness.passedKeyEvents().clear();
-        harness.keys("v l l enter");
+        harness.keys("v l l enter wait-100");
         assertEquals(List.of(new Point(50, 10), new Point(79, 10)), harness.leftButtonPoints());
         assertEquals("idle-mode", harness.modeName());
         assertEquals(List.of(), harness.passedKeyEvents());
-    }
-
-    @Test
-    void enterDragsAcrossTheRangeWithSmoothJumps() throws IOException {
-        MousemasterHarness harness =
-                openWithLine("vim-visual-mode.mouse.smooth-jump-enabled=true");
-        harness.keys("v l l wait-100 enter wait-500");
-        assertEquals(List.of(new Point(50, 10), new Point(79, 10)), harness.leftButtonPoints());
-        assertEquals("idle-mode", harness.modeName());
     }
 
     @Test

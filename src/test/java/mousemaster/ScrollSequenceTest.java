@@ -634,11 +634,11 @@ class ScrollSequenceTest {
     @Test
     void hMAndLGoToTheLinesOfTheViewport() throws IOException {
         MousemasterHarness harness = openPageWithViewport();
-        harness.keys("H");
+        harness.keys("H wait-100");
         assertEquals(new Point(5, 50), harness.target());
-        harness.keys("M");
+        harness.keys("M wait-100");
         assertEquals(new Point(5, 550), harness.target());
-        harness.keys("L");
+        harness.keys("L wait-100");
         assertEquals(new Point(5, 1050), harness.target());
     }
 
@@ -680,7 +680,7 @@ class ScrollSequenceTest {
     @Test
     void theMovesAfterAScrollReadTheTextOfTheNewScan() throws IOException {
         MousemasterHarness harness = openPageWithViewport();
-        harness.keys("L +leftctrl f -leftctrl wait-600 +leftctrl f -leftctrl wait-600 L e e");
+        harness.keys("L +leftctrl f -leftctrl wait-600 +leftctrl f -leftctrl wait-600 L e e wait-100");
         assertEquals(new Point(75, 1034), harness.target());
     }
 
