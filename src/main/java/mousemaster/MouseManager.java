@@ -85,8 +85,10 @@ public class MouseManager implements ModeListener, MousePositionListener {
             mouseController.moveBy(move.x() > 0, Math.abs(move.x()), move.y() > 0,
                     Math.abs(move.y()));
         Point jump = mover.jump(delta, leftPressing || middlePressing || rightPressing);
-        if (jump != null)
+        if (jump != null) {
             mouseController.synchronousMoveTo((int) jump.x(), (int) jump.y());
+            mover.moved((int) jump.x(), (int) jump.y());
+        }
         if (activelyWheeling()) {
             wheelDuration += delta;
             double wheelVelocity = Mover.velocity(wheel.velocity(), wheelDuration);
@@ -383,6 +385,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
         if (mover.jumping() && !newMode.mouse().smoothJumpEnabled()) {
             mouseController.beginMove();
             mouseController.synchronousMoveTo(mover.jumpEndX(), mover.jumpEndY());
+            mover.moved(mover.jumpEndX(), mover.jumpEndY());
         }
         mover.modeChanged(newMode.mouse());
         if (wheel != null && wheelDuration != 0 && activelyWheeling()) {

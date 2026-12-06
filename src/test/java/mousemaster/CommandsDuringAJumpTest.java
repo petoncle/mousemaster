@@ -275,6 +275,26 @@ class CommandsDuringAJumpTest {
         assertEquals("idle-mode", modeController.currentMode().name());
     }
 
+    /** The jump to the cell edge ends in one tick, before the platform reports it. */
+    @Test
+    void aMoveBackToTheStartOfAJumpThatJustEndedIsNotSkipped() throws IOException {
+        start("""
+                idle-mode.to.hint-mode=+h
+                hint-mode.mouse.smooth-jump-velocity=100000
+                hint-mode.overlay.selection-keys=a b c d e f g i j
+                hint-mode.overlay.grid-cell-sizing=fit
+                hint-mode.overlay.grid-max-row-count=3
+                hint-mode.overlay.grid-max-column-count=3
+                hint-mode.overlay.target-follows=overlay-center
+                hint-mode.macro.back=+z -> @move-to.cell-right @move-to.overlay-center
+                """);
+        tap("h");
+        tickUntilTheJumpEnds();
+        tap("z");
+        tickUntilTheMacrosEnd();
+        assertEquals(new Point(960, 540), mouse);
+    }
+
     @Test
     void aKeySwitchesTheModeAfterItsCommandsThatWaitForTheJump() throws IOException {
         start(hintModeThatDragsAcrossACell + """
