@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * While the mouse jumps, a command that acts outside mousemaster waits for the jump to end, with
- * the commands after it. The others run at once, before the mode switch of their key.
+ * the commands after it, the keys that a macro sends to the app and the keys typed after it. The
+ * others run at once, before the mode switch of their key.
  */
 class CommandsDuringAJumpTest {
 
@@ -40,7 +42,10 @@ class CommandsDuringAJumpTest {
 
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private Point mouseMove;
-    private final List<String> buttonMoves = new ArrayList<>();
+    private String activeApp = "test.exe";
+    private Point mouse = new Point(100, 100);
+    private final List<String> osMoves = new ArrayList<>();
+    private final List<Point> buttonPoints = new ArrayList<>();
     private MouseManager mouseManager;
     private HintManager hintManager;
     private KeyboardManager keyboardManager;
@@ -58,10 +63,16 @@ class CommandsDuringAJumpTest {
         mouseManager = new MouseManager(screenManager, (MouseController) Proxy.newProxyInstance(
                 MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
                 (proxy, method, args) -> {
-                    if (method.getName().equals("synchronousMoveTo"))
+                    if (method.getName().equals("synchronousMoveTo")) {
                         mouseMove = new Point((int) args[0], (int) args[1]);
-                    else if (method.getName().matches("(press|release)(Left|Middle|Right)"))
-                        buttonMoves.add(method.getName());
+                        mouse = mouseMove;
+                    }
+                    else if (method.getName().matches("(press|release)(Left|Middle|Right)")) {
+                        osMoves.add(method.getName());
+                        buttonPoints.add(mouse);
+                        if (method.getName().startsWith("press"))
+                            activeApp = "clicked.exe";
+                    }
                     return method.getReturnType() == boolean.class ? false : null;
                 }));
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
@@ -69,7 +80,7 @@ class CommandsDuringAJumpTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.textByRegisterName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
-                () -> new App("test.exe"), keyRedactor, null, Instant::now);
+                () -> new App(activeApp), keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
@@ -84,12 +95,20 @@ class CommandsDuringAJumpTest {
             }
         }
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                () -> new App(activeApp), screenManager, () -> now, unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
-        KeyboardController keyboard = proxy(KeyboardController.class);
+        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
+                KeyboardController.class.getClassLoader(),
+                new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("sendMovesInOrder"))
+                        for (Object move : (List<?>) args[0])
+                            if (move instanceof ResolvedKeyMacroMove keyMove)
+                                osMoves.add((keyMove.press() ? "+" : "-") + keyMove.key());
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
@@ -213,10 +232,129 @@ class CommandsDuringAJumpTest {
         tap("h");
         tap("x");
         assertTrue(mouseManager.jumping());
-        assertEquals(List.of(), buttonMoves);
+        assertEquals(List.of(), osMoves);
         tap("a");
         tickUntilTheJumpEnds();
-        assertEquals(List.of("pressLeft", "releaseLeft"), buttonMoves);
+        assertEquals(List.of("pressLeft", "releaseLeft"), osMoves);
+    }
+
+    /** A jump at 0 pixels per second never ends: the commands and the keys would wait forever. */
+    @Test
+    void aJumpVelocityIsGreaterThanZero() {
+        assertThrows(IllegalArgumentException.class,
+                () -> start("idle-mode.mouse.smooth-jump-velocity=0"));
+    }
+
+    private static final String hintModeThatDragsAcrossACell = """
+            idle-mode.to.hint-mode=+h
+            hint-mode.mouse.smooth-jump-velocity=1000
+            hint-mode.overlay.selection-keys=a b c d e f g i j
+            hint-mode.overlay.grid-cell-sizing=fit
+            hint-mode.overlay.grid-max-row-count=3
+            hint-mode.overlay.grid-max-column-count=3
+            hint-mode.overlay.target-follows=overlay-center
+            hint-mode.macro.drag=+x -> @move-to.cell-right @press.left @move-to.cell-left \
+                @release.left @to.idle-mode
+            """;
+
+    private void tickUntilTheMacrosEnd() {
+        while (mouseManager.jumping() || macroPlayer.playing())
+            tick();
+        tick();
+    }
+
+    /** The cell of the overlay center is the middle one, from 640 to 1279. */
+    @Test
+    void aMacroSwitchesTheModeAfterTheCommandsThatWaitForTheJump() throws IOException {
+        start(hintModeThatDragsAcrossACell);
+        tap("h");
+        assertTrue(mouseManager.jumping());
+        tap("x");
+        tickUntilTheMacrosEnd();
+        assertEquals(List.of(new Point(1279, 540), new Point(640, 540)), buttonPoints);
+        assertEquals("idle-mode", modeController.currentMode().name());
+    }
+
+    @Test
+    void aKeySwitchesTheModeAfterItsCommandsThatWaitForTheJump() throws IOException {
+        start(hintModeThatDragsAcrossACell + """
+                hint-mode.move-to.cell-right=+y
+                hint-mode.to.idle-mode=+y
+                """);
+        tap("h");
+        assertTrue(mouseManager.jumping());
+        tap("y");
+        tickUntilTheMacrosEnd();
+        assertEquals(new Point(1279, 540), mouse);
+        assertEquals("idle-mode", modeController.currentMode().name());
+    }
+
+    /** The click activates another app, after the combo of the macro checked the app. */
+    @Test
+    void theKeysOfAMacroCompleteTheirCombosBeforeTheClickThatWaitsForTheJump()
+            throws IOException {
+        start(hintModeThatDragsAcrossACell + """
+                hint-mode.press.left=+space
+                hint-mode.release.left=-space
+                hint-mode.to.idle-mode=_{test.exe} +space -space
+                hint-mode.macro.click=+w -> space
+                """);
+        tap("h");
+        assertTrue(mouseManager.jumping());
+        tap("w");
+        tickUntilTheMacrosEnd();
+        assertEquals(List.of("pressLeft", "releaseLeft"), osMoves);
+        assertEquals("idle-mode", modeController.currentMode().name());
+    }
+
+    @Test
+    void aKeyTypedWhileCommandsWaitForTheJumpGoesToTheModeAfterThem() throws IOException {
+        start(hintModeThatDragsAcrossACell + """
+                hint-mode.press.middle=+k
+                idle-mode.press.right=+k
+                """);
+        tap("h");
+        tap("x");
+        tap("k");
+        tickUntilTheMacrosEnd();
+        assertEquals(List.of("pressLeft", "releaseLeft", "pressRight"), osMoves);
+    }
+
+    @Test
+    void aKeyThatAMacroSendsWaitsForTheClickBeforeIt() throws IOException {
+        start(hintModeThatDragsAcrossACell + """
+                hint-mode.macro.clickandrefresh=+r -> @move-to.cell-right @press.left \
+                    @release.left +f5 -f5
+                """);
+        tap("h");
+        tickUntilTheJumpEnds();
+        tap("r");
+        tickUntilTheMacrosEnd();
+        assertEquals(List.of("pressLeft", "releaseLeft", "+f5", "-f5"), osMoves);
+    }
+
+    /**
+     * The release comes 10 ms after the press, and the jump takes 416 ms: the tap is a click.
+     * The press of the button presses isleftmousepressed before the release runs.
+     */
+    @Test
+    void aKeyReleasedWhileCommandsWaitForTheJumpKeepsItsReleaseTime() throws IOException {
+        start("""
+                idle-mode.to.hint-mode=+h
+                hint-mode.mouse.smooth-jump-velocity=1000
+                hint-mode.overlay.selection-keys=a b c d
+                hint-mode.overlay.grid-cell-sizing=fit
+                hint-mode.overlay.grid-max-row-count=2
+                hint-mode.overlay.grid-max-column-count=2
+                hint-mode.press.left=+a
+                hint-mode.release.left=+a-0-200 -a
+                hint-mode.save.position-history=+isleftmousepressed
+                """);
+        tap("h");
+        tap("a");
+        assertTrue(mouseManager.jumping());
+        tickUntilTheJumpEnds();
+        assertEquals(List.of("pressLeft", "releaseLeft"), osMoves);
     }
 
 }

@@ -276,6 +276,15 @@ class VisualSequenceTest {
     }
 
     @Test
+    void enterDragsAcrossTheRangeWithSmoothJumps() throws IOException {
+        MousemasterHarness harness =
+                openWithLine("vim-visual-mode.mouse.smooth-jump-enabled=true");
+        harness.keys("v l l wait-100 enter wait-500");
+        assertEquals(List.of(new Point(50, 10), new Point(79, 10)), harness.leftButtonPoints());
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
     void dollarTakesTheRectangleToTheEndOfEachLine() throws IOException {
         MousemasterHarness harness = open(1, 41);
         harness.keys("+leftctrl v -leftctrl j $");

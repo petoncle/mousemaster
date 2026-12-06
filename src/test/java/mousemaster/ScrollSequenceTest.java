@@ -1052,6 +1052,28 @@ class ScrollSequenceTest {
         assertEquals(List.of(60, 60, 60, 156), harness.wheelUnitCounts());
     }
 
+    /** The scan of the wheel event finds nothing. Then m waits for a jump, not for a scan. */
+    @Test
+    void aKeyThatWaitsForAJumpAfterAScanThatFoundNothingIsNotDropped() throws IOException {
+        Path configurationPath = Files.createTempFile("jump-after-failed-scan", ".properties");
+        Files.write(configurationPath, List.of(
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.mouse.smooth-jump-velocity=1000",
+                "text-mode.macro.click=+c -> @move-to.overlay-center @press.left @release.left",
+                "text-mode.to.idle-mode=+m"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(27, 6));
+        harness.keys("t wait-100");
+        harness.setBlocks(List.of());
+        harness.wheel();
+        harness.keys("wait-600 c m wait-2000");
+        assertEquals(2, harness.leftButtonPoints().size());
+        assertEquals("idle-mode", harness.modeName());
+    }
+
     /**
      * The scan of the first wheel event finds nothing. The second wheel event moves nothing, so the
      * last scan is still the one that found nothing.

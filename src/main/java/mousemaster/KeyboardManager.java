@@ -32,6 +32,7 @@ public class KeyboardManager {
     private static final int lastKeyEventsMinRetainCount = 128;
     private final List<KeyEventAndEaten> lastKeyEvents = new ArrayList<>();
     private final List<KeyEvent> bufferedKeyEvents = new ArrayList<>();
+    private boolean keyEventsWaitingForScan;
     /**
      * LinkedHashMap preserves insertion (press) order for correct regurgitation order
      * (e.g. shift before a, not a before shift).
@@ -154,6 +155,7 @@ public class KeyboardManager {
         comboWatcher.reset();
         macroPlayer.reset();
         bufferedKeyEvents.clear();
+        keyEventsWaitingForScan = false;
     }
 
     private void releaseKeyTheOsStoppedRepeating() {
@@ -182,7 +184,9 @@ public class KeyboardManager {
      */
     public boolean keyEvent(KeyEvent keyEvent) {
         if (hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents() ||
-            macroPlayer.playingParallel() || !bufferedKeyEvents.isEmpty()) {
+            comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
+            !bufferedKeyEvents.isEmpty()) {
+            keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
             bufferedKeyEvents.add(keyEvent);
             return true;
         }
@@ -204,15 +208,17 @@ public class KeyboardManager {
 
     /** The platform ate these key events: the OS gets what they give it from mousemaster. */
     private void replayBufferedKeyEvents() {
-        boolean pressesDropped =
+        boolean pressesDropped = keyEventsWaitingForScan &&
                 !hintManager.bufferingKeyEvents() && hintManager.overlayScanFailed();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
-               !macroPlayer.playingParallel()) {
+               !comboWatcher.waitingForJump() && !macroPlayer.playingParallel()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             if (!pressesDropped ||
                 keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key()))
                 replayKeyEvent(keyEvent);
         }
+        if (bufferedKeyEvents.isEmpty())
+            keyEventsWaitingForScan = false;
     }
 
     private void replayKeyEvent(KeyEvent keyEvent) {

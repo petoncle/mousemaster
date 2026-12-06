@@ -358,7 +358,10 @@ normal-mode.wheel.max-velocity=2000
   the next scan that is not after a wheel event.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
-  [`smootherstep`](#easings) curve. If `false`, the mouse goes there immediately.
+  [`smootherstep`](#easings) curve. A command that acts outside mousemaster, such as a click,
+  waits until the mouse is there. The commands after it, the keys that a macro sends to the app
+  and the keys you type wait with it.
+  If `false`, the mouse goes there immediately.
 - **`smooth-jump-velocity`**: The average speed of a smooth jump: the jump takes
   `distance / smooth-jump-velocity` seconds.
 

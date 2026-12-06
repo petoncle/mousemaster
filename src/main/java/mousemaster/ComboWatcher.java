@@ -1612,25 +1612,6 @@ public class ComboWatcher {
             if (commandMs > 1)
                 logger.trace("Slow command: " + commandMs + "ms for " + command);
         }
-        // Run SwitchMode commands now to avoid losing key events meant for the next mode.
-        for (int commandIndex = 0; commandIndex < commands.size(); commandIndex++) {
-            Command command = commands.get(commandIndex);
-            if (command instanceof Command.BreakComboPreparation ||
-                command instanceof Command.SwitchMode) {
-                long commandBefore = System.nanoTime();
-                Mode modeBeforeCommand = baseMode;
-                if (needsPendingMode(command))
-                    notifyPendingMutatedMode();
-                commandRunner.run(command, comboCompletingKeyEvent, multiplier);
-                switchedMode |= command instanceof Command.SwitchMode &&
-                                baseMode != modeBeforeCommand;
-                long commandMs = (System.nanoTime() - commandBefore) / 1_000_000;
-                if (commandMs > 1)
-                    logger.trace("Slow deferred command: " + commandMs + "ms for " + command);
-                commands.remove(commandIndex);
-                commandIndex--;
-            }
-        }
         if (takesMultiplier)
             multiplierNumbers.clear();
         commandsWaitingForJump.addAll(commands);
@@ -1656,6 +1637,10 @@ public class ComboWatcher {
         multiplierNumberEnded = false;
     }
 
+    public boolean waitingForJump() {
+        return !commandsWaitingForJump.isEmpty();
+    }
+
     /**
      * A command that changes only the state of mousemaster does not wait: a position history reads
      * the target, which is already the end of the jump.
@@ -1664,6 +1649,8 @@ public class ComboWatcher {
         if (command instanceof Command.MacroCommand macroCommand)
             return macroCommand.macro().sendsToOs();
         return !(command instanceof Command.Noop ||
+                 command instanceof Command.SwitchMode ||
+                 command instanceof Command.BreakComboPreparation ||
                  command instanceof Command.SavePosition ||
                  command instanceof Command.UnsavePosition ||
                  command instanceof Command.ToggleSavePosition ||

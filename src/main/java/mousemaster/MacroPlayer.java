@@ -76,9 +76,9 @@ public class MacroPlayer {
         private double remainingWait;
         private boolean advanced;
         /**
-         * The moves of the current parallel after a move to the OS. They play at the next
-         * update: when Ctrl+V and Backspace come in one SendInput, Notepad on Windows 11 can do
-         * the Backspace first.
+         * The moves of the current parallel that wait for a jump, or for the next update after
+         * a move to the OS: when Ctrl+V and Backspace come in one SendInput, Notepad on
+         * Windows 11 can do the Backspace first.
          */
         private List<ResolvedMacroMove> waitingMoves = List.of();
         private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
@@ -329,6 +329,8 @@ public class MacroPlayer {
 
     private boolean advance(MacroInProgress inProgress, double delta,
                             boolean playElapsedParallels) {
+        if (comboWatcher.waitingForJump())
+            return true;
         if (!inProgress.waitingMoves.isEmpty()) {
             playMoves(inProgress, inProgress.waitingMoves);
             // The wait of the parallel starts after its last move.
@@ -349,7 +351,7 @@ public class MacroPlayer {
         playingMacroNames.add(inProgress.macro.name());
         boolean parallelLeft = true;
         do {
-            if (inProgress.remainingWait > 0)
+            if (inProgress.remainingWait > 0 || comboWatcher.waitingForJump())
                 break;
             if (inProgress.currentIndex ==
                 inProgress.macro.output().parallels().size() - 1) {
@@ -421,7 +423,7 @@ public class MacroPlayer {
         for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
             ResolvedMacroMove move = moves.get(moveIndex);
             if (move.destination() == MacroMoveDestination.OS &&
-                (osMovesSent || !osMoves.isEmpty())) {
+                (comboWatcher.waitingForJump() || osMovesSent || !osMoves.isEmpty())) {
                 if (!osMoves.isEmpty())
                     keyboard.sendMovesInOrder(osMoves, true);
                 inProgress.waitingMoves = moves.subList(moveIndex, moves.size());
@@ -440,8 +442,6 @@ public class MacroPlayer {
                     if (comboWatcher.runCommands(List.of(commandMove.command()), false,
                             inProgress.comboCompletingKeyEvent))
                         comboWatcher.runLeavingModeCombos();
-                    if (stopped(inProgress))
-                        return;
                 }
                 case ResolvedKeyMacroMove keyMove -> {
                     if (keyMove.destination() == MacroMoveDestination.OS) {
@@ -518,11 +518,11 @@ public class MacroPlayer {
                                 ? new PressKeyEvent(clock.now(), keyMove.key())
                                 : new ReleaseKeyEvent(clock.now(), keyMove.key());
                         comboWatcher.keyEvent(event);
-                        if (stopped(inProgress))
-                            return;
                     }
                 }
             }
+            if (stopped(inProgress))
+                return;
         }
         // Flush remaining OS moves.
         if (!osMoves.isEmpty()) {

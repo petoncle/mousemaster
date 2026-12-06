@@ -3440,7 +3440,7 @@ public class ConfigurationParser {
             ModePropertyPath prefix, MovementConfigurationBuilder mouse, String key) {
         return switch (key) {
             case "smooth-jump-enabled" -> ModePropertyHandler.of(prefix.append("smoothJumpEnabled"), v -> Boolean.parseBoolean(v), v -> mouse.smoothJumpEnabled(v));
-            case "smooth-jump-velocity" -> ModePropertyHandler.of(prefix.append("smoothJumpVelocity"), v -> Double.parseDouble(v), v -> mouse.smoothJumpVelocity(v));
+            case "smooth-jump-velocity" -> ModePropertyHandler.of(prefix.append("smoothJumpVelocity"), v -> parseDouble(v, false, 0, Double.MAX_VALUE), v -> mouse.smoothJumpVelocity(v));
             default -> movementHandler(prefix, mouse, key);
         };
     }
@@ -4272,7 +4272,7 @@ public class ConfigurationParser {
         if (integer < min)
             throw new IllegalArgumentException(
                     "Invalid property value " + integer + ": " +
-                    " must greater than or equal to " + min);
+                    " must be greater than or equal to " + min);
         if (integer > max)
             throw new IllegalArgumentException(
                     "Invalid property value in " + integer + ": " +
@@ -4311,7 +4311,7 @@ public class ConfigurationParser {
         if (percent < min || percent == min && !minIncluded)
             throw new IllegalArgumentException(
                     "Invalid property value " + percent +
-                    ": must greater than " + min);
+                    ": must be greater than " + min);
         if (percent > max)
             throw new IllegalArgumentException(
                     "Invalid property value " + percent +
