@@ -7267,7 +7267,7 @@
             "mousemaster.IndicatorShape",
             "double",
             "double",
-            "double",
+            "mousemaster.BorderRadius",
             "java.util.List",
             "double",
             "double",

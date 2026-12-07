@@ -144,7 +144,7 @@ public class ConfigurationParser {
         layer.shape(IndicatorShape.CIRCLE)
              .size(26)
              .aspectRatio(1)
-             .borderRadius(0)
+             .borderRadius(BorderRadius.of(0))
              .points(List.of())
              .x(0)
              .y(0)
@@ -3589,7 +3589,7 @@ public class ConfigurationParser {
             case "edge-count" -> throw new IllegalArgumentException(layerName + ".edge-count has been removed: use " + layerName + ".shape=circle, triangle, rectangle, star or path instead");
             case "shape" -> ModePropertyHandler.of(prefix.append("shape"), v -> IndicatorShape.fromString(v), v -> layer.shape(v));
             case "aspect-ratio" -> ModePropertyHandler.of(prefix.append("aspectRatio"), v -> parseDouble(v, false, 0, 100), v -> layer.aspectRatio(v));
-            case "border-radius" -> ModePropertyHandler.of(prefix.append("borderRadius"), v -> parseDouble(v, true, 0, 1000), v -> layer.borderRadius(v));
+            case "border-radius" -> ModePropertyHandler.of(prefix.append("borderRadius"), v -> parseBorderRadius(v), v -> layer.borderRadius(v));
             case "points" -> ModePropertyHandler.of(prefix.append("points"), v -> parsePoints(v), v -> layer.points(v));
             case "x" -> ModePropertyHandler.of(prefix.append("x"), v -> parseDouble(v, true, -10_000, 10_000), v -> layer.x(v));
             case "y" -> ModePropertyHandler.of(prefix.append("y"), v -> parseDouble(v, true, -10_000, 10_000), v -> layer.y(v));
@@ -4317,6 +4317,16 @@ public class ConfigurationParser {
                     "Invalid property value " + percent +
                     ": must be less than or equal to " + max);
         return percent;
+    }
+
+    private static BorderRadius parseBorderRadius(String propertyValue) {
+        List<Double> radii = Arrays.stream(propertyValue.split("\\s+"))
+                                   .map(value -> parseDouble(value, true, 0, 1000))
+                                   .toList();
+        if (radii.size() > 4)
+            throw new IllegalArgumentException(
+                    "Invalid property value " + propertyValue + ": expected one to four radii");
+        return BorderRadius.of(radii);
     }
 
     private static List<Key> parseKeyList(String propertyValue,

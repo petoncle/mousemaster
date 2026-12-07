@@ -1435,12 +1435,10 @@ public final class IndicatorRenderer {
             QPainterPath path = new QPainterPath();
             switch (layer.shape()) {
                 case CIRCLE -> path.addEllipse(left, top, boxWidth, boxHeight);
-                case RECTANGLE -> path.addRoundedRect(left, top, boxWidth, boxHeight,
-                        layer.borderRadius() * scale, layer.borderRadius() * scale,
-                        Qt.SizeMode.AbsoluteSize);
+                case RECTANGLE -> addRectangle(path, left, top, left + boxWidth, top + boxHeight);
                 case TRIANGLE, STAR, PATH ->
                         addPolygon(path, corners(points(layer), left, top, boxWidth, boxHeight),
-                                layer.borderRadius() * scale);
+                                layer.borderRadius().radii().getFirst() * scale);
                 case LINE -> {
                     path.moveTo(left, top + boxHeight / 2);
                     path.lineTo(left + boxWidth, top + boxHeight / 2);
@@ -1652,17 +1650,19 @@ public final class IndicatorRenderer {
             double right = box.right();
             double bottom = box.bottom();
             box.dispose();
-            double radius = Math.min(layer.borderRadius() * scale,
-                    Math.min(right - left, bottom - top) / 2);
-            List<Point> starts = List.of(new Point(left + radius, top),
-                    new Point(right, top + radius), new Point(right - radius, bottom),
-                    new Point(left, bottom - radius));
-            List<Point> ends = List.of(new Point(right - radius, top),
-                    new Point(right, bottom - radius), new Point(left + radius, bottom),
-                    new Point(left, top + radius));
-            List<Point> cornerTopLefts = List.of(new Point(right - 2 * radius, top),
-                    new Point(right - 2 * radius, bottom - 2 * radius),
-                    new Point(left, bottom - 2 * radius), new Point(left, top));
+            List<Double> xRadii = cornerRadii(right - left);
+            List<Double> yRadii = cornerRadii(bottom - top);
+            List<Point> starts = List.of(new Point(left + xRadii.get(0), top),
+                    new Point(right, top + yRadii.get(1)),
+                    new Point(right - xRadii.get(2), bottom),
+                    new Point(left, bottom - yRadii.get(3)));
+            List<Point> ends = List.of(new Point(right - xRadii.get(1), top),
+                    new Point(right, bottom - yRadii.get(2)),
+                    new Point(left + xRadii.get(3), bottom),
+                    new Point(left, top + yRadii.get(0)));
+            List<Point> cornerTopLefts = List.of(new Point(right - 2 * xRadii.get(1), top),
+                    new Point(right - 2 * xRadii.get(2), bottom - 2 * yRadii.get(2)),
+                    new Point(left, bottom - 2 * yRadii.get(3)), new Point(left, top));
             RectangleEdge[] clockwiseEdges = RectangleEdge.values();
             int first = 0;
             while (!edges.contains(clockwiseEdges[first]) ||
@@ -1678,10 +1678,40 @@ public final class IndicatorRenderer {
                 edgesPath.lineTo(ends.get(index).x(), ends.get(index).y());
                 if (step < 3 && edges.contains(clockwiseEdges[(index + 1) % 4]))
                     edgesPath.arcTo(cornerTopLefts.get(index).x(),
-                            cornerTopLefts.get(index).y(), 2 * radius, 2 * radius,
-                            90 - 90 * index, -90);
+                            cornerTopLefts.get(index).y(), 2 * xRadii.get((index + 1) % 4),
+                            2 * yRadii.get((index + 1) % 4), 90 - 90 * index, -90);
             }
             return edgesPath;
+        }
+
+        /** As QPainterPath.addRoundedRect, with the radius of each corner. */
+        private void addRectangle(QPainterPath path, double left, double top, double right,
+                                  double bottom) {
+            List<Double> xRadii = cornerRadii(right - left);
+            List<Double> yRadii = cornerRadii(bottom - top);
+            path.moveTo(left, top + yRadii.get(0));
+            addCorner(path, left, top, xRadii.get(0), yRadii.get(0), 180);
+            addCorner(path, right - 2 * xRadii.get(1), top, xRadii.get(1), yRadii.get(1), 90);
+            addCorner(path, right - 2 * xRadii.get(2), bottom - 2 * yRadii.get(2),
+                    xRadii.get(2), yRadii.get(2), 0);
+            addCorner(path, left, bottom - 2 * yRadii.get(3), xRadii.get(3), yRadii.get(3), 270);
+            path.closeSubpath();
+        }
+
+        /** Qt draws no arc in an empty rectangle. */
+        private static void addCorner(QPainterPath path, double left, double top, double xRadius,
+                                      double yRadius, double startAngle) {
+            if (xRadius == 0 || yRadius == 0)
+                path.lineTo(left, top);
+            else
+                path.arcTo(left, top, 2 * xRadius, 2 * yRadius, startAngle, -90);
+        }
+
+        /** As Qt, a radius is at most half the side. */
+        private List<Double> cornerRadii(double side) {
+            return layer.borderRadius().radii().stream()
+                        .map(radius -> Math.min(radius * scale, side / 2))
+                        .toList();
         }
 
         private void drawShape(QPainter painter, QColor fillColor, QColor strokeColor) {

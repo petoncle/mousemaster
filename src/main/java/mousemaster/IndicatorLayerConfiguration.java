@@ -10,7 +10,7 @@ import java.util.Map;
 
 public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           IndicatorShape shape, double size,
-                                          double aspectRatio, double borderRadius,
+                                          double aspectRatio, BorderRadius borderRadius,
                                           List<Point> points, double x, double y,
                                           double distance, double angle,
                                           double rotation, Color fillColor,
@@ -77,7 +77,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private Double size;
         private IndicatorShape shape;
         private Double aspectRatio;
-        private Double borderRadius;
+        private BorderRadius borderRadius;
         private List<Point> points;
         private Double x;
         private Double y;
@@ -184,12 +184,12 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return aspectRatio;
         }
 
-        public IndicatorLayerConfigurationBuilder borderRadius(double borderRadius) {
+        public IndicatorLayerConfigurationBuilder borderRadius(BorderRadius borderRadius) {
             this.borderRadius = borderRadius;
             return this;
         }
 
-        public Double borderRadius() {
+        public BorderRadius borderRadius() {
             return borderRadius;
         }
 

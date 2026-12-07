@@ -58,6 +58,8 @@ public record Timeline(String animationName, List<Keyframe> keyframes) {
                                           color.hexColors().size() ==
                                           toColor.hexColors().size() ->
                     color.mix(toColor, t);
+            case BorderRadius radius when to instanceof BorderRadius toRadius ->
+                    radius.mix(toRadius, t);
             default -> t < 1 ? from : to;
         };
     }

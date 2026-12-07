@@ -185,6 +185,20 @@ class AnimationTest {
     }
 
     @Test
+    void aBorderRadiusGoesThroughTheRadiiBetweenItsKeyframes() {
+        load("round-animation.duration-millis=100",
+                "idle-mode.start.round-animation=+a",
+                "idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.border-radius=0 | _{roundanimation} -> 0% 0; 100% 10");
+        tap("a");
+        for (int i = 0; i < 110; i++)
+            tick(0.001);
+        assertTrue(drawn.stream().anyMatch(layer -> layer != null &&
+                layer.borderRadius().radii().getFirst() > 0 &&
+                layer.borderRadius().radii().getFirst() < 10));
+    }
+
+    @Test
     void aTextShowsTheKeyThatMatchedItsAliasInPlace() {
         load("key-alias.move=i j",
                 "keycast-animation.duration-millis=100",

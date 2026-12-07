@@ -156,7 +156,7 @@ class IndicatorLayerTest {
                 "idle-mode.path-indicator.points=0,0 10,0 5,8").modeMap().get(Mode.IDLE_MODE_NAME);
         assertEquals(IndicatorShape.RECTANGLE, layer(mode, "indicator").shape());
         assertEquals(2, layer(mode, "indicator").aspectRatio());
-        assertEquals(4, layer(mode, "indicator").borderRadius());
+        assertEquals(BorderRadius.of(4), layer(mode, "indicator").borderRadius());
         assertEquals(IndicatorShape.PATH, layer(mode, "path-indicator").shape());
         assertEquals(List.of(new Point(0, 0), new Point(10, 0), new Point(5, 8)),
                 layer(mode, "path-indicator").points());
@@ -167,6 +167,19 @@ class IndicatorLayerTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> parse("idle-mode.indicator.edge-count=6"));
         assertTrue(e.getMessage().contains("shape"), e.getMessage());
+    }
+
+    @Test
+    void aRectangleHasTheRadiusOfEachCornerInTheOrderOfCss() {
+        assertEquals(List.of(1d, 2d, 1d, 2d), radii("1 2"));
+        assertEquals(List.of(1d, 2d, 3d, 2d), radii("1 2 3"));
+        assertEquals(List.of(0d, 0d, 8d, 8d), radii("0 0 8 8"));
+        assertThrows(IllegalArgumentException.class, () -> radii("1 2 3 0 1"));
+    }
+
+    private static List<Double> radii(String borderRadius) {
+        return layer(parse("idle-mode.indicator.border-radius=" + borderRadius).modeMap()
+                .get(Mode.IDLE_MODE_NAME), "indicator").borderRadius().radii();
     }
 
     @Test

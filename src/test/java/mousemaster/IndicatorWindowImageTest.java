@@ -270,6 +270,23 @@ class IndicatorWindowImageTest {
                 inkedHeight(strip, window.x() + window.width() / 2));
     }
 
+    /** The rectangle is 40 wide, in the top-left corner of the window. */
+    @Test
+    void aRectangleRoundsEachCornerWithItsRadius() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        WindowImage image = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.size=40", "idle-mode.indicator.fill-opacity=1",
+                        "idle-mode.indicator.stroke-thickness=0",
+                        "idle-mode.indicator.border-radius=0 0 12 12",
+                        "idle-mode.indicator.position=active-window-top-left"),
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400))));
+        assertTrue(inked(image, 201, 301));
+        assertTrue(inked(image, 238, 301));
+        assertFalse(inked(image, 201, 338));
+        assertFalse(inked(image, 238, 338));
+        assertTrue(inked(image, 220, 338));
+    }
+
     @Test
     void aRectangleHasTheStrokeOnlyOnItsStrokeEdges() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
