@@ -1,5 +1,6 @@
 package mousemaster.renderer;
 
+import io.qt.core.Qt;
 import io.qt.gui.QImage;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
@@ -83,7 +84,11 @@ class PreWarmedHintMeshTest {
 
     private static boolean buildPendingAfterPreWarmedShow(boolean grid) throws IOException {
         HintMesh hintMesh = hintMesh(grid);
-        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(TransparentWindow::new, null, () -> {
+        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(() -> {
+            TransparentWindow window = new TransparentWindow();
+            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            return window;
+        }, null, () -> {
         });
         hintMeshRenderer.preWarmHintMesh(hintMesh, zoom, Set.of(screen));
         hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
