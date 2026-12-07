@@ -1,10 +1,14 @@
 package mousemaster;
 
+import mousemaster.BorderRadius.CornerRadius;
 import mousemaster.IndicatorPosition.PointIndicatorPosition;
 import mousemaster.IndicatorPosition.PositionHistoryIndicatorPosition;
 import mousemaster.renderer.IndicatorRenderer;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -171,15 +175,39 @@ class IndicatorLayerTest {
 
     @Test
     void aRectangleHasTheRadiusOfEachCornerInTheOrderOfCss() {
-        assertEquals(List.of(1d, 2d, 1d, 2d), radii("1 2"));
-        assertEquals(List.of(1d, 2d, 3d, 2d), radii("1 2 3"));
-        assertEquals(List.of(0d, 0d, 8d, 8d), radii("0 0 8 8"));
-        assertThrows(IllegalArgumentException.class, () -> radii("1 2 3 0 1"));
+        CornerRadius zero = new CornerRadius(0, false);
+        CornerRadius one = new CornerRadius(1, false);
+        CornerRadius two = new CornerRadius(2, false);
+        CornerRadius three = new CornerRadius(3, false);
+        CornerRadius activeWindow = new CornerRadius(0, true);
+        assertEquals(List.of(one, two, one, two), cornerRadii("1 2"));
+        assertEquals(List.of(one, two, three, two), cornerRadii("1 2 3"));
+        assertEquals(List.of(zero, zero, activeWindow, activeWindow),
+                cornerRadii("0 0 active-window active-window"));
+        assertThrows(IllegalArgumentException.class, () -> cornerRadii("1 2 3 0 1"));
     }
 
-    private static List<Double> radii(String borderRadius) {
+    private static List<CornerRadius> cornerRadii(String borderRadius) {
         return layer(parse("idle-mode.indicator.border-radius=" + borderRadius).modeMap()
-                .get(Mode.IDLE_MODE_NAME), "indicator").borderRadius().radii();
+                .get(Mode.IDLE_MODE_NAME), "indicator").borderRadius().cornerRadii();
+    }
+
+    /** A radius of 0 is a window with square corners, as a maximized one. */
+    @Test
+    void anActiveWindowCornerHasTheRadiusOfTheCornersOfTheActiveWindow() throws IOException {
+        Path configurationPath = Files.createTempFile("active-window-radius", ".properties");
+        Files.write(configurationPath,
+                List.of("idle-mode.indicator.border-radius=4 4 active-window active-window"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        for (double windowRadius : new double[]{8, 0}) {
+            harness.setActiveWindowCornerRadius(windowRadius);
+            harness.keys("wait-16");
+            assertEquals(List.of(new CornerRadius(4, false), new CornerRadius(4, false),
+                            new CornerRadius(windowRadius, true),
+                            new CornerRadius(windowRadius, true)),
+                    harness.drawnIndicator().layerByName().get("indicator").borderRadius()
+                           .cornerRadii(), "" + windowRadius);
+        }
     }
 
     @Test

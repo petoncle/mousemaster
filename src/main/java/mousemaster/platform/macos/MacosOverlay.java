@@ -227,6 +227,11 @@ public class MacosOverlay implements Overlay {
     }
 
     @Override
+    public double activeWindowCornerRadius() {
+        return MacosAccessibility.focusedWindowCornerRadius();
+    }
+
+    @Override
     public long activeWindowId() {
         return MacosAccessibility.focusedWindowHash();
     }

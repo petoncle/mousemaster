@@ -10,6 +10,9 @@ import java.util.List;
 public final class MacosWindowList {
 
     private static final CoreFoundation coreFoundation = CoreFoundation.INSTANCE;
+    private static final SkyLight skyLight = SkyLight.INSTANCE;
+
+    static final boolean cornerRadiusKnown = SkyLight.hasCornerRadii();
 
     private static final Pointer ownerProcessIdKey = string("kCGWindowOwnerPID");
     private static final Pointer boundsKey = string("kCGWindowBounds");
@@ -34,6 +37,36 @@ public final class MacosWindowList {
      * Only the normal window layer, which leaves out the menu bar extras, the window
      * server's own indicators and the lock screen, none of which a hint should land on.
      */
+    static double cornerRadius(int windowId) {
+        Pointer number = coreFoundation.CFNumberCreate(null, CoreFoundation.intType,
+                new int[]{windowId});
+        Pointer windowIds = coreFoundation.CFArrayCreate(null, new Pointer[]{number}, 1,
+                CoreFoundation.typeArrayCallBacks);
+        Pointer query = skyLight.SLSWindowQueryWindows(skyLight.SLSMainConnectionID(),
+                windowIds, 0);
+        Pointer iterator = skyLight.SLSWindowQueryResultCopyWindows(query);
+        try {
+            if (skyLight.SLSWindowIteratorAdvance(iterator) == 0)
+                return 0;
+            Pointer radii = skyLight.SLSWindowIteratorGetCornerRadii(iterator);
+            try {
+                double[] radius = new double[1];
+                coreFoundation.CFNumberGetValue(coreFoundation.CFArrayGetValueAtIndex(radii, 0),
+                        CoreFoundation.doubleType, radius);
+                return radius[0];
+            }
+            finally {
+                coreFoundation.CFRelease(radii);
+            }
+        }
+        finally {
+            coreFoundation.CFRelease(iterator);
+            coreFoundation.CFRelease(query);
+            coreFoundation.CFRelease(windowIds);
+            coreFoundation.CFRelease(number);
+        }
+    }
+
     public static List<OnScreenWindow> onScreenWindows() {
         Pointer list = CoreGraphics.INSTANCE.CGWindowListCopyWindowInfo(
                 CoreGraphics.windowListOnScreenOnly |

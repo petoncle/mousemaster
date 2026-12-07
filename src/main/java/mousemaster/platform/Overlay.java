@@ -36,6 +36,9 @@ public interface Overlay {
 
     Rectangle activeWindowRectangle();
 
+    /** 0 when the corners of the active window are square. */
+    double activeWindowCornerRadius();
+
     long activeWindowId();
 
     void setIndicator(IndicatorConfiguration indicator,

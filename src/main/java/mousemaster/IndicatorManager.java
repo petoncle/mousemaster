@@ -248,7 +248,13 @@ public class IndicatorManager implements ModeListener, ComboListener {
             if (text.contains(IndicatorLayerConfiguration.copiedLineCountPlaceholder))
                 text = text.replace(IndicatorLayerConfiguration.copiedLineCountPlaceholder,
                         String.valueOf(hintManager.copiedLineCount()));
-            return text.equals(layer.text()) ? layer : layer.builder().text(text).build();
+            BorderRadius borderRadius =
+                    layer.enabled() && layer.borderRadius().hasActiveWindowCorner() ?
+                            layer.borderRadius().withActiveWindowLength(
+                                    overlay.activeWindowCornerRadius()) :
+                            layer.borderRadius();
+            return text.equals(layer.text()) && borderRadius.equals(layer.borderRadius()) ?
+                    layer : layer.builder().text(text).borderRadius(borderRadius).build();
         });
         return new IndicatorConfiguration(indicator.renderAsCursor(),
                 indicator.excludeFromCapture(), layerByName);

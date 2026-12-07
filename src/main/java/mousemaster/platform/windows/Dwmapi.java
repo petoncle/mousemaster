@@ -11,19 +11,26 @@ public interface Dwmapi extends StdCallLibrary {
 
     Dwmapi INSTANCE = Native.loadLibrary("dwmapi", Dwmapi.class);
 
-    boolean DwmGetWindowAttribute(WinDef.HWND hwnd, int dwAttribute, WinDef.RECT pRect, int cbAttribute);
+    /** 0 on success. */
+    int DwmGetWindowAttribute(WinDef.HWND hwnd, int dwAttribute, WinDef.RECT pRect, int cbAttribute);
 
-    boolean DwmGetWindowAttribute(WinDef.HWND hwnd, int dwAttribute,
-                                  IntByReference pvAttribute, int cbAttribute);
+    /** 0 on success. */
+    int DwmGetWindowAttribute(WinDef.HWND hwnd, int dwAttribute,
+                              IntByReference pvAttribute, int cbAttribute);
 
-    boolean DwmSetWindowAttribute(WinDef.HWND hwnd, int dwAttribute,
-                                  IntByReference pvAttribute, int cbAttribute);
+    /** 0 on success. */
+    int DwmSetWindowAttribute(WinDef.HWND hwnd, int dwAttribute,
+                              IntByReference pvAttribute, int cbAttribute);
 
     void DwmFlush();
 
     int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     int DWMWA_CLOAK = 13;
     int DWMWA_CLOAKED = 14;
+    int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    int DWMWCP_DONOTROUND = 1;
+    int DWMWCP_ROUND = 2;
+    int DWMWCP_ROUNDSMALL = 3;
 
     /**
      * A cloaked window stays shown and keeps its place in the z order, but it is not on the

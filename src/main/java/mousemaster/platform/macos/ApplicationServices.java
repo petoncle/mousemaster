@@ -35,6 +35,9 @@ public interface ApplicationServices extends Library {
     /** 0 on success. */
     int AXUIElementGetPid(Pointer element, int[] processId);
 
+    /** 0 on success. Undocumented: gives the window number that SkyLight takes. */
+    int _AXUIElementGetWindow(Pointer element, int[] windowId);
+
     /** Writes the components of a point, a size or a rectangle, avoiding a struct return. */
     boolean AXValueGetValue(Pointer value, int type, double[] components);
 

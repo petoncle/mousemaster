@@ -8791,6 +8791,13 @@
     {
       "type": {
         "proxy": [
+          "mousemaster.platform.macos.SkyLight"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
           "mousemaster.platform.macos.CoreFoundation"
         ]
       }

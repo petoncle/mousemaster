@@ -194,8 +194,8 @@ class AnimationTest {
         for (int i = 0; i < 110; i++)
             tick(0.001);
         assertTrue(drawn.stream().anyMatch(layer -> layer != null &&
-                layer.borderRadius().radii().getFirst() > 0 &&
-                layer.borderRadius().radii().getFirst() < 10));
+                layer.borderRadius().cornerRadii().getFirst().length() > 0 &&
+                layer.borderRadius().cornerRadii().getFirst().length() < 10));
     }
 
     @Test

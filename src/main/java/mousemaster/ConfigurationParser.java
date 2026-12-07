@@ -1,6 +1,7 @@
 package mousemaster;
 
 import ch.qos.logback.classic.Level;
+import mousemaster.BorderRadius.CornerRadius;
 import mousemaster.ComboMove.KeyComboMove;
 import mousemaster.ComboMove.PressComboMove;
 import mousemaster.HideCursor.HideCursorBuilder;
@@ -4320,9 +4321,12 @@ public class ConfigurationParser {
     }
 
     private static BorderRadius parseBorderRadius(String propertyValue) {
-        List<Double> radii = Arrays.stream(propertyValue.split("\\s+"))
-                                   .map(value -> parseDouble(value, true, 0, 1000))
-                                   .toList();
+        List<CornerRadius> radii = Arrays.stream(propertyValue.split("\\s+"))
+                                         .map(value -> value.equals(BorderRadius.activeWindow) ?
+                                                 new CornerRadius(0, true) :
+                                                 new CornerRadius(parseDouble(value, true, 0, 1000),
+                                                         false))
+                                         .toList();
         if (radii.size() > 4)
             throw new IllegalArgumentException(
                     "Invalid property value " + propertyValue + ": expected one to four radii");

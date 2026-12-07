@@ -68,6 +68,7 @@ class MousemasterHarness {
     private List<TextBlock> blocks;
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
+    private double activeWindowCornerRadius;
     private boolean darkTheme;
     private String clipboardText = "";
     private int mouseX = screenRectangle.width() / 2;
@@ -286,6 +287,10 @@ class MousemasterHarness {
         this.darkTheme = darkTheme;
     }
 
+    void setActiveWindowCornerRadius(double activeWindowCornerRadius) {
+        this.activeWindowCornerRadius = activeWindowCornerRadius;
+    }
+
     void setCapslockOn(boolean capslockOn) {
         keyboardManager.setCapslockOn(capslockOn);
     }
@@ -428,6 +433,7 @@ class MousemasterHarness {
         Overlay overlay = proxy(Overlay.class, (method, args) -> switch (method.getName()) {
             case "activeWindowRectangle" -> activeWindowRectangle;
             case "activeWindowId" -> activeWindowId;
+            case "activeWindowCornerRadius" -> activeWindowCornerRadius;
             case "canZoom" -> true;
             case "darkTheme" -> darkTheme;
             case "desktopChanges" -> desktopChanges;

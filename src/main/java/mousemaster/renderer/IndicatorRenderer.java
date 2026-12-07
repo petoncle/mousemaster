@@ -1438,7 +1438,7 @@ public final class IndicatorRenderer {
                 case RECTANGLE -> addRectangle(path, left, top, left + boxWidth, top + boxHeight);
                 case TRIANGLE, STAR, PATH ->
                         addPolygon(path, corners(points(layer), left, top, boxWidth, boxHeight),
-                                layer.borderRadius().radii().getFirst() * scale);
+                                layer.borderRadius().cornerRadii().getFirst().length() * scale);
                 case LINE -> {
                     path.moveTo(left, top + boxHeight / 2);
                     path.lineTo(left + boxWidth, top + boxHeight / 2);
@@ -1709,8 +1709,8 @@ public final class IndicatorRenderer {
 
         /** As Qt, a radius is at most half the side. */
         private List<Double> cornerRadii(double side) {
-            return layer.borderRadius().radii().stream()
-                        .map(radius -> Math.min(radius * scale, side / 2))
+            return layer.borderRadius().cornerRadii().stream()
+                        .map(cornerRadius -> Math.min(cornerRadius.length() * scale, side / 2))
                         .toList();
         }
 

@@ -178,6 +178,29 @@ public class WindowsOverlay implements Overlay {
         return window;
     }
 
+    /** Windows 11 rounds a window that is neither maximized nor snapped: 8, or 4 for small
+     *  corners. By default, a window with no caption and no sizing border, as in full screen,
+     *  has square corners. Windows 10 has no corner preference. */
+    @Override
+    public double activeWindowCornerRadius() {
+        WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
+        IntByReference cornerPreference = new IntByReference();
+        if (foregroundWindow == null ||
+            Dwmapi.INSTANCE.DwmGetWindowAttribute(foregroundWindow,
+                    Dwmapi.DWMWA_WINDOW_CORNER_PREFERENCE, cornerPreference, 4) != 0 ||
+            ExtendedUser32.INSTANCE.IsZoomed(foregroundWindow) ||
+            ExtendedUser32.INSTANCE.IsWindowArranged(foregroundWindow))
+            return 0;
+        int style = User32.INSTANCE.GetWindowLong(foregroundWindow, WinUser.GWL_STYLE);
+        return switch (cornerPreference.getValue()) {
+            case Dwmapi.DWMWCP_DONOTROUND -> 0;
+            case Dwmapi.DWMWCP_ROUND -> 8;
+            case Dwmapi.DWMWCP_ROUNDSMALL -> 4;
+            default -> (style & WinUser.WS_CAPTION) == WinUser.WS_CAPTION ||
+                       (style & WinUser.WS_THICKFRAME) != 0 ? 8 : 0;
+        };
+    }
+
     @Override
     public long activeWindowId() {
         WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();

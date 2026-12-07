@@ -17,6 +17,11 @@ public interface ExtendedUser32 extends User32 {
     ExtendedUser32 INSTANCE =
             Native.load("user32", ExtendedUser32.class, W32APIOptions.DEFAULT_OPTIONS);
 
+    boolean IsZoomed(HWND hWnd);
+
+    /** True when the window is snapped. */
+    boolean IsWindowArranged(HWND hWnd);
+
     int WS_EX_NOACTIVATE = 0x08000000;
     int WS_EX_TOOLWINDOW = 0x00000080;
     int WS_EX_LAYERED = 0x00080000;

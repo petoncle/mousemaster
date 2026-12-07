@@ -34,6 +34,7 @@ public final class MacosAccessibility {
     private static final Pointer childrenAttribute = string("AXChildren");
     private static final Pointer roleAttribute = string("AXRole");
     private static final Pointer windowsAttribute = string("AXWindows");
+    private static final Pointer fullScreenAttribute = string("AXFullScreen");
     private static final Pointer enhancedUserInterfaceAttribute =
             string("AXEnhancedUserInterface");
 
@@ -110,6 +111,36 @@ public final class MacosAccessibility {
         }
         finally {
             coreFoundation.CFRelease(window);
+        }
+    }
+
+    /** Before macOS 26, the window server knows no radius, and a standard window has 10
+     *  points. */
+    public static double focusedWindowCornerRadius() {
+        Pointer window = focusedWindow();
+        if (window == null)
+            return 0;
+        try {
+            if (!MacosWindowList.cornerRadiusKnown)
+                return fullScreen(window) ? 0 : 10;
+            int[] windowId = new int[1];
+            return applicationServices._AXUIElementGetWindow(window, windowId) == 0 ?
+                    MacosWindowList.cornerRadius(windowId[0]) : 0;
+        }
+        finally {
+            coreFoundation.CFRelease(window);
+        }
+    }
+
+    private static boolean fullScreen(Pointer window) {
+        Pointer fullScreen = copy(window, fullScreenAttribute);
+        if (fullScreen == null)
+            return false;
+        try {
+            return coreFoundation.CFBooleanGetValue(fullScreen);
+        }
+        finally {
+            coreFoundation.CFRelease(fullScreen);
         }
     }
 

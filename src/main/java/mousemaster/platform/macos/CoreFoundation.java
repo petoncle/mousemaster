@@ -24,6 +24,10 @@ public interface CoreFoundation extends Library {
 
     boolean CFNumberGetValue(Pointer number, int type, int[] value);
 
+    Pointer CFNumberCreate(Pointer allocator, int type, int[] value);
+
+    Pointer CFArrayCreate(Pointer allocator, Pointer[] values, long count, Pointer callBacks);
+
     long CFArrayGetCount(Pointer array);
 
     Pointer CFArrayGetValueAtIndex(Pointer array, long index);
@@ -48,6 +52,8 @@ public interface CoreFoundation extends Library {
     Pointer anyHost = library.getGlobalVariableAddress("kCFPreferencesAnyHost").getPointer(0);
 
     Pointer booleanTrue = library.getGlobalVariableAddress("kCFBooleanTrue").getPointer(0);
+
+    Pointer typeArrayCallBacks = library.getGlobalVariableAddress("kCFTypeArrayCallBacks");
 
     Pointer runLoopCommonModes =
             library.getGlobalVariableAddress("kCFRunLoopCommonModes").getPointer(0);
