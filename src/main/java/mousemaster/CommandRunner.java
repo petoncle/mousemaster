@@ -70,11 +70,13 @@ public class CommandRunner {
                command instanceof MoveRangeToBracketPair ||
                command instanceof MoveRangeToQuotes ||
                command instanceof MoveRangeToTag ||
+               command instanceof MoveRangeToMatch ||
                command instanceof WheelToViewportCenter || command instanceof WheelToViewportTop ||
                command instanceof WheelToViewportBottom ||
                command instanceof MoveToFirstHint || command instanceof MoveTargetToFirstHint ||
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
                command instanceof CycleNextPattern || command instanceof CyclePreviousPattern ||
+               command instanceof CycleFirstPattern || command instanceof CycleLastPattern ||
                command instanceof MoveCaretToNextObjectStart ||
                command instanceof MoveCaretToPreviousObjectStart ||
                command instanceof MoveCaretToNextObjectEnd ||
@@ -209,8 +211,10 @@ public class CommandRunner {
             case MoveRangeToBracketPair moveRangeToBracketPair -> hintManager.moveRangeToBracketPair(moveRangeToBracketPair.bracketPair(), moveRangeToBracketPair.outer(), multiplier);
             case MoveRangeToQuotes moveRangeToQuotes -> hintManager.moveRangeToQuotes(moveRangeToQuotes.quote(), moveRangeToQuotes.outer(), multiplier);
             case MoveRangeToTag moveRangeToTag -> hintManager.moveRangeToTag(moveRangeToTag.outer(), multiplier);
+            case MoveRangeToMatch moveRangeToMatch -> hintManager.moveRangeToMatch(moveRangeToMatch.forward(), multiplier);
             case SwapRange swapRange -> hintManager.swapRange();
             case CopyRange copyRange -> hintManager.copyRange(platform);
+            case CopyRangePattern copyRangePattern -> hintManager.copyRangePattern(copyRangePattern.wholeWord(), platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);
@@ -252,6 +256,8 @@ public class CommandRunner {
             case CyclePreviousHint cyclePreviousHint -> hintManager.cycleHint(false, multiplier);
             case CycleNextPattern(String patternName) -> hintManager.cyclePattern(patternName, true, multiplier);
             case CyclePreviousPattern(String patternName) -> hintManager.cyclePattern(patternName, false, multiplier);
+            case CycleFirstPattern(String patternName) -> hintManager.cycleFirstOrLastPattern(patternName, true, multiplier);
+            case CycleLastPattern(String patternName) -> hintManager.cycleFirstOrLastPattern(patternName, false, multiplier);
 
             case StartAnimation(String animationName) -> animationPlayer.start(animationName);
             case StopAnimation(String animationName) -> animationPlayer.stop(animationName);

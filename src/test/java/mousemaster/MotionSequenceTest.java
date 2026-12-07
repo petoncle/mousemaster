@@ -29,6 +29,10 @@ class MotionSequenceTest {
     private static final List<String> code = List.of(
             "total = sum(a, b) + foo_bar.baz();",
             "if (total > 10) return;");
+    private static final List<String> words = List.of(
+            "A short line sits between two long lines here.",
+            "The café and the cafés, a café.",
+            "x.y = a.b(x.y);");
     private static final List<String> wide = List.of(
             "ab中cd ef",
             "abcdefgh");
@@ -1213,6 +1217,204 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter +leftctrl l -leftctrl / t");
         assertMarksOfTheMatchesShow(harness, true);
+    }
+
+    /** vim 9.2: * on was goes to the other was, then back to the first one. */
+    @Test
+    void starGoesToTheNextMatchOfTheWordAndWraps() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 3);
+        harness.keys("+leftshift 8 -leftshift");
+        assertEquals(middle(prose, 1, 29), harness.target());
+        harness.keys("+leftshift 8 -leftshift");
+        assertEquals(middle(prose, 1, 3), harness.target());
+    }
+
+    @Test
+    void starInTheMiddleOfAWordSearchesTheWord() throws IOException {
+        assertEquals(middle(prose, 1, 29), targetAfter(prose, 1, 4, "+leftshift 8 -leftshift"));
+    }
+
+    /** The count goes to the search and not to the word: the second match after the. */
+    @Test
+    void aCountBeforeStarSkipsMatches() throws IOException {
+        assertEquals(middle(prose, 1, 33), targetAfter(prose, 0, 31, "2 +leftshift 8 -leftshift"));
+    }
+
+    /** vim 9.2: # goes from the start of the word, and n then goes on backward. */
+    @Test
+    void hashGoesToTheMatchBeforeAndNThenSearchesBackward() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 34);
+        harness.keys("+leftshift 3 -leftshift");
+        assertEquals(middle(prose, 1, 7), harness.target());
+        harness.keys("n");
+        assertEquals(middle(prose, 0, 31), harness.target());
+    }
+
+    /** vim 9.2: * finds only the whole word line, and g* also finds lines. */
+    @Test
+    void starFindsTheWholeWordAndGStarAlsoTheLongerWords() throws IOException {
+        assertEquals(middle(words, 0, 8), targetAfter(words, 0, 8, "+leftshift 8 -leftshift"));
+        assertEquals(middle(words, 0, 35), targetAfter(words, 0, 8, "g +leftshift 8 -leftshift"));
+    }
+
+    @Test
+    void starFindsTheWholeWordWithALetterWithADiacritic() throws IOException {
+        assertEquals(middle(words, 1, 26), targetAfter(words, 1, 5, "+leftshift 8 -leftshift"));
+    }
+
+    /** vim searches the word y after the period. Here the word is the period, and only it. */
+    @Test
+    void starOnASignSearchesTheSign() throws IOException {
+        assertEquals(middle(words, 2, 7), targetAfter(words, 2, 1, "+leftshift 8 -leftshift"));
+    }
+
+    @Test
+    void starCopiesTheWordOnlyToTheSearch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 3);
+        harness.setClipboardText("clipboard");
+        harness.keys("+leftshift 8 -leftshift");
+        assertEquals("clipboard", harness.clipboardText());
+        harness.keys("n");
+        assertEquals(middle(prose, 1, 3), harness.target());
+    }
+
+    /** vim 9.2: gD goes to the first total, and n then to the next one. */
+    @Test
+    void gShiftDGoesToTheFirstMatchOfTheText() throws IOException {
+        MousemasterHarness harness = open(code, 1, 4);
+        harness.keys("g +leftshift d -leftshift");
+        assertEquals(middle(code, 0, 0), harness.target());
+        harness.keys("n");
+        assertEquals(middle(code, 1, 4), harness.target());
+    }
+
+    /** The mouse goes up to the first the, and not first to the last character below. */
+    @Test
+    void gShiftDMovesTheMouseOnlyToTheFirstMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 33);
+        harness.mousePoints().clear();
+        harness.keys("g +leftshift d -leftshift wait-100");
+        assertEquals(middle(prose, 0, 0), harness.target());
+        assertFalse(harness.mousePoints().isEmpty());
+        for (Point mousePoint : harness.mousePoints())
+            assertTrue(mousePoint.y() <= middle(prose, 1, 33).y(), mousePoint.toString());
+    }
+
+    /** A count goes to the n-th match from the last one. */
+    @Test
+    void cycleLastGoesToTheLastMatch() throws IOException {
+        Path configurationPath = Files.createTempFile("vim", ".properties");
+        Files.writeString(configurationPath,
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\nvim-mode.cycle-last.vim-search-pattern=+f12\n");
+        MousemasterHarness harness = new MousemasterHarness(configurationPath,
+                List.of(block(prose)));
+        Point start = middle(prose, 0, 0);
+        harness.moveMouse((int) start.x(), (int) start.y());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl / t i m e s enter f12");
+        assertEquals(middle(prose, 2, 3), harness.target());
+        harness.keys("2 f12");
+        assertEquals(middle(prose, 1, 19), harness.target());
+    }
+
+    /** As the start of the function of vim, the start of the block. */
+    @Test
+    void gdGoesToTheFirstMatchOfTheBlock() throws IOException {
+        List<TextBlock> blocks = List.of(MousemasterHarness.block(0, 0, "total = 1"),
+                MousemasterHarness.block(0, 200, "x = total", "y = total"));
+        Point secondTotal = new Point(4.5 * MousemasterHarness.columnWidth,
+                200 + 1.5 * MousemasterHarness.lineHeight);
+        MousemasterHarness harness =
+                openBlocks(blocks, (int) secondTotal.x(), (int) secondTotal.y());
+        harness.keys("g d");
+        assertEquals(new Point(secondTotal.x(), 200 + MousemasterHarness.lineHeight / 2),
+                harness.target());
+        harness.moveMouse((int) secondTotal.x(), (int) secondTotal.y());
+        harness.keys("g +leftshift d -leftshift");
+        assertEquals(new Point(MousemasterHarness.columnWidth / 2,
+                MousemasterHarness.lineHeight / 2), harness.target());
+    }
+
+    /** vim 9.2: gn selects the next times, and the target goes to its end. */
+    @Test
+    void gnSelectsTheNextMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g g 0 g n");
+        assertEquals("vim-visual-mode", harness.modeName());
+        assertEquals(middle(prose, 1, 23), harness.target());
+        harness.keys("y");
+        assertEquals("times", harness.clipboardText());
+    }
+
+    /** vim 9.2: gN selects the times before, and the target goes to its start. */
+    @Test
+    void gShiftNSelectsTheMatchBeforeWithTheTargetAtItsStart() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter +leftshift g -leftshift 0 g +leftshift n -leftshift");
+        assertEquals(middle(prose, 2, 3), harness.target());
+        harness.keys("y");
+        assertEquals("times", harness.clipboardText());
+    }
+
+    /** vim 9.2: in a match, gn and gN select it. */
+    @Test
+    void gnAndGShiftNInAMatchSelectIt() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter l l g n");
+        assertEquals(middle(prose, 1, 23), harness.target());
+        harness.keys("esc h h g +leftshift n -leftshift");
+        assertEquals(middle(prose, 1, 19), harness.target());
+        harness.keys("y");
+        assertEquals("times", harness.clipboardText());
+    }
+
+    /** No selection stays: after l, v then y copies only the character of the target. */
+    @Test
+    void gnWithNoMatchChangesNothing() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("/ z z z enter g n");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(prose, 0, 4), harness.target());
+        harness.keys("l v y");
+        assertEquals("u", harness.clipboardText());
+    }
+
+    /** vim 9.2: the selection goes to the end of the next times, and then of the times after. */
+    @Test
+    void gnInASelectionTakesItToTheEndOfTheNextMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g g 0 v l l g n");
+        assertEquals(middle(prose, 1, 23), harness.target());
+        harness.keys("g n y");
+        assertEquals(String.join("\n", prose.get(0), prose.get(1), "of times"),
+                harness.clipboardText());
+    }
+
+    /** vim 9.2 selects only the second match. Here the count selects two, as for a word. */
+    @Test
+    void aCountBeforeGnSelectsThatNumberOfMatches() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g g 0 2 g n y");
+        assertEquals("times, it was the worst\nof times", harness.clipboardText());
+    }
+
+    /** Without \b: the selected wa also finds the wa of the other was. */
+    @Test
+    void starInASelectionSearchesTheSelectedTextAndEndsTheSelection() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 3);
+        harness.setClipboardText("clipboard");
+        harness.keys("v l +leftshift 8 -leftshift");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(prose, 1, 29), harness.target());
+        assertEquals("clipboard", harness.clipboardText());
+    }
+
+    @Test
+    void hashInASelectionSearchesTheSelectedTextBackward() throws IOException {
+        MousemasterHarness harness = open(prose, 1, 29);
+        harness.keys("v l l +leftshift 3 -leftshift");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(prose, 1, 3), harness.target());
     }
 
     private static void assertMarksOfTheMatchesShow(MousemasterHarness harness, boolean show) {

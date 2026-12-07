@@ -721,6 +721,19 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveRangeTo(text.tagRange(outer, target(), otherEnd, multiplier), otherEnd);
     }
 
+    public void moveRangeToMatch(boolean forward, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = recognizedText;
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        List<Rectangle> matchRectangles = overlayMatchElements().stream()
+                                                       .map(UiElement::rectangle)
+                                                       .toList();
+        moveRangeTo(matchRectangles.isEmpty() ? null :
+                text.matchRange(matchRectangles, forward, target(), otherEnd, multiplier,
+                        overlayPattern.cycleWrapEnabled()), otherEnd);
+    }
+
     private void moveRangeTo(Range range, Point otherEnd) {
         if (range != null && !range.otherEnd().equals(otherEnd)) {
             rangeOtherEnd = range.otherEnd();
@@ -746,12 +759,26 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void copyRange(Platform platform) {
+        String rangeText = rangeText();
+        if (rangeText != null)
+            copy(rangeText, rangeLineRectangles(), platform);
+    }
+
+    public void copyRangePattern(boolean wholeWord, Platform platform) {
+        String rangeText = rangeText();
+        if (rangeText != null)
+            copy(MatchPattern.literalRegularExpression(rangeText, wholeWord),
+                    rangeLineRectangles(), platform);
+    }
+
+    /** Null without text in the range. */
+    private String rangeText() {
         List<List<TextCharacter>> rangeLines = rangeLines();
         if (rangeLines.isEmpty())
-            return;
+            return null;
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        copy(RecognizedText.rangeText(rangeLines, hintMeshConfiguration.rangeUnit(),
-                hintMeshConfiguration.rangeRectangleEnabled()), rangeLineRectangles(), platform);
+        return RecognizedText.rangeText(rangeLines, hintMeshConfiguration.rangeUnit(),
+                hintMeshConfiguration.rangeRectangleEnabled());
     }
 
     private void copy(String text, List<Rectangle> lineRectangles, Platform platform) {
@@ -4204,16 +4231,26 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void cyclePattern(String patternName, boolean forward, int multiplier) {
         PatternConfiguration pattern = patternConfigurationByName.get(patternName);
-        Point target = target();
-        Rectangle cycledCell = cycledMatchCell(matchElements(pattern), pattern, target,
-                cycleOffset(forward, multiplier));
-        if (cycledCell == null) {
+        moveTargetToMatch(patternName, forward, cycledMatchCell(matchElements(pattern),
+                pattern, target(), cycleOffset(forward, multiplier)));
+    }
+
+    public void cycleFirstOrLastPattern(String patternName, boolean first, int multiplier) {
+        List<UiElement> matches = matchElements(patternConfigurationByName.get(patternName));
+        int index = Math.min(Math.max(1, multiplier), matches.size()) - 1;
+        moveTargetToMatch(patternName, first, matches.isEmpty() ? null :
+                matches.get(first ? index : matches.size() - 1 - index).rectangle());
+    }
+
+    private void moveTargetToMatch(String patternName, boolean forward, Rectangle matchCell) {
+        if (matchCell == null) {
             moveFailed = true;
             return;
         }
-        Point matchTarget = matchTarget(cycledCell, pattern);
+        Point target = target();
+        Point matchTarget = matchTarget(matchCell, patternConfigurationByName.get(patternName));
         if (patternName.equals(currentMode.hintMesh().matchPattern()))
-            moveMatchCycleStartPoint(target, matchTarget, cycledCell, forward);
+            moveMatchCycleStartPoint(target, matchTarget, matchCell, forward);
         moveTargetTo(matchTarget);
     }
 

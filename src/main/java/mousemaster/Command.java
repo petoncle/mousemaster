@@ -112,8 +112,10 @@ public sealed interface Command {
     record MoveRangeToBracketPair(BracketPair bracketPair, boolean outer) implements Command {}
     record MoveRangeToQuotes(String quote, boolean outer) implements Command {}
     record MoveRangeToTag(boolean outer) implements Command {}
+    record MoveRangeToMatch(boolean forward) implements Command {}
     record SwapRange() implements Command {}
     record CopyRange() implements Command {}
+    record CopyRangePattern(boolean wholeWord) implements Command {}
     record SwapRangeColumns() implements Command {}
 
     record NudgeUp() implements Command {}
@@ -152,6 +154,8 @@ public sealed interface Command {
     record CyclePreviousHint() implements Command {}
     record CycleNextPattern(String patternName) implements Command {}
     record CyclePreviousPattern(String patternName) implements Command {}
+    record CycleFirstPattern(String patternName) implements Command {}
+    record CycleLastPattern(String patternName) implements Command {}
 
     record StartAnimation(String animationName) implements Command {}
     record StopAnimation(String animationName) implements Command {}

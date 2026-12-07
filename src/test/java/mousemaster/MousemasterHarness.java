@@ -47,6 +47,7 @@ class MousemasterHarness {
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
     private int leftReleaseCount;
     private final List<Point> leftButtonPoints = new ArrayList<>();
+    private final List<Point> mousePoints = new ArrayList<>();
     private int detectionCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
@@ -368,6 +369,11 @@ class MousemasterHarness {
         return sentMacroMoves;
     }
 
+    /** Each place where mousemaster moved the mouse. */
+    List<Point> mousePoints() {
+        return mousePoints;
+    }
+
     List<Point> leftButtonPoints() {
         return leftButtonPoints;
     }
@@ -470,10 +476,17 @@ class MousemasterHarness {
         });
         MouseController mouse = proxy(MouseController.class, (method, args) -> {
             switch (method.getName()) {
-                case "moveBy" -> moveMouse(
-                        mouseX + (int) ((boolean) args[0] ? (double) args[1] : -(double) args[1]),
-                        mouseY + (int) ((boolean) args[2] ? (double) args[3] : -(double) args[3]));
-                case "synchronousMoveTo" -> moveMouse((int) args[0], (int) args[1]);
+                case "moveBy" -> {
+                    moveMouse(mouseX + (int) ((boolean) args[0] ? (double) args[1] :
+                                    -(double) args[1]),
+                            mouseY + (int) ((boolean) args[2] ? (double) args[3] :
+                                    -(double) args[3]));
+                    mousePoints.add(new Point(mouseX, mouseY));
+                }
+                case "synchronousMoveTo" -> {
+                    moveMouse((int) args[0], (int) args[1]);
+                    mousePoints.add(new Point(mouseX, mouseY));
+                }
                 case "wheelVerticallyBy" -> wheelPage(
                         (int) (double) args[1] * ((boolean) args[0] ? 1 : -1));
                 case "wheelHorizontallyBy" -> horizontalWheelUnitCounts.add(

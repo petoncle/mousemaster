@@ -1489,6 +1489,8 @@ search-mode.overlay.filter=matches
   match at the start and the end of the block.
 - In a `regular-expression`, a letter after `\` is no uppercase letter for `case=letter`: `\S`
   is a class.
+- In a `regular-expression`, `\w`, `\d`, `\s` and `\b` take the letters and the digits of all
+  languages: `\bcafé\b` finds `café`.
 - A pattern that is not valid matches nothing. A pattern match stops after 50 milliseconds with no
   match: some patterns take a very long time on some texts.
 - Matches do not overlap: the next match starts after the end of a match. `aa` finds one match in
@@ -1564,6 +1566,12 @@ visual-mode.range-indicator.area=range
     object has the two tags. A range of more than one character takes the next larger text:
     the text of its pair, its two tags, then the text of the pair around it. A multiplier n
     takes the n-th pair around. A tag with no end tag, as `<br>`, is in no pair.
+  - `match`: the [match](#the-match) of the `match-pattern` of the overlay that has the
+    target, or else the next match. `previous-match`: the match that has the target, or
+    else the match before, and the target goes to its first character. A range of more than
+    one character grows: `match` puts the target on the last character of the next match,
+    and `previous-match` on the first character of the match before. A multiplier n takes
+    n matches. The matches wrap with the `cycle-wrap-enabled` of the pattern.
 - Without `range-enabled`, the two `swap` commands and `move-range-to` do nothing.
 - While a vertical nudge goes to the last cell of each line (see
   [Points of the text](#points-of-the-text)), a rectangle goes to the end of each of its lines.
@@ -1576,6 +1584,12 @@ visual-mode.range-indicator.area=range
     the left edge of its block, and the text ends with a line break.
   - In a rectangle, each line starts at the column of the leftmost character of the rectangle.
   - Without text in the range, it does nothing.
+- **`copy-pattern.range`**: Copies the text of the range as a `regular-expression` that finds
+  only this text. A `\` goes before each character with a meaning in a regular expression,
+  as `.` or `(`.
+- **`copy-word-pattern.range`**: Copies the text of the range as `copy-pattern.range` does,
+  with `\b` at each end that is a letter, a digit or `_`. The pattern then finds only whole
+  words: `\bcat\b` does not find `cats`.
 - `{copiedcharactercount}` and `{copiedlinecount}` in the [text](#text) of an indicator layer
   show the number of characters and of lines of the text of the last copy: `copy.range`,
   `copy.field` or `cut.field`.
@@ -2079,6 +2093,10 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   - After the last match, or before the first one, the target does not move, and `ismovefailed`
     is pressed. A pattern with no text has no match.
   - A cycle of the `overlay.match-pattern` moves the start point of `target-follows`.
+- **`cycle-first.<pattern>`** / **`cycle-last.<pattern>`**: Move the target to the first or the
+  last match of a [pattern](#patterns), in the text of the last scan. With a
+  [multiplier](#multiplier) n, the target goes to the n-th match from the first one, or from the
+  last one. Without a match, the target does not move, and `ismovefailed` is pressed.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with
   the `mouse` speed. A switch to a mode where the mouse follows the target stops a move of the
@@ -2505,8 +2523,8 @@ before-character-pattern=character-pattern
 before-character-pattern.cell-character-offset=-1
 ```
 
-In each mode, `cycle-next.<pattern>` and `cycle-previous.<pattern>` go through the matches of a
-pattern. `overlay.match-pattern` shows the matches of a pattern in the overlay
+In each mode, `cycle-next.<pattern>`, `cycle-previous.<pattern>`, `cycle-first.<pattern>` and
+`cycle-last.<pattern>` go through the matches of a pattern. `overlay.match-pattern` shows the matches of a pattern in the overlay
 ([The match](#the-match)).
 ## Console window, exit and restart
 

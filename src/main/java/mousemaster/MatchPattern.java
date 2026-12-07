@@ -64,7 +64,9 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         String searchedText = normalizedText.text();
         Matcher matcher;
         try {
-            matcher = Pattern.compile(regularExpression(), Pattern.MULTILINE | caseFlags())
+            matcher = Pattern.compile(regularExpression(),
+                                      Pattern.MULTILINE | Pattern.UNICODE_CHARACTER_CLASS |
+                                      caseFlags())
                              .matcher(new TimedText(searchedText));
         }
         catch (PatternSyntaxException e) {
@@ -85,6 +87,20 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
             return List.of();
         }
         return matches;
+    }
+
+    public static String literalRegularExpression(String text, boolean wholeWord) {
+        StringBuilder regularExpression = new StringBuilder();
+        text.codePoints().forEach(codePoint -> {
+            if ("\\^$.|?*+()[]{}".indexOf(codePoint) != -1)
+                regularExpression.append('\\');
+            regularExpression.appendCodePoint(codePoint);
+        });
+        if (wholeWord && RecognizedText.keyword(text.codePointAt(0)))
+            regularExpression.insert(0, "\\b");
+        if (wholeWord && RecognizedText.keyword(text.codePointBefore(text.length())))
+            regularExpression.append("\\b");
+        return regularExpression.toString();
     }
 
     private String regularExpression() {

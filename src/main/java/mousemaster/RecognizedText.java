@@ -1129,6 +1129,65 @@ public class RecognizedText {
         return end;
     }
 
+    private record MatchCharacterIndexes(int first, int last) {
+    }
+
+    /** Null if there is no such match. */
+    public Range matchRange(List<Rectangle> matchRectangles, boolean forward, Point target,
+                            Point otherEnd, int multiplier, boolean wrapEnabled) {
+        List<MatchCharacterIndexes> matches = new ArrayList<>();
+        for (Rectangle matchRectangle : matchRectangles) {
+            int first = -1;
+            int last = -1;
+            for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+                Point center = characterCenter(characterIndex);
+                if (!matchRectangle.contains(center.x(), center.y()))
+                    continue;
+                if (first == -1)
+                    first = characterIndex;
+                last = characterIndex;
+            }
+            if (first != -1)
+                matches.add(new MatchCharacterIndexes(first, last));
+        }
+        if (matches.isEmpty())
+            return null;
+        matches.sort(Comparator.comparingInt(MatchCharacterIndexes::first));
+        int step = forward ? 1 : -1;
+        int targetIndex = nearestCharacterIndex(target);
+        boolean rangeBecomesMatch = targetIndex == nearestCharacterIndex(otherEnd);
+        int searchStartIndex = rangeBecomesMatch ? targetIndex : targetIndex + step;
+        int matchIndex = -1;
+        for (int index = 0; index < matches.size(); index++) {
+            MatchCharacterIndexes match = matches.get(index);
+            if (forward && match.last() >= searchStartIndex) {
+                matchIndex = index;
+                break;
+            }
+            if (!forward && match.first() <= searchStartIndex)
+                matchIndex = index;
+        }
+        if (matchIndex == -1 && !wrapEnabled)
+            return null;
+        if (matchIndex == -1)
+            matchIndex = forward ? 0 : matches.size() - 1;
+        int count = Math.max(1, multiplier);
+        if (rangeBecomesMatch) {
+            MatchCharacterIndexes match = matches.get(matchIndex);
+            MatchCharacterIndexes lastMatch = matches.get(
+                    Math.clamp(matchIndex + step * (count - 1), 0, matches.size() - 1));
+            return forward ?
+                    new Range(characterCenter(match.first()), characterCenter(lastMatch.last())) :
+                    new Range(characterCenter(match.last()), characterCenter(lastMatch.first()));
+        }
+        int lastMatchIndex = matchIndex + step * (count - 1);
+        MatchCharacterIndexes lastMatch = matches.get(wrapEnabled ?
+                Math.floorMod(lastMatchIndex, matches.size()) :
+                Math.clamp(lastMatchIndex, 0, matches.size() - 1));
+        return new Range(otherEnd,
+                characterCenter(forward ? lastMatch.last() : lastMatch.first()));
+    }
+
     /** Null if there is no such pair. */
     public Range bracketRange(BracketPair bracketPair, boolean outer, Point target,
                               Point otherEnd, int multiplier) {

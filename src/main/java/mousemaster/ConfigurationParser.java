@@ -2915,12 +2915,9 @@ public class ConfigurationParser {
         if ("hint".equals(objectName))
             return next ? new CycleNextHint() : new CyclePreviousHint();
         if (objectName != null && isPatternName(objectName)) {
-            if (!patternNames.contains(objectName))
-                throw new IllegalArgumentException(
-                        "Invalid " + propertyName + " property key: undefined pattern " +
-                        objectName);
-            return next ? new CycleNextPattern(objectName) :
-                    new CyclePreviousPattern(objectName);
+            String patternName = checkedPatternName(propertyName, objectName, patternNames);
+            return next ? new CycleNextPattern(patternName) :
+                    new CyclePreviousPattern(patternName);
         }
         if (objectName != null && isFieldHistoryName(objectName))
             return next ? new CycleNextFieldText(objectName) :
@@ -2928,6 +2925,17 @@ public class ConfigurationParser {
         String positionHistoryName = checkedPositionHistoryName(propertyName, objectName);
         return next ? new CycleNextPosition(positionHistoryName) :
                 new CyclePreviousPosition(positionHistoryName);
+    }
+
+    private static String checkedPatternName(String propertyName, String patternName,
+                                             Set<String> patternNames) {
+        if (patternName == null || !isPatternName(patternName))
+            throw new IllegalArgumentException("Invalid " + propertyName + " property key");
+        if (!patternNames.contains(patternName))
+            throw new IllegalArgumentException(
+                    "Invalid " + propertyName + " property key: undefined pattern " +
+                    patternName);
+        return patternName;
     }
 
     private static Command namedCommand(Map<String, Command> commandByName,
@@ -4467,6 +4475,8 @@ public class ConfigurationParser {
            });
         commandByName.put("tag", new MoveRangeToTag(false));
         commandByName.put("tag-outer", new MoveRangeToTag(true));
+        commandByName.put("match", new MoveRangeToMatch(true));
+        commandByName.put("previous-match", new MoveRangeToMatch(false));
         return commandByName;
     }
 
@@ -5067,6 +5077,10 @@ public class ConfigurationParser {
             };
             case "cycle-next" -> cycleCommand(true, propertyName, argument, patternNames);
             case "cycle-previous" -> cycleCommand(false, propertyName, argument, patternNames);
+            case "cycle-first" -> new CycleFirstPattern(
+                    checkedPatternName(propertyName, argument, patternNames));
+            case "cycle-last" -> new CycleLastPattern(
+                    checkedPatternName(propertyName, argument, patternNames));
             case "cycle-next-completion" ->
                     new CycleNextCompletion(checkedFieldHistoryName(propertyName, argument));
             case "cycle-previous-completion" ->
@@ -5113,6 +5127,16 @@ public class ConfigurationParser {
                 case "range" -> new CopyRange();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid copy property key");
+            };
+            case "copy-pattern" -> switch (argument) {
+                case "range" -> new CopyRangePattern(false);
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid copy-pattern property key");
+            };
+            case "copy-word-pattern" -> switch (argument) {
+                case "range" -> new CopyRangePattern(true);
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid copy-word-pattern property key");
             };
             case "cut" -> switch (argument) {
                 case "field" -> new CutField();
@@ -6018,10 +6042,12 @@ public class ConfigurationParser {
                 "wheel-to", "press",
                 "release",
                 "toggle", "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear",
-                "cycle-next", "cycle-previous", "cycle-next-completion",
+                "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
+                "cycle-next-completion",
                 "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",
                 "write", "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to",
-                "undo", "redo", "copy", "cut", "paste", "set-copy-destination-to",
+                "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
+                "set-copy-destination-to",
                 "set-paste-source-to", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
