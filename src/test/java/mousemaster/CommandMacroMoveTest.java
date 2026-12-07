@@ -152,6 +152,17 @@ class CommandMacroMoveTest {
                 new RanCommand(new Command.SelectHintKey(), Key.ofName("x"))), timeline.toString());
     }
 
+    /** The part after wait-0 plays in the same update. */
+    @Test
+    void aMacroThatBreakMacroStopsPlaysNoMoveAfterItsNextWait() {
+        load("idle-mode.macro.x=+a -> @break-macro wait-0 @to.other-mode",
+                "other-mode.to.idle-mode=+esc");
+        press("a");
+        macroPlayer.update(0.01);
+        assertEquals(List.of(new RanCommand(new Command.BreakMacro(), Key.ofName("a"))),
+                timeline);
+    }
+
     @Test
     void anAtSignAloneIsATapOfTheKeyThatTypesIt() {
         Configuration configuration =

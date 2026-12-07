@@ -315,7 +315,7 @@ public class KeyboardManager {
 //                    logger.info("Removed key " + key, new Exception());
                     boolean macroHoldsKey = macroPlayer.isKeyPressedByMacro(key);
                     boolean mustBeEaten;
-                    if (macroHoldsKey && macroPlayer.macroInProgress()) {
+                    if (macroHoldsKey && macroPlayer.macroSendingToOs()) {
                         // Macro is still executing — eat the release and defer it
                         // so the key stays held for subsequent macro parallels.
                         mustBeEaten = pressedProcessingSet.mustBeEaten();
