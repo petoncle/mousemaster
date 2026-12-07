@@ -78,74 +78,74 @@ class MotionSequenceTest {
     void ctrlShiftVPutsTheTargetOnTheCharacterNearestToTheMouse() throws IOException {
         MousemasterHarness harness = openBlocks(List.of(block(prose)), 33, 10);
         harness.keys("l");
-        assertEquals(middle(prose, 1, 5), harness.target());
+        assertEquals(middle(prose, 0, 4), harness.target());
         harness = openBlocks(List.of(block(prose)), 33, 10);
         harness.keys("g h");
-        assertEquals(middle(prose, 1, 4), harness.mouse());
+        assertEquals(middle(prose, 0, 3), harness.mouse());
     }
 
     @Test
     void hAndLGoToTheCharacterBeforeAndAfter() throws IOException {
-        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 1, "l"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "h"));
-        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 1, "rightarrow"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "leftarrow"));
-        assertEquals(middle(wide, 1, 4), targetAfter(wide, 1, 2, "l l"));
-        assertEquals(middle(wide, 1, 3), targetAfter(wide, 1, 5, "h h"));
+        assertEquals(middle(prose, 0, 1), targetAfter(prose, 0, 0, "l"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 1, "h"));
+        assertEquals(middle(prose, 0, 1), targetAfter(prose, 0, 0, "rightarrow"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 1, "leftarrow"));
+        assertEquals(middle(wide, 0, 3), targetAfter(wide, 0, 1, "l l"));
+        assertEquals(middle(wide, 0, 2), targetAfter(wide, 0, 4, "h h"));
     }
 
     @Test
     void hAndLStopOnTheBlankBetweenTwoWords() throws IOException {
-        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 3, "l"));
-        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 5, "h"));
+        assertEquals(middle(prose, 0, 3), targetAfter(prose, 0, 2, "l"));
+        assertEquals(middle(prose, 0, 3), targetAfter(prose, 0, 4, "h"));
     }
 
     @Test
     void lAtTheEndOfALineAndHAtItsStartDoNotMoveAndPressIsmovefailedUntilTheNextKeyEvent()
             throws IOException {
-        MousemasterHarness harness = open(prose, 1, 44);
+        MousemasterHarness harness = open(prose, 0, 43);
         harness.keys("+l");
-        assertEquals(middle(prose, 1, 44), harness.target());
+        assertEquals(middle(prose, 0, 43), harness.target());
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
         harness.keys("-l");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
-        harness = open(prose, 2, 1);
+        harness = open(prose, 1, 0);
         harness.keys("+h");
-        assertEquals(middle(prose, 2, 1), harness.target());
+        assertEquals(middle(prose, 1, 0), harness.target());
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
     }
 
     @Test
     void jAndKKeepTheColumnAcrossAShortLine() throws IOException {
-        assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "j"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 2, 28, "j"));
-        assertEquals(middle(prose, 4, 28), targetAfter(prose, 2, 28, "j j"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 4, 28, "k"));
-        assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "k k"));
-        assertEquals(middle(prose, 4, 28), targetAfter(prose, 2, 28, "downarrow downarrow"));
-        assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "uparrow uparrow"));
-        assertEquals(middle(wide, 2, 3), targetAfter(wide, 1, 3, "j"));
-        assertEquals(middle(wide, 1, 3), targetAfter(wide, 2, 3, "k"));
-        assertEquals(middle(wide, 1, 3), targetAfter(wide, 2, 4, "k"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 0, 4, "j"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 1, 27, "j"));
+        assertEquals(middle(prose, 3, 27), targetAfter(prose, 1, 27, "j j"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 3, 27, "k"));
+        assertEquals(middle(prose, 1, 27), targetAfter(prose, 3, 27, "k k"));
+        assertEquals(middle(prose, 3, 27), targetAfter(prose, 1, 27, "downarrow downarrow"));
+        assertEquals(middle(prose, 1, 27), targetAfter(prose, 3, 27, "uparrow uparrow"));
+        assertEquals(middle(wide, 1, 2), targetAfter(wide, 0, 2, "j"));
+        assertEquals(middle(wide, 0, 2), targetAfter(wide, 1, 2, "k"));
+        assertEquals(middle(wide, 0, 2), targetAfter(wide, 1, 3, "k"));
     }
 
     @Test
     void jAndKAfterDollarGoToTheEndOfTheLine() throws IOException {
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 3, 1, "$ j"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 1, "$ j j"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 3, 1, "end k k"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 2, 0, "$ j"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 0, 0, "$ j j"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 2, 0, "end k k"));
     }
 
     @Test
     void jAtTheLastLineAndKAtTheFirstDoNotMove() throws IOException {
-        assertEquals(middle(prose, 4, 28), targetAfter(prose, 4, 28, "j"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "k"));
+        assertEquals(middle(prose, 3, 27), targetAfter(prose, 3, 27, "j"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 0, "k"));
     }
 
     @Test
     void ctrlJAndCtrlNGoDownAndCtrlPGoesUp() throws IOException {
-        assertEquals(middle(prose, 4, 28), targetAfter(prose, 2, 28, "+leftctrl j n -leftctrl"));
-        assertEquals(middle(prose, 2, 28), targetAfter(prose, 4, 28, "+leftctrl p p -leftctrl"));
+        assertEquals(middle(prose, 3, 27), targetAfter(prose, 1, 27, "+leftctrl j n -leftctrl"));
+        assertEquals(middle(prose, 1, 27), targetAfter(prose, 3, 27, "+leftctrl p p -leftctrl"));
     }
 
     /** The block on the right comes after the block on the left in the order of the text. */
@@ -236,335 +236,335 @@ class MotionSequenceTest {
     @Test
     void spaceAndBackspaceGoToTheNextAndThePreviousCharacterAcrossALineEnd()
             throws IOException {
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 44, "space"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "backspace"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "+leftctrl h -leftctrl"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "+leftctrl h -leftctrl"));
-        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 3, "space"));
-        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 5, "backspace"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 0, 43, "space"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 1, 0, "backspace"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 1, 0, "+leftctrl h -leftctrl"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 1, "+leftctrl h -leftctrl"));
+        assertEquals(middle(prose, 0, 3), targetAfter(prose, 0, 2, "space"));
+        assertEquals(middle(prose, 0, 3), targetAfter(prose, 0, 4, "backspace"));
     }
 
     @Test
     void spaceAtTheLastCharacterAndBackspaceAtTheFirstDoNotMove() throws IOException {
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 46, "space"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "backspace"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 3, 45, "space"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 0, "backspace"));
     }
 
     @Test
     void wGoesToTheStartOfTheNextWord() throws IOException {
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "w"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 1, 41, "w"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 44, "w"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 41, "w w"));
-        assertEquals(middle(code, 1, 32), targetAfter(code, 1, 1, "w w w w w w w w w w w w"));
+        assertEquals(middle(prose, 0, 4), targetAfter(prose, 0, 0, "w"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 0, 40, "w"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 0, 43, "w"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 3, 40, "w w"));
+        assertEquals(middle(code, 0, 31), targetAfter(code, 0, 0, "w w w w w w w w w w w w"));
     }
 
     @Test
     void bGoesToTheStartOfThePreviousWord() throws IOException {
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "b"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 1, "b"));
-        assertEquals(middle(code, 2, 4), targetAfter(code, 2, 23, "b b b b b b"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 1, 0, "b"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 0, "b"));
+        assertEquals(middle(code, 1, 3), targetAfter(code, 1, 22, "b b b b b b"));
     }
 
     @Test
     void eGoesToTheEndOfTheWord() throws IOException {
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 1, "e"));
-        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 3, "e"));
-        assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 44, "e"));
-        assertEquals(middle(code, 1, 31), targetAfter(code, 1, 1, "e e e e e e e e e e e e"));
+        assertEquals(middle(prose, 0, 2), targetAfter(prose, 0, 0, "e"));
+        assertEquals(middle(prose, 0, 8), targetAfter(prose, 0, 2, "e"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 0, 43, "e"));
+        assertEquals(middle(code, 0, 30), targetAfter(code, 0, 0, "e e e e e e e e e e e e"));
     }
 
     @Test
     void geGoesToTheEndOfThePreviousWord() throws IOException {
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "g e"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "g e"));
+        assertEquals(middle(prose, 0, 2), targetAfter(prose, 0, 4, "g e"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 1, 0, "g e"));
     }
 
     @Test
     void capitalWBEAndGEGoOverTheWordsThatOnlySpacesDivide() throws IOException {
-        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 1, "+leftshift w -leftshift"));
-        assertEquals(middle(code, 1, 21),
-                targetAfter(code, 1, 1, "+leftshift w w w w w -leftshift"));
-        assertEquals(middle(code, 1, 16), targetAfter(code, 1, 9, "+leftshift w -leftshift"));
-        assertEquals(middle(code, 2, 1), targetAfter(code, 1, 30, "+leftshift w -leftshift"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 41, "+leftshift w w -leftshift"));
-        assertEquals(middle(code, 1, 21), targetAfter(code, 2, 1, "+leftshift b -leftshift"));
-        assertEquals(middle(code, 2, 4), targetAfter(code, 2, 9, "+leftshift b -leftshift"));
-        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 9, "+leftshift b -leftshift"));
-        assertEquals(middle(code, 1, 5), targetAfter(code, 1, 1, "+leftshift e -leftshift"));
-        assertEquals(middle(code, 1, 14), targetAfter(code, 1, 9, "+leftshift e -leftshift"));
-        assertEquals(middle(code, 2, 2), targetAfter(code, 1, 34, "+leftshift e -leftshift"));
-        assertEquals(middle(code, 1, 34), targetAfter(code, 2, 1, "g +leftshift e -leftshift"));
-        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 13, "g +leftshift e -leftshift"));
-        assertEquals(middle(code, 2, 15), targetAfter(code, 2, 23, "g +leftshift e -leftshift"));
+        assertEquals(middle(code, 0, 6), targetAfter(code, 0, 0, "+leftshift w -leftshift"));
+        assertEquals(middle(code, 0, 20),
+                targetAfter(code, 0, 0, "+leftshift w w w w w -leftshift"));
+        assertEquals(middle(code, 0, 15), targetAfter(code, 0, 8, "+leftshift w -leftshift"));
+        assertEquals(middle(code, 1, 0), targetAfter(code, 0, 29, "+leftshift w -leftshift"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 3, 40, "+leftshift w w -leftshift"));
+        assertEquals(middle(code, 0, 20), targetAfter(code, 1, 0, "+leftshift b -leftshift"));
+        assertEquals(middle(code, 1, 3), targetAfter(code, 1, 8, "+leftshift b -leftshift"));
+        assertEquals(middle(code, 0, 6), targetAfter(code, 0, 8, "+leftshift b -leftshift"));
+        assertEquals(middle(code, 0, 4), targetAfter(code, 0, 0, "+leftshift e -leftshift"));
+        assertEquals(middle(code, 0, 13), targetAfter(code, 0, 8, "+leftshift e -leftshift"));
+        assertEquals(middle(code, 1, 1), targetAfter(code, 0, 33, "+leftshift e -leftshift"));
+        assertEquals(middle(code, 0, 33), targetAfter(code, 1, 0, "g +leftshift e -leftshift"));
+        assertEquals(middle(code, 0, 6), targetAfter(code, 0, 12, "g +leftshift e -leftshift"));
+        assertEquals(middle(code, 1, 14), targetAfter(code, 1, 22, "g +leftshift e -leftshift"));
     }
 
     @Test
     void shiftWithAnArrowIsWOrBAndCtrlWithAnArrowIsCapitalWOrB() throws IOException {
-        assertEquals(middle(prose, 1, 11),
-                targetAfter(prose, 1, 7, "+leftshift rightarrow -leftshift"));
-        assertEquals(middle(prose, 1, 5),
-                targetAfter(prose, 1, 7, "+leftshift leftarrow -leftshift"));
-        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 1, "+leftctrl rightarrow -leftctrl"));
-        assertEquals(middle(code, 1, 7), targetAfter(code, 1, 9, "+leftctrl leftarrow -leftctrl"));
+        assertEquals(middle(prose, 0, 10),
+                targetAfter(prose, 0, 6, "+leftshift rightarrow -leftshift"));
+        assertEquals(middle(prose, 0, 4),
+                targetAfter(prose, 0, 6, "+leftshift leftarrow -leftshift"));
+        assertEquals(middle(code, 0, 6), targetAfter(code, 0, 0, "+leftctrl rightarrow -leftctrl"));
+        assertEquals(middle(code, 0, 6), targetAfter(code, 0, 8, "+leftctrl leftarrow -leftctrl"));
     }
 
     @Test
     void plusAndCtrlMGoToTheStartOfTheNextLineAndMinusToTheStartOfThePreviousLine()
             throws IOException {
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 2, 10, "+leftshift = -leftshift"));
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 2, 10, "+leftctrl m -leftctrl"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 3, 5, "+leftshift = -leftshift"));
-        assertEquals(middle(prose, 4, 11), targetAfter(prose, 4, 11, "+leftshift = -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 10, "minus"));
-        assertEquals(middle(prose, 1, 11), targetAfter(prose, 1, 11, "minus"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 1, 9, "+leftshift = -leftshift"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 1, 9, "+leftctrl m -leftctrl"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 2, 4, "+leftshift = -leftshift"));
+        assertEquals(middle(prose, 3, 10), targetAfter(prose, 3, 10, "+leftshift = -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 1, 9, "minus"));
+        assertEquals(middle(prose, 0, 10), targetAfter(prose, 0, 10, "minus"));
     }
 
     @Test
     void caretUnderscoreBarG0AndGCaretGoToTheLineStartAndGUnderscoreAndGDollarToItsEnd()
             throws IOException {
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "+leftshift 6 -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "+leftshift minus -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "+leftshift \\ -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "g 0"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "g +leftshift 6 -leftshift"));
-        assertEquals(middle(prose, 2, 42),
-                targetAfter(prose, 2, 10, "g +leftshift minus -leftshift"));
-        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 10, "g +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "+leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "+leftshift minus -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "+leftshift \\ -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "g 0"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "g +leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 1, 41),
+                targetAfter(prose, 1, 9, "g +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 1, 41), targetAfter(prose, 1, 9, "g +leftshift 4 -leftshift"));
     }
 
     @Test
     void gMGoesToTheMiddleOfTheLine() throws IOException {
-        assertEquals(middle(prose, 2, 21), targetAfter(prose, 2, 1, "g +leftshift m -leftshift"));
-        assertEquals(middle(prose, 1, 22), targetAfter(prose, 1, 1, "g +leftshift m -leftshift"));
-        assertEquals(middle(prose, 3, 5), targetAfter(prose, 3, 1, "g +leftshift m -leftshift"));
-        assertEquals(middle(code, 1, 17), targetAfter(code, 1, 1, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 20), targetAfter(prose, 1, 0, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 0, 21), targetAfter(prose, 0, 0, "g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 2, 4), targetAfter(prose, 2, 0, "g +leftshift m -leftshift"));
+        assertEquals(middle(code, 0, 16), targetAfter(code, 0, 0, "g +leftshift m -leftshift"));
     }
 
     @Test
     void gjAndGkAreJAndK() throws IOException {
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 2, 10, "g j"));
-        assertEquals(middle(prose, 1, 9), targetAfter(prose, 2, 9, "g k"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 1, 9, "g j"));
+        assertEquals(middle(prose, 0, 8), targetAfter(prose, 1, 8, "g k"));
     }
 
     @Test
     void closingAndOpeningParenthesesGoToTheStartOfTheNextAndOfThePreviousSentence()
             throws IOException {
-        assertEquals(middle(sentences, 1, 11),
-                targetAfter(sentences, 1, 1, "+leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 1, 25),
-                targetAfter(sentences, 1, 1, "+leftshift 0 0 -leftshift"));
-        assertEquals(middle(sentences, 1, 32),
-                targetAfter(sentences, 1, 1, "+leftshift 0 0 0 -leftshift"));
-        assertEquals(middle(sentences, 2, 1),
-                targetAfter(sentences, 1, 1, "+leftshift 0 0 0 0 -leftshift"));
-        assertEquals(middle(sentences, 4, 17),
-                targetAfter(sentences, 3, 5, "+leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 4, 19),
-                targetAfter(sentences, 4, 18, "+leftshift 0 -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 10, "+leftshift 0 -leftshift"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 4, 10, "+leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 1, 11),
-                targetAfter(sentences, 1, 15, "+leftshift 9 -leftshift"));
-        assertEquals(middle(sentences, 3, 1),
-                targetAfter(sentences, 4, 10, "+leftshift 9 -leftshift"));
-        assertEquals(middle(sentences, 4, 17),
-                targetAfter(sentences, 4, 18, "+leftshift 9 -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 4, 1, "+leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 0, 10),
+                targetAfter(sentences, 0, 0, "+leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 0, 24),
+                targetAfter(sentences, 0, 0, "+leftshift 0 0 -leftshift"));
+        assertEquals(middle(sentences, 0, 31),
+                targetAfter(sentences, 0, 0, "+leftshift 0 0 0 -leftshift"));
+        assertEquals(middle(sentences, 1, 0),
+                targetAfter(sentences, 0, 0, "+leftshift 0 0 0 0 -leftshift"));
+        assertEquals(middle(sentences, 3, 16),
+                targetAfter(sentences, 2, 4, "+leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 3, 18),
+                targetAfter(sentences, 3, 17, "+leftshift 0 -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 9, "+leftshift 0 -leftshift"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 3, 9, "+leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 0, 10),
+                targetAfter(sentences, 0, 14, "+leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 2, 0),
+                targetAfter(sentences, 3, 9, "+leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 3, 16),
+                targetAfter(sentences, 3, 17, "+leftshift 9 -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 3, 0, "+leftshift 9 -leftshift"));
     }
 
     @Test
     void closingAndOpeningBracesGoToTheEmptyLineAfterAndBeforeTheParagraph() throws IOException {
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 1, 5, "+leftshift ] -leftshift"));
-        assertEquals(middle(paragraphs, 6, 1),
-                targetAfter(paragraphs, 1, 5, "+leftshift ] ] -leftshift"));
-        assertEquals(middle(paragraphs, 7, 12),
-                targetAfter(paragraphs, 1, 5, "+leftshift ] ] ] -leftshift"));
-        assertEquals(middle(paragraphs, 6, 1),
-                targetAfter(paragraphs, 4, 3, "+leftshift ] -leftshift"));
-        assertEquals(middle(paragraphs, 6, 1),
-                targetAfter(paragraphs, 7, 3, "+leftshift [ -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 4, 3, "+leftshift [ -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 7, 3, "+leftshift [ [ -leftshift"));
-        assertEquals(middle(paragraphs, 1, 1),
-                targetAfter(paragraphs, 1, 5, "+leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 0, 4, "+leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 5, 0),
+                targetAfter(paragraphs, 0, 4, "+leftshift ] ] -leftshift"));
+        assertEquals(middle(paragraphs, 6, 11),
+                targetAfter(paragraphs, 0, 4, "+leftshift ] ] ] -leftshift"));
+        assertEquals(middle(paragraphs, 5, 0),
+                targetAfter(paragraphs, 3, 2, "+leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 5, 0),
+                targetAfter(paragraphs, 6, 2, "+leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 3, 2, "+leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 6, 2, "+leftshift [ [ -leftshift"));
+        assertEquals(middle(paragraphs, 0, 0),
+                targetAfter(paragraphs, 0, 4, "+leftshift [ -leftshift"));
     }
 
     /** vim's e and E go over an empty line. */
     @Test
     void anEmptyLineStopsEachMotion() throws IOException {
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 4, "j"));
-        assertEquals(middle(paragraphs, 4, 4), targetAfter(paragraphs, 2, 4, "j j"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 5, "k"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 17, "w"));
-        assertEquals(middle(paragraphs, 4, 1), targetAfter(paragraphs, 3, 1, "w"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "b"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "g e"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 17, "e"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 2, 17, "+leftshift e -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 1, 1, "+leftshift 0 0 -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 4, 1, "+leftshift 9 -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 2, 5, "+leftshift = -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 5, "minus"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 2, 17, "space"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 4, 1, "backspace"));
-        assertEquals(middle(paragraphs, 4, 1),
-                targetAfter(paragraphs, 1, 5, "+leftshift m -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 1, 3, "j"));
+        assertEquals(middle(paragraphs, 3, 3), targetAfter(paragraphs, 1, 3, "j j"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 3, 4, "k"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 1, 16, "w"));
+        assertEquals(middle(paragraphs, 3, 0), targetAfter(paragraphs, 2, 0, "w"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 3, 0, "b"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 3, 0, "g e"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 1, 16, "e"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 1, 16, "+leftshift e -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 0, 0, "+leftshift 0 0 -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 3, 0, "+leftshift 9 -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 1, 4, "+leftshift = -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 3, 4, "minus"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 1, 16, "space"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 3, 0, "backspace"));
+        assertEquals(middle(paragraphs, 3, 0),
+                targetAfter(paragraphs, 0, 4, "+leftshift m -leftshift"));
     }
 
     @Test
     void percentGoesToThePairOfTheNextBracketOfTheLine() throws IOException {
-        assertEquals(middle(brackets, 1, 14),
-                targetAfter(brackets, 1, 1, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 1, 4),
-                targetAfter(brackets, 1, 14, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 3, 1),
-                targetAfter(brackets, 1, 16, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 1, 16),
-                targetAfter(brackets, 3, 1, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 2, 18),
-                targetAfter(brackets, 2, 13, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 2, 19),
-                targetAfter(brackets, 2, 5, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 2, 20),
-                targetAfter(brackets, 2, 20, "+leftshift 5 -leftshift"));
-        assertEquals(middle(brackets, 1, 4),
-                targetAfter(brackets, 1, 10, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 0, 13),
+                targetAfter(brackets, 0, 0, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 0, 3),
+                targetAfter(brackets, 0, 13, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 2, 0),
+                targetAfter(brackets, 0, 15, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 0, 15),
+                targetAfter(brackets, 2, 0, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 1, 17),
+                targetAfter(brackets, 1, 12, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 1, 18),
+                targetAfter(brackets, 1, 4, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 1, 19),
+                targetAfter(brackets, 1, 19, "+leftshift 5 -leftshift"));
+        assertEquals(middle(brackets, 0, 3),
+                targetAfter(brackets, 0, 9, "+leftshift 5 -leftshift"));
     }
 
     @Test
     void percentAlsoPairsAngleBrackets() throws IOException {
         List<String> angleBrackets = List.of("a <b> (c)");
-        assertEquals(middle(angleBrackets, 1, 5),
-                targetAfter(angleBrackets, 1, 1, "+leftshift 5 -leftshift"));
+        assertEquals(middle(angleBrackets, 0, 4),
+                targetAfter(angleBrackets, 0, 0, "+leftshift 5 -leftshift"));
     }
 
     @Test
     void bracketKeysGoToTheOpeningAndTheClosingBracketAroundTheTarget() throws IOException {
-        assertEquals(middle(brackets, 1, 6),
-                targetAfter(brackets, 1, 7, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 0, 5),
+                targetAfter(brackets, 0, 6, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 0, 7),
+                targetAfter(brackets, 0, 6, "] +leftshift 0 -leftshift"));
+        assertEquals(middle(brackets, 0, 15),
+                targetAfter(brackets, 1, 5, "[ +leftshift [ -leftshift"));
+        assertEquals(middle(brackets, 2, 0),
+                targetAfter(brackets, 1, 5, "] +leftshift ] -leftshift"));
         assertEquals(middle(brackets, 1, 8),
-                targetAfter(brackets, 1, 7, "] +leftshift 0 -leftshift"));
-        assertEquals(middle(brackets, 1, 16),
-                targetAfter(brackets, 2, 6, "[ +leftshift [ -leftshift"));
-        assertEquals(middle(brackets, 3, 1),
-                targetAfter(brackets, 2, 6, "] +leftshift ] -leftshift"));
-        assertEquals(middle(brackets, 2, 9),
-                targetAfter(brackets, 2, 10, "[ +leftshift 9 -leftshift"));
-        assertEquals(middle(brackets, 2, 19),
-                targetAfter(brackets, 2, 10, "] +leftshift 0 -leftshift"));
-        assertEquals(middle(brackets, 1, 2),
-                targetAfter(brackets, 1, 2, "[ +leftshift 9 -leftshift"));
-        assertEquals(middle(brackets, 2, 9),
-                targetAfter(brackets, 2, 14, "[ +leftshift 9 -leftshift"));
+                targetAfter(brackets, 1, 9, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 1, 18),
+                targetAfter(brackets, 1, 9, "] +leftshift 0 -leftshift"));
+        assertEquals(middle(brackets, 0, 1),
+                targetAfter(brackets, 0, 1, "[ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 1, 8),
+                targetAfter(brackets, 1, 13, "[ +leftshift 9 -leftshift"));
     }
 
     @Test
     void rightBracketTwiceGoesToTheNextOpeningBraceOfTheFirstColumnOrToTheLastLine()
             throws IOException {
-        assertEquals(middle(sections, 2, 1), targetAfter(sections, 1, 1, "] ]"));
-        assertEquals(middle(sections, 11, 1), targetAfter(sections, 2, 1, "] ]"));
-        assertEquals(middle(sections, 11, 1), targetAfter(sections, 4, 5, "] ]"));
-        assertEquals(middle(sections, 14, 1), targetAfter(sections, 11, 1, "] ]"));
+        assertEquals(middle(sections, 1, 0), targetAfter(sections, 0, 0, "] ]"));
+        assertEquals(middle(sections, 10, 0), targetAfter(sections, 1, 0, "] ]"));
+        assertEquals(middle(sections, 10, 0), targetAfter(sections, 3, 4, "] ]"));
+        assertEquals(middle(sections, 13, 0), targetAfter(sections, 10, 0, "] ]"));
     }
 
     @Test
     void rightBracketAndLeftBracketGoToTheNextClosingBraceOfTheFirstColumnOrToTheLastLine()
             throws IOException {
-        assertEquals(middle(sections, 8, 1), targetAfter(sections, 1, 1, "] ["));
-        assertEquals(middle(sections, 8, 1), targetAfter(sections, 3, 5, "] ["));
-        assertEquals(middle(sections, 13, 1), targetAfter(sections, 8, 1, "] ["));
-        assertEquals(middle(sections, 14, 1), targetAfter(sections, 13, 1, "] ["));
+        assertEquals(middle(sections, 7, 0), targetAfter(sections, 0, 0, "] ["));
+        assertEquals(middle(sections, 7, 0), targetAfter(sections, 2, 4, "] ["));
+        assertEquals(middle(sections, 12, 0), targetAfter(sections, 7, 0, "] ["));
+        assertEquals(middle(sections, 13, 0), targetAfter(sections, 12, 0, "] ["));
     }
 
     @Test
     void leftBracketTwiceGoesToThePreviousOpeningBraceOfTheFirstColumnOrToTheFirstLine()
             throws IOException {
-        assertEquals(middle(sections, 11, 1), targetAfter(sections, 12, 5, "[ ["));
-        assertEquals(middle(sections, 11, 1), targetAfter(sections, 14, 3, "[ ["));
-        assertEquals(middle(sections, 2, 1), targetAfter(sections, 11, 1, "[ ["));
-        assertEquals(middle(sections, 1, 1), targetAfter(sections, 2, 1, "[ ["));
+        assertEquals(middle(sections, 10, 0), targetAfter(sections, 11, 4, "[ ["));
+        assertEquals(middle(sections, 10, 0), targetAfter(sections, 13, 2, "[ ["));
+        assertEquals(middle(sections, 1, 0), targetAfter(sections, 10, 0, "[ ["));
+        assertEquals(middle(sections, 0, 0), targetAfter(sections, 1, 0, "[ ["));
     }
 
     @Test
     void leftBracketAndRightBracketGoToThePreviousClosingBraceOfTheFirstColumnOrToTheFirstLine()
             throws IOException {
-        assertEquals(middle(sections, 8, 1), targetAfter(sections, 12, 5, "[ ]"));
-        assertEquals(middle(sections, 1, 1), targetAfter(sections, 5, 9, "[ ]"));
-        assertEquals(middle(sections, 1, 1), targetAfter(sections, 1, 3, "[ ]"));
+        assertEquals(middle(sections, 7, 0), targetAfter(sections, 11, 4, "[ ]"));
+        assertEquals(middle(sections, 0, 0), targetAfter(sections, 4, 8, "[ ]"));
+        assertEquals(middle(sections, 0, 0), targetAfter(sections, 0, 2, "[ ]"));
     }
 
     /** The last and the first line count as one more brace: past them, nothing moves. */
     @Test
     void aBracketPairTakesTheMultiplierAndMovesNothingPastTheLastOrTheFirstLine()
             throws IOException {
-        assertEquals(middle(sections, 11, 1), targetAfter(sections, 1, 1, "2 ] ]"));
-        assertEquals(middle(sections, 14, 1), targetAfter(sections, 1, 1, "3 ] ]"));
-        assertEquals(middle(sections, 1, 1), targetAfter(sections, 1, 1, "4 ] ]"));
-        assertEquals(middle(sections, 8, 1), targetAfter(sections, 14, 3, "2 [ ]"));
-        assertEquals(middle(sections, 1, 1), targetAfter(sections, 12, 5, "3 [ ["));
-        assertEquals(middle(sections, 12, 5), targetAfter(sections, 12, 5, "4 [ ["));
+        assertEquals(middle(sections, 10, 0), targetAfter(sections, 0, 0, "2 ] ]"));
+        assertEquals(middle(sections, 13, 0), targetAfter(sections, 0, 0, "3 ] ]"));
+        assertEquals(middle(sections, 0, 0), targetAfter(sections, 0, 0, "4 ] ]"));
+        assertEquals(middle(sections, 7, 0), targetAfter(sections, 13, 2, "2 [ ]"));
+        assertEquals(middle(sections, 0, 0), targetAfter(sections, 11, 4, "3 [ ["));
+        assertEquals(middle(sections, 11, 4), targetAfter(sections, 11, 4, "4 [ ["));
     }
 
     @Test
     void zeroAndHomeGoToTheStartOfTheLineAndDollarAndEndToItsEnd() throws IOException {
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "0"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 10, "home"));
-        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 1, "+leftshift 4 -leftshift"));
-        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 1, "end"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "0"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 9, "home"));
+        assertEquals(middle(prose, 1, 41), targetAfter(prose, 1, 0, "+leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 1, 41), targetAfter(prose, 1, 0, "end"));
     }
 
     @Test
     void aSecondPrefixKeyAnEscapeOrAKeyWithNoLineOnlyEndsThePrefix() throws IOException {
-        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "g +leftshift z -leftshift e"));
-        MousemasterHarness harness = open(prose, 1, 5);
+        assertEquals(middle(prose, 0, 8), targetAfter(prose, 0, 4, "g +leftshift z -leftshift e"));
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("g esc e");
-        assertEquals(middle(prose, 1, 9), harness.target());
+        assertEquals(middle(prose, 0, 8), harness.target());
         assertEquals("vim-mode", harness.modeName());
-        assertEquals(middle(prose, 1, 9), targetAfter(prose, 1, 5, "g x e"));
+        assertEquals(middle(prose, 0, 8), targetAfter(prose, 0, 4, "g x e"));
     }
 
     @Test
     void gAndEThatOverlapGoToTheEndOfThePreviousWord() throws IOException {
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "+g +e -g -e"));
+        assertEquals(middle(prose, 0, 2), targetAfter(prose, 0, 4, "+g +e -g -e"));
     }
 
     @Test
     void shiftAndGGoToTheLastLineAndStartNoPrefix() throws IOException {
-        assertEquals(middle(prose, 4, 7), targetAfter(prose, 1, 5, "+leftshift g -leftshift e"));
+        assertEquals(middle(prose, 3, 6), targetAfter(prose, 0, 4, "+leftshift g -leftshift e"));
     }
 
     @Test
     void ggHGoAndCtrlHomeGoToTheFirstLineMToTheMiddleLineAndGAndLToTheLastLine()
             throws IOException {
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "g g"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 10, "+leftshift h -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 10, "g o"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "+leftctrl home -leftctrl"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 4, 10, "+leftshift m -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 10, "+leftshift g -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 10, "+leftshift l -leftshift"));
-        assertEquals(middle(code, 2, 1), targetAfter(code, 2, 9, "+leftshift g -leftshift"));
-        assertEquals(middle(code, 2, 23), targetAfter(code, 1, 5, "+leftctrl end -leftctrl"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "g g"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 1, 9, "+leftshift h -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 1, 9, "g o"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "+leftctrl home -leftctrl"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 3, 9, "+leftshift m -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 9, "+leftshift g -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 9, "+leftshift l -leftshift"));
+        assertEquals(middle(code, 1, 0), targetAfter(code, 1, 8, "+leftshift g -leftshift"));
+        assertEquals(middle(code, 1, 22), targetAfter(code, 0, 4, "+leftctrl end -leftctrl"));
     }
 
     @Test
     void enterAndGThenCClickTheMiddleOfTheCharacterAndScan80MillisecondsAfterTheRelease()
             throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter wait-64");
         assertEquals(List.of(new MoveTargetToCellCenter(), new PressLeft(), new ReleaseLeft()),
                 harness.ranCommands());
         harness.keys("wait-16");
         assertEquals(new Scan(), harness.ranCommands().getLast());
-        harness = open(prose, 1, 5);
+        harness = open(prose, 0, 4);
         harness.keys("g c wait-64");
         assertEquals(List.of(new MoveTargetToCellCenter(), new PressLeft(), new ReleaseLeft()),
                 harness.ranCommands());
@@ -575,29 +575,29 @@ class MotionSequenceTest {
     /** The cells of a scan come in the turn after the scan starts, after the keys of that turn. */
     @Test
     void aMotionKeyWhileAScanRunsMovesOnTheCellsOfTheScanBefore() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter wait-80");
         assertEquals(new Scan(), harness.ranCommands().getLast());
         harness.keys("l");
-        assertEquals(middle(prose, 1, 6), harness.target());
+        assertEquals(middle(prose, 0, 5), harness.target());
     }
 
     @Test
     void aWordMotionWhileAScanRunsMovesOnTheTextOfTheScanBefore() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter wait-80");
         assertEquals(new Scan(), harness.ranCommands().getLast());
         harness.keys("w");
-        assertEquals(middle(prose, 1, 11), harness.target());
+        assertEquals(middle(prose, 0, 10), harness.target());
     }
 
     @Test
     void gThenRAndGThenMClickWithTheRightAndTheMiddleButton() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("g r");
         assertEquals(List.of(new MoveTargetToCellCenter(), new PressRight(), new ReleaseRight()),
                 harness.ranCommands());
-        harness = open(prose, 1, 5);
+        harness = open(prose, 0, 4);
         harness.keys("g m");
         assertEquals(List.of(new MoveTargetToCellCenter(), new PressMiddle(), new ReleaseMiddle()),
                 harness.ranCommands());
@@ -605,234 +605,234 @@ class MotionSequenceTest {
 
     @Test
     void escapeZzAndZqLeaveTheMode() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("esc");
         assertEquals("idle-mode", harness.modeName());
-        harness = open(prose, 1, 5);
+        harness = open(prose, 0, 4);
         harness.keys("+leftshift z z");
         assertEquals("idle-mode", harness.modeName());
-        harness = open(prose, 1, 5);
+        harness = open(prose, 0, 4);
         harness.keys("+leftshift z q");
         assertEquals("idle-mode", harness.modeName());
     }
 
     @Test
     void aMultiplierBeforeANudgeKeyNudgesThatManyTimes() throws IOException {
-        assertEquals(middle(numberedLines, 13, 3), targetAfter(numberedLines, 1, 3, "1 2 j"));
-        assertEquals(middle(numberedLines, 11, 3), targetAfter(numberedLines, 1, 3, "1 0 j"));
-        assertEquals(middle(prose, 1, 8), targetAfter(prose, 1, 5, "3 l"));
-        assertEquals(middle(prose, 1, 6), targetAfter(prose, 1, 9, "3 h"));
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 4, 5, "3 k"));
-        assertEquals(middle(prose, 4, 5), targetAfter(prose, 1, 5, "3 downarrow"));
-        assertEquals(middle(prose, 4, 5), targetAfter(prose, 1, 5, "3 +leftctrl j -leftctrl"));
-        assertEquals(middle(prose, 4, 5), targetAfter(prose, 1, 5, "3 g j"));
+        assertEquals(middle(numberedLines, 12, 2), targetAfter(numberedLines, 0, 2, "1 2 j"));
+        assertEquals(middle(numberedLines, 10, 2), targetAfter(numberedLines, 0, 2, "1 0 j"));
+        assertEquals(middle(prose, 0, 7), targetAfter(prose, 0, 4, "3 l"));
+        assertEquals(middle(prose, 0, 5), targetAfter(prose, 0, 8, "3 h"));
+        assertEquals(middle(prose, 0, 4), targetAfter(prose, 3, 4, "3 k"));
+        assertEquals(middle(prose, 3, 4), targetAfter(prose, 0, 4, "3 downarrow"));
+        assertEquals(middle(prose, 3, 4), targetAfter(prose, 0, 4, "3 +leftctrl j -leftctrl"));
+        assertEquals(middle(prose, 3, 4), targetAfter(prose, 0, 4, "3 g j"));
     }
 
     @Test
     void aMultiplierLargerThanTheTextGoesToTheLastCell() throws IOException {
-        assertEquals(middle(prose, 4, 5), targetAfter(prose, 2, 5, "9 9 9 9 9 j"));
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 3, 5, "9 9 k"));
-        assertEquals(middle(prose, 2, 42), targetAfter(prose, 2, 5, "9 9 l"));
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 3, 5, "9 9 h"));
+        assertEquals(middle(prose, 3, 4), targetAfter(prose, 1, 4, "9 9 9 9 9 j"));
+        assertEquals(middle(prose, 0, 4), targetAfter(prose, 2, 4, "9 9 k"));
+        assertEquals(middle(prose, 1, 41), targetAfter(prose, 1, 4, "9 9 l"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 2, 4, "9 9 h"));
     }
 
     @Test
     void escapeWithAMultiplierRemovesItAndStaysInTheMode() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("3 esc j");
         assertEquals("vim-mode", harness.modeName());
-        assertEquals(middle(prose, 2, 5), harness.target());
+        assertEquals(middle(prose, 1, 4), harness.target());
     }
 
     @Test
     void ctrlLAndGhRemoveTheMultiplier() throws IOException {
-        assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "3 +leftctrl l -leftctrl j"));
-        assertEquals(middle(prose, 2, 5), targetAfter(prose, 1, 5, "3 g h j"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 0, 4, "3 +leftctrl l -leftctrl j"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 0, 4, "3 g h j"));
     }
 
     @Test
     void aMultiplierRepeatsAWordMotion() throws IOException {
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "3 w"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "3 +leftshift w -leftshift"));
-        assertEquals(middle(prose, 1, 15), targetAfter(prose, 1, 1, "3 e"));
-        assertEquals(middle(prose, 1, 15), targetAfter(prose, 1, 1, "3 +leftshift e -leftshift"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 30, "3 b"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 30, "3 +leftshift b -leftshift"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 10, "3 g e"));
-        assertEquals(middle(prose, 1, 44),
-                targetAfter(prose, 2, 10, "3 g +leftshift e -leftshift"));
-        assertEquals(middle(prose, 1, 17),
-                targetAfter(prose, 1, 1, "3 +leftshift rightarrow -leftshift"));
-        assertEquals(middle(prose, 1, 17),
-                targetAfter(prose, 1, 30, "3 +leftshift leftarrow -leftshift"));
-        assertEquals(middle(prose, 1, 17),
-                targetAfter(prose, 1, 1, "3 +leftctrl rightarrow -leftctrl"));
-        assertEquals(middle(prose, 1, 17),
-                targetAfter(prose, 1, 30, "3 +leftctrl leftarrow -leftctrl"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 0, "3 w"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 0, "3 +leftshift w -leftshift"));
+        assertEquals(middle(prose, 0, 14), targetAfter(prose, 0, 0, "3 e"));
+        assertEquals(middle(prose, 0, 14), targetAfter(prose, 0, 0, "3 +leftshift e -leftshift"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 29, "3 b"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 29, "3 +leftshift b -leftshift"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 1, 9, "3 g e"));
+        assertEquals(middle(prose, 0, 43),
+                targetAfter(prose, 1, 9, "3 g +leftshift e -leftshift"));
+        assertEquals(middle(prose, 0, 16),
+                targetAfter(prose, 0, 0, "3 +leftshift rightarrow -leftshift"));
+        assertEquals(middle(prose, 0, 16),
+                targetAfter(prose, 0, 29, "3 +leftshift leftarrow -leftshift"));
+        assertEquals(middle(prose, 0, 16),
+                targetAfter(prose, 0, 0, "3 +leftctrl rightarrow -leftctrl"));
+        assertEquals(middle(prose, 0, 16),
+                targetAfter(prose, 0, 29, "3 +leftctrl leftarrow -leftctrl"));
     }
 
     @Test
     void aMultiplierBeforeHLSpaceOrBackspaceCountsEachBlankAsACharacter() throws IOException {
-        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 1, "3 l"));
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "4 l"));
-        assertEquals(middle(prose, 1, 6), targetAfter(prose, 1, 1, "5 l"));
-        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 6, "4 h"));
-        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "2 l"));
-        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "4 l"));
-        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "8 l"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 43, "2 space"));
-        assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 43, "3 space"));
-        assertEquals(middle(prose, 1, 43), targetAfter(prose, 2, 2, "3 backspace"));
-        assertEquals(middle(prose, 1, 43), targetAfter(prose, 2, 2, "3 +leftctrl h -leftctrl"));
-        assertEquals(middle(blanks, 2, 1), targetAfter(blanks, 1, 9, "3 space"));
+        assertEquals(middle(prose, 0, 3), targetAfter(prose, 0, 0, "3 l"));
+        assertEquals(middle(prose, 0, 4), targetAfter(prose, 0, 0, "4 l"));
+        assertEquals(middle(prose, 0, 5), targetAfter(prose, 0, 0, "5 l"));
+        assertEquals(middle(prose, 0, 1), targetAfter(prose, 0, 5, "4 h"));
+        assertEquals(middle(blanks, 0, 3), targetAfter(blanks, 0, 0, "2 l"));
+        assertEquals(middle(blanks, 0, 8), targetAfter(blanks, 0, 0, "4 l"));
+        assertEquals(middle(blanks, 0, 8), targetAfter(blanks, 0, 0, "8 l"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 0, 42, "2 space"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 0, 42, "3 space"));
+        assertEquals(middle(prose, 0, 42), targetAfter(prose, 1, 1, "3 backspace"));
+        assertEquals(middle(prose, 0, 42), targetAfter(prose, 1, 1, "3 +leftctrl h -leftctrl"));
+        assertEquals(middle(blanks, 1, 0), targetAfter(blanks, 0, 8, "3 space"));
     }
 
     @Test
     void aMultiplierBeforeALineKeyCountsTheLineOfTheTargetAsTheFirst() throws IOException {
-        assertEquals(middle(prose, 3, 1),
-                targetAfter(prose, 1, 21, "3 +leftshift minus -leftshift"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 +leftshift 4 -leftshift"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 end"));
-        assertEquals(middle(prose, 3, 9),
-                targetAfter(prose, 1, 21, "3 g +leftshift minus -leftshift"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 g +leftshift 4 -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 1, 21, "3 +leftshift = -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 1, 21, "3 +leftctrl m -leftctrl"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 4, 20, "3 minus"));
+        assertEquals(middle(prose, 2, 0),
+                targetAfter(prose, 0, 20, "3 +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 0, 20, "3 +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 0, 20, "3 end"));
+        assertEquals(middle(prose, 2, 8),
+                targetAfter(prose, 0, 20, "3 g +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 0, 20, "3 g +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 0, 20, "3 +leftshift = -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 0, 20, "3 +leftctrl m -leftctrl"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 3, 19, "3 minus"));
     }
 
     @Test
     void caretHomeG0GCaretAndMDoNotUseTheMultiplier() throws IOException {
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 +leftshift 6 -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 home"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 g 0"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 g +leftshift 6 -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 5, "3 +leftshift m -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 21, "3 home j"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 20, "3 +leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 20, "3 home"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 20, "3 g 0"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 20, "3 g +leftshift 6 -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 4, "3 +leftshift m -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 0, 20, "3 home j"));
     }
 
     @Test
     void barGoesToAColumnAndGmToAPercentOfTheColumnsOfTheLine() throws IOException {
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 21, "3 +leftshift \\ -leftshift"));
-        assertEquals(middle(prose, 1, 44),
-                targetAfter(prose, 1, 1, "2 0 0 +leftshift \\ -leftshift"));
-        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "6 +leftshift \\ -leftshift"));
-        assertEquals(middle(wide, 1, 3), targetAfter(wide, 1, 1, "4 +leftshift \\ -leftshift"));
-        assertEquals(middle(wide, 1, 4), targetAfter(wide, 1, 1, "5 +leftshift \\ -leftshift"));
-        assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 21, "3 g +leftshift m -leftshift"));
-        assertEquals(middle(prose, 1, 22),
-                targetAfter(prose, 1, 1, "5 0 g +leftshift m -leftshift"));
-        assertEquals(middle(prose, 1, 11),
-                targetAfter(prose, 1, 1, "2 5 g +leftshift m -leftshift"));
-        assertEquals(middle(prose, 1, 21),
-                targetAfter(prose, 1, 21, "1 0 1 g +leftshift m -leftshift"));
-        assertEquals(middle(wide, 1, 4), targetAfter(wide, 1, 1, "5 0 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 0, 2), targetAfter(prose, 0, 20, "3 +leftshift \\ -leftshift"));
+        assertEquals(middle(prose, 0, 43),
+                targetAfter(prose, 0, 0, "2 0 0 +leftshift \\ -leftshift"));
+        assertEquals(middle(blanks, 0, 8), targetAfter(blanks, 0, 0, "6 +leftshift \\ -leftshift"));
+        assertEquals(middle(wide, 0, 2), targetAfter(wide, 0, 0, "4 +leftshift \\ -leftshift"));
+        assertEquals(middle(wide, 0, 3), targetAfter(wide, 0, 0, "5 +leftshift \\ -leftshift"));
+        assertEquals(middle(prose, 0, 1), targetAfter(prose, 0, 20, "3 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 0, 21),
+                targetAfter(prose, 0, 0, "5 0 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 0, 10),
+                targetAfter(prose, 0, 0, "2 5 g +leftshift m -leftshift"));
+        assertEquals(middle(prose, 0, 20),
+                targetAfter(prose, 0, 20, "1 0 1 g +leftshift m -leftshift"));
+        assertEquals(middle(wide, 0, 3), targetAfter(wide, 0, 0, "5 0 g +leftshift m -leftshift"));
     }
 
     @Test
     void aMultiplierBeforeGgGHLCtrlHomeOrCtrlEndGoesToThatLine() throws IOException {
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 1, 21, "3 g g"));
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 4, 20, "3 +leftshift g -leftshift"));
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 1, 21, "3 +leftctrl home -leftctrl"));
-        assertEquals(middle(prose, 3, 9), targetAfter(prose, 1, 21, "3 +leftctrl end -leftctrl"));
-        assertEquals(middle(prose, 3, 1), targetAfter(prose, 2, 5, "3 +leftshift h -leftshift"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 5, "3 +leftshift l -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 +leftshift g -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 g g"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 +leftctrl end -leftctrl"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 +leftshift h -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 2, 5, "9 9 +leftshift l -leftshift"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 0, 20, "3 g g"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 3, 19, "3 +leftshift g -leftshift"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 0, 20, "3 +leftctrl home -leftctrl"));
+        assertEquals(middle(prose, 2, 8), targetAfter(prose, 0, 20, "3 +leftctrl end -leftctrl"));
+        assertEquals(middle(prose, 2, 0), targetAfter(prose, 1, 4, "3 +leftshift h -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 4, "3 +leftshift l -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 4, "9 9 +leftshift g -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 4, "9 9 g g"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 1, 4, "9 9 +leftctrl end -leftctrl"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 4, "9 9 +leftshift h -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 1, 4, "9 9 +leftshift l -leftshift"));
     }
 
     @Test
     void aMultiplierBeforePercentGoesToThatPercentOfTheLines() throws IOException {
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 21, "5 0 +leftshift 5 -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 21, "3 +leftshift 5 -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 1, 21, "9 9 +leftshift 5 -leftshift"));
-        assertEquals(middle(prose, 4, 1),
-                targetAfter(prose, 1, 21, "1 0 0 +leftshift 5 -leftshift"));
-        assertEquals(middle(prose, 1, 21),
-                targetAfter(prose, 1, 21, "1 0 1 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 0, 20, "5 0 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 0, 20, "3 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 0, 20, "9 9 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 3, 0),
+                targetAfter(prose, 0, 20, "1 0 0 +leftshift 5 -leftshift"));
+        assertEquals(middle(prose, 0, 20),
+                targetAfter(prose, 0, 20, "1 0 1 +leftshift 5 -leftshift"));
     }
 
     /** A line end is not a character: vim counts its byte. */
     @Test
     void goGoesToACharacterOfTheText() throws IOException {
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 1, "3 g o"));
-        assertEquals(middle(prose, 1, 20), targetAfter(prose, 1, 1, "2 0 g o"));
-        assertEquals(middle(prose, 1, 44), targetAfter(prose, 1, 1, "4 4 g o"));
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 1, "4 5 g o"));
-        assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 1, "4 6 g o"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 1, 1, "9 9 9 g o"));
-        assertEquals(middle(paragraphs, 3, 1), targetAfter(paragraphs, 1, 1, "3 6 g o"));
-        assertEquals(middle(paragraphs, 4, 1), targetAfter(paragraphs, 1, 1, "3 7 g o"));
-        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "5 g o"));
-        assertEquals(middle(blanks, 2, 1), targetAfter(blanks, 1, 1, "6 g o"));
+        assertEquals(middle(prose, 0, 2), targetAfter(prose, 0, 0, "3 g o"));
+        assertEquals(middle(prose, 0, 19), targetAfter(prose, 0, 0, "2 0 g o"));
+        assertEquals(middle(prose, 0, 43), targetAfter(prose, 0, 0, "4 4 g o"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 0, 0, "4 5 g o"));
+        assertEquals(middle(prose, 1, 1), targetAfter(prose, 0, 0, "4 6 g o"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 0, 0, "9 9 9 g o"));
+        assertEquals(middle(paragraphs, 2, 0), targetAfter(paragraphs, 0, 0, "3 6 g o"));
+        assertEquals(middle(paragraphs, 3, 0), targetAfter(paragraphs, 0, 0, "3 7 g o"));
+        assertEquals(middle(blanks, 0, 8), targetAfter(blanks, 0, 0, "5 g o"));
+        assertEquals(middle(blanks, 1, 0), targetAfter(blanks, 0, 0, "6 g o"));
     }
 
     /** vim does not move when a step finds no sentence or gap. */
     @Test
     void aMultiplierLargerThanTheSentencesOrTheGapsGoesToTheFarthestOne() throws IOException {
-        assertEquals(middle(sentences, 1, 32),
-                targetAfter(sentences, 1, 1, "3 +leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 4, 19),
-                targetAfter(sentences, 1, 1, "7 +leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 4, 19),
-                targetAfter(sentences, 1, 1, "8 +leftshift 0 -leftshift"));
-        assertEquals(middle(sentences, 1, 32),
-                targetAfter(sentences, 4, 1, "3 +leftshift 9 -leftshift"));
-        assertEquals(middle(sentences, 1, 1),
-                targetAfter(sentences, 4, 19, "7 +leftshift 9 -leftshift"));
-        assertEquals(middle(sentences, 1, 1),
-                targetAfter(sentences, 4, 19, "8 +leftshift 9 -leftshift"));
-        assertEquals(middle(paragraphs, 6, 1),
-                targetAfter(paragraphs, 1, 1, "2 +leftshift ] -leftshift"));
-        assertEquals(middle(paragraphs, 7, 12),
-                targetAfter(paragraphs, 1, 1, "3 +leftshift ] -leftshift"));
-        assertEquals(middle(paragraphs, 7, 12),
-                targetAfter(paragraphs, 1, 1, "4 +leftshift ] -leftshift"));
-        assertEquals(middle(paragraphs, 3, 1),
-                targetAfter(paragraphs, 7, 5, "2 +leftshift [ -leftshift"));
-        assertEquals(middle(paragraphs, 1, 1),
-                targetAfter(paragraphs, 7, 5, "3 +leftshift [ -leftshift"));
-        assertEquals(middle(paragraphs, 1, 1),
-                targetAfter(paragraphs, 7, 5, "4 +leftshift [ -leftshift"));
+        assertEquals(middle(sentences, 0, 31),
+                targetAfter(sentences, 0, 0, "3 +leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 3, 18),
+                targetAfter(sentences, 0, 0, "7 +leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 3, 18),
+                targetAfter(sentences, 0, 0, "8 +leftshift 0 -leftshift"));
+        assertEquals(middle(sentences, 0, 31),
+                targetAfter(sentences, 3, 0, "3 +leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 0, 0),
+                targetAfter(sentences, 3, 18, "7 +leftshift 9 -leftshift"));
+        assertEquals(middle(sentences, 0, 0),
+                targetAfter(sentences, 3, 18, "8 +leftshift 9 -leftshift"));
+        assertEquals(middle(paragraphs, 5, 0),
+                targetAfter(paragraphs, 0, 0, "2 +leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 6, 11),
+                targetAfter(paragraphs, 0, 0, "3 +leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 6, 11),
+                targetAfter(paragraphs, 0, 0, "4 +leftshift ] -leftshift"));
+        assertEquals(middle(paragraphs, 2, 0),
+                targetAfter(paragraphs, 6, 4, "2 +leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 0, 0),
+                targetAfter(paragraphs, 6, 4, "3 +leftshift [ -leftshift"));
+        assertEquals(middle(paragraphs, 0, 0),
+                targetAfter(paragraphs, 6, 4, "4 +leftshift [ -leftshift"));
     }
 
     @Test
     void aMultiplierBeforeABracketKeyGoesToThatPairAroundTheTarget() throws IOException {
-        assertEquals(middle(brackets, 1, 4),
-                targetAfter(brackets, 1, 7, "2 [ +leftshift 9 -leftshift"));
-        assertEquals(middle(brackets, 1, 14),
-                targetAfter(brackets, 1, 7, "2 ] +leftshift 0 -leftshift"));
-        assertEquals(middle(brackets, 1, 16),
-                targetAfter(brackets, 2, 14, "2 [ +leftshift [ -leftshift"));
-        assertEquals(middle(brackets, 3, 1),
-                targetAfter(brackets, 2, 14, "2 ] +leftshift ] -leftshift"));
-        assertEquals(middle(brackets, 1, 4),
-                targetAfter(brackets, 1, 7, "9 [ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 0, 3),
+                targetAfter(brackets, 0, 6, "2 [ +leftshift 9 -leftshift"));
+        assertEquals(middle(brackets, 0, 13),
+                targetAfter(brackets, 0, 6, "2 ] +leftshift 0 -leftshift"));
+        assertEquals(middle(brackets, 0, 15),
+                targetAfter(brackets, 1, 13, "2 [ +leftshift [ -leftshift"));
+        assertEquals(middle(brackets, 2, 0),
+                targetAfter(brackets, 1, 13, "2 ] +leftshift ] -leftshift"));
+        assertEquals(middle(brackets, 0, 3),
+                targetAfter(brackets, 0, 6, "9 [ +leftshift 9 -leftshift"));
     }
 
     @Test
     void aMultiplierLargerThanTheTextGoesToItsEnd() throws IOException {
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 w"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 +leftshift w -leftshift"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 e"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 space"));
-        assertEquals(middle(prose, 4, 46), targetAfter(prose, 2, 5, "9 9 +leftshift 4 -leftshift"));
-        assertEquals(middle(prose, 4, 1), targetAfter(prose, 2, 5, "9 9 +leftshift = -leftshift"));
-        assertEquals(middle(prose, 4, 1),
-                targetAfter(prose, 2, 5, "9 9 +leftshift minus -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 b"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 +leftshift b -leftshift"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 g e"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 backspace"));
-        assertEquals(middle(prose, 1, 1), targetAfter(prose, 3, 5, "9 9 minus"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 1, 4, "9 9 w"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 1, 4, "9 9 +leftshift w -leftshift"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 1, 4, "9 9 e"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 1, 4, "9 9 space"));
+        assertEquals(middle(prose, 3, 45), targetAfter(prose, 1, 4, "9 9 +leftshift 4 -leftshift"));
+        assertEquals(middle(prose, 3, 0), targetAfter(prose, 1, 4, "9 9 +leftshift = -leftshift"));
+        assertEquals(middle(prose, 3, 0),
+                targetAfter(prose, 1, 4, "9 9 +leftshift minus -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "9 9 b"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "9 9 +leftshift b -leftshift"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "9 9 g e"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "9 9 backspace"));
+        assertEquals(middle(prose, 0, 0), targetAfter(prose, 2, 4, "9 9 minus"));
     }
 
     @Test
     void ctrlCIsEscapeWhileNothingRuns() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter +leftctrl c -leftctrl");
         assertEquals("idle-mode", harness.modeName());
     }
@@ -844,7 +844,7 @@ class MotionSequenceTest {
     @Test
     void theStatusTextShowsTheMultiplierAndThePrefixKeyOfACommandThatIsNotComplete()
             throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
         harness.keys("3");
         assertEquals("<table cellpadding=3><tr><td>3</table>", statusText(harness));
@@ -862,20 +862,20 @@ class MotionSequenceTest {
 
     @Test
     void aHeldMotionKeyMovesAtEachRepeatAndStopsAtTheRelease() throws IOException {
-        assertEquals(middle(numberedLines, 4, 3),
-                targetAfter(numberedLines, 1, 3, "+j wait-650 -j wait-500"));
+        assertEquals(middle(numberedLines, 3, 2),
+                targetAfter(numberedLines, 0, 2, "+j wait-650 -j wait-500"));
     }
 
     @Test
     void aHeldEnterClicksOneTime() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("+enter wait-1000 -enter");
         assertEquals(1, harness.leftReleaseCount());
     }
 
     @Test
     void theAppGetsNoDigitOfAMultiplier() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("1 0 j");
         assertEquals(List.of(), harness.passedKeyEvents());
     }
@@ -887,7 +887,7 @@ class MotionSequenceTest {
 
     @Test
     void theStatusBarShowsReadingWhenTheCaptureOfAScanStarts() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("+leftctrl l -leftctrl wait-100");
         assertEquals(2, harness.indicatorsAtTextScans().size());
         for (IndicatorConfiguration indicator : harness.indicatorsAtTextScans())
@@ -896,7 +896,7 @@ class MotionSequenceTest {
 
     @Test
     void noDrawOfAScanShowsTheLensOfTheLastScan() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("wait-200");
         assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
         harness.keys("esc wait-100 +leftctrl +leftshift");
@@ -910,7 +910,7 @@ class MotionSequenceTest {
 
     @Test
     void ctrlLScans() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("+leftctrl l -leftctrl");
         assertEquals(List.of(new ClearMultiplier(), new Scan()),
                 harness.ranCommands().subList(0, 2));
@@ -918,13 +918,13 @@ class MotionSequenceTest {
 
     @Test
     void aSwitchToAnotherWindowScans100MillisecondsAfterTheLastSwitch() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
         harness.keys("wait-128");
         assertEquals(List.of(), harness.ranCommands());
         harness.keys("wait-16");
         assertEquals(List.of(new Scan()), harness.ranCommands());
-        harness = open(prose, 1, 5);
+        harness = open(prose, 0, 4);
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
         harness.keys("wait-80");
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 3);
@@ -936,7 +936,7 @@ class MotionSequenceTest {
 
     @Test
     void theAppGetsNoLetterNoShiftNoCtrlAndNoAltGr() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 5);
+        MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("x +leftshift -leftshift +leftctrl -leftctrl +rightalt -rightalt tab");
         assertEquals(List.of(Key.tab, Key.tab),
                 harness.passedKeyEvents().stream().map(KeyEvent::key).toList());
@@ -945,63 +945,63 @@ class MotionSequenceTest {
     /** f f goes to the f of fox: the first f does not write itself. */
     @Test
     void fAndCapitalFGoToTheNextAndThePreviousCharacterOfTheLine() throws IOException {
-        assertEquals(middle(prose, 1, 13), targetAfter(prose, 1, 1, "f o"));
-        assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 1, "3 f o"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 1, "f f"));
-        assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 44, "+leftshift f -leftshift o"));
-        assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 42, "+leftshift f -leftshift o"));
+        assertEquals(middle(prose, 0, 12), targetAfter(prose, 0, 0, "f o"));
+        assertEquals(middle(prose, 0, 26), targetAfter(prose, 0, 0, "3 f o"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 0, "f f"));
+        assertEquals(middle(prose, 0, 41), targetAfter(prose, 0, 43, "+leftshift f -leftshift o"));
+        assertEquals(middle(prose, 0, 26), targetAfter(prose, 0, 41, "+leftshift f -leftshift o"));
     }
 
     /** vim's t does not move when the character comes right after the cursor. */
     @Test
     void tAndCapitalTGoNextToTheCharacter() throws IOException {
-        assertEquals(middle(prose, 1, 12), targetAfter(prose, 1, 1, "t o"));
-        assertEquals(middle(prose, 1, 12), targetAfter(prose, 1, 12, "t o"));
-        assertEquals(middle(prose, 1, 43), targetAfter(prose, 1, 44, "+leftshift t -leftshift o"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 13, "t o"));
-        assertEquals(middle(prose, 1, 28), targetAfter(prose, 1, 42, "+leftshift t -leftshift o"));
+        assertEquals(middle(prose, 0, 11), targetAfter(prose, 0, 0, "t o"));
+        assertEquals(middle(prose, 0, 11), targetAfter(prose, 0, 11, "t o"));
+        assertEquals(middle(prose, 0, 42), targetAfter(prose, 0, 43, "+leftshift t -leftshift o"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 12, "t o"));
+        assertEquals(middle(prose, 0, 27), targetAfter(prose, 0, 41, "+leftshift t -leftshift o"));
     }
 
     /** ; after t skips the character right after the target, as vim does by default. */
     @Test
     void semicolonAndCommaRepeatTheLastSearchInItsDirectionAndTheOtherOne() throws IOException {
-        assertEquals(middle(prose, 1, 18), targetAfter(prose, 1, 1, "f o ;"));
-        assertEquals(middle(prose, 1, 18), targetAfter(prose, 1, 1, "f o ; ; ,"));
-        assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 1, "f o 3 ;"));
-        assertEquals(middle(prose, 1, 27), targetAfter(prose, 1, 44, "+leftshift f -leftshift o ;"));
-        assertEquals(middle(prose, 1, 42), targetAfter(prose, 1, 44, "+leftshift f -leftshift o ,"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 12, "t o ;"));
-        assertEquals(middle(prose, 1, 17), targetAfter(prose, 1, 12, "t o 2 ;"));
-        assertEquals(middle(prose, 1, 28), targetAfter(prose, 1, 44, "+leftshift t -leftshift o ;"));
+        assertEquals(middle(prose, 0, 17), targetAfter(prose, 0, 0, "f o ;"));
+        assertEquals(middle(prose, 0, 17), targetAfter(prose, 0, 0, "f o ; ; ,"));
+        assertEquals(middle(prose, 0, 41), targetAfter(prose, 0, 0, "f o 3 ;"));
+        assertEquals(middle(prose, 0, 26), targetAfter(prose, 0, 43, "+leftshift f -leftshift o ;"));
+        assertEquals(middle(prose, 0, 41), targetAfter(prose, 0, 43, "+leftshift f -leftshift o ,"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 11, "t o ;"));
+        assertEquals(middle(prose, 0, 16), targetAfter(prose, 0, 11, "t o 2 ;"));
+        assertEquals(middle(prose, 0, 27), targetAfter(prose, 0, 43, "+leftshift t -leftshift o ;"));
     }
 
     @Test
     void fWithASpaceGoesToEachGap() throws IOException {
-        assertEquals(blankMiddle(blanks, 1, 2), targetAfter(blanks, 1, 1, "f space"));
-        assertEquals(blankMiddle(blanks, 1, 5), targetAfter(blanks, 1, 1, "2 f space"));
-        assertEquals(blankMiddle(blanks, 1, 5),
-                targetAfter(blanks, 1, 9, "+leftshift f -leftshift space"));
-        assertEquals(blankMiddle(blanks, 1, 2),
-                targetAfter(blanks, 1, 9, "2 +leftshift f -leftshift space"));
-        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "t space ;"));
+        assertEquals(blankMiddle(blanks, 0, 1), targetAfter(blanks, 0, 0, "f space"));
+        assertEquals(blankMiddle(blanks, 0, 4), targetAfter(blanks, 0, 0, "2 f space"));
+        assertEquals(blankMiddle(blanks, 0, 4),
+                targetAfter(blanks, 0, 8, "+leftshift f -leftshift space"));
+        assertEquals(blankMiddle(blanks, 0, 1),
+                targetAfter(blanks, 0, 8, "2 +leftshift f -leftshift space"));
+        assertEquals(middle(blanks, 0, 3), targetAfter(blanks, 0, 0, "t space ;"));
     }
 
     @Test
     void aSearchOfASpaceGoesToTheGapInItsDirection() throws IOException {
-        assertEquals(blankMiddle(blanks, 1, 2), targetAfter(blanks, 1, 1, "/ space enter"));
-        assertEquals(blankMiddle(blanks, 1, 5),
-                targetAfter(blanks, 1, 9, "+leftshift / -leftshift space enter"));
+        assertEquals(blankMiddle(blanks, 0, 1), targetAfter(blanks, 0, 0, "/ space enter"));
+        assertEquals(blankMiddle(blanks, 0, 4),
+                targetAfter(blanks, 0, 8, "+leftshift / -leftshift space enter"));
     }
 
     @Test
     void aCharacterThatIsNotOnTheLineMovesNothing() throws IOException {
-        assertEquals(middle(prose, 2, 1), targetAfter(prose, 2, 1, "f z"));
+        assertEquals(middle(prose, 1, 0), targetAfter(prose, 1, 0, "f z"));
     }
 
     @Test
     void aKeyThatTypesNoCharacterEndsTheSearchAndTheMultiplier() throws IOException {
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "3 f esc w"));
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 5, "f leftarrow"));
+        assertEquals(middle(prose, 0, 4), targetAfter(prose, 0, 0, "3 f esc w"));
+        assertEquals(middle(prose, 0, 4), targetAfter(prose, 0, 4, "f leftarrow"));
     }
 
     /** On fr-azerty, ^ is a dead key: f, ^ and e go to ê. */
@@ -1010,7 +1010,7 @@ class MotionSequenceTest {
         List<String> page = List.of("La fête est là.");
         MousemasterHarness harness = openOnLayout("fr-azerty", page);
         harness.keys("f ^ e");
-        assertEquals(middle(page, 1, 5), harness.target());
+        assertEquals(middle(page, 0, 4), harness.target());
     }
 
     /** On the macOS layout U.S., Option+2 is ™, Shift+Option+2 is €, Option+e is the dead key ´. */
@@ -1019,11 +1019,11 @@ class MotionSequenceTest {
         List<String> page = List.of("Price™ or 5€ for a café");
         MousemasterHarness harness = openOnLayout("en-t-k0-osx", page);
         harness.keys("f +leftalt 2 -leftalt");
-        assertEquals(middle(page, 1, 6), harness.target());
+        assertEquals(middle(page, 0, 5), harness.target());
         harness.keys("f +leftshift +leftalt 2 -leftalt -leftshift");
-        assertEquals(middle(page, 1, 12), harness.target());
+        assertEquals(middle(page, 0, 11), harness.target());
         harness.keys("f +leftalt e -leftalt e");
-        assertEquals(middle(page, 1, 23), harness.target());
+        assertEquals(middle(page, 0, 22), harness.target());
     }
 
     /** On the macOS layout German, Shift+Option+e types ‰ and Option+l types @. */
@@ -1032,9 +1032,9 @@ class MotionSequenceTest {
         List<String> page = List.of("Rate 5‰ an a@b");
         MousemasterHarness harness = openOnLayout("de-t-k0-osx", page);
         harness.keys("f +leftshift +leftalt e -leftalt -leftshift");
-        assertEquals(middle(page, 1, 7), harness.target());
+        assertEquals(middle(page, 0, 6), harness.target());
         harness.keys("f +leftalt l -leftalt");
-        assertEquals(middle(page, 1, 13), harness.target());
+        assertEquals(middle(page, 0, 12), harness.target());
     }
 
     /** On the macOS layout U.S., Option+l types ¬, and Ò with Caps Lock on. */
@@ -1043,10 +1043,10 @@ class MotionSequenceTest {
         List<String> page = List.of("x ¬ or Ò");
         MousemasterHarness harness = openOnLayout("en-t-k0-osx", page);
         harness.keys("f +leftalt l -leftalt");
-        assertEquals(middle(page, 1, 3), harness.target());
+        assertEquals(middle(page, 0, 2), harness.target());
         harness.setCapslockOn(true);
         harness.keys("f +leftalt l -leftalt");
-        assertEquals(middle(page, 1, 8), harness.target());
+        assertEquals(middle(page, 0, 7), harness.target());
     }
 
     /** On macOS, AltGr is Option on either side: a left Option press keeps the dead key. */
@@ -1055,51 +1055,51 @@ class MotionSequenceTest {
         List<String> page = List.of("x é e");
         MousemasterHarness harness = openOnLayout("en-t-k0-osx", page);
         harness.keys("f +leftalt e -leftalt +leftalt -leftalt e");
-        assertEquals(middle(page, 1, 3), harness.target());
+        assertEquals(middle(page, 0, 2), harness.target());
     }
 
     /** The target goes to the middle of the first character of the match. */
     @Test
     void slashATextAndEnterGoToTheNextMatch() throws IOException {
-        assertEquals(middle(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter"));
+        assertEquals(middle(prose, 1, 19), targetAfter(prose, 0, 0, "/ t i m e s enter"));
     }
 
     /** A search is a regular expression: vim runs of the same patterns in the vim syntax. */
     @Test
     void aSearchIsARegularExpression() throws IOException {
-        assertEquals(middle(numberedLines, 10, 6),
-                targetAfter(numberedLines, 1, 1, "/ backslash d backslash d enter"));
+        assertEquals(middle(numberedLines, 9, 5),
+                targetAfter(numberedLines, 0, 0, "/ backslash d backslash d enter"));
     }
 
     /** Without (?i), the uppercase I and T would find no it. */
     @Test
     void anInlineFlagOfASearchIgnoresTheCase() throws IOException {
-        assertEquals(middle(prose, 2, 27), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 1, 26), targetAfter(prose, 0, 0,
                 "/ +leftshift 9 / -leftshift i +leftshift 0 i t -leftshift enter n"));
     }
 
     /** As \zs of vim: the match starts after the lookbehind. */
     @Test
     void aSearchWithALookbehindPutsTheTargetAfterIt() throws IOException {
-        assertEquals(middle(prose, 2, 21), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 1, 20), targetAfter(prose, 0, 0,
                 "/ +leftshift 9 / , -leftshift = t +leftshift 0 -leftshift i m e s enter"));
     }
 
     @Test
     void lAfterASearchGoesToTheSecondCharacterOfTheMatch() throws IOException {
         List<String> page = List.of("virtual-key.till=released");
-        assertEquals(middle(page, 1, 19), targetAfter(page, 1, 1, "/ r e l e a s e d enter l"));
+        assertEquals(middle(page, 0, 18), targetAfter(page, 0, 0, "/ r e l e a s e d enter l"));
     }
 
     /** N goes back one match, and not also forward. */
     @Test
     void nAndShiftNGoToTheNextAndThePreviousMatch() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter n");
-        assertEquals(middle(prose, 3, 4), harness.target());
+        assertEquals(middle(prose, 2, 3), harness.target());
         harness.ranCommands().clear();
         harness.keys("+leftshift n -leftshift");
-        assertEquals(middle(prose, 2, 20), harness.target());
+        assertEquals(middle(prose, 1, 19), harness.target());
         assertFalse(harness.ranCommands()
                            .contains(new Command.SwitchMode("vim-next-match-mode")));
     }
@@ -1107,27 +1107,27 @@ class MotionSequenceTest {
     /** vim 9.2: Enter in an empty field searches again, forward after / and backward after ?. */
     @Test
     void slashAndEnterWithNoTextRepeatTheSearchBefore() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter / enter");
-        assertEquals(middle(prose, 3, 4), harness.target());
+        assertEquals(middle(prose, 2, 3), harness.target());
         harness.keys("+leftshift / -leftshift enter");
-        assertEquals(middle(prose, 2, 20), harness.target());
+        assertEquals(middle(prose, 1, 19), harness.target());
     }
 
     /** ? does not also run /. Of the four matches of the, n goes to the one before. */
     @Test
     void questionMarkSearchesBackwardAndThenNGoesOnBackward() throws IOException {
-        MousemasterHarness harness = open(prose, 4, 1);
+        MousemasterHarness harness = open(prose, 3, 0);
         harness.keys("+leftshift / -leftshift t h e enter");
-        assertEquals(middle(prose, 2, 34), harness.target());
+        assertEquals(middle(prose, 1, 33), harness.target());
         assertFalse(harness.ranCommands().contains(new Command.SwitchMode("vim-search-mode")));
         harness.keys("n");
-        assertEquals(middle(prose, 2, 8), harness.target());
+        assertEquals(middle(prose, 1, 7), harness.target());
     }
 
     @Test
     void backspaceInAnEmptySearchFieldLeavesTheSearch() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t backspace");
         assertEquals("vim-search-mode", harness.modeName());
         harness.keys("backspace");
@@ -1137,7 +1137,7 @@ class MotionSequenceTest {
     /** The two times of the text, and the first one is the target match. */
     @Test
     void theMatchesHaveALineAndTheTargetMatchAFill() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         assertEquals(List.of(new Rectangle(190, 20, 50, 20), new Rectangle(30, 40, 50, 20)),
                 drawnRectangles(harness, "matches-indicator"));
@@ -1147,7 +1147,7 @@ class MotionSequenceTest {
 
     @Test
     void theTargetBoxIsOverTheMarksOfTheMatches() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         IndicatorConfiguration indicator = harness.drawnIndicator();
         for (String layerName : List.of("matches-indicator", "target-match-indicator"))
@@ -1158,7 +1158,7 @@ class MotionSequenceTest {
     /** The bar hides the text under it, and so the marks of that text. */
     @Test
     void theMarksOfTheMatchesAreUnderTheBar() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         IndicatorConfiguration indicator = harness.drawnIndicator();
         for (String layerName : List.of("matches-indicator", "target-match-indicator",
@@ -1169,7 +1169,7 @@ class MotionSequenceTest {
 
     @Test
     void theLensIsOverTheMarksOfTheMatches() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         IndicatorConfiguration indicator = harness.drawnIndicator();
         for (String layerName : List.of("matches-indicator", "target-match-indicator"))
@@ -1179,7 +1179,7 @@ class MotionSequenceTest {
 
     @Test
     void theCountShowsTheIndexOfTheTargetMatchAndTheNumberOfMatches() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         assertFalse(countLayer(harness).enabled());
         harness.keys("/ t i m e s enter");
         assertTrue(countLayer(harness).enabled());
@@ -1192,7 +1192,7 @@ class MotionSequenceTest {
 
     @Test
     void theMatchesStayWhileFWaitsForItsCharacter() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter f");
         assertEquals(List.of(new Rectangle(190, 20, 50, 20), new Rectangle(30, 40, 50, 20)),
                 drawnRectangles(harness, "matches-indicator"));
@@ -1201,7 +1201,7 @@ class MotionSequenceTest {
 
     @Test
     void ctrlLHidesTheMarksOfTheMatchesAndNShowsThemAgain() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter +leftctrl l -leftctrl");
         assertMarksOfTheMatchesShow(harness, false);
         harness.keys("n");
@@ -1210,7 +1210,7 @@ class MotionSequenceTest {
 
     @Test
     void aSearchShowsTheMarksThatCtrlLHid() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter +leftctrl l -leftctrl / t");
         assertMarksOfTheMatchesShow(harness, true);
     }
@@ -1245,102 +1245,102 @@ class MotionSequenceTest {
 
     @Test
     void aSearchFindsATextWithASpace() throws IOException {
-        assertEquals(middle(prose, 2, 17),
-                targetAfter(prose, 1, 1, "/ o f space t i m e s enter"));
+        assertEquals(middle(prose, 1, 16),
+                targetAfter(prose, 0, 0, "/ o f space t i m e s enter"));
     }
 
     /** The a of lazy and was is no match. */
     @Test
     void anUppercaseLetterOfASearchFindsOnlyItself() throws IOException {
-        assertEquals(middle(prose, 4, 1),
-                targetAfter(prose, 1, 1, "/ +leftshift a -leftshift enter"));
+        assertEquals(middle(prose, 3, 0),
+                targetAfter(prose, 0, 0, "/ +leftshift a -leftshift enter"));
     }
 
     @Test
     void aLowercaseLetterOfASearchFindsItWithADiacritic() throws IOException {
         List<String> page = List.of("x café");
-        assertEquals(middle(page, 1, 6), targetAfter(page, 1, 1, "/ e enter"));
+        assertEquals(middle(page, 0, 5), targetAfter(page, 0, 0, "/ e enter"));
     }
 
     @Test
     void aSearchWithNoMatchAndThenNMoveNothing() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ q q enter");
-        assertEquals(middle(prose, 1, 1), harness.target());
+        assertEquals(middle(prose, 0, 0), harness.target());
         assertEquals("vim-mode", harness.modeName());
         harness.keys("n");
-        assertEquals(middle(prose, 1, 1), harness.target());
+        assertEquals(middle(prose, 0, 0), harness.target());
         assertEquals("vim-mode", harness.modeName());
     }
 
     @Test
     void nWithoutASearchFailsAndMovesNothing() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("+n");
-        assertEquals(middle(prose, 1, 1), harness.target());
+        assertEquals(middle(prose, 0, 0), harness.target());
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
     }
 
     @Test
     void escapeInTheSearchFieldKeepsTheSearchBefore() throws IOException {
-        assertEquals(middle(prose, 3, 4),
-                targetAfter(prose, 1, 1, "/ t i m e s enter / o f esc n"));
+        assertEquals(middle(prose, 2, 3),
+                targetAfter(prose, 0, 0, "/ t i m e s enter / o f esc n"));
     }
 
     @Test
     void ctrlGGoesToTheNextMatchWhileYouTypeAndEnterStaysOnIt() throws IOException {
-        assertEquals(middle(prose, 3, 4),
-                targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl enter"));
+        assertEquals(middle(prose, 2, 3),
+                targetAfter(prose, 0, 0, "/ t i m e s +leftctrl g -leftctrl enter"));
     }
 
     /** The search wraps, as vim with wrapscan. */
     @Test
     void ctrlGAndNAfterTheLastMatchGoToTheFirstMatch() throws IOException {
-        assertEquals(middle(prose, 2, 20), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 1, 19), targetAfter(prose, 0, 0,
                 "/ t i m e s +leftctrl g -leftctrl +leftctrl g -leftctrl enter"));
-        assertEquals(middle(prose, 2, 20), targetAfter(prose, 1, 1, "/ t i m e s enter n n"));
+        assertEquals(middle(prose, 1, 19), targetAfter(prose, 0, 0, "/ t i m e s enter n n"));
     }
 
     @Test
     void escapeAfterCtrlGPutsTheTargetBack() throws IOException {
-        assertEquals(middle(prose, 1, 1),
-                targetAfter(prose, 1, 1, "/ t i m e s +leftctrl g -leftctrl esc"));
+        assertEquals(middle(prose, 0, 0),
+                targetAfter(prose, 0, 0, "/ t i m e s +leftctrl g -leftctrl esc"));
     }
 
     @Test
     void aLetterAfterCtrlGCountsFromTheMatchThatCtrlGLeft() throws IOException {
         List<String> page = List.of("xx ta tb ta");
-        assertEquals(middle(page, 1, 10),
-                targetAfter(page, 1, 1, "/ t +leftctrl g -leftctrl a enter"));
+        assertEquals(middle(page, 0, 9),
+                targetAfter(page, 0, 0, "/ t +leftctrl g -leftctrl a enter"));
     }
 
     /** The second tb still matches t, but the count starts from the first tb. */
     @Test
     void backspaceAfterCtrlGCountsFromTheMatchThatCtrlGLeft() throws IOException {
         List<String> page = List.of("z tb tc tb");
-        assertEquals(middle(page, 1, 6),
-                targetAfter(page, 1, 1, "/ t b +leftctrl g -leftctrl backspace enter"));
+        assertEquals(middle(page, 0, 5),
+                targetAfter(page, 0, 0, "/ t b +leftctrl g -leftctrl backspace enter"));
     }
 
     @Test
     void aLetterAfterCtrlTCountsFromTheCharacterBeforeTheMatch() throws IOException {
         List<String> page = List.of("x ta ta ta tb");
-        assertEquals(middle(page, 1, 6), targetAfter(page, 1, 1,
+        assertEquals(middle(page, 0, 5), targetAfter(page, 0, 0,
                 "/ t +leftctrl g -leftctrl +leftctrl g -leftctrl +leftctrl t -leftctrl a enter"));
     }
 
     @Test
     void backspaceAfterCtrlGWrapsCountsFromTheCharacterBeforeTheMatch() throws IOException {
         List<String> page = List.of("tc tb x tb");
-        assertEquals(middle(page, 1, 4),
-                targetAfter(page, 1, 7, "/ t b +leftctrl g -leftctrl backspace enter"));
+        assertEquals(middle(page, 0, 3),
+                targetAfter(page, 0, 6, "/ t b +leftctrl g -leftctrl backspace enter"));
     }
 
     @Test
     void backspaceAfterCtrlTInABackwardSearchCountsFromTheMatchThatCtrlTLeft()
             throws IOException {
         List<String> page = List.of("tb tc tb z");
-        assertEquals(middle(page, 1, 4), targetAfter(page, 1, 10,
+        assertEquals(middle(page, 0, 3), targetAfter(page, 0, 9,
                 "+leftshift / -leftshift t b +leftctrl t -leftctrl backspace enter"));
     }
 
@@ -1349,21 +1349,21 @@ class MotionSequenceTest {
     void backspaceAfterCtrlTWrapsInABackwardSearchCountsFromTheMatchThatCtrlTLeft()
             throws IOException {
         List<String> page = List.of("tc tb x tb");
-        assertEquals(middle(page, 1, 1), targetAfter(page, 1, 7,
+        assertEquals(middle(page, 0, 0), targetAfter(page, 0, 6,
                 "+leftshift / -leftshift t b +leftctrl t -leftctrl backspace enter"));
     }
 
     @Test
     void noMatchAfterCtrlGPutsTheTargetOnTheMatchThatCtrlGLeft() throws IOException {
         List<String> page = List.of("xx ta tb ta");
-        assertEquals(middle(page, 1, 4),
-                targetAfter(page, 1, 1, "/ t +leftctrl g -leftctrl q enter"));
+        assertEquals(middle(page, 0, 3),
+                targetAfter(page, 0, 0, "/ t +leftctrl g -leftctrl q enter"));
     }
 
     @Test
     void noMatchAfterCtrlTPutsTheTargetOnTheCharacterBeforeTheMatch() throws IOException {
         List<String> page = List.of("xtatbta");
-        assertEquals(middle(page, 1, 1), targetAfter(page, 1, 1,
+        assertEquals(middle(page, 0, 0), targetAfter(page, 0, 0,
                 "/ t +leftctrl g -leftctrl +leftctrl t -leftctrl q enter"));
     }
 
@@ -1371,7 +1371,7 @@ class MotionSequenceTest {
     void noMatchAfterCtrlGInABackwardSearchPutsTheTargetOnTheCharacterAfterTheFirstOne()
             throws IOException {
         List<String> page = List.of("ta tb ta x");
-        assertEquals(middle(page, 1, 8), targetAfter(page, 1, 10,
+        assertEquals(middle(page, 0, 7), targetAfter(page, 0, 9,
                 "+leftshift / -leftshift t +leftctrl t -leftctrl +leftctrl g -leftctrl q enter"));
     }
 
@@ -1379,7 +1379,7 @@ class MotionSequenceTest {
     void aLetterAfterCtrlGInABackwardSearchCountsFromTheCharacterAfterTheFirstOne()
             throws IOException {
         List<String> page = List.of("ta tb ta tc x");
-        assertEquals(middle(page, 1, 7), targetAfter(page, 1, 13,
+        assertEquals(middle(page, 0, 6), targetAfter(page, 0, 12,
                 "+leftshift / -leftshift t +leftctrl t -leftctrl +leftctrl t -leftctrl " +
                 "+leftctrl g -leftctrl a enter"));
     }
@@ -1387,14 +1387,14 @@ class MotionSequenceTest {
     /** Without the history, Enter in the empty field would search "the" again, and go to "The". */
     @Test
     void upArrowRecallsTheSearchesBefore() throws IOException {
-        assertEquals(middle(prose, 3, 4), targetAfter(prose, 1, 1,
+        assertEquals(middle(prose, 2, 3), targetAfter(prose, 0, 0,
                 "/ t i m e s enter / t h e enter / uparrow uparrow enter"));
     }
 
     /** In vim-mode, Ctrl+C is Escape. */
     @Test
     void ctrlCInTheSearchFieldCopiesItsText() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m +leftctrl c -leftctrl");
         assertEquals("tim", harness.clipboardText());
         assertEquals("vim-search-mode", harness.modeName());
@@ -1403,7 +1403,7 @@ class MotionSequenceTest {
     /** After Enter ends the first search, the copy destination is the clipboard again. */
     @Test
     void ctrlCInASecondSearchFieldCopiesToTheClipboard() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter / t h +leftctrl c -leftctrl");
         assertEquals("th", harness.clipboardText());
     }
@@ -1411,7 +1411,7 @@ class MotionSequenceTest {
     /** The key that opens the jump does not type. A digit is no label: it types. */
     @Test
     void sOpensTheJumpWithAnEmptyFieldAndNoHint() throws IOException {
-        MousemasterHarness harness = open(code, 1, 1);
+        MousemasterHarness harness = open(code, 0, 0);
         harness.keys("s");
         assertEquals("vim-jump-mode", harness.modeName());
         assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
@@ -1428,7 +1428,7 @@ class MotionSequenceTest {
     /** No box shows for a moment on each character. */
     @Test
     void backspaceToAnEmptyFieldShowsNoHint() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("s t");
         assertFalse(harness.shownHintMeshes().isEmpty());
         harness.shownHintMeshes().clear();
@@ -1438,7 +1438,7 @@ class MotionSequenceTest {
 
     @Test
     void theStatusShowsTheJumpFieldAndNotFound() throws IOException {
-        MousemasterHarness harness = open(code, 1, 1);
+        MousemasterHarness harness = open(code, 0, 0);
         harness.keys("s 1 x");
         assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
                      + "1x<span id=caret>&nbsp;</span></span> — not found</table>",
@@ -1451,7 +1451,7 @@ class MotionSequenceTest {
      */
     @Test
     void aKeyOfALabelEndsTheJumpOnTheFirstCharacterOfItsMatch() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("s q u");
         HintMesh hintMesh = harness.hintMesh();
         Hint hint = hintMesh.hints().getFirst();
@@ -1471,7 +1471,7 @@ class MotionSequenceTest {
     void theNearestMatchesGetALabelOfOneKey() throws IOException {
         List<String> lines = IntStream.rangeClosed(1, 40).mapToObj(number -> "line " + number)
                                       .toList();
-        MousemasterHarness harness = open(lines, 40, 1);
+        MousemasterHarness harness = open(lines, 39, 0);
         harness.keys("s l i");
         List<Hint> hints = harness.hintMesh().hints();
         assertEquals(40, hints.size());
@@ -1490,7 +1490,7 @@ class MotionSequenceTest {
     /** The label of the q of quick is a. A capital letter makes the case exact. */
     @Test
     void aKeyOfALabelWithShiftTypesItsCapitalLetter() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("s q +leftshift a -leftshift");
         assertEquals("vim-jump-mode", harness.modeName());
         assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
@@ -1503,7 +1503,7 @@ class MotionSequenceTest {
     void enterGoesToTheNearestMatchWhenNoKeyCanStartALabel() throws IOException {
         List<String> lines = List.of(String.join(" ", IntStream.rangeClosed('a', 'z')
                 .mapToObj(letter -> "e" + (char) letter).toList()));
-        MousemasterHarness harness = open(lines, 1, 77);
+        MousemasterHarness harness = open(lines, 0, 76);
         harness.keys("s e");
         assertTrue(harness.hintMesh().hints().stream()
                           .allMatch(hint -> hint.keySequence().isEmpty()));
@@ -1514,7 +1514,7 @@ class MotionSequenceTest {
     /** The nearest the is on the line above: it is not the first match, or a match after it. */
     @Test
     void enterInTheJumpGoesToTheNearestMatch() throws IOException {
-        MousemasterHarness harness = open(prose, 3, 9);
+        MousemasterHarness harness = open(prose, 2, 8);
         harness.keys("s t h e enter");
         assertEquals(new Point(75, 30), harness.target());
         assertEquals("vim-mode", harness.modeName());
@@ -1523,10 +1523,10 @@ class MotionSequenceTest {
     @Test
     void escapeEndsTheJumpWithoutAMoveAndTheNextJumpStartsWithAnEmptyField()
             throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("s q u esc");
         assertEquals("vim-mode", harness.modeName());
-        assertEquals(middle(prose, 1, 1), harness.target());
+        assertEquals(middle(prose, 0, 0), harness.target());
         harness.keys("s");
         assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
                      + "<span id=caret>&nbsp;</span></span></table>",
@@ -1536,7 +1536,7 @@ class MotionSequenceTest {
     /** The lens would hide the labels near the target. */
     @Test
     void theLensDoesNotShowDuringTheJump() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("wait-200 s q");
         assertFalse(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
     }
@@ -1547,7 +1547,7 @@ class MotionSequenceTest {
             throws IOException {
         List<String> lines = IntStream.rangeClosed(1, 40).mapToObj(number -> "line " + number)
                                       .toList();
-        MousemasterHarness harness = open(lines, 40, 1);
+        MousemasterHarness harness = open(lines, 39, 0);
         harness.keys("s l i m backspace");
         assertEquals(List.of(), harness.hintMesh().selectedKeySequence());
         assertEquals("<table cellpadding=3><tr><td>s<span class=field>"
@@ -1559,12 +1559,12 @@ class MotionSequenceTest {
                 statusText(harness));
         harness.keys("backspace");
         assertEquals("vim-mode", harness.modeName());
-        assertEquals(middle(lines, 40, 1), harness.target());
+        assertEquals(middle(lines, 39, 0), harness.target());
     }
 
     @Test
     void theBarOfTheStatusIsUnderTheModeAndTheTextWhileASearchIsTyped() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t");
         IndicatorConfiguration indicator = harness.drawnIndicator();
         for (String layerName : List.of("mode-indicator", "status-indicator"))
@@ -1574,7 +1574,7 @@ class MotionSequenceTest {
 
     @Test
     void theStatusShowsTheSearchFieldAndNotFound() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t");
         assertEquals("<table cellpadding=3><tr><td>/<span class=field>"
                      + "t<span id=caret>&nbsp;</span></span></table>",
@@ -1588,7 +1588,7 @@ class MotionSequenceTest {
     /** The hints are only the matches: the box is on the character, not on the cell. */
     @Test
     void theTargetBoxIsOnTheCharacterOfTheTargetWhileTheSearchIsTyped() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s");
         assertEquals(List.of(new Rectangle(190, 20, 10, 20)),
                 drawnRectangles(harness, "target-indicator"));
@@ -1596,7 +1596,7 @@ class MotionSequenceTest {
 
     @Test
     void theTargetBoxIsOnTheMatchAndNotOnTheCharacterThatItTouches() throws IOException {
-        MousemasterHarness harness = open(List.of("virtual-key.till=released"), 1, 1);
+        MousemasterHarness harness = open(List.of("virtual-key.till=released"), 0, 0);
         harness.keys("/ r e l e a s e d");
         assertEquals(List.of(new Rectangle(170, 0, 10, 20)),
                 drawnRectangles(harness, "target-indicator"));
@@ -1605,16 +1605,16 @@ class MotionSequenceTest {
     @Test
     void whileTheSearchIsTypedTheTargetIsOnTheNextMatchAndTheMouseStays()
             throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         Point start = harness.mouse();
         harness.keys("/ t i m e s");
-        assertEquals(middle(prose, 2, 20), harness.target());
+        assertEquals(middle(prose, 1, 19), harness.target());
         assertEquals(start, harness.mouse());
     }
 
     @Test
     void escapeInTheSearchFieldPutsTheTargetBack() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         Point start = harness.mouse();
         harness.keys("/ t i m e s esc");
         assertEquals(start, harness.target());
@@ -1623,14 +1623,14 @@ class MotionSequenceTest {
 
     @Test
     void enterMovesTheMouseToTheMatch() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
-        assertEquals(middle(prose, 2, 20), harness.mouse());
+        assertEquals(middle(prose, 1, 19), harness.mouse());
     }
 
     @Test
     void theLensDoesNotShowWhileTheSearchIsTyped() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("wait-200 / t");
         assertFalse(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
         harness.keys("esc");
@@ -1638,35 +1638,34 @@ class MotionSequenceTest {
     }
 
     /** The target after the keys, in a harness that opens on the character. */
-    private static Point targetAfter(List<String> lines, int lineNumber, int characterNumber,
+    private static Point targetAfter(List<String> lines, int lineIndex, int characterIndex,
                                      String keys) throws IOException {
-        MousemasterHarness harness = open(lines, lineNumber, characterNumber);
+        MousemasterHarness harness = open(lines, lineIndex, characterIndex);
         harness.keys(keys + " wait-100");
         return harness.target();
     }
 
     /** The middle of the cell of the character: an empty line has a character wide cell. */
-    private static Point middle(List<String> lines, int lineNumber, int characterNumber) {
-        int[] codePoints = (lines.get(lineNumber - 1) + "x").codePoints().toArray();
+    private static Point middle(List<String> lines, int lineIndex, int characterIndex) {
+        int[] codePoints = (lines.get(lineIndex) + "x").codePoints().toArray();
         int x = 0;
-        for (int characterIndex = 0; characterIndex < characterNumber - 1; characterIndex++)
-            x += width(codePoints[characterIndex]);
-        return new Point(x + width(codePoints[characterNumber - 1]) / 2,
-                (lineNumber - 1) * MousemasterHarness.lineHeight +
-                MousemasterHarness.lineHeight / 2);
+        for (int codePointIndex = 0; codePointIndex < characterIndex; codePointIndex++)
+            x += width(codePoints[codePointIndex]);
+        return new Point(x + width(codePoints[characterIndex]) / 2,
+                lineIndex * MousemasterHarness.lineHeight + MousemasterHarness.lineHeight / 2);
     }
 
     /** The middle of the blank of the spaces around the character: one blank for each gap. */
-    private static Point blankMiddle(List<String> lines, int lineNumber, int characterNumber) {
-        String line = lines.get(lineNumber - 1);
-        int first = characterNumber;
-        while (line.charAt(first - 2) == ' ')
+    private static Point blankMiddle(List<String> lines, int lineIndex, int characterIndex) {
+        String line = lines.get(lineIndex);
+        int first = characterIndex;
+        while (line.charAt(first - 1) == ' ')
             first--;
-        int last = characterNumber;
-        while (line.charAt(last) == ' ')
+        int last = characterIndex;
+        while (line.charAt(last + 1) == ' ')
             last++;
-        Point firstMiddle = middle(lines, lineNumber, first);
-        return new Point((firstMiddle.x() + middle(lines, lineNumber, last).x()) / 2,
+        Point firstMiddle = middle(lines, lineIndex, first);
+        return new Point((firstMiddle.x() + middle(lines, lineIndex, last).x()) / 2,
                 firstMiddle.y());
     }
 
@@ -1676,9 +1675,9 @@ class MotionSequenceTest {
     }
 
     /** A harness after Ctrl+Shift+V with the mouse on the middle of the character. */
-    private static MousemasterHarness open(List<String> lines, int lineNumber,
-                                           int characterNumber) throws IOException {
-        Point middle = middle(lines, lineNumber, characterNumber);
+    private static MousemasterHarness open(List<String> lines, int lineIndex,
+                                           int characterIndex) throws IOException {
+        Point middle = middle(lines, lineIndex, characterIndex);
         return openBlocks(List.of(block(lines)), (int) middle.x(), (int) middle.y());
     }
 
@@ -1691,7 +1690,7 @@ class MotionSequenceTest {
                 "\nforced-active-keyboard-layout=" + keyboardLayout + "\n");
         MousemasterHarness harness =
                 new MousemasterHarness(configurationPath, List.of(block(page)));
-        Point middle = middle(page, 1, 1);
+        Point middle = middle(page, 0, 0);
         harness.moveMouse((int) middle.x(), (int) middle.y());
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
         return harness;
@@ -1723,7 +1722,7 @@ class MotionSequenceTest {
     /** While Ctrl+W waits, a cell is a block: the lens would go above the block. */
     @Test
     void theLensDoesNotShowWhileCtrlWWaits() throws IOException {
-        MousemasterHarness harness = open(prose, 1, 1);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("wait-200 +leftctrl w -leftctrl");
         assertFalse(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
     }

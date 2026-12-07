@@ -437,8 +437,7 @@ public class RecognizedText {
         return movedCharacterCenter(point, characterCount, forward, false);
     }
 
-    /** 0 for the first character of the line of the character nearest to the point. */
-    public int lineCharacterNumber(Point point) {
+    public int lineCharacterIndex(Point point) {
         int characterIndex = nearestCharacterIndex(point);
         return characterIndex - objectStartCharacterIndex(TextObject.LINE, characterIndex);
     }
@@ -923,11 +922,12 @@ public class RecognizedText {
     }
 
     /**
-     * The center of a character of line n among the lines that have a character in the area, or
-     * of the last of these lines. The character has that number in its line, or it is the last
+     * The center of a character of a line among the lines that have a character in the area, or
+     * of the last of these lines. The character has that index in its line, or it is the last
      * one. Null without such a line.
      */
-    public Point characterCenterInLine(Rectangle area, int lineNumber, int characterNumber) {
+    public Point characterCenterInLine(Rectangle area, int areaLineIndex,
+                                       int lineCharacterIndex) {
         List<Integer> startCharacterIndexes = new ArrayList<>();
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             TextCharacter character = characters.get(characterIndex);
@@ -941,8 +941,8 @@ public class RecognizedText {
         if (startCharacterIndexes.isEmpty())
             return null;
         int startCharacterIndex = startCharacterIndexes.get(
-                Math.min(Math.max(1, lineNumber), startCharacterIndexes.size()) - 1);
-        return characterCenter(Math.min(startCharacterIndex + characterNumber,
+                Math.min(Math.max(0, areaLineIndex), startCharacterIndexes.size() - 1));
+        return characterCenter(Math.min(startCharacterIndex + lineCharacterIndex,
                 objectEndCharacterIndex(TextObject.LINE, startCharacterIndex)));
     }
 

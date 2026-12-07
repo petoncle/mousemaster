@@ -111,9 +111,9 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
                 "text-mode.overlay.target-follows=text");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(30, 6));
+        harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 d wait-600");
-        assertEquals(center(3, 6), harness.target());
+        assertEquals(center(2, 5), harness.target());
     }
 
     /**
@@ -126,10 +126,10 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
                 "text-mode.overlay.target-follows=wheel");
         harness.showPage(page.subList(0, 62), browserNotchPixelCount, false);
-        harness.moveMouse(center(6, 6));
+        harness.moveMouse(center(5, 5));
         harness.keys("t wait-100 d wait-1500");
         assertEquals(160, harness.pageOffset());
-        assertEquals(center(25, 6), harness.target());
+        assertEquals(center(24, 5), harness.target());
     }
 
     @Test
@@ -138,10 +138,10 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
                 "text-mode.overlay.target-follows=wheel");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(40, 6));
+        harness.moveMouse(center(39, 5));
         harness.keys("t wait-100 u wait-1500");
         assertEquals(0, harness.pageOffset());
-        assertEquals(center(13, 6), harness.target());
+        assertEquals(center(12, 5), harness.target());
     }
 
     /**
@@ -153,10 +153,10 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("cell", "1",
                 "text-mode.overlay.target-follows=text");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(2, 6));
+        harness.moveMouse(center(1, 5));
         harness.keys("t wait-100 d wait-1500");
         assertEquals(20, harness.pageOffset());
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     /** The nudge does not know how far the page went: the target keeps its place. */
@@ -372,7 +372,7 @@ class ScrollSequenceTest {
     void aNudgeAtTheLastCellScrollsThenNudgesFromItsText() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-600");
         assertEquals(List.of(60, 83), harness.wheelUnitCounts());
         assertEquals(new Point(65, 732), harness.target());
@@ -382,7 +382,7 @@ class ScrollSequenceTest {
     void aNudgeAtTheEndOfTheTextDoesNotMove() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500");
         assertEquals(List.of(60, 60), harness.wheelUnitCounts());
         assertEquals(new Point(55, 1070), harness.target());
@@ -393,7 +393,7 @@ class ScrollSequenceTest {
     void aNudgeUpAtTheFirstCellScrollsUp() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(1, 6));
+        harness.moveMouse(center(0, 5));
         harness.keys("t wait-100 k wait-600");
         assertEquals(List.of(-60, -60), harness.wheelUnitCounts());
     }
@@ -429,7 +429,7 @@ class ScrollSequenceTest {
                 "vision-mode.nudge-target.down=+j"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-300 j wait-1500");
         assertEquals(List.of(), harness.wheelUnitCounts());
     }
@@ -440,7 +440,7 @@ class ScrollSequenceTest {
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.mouse.nudge-scrolls-at-last-cell=true", "text-mode.nudge.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500");
         assertEquals(List.of(), harness.wheelUnitCounts());
     }
@@ -478,14 +478,14 @@ class ScrollSequenceTest {
     void aNudgeOfTheWheelAfterTheEndOfTheTextLetsTheNextNudgeScroll() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500 u wait-1500 j wait-1500");
         assertEquals(List.of(60, 60, -60, -60, 60, 60), harness.wheelUnitCounts());
     }
 
     @Test
     void ctrlDScrollsHalfOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-600");
         assertEquals(540, harness.pageOffset());
         assertEquals("vim-mode", harness.modeName());
@@ -497,7 +497,7 @@ class ScrollSequenceTest {
      */
     @Test
     void ctrlDThenJMovesTheTargetOnTheTextOfTheScan() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, 290);
+        MousemasterHarness harness = openPage(26, 5, 290);
         harness.keys("+leftctrl d -leftctrl j wait-600");
         assertEquals(539, harness.pageOffset());
         assertEquals(new Point(55, 551), harness.target());
@@ -505,7 +505,7 @@ class ScrollSequenceTest {
 
     @Test
     void ctrlHeldDThenDScrollsTwoTimes() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d d -leftctrl wait-1200");
         assertEquals(1080, harness.pageOffset());
     }
@@ -514,16 +514,16 @@ class ScrollSequenceTest {
     @Test
     void ctrlDAtTheEndOfTheTextMovesTheTargetHalfOfTheWindow() throws IOException {
         MousemasterHarness harness =
-                openPage(page.subList(0, 54), 10, 6, browserNotchPixelCount);
+                openPage(page.subList(0, 54), 9, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-1500");
         assertEquals(0, harness.pageOffset());
-        assertEquals(center(37, 6), harness.target());
+        assertEquals(center(36, 5), harness.target());
     }
 
     /** 918 pixels: line 47, from 2 to 22, is the first line that the screen shows whole. */
     @Test
     void ctrlFPutsTheTargetOnTheFirstLine() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl f -leftctrl wait-600");
         assertEquals(918, harness.pageOffset());
         assertEquals(new Point(5, 12), harness.target());
@@ -531,7 +531,7 @@ class ScrollSequenceTest {
 
     @Test
     void ctrlFPutsTheTargetOnTheFirstLineWhenAScanReadsACutLine() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.setCutLinesRead(true);
         harness.keys("+leftctrl f -leftctrl wait-600");
         assertEquals(918, harness.pageOffset());
@@ -541,7 +541,7 @@ class ScrollSequenceTest {
     /** The page stops 1 pixel from its top: line 54, from 1059 to 1079, is the last line. */
     @Test
     void ctrlBPutsTheTargetOnTheLastLine() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl f -leftctrl wait-600 +leftctrl b -leftctrl wait-600");
         assertEquals(1, harness.pageOffset());
         assertEquals(new Point(5, 1069), harness.target());
@@ -554,7 +554,7 @@ class ScrollSequenceTest {
      */
     @Test
     void ctrlFPutsTheTargetOnTheFirstLineUnderTheBars() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        MousemasterHarness harness = openPageWithBars(page, 26, 5);
         harness.keys("+leftctrl f -leftctrl wait-600");
         assertEquals(918, harness.pageOffset());
         assertEquals(new Point(5, 52), harness.target());
@@ -566,7 +566,7 @@ class ScrollSequenceTest {
      */
     @Test
     void ctrlBPutsTheTargetOnTheLastLineAboveTheBars() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        MousemasterHarness harness = openPageWithBars(page, 26, 5);
         harness.keys("+leftctrl f -leftctrl wait-600 +leftctrl b -leftctrl wait-600");
         assertEquals(1, harness.pageOffset());
         assertEquals(new Point(5, 1049), harness.target());
@@ -579,7 +579,7 @@ class ScrollSequenceTest {
      */
     @Test
     void ctrlFOnTheLastScreenPutsTheTargetOnTheLastLine() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 27, 6);
+        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 26, 5);
         harness.keys("+leftctrl f -leftctrl wait-1500");
         assertEquals(180, harness.pageOffset());
         assertEquals(new Point(5, 50), harness.target());
@@ -602,7 +602,7 @@ class ScrollSequenceTest {
      */
     @Test
     void ctrlDAtTheEndOfTheTextStopsAtTheLastLineAboveTheBars() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 50, 6);
+        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 49, 5);
         harness.keys("+leftctrl d -leftctrl wait-1500");
         assertEquals(180, harness.pageOffset());
         assertEquals(new Point(55, 1050), harness.target());
@@ -685,18 +685,18 @@ class ScrollSequenceTest {
     }
 
     private static MousemasterHarness openPageWithViewport() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        MousemasterHarness harness = openPageWithBars(page, 26, 5);
         harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl u -leftctrl wait-600");
         return harness;
     }
 
-    private static MousemasterHarness openPageWithBars(List<String> lines, int lineNumber,
-                                                       int characterNumber) throws IOException {
+    private static MousemasterHarness openPageWithBars(List<String> lines, int lineIndex,
+                                                       int characterIndex) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of());
         harness.showPage(List.of("tabs", "address"), lines, List.of("status"),
                 browserNotchPixelCount, false);
-        Point center = center(lineNumber, characterNumber);
+        Point center = center(lineIndex, characterIndex);
         harness.moveMouse(new Point(center.x(), center.y() + 2 * MousemasterHarness.lineHeight));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
         return harness;
@@ -705,7 +705,7 @@ class ScrollSequenceTest {
     /** The scroll of the user starts in vim-mode: the target stays on its text. */
     @Test
     void aScrollOfTheUserAfterCtrlDKeepsTheTargetOnItsText() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-600");
         Point target = harness.target();
         harness.scrollPageByTheUser(40);
@@ -716,7 +716,7 @@ class ScrollSequenceTest {
     /** 0.85 of the window. */
     @Test
     void ctrlFScrollsMostOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl f -leftctrl wait-600");
         assertEquals(918, harness.pageOffset());
     }
@@ -728,15 +728,15 @@ class ScrollSequenceTest {
     /** Line 105 has 8 characters: its end is right of the end of line 50. */
     @Test
     void aSeriesOfJAfterDollarKeepsTheLineEndsAcrossTheScrolls() throws IOException {
-        MousemasterHarness harness = openPage(50, 1, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(49, 0, browserNotchPixelCount);
         harness.keys("$ 5 5 j wait-3000");
-        assertEquals(new Point(75, center(105, 8).y() - harness.pageOffset()),
+        assertEquals(new Point(75, center(104, 7).y() - harness.pageOffset()),
                 harness.target());
     }
 
     @Test
     void jAtTheLastLineScrollsAThirdOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(54, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(53, 5, browserNotchPixelCount);
         harness.keys("j wait-600");
         assertEquals(358, harness.pageOffset());
         assertEquals(new Point(55, 732), harness.target());
@@ -744,7 +744,7 @@ class ScrollSequenceTest {
 
     @Test
     void theStatusBarShowsReadingAndTheBoxOfTheTargetHidesDuringAScroll() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-50");
         assertTrue(harness.drawnIndicator().layerByName().get("reading-indicator").enabled());
         assertFalse(harness.drawnIndicator().layerByName().get("target-indicator").enabled());
@@ -755,7 +755,7 @@ class ScrollSequenceTest {
 
     @Test
     void twoEnterClicksTwoTimes() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("2 enter wait-100");
         assertEquals(2, harness.leftReleaseCount());
     }
@@ -763,109 +763,109 @@ class ScrollSequenceTest {
     /** Line 27 of the page is the 26th line of the screen. */
     @Test
     void ctrlEScrollsOneLineAndKeepsTheTargetOnItsText() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl e -leftctrl wait-600");
         assertEquals(20, harness.pageOffset());
-        assertEquals(center(26, 6), harness.target());
+        assertEquals(center(25, 5), harness.target());
     }
 
     @Test
     void aCountOfCtrlEScrollsThatManyLines() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("3 +leftctrl e -leftctrl wait-600");
         assertEquals(60, harness.pageOffset());
-        assertEquals(center(24, 6), harness.target());
+        assertEquals(center(23, 5), harness.target());
     }
 
     @Test
     void ctrlYScrollsBackOneLine() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("3 +leftctrl e -leftctrl wait-600 +leftctrl y -leftctrl wait-600");
         assertEquals(40, harness.pageOffset());
-        assertEquals(center(25, 6), harness.target());
+        assertEquals(center(24, 5), harness.target());
     }
 
     @Test
     void ztPutsTheLineOfTheTargetAtTheTop() throws IOException {
-        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(29, 5, browserNotchPixelCount);
         harness.keys("z t wait-600");
         assertEquals(580, harness.pageOffset());
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     @Test
     void zzPutsTheLineOfTheTargetAtTheMiddle() throws IOException {
-        MousemasterHarness harness = openPage(40, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(39, 5, browserNotchPixelCount);
         harness.keys("z z wait-600");
         assertEquals(250, harness.pageOffset());
-        assertEquals(new Point(center(40, 6).x(), 540), harness.target());
+        assertEquals(new Point(center(39, 5).x(), 540), harness.target());
     }
 
     /** After Ctrl+D, the target is on line 54 of the page. */
     @Test
     void zbPutsTheLineOfTheTargetAtTheBottom() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-600 z b wait-600");
         assertEquals(0, harness.pageOffset());
-        assertEquals(center(54, 6), harness.target());
+        assertEquals(center(53, 5), harness.target());
     }
 
     @Test
     void zEnterPutsTheLineAtTheTopAndTheTargetAtItsStart() throws IOException {
-        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(29, 5, browserNotchPixelCount);
         harness.keys("z enter wait-600");
         assertEquals(580, harness.pageOffset());
-        assertEquals(center(1, 1), harness.target());
+        assertEquals(center(0, 0), harness.target());
     }
 
     @Test
     void zDotPutsTheLineAtTheMiddleAndTheTargetAtItsStart() throws IOException {
-        MousemasterHarness harness = openPage(40, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(39, 5, browserNotchPixelCount);
         harness.keys("z . wait-600");
         assertEquals(250, harness.pageOffset());
-        assertEquals(new Point(center(40, 1).x(), 540), harness.target());
+        assertEquals(new Point(center(39, 0).x(), 540), harness.target());
     }
 
     @Test
     void zMinusPutsTheLineAtTheBottomAndTheTargetAtItsStart() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-600 z minus wait-600");
         assertEquals(0, harness.pageOffset());
-        assertEquals(center(54, 1), harness.target());
+        assertEquals(center(53, 0), harness.target());
     }
 
     /** Line 5 of the viewport goes to the top, and the target keeps its column, as in vim. */
     @Test
     void aCountOfZtPutsThatLineOfTheViewportAtTheTopInTheSameColumn() throws IOException {
-        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(29, 5, browserNotchPixelCount);
         harness.keys("5 z t wait-600");
         assertEquals(80, harness.pageOffset());
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     /** After Ctrl+E, line 5 of the viewport is line 6 of the page. */
     @Test
     void aCountOfZtAfterAScrollPutsThatLineAtTheTopInTheSameColumn() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl e -leftctrl wait-600 5 z t wait-600");
         assertEquals(100, harness.pageOffset());
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     /** After Ctrl+E, line 5 of the viewport is line 6 of the page. The target goes to its start. */
     @Test
     void aCountOfZEnterAfterAScrollPutsThatLineAtTheTopAndTheTargetAtItsStart()
             throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl e -leftctrl wait-600 5 z enter wait-600");
         assertEquals(100, harness.pageOffset());
-        assertEquals(center(1, 1), harness.target());
+        assertEquals(center(0, 0), harness.target());
     }
 
     /** A count of zt is no count of the next key. */
     @Test
     void ztTakesTheMultiplier() throws IOException {
-        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(29, 5, browserNotchPixelCount);
         harness.keys("5 z t wait-600");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MULTIPLYING));
     }
@@ -873,10 +873,10 @@ class ScrollSequenceTest {
     /** The count goes to the first command of the macro: the line start is that of line 5. */
     @Test
     void aCountOfZEnterPutsThatLineAtTheTopAndTheTargetAtItsStart() throws IOException {
-        MousemasterHarness harness = openPage(30, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(29, 5, browserNotchPixelCount);
         harness.keys("5 z enter wait-600");
         assertEquals(80, harness.pageOffset());
-        assertEquals(center(1, 1), harness.target());
+        assertEquals(center(0, 0), harness.target());
     }
 
     /**
@@ -885,7 +885,7 @@ class ScrollSequenceTest {
      */
     @Test
     void zsScrollsTheCharacterOfTheTargetToTheLeftEdge() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl e -leftctrl wait-600 z s wait-600");
         assertEquals(20, harness.horizontalWheelUnitCounts().getFirst());
     }
@@ -893,7 +893,7 @@ class ScrollSequenceTest {
     /** The longest lines of the viewport end 70 pixels from the left edge. */
     @Test
     void zeScrollsTheCharacterOfTheTargetToTheRightEdge() throws IOException {
-        MousemasterHarness harness = openPage(27, 1, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 0, browserNotchPixelCount);
         harness.keys("+leftctrl e -leftctrl wait-600 z e wait-600");
         assertEquals(-24, harness.horizontalWheelUnitCounts().getFirst());
     }
@@ -901,7 +901,7 @@ class ScrollSequenceTest {
     /** Line 30 goes under the bars, to 40 pixels, not to the top of the window. */
     @Test
     void ztPutsTheLineOfTheTargetUnderTheBars() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 30, 6);
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
         harness.keys("z t wait-600");
         assertEquals(580, harness.pageOffset());
         assertEquals(new Point(55, 50), harness.target());
@@ -910,7 +910,7 @@ class ScrollSequenceTest {
     /** After Ctrl+D, the target is on line 54 of the page, and it goes to 1040 pixels. */
     @Test
     void zbPutsTheLineOfTheTargetAboveTheBars() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        MousemasterHarness harness = openPageWithBars(page, 26, 5);
         harness.keys("+leftctrl d -leftctrl wait-600 z b wait-600");
         assertEquals(60, harness.pageOffset());
         assertEquals(new Point(55, 1050), harness.target());
@@ -919,7 +919,7 @@ class ScrollSequenceTest {
     /** The lines of the bars are not lines of the viewport: line 5 is line 5 of the page. */
     @Test
     void aCountOfZtCountsTheLinesOfTheViewport() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 27, 6);
+        MousemasterHarness harness = openPageWithBars(page, 26, 5);
         harness.keys("5 z t wait-600");
         assertEquals(80, harness.pageOffset());
         assertEquals(new Point(55, 50), harness.target());
@@ -928,7 +928,7 @@ class ScrollSequenceTest {
     /** Line 1 goes under the bars: the target goes to line 2, the nearest line of the page. */
     @Test
     void ctrlEOnTheFirstLineMovesTheTargetToTheNextLine() throws IOException {
-        MousemasterHarness harness = openPageWithBars(page, 1, 6);
+        MousemasterHarness harness = openPageWithBars(page, 0, 5);
         harness.keys("+leftctrl e -leftctrl wait-600");
         assertEquals(20, harness.pageOffset());
         assertEquals(new Point(55, 50), harness.target());
@@ -937,7 +937,7 @@ class ScrollSequenceTest {
     /** A count of zs is no count of the next key. */
     @Test
     void zsRemovesTheMultiplier() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("3 z s wait-600");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MULTIPLYING));
     }
@@ -945,7 +945,7 @@ class ScrollSequenceTest {
     /** Character 7 is 10 pixels from character 6: 20 units of the estimate of the line pitch. */
     @Test
     void zlAndZhScrollOneCharacter() throws IOException {
-        MousemasterHarness harness = openPage(27, 7, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 6, browserNotchPixelCount);
         harness.keys("z l wait-1500");
         assertEquals(20, harness.horizontalWheelUnitCounts().getFirst());
         harness.keys("z h wait-600");
@@ -955,32 +955,32 @@ class ScrollSequenceTest {
     /** Character 6 starts a word, and the blank before it is a character, as in vim. */
     @Test
     void zhFromTheFirstLetterOfAWordScrollsOneCharacter() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("z h wait-600");
         assertEquals(-20, harness.horizontalWheelUnitCounts().getFirst());
     }
 
     @Test
     void zLAndZHScrollHalfOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("z +leftshift l -leftshift wait-1500");
         assertEquals(60, harness.horizontalWheelUnitCounts().getFirst());
         harness.keys("z +leftshift h -leftshift wait-600");
         assertTrue(harness.horizontalWheelUnitCounts().contains(-60));
     }
 
-    private static MousemasterHarness openPage(int lineNumber, int characterNumber,
+    private static MousemasterHarness openPage(int lineIndex, int characterIndex,
                                                double notchPixelCount) throws IOException {
-        return openPage(page, lineNumber, characterNumber, notchPixelCount);
+        return openPage(page, lineIndex, characterIndex, notchPixelCount);
     }
 
-    private static MousemasterHarness openPage(List<String> lines, int lineNumber,
-                                               int characterNumber, double notchPixelCount)
+    private static MousemasterHarness openPage(List<String> lines, int lineIndex,
+                                               int characterIndex, double notchPixelCount)
             throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of());
         harness.showPage(lines, notchPixelCount, false);
-        harness.moveMouse(center(lineNumber, characterNumber));
+        harness.moveMouse(center(lineIndex, characterIndex));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
         return harness;
     }
@@ -1065,7 +1065,7 @@ class ScrollSequenceTest {
                 "text-mode.to.idle-mode=+m"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(27, 6));
+        harness.moveMouse(center(26, 5));
         harness.keys("t wait-100");
         harness.setBlocks(List.of());
         harness.wheel();
@@ -1091,16 +1091,16 @@ class ScrollSequenceTest {
         harness.keys("wait-600");
         harness.wheel();
         harness.keys("j wait-600");
-        assertEquals(center(27, 6), harness.target());
+        assertEquals(center(26, 5), harness.target());
     }
 
     @Test
     void theFirstScanOfAModeDoesNotMoveTheTargetWithTheTextOfTheLastTime() throws IOException {
-        MousemasterHarness harness = open(numberedLines, 5, 6);
+        MousemasterHarness harness = open(numberedLines, 4, 5);
         harness.keys("esc wait-100");
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
-        assertEquals(center(5, 6), harness.target());
+        assertEquals(center(4, 5), harness.target());
     }
 
     /** The second nudge scrolls up while the first one waits: neither distance is known. */
@@ -1119,7 +1119,7 @@ class ScrollSequenceTest {
                 "text-mode.mouse.nudge-scrolls-at-last-cell=true",
                 "text-mode.overlay.target-follows=text", "text-mode.nudge.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-600");
         assertEquals(List.of(60, 83), harness.wheelUnitCounts());
         assertEquals(new Point(65, 732), harness.mouse());
@@ -1130,7 +1130,7 @@ class ScrollSequenceTest {
     void aNudgeAtTheLastCellNudgesItsCountAfterTheScroll() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 3 j wait-600");
         assertEquals(new Point(65, 772), harness.target());
     }
@@ -1139,12 +1139,12 @@ class ScrollSequenceTest {
     void aScanThatFindsNothingAfterTheScrollAtTheLastCellDropsItsNudge() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j");
         harness.setBlocks(List.of());
         harness.keys("wait-600");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(27, 6));
+        harness.moveMouse(center(26, 5));
         harness.keys("s wait-100");
         assertEquals(new Point(55, 530), harness.target());
     }
@@ -1153,7 +1153,7 @@ class ScrollSequenceTest {
     void aNudgeOfCellsAtTheLastLineScrollsTheDistanceToTheLineAbove() throws IOException {
         MousemasterHarness harness = nudgeHarness("cell", "3");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 d wait-500");
         assertEquals(60, harness.pageOffset());
     }
@@ -1186,7 +1186,7 @@ class ScrollSequenceTest {
      */
     @Test
     void aCaptureOfTheAreaThatFailsScans() throws IOException {
-        MousemasterHarness harness = open(numberedLines, 5, 6);
+        MousemasterHarness harness = open(numberedLines, 4, 5);
         harness.keys("wait-1000");
         int textScanCount = harness.indicatorsAtTextScans().size();
         int detectionCount = harness.detectionCount();
@@ -1203,14 +1203,14 @@ class ScrollSequenceTest {
      */
     @Test
     void aMoveThatABackgroundScanReadIsFoundAfterTheNextWheelEvent() throws IOException {
-        MousemasterHarness harness = open(numberedLines, 5, 6);
+        MousemasterHarness harness = open(numberedLines, 4, 5);
         int detectionCount = harness.detectionCount();
         int textScanCount = harness.indicatorsAtTextScans().size();
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
         harness.keys("wait-1000");
         harness.wheel();
         harness.keys("wait-600");
-        assertEquals(center(2, 6), harness.target());
+        assertEquals(center(1, 5), harness.target());
         assertEquals(textScanCount + 2, harness.indicatorsAtTextScans().size());
         assertEquals(detectionCount + 1, harness.detectionCount());
     }
@@ -1228,7 +1228,7 @@ class ScrollSequenceTest {
     void aCountPastTheLastLineScrollsForTheRest() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(52, 6));
+        harness.moveMouse(center(51, 5));
         harness.keys("t wait-100 5 j wait-600");
         assertEquals(new Point(65, 772), harness.target());
     }
@@ -1237,7 +1237,7 @@ class ScrollSequenceTest {
     void aSecondNudgeAtTheEndOfTheTextDoesNotScroll() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500 +j wait-100");
         assertEquals(List.of(60, 60), harness.wheelUnitCounts());
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
@@ -1247,7 +1247,7 @@ class ScrollSequenceTest {
     void aWheelEventAfterTheEndOfTheTextLetsTheNextNudgeScroll() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500");
         harness.wheel();
         harness.keys("wait-600 j wait-1500");
@@ -1259,7 +1259,7 @@ class ScrollSequenceTest {
     void aScanAfterTheEndOfTheTextLetsTheNextNudgeScroll() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("s wait-100 j wait-600");
@@ -1271,9 +1271,9 @@ class ScrollSequenceTest {
     void aNudgeOfTheWheelDuringTheScrollAtTheLastCellDropsItsNudge() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j u wait-1500");
-        assertEquals(center(54, 6), harness.target());
+        assertEquals(center(53, 5), harness.target());
     }
 
     /** The wheel event of the user leaves the scroll unknown: the text may go on. */
@@ -1281,7 +1281,7 @@ class ScrollSequenceTest {
     void aWheelEventDuringTheScrollAtTheLastCellDoesNotEndTheText() throws IOException {
         MousemasterHarness harness = lastCellHarness();
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j");
         harness.wheel();
         harness.keys("wait-1500 j wait-1500");
@@ -1295,7 +1295,7 @@ class ScrollSequenceTest {
                 "text-mode.target.nudge-scrolls-at-last-cell=true",
                 "text-mode.overlay.target-follows=text", "text-mode.nudge-target.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("wait-100 t wait-100 j wait-600");
         assertEquals(List.of(60, 83), harness.wheelUnitCounts());
         assertEquals(new Point(65, 732), harness.target());
@@ -1389,7 +1389,7 @@ class ScrollSequenceTest {
 
     @Test
     void ctrlUScrollsBackHalfOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-600 +leftctrl u -leftctrl wait-600");
         assertEquals(0, harness.pageOffset());
     }
@@ -1397,7 +1397,7 @@ class ScrollSequenceTest {
     /** The scroll back is 367 units of 2.5 pixels: 917.5 pixels. */
     @Test
     void ctrlBScrollsBackMostOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl f -leftctrl wait-600 +leftctrl b -leftctrl wait-600");
         assertEquals(1, harness.pageOffset());
     }
@@ -1405,7 +1405,7 @@ class ScrollSequenceTest {
     /** The scroll back is 367 units of 2.5 pixels: 917.5 pixels. */
     @Test
     void pageDownAndPageUpScrollMostOfTheWindow() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("pagedown wait-600");
         assertEquals(918, harness.pageOffset());
         harness.keys("pageup wait-600");
@@ -1418,7 +1418,7 @@ class ScrollSequenceTest {
      */
     @Test
     void kAtTheFirstLineScrollsAThirdOfTheWindowBack() throws IOException {
-        MousemasterHarness harness = openPage(27, 6, browserNotchPixelCount);
+        MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-600 2 6 k k wait-600");
         assertEquals(183, harness.pageOffset());
     }
@@ -1458,30 +1458,30 @@ class ScrollSequenceTest {
     @Test
     void wheelToViewportTopScrollsTheLineOfTheTargetToTheTop() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-top");
-        harness.moveMouse(center(30, 6));
+        harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 o wait-600");
         assertEquals(580, harness.pageOffset());
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     /** The middle of line 40 is 790 pixels from the top, and the middle of the area 540. */
     @Test
     void wheelToViewportCenterScrollsTheLineOfTheTargetToTheMiddle() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-center");
-        harness.moveMouse(center(40, 6));
+        harness.moveMouse(center(39, 5));
         harness.keys("t wait-100 o wait-600");
         assertEquals(250, harness.pageOffset());
-        assertEquals(new Point(center(40, 6).x(), 540), harness.target());
+        assertEquals(new Point(center(39, 5).x(), 540), harness.target());
     }
 
     /** After d, line 54 of the page is the 27th line of the screen. */
     @Test
     void wheelToViewportBottomScrollsTheLineOfTheTargetToTheBottom() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-bottom");
-        harness.moveMouse(center(54, 6));
+        harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 d wait-600 o wait-600");
         assertEquals(0, harness.pageOffset());
-        assertEquals(center(54, 6), harness.target());
+        assertEquals(center(53, 5), harness.target());
     }
 
     /**
@@ -1499,7 +1499,7 @@ class ScrollSequenceTest {
     @Test
     void wheelToViewportRightScrollsTheCharacterOfTheTargetToTheRight() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-right");
-        harness.moveMouse(center(27, 1));
+        harness.moveMouse(center(26, 0));
         harness.keys("t wait-100 d wait-1500 o wait-600");
         assertEquals(-24, harness.horizontalWheelUnitCounts().getFirst());
     }
@@ -1511,7 +1511,7 @@ class ScrollSequenceTest {
     @Test
     void wheelToALineAtItsPlaceDoesNotScroll() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-top");
-        harness.moveMouse(center(30, 6));
+        harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 o wait-600");
         assertEquals(40, harness.wheelUnitCounts().getFirst());
         int wheelUnitCount = harness.wheelUnitCounts().size();
@@ -1523,10 +1523,10 @@ class ScrollSequenceTest {
     @Test
     void wheelToWithoutAViewportComesBackFromTheScrollThatFindsIt() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-top");
-        harness.moveMouse(center(1, 6));
+        harness.moveMouse(center(0, 5));
         harness.keys("t wait-100 o wait-1500");
         assertEquals(0, harness.pageOffset());
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     /** The page cannot scroll down: the scroll that finds the viewport moves nothing. */
@@ -1534,7 +1534,7 @@ class ScrollSequenceTest {
     void wheelToFailsWhenTheScrollThatFindsTheViewportMovesNothing() throws IOException {
         MousemasterHarness harness = wheelToHarness("viewport-top");
         harness.showPage(page.subList(0, 54), browserNotchPixelCount, false);
-        harness.moveMouse(center(30, 6));
+        harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 o wait-1500");
         assertEquals(0, harness.pageOffset());
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
@@ -1547,7 +1547,7 @@ class ScrollSequenceTest {
                 "text-mode.to.grid-mode=+g", "grid-mode.overlay.type=grid",
                 "grid-mode.wheel-to.viewport-top=+o");
         harness.showPage(page, browserNotchPixelCount, false);
-        harness.moveMouse(center(30, 6));
+        harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 g +o");
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
         assertEquals(List.of(), harness.wheelUnitCounts());
@@ -1627,13 +1627,13 @@ class ScrollSequenceTest {
         lines.addAll(List.of(properties));
         Files.write(configurationPath, lines);
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
-        harness.moveMouse(center(27, 6));
+        harness.moveMouse(center(26, 5));
         return harness;
     }
 
     @Test
     void theOverlayScansWhenTheScreenIsStillAfterAWheelEventOfTheUser() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-100");
@@ -1641,12 +1641,12 @@ class ScrollSequenceTest {
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
         harness.keys("wait-200");
         assertEquals(detectionCount + 1, harness.detectionCount());
-        assertEquals(center(27, 6), harness.target());
+        assertEquals(center(26, 5), harness.target());
     }
 
     @Test
     void theOverlayIsStaleFromAWheelEventToTheEndOfItsScan() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
         harness.wheel();
         harness.keys("wait-16");
@@ -1661,7 +1661,7 @@ class ScrollSequenceTest {
 
     @Test
     void aScanThatFindsNothingKeepsTheHintsOfTheScanBefore() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         harness.setBlocks(List.of());
         harness.keys("+leftctrl l -leftctrl wait-100");
         assertEquals("vim-mode", harness.modeName());
@@ -1670,7 +1670,7 @@ class ScrollSequenceTest {
         assertTrue(harness.drawnIndicator().layerByName().get("status-indicator").text()
                           .contains("found no text"));
         harness.keys("j");
-        assertEquals(center(31, 6), harness.target());
+        assertEquals(center(30, 5), harness.target());
         harness.setBlocks(List.of(block(fixedPage)));
         harness.keys("+leftctrl l -leftctrl wait-100");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
@@ -1679,7 +1679,7 @@ class ScrollSequenceTest {
     /** The text before is from the last time that the mode was open. */
     @Test
     void theFirstScanOfAModeThatFindsNothingLeavesTheMode() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         harness.keys("esc wait-100");
         harness.setBlocks(List.of());
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
@@ -1710,7 +1710,7 @@ class ScrollSequenceTest {
 
     @Test
     void aWheelEventThatMovesNothingScansNothing() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-600");
@@ -1721,7 +1721,7 @@ class ScrollSequenceTest {
     /** The screen is still after the first move, but the second wheel event moves it again. */
     @Test
     void aSecondWheelEventStartsTheWaitAgain() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-30");
@@ -1732,13 +1732,13 @@ class ScrollSequenceTest {
         harness.setBlocks(List.of(block(fixedPage.subList(6, 80))));
         harness.keys("wait-200");
         assertEquals(detectionCount + 1, harness.detectionCount());
-        assertEquals(center(24, 6), harness.target());
+        assertEquals(center(23, 5), harness.target());
     }
 
     /** The text is above the band, so the overlay compares all its area after 500 ms. */
     @Test
     void aMoveOutsideTheBandIsScannedAfterTheWait() throws IOException {
-        MousemasterHarness harness = open(numberedLines, 5, 6);
+        MousemasterHarness harness = open(numberedLines, 4, 5);
         int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
@@ -1746,12 +1746,12 @@ class ScrollSequenceTest {
         assertEquals(detectionCount, harness.detectionCount());
         harness.keys("wait-300");
         assertEquals(detectionCount + 1, harness.detectionCount());
-        assertEquals(center(2, 6), harness.target());
+        assertEquals(center(1, 5), harness.target());
     }
 
     @Test
     void aWheelEventScansAtOnceWhenTheCaptureFails() throws IOException {
-        MousemasterHarness harness = open(fixedPage, 30, 6);
+        MousemasterHarness harness = open(fixedPage, 29, 5);
         int detectionCount = harness.detectionCount();
         harness.setCapturesFail(true);
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
@@ -1765,7 +1765,7 @@ class ScrollSequenceTest {
     void aWheelEventAfterAScanWhoseCaptureFailedScans() throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of(block(fixedPage)));
-        harness.moveMouse(center(30, 6));
+        harness.moveMouse(center(29, 5));
         harness.setCapturesFail(true);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
         harness.setCapturesFail(false);
@@ -1798,18 +1798,18 @@ class ScrollSequenceTest {
 
     @Test
     void theTargetStaysOnItsTextWhenTheTextMoves() throws IOException {
-        MousemasterHarness harness = open(numberedLines, 5, 6);
+        MousemasterHarness harness = open(numberedLines, 4, 5);
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
         harness.keys("+leftctrl l -leftctrl wait-100");
-        assertEquals(center(2, 6), harness.target());
+        assertEquals(center(1, 5), harness.target());
     }
 
     @Test
     void aTargetWhoseTextLeftTheAreaGoesToTheNearestCharacter() throws IOException {
-        MousemasterHarness harness = open(numberedLines, 2, 6);
+        MousemasterHarness harness = open(numberedLines, 1, 5);
         harness.setBlocks(List.of(block(numberedLines.subList(3, 15))));
         harness.keys("+leftctrl l -leftctrl wait-100");
-        assertEquals(center(1, 6), harness.target());
+        assertEquals(center(0, 5), harness.target());
     }
 
     @Test
@@ -1833,10 +1833,10 @@ class ScrollSequenceTest {
     }
 
     /** The center of the character at that line and column, from 1. */
-    private static Point center(int lineNumber, int characterNumber) {
-        return new Point(MousemasterHarness.columnWidth * (characterNumber - 1) +
+    private static Point center(int lineIndex, int characterIndex) {
+        return new Point(MousemasterHarness.columnWidth * characterIndex +
                          MousemasterHarness.columnWidth / 2,
-                MousemasterHarness.lineHeight * (lineNumber - 1) +
+                MousemasterHarness.lineHeight * lineIndex +
                 MousemasterHarness.lineHeight / 2);
     }
 
@@ -1844,11 +1844,11 @@ class ScrollSequenceTest {
         return MousemasterHarness.block(0, 0, lines.toArray(String[]::new));
     }
 
-    private static MousemasterHarness open(List<String> lines, int lineNumber,
-                                          int characterNumber) throws IOException {
+    private static MousemasterHarness open(List<String> lines, int lineIndex,
+                                          int characterIndex) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of(block(lines)));
-        harness.moveMouse(center(lineNumber, characterNumber));
+        harness.moveMouse(center(lineIndex, characterIndex));
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
         return harness;
     }

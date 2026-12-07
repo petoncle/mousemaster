@@ -159,7 +159,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Direction textEndDirection;
 
     /** A wheel-to that waits for the scroll that finds the viewport. */
-    private record PendingWheelTo(boolean horizontal, double viewportPart, int lineNumber,
+    private record PendingWheelTo(boolean horizontal, double viewportPart, int multiplier,
                                   RecognizedText textBefore) {
     }
 
@@ -2018,21 +2018,21 @@ public class HintManager implements ModeListener, MousePositionListener {
     /**
      * Scrolls the line of the target, or its character for a horizontal scroll, to that part of
      * the viewport: 0 is the top or the left edge, and 1 the bottom or the right edge. With a
-     * line number, the target first goes to that line of the viewport.
+     * multiplier n, the target first goes to line n of the viewport.
      */
-    private void wheelTo(boolean horizontal, double viewportPart, int lineNumber) {
+    private void wheelTo(boolean horizontal, double viewportPart, int multiplier) {
         if (!readsText(currentMode.hintMesh()) || recognizedText.empty()) {
             moveFailed = true;
             return;
         }
         Rectangle viewport = viewport();
         if (viewport == null) {
-            findViewport(horizontal, viewportPart, lineNumber);
+            findViewport(horizontal, viewportPart, multiplier);
             return;
         }
-        if (lineNumber > 0)
-            moveTargetTo(recognizedText.characterCenterInLine(viewport, lineNumber,
-                    recognizedText.lineCharacterNumber(target())));
+        if (multiplier > 0)
+            moveTargetTo(recognizedText.characterCenterInLine(viewport, multiplier - 1,
+                    recognizedText.lineCharacterIndex(target())));
         double pixelCount = wheelToPixelCount(recognizedText, horizontal, viewportPart, viewport);
         if (Math.abs(pixelCount) >
             recognizedText.linePitch(target()) * allowedWheelNudgeErrorLinePitchPercent)
@@ -2043,13 +2043,13 @@ public class HintManager implements ModeListener, MousePositionListener {
      * A scroll of one line toward the place, with no move of the target: its scan gives the
      * viewport. The target stays on the text from before that scroll until the wheel-to ends.
      */
-    private void findViewport(boolean horizontal, double viewportPart, int lineNumber) {
+    private void findViewport(boolean horizontal, double viewportPart, int multiplier) {
         RecognizedText textBefore = recognizedText;
         wheelBy(horizontal,
                 wheelToPixelCount(textBefore, horizontal, viewportPart, overlayArea()) >= 0,
                 horizontal ? textBefore.columnPitch(target()) : textBefore.linePitch(target()));
         scrollTargetFollows = TargetFollows.NONE;
-        pendingWheelTo = new PendingWheelTo(horizontal, viewportPart, lineNumber, textBefore);
+        pendingWheelTo = new PendingWheelTo(horizontal, viewportPart, multiplier, textBefore);
     }
 
     private void runPendingWheelTo() {
@@ -2064,9 +2064,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         RecognizedText textBefore = pending.textBefore();
         Offset scrolledTextOffset = nudgeTextOffset;
-        if (pending.lineNumber() > 0)
-            moveTargetTo(textBefore.characterCenterInLine(viewport, pending.lineNumber(),
-                    textBefore.lineCharacterNumber(target())));
+        if (pending.multiplier() > 0)
+            moveTargetTo(textBefore.characterCenterInLine(viewport, pending.multiplier() - 1,
+                    textBefore.lineCharacterIndex(target())));
         double pixelCount = wheelToPixelCount(textBefore, pending.horizontal(),
                 pending.viewportPart(), viewport) +
                             (pending.horizontal() ? scrolledTextOffset.x() :
@@ -2257,7 +2257,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         Rectangle viewport = viewport();
         if (viewport != null && (forward || !scrolledNothing))
             moveTargetTo(recognizedText.characterCenterInLine(viewport,
-                    forward && !scrolledNothing ? 1 : Integer.MAX_VALUE, 0));
+                    forward && !scrolledNothing ? 0 : Integer.MAX_VALUE, 0));
     }
 
     private void updateLastScrolledViewport(Rectangle movedTextRectangle) {
