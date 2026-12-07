@@ -4159,7 +4159,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             moveFailed = true;
             return;
         }
-        Point matchTarget = cycleTarget(cycledCell, pattern, forward);
+        Point matchTarget = matchTarget(cycledCell, pattern);
         if (patternName.equals(currentMode.hintMesh().matchPattern()))
             moveMatchCycleStartPoint(target, matchTarget, cycledCell, forward);
         moveTargetTo(matchTarget);
@@ -4192,14 +4192,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         Rectangle cycledCell = cycledMatchCell(overlayMatchElements(), overlayPattern,
                 matchCycleStartPoint, offset);
         moveTargetTo(cycledCell == null ? matchCycleStartPoint :
-                cycleTarget(cycledCell, overlayPattern, offset > 0));
-    }
-
-    /** The target is always on a character: from a blank, the cycle goes on in its direction. */
-    private Point cycleTarget(Rectangle cycledCell, PatternConfiguration pattern, boolean forward) {
-        return matchTarget(pattern.cellCharacterOffset() == 0 && recognizedText.blank(cycledCell) ?
-                recognizedText.movedCharacterRectangle(cycledCell, forward ? 1 : -1) :
-                cycledCell, pattern);
+                matchTarget(cycledCell, overlayPattern));
     }
 
     /** Null when the cycle finds no match. */
@@ -4219,7 +4212,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (cycledCell == null || !pattern.cycleMoveRequired() ||
                 Math.abs(triedOffset - offset) == matchCells.size() ||
                 !recognizedText.nearestCharacterRectangle(
-                        cycleTarget(cycledCell, pattern, offset > 0)).equals(character))
+                        matchTarget(cycledCell, pattern)).equals(character))
                 return cycledCell;
         }
     }

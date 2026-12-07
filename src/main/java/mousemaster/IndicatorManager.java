@@ -287,18 +287,19 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 objectCharacters.stream().map(TextCharacter::rectangle).toList(),
                 hintManager.target());
         StringBuilder text = new StringBuilder();
+        int lineIndex = objectCharacters.getFirst().lineIndex();
         for (TextCharacter objectCharacter : objectCharacters) {
-            if (!text.isEmpty() && objectCharacter.longWordStart())
-                text.append(' ');
-            String characterText = objectCharacter.text().replace("&", "&amp;")
-                                                .replace("<", "&lt;").replace(">", "&gt;");
+            if (objectCharacter.lineIndex() != lineIndex) {
+                text.append("&nbsp;");
+                lineIndex = objectCharacter.lineIndex();
+            }
+            String characterText = htmlText(objectCharacter.text());
             text.append(objectCharacter.rectangle().equals(targetCharacterRectangle) ?
                     "<span class=target>" + characterText + "</span>" : characterText);
         }
         return text.toString();
     }
 
-    /** Qt removes a space at the end of a text, so a space is a no-break space. */
     private String markedFieldText() {
         FieldText fieldText = hintManager.fieldText();
         if (fieldText == null)
@@ -314,9 +315,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
              startIndex = endIndex, endIndex = characterBreaks.next()) {
             if (startIndex == rangeStartIndex && rangeStartIndex != rangeEndIndex)
                 markedText.append("<span class=range>");
-            String characterText = text.substring(startIndex, endIndex)
-                                       .replace("&", "&amp;").replace("<", "&lt;")
-                                       .replace(">", "&gt;").replace(" ", "&nbsp;");
+            String characterText = htmlText(text.substring(startIndex, endIndex));
             markedText.append(startIndex == fieldText.caretIndex() ?
                     IndicatorLayerConfiguration.caretStartTag + characterText + "</span>" :
                     characterText);
@@ -326,6 +325,12 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (fieldText.caretIndex() == text.length())
             markedText.append(IndicatorLayerConfiguration.caretStartTag + "&nbsp;</span>");
         return IndicatorLayerConfiguration.fieldStartTag + markedText + "</span>";
+    }
+
+    /** Qt removes a space at the end of a text, so a space is a no-break space. */
+    private static String htmlText(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                   .replace(" ", "&nbsp;");
     }
 
     private int shapeCount(IndicatorLayerConfiguration layer) {

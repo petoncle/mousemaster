@@ -338,8 +338,7 @@ normal-mode.wheel.max-velocity=2000
       only to the lines of the blocks that share columns with the block that it leaves. When blocks
       are side by side below or above, it goes into the one nearest to the column where the series
       started.
-    - With `ocr-unit=character`, a horizontal nudge also counts each blank between two words as a
-      cell. A nudge that ends on a blank continues to the next character.
+    - With `ocr-unit=character`, the blank between two words is a cell.
     - With `ocr-unit=block`, a nudge goes to the nearest block on that side of the block of the
       target: a block that overlaps it by at most half of the shorter of the two in that
       direction. The blocks that share rows with that block come first, or columns for a nudge up
@@ -653,9 +652,10 @@ normal-mode.cheatsheet-indicator.fill-color=#1A1B26
   is where the text wraps: `<table width=200>`.
 
 `{targetcharacter}`, `{targetword}`, `{targetlongword}`, `{targetline}` and `{targetsentence}` in
-a text show the [object](#points-of-the-text) at the target of a `ui-ocr` overlay. Their
-characters show as text, `<` included. The character of the target is in `<span class=target>`,
-which the style sheet can style:
+a text show the [object](#points-of-the-text) at the target of a `ui-ocr` overlay. On a blank
+between two words or two sentences, they show the blank. Their characters show as text, `<`
+included, and a space is a no-break space. The character of the target is in
+`<span class=target>`, which the style sheet can style:
 
 ```properties
 vim-mode.lens-indicator.shape=rectangle
@@ -1059,7 +1059,7 @@ hint-mode.overlay.group-column-count=5
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
 | `target-cell` | The cell of the overlay that has the target, or the cell nearest to the target. |
-| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block](#ocr-ui-hints). An indicator layer with `target-block` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ocr-engine`. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
+| `target-character`, `target-word`, `target-line`, `target-paragraph`, `target-block` | That unit of the text at the target, in the last scan of a `ui-ocr` overlay: the character, the [word](#points-of-the-text), the line, the paragraph, the [block](#ocr-ui-hints). An indicator layer with `target-block` does not show while its area is all the text. The `ocr-unit` of the overlay does not change the unit. If the target is on no text, the nearest one. On a blank between two words, `target-word` is the blank. On an empty line, `target-paragraph` is the empty lines of the gap. A `ui-ocr` overlay with one of these areas does not scan after a mode whose `ui-ocr` overlay has the same `ocr-language` and `ocr-engine`. Its hints are then those of the last scan that are in the area. After another mode, it scans that area. An indicator layer with one of these areas does not show while the last scan has no text. |
 
 ```properties
 # Shrink a grid, then show a grid with labels in what stays of it.
@@ -1493,8 +1493,7 @@ search-mode.overlay.filter=matches
   match: some patterns take a very long time on some texts.
 - Matches do not overlap: the next match starts after the end of a match. `aa` finds one match in
   `aaa`. In a pattern, the end of a line is a match only before the other matches of its line.
-- The cell of the hint of a match is its characters on the line of its first character. The cell
-  of a match of blanks between two characters of a line is all the blank between them.
+- The cell of the hint of a match is its characters on the line of its first character.
 - A match can have no character on the screen: `^`, `$`, a line break or the indentation of a
   line. Its cell is then the next character of its line, or else the previous one. On an empty
   line, its cell is the empty line.
@@ -1621,7 +1620,7 @@ object of the text:
 
 | Object | Text |
 |--------|------|
-| `character` | A letter with its combining marks, another character, or an empty line. A blank column between two characters of a line counts as a character. A move that ends on it continues to the next character. |
+| `character` | A letter with its combining marks, another character, the blank between two words of a line, or an empty line. |
 | `word` | Letters, digits and `_`, or other characters that are not a blank. `foo.bar` has three words: `foo`, `.` and `bar`. An empty line is a word. |
 | `long-word` | The characters between two blanks. `foo.bar` is one long word. An empty line is a long word. |
 | `line` | The words of one row of a block, or an empty line. |
@@ -1655,8 +1654,8 @@ object of the text:
   not move the target.
 - A column has the median width of the characters of the block. A wide character takes two
   columns, and a blank between two words takes one column. The columns of a line start at
-  the left edge of its block. A line end takes no column, and an empty line takes one. A blank
-  at the column gives the character after it, and a column past the end gives the last character.
+  the left edge of its block. A line end takes no column, and an empty line takes one. A column
+  past the end gives the last character.
 - A point that finds no character does not move the target: `gap-start` outside a gap, or
   `first-gap` in a text with no gap.
 - After `line-end`, `next-line-end` or `previous-line-end`, a vertical nudge goes to the last
@@ -1685,8 +1684,7 @@ presses nudge them. A press of `3` moves them a quarter across.
 
 In a `ui-ocr` overlay, the hotspot is the center of a character of its cell. It is the character
 at the point that `cell-x-percent` and `cell-y-percent` give. Else, it is the nearest character on
-the nearest line to that point. A cell with no character, such as a match of blanks, keeps that
-point.
+the nearest line to that point.
 
 The speed and nudge properties of `hotspots` are in [Movement properties](#movement-properties).
 
@@ -1729,7 +1727,7 @@ box.
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `box-center` | `cell-center` | Where the center of a box is. `cell-center`: the center of its cell. `next-character`, in a [`ui-ocr`](#ocr-ui-hints) overlay only: the character after the cell, or the blank after it. After the last character of a line, a place of the size of that character, after it. The box then does not hide the text of its cell. |
+| `box-center` | `cell-center` | Where the center of a box is. `cell-center`: the center of its cell. `next-character`, in a [`ui-ocr`](#ocr-ui-hints) overlay only: the character after the cell. After the last character of a line, a place of the size of that character, after it. The box then does not hide the text of its cell. |
 | `box-color` | `#000000` | The fill of a hint box. |
 | `box-opacity` | `0.3` | The opacity of the fill. |
 | `box-border-thickness` | `1` | The thickness of the border. |
@@ -2054,8 +2052,6 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   - After the last match, or before the first one, the target does not move, and `ismovefailed`
     is pressed. A pattern with no text has no match.
   - A cycle of the `overlay.match-pattern` moves the start point of `target-follows`.
-  - With `cell-character-offset=0`, a match of blanks puts the target on the character after the
-    blanks, or before them for `cycle-previous`.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with
   the `mouse` speed. A switch to a mode where the mouse follows the target stops a move of the

@@ -24,7 +24,7 @@ public class RecognizedText {
 
     /**
      * A column is the median character width of the block, from its left edge. The first word of
-     * a line starts at its column, and one blank column separates two words of a line.
+     * a line starts at its column, and a blank of one column separates two words of a line.
      */
     public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
                                 boolean longWordStart, boolean keyword, boolean sentenceStart,
@@ -32,6 +32,10 @@ public class RecognizedText {
 
         public boolean emptyLine() {
             return text.isEmpty();
+        }
+
+        public boolean blank() {
+            return text.equals(" ");
         }
 
     }
@@ -126,6 +130,11 @@ public class RecognizedText {
                 }
                 int nextColumn = 1;
                 for (Word word : line) {
+                    if (nextColumn > 1)
+                        characters.add(new TextCharacter(" ",
+                                blankRectangle(characters.getLast().rectangle(),
+                                        word.characterRectangles().getFirst()),
+                                lineCount, false, false, false, nextColumn, nextColumn));
                     BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
                     characterBreaks.setText(word.text());
                     int characterStart = characterBreaks.first();
@@ -239,10 +248,6 @@ public class RecognizedText {
                     .toList());
         }
         Map.Entry<Integer, TextCharacter> before = characterByIndex.lowerEntry(match.startIndex());
-        Map.Entry<Integer, TextCharacter> after = characterByIndex.ceilingEntry(match.endIndex());
-        if (match.startIndex() < match.endIndex() && before != null && after != null &&
-            before.getValue().lineIndex() == after.getValue().lineIndex())
-            return blankRectangle(before.getValue().rectangle(), after.getValue().rectangle());
         String text = matchText.text();
         int lineEnd = text.indexOf('\n', match.startIndex());
         Map.Entry<Integer, TextCharacter> next = characterByIndex.ceilingEntry(match.startIndex());
@@ -326,12 +331,7 @@ public class RecognizedText {
                 paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
     }
 
-    public boolean blank(Rectangle cell) {
-        return characters.stream().map(character -> character.rectangle().center())
-                         .noneMatch(center -> cell.contains(center.x(), center.y()));
-    }
-
-    /** A negative characterCount moves back; in a blank, -1 and 1 are the characters around it. */
+    /** A negative characterCount moves back. */
     public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             Point center = characters.get(characterIndex).rectangle().center();
@@ -339,24 +339,12 @@ public class RecognizedText {
                 return characters.get(movedCharacterIndex(characterIndex,
                         Math.abs(characterCount), characterCount > 0, true)).rectangle();
         }
-        Point cellCenter = cell.center();
-        for (int characterIndex = 0; characterIndex + 1 < characters.size(); characterIndex++) {
-            TextCharacter character = characters.get(characterIndex);
-            TextCharacter next = characters.get(characterIndex + 1);
-            if (next.lineIndex() == character.lineIndex() &&
-                blankRectangle(character.rectangle(), next.rectangle())
-                        .contains(cellCenter.x(), cellCenter.y()))
-                return characters.get(characterCount < 0 ?
-                        movedCharacterIndex(characterIndex, -characterCount - 1, false, true) :
-                        movedCharacterIndex(characterIndex + 1, characterCount - 1, true, true))
-                                 .rectangle();
-        }
         return cell;
     }
 
     /**
-     * The character after the last character of the cell, or the blank after it. After the last
-     * character of a line, a rectangle of its size after it.
+     * The character after the last character of the cell. After the last character of a line, a
+     * rectangle of its size after it. A cell with no character stays.
      */
     public Rectangle nextCharacterRectangle(Rectangle cell) {
         int lastCharacterIndex = -1;
@@ -366,23 +354,19 @@ public class RecognizedText {
                 lastCharacterIndex = characterIndex;
         }
         if (lastCharacterIndex == -1)
-            return movedCharacterRectangle(cell, 1);
-        TextCharacter character = characters.get(lastCharacterIndex);
-        Rectangle rectangle = character.rectangle();
-        if (!nextCharacterInSameLine(lastCharacterIndex))
-            return new Rectangle(rectangle.x() + rectangle.width(), rectangle.y(),
-                    rectangle.width(), rectangle.height());
-        TextCharacter nextCharacter = characters.get(lastCharacterIndex + 1);
-        return nextCharacter.firstColumn() > character.lastColumn() + 1 ?
-                blankRectangle(rectangle, nextCharacter.rectangle()) :
-                nextCharacter.rectangle();
+            return cell;
+        if (nextCharacterInSameLine(lastCharacterIndex))
+            return characters.get(lastCharacterIndex + 1).rectangle();
+        Rectangle rectangle = characters.get(lastCharacterIndex).rectangle();
+        return new Rectangle(rectangle.x() + rectangle.width(), rectangle.y(), rectangle.width(),
+                rectangle.height());
     }
 
     private static Rectangle blankRectangle(Rectangle before, Rectangle after) {
         int left = before.x() + before.width();
         int top = Math.min(before.y(), after.y());
         int bottom = Math.max(before.y() + before.height(), after.y() + after.height());
-        return new Rectangle(left, top, after.x() - left, bottom - top);
+        return new Rectangle(left, top, Math.max(1, after.x() - left), bottom - top);
     }
 
     public boolean empty() {
@@ -450,11 +434,13 @@ public class RecognizedText {
                          .lineRectangle();
     }
 
+    /** Out of an object, the character of the point: on a blank between two words, the blank. */
     public List<TextCharacter> objectCharacters(TextObject textObject, Point point) {
-        int characterIndex = objectCharacterIndex(textObject, point, 1);
-        return characterIndex < 0 ? List.of() :
-                characters.subList(objectStartCharacterIndex(textObject, characterIndex),
-                        objectEndCharacterIndex(textObject, characterIndex) + 1);
+        if (characters.isEmpty())
+            return List.of();
+        int characterIndex = nearestCharacterIndex(point);
+        return characters.subList(objectStartCharacterIndex(textObject, characterIndex),
+                objectEndCharacterIndex(textObject, characterIndex) + 1);
     }
 
     public Point lineCharacterCenter(Point point, long characterCount, boolean forward) {
@@ -728,8 +714,16 @@ public class RecognizedText {
                !nextCharacterInSameObject(textObject, characterIndex);
     }
 
+    /** A blank before the start of a sentence is in no sentence. */
     private boolean inObject(TextObject textObject, int characterIndex) {
-        return textObject != TextObject.GAP || characters.get(characterIndex).emptyLine();
+        TextCharacter character = characters.get(characterIndex);
+        return switch (textObject) {
+            case CHARACTER, LINE, BLOCK -> true;
+            case WORD, LONG_WORD -> !character.blank();
+            case SENTENCE -> !character.blank() ||
+                             !characters.get(characterIndex + 1).sentenceStart();
+            case GAP -> character.emptyLine();
+        };
     }
 
     /** A line starts at the left edge of its block, so that its indent counts. */
@@ -997,16 +991,18 @@ public class RecognizedText {
     }
 
     private boolean nextCharacterInSameObject(TextObject textObject, int characterIndex) {
-        if (characterIndex + 1 >= characters.size())
+        if (characterIndex + 1 >= characters.size() || !inObject(textObject, characterIndex) ||
+            !inObject(textObject, characterIndex + 1))
             return false;
         TextCharacter nextCharacter = characters.get(characterIndex + 1);
         return switch (textObject) {
             case CHARACTER -> false;
-            case WORD -> nextCharacterInSameWord(characterIndex);
+            case WORD -> !nextCharacter.longWordStart() &&
+                         nextCharacter.keyword() == characters.get(characterIndex).keyword();
             case LONG_WORD -> !nextCharacter.longWordStart();
             case LINE -> nextCharacterInSameLine(characterIndex);
             case SENTENCE -> !nextCharacter.sentenceStart();
-            case GAP -> characters.get(characterIndex).emptyLine() && nextCharacter.emptyLine();
+            case GAP -> true;
             case BLOCK -> Collections.binarySearch(blockStartCharacterIndexes,
                     characterIndex + 1) < 0;
         };
@@ -1232,14 +1228,6 @@ public class RecognizedText {
                 high = middle;
         }
         return low;
-    }
-
-    private boolean nextCharacterInSameWord(int characterIndex) {
-        if (characterIndex + 1 >= characters.size())
-            return false;
-        TextCharacter nextCharacter = characters.get(characterIndex + 1);
-        return !nextCharacter.longWordStart() &&
-               nextCharacter.keyword() == characters.get(characterIndex).keyword();
     }
 
     private boolean nextCharacterInSameLine(int characterIndex) {

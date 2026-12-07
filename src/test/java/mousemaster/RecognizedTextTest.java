@@ -140,16 +140,16 @@ class RecognizedTextTest {
     @Test
     void firstMiddleAndLastCharacterTakeTheMultiplierAsTheLinePointsDo() {
         assertEquals(vimCenter(1, 1), recognizedText.firstObjectCenter(CHARACTER, 0));
-        assertEquals(vimCenter(1, 14), recognizedText.firstObjectCenter(CHARACTER, 13));
+        assertEquals(vimCenter(1, 13), recognizedText.firstObjectCenter(CHARACTER, 13));
         assertEquals(vimCenter(1, 16), recognizedText.firstObjectCenter(CHARACTER, 16));
         assertEquals(vimCenter(2, 1), recognizedText.firstObjectCenter(CHARACTER, 17));
         assertEquals(vimCenter(2, 9), recognizedText.firstObjectCenter(CHARACTER, 99));
-        assertEquals(vimCenter(1, 14), recognizedText.middleObjectCenter(CHARACTER, 0));
+        assertEquals(vimCenter(1, 13), recognizedText.middleObjectCenter(CHARACTER, 0));
         assertEquals(vimCenter(2, 9), recognizedText.middleObjectCenter(CHARACTER, 100));
         assertNull(recognizedText.middleObjectCenter(CHARACTER, 101));
         assertEquals(vimCenter(2, 9), recognizedText.lastObjectCenter(CHARACTER, 0));
         assertEquals(vimCenter(2, 6), recognizedText.lastObjectCenter(CHARACTER, 4));
-        assertEquals(vimCenter(2, 4), recognizedText.lastObjectCenter(CHARACTER, 5));
+        assertEquals(vimCenter(2, 5), recognizedText.lastObjectCenter(CHARACTER, 5));
         assertEquals(vimCenter(1, 1), recognizedText.lastObjectCenter(CHARACTER, 99));
     }
 
@@ -171,9 +171,9 @@ class RecognizedTextTest {
         List<UiElement> words = paragraphText.elements(OcrUnit.WORD);
         List<UiElement> longWords = paragraphText.elements(OcrUnit.LONG_WORD);
         List<UiElement> lines = paragraphText.elements(OcrUnit.LINE);
-        assertEquals(List.of(22, 8, 6, 4),
+        assertEquals(List.of(24, 8, 6, 4),
                 List.of(characters.size(), words.size(), longWords.size(), lines.size()));
-        assertEquals(emptyLine, characters.get(13).rectangle());
+        assertEquals(emptyLine, characters.get(14).rectangle());
         assertEquals(emptyLine, words.get(5).rectangle());
         assertEquals(emptyLine, longWords.get(3).rectangle());
         assertEquals(emptyLine, lines.get(2).rectangle());
@@ -188,7 +188,7 @@ class RecognizedTextTest {
                 paragraphText.objectEndCenter(SENTENCE, new Point(55, 10), 1));
         assertEquals(new Point(55, 40),
                 paragraphText.objectEndCenter(SENTENCE, new Point(55, 10), 2));
-        assertEquals(new Point(45, 10),
+        assertEquals(new Point(35, 10),
                 paragraphText.objectMiddleCenter(SENTENCE, new Point(5, 10), 0));
         assertEquals(new Point(25, 40), paragraphText.objectMiddleCenter(WORD, new Point(15, 40), 0));
         assertEquals(new Point(15, 40), paragraphText.objectColumnCenter(WORD, new Point(45, 40), 2));
@@ -510,6 +510,23 @@ class RecognizedTextTest {
                 emptyLine, closingBrace), patternMatchRectangles("$"));
     }
 
+    /** The blanks between the words of a sentence are part of the sentence. */
+    @Test
+    void aBlankBeforeASentenceIsInNoSentence() {
+        RecognizedText text = new RecognizedText(
+                List.of(MousemasterHarness.block(0, 0, "Hi there. Yes it is.")));
+        assertEquals(new Point(85, 10), text.objectEndCenter(SENTENCE, new Point(5, 10), 1));
+        assertEquals(new Point(105, 10), text.objectStartCenter(SENTENCE, new Point(145, 10), 1));
+    }
+
+    /** The reader can give two words that overlap. */
+    @Test
+    void theBlankBetweenTwoWordsThatOverlapIsOnePixelWide() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(List.of(
+                TextHintTest.word("ab", new Rectangle(0, 0, 20, 20)),
+                TextHintTest.word("cd", new Rectangle(15, 0, 20, 20)))))));
+        assertEquals(new Point(20, 10), text.lineCharacterCenter(new Point(15, 10), 1, true));
+    }
 
     /** Characters of 10 by 20 pixels: the ends are on c of the first line and f of the second. */
     private static String rangeText(TextObject unit, boolean rangeRectangleEnabled) {
@@ -535,18 +552,18 @@ class RecognizedTextTest {
     @Test
     void aRangeGrowsToFullUnitsAtItsTwoEnds() {
         assertEquals("cdef", rangeText(WORD, false));
-        assertEquals("abcdefgh", rangeText(LINE, false));
+        assertEquals("ab cdef gh", rangeText(LINE, false));
     }
 
     @Test
     void aRectangleHasTheColumnsOfItsTwoEndsOnEachLineAndNoUnit() {
-        assertEquals("bcfg", rangeText(CHARACTER, true));
-        assertEquals("bcfg", rangeText(LINE, true));
+        assertEquals("b cf g", rangeText(CHARACTER, true));
+        assertEquals("b cf g", rangeText(LINE, true));
     }
 
     @Test
     void aRectangleThatReachesTheLineEndHasTheCharactersRightOfItsLeftEdge() {
-        assertEquals("bcdfgh", rangeText(CHARACTER, true, true));
+        assertEquals("b cdf gh", rangeText(CHARACTER, true, true));
     }
 
 }

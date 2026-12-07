@@ -199,6 +199,31 @@ class TextHintTest {
                 text-hint-mode.lens-indicator.text={targetcharacter}/{targetword}/{targetlongword}/{targetline}
                 """);
         hintManager.mouseMoved(15, 10);
+        assertEquals("<span class=target>b</span>/a<span class=target>b</span>/" +
+                     "a<span class=target>b</span>&lt;cd/a<span class=target>b</span>&lt;cd&nbsp;e",
+                lensText(hintManager));
+        hintManager.mouseMoved(65, 10);
+        assertEquals("<span class=target>e</span>/<span class=target>e</span>/" +
+                     "<span class=target>e</span>/ab&lt;cd&nbsp;<span class=target>e</span>",
+                lensText(hintManager));
+        hintManager.mouseMoved(55, 10);
+        String blank = "<span class=target>&nbsp;</span>";
+        assertEquals(blank + "/" + blank + "/" + blank + "/ab&lt;cd" + blank + "e",
+                lensText(hintManager));
+    }
+
+    @Test
+    void aLayerTextHasASpaceWhereTheSentenceGoesOnToTheNextLine() throws IOException {
+        blocks = List.of(MousemasterHarness.block(0, 0, "It goes", "on."));
+        HintManager hintManager = hintManager(characterNudgeMode() + """
+                text-hint-mode.lens-indicator.shape=rectangle
+                text-hint-mode.lens-indicator.text={targetsentence}
+                """);
+        hintManager.mouseMoved(5, 10);
+        assertEquals("<span class=target>I</span>t&nbsp;goes&nbsp;on.", lensText(hintManager));
+    }
+
+    private String lensText(HintManager hintManager) {
         List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
         IndicatorManager indicatorManager = new IndicatorManager((Overlay) Proxy.newProxyInstance(
                 Overlay.class.getClassLoader(), new Class<?>[] {Overlay.class},
@@ -210,14 +235,7 @@ class TextHintTest {
                 () -> 0);
         indicatorManager.modeChanged(mode);
         indicatorManager.update(0);
-        assertEquals("<span class=target>b</span>/a<span class=target>b</span>/" +
-                     "a<span class=target>b</span>&lt;cd/a<span class=target>b</span>&lt;cd e",
-                drawnIndicators.getLast().layerByName().get("lens-indicator").text());
-        hintManager.mouseMoved(65, 10);
-        indicatorManager.update(0);
-        assertEquals("<span class=target>e</span>/<span class=target>e</span>/" +
-                     "<span class=target>e</span>/ab&lt;cd <span class=target>e</span>",
-                drawnIndicators.getLast().layerByName().get("lens-indicator").text());
+        return drawnIndicators.getLast().layerByName().get("lens-indicator").text();
     }
 
     @Test
@@ -252,7 +270,7 @@ class TextHintTest {
         hintManager.modeChanged(modeMap.get("character-mode"));
         assertFalse(hintManager.waitingForUiElements());
         assertEquals(1, readLanguages.size());
-        assertEquals(19, hintManager.hintMesh().hints().size());
+        assertEquals(20, hintManager.hintMesh().hints().size());
     }
 
     @Test
@@ -623,7 +641,7 @@ class TextHintTest {
         assertEquals(List.of(new Point(55, 10), new Point(95, 10)),
                 nextMatchTargets(patternMode("ba") + "search-pattern.cell-character-offset=1\n",
                         2));
-        assertEquals(List.of(new Point(115, 10)), nextMatchTargets(
+        assertEquals(List.of(new Point(125, 10)), nextMatchTargets(
                 patternMode("q") + "search-pattern.cell-character-offset=-1\n", 1));
         assertEquals(List.of(new Point(155, 10)), nextMatchTargets(
                 patternMode("n") + "search-pattern.cell-character-offset=-1\n", 1));

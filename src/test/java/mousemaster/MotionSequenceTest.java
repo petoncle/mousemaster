@@ -16,9 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The keys of the vim mode, from a character of fixed lines of text. The expected characters are
- * the characters that src/test/vim-oracle.sh gets from vim 9.2, except where vim puts its cursor on
- * a blank: the target is always on a character, so it goes to the next character in the direction
- * of the key.
+ * the characters that src/test/vim-oracle.sh gets from vim 9.2. A gap between two words is one
+ * blank, where vim has a character for each space.
  */
 class MotionSequenceTest {
 
@@ -82,7 +81,7 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 5), harness.target());
         harness = openBlocks(List.of(block(prose)), 33, 10);
         harness.keys("g h");
-        assertEquals(middle(prose, 1, 3), harness.mouse());
+        assertEquals(middle(prose, 1, 4), harness.mouse());
     }
 
     @Test
@@ -96,9 +95,9 @@ class MotionSequenceTest {
     }
 
     @Test
-    void hAndLGoOverABlankToTheNextCharacter() throws IOException {
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 3, "l"));
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "h"));
+    void hAndLStopOnTheBlankBetweenTwoWords() throws IOException {
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 3, "l"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 5, "h"));
     }
 
     @Test
@@ -241,8 +240,8 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "backspace"));
         assertEquals(middle(prose, 1, 44), targetAfter(prose, 2, 1, "+leftctrl h -leftctrl"));
         assertEquals(middle(prose, 1, 1), targetAfter(prose, 1, 2, "+leftctrl h -leftctrl"));
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 3, "space"));
-        assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 5, "backspace"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 3, "space"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 5, "backspace"));
     }
 
     @Test
@@ -667,7 +666,7 @@ class MotionSequenceTest {
 
     @Test
     void aMultiplierBeforeHLSpaceOrBackspaceCountsEachBlankAsACharacter() throws IOException {
-        assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "3 l"));
+        assertEquals(middle(prose, 1, 4), targetAfter(prose, 1, 1, "3 l"));
         assertEquals(middle(prose, 1, 5), targetAfter(prose, 1, 1, "4 l"));
         assertEquals(middle(prose, 1, 6), targetAfter(prose, 1, 1, "5 l"));
         assertEquals(middle(prose, 1, 2), targetAfter(prose, 1, 6, "4 h"));
@@ -749,11 +748,11 @@ class MotionSequenceTest {
                 targetAfter(prose, 1, 21, "1 0 1 +leftshift 5 -leftshift"));
     }
 
-    /** A blank column counts as a character, and a line end does not: vim counts its byte. */
+    /** A line end is not a character: vim counts its byte. */
     @Test
     void goGoesToACharacterOfTheText() throws IOException {
         assertEquals(middle(prose, 1, 3), targetAfter(prose, 1, 1, "3 g o"));
-        assertEquals(middle(prose, 1, 21), targetAfter(prose, 1, 1, "2 0 g o"));
+        assertEquals(middle(prose, 1, 20), targetAfter(prose, 1, 1, "2 0 g o"));
         assertEquals(middle(prose, 1, 44), targetAfter(prose, 1, 1, "4 4 g o"));
         assertEquals(middle(prose, 2, 1), targetAfter(prose, 1, 1, "4 5 g o"));
         assertEquals(middle(prose, 2, 2), targetAfter(prose, 1, 1, "4 6 g o"));
@@ -970,20 +969,20 @@ class MotionSequenceTest {
     }
 
     @Test
-    void fWithASpaceFindsEachGapAndGoesOnToTheNextCharacter() throws IOException {
-        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "f space"));
-        assertEquals(middle(blanks, 1, 9), targetAfter(blanks, 1, 1, "2 f space"));
-        assertEquals(middle(blanks, 1, 4),
+    void fWithASpaceGoesToEachGap() throws IOException {
+        assertEquals(blankMiddle(blanks, 1, 2), targetAfter(blanks, 1, 1, "f space"));
+        assertEquals(blankMiddle(blanks, 1, 5), targetAfter(blanks, 1, 1, "2 f space"));
+        assertEquals(blankMiddle(blanks, 1, 5),
                 targetAfter(blanks, 1, 9, "+leftshift f -leftshift space"));
-        assertEquals(middle(blanks, 1, 1),
+        assertEquals(blankMiddle(blanks, 1, 2),
                 targetAfter(blanks, 1, 9, "2 +leftshift f -leftshift space"));
         assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "t space ;"));
     }
 
     @Test
-    void aSearchOfASpaceGoesOnToTheNextCharacterInItsDirection() throws IOException {
-        assertEquals(middle(blanks, 1, 4), targetAfter(blanks, 1, 1, "/ space enter"));
-        assertEquals(middle(blanks, 1, 4),
+    void aSearchOfASpaceGoesToTheGapInItsDirection() throws IOException {
+        assertEquals(blankMiddle(blanks, 1, 2), targetAfter(blanks, 1, 1, "/ space enter"));
+        assertEquals(blankMiddle(blanks, 1, 5),
                 targetAfter(blanks, 1, 9, "+leftshift / -leftshift space enter"));
     }
 
@@ -1648,6 +1647,20 @@ class MotionSequenceTest {
         return new Point(x + width(codePoints[characterNumber - 1]) / 2,
                 (lineNumber - 1) * MousemasterHarness.lineHeight +
                 MousemasterHarness.lineHeight / 2);
+    }
+
+    /** The middle of the blank of the spaces around the character: one blank for each gap. */
+    private static Point blankMiddle(List<String> lines, int lineNumber, int characterNumber) {
+        String line = lines.get(lineNumber - 1);
+        int first = characterNumber;
+        while (line.charAt(first - 2) == ' ')
+            first--;
+        int last = characterNumber;
+        while (line.charAt(last) == ' ')
+            last++;
+        Point firstMiddle = middle(lines, lineNumber, first);
+        return new Point((firstMiddle.x() + middle(lines, lineNumber, last).x()) / 2,
+                firstMiddle.y());
     }
 
     private static List<Rectangle> drawnRectangles(MousemasterHarness harness, String layerName) {
