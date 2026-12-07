@@ -2264,6 +2264,10 @@ pressed with `#`.
 normal-mode.break-macro=+esc
 ```
 
+When a move of a macro fails, the macro stops: it plays no more move. It releases the keys that it
+pressed, as `break-macro` does, and the other macros continue.
+[`ismovefailed`](combo-reference.md#built-in-virtual-keys) lists the moves that can fail.
+
 ## Virtual keys
 
 A virtual key is a key that only mousemaster knows. Declare it with its start state, `pressed` or

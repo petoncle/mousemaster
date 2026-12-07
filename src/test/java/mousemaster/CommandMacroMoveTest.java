@@ -24,6 +24,7 @@ class CommandMacroMoveTest {
     private boolean hintMeshBuildRunning;
     private MacroPlayer macroPlayer;
     private ComboWatcher comboWatcher;
+    private HintManager hintManager;
 
     private record RanCommand(Command command, Key comboCompletingKey) {
     }
@@ -57,7 +58,7 @@ class CommandMacroMoveTest {
                     return method.getReturnType() == boolean.class ? false : null;
                 });
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
-        HintManager hintManager = new HintManager(
+        hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.textByRegisterName(), configuration.patternConfigurationByName(),
@@ -214,6 +215,48 @@ class CommandMacroMoveTest {
         assertEquals(List.of(
                 new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a")),
                 new RanCommand(new Command.SelectHintKey(), Key.ofName("a"))), timeline);
+    }
+
+    /** idle-mode reads no text, so the wheel fails. */
+    @Test
+    void aMacroStopsAtAMoveThatFailsAndReleasesTheKeysThatItPressed() {
+        load("idle-mode.macro.x=+a -> +b @wheel-to.viewport-top +c -c -b");
+        press("a");
+        macroPlayer.update(0.01);
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
+                new RanCommand(new Command.WheelToViewportTop(), Key.ofName("a")),
+                new ResolvedKeyMacroMove(Key.ofName("b"), false, MacroMoveDestination.OS)),
+                timeline);
+    }
+
+    /** Both waits end in the second update. The release of held completes the switch to
+     *  third-mode. */
+    @Test
+    void aMacroThatStopsPlaysNothingAfterItsNextWaitAndReleasesTheKeysThatItPressedInMousemaster() {
+        load("virtual-key.held=released",
+                "idle-mode.macro.x=+a -> wait-10 #held @wheel-to.viewport-top @to.other-mode " +
+                "wait-10 @to.other-mode",
+                "idle-mode.to.third-mode=+held -held", "other-mode.to.idle-mode=+esc",
+                "third-mode.to.idle-mode=+esc");
+        press("a");
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
+            macroPlayer.update(0.06);
+        assertEquals(List.of(new Command.WheelToViewportTop(), new Command.SwitchMode("third-mode")),
+                timeline.stream().map(ran -> ((RanCommand) ran).command()).toList());
+    }
+
+    /** The wheel of the combo fails 50 ms before the macro moves the mouse. */
+    @Test
+    void aMoveThatFailedBeforeTheMoveOfAMacroDoesNotStopTheMacro() {
+        load("idle-mode.wheel-to.viewport-top=+a",
+                "idle-mode.macro.x=+a -> wait-50 @move-to.target +b");
+        press("a");
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
+            macroPlayer.update(0.06);
+        assertEquals(new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
+                timeline.getLast(), timeline.toString());
+        assertTrue(hintManager.moveFailed());
     }
 
     /** The macro of a still waits for 100 ms when the macro of x runs. */

@@ -1743,6 +1743,16 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveFailed = false;
     }
 
+    /** A move of the key event that failed before the commands stays failed. */
+    public boolean moveFails(Runnable commands) {
+        boolean earlierMoveFailed = moveFailed;
+        moveFailed = false;
+        commands.run();
+        boolean commandMoveFailed = moveFailed;
+        moveFailed |= earlierMoveFailed;
+        return commandMoveFailed;
+    }
+
     public boolean darkTheme() {
         return overlay.darkTheme();
     }

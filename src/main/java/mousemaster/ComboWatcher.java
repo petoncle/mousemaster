@@ -1467,6 +1467,14 @@ public class ComboWatcher {
     }
 
 
+    /** Returns false when the command is a move that fails. */
+    boolean runMacroCommand(Command command, KeyEvent comboCompletingKeyEvent) {
+        return !hintManager.moveFails(() -> {
+            if (runCommands(List.of(command), false, comboCompletingKeyEvent))
+                runLeavingModeCombos();
+        });
+    }
+
     /** Returns whether one of these commands switched the mode. A switch by a macro that they
      *  start does not count. */
     boolean runCommands(List<Command> newCommands, boolean ofKeyEvent,

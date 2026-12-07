@@ -190,12 +190,7 @@ public class MacroPlayer {
     }
 
     public void breakMacro() {
-        if (!keysPressedByMacro.isEmpty()) {
-            List<ResolvedMacroMove> releases = new ArrayList<>();
-            for (Key key : keysPressedByMacro)
-                releases.add(new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS));
-            keyboard.sendMovesInOrder(releases, false);
-        }
+        releaseKeysPressedByMacro();
         reset();
     }
 
@@ -214,13 +209,38 @@ public class MacroPlayer {
         macrosSendingNothingToOs.clear();
         macrosToExecute.clear();
         macroSendingToOs = null;
+        clearKeysPressedByMacro();
+        for (Key key : stoppedMacroKeys)
+            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
+    }
+
+    /** A macro whose move fails stops as break-macro stops it, and the other macros continue. */
+    private void stop(MacroInProgress inProgress) {
+        if (inProgress == macroSendingToOs) {
+            releaseKeysPressedByMacro();
+            clearKeysPressedByMacro();
+            macroSendingToOs = null;
+        }
+        macrosSendingNothingToOs.remove(inProgress);
+        for (Key key : List.copyOf(inProgress.comboWatcherPressedKeys))
+            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
+    }
+
+    private void releaseKeysPressedByMacro() {
+        if (keysPressedByMacro.isEmpty())
+            return;
+        List<ResolvedMacroMove> releases = new ArrayList<>();
+        for (Key key : keysPressedByMacro)
+            releases.add(new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS));
+        keyboard.sendMovesInOrder(releases, false);
+    }
+
+    private void clearKeysPressedByMacro() {
         keysPressedByMacro.clear();
         keysPressedByMacroDuringCurrentTick.clear();
         earlyReleasedKeys.clear();
         macroReleasedKeys.clear();
         deferredUserReleases.clear();
-        for (Key key : stoppedMacroKeys)
-            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
 
     public void keyPressedNotEaten(Key key) {
@@ -439,9 +459,9 @@ public class MacroPlayer {
                         osMoves.clear();
                         osMovesSent = true;
                     }
-                    if (comboWatcher.runCommands(List.of(commandMove.command()), false,
+                    if (!comboWatcher.runMacroCommand(commandMove.command(),
                             inProgress.comboCompletingKeyEvent))
-                        comboWatcher.runLeavingModeCombos();
+                        stop(inProgress);
                 }
                 case ResolvedKeyMacroMove keyMove -> {
                     if (keyMove.destination() == MacroMoveDestination.OS) {
