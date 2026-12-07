@@ -108,6 +108,10 @@ public sealed interface Command {
     record MoveTargetToRangeStart() implements Command {}
     record MoveTargetToRangeEnd() implements Command {}
 
+    record MoveRangeToObject(TextObject textObject, boolean outer) implements Command {}
+    record MoveRangeToBracketPair(BracketPair bracketPair, boolean outer) implements Command {}
+    record MoveRangeToQuotes(String quote, boolean outer) implements Command {}
+    record MoveRangeToTag(boolean outer) implements Command {}
     record SwapRange() implements Command {}
     record CopyRange() implements Command {}
     record SwapRangeColumns() implements Command {}

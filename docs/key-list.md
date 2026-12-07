@@ -49,6 +49,7 @@
 - asterisk (`*`)
 - lessthan (`<`)
 - greaterthan (`>`)
+- backtick (`` ` ``)
 
 The names above are lowercase. Any other key is named after the character it types: `a`, `é`,
 `;`. A character that the active layout types with shift, altgr or both names its key pressed

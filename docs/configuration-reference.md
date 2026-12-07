@@ -1524,7 +1524,7 @@ visual-mode.range-indicator.area=range
 | Property | Default | Description |
 |----------|---------|-------------|
 | `range-enabled` | `false` | If `true`, the other end is where the target is when the value becomes `true`. If `false`, the range is the unit at the target. |
-| `range-unit` | `character` | The range grows at its two ends to full units: `character`, `word`, `long-word`, `line`, `sentence`, `gap` or `block` (see [Points of the text](#points-of-the-text)). |
+| `range-unit` | `character` | The range grows at its two ends to full units: `character`, `word`, `long-word`, `line`, `sentence`, `paragraph`, `gap` or `block` (see [Points of the text](#points-of-the-text)). |
 | `range-rectangle-enabled` | `false` | If `true`, the range is a rectangle. On each of its lines, it has the characters between the left and the right edges of its two end characters. A rectangle does not take `range-unit`. |
 
 - The range goes from the character nearest to the target to the character nearest to the
@@ -1538,7 +1538,33 @@ visual-mode.range-indicator.area=range
 - **`swap.range`**: The target and the other end change places.
 - **`swap.range-columns`**: The target and the other end change their x coordinates. A
   rectangle thus changes the corner of the target.
-- Without `range-enabled`, the two `swap` commands do nothing.
+- **`move-range-to.<object>`**: Makes the [object](#points-of-the-text) at the target the range:
+  the other end goes to its first character, and the target to its last one. On a blank
+  between two words, the word is the blank. On an empty line, the paragraph is the gap.
+  - `<object>-outer` takes the object and the blank or the gap after it, or before it if none
+    is after. On a blank, it takes the blank and the object after it. A character, a line and a
+    block have no blank or gap around them.
+  - The range becomes the object when it is one character. For `line`, `paragraph`, `gap` and
+    `block`, it also becomes the object when it is in one line and does not have all the
+    object. Else the range grows at the target by one object: after the target, or before it
+    when the target is the first end. For these four objects, it grows from the end of the line
+    of the target. When it grows before the target, it grows from the start of that line.
+  - With a [multiplier](#multiplier) n, the range gets n objects. A blank or a gap counts as
+    one: `move-range-to.word` with 3 takes a word, the blank after it, and the next word.
+  - `parentheses`, `square-brackets`, `braces` and `angle-brackets`: the text in the nearest
+    pair around the target. Out of a pair, the next pair of the line of the target. A range of
+    more than one character takes the nearest pair around it that has more text. The outer
+    object has the brackets. A multiplier n takes the n-th pair around.
+  - `double-quotes`, `single-quotes` and `backticks`: the text between two quotes of the line of
+    the target. The quotes pair up from the start of the line, and a quote after `\` does not
+    count. Out of quotes, the next pair after the target. A range that already is the text
+    between the quotes, or a multiplier of 2, also takes the quotes. The outer object has the
+    quotes and the blank after them, or before them if none is after.
+  - `tag`: the text between an XML tag and its end tag in the block of the target. The outer
+    object has the two tags. A range of more than one character takes the next larger text:
+    the text of its pair, its two tags, then the text of the pair around it. A multiplier n
+    takes the n-th pair around. A tag with no end tag, as `<br>`, is in no pair.
+- Without `range-enabled`, the two `swap` commands and `move-range-to` do nothing.
 - While a vertical nudge goes to the last cell of each line (see
   [Points of the text](#points-of-the-text)), a rectangle goes to the end of each of its lines.
 - **`copy.range`**: Copies the text of the range to the copy destination (see
@@ -1546,8 +1572,8 @@ visual-mode.range-indicator.area=range
   A line break separates two lines.
   - The first line starts at its first character. Each other line starts at the left edge of
     its block: its indentation is spaces.
-  - With a `range-unit` of `line`, `gap` or `block`, the first line also starts at the left edge
-    of its block, and the text ends with a line break.
+  - With a `range-unit` of `line`, `paragraph`, `gap` or `block`, the first line also starts at
+    the left edge of its block, and the text ends with a line break.
   - In a rectangle, each line starts at the column of the leftmost character of the rectangle.
   - Without text in the range, it does nothing.
 - `{copiedcharactercount}` and `{copiedlinecount}` in the [text](#text) of an indicator layer
@@ -1625,6 +1651,7 @@ object of the text:
 | `long-word` | The characters between two blanks. `foo.bar` is one long word. An empty line is a long word. |
 | `line` | The words of one row of a block, or an empty line. |
 | `sentence` | The words up to a long word that ends with `.`, `!` or `?`, and `)`, `]`, `"` or `'` after them. A sentence does not go out of its block. An empty line is a sentence. |
+| `paragraph` | The lines of a block between two gaps. |
 | `gap` | The empty lines between two paragraphs of a block. |
 | `block` | The words of a [block](#ocr-ui-hints), and its empty lines. |
 
@@ -1640,7 +1667,7 @@ object of the text:
 | `middle-<object>` | The first character of the object at 50 percent of the objects of the overlay. | At n percent. |
 | `parentheses-outer-start`, `square-brackets-outer-start`, `braces-outer-start` | The `(`, the `[` or the `{` of the nearest pair around the target. | Of the n-th pair around the target. |
 | `parentheses-outer-end`, `square-brackets-outer-end`, `braces-outer-end` | The `)`, the `]` or the `}` of the nearest pair around the target. | Of the n-th pair around the target. |
-| `matching-bracket` | The bracket that pairs with the first bracket of the line from the target on: `()`, `[]` or `{}`. | – |
+| `matching-bracket` | The bracket that pairs with the first bracket of the line from the target on: `()`, `[]`, `{}` or `<>`. | – |
 
 - A character is its own start and end, so it has no `-start`, `-end`, `-middle` or `-column`.
 - If there are fewer than n, the point goes to the farthest one. A `next-` or `previous-` point then

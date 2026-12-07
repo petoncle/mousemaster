@@ -7,6 +7,7 @@ import mousemaster.HintMeshType.BoxCenter;
 import mousemaster.HistoryIsolationKey.ActiveAppHistoryIsolationKey;
 import mousemaster.HistoryIsolationKey.NoneHistoryIsolationKey;
 import mousemaster.RecognizedText.BracketPair;
+import mousemaster.RecognizedText.Range;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.WheelNudge.WheelRatio;
@@ -685,6 +686,47 @@ public class HintManager implements ModeListener, MousePositionListener {
             rangeOtherEnd = (first ? lastCharacter : firstCharacter).rectangle().center();
         moveTargetToCharacterCenter(
                 (first ? firstCharacter : lastCharacter).rectangle().center());
+    }
+
+    public void moveRangeToObject(TextObject textObject, boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.objectRange(textObject, outer, target(), otherEnd, multiplier), otherEnd);
+    }
+
+    public void moveRangeToBracketPair(BracketPair bracketPair, boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.bracketRange(bracketPair, outer, target(), otherEnd, multiplier),
+                otherEnd);
+    }
+
+    public void moveRangeToQuotes(String quote, boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.quoteRange(quote, outer, target(), otherEnd, multiplier), otherEnd);
+    }
+
+    public void moveRangeToTag(boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.tagRange(outer, target(), otherEnd, multiplier), otherEnd);
+    }
+
+    private void moveRangeTo(Range range, Point otherEnd) {
+        if (range != null && !range.otherEnd().equals(otherEnd)) {
+            rangeOtherEnd = range.otherEnd();
+            rangeKeptLines = List.of();
+        }
+        moveTargetToCharacterCenter(range == null ? null : range.target());
     }
 
     public void swapRange() {
@@ -2721,7 +2763,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
             case TARGET_LINE -> recognizedText.objectCharacters(TextObject.LINE, target);
             case TARGET_BLOCK -> recognizedText.objectCharacters(TextObject.BLOCK, target);
-            default -> recognizedText.paragraphCharacters(target);
+            default -> recognizedText.objectCharacters(TextObject.PARAGRAPH, target);
         };
         return unitCharacters.isEmpty() ? null : Rectangle.union(
                 unitCharacters.stream().map(TextCharacter::rectangle).toList());

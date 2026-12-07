@@ -440,6 +440,13 @@ class MotionSequenceTest {
     }
 
     @Test
+    void percentAlsoPairsAngleBrackets() throws IOException {
+        List<String> angleBrackets = List.of("a <b> (c)");
+        assertEquals(middle(angleBrackets, 1, 5),
+                targetAfter(angleBrackets, 1, 1, "+leftshift 5 -leftshift"));
+    }
+
+    @Test
     void bracketKeysGoToTheOpeningAndTheClosingBracketAroundTheTarget() throws IOException {
         assertEquals(middle(brackets, 1, 6),
                 targetAfter(brackets, 1, 7, "[ +leftshift 9 -leftshift"));

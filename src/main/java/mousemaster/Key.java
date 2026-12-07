@@ -89,6 +89,7 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
     public static final Key asterisk = new Key("asterisk", null, "*");
     public static final Key lessthan = new Key("lessthan", null, "<");
     public static final Key greaterthan = new Key("greaterthan", null, ">");
+    public static final Key backtick = new Key("backtick", null, "`");
 
     public static final Set<Key> keyboardLayoutIndependentKeys = Set.of(
             // @formatter:off
@@ -189,7 +190,8 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
             questionmark,
             asterisk,
             lessthan,
-            greaterthan
+            greaterthan,
+            backtick
             // @formatter:on
     );
 

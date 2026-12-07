@@ -144,7 +144,7 @@ public record FieldText(String text, int caretIndex, int rangeOtherEndIndex) {
             case LONG_WORD -> longWordStart;
             case SENTENCE -> longWordStart && sentenceStart(characters, characterIndex);
             case LINE -> characterIndex == 0;
-            case BLOCK, GAP -> false;
+            case PARAGRAPH, GAP, BLOCK -> false;
         };
     }
 
@@ -167,7 +167,7 @@ public record FieldText(String text, int caretIndex, int rangeOtherEndIndex) {
                                       sentenceStart(characters, nextIndex));
             }
             case LINE -> characterIndex == characters.size() - 1;
-            case BLOCK, GAP -> false;
+            case PARAGRAPH, GAP, BLOCK -> false;
         };
     }
 

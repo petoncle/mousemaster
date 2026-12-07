@@ -54,6 +54,8 @@ public class ConfigurationParser {
             Pattern.compile("([^.]+-mode)(\\.([^.]+)(\\.([^.]+))?(\\.([^.]+))?)?");
     private static final Map<String, Property<?>> defaultPropertyByName = defaultPropertyByName();
     private static final Map<String, Command> textPointCommandByName = textPointCommandByName();
+    private static final Map<String, Command> rangeObjectCommandByName =
+            rangeObjectCommandByName();
     private static final List<TextObject> fieldTextObjects = List.of(TextObject.CHARACTER,
             TextObject.WORD, TextObject.LONG_WORD, TextObject.SENTENCE, TextObject.LINE);
     private static final Map<String, Command> caretPointCommandByName =
@@ -2928,7 +2930,7 @@ public class ConfigurationParser {
                 new CyclePreviousPosition(positionHistoryName);
     }
 
-    private static Command fieldPointCommand(Map<String, Command> commandByName,
+    private static Command namedCommand(Map<String, Command> commandByName,
                                              String propertyName, String pointName) {
         Command command = commandByName.get(pointName);
         if (command == null)
@@ -4442,6 +4444,32 @@ public class ConfigurationParser {
         return commandByName;
     }
 
+    private static Map<String, Command> rangeObjectCommandByName() {
+        Map<String, Command> commandByName = new HashMap<>();
+        for (TextObject textObject : TextObject.values()) {
+            commandByName.put(textObjectName(textObject),
+                    new MoveRangeToObject(textObject, false));
+            commandByName.put(textObjectName(textObject) + "-outer",
+                    new MoveRangeToObject(textObject, true));
+        }
+        Map.of("parentheses", RecognizedText.BracketPair.PARENTHESES,
+                "square-brackets", RecognizedText.BracketPair.SQUARE_BRACKETS,
+                "braces", RecognizedText.BracketPair.BRACES,
+                "angle-brackets", RecognizedText.BracketPair.ANGLE_BRACKETS
+        ).forEach((name, bracketPair) -> {
+            commandByName.put(name, new MoveRangeToBracketPair(bracketPair, false));
+            commandByName.put(name + "-outer", new MoveRangeToBracketPair(bracketPair, true));
+        });
+        Map.of("double-quotes", "\"", "single-quotes", "'", "backticks", "`")
+           .forEach((name, quote) -> {
+               commandByName.put(name, new MoveRangeToQuotes(quote, false));
+               commandByName.put(name + "-outer", new MoveRangeToQuotes(quote, true));
+           });
+        commandByName.put("tag", new MoveRangeToTag(false));
+        commandByName.put("tag-outer", new MoveRangeToTag(true));
+        return commandByName;
+    }
+
     private static Map<String, Command> startAndEndPointCommandByName(
             List<TextObject> textObjects, Function<TextObject, Command> nextStartCommand,
             Function<TextObject, Command> previousStartCommand,
@@ -4475,6 +4503,7 @@ public class ConfigurationParser {
             case LONG_WORD -> "long-word";
             case LINE -> "line";
             case SENTENCE -> "sentence";
+            case PARAGRAPH -> "paragraph";
             case GAP -> "gap";
             case BLOCK -> "block";
         };
@@ -5059,14 +5088,16 @@ public class ConfigurationParser {
             };
             case "break-macro" -> new BreakMacro();
             case "move-caret-to" ->
-                    fieldPointCommand(caretPointCommandByName, propertyName, argument);
+                    namedCommand(caretPointCommandByName, propertyName, argument);
+            case "move-range-to" ->
+                    namedCommand(rangeObjectCommandByName, propertyName, argument);
             case "move-field-range-to" -> switch (argument) {
                 case "all" -> new MoveFieldRangeToAll();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid move-field-range-to property key");
             };
             case "delete-field-to" ->
-                    fieldPointCommand(deleteFieldPointCommandByName, propertyName, argument);
+                    namedCommand(deleteFieldPointCommandByName, propertyName, argument);
             case "undo" -> switch (argument) {
                 case "field" -> new UndoField();
                 case null, default -> throw new IllegalArgumentException(
@@ -5983,7 +6014,8 @@ public class ConfigurationParser {
                 "deselect-all", "to", "start-move", "stop-move", "start-move-target",
                 "stop-move-target", "start-move-hotspots", "stop-move-hotspots", "nudge",
                 "nudge-target", "nudge-wheel", "nudge-hotspots", "shrink-overlay",
-                "move-overlay-to", "move-target-to", "move-to", "swap", "wheel-to", "press",
+                "move-overlay-to", "move-target-to", "move-to", "move-range-to", "swap",
+                "wheel-to", "press",
                 "release",
                 "toggle", "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear",
                 "cycle-next", "cycle-previous", "cycle-next-completion",

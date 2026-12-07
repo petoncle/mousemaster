@@ -66,6 +66,10 @@ public class CommandRunner {
                command instanceof MoveTargetToLastObject ||
                command instanceof MoveTargetToBracketOuterStart ||
                command instanceof MoveTargetToBracketOuterEnd ||
+               command instanceof MoveRangeToObject ||
+               command instanceof MoveRangeToBracketPair ||
+               command instanceof MoveRangeToQuotes ||
+               command instanceof MoveRangeToTag ||
                command instanceof WheelToViewportCenter || command instanceof WheelToViewportTop ||
                command instanceof WheelToViewportBottom ||
                command instanceof MoveToFirstHint || command instanceof MoveTargetToFirstHint ||
@@ -201,6 +205,10 @@ public class CommandRunner {
             case MoveTargetToBracketOuterEnd moveTargetToBracketOuterEnd -> hintManager.moveTargetToBracketOuterEnd(moveTargetToBracketOuterEnd.bracketPair(), multiplier);
             case MoveTargetToRangeStart moveTargetToRangeStart -> hintManager.moveTargetToRangeStart();
             case MoveTargetToRangeEnd moveTargetToRangeEnd -> hintManager.moveTargetToRangeEnd();
+            case MoveRangeToObject moveRangeToObject -> hintManager.moveRangeToObject(moveRangeToObject.textObject(), moveRangeToObject.outer(), multiplier);
+            case MoveRangeToBracketPair moveRangeToBracketPair -> hintManager.moveRangeToBracketPair(moveRangeToBracketPair.bracketPair(), moveRangeToBracketPair.outer(), multiplier);
+            case MoveRangeToQuotes moveRangeToQuotes -> hintManager.moveRangeToQuotes(moveRangeToQuotes.quote(), moveRangeToQuotes.outer(), multiplier);
+            case MoveRangeToTag moveRangeToTag -> hintManager.moveRangeToTag(moveRangeToTag.outer(), multiplier);
             case SwapRange swapRange -> hintManager.swapRange();
             case CopyRange copyRange -> hintManager.copyRange(platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();

@@ -5,9 +5,11 @@ import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.UiAutomation.UiElement;
 
 import java.text.BreakIterator;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -17,6 +19,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
@@ -44,7 +47,8 @@ public class RecognizedText {
 
         PARENTHESES("(", ")"),
         SQUARE_BRACKETS("[", "]"),
-        BRACES("{", "}");
+        BRACES("{", "}"),
+        ANGLE_BRACKETS("<", ">");
 
         private final String opening;
         private final String closing;
@@ -59,10 +63,19 @@ public class RecognizedText {
     /** A gap is the empty lines between two paragraphs. */
     public enum TextObject {
 
-        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, GAP, BLOCK
+        CHARACTER, WORD, LONG_WORD, LINE, SENTENCE, PARAGRAPH, GAP, BLOCK;
+
+        public boolean linewise() {
+            return this == LINE || this == PARAGRAPH || this == GAP || this == BLOCK;
+        }
 
     }
 
+    public record Range(Point otherEnd, Point target) {
+    }
+
+    private static final Pattern tagPattern =
+            Pattern.compile("<(/?)([A-Za-z][\\w:.-]*)[^<>]*>");
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
     private static final int allowedOffsetDifferencePixelCount = 2;
     private static final double minBestOffsetWordPercent = 0.25;
@@ -309,28 +322,6 @@ public class RecognizedText {
         return new MatchText(text.toString(), characterByIndex);
     }
 
-    public List<TextCharacter> paragraphCharacters(Point point) {
-        if (characters.isEmpty())
-            return List.of();
-        int characterIndex = nearestCharacterIndex(point);
-        if (characters.get(characterIndex).emptyLine())
-            return objectCharacters(TextObject.GAP, point);
-        int paragraphIndex = 0;
-        while (paragraphIndex + 1 < paragraphStartCharacterIndexes.size() &&
-               paragraphStartCharacterIndexes.get(paragraphIndex + 1) <= characterIndex)
-            paragraphIndex++;
-        return characters.subList(paragraphStartCharacterIndexes.get(paragraphIndex),
-                                 paragraphEndCharacterIndex(paragraphIndex))
-                         .stream()
-                         .filter(character -> !character.emptyLine())
-                         .toList();
-    }
-
-    private int paragraphEndCharacterIndex(int paragraphIndex) {
-        return paragraphIndex + 1 < paragraphStartCharacterIndexes.size() ?
-                paragraphStartCharacterIndexes.get(paragraphIndex + 1) : characters.size();
-    }
-
     /** A negative characterCount moves back. */
     public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
@@ -434,7 +425,6 @@ public class RecognizedText {
                          .lineRectangle();
     }
 
-    /** Out of an object, the character of the point: on a blank between two words, the blank. */
     public List<TextCharacter> objectCharacters(TextObject textObject, Point point) {
         if (characters.isEmpty())
             return List.of();
@@ -722,6 +712,7 @@ public class RecognizedText {
             case WORD, LONG_WORD -> !character.blank();
             case SENTENCE -> !character.blank() ||
                              !characters.get(characterIndex + 1).sentenceStart();
+            case PARAGRAPH -> !character.emptyLine();
             case GAP -> character.emptyLine();
         };
     }
@@ -990,9 +981,13 @@ public class RecognizedText {
         return characters.get(characterIndex).rectangle().center();
     }
 
+    /** The characters between two objects, as the blank between two words, are one object. */
     private boolean nextCharacterInSameObject(TextObject textObject, int characterIndex) {
-        if (characterIndex + 1 >= characters.size() || !inObject(textObject, characterIndex) ||
-            !inObject(textObject, characterIndex + 1))
+        if (characterIndex + 1 >= characters.size())
+            return false;
+        if (!inObject(textObject, characterIndex))
+            return !inObject(textObject, characterIndex + 1);
+        if (!inObject(textObject, characterIndex + 1))
             return false;
         TextCharacter nextCharacter = characters.get(characterIndex + 1);
         return switch (textObject) {
@@ -1002,6 +997,8 @@ public class RecognizedText {
             case LONG_WORD -> !nextCharacter.longWordStart();
             case LINE -> nextCharacterInSameLine(characterIndex);
             case SENTENCE -> !nextCharacter.sentenceStart();
+            case PARAGRAPH -> Collections.binarySearch(paragraphStartCharacterIndexes,
+                    characterIndex + 1) < 0;
             case GAP -> true;
             case BLOCK -> Collections.binarySearch(blockStartCharacterIndexes,
                     characterIndex + 1) < 0;
@@ -1076,6 +1073,211 @@ public class RecognizedText {
         return rangeCharacters;
     }
 
+    /** Null without text, or when the range cannot grow past an end of the text. */
+    public Range objectRange(TextObject textObject, boolean outer, Point target, Point otherEnd,
+                             int multiplier) {
+        if (characters.isEmpty())
+            return null;
+        int targetIndex = nearestCharacterIndex(target);
+        int otherEndIndex = nearestCharacterIndex(otherEnd);
+        int count = Math.max(1, multiplier);
+        int first = objectStartCharacterIndex(textObject, targetIndex);
+        int last = objectEndCharacterIndex(textObject, targetIndex);
+        boolean rangeBecomesObject = targetIndex == otherEndIndex ||
+                textObject.linewise() && characters.get(targetIndex).lineIndex() ==
+                                     characters.get(otherEndIndex).lineIndex() &&
+                (Math.min(targetIndex, otherEndIndex) > first ||
+                 Math.max(targetIndex, otherEndIndex) < last);
+        if (rangeBecomesObject) {
+            boolean inObject = inObject(textObject, targetIndex);
+            if (outer && last + 1 < characters.size() &&
+                inObject(textObject, last + 1) != inObject)
+                last = objectEndCharacterIndex(textObject, last + 1);
+            else if (outer && first > 0 && inObject(textObject, first - 1) != inObject)
+                first = objectStartCharacterIndex(textObject, first - 1);
+            for (int objectIndex = 1; objectIndex < count && last + 1 < characters.size();
+                 objectIndex++)
+                last = objectEdgeCharacterIndex(textObject, outer, last + 1, true);
+            return new Range(characterCenter(first), characterCenter(last));
+        }
+        boolean forward = targetIndex > otherEndIndex;
+        int end = !textObject.linewise() ? targetIndex : forward ?
+                objectEndCharacterIndex(TextObject.LINE, targetIndex) :
+                objectStartCharacterIndex(TextObject.LINE, targetIndex);
+        for (int objectIndex = 0; objectIndex < count; objectIndex++) {
+            int nextCharacterIndex = end + (forward ? 1 : -1);
+            if (nextCharacterIndex < 0 || nextCharacterIndex >= characters.size())
+                break;
+            end = objectEdgeCharacterIndex(textObject, outer, nextCharacterIndex, forward);
+        }
+        return end == targetIndex ? null : new Range(otherEnd, characterCenter(end));
+    }
+
+    /**
+     * The last character of the object at the character, or its first one backward. The outer
+     * object adds the blank or the gap on that side.
+     */
+    private int objectEdgeCharacterIndex(TextObject textObject, boolean outer, int characterIndex,
+                                         boolean forward) {
+        int end = forward ? objectEndCharacterIndex(textObject, characterIndex) :
+                objectStartCharacterIndex(textObject, characterIndex);
+        int nextCharacterIndex = end + (forward ? 1 : -1);
+        if (outer && nextCharacterIndex >= 0 && nextCharacterIndex < characters.size() &&
+            inObject(textObject, nextCharacterIndex) != inObject(textObject, characterIndex))
+            return forward ? objectEndCharacterIndex(textObject, nextCharacterIndex) :
+                    objectStartCharacterIndex(textObject, nextCharacterIndex);
+        return end;
+    }
+
+    /** Null if there is no such pair. */
+    public Range bracketRange(BracketPair bracketPair, boolean outer, Point target,
+                              Point otherEnd, int multiplier) {
+        if (characters.isEmpty())
+            return null;
+        int targetIndex = nearestCharacterIndex(target);
+        int otherEndIndex = nearestCharacterIndex(otherEnd);
+        int first = Math.min(targetIndex, otherEndIndex);
+        int last = Math.max(targetIndex, otherEndIndex);
+        int count = Math.max(1, multiplier);
+        int openingIndex = characters.get(first).text().equals(bracketPair.opening) ? first :
+                unmatchedBracketCharacterIndex(first - 1, bracketPair, false);
+        if (openingIndex < 0 && first == last) {
+            int lineEndIndex = objectEndCharacterIndex(TextObject.LINE, first);
+            do
+                first++;
+            while (first <= lineEndIndex &&
+                   !characters.get(first).text().equals(bracketPair.opening));
+            openingIndex = first <= lineEndIndex ? first : -1;
+            last = first;
+        }
+        for (; openingIndex >= 0;
+             openingIndex = unmatchedBracketCharacterIndex(openingIndex - 1, bracketPair, false)) {
+            int closingIndex = unmatchedBracketCharacterIndex(openingIndex + 1, bracketPair, true);
+            int objectFirst = outer ? openingIndex : openingIndex + 1;
+            int objectLast = outer ? closingIndex : closingIndex - 1;
+            if (objectGrowsRange(objectFirst, objectLast, first, last) && --count == 0)
+                return new Range(characterCenter(objectFirst), characterCenter(objectLast));
+        }
+        return null;
+    }
+
+    /** A range of one character takes any object. A longer range grows to a larger object. */
+    private static boolean objectGrowsRange(int objectFirst, int objectLast, int first,
+                                            int last) {
+        return objectFirst <= objectLast &&
+               (first == last || objectFirst <= first && objectLast >= last &&
+                                 (objectFirst < first || objectLast > last));
+    }
+
+    /** Null if there is no such pair. */
+    public Range quoteRange(String quote, boolean outer, Point target, Point otherEnd,
+                            int multiplier) {
+        if (characters.isEmpty())
+            return null;
+        int targetIndex = nearestCharacterIndex(target);
+        int otherEndIndex = nearestCharacterIndex(otherEnd);
+        int lineStartIndex = objectStartCharacterIndex(TextObject.LINE, targetIndex);
+        int lineEndIndex = objectEndCharacterIndex(TextObject.LINE, targetIndex);
+        List<Integer> quoteIndexes = new ArrayList<>();
+        for (int characterIndex = lineStartIndex; characterIndex <= lineEndIndex; characterIndex++)
+            if (characters.get(characterIndex).text().equals(quote) &&
+                (characterIndex == lineStartIndex ||
+                 !characters.get(characterIndex - 1).text().equals("\\")))
+                quoteIndexes.add(characterIndex);
+        int quoteCountBefore = 0;
+        while (quoteCountBefore < quoteIndexes.size() &&
+               quoteIndexes.get(quoteCountBefore) < targetIndex)
+            quoteCountBefore++;
+        int openingQuote = quoteCountBefore - quoteCountBefore % 2;
+        if (openingQuote + 1 >= quoteIndexes.size())
+            return null;
+        int openingIndex = quoteIndexes.get(openingQuote);
+        int closingIndex = quoteIndexes.get(openingQuote + 1);
+        int first = Math.min(targetIndex, otherEndIndex);
+        int last = Math.max(targetIndex, otherEndIndex);
+        boolean withQuotes = outer || multiplier >= 2 ||
+                             first < last && first == openingIndex + 1 &&
+                             last == closingIndex - 1;
+        int objectFirst = withQuotes ? openingIndex : openingIndex + 1;
+        int objectLast = withQuotes ? closingIndex : closingIndex - 1;
+        if (outer && objectLast < lineEndIndex && characters.get(objectLast + 1).blank())
+            objectLast++;
+        else if (outer && objectFirst > lineStartIndex &&
+                 characters.get(objectFirst - 1).blank())
+            objectFirst--;
+        return objectFirst > objectLast ? null :
+                new Range(characterCenter(objectFirst), characterCenter(objectLast));
+    }
+
+    /** Null if there is no such pair. */
+    public Range tagRange(boolean outer, Point target, Point otherEnd, int multiplier) {
+        if (characters.isEmpty())
+            return null;
+        int targetIndex = nearestCharacterIndex(target);
+        int otherEndIndex = nearestCharacterIndex(otherEnd);
+        int first = Math.min(targetIndex, otherEndIndex);
+        int last = Math.max(targetIndex, otherEndIndex);
+        int blockIndex = blockIndex(targetIndex);
+        int blockStartIndex = blockStartCharacterIndexes.get(blockIndex);
+        if (blockIndex(first) != blockIndex || blockIndex(last) != blockIndex)
+            return null;
+        MatchText blockText = blockText(characters.subList(blockStartIndex,
+                blockIndex + 1 < blockStartCharacterIndexes.size() ?
+                        blockStartCharacterIndexes.get(blockIndex + 1) : characters.size()));
+        List<Integer> textIndexes = List.copyOf(blockText.characterByIndex().keySet());
+        int firstTextIndex = textIndexes.get(first - blockStartIndex);
+        int lastTextIndex = textIndexes.get(last - blockStartIndex);
+        int count = Math.max(1, multiplier);
+        for (TagPair tagPair : tagPairs(blockText.text())) {
+            if (tagPair.openingStart() > firstTextIndex || tagPair.closingEnd() <= lastTextIndex)
+                continue;
+            for (boolean withTags : outer ? List.of(true) :
+                    first == last ? List.of(false) : List.of(false, true)) {
+                int textStart = withTags ? tagPair.openingStart() : tagPair.openingEnd();
+                int textEnd = withTags ? tagPair.closingEnd() : tagPair.closingStart();
+                int objectFirst = blockStartIndex + firstIndexFailing(textIndexes.size(),
+                        index -> textIndexes.get(index) < textStart);
+                int objectLast = blockStartIndex + firstIndexFailing(textIndexes.size(),
+                        index -> textIndexes.get(index) < textEnd) - 1;
+                if (objectGrowsRange(objectFirst, objectLast, first, last) && --count == 0)
+                    return new Range(characterCenter(objectFirst), characterCenter(objectLast));
+            }
+        }
+        return null;
+    }
+
+    private record TagPair(int openingStart, int openingEnd, int closingStart, int closingEnd) {
+    }
+
+    private record OpeningTag(String name, int start, int end) {
+    }
+
+    /**
+     * In the order of their closing tags: a pair comes after the pairs in it. A tag with no
+     * closing tag, as <br>, is in no pair.
+     */
+    private static List<TagPair> tagPairs(String text) {
+        List<TagPair> tagPairs = new ArrayList<>();
+        Deque<OpeningTag> openingTags = new ArrayDeque<>();
+        Matcher tag = tagPattern.matcher(text);
+        while (tag.find()) {
+            String name = tag.group(2);
+            if (tag.group(1).isEmpty()) {
+                openingTags.push(new OpeningTag(name, tag.start(), tag.end()));
+                continue;
+            }
+            if (openingTags.stream().noneMatch(openingTag -> openingTag.name().equals(name)))
+                continue;
+            OpeningTag openingTag;
+            do
+                openingTag = openingTags.pop();
+            while (!openingTag.name().equals(name));
+            tagPairs.add(new TagPair(openingTag.start(), openingTag.end(), tag.start(),
+                    tag.end()));
+        }
+        return tagPairs;
+    }
+
     public static String rangeText(List<List<TextCharacter>> rangeLines, TextObject unit,
                                    boolean rangeRectangleEnabled) {
         int leftColumn = rangeLines.stream()
@@ -1083,19 +1285,16 @@ public class RecognizedText {
                                    .mapToInt(TextCharacter::firstColumn)
                                    .min()
                                    .orElseThrow();
-        boolean fullLines = !rangeRectangleEnabled && (unit == TextObject.LINE ||
-                                                       unit == TextObject.GAP ||
-                                                       unit == TextObject.BLOCK);
         StringBuilder text = new StringBuilder();
         for (int lineIndex = 0; lineIndex < rangeLines.size(); lineIndex++) {
             List<TextCharacter> line = rangeLines.get(lineIndex);
             int startColumn = rangeRectangleEnabled ? leftColumn :
-                    lineIndex == 0 && !fullLines ? line.getFirst().firstColumn() : 1;
+                    lineIndex == 0 && !unit.linewise() ? line.getFirst().firstColumn() : 1;
             if (lineIndex > 0)
                 text.append('\n');
             text.append(columnText(line, startColumn, startColumn).text());
         }
-        if (fullLines)
+        if (!rangeRectangleEnabled && unit.linewise())
             text.append('\n');
         return text.toString();
     }
