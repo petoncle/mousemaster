@@ -19,7 +19,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           String text, String fontName, double fontSize,
                                           FontWeight fontWeight, String textStyleSheet,
                                           Double textMaxWidth, TextEllipsis textEllipsis,
-                                          String textEllipsisText,
+                                          String textEllipsisText, int textCaretWidth,
                                           IndicatorPosition position,
                                           PositionAnchor positionAnchor,
                                           IndicatorPosition endPosition,
@@ -33,7 +33,8 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String multiplierPlaceholder = "{multiplier}";
     public static final String fieldTextPlaceholder = "{fieldtext}";
     public static final String fieldStartTag = "<span class=field>";
-    public static final String caretStartTag = "<span id=caret>";
+    public static final String caretId = "caret";
+    public static final String caretStartTag = "<span id=" + caretId + ">";
     public static final String matchIndexPlaceholder = "{matchindex}";
     public static final String matchCountPlaceholder = "{matchcount}";
     public static final String copiedCharacterCountPlaceholder = "{copiedcharactercount}";
@@ -96,6 +97,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private Double textMaxWidth;
         private TextEllipsis textEllipsis;
         private String textEllipsisText;
+        private Integer textCaretWidth;
         private IndicatorPosition position;
         private PositionAnchor positionAnchor;
         private IndicatorPosition endPosition;
@@ -131,6 +133,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             this.textMaxWidth = layer.textMaxWidth;
             this.textEllipsis = layer.textEllipsis;
             this.textEllipsisText = layer.textEllipsisText;
+            this.textCaretWidth = layer.textCaretWidth;
             this.position = layer.position;
             this.positionAnchor = layer.positionAnchor;
             this.endPosition = layer.endPosition;
@@ -345,6 +348,15 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return textEllipsisText;
         }
 
+        public IndicatorLayerConfigurationBuilder textCaretWidth(int textCaretWidth) {
+            this.textCaretWidth = textCaretWidth;
+            return this;
+        }
+
+        public Integer textCaretWidth() {
+            return textCaretWidth;
+        }
+
         public IndicatorLayerConfigurationBuilder position(IndicatorPosition position) {
             this.position = position;
             return this;
@@ -420,6 +432,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             if (textMaxWidth == null) textMaxWidth = parent.textMaxWidth;
             if (textEllipsis == null) textEllipsis = parent.textEllipsis;
             if (textEllipsisText == null) textEllipsisText = parent.textEllipsisText;
+            if (textCaretWidth == null) textCaretWidth = parent.textCaretWidth;
             if (position == null) position = parent.position;
             if (positionAnchor == null) positionAnchor = parent.positionAnchor;
             if (endPosition == null) endPosition = parent.endPosition;
@@ -433,7 +446,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                     borderRadius, points, x, y, distance, angle, rotation, fillColor, fillOpacity,
                     stroke.build(), shadow.build(),
                     text, fontName, fontSize, fontWeight, textStyleSheet, textMaxWidth, textEllipsis,
-                    textEllipsisText,
+                    textEllipsisText, textCaretWidth,
                     position,
                     positionAnchor, endPosition, endPositionAnchor, area.build(), follow);
         }

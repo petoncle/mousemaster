@@ -15,6 +15,7 @@ import mousemaster.Rectangle;
 
 import mousemaster.Zoom;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -102,6 +103,11 @@ public interface Overlay {
 
     default boolean darkTheme() {
         return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark;
+    }
+
+    /** One blink of a caret, which shows for its first half: zero when a caret does not blink. */
+    default Duration caretFlashTime() {
+        return Duration.ofMillis(QGuiApplication.styleHints().cursorFlashTime());
     }
 
     void setZoom(Zoom zoom);

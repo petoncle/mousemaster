@@ -246,6 +246,10 @@
   "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },
 {
+  "name":"io.qt.core.QStringList",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
   "name":"io.qt.core.QThread",
   "fields":[{"name":"finished"}, {"name":"javaThread"}, {"name":"started"}],
   "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }, {"name":"getJavaThreadReference","parameterTypes":[] }, {"name":"setJavaThreadReference","parameterTypes":["java.lang.Thread"] }]
@@ -334,7 +338,8 @@
   "name":"io.qt.gui.QBitmap"
 },
 {
-  "name":"io.qt.gui.QBrush"
+  "name":"io.qt.gui.QBrush",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },
 {
   "name":"io.qt.gui.QClipboard",
@@ -358,6 +363,10 @@
 },
 {
   "name":"io.qt.gui.QFontMetrics",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QGlyphRun",
   "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },
 {
@@ -398,6 +407,10 @@
 {
   "name":"io.qt.gui.QPainter",
   "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }, {"name":"beginPaint","parameterTypes":["io.qt.gui.QPaintDevice"] }, {"name":"endPaint","parameterTypes":["io.qt.gui.QPaintDevice"] }]
+},
+{
+  "name":"io.qt.gui.QPalette",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },
 {
   "name":"io.qt.gui.QPdfWriter"
@@ -443,6 +456,33 @@
 },
 {
   "name":"io.qt.gui.QSurface"
+},
+{
+  "name":"io.qt.gui.QTextBlock",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QTextBlock$iterator",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QTextCharFormat",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QTextFormat"
+},
+{
+  "name":"io.qt.gui.QTextFragment",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QTextLayout",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QTextLine",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },
 {
   "name":"io.qt.gui.QTextObjectInterface"

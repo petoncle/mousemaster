@@ -2360,6 +2360,18 @@
       ]
     },
     {
+      "type": "io.qt.core.QStringList",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.core.QThread",
       "jniAccessible": true,
       "fields": [
@@ -2540,7 +2552,15 @@
     },
     {
       "type": "io.qt.gui.QBrush",
-      "jniAccessible": true
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
     },
     {
       "type": "io.qt.gui.QClipboard",
@@ -2598,6 +2618,18 @@
     },
     {
       "type": "io.qt.gui.QFontMetrics",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QGlyphRun",
       "jniAccessible": true,
       "methods": [
         {
@@ -2752,6 +2784,18 @@
           "name": "endPaint",
           "parameterTypes": [
             "io.qt.gui.QPaintDevice"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QPalette",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
           ]
         }
       ]
@@ -2937,6 +2981,42 @@
       ]
     },
     {
+      "type": "io.qt.gui.QTextBlock",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextBlock$iterator",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextCharFormat",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QTextDocument",
       "jniAccessible": true,
       "fields": [
@@ -2969,6 +3049,46 @@
         },
         {
           "name": "undoCommandAdded"
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextFormat",
+      "jniAccessible": true
+    },
+    {
+      "type": "io.qt.gui.QTextFragment",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextLayout",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextLine",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
         }
       ]
     },
@@ -7286,6 +7406,7 @@
             "java.lang.Double",
             "mousemaster.TextEllipsis",
             "java.lang.String",
+            "int",
             "mousemaster.IndicatorPosition",
             "mousemaster.PositionAnchor",
             "mousemaster.IndicatorPosition",
@@ -7384,6 +7505,10 @@
         },
         {
           "name": "textEllipsisText",
+          "parameterTypes": []
+        },
+        {
+          "name": "textCaretWidth",
           "parameterTypes": []
         },
         {

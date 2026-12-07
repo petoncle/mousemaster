@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -496,6 +497,27 @@ class FieldTest {
         MousemasterHarness harness = open("search-mode.to.idle-mode=+esc");
         harness.keys("esc");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_FIELD_EMPTY));
+    }
+
+    /** As in a text field, the line shows for the first half of each blink, from the last
+     *  change of the field. */
+    @Test
+    void theCaretLineBlinksAndShowsAgainWhenTheFieldChanges() throws IOException {
+        MousemasterHarness harness = open("search-mode.indicator.text={fieldtext}",
+                "search-mode.indicator.text-caret-width=1");
+        harness.setCaretFlashTime(Duration.ofMillis(1000));
+        harness.keys("b a");
+        assertEquals(1, caretWidth(harness));
+        harness.keys("wait-600");
+        assertEquals(0, caretWidth(harness));
+        harness.keys("r");
+        assertEquals(1, caretWidth(harness));
+        harness.keys("wait-1100");
+        assertEquals(1, caretWidth(harness));
+    }
+
+    private static int caretWidth(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("indicator").textCaretWidth();
     }
 
     /** The caret is on a, at the start of the range. */

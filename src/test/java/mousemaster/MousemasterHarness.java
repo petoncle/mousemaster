@@ -69,6 +69,7 @@ class MousemasterHarness {
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
     private double activeWindowCornerRadius;
+    private Duration caretFlashTime = Duration.ZERO;
     private boolean darkTheme;
     private String clipboardText = "";
     private int mouseX = screenRectangle.width() / 2;
@@ -291,6 +292,10 @@ class MousemasterHarness {
         this.activeWindowCornerRadius = activeWindowCornerRadius;
     }
 
+    void setCaretFlashTime(Duration caretFlashTime) {
+        this.caretFlashTime = caretFlashTime;
+    }
+
     void setCapslockOn(boolean capslockOn) {
         keyboardManager.setCapslockOn(capslockOn);
     }
@@ -434,6 +439,7 @@ class MousemasterHarness {
             case "activeWindowRectangle" -> activeWindowRectangle;
             case "activeWindowId" -> activeWindowId;
             case "activeWindowCornerRadius" -> activeWindowCornerRadius;
+            case "caretFlashTime" -> caretFlashTime;
             case "canZoom" -> true;
             case "darkTheme" -> darkTheme;
             case "desktopChanges" -> desktopChanges;

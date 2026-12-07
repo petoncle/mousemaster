@@ -1785,8 +1785,58 @@ public final class IndicatorRenderer {
             QAbstractTextDocumentLayout.PaintContext context =
                     new QAbstractTextDocumentLayout.PaintContext();
             document.documentLayout().draw(painter, context);
+            if (layer.textCaretWidth() > 0) {
+                QColor textColor = context.palette().color(QPalette.ColorRole.Text);
+                drawCaret(painter, document, textColor);
+                textColor.dispose();
+            }
             context.dispose();
             size.dispose();
+        }
+
+        /** The rectangle of QTextLayout.drawCursor in a line of one font, in the color of the text
+         *  at the caret: drawCursor inverts the pixels under it. Its edges are on the pixel grid:
+         *  the pen position of a glyph can be a part of a pixel. */
+        private void drawCaret(QPainter painter, QTextDocument document, QColor textColor) {
+            for (QTextBlock block = document.begin(); block.isValid(); block = block.next())
+                for (QTextBlock.iterator fragments = block.begin(); !fragments.atEnd();
+                     fragments.next()) {
+                    QTextFragment fragment = fragments.fragment();
+                    QTextCharFormat format = fragment.charFormat();
+                    if (format.anchorNames().contains(IndicatorLayerConfiguration.caretId)) {
+                        int position = fragment.position() - block.position();
+                        QTextLine line = block.layout().lineForTextPosition(position);
+                        QRectF blockBox = document.documentLayout().blockBoundingRect(block);
+                        QPointF glyph = line.glyphRuns(position, 1).getFirst().positions()
+                                            .getFirst();
+                        QRectF caret = new QRectF(blockBox.left() + glyph.x(),
+                                blockBox.top() + line.y(), layer.textCaretWidth(),
+                                line.ascent() + line.descent());
+                        QTransform transform = painter.worldTransform();
+                        QRectF pixelCaret = transform.mapRect(caret);
+                        int left = (int) Math.round(pixelCaret.left());
+                        int top = (int) Math.round(pixelCaret.top());
+                        QRect roundedCaret = new QRect(left, top,
+                                Math.max(1, (int) Math.round(pixelCaret.right()) - left),
+                                (int) Math.round(pixelCaret.bottom()) - top);
+                        QBrush foreground = format.foreground();
+                        painter.save();
+                        painter.resetTransform();
+                        painter.fillRect(roundedCaret, foreground.style() == Qt.BrushStyle.NoBrush ?
+                                textColor : foreground.color());
+                        painter.restore();
+                        foreground.dispose();
+                        roundedCaret.dispose();
+                        pixelCaret.dispose();
+                        transform.dispose();
+                        caret.dispose();
+                        glyph.dispose();
+                        blockBox.dispose();
+                        format.dispose();
+                        return;
+                    }
+                    format.dispose();
+                }
         }
 
         void drawContent(QPainter painter, QColor fillColor, QColor strokeColor) {

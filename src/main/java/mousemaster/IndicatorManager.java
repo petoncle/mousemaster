@@ -46,6 +46,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private Map<Area, List<Rectangle>> rectanglesByArea = Map.of();
     private Map<Point, HintRectangles> hintRectanglesByPoint = Map.of();
     private double frameWait;
+    private FieldText caretFieldText;
+    private double caretAge;
 
     public IndicatorManager(Overlay overlay, AnimationPlayer animationPlayer,
                             HintManager hintManager, Supplier<App> activeApp,
@@ -218,6 +220,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
         rectanglesByArea = newRectanglesByArea;
         hintRectanglesByPoint = newHintRectanglesByPoint;
         updateCopies(delta, previousRunningTimelineByPropertyPath);
+        updateCaretAge(delta);
         Map<String, IndicatorLayerConfiguration> layerByName =
                 new LinkedHashMap<>(indicator.layerByName());
         layerByName.replaceAll((layerName, layer) -> {
@@ -253,11 +256,27 @@ public class IndicatorManager implements ModeListener, ComboListener {
                             layer.borderRadius().withActiveWindowLength(
                                     overlay.activeWindowCornerRadius()) :
                             layer.borderRadius();
-            return text.equals(layer.text()) && borderRadius.equals(layer.borderRadius()) ?
-                    layer : layer.builder().text(text).borderRadius(borderRadius).build();
+            int textCaretWidth = layer.textCaretWidth() > 0 && caretShown() ?
+                    layer.textCaretWidth() : 0;
+            return text.equals(layer.text()) && borderRadius.equals(layer.borderRadius()) &&
+                   textCaretWidth == layer.textCaretWidth() ? layer :
+                    layer.builder().text(text).borderRadius(borderRadius)
+                         .textCaretWidth(textCaretWidth).build();
         });
         return new IndicatorConfiguration(indicator.renderAsCursor(),
                 indicator.excludeFromCapture(), layerByName);
+    }
+
+    private void updateCaretAge(double delta) {
+        FieldText fieldText = hintManager.fieldText();
+        caretAge = Objects.equals(fieldText, caretFieldText) ? caretAge + delta : 0;
+        caretFieldText = fieldText;
+    }
+
+    /** As in a text field, the caret shows as soon as the field changes, then blinks. */
+    private boolean caretShown() {
+        double flashTime = overlay.caretFlashTime().toNanos() / 1e9;
+        return flashTime == 0 || caretAge % flashTime < flashTime / 2;
     }
 
     private String targetText(TextObject textObject) {

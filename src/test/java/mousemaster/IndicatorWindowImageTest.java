@@ -172,9 +172,9 @@ class IndicatorWindowImageTest {
     private static String markedFieldText(String text, int caretIndex) {
         String caretText = caretIndex == text.length() ? "&nbsp;" :
                 text.substring(caretIndex, caretIndex + 1);
-        return "<span class=field>" + text.substring(0, caretIndex) + "<span id=caret>" +
-               caretText + "</span>" + text.substring(Math.min(caretIndex + 1, text.length())) +
-               "</span>";
+        return "<span class=field>" + text.substring(0, caretIndex) +
+               "<span id=caret>" + caretText + "</span>" +
+               text.substring(Math.min(caretIndex + 1, text.length())) + "</span>";
     }
 
     private static final String[] cutLines = {"idle-mode.indicator.text-max-width=60",
@@ -191,6 +191,69 @@ class IndicatorWindowImageTest {
            .forEach((ellipsis, text) -> assertTrue(inkedRowCount(renderText(text,
                    "idle-mode.indicator.text-max-width=60",
                    "idle-mode.indicator.text-ellipsis=" + ellipsis)) > oRowCount, ellipsis));
+    }
+
+    /** The caret and its line are red, and an m is wider than an i. A line is as high as the
+     *  line of text, so its column has the most red pixels. */
+    @Test
+    void aCaretLineIsBetweenTheCharacterBeforeTheCaretAndTheCaret() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        String redCaret = "idle-mode.indicator.text-style-sheet=#caret { color: #FF0000; }";
+        String caretWidth = "idle-mode.indicator.text-caret-width=2";
+        int[] afterM = redRowCounts(renderText(markedFieldText("mo", 1), redCaret, caretWidth));
+        int[] afterI = redRowCounts(renderText(markedFieldText("io", 1), redCaret, caretWidth));
+        int[] noLine = redRowCounts(renderText(markedFieldText("mo", 1), redCaret));
+        assertTrue(Arrays.stream(afterM).max().getAsInt() >
+                   Arrays.stream(noLine).max().getAsInt());
+        assertTrue(tallestColumn(afterM) > tallestColumn(afterI));
+    }
+
+    /** The pen position of a glyph can be a part of a pixel. The caret is a blank with no ink. */
+    @Test
+    void aCaretLineCoversWholePixels() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=0", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.text=" + markedFieldText("mo", 2),
+                "idle-mode.indicator.text-style-sheet=#caret { color: #FF0000; }",
+                "idle-mode.indicator.text-caret-width=1");
+        for (double scale : new double[] {1, 1.25, 1.5}) {
+            WindowImage image = new IndicatorRenderer().renderWindowImage(indicator,
+                    Set.of("indicator"), Map.of(), Map.of(), Map.of(),
+                    new Rectangle(100, 100, 32, 32), new Point(4, 4),
+                    Set.of(new Screen(new Rectangle(0, 0, 3840, 2160), (int) (96 * scale),
+                            scale)), null, lastSelectedHintColors("#000000"));
+            int[] pixels = argb(image).argb();
+            assertTrue(Arrays.stream(pixels).anyMatch(pixel ->
+                    pixel >>> 24 == 255 && (pixel >> 16 & 0xFF) > 200), "" + scale);
+            assertTrue(Arrays.stream(pixels).noneMatch(pixel ->
+                            pixel >>> 24 > 0 && pixel >>> 24 < 255 && (pixel >> 16 & 0xFF) > 16),
+                    "" + scale);
+        }
+    }
+
+    /** The red rows of each column, from the first column with ink. */
+    private static int[] redRowCounts(WindowImage image) {
+        IndicatorRenderer.IndicatorImage argb = argb(image);
+        int[] redRowCounts = new int[argb.width()];
+        int firstInkedColumn = argb.width();
+        for (int index = 0; index < argb.argb().length; index++) {
+            int pixel = argb.argb()[index];
+            if (pixel >>> 24 == 0)
+                continue;
+            firstInkedColumn = Math.min(firstInkedColumn, index % argb.width());
+            if ((pixel >> 16 & 0xFF) > 128 && (pixel >> 8 & 0xFF) < 64)
+                redRowCounts[index % argb.width()]++;
+        }
+        return Arrays.copyOfRange(redRowCounts, firstInkedColumn, argb.width());
+    }
+
+    private static int tallestColumn(int[] rowCounts) {
+        int tallestColumn = 0;
+        for (int column = 0; column < rowCounts.length; column++)
+            if (rowCounts[column] > rowCounts[tallestColumn])
+                tallestColumn = column;
+        return tallestColumn;
     }
 
     /** The l is before or after the field, and the caret is at the other end of the field. */
