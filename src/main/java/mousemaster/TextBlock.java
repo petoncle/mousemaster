@@ -217,14 +217,17 @@ public record TextBlock(List<List<Word>> lines) {
                 inkRight - inkLeft, wordRectangle.height());
         return new Word(word.text(), reachingWord.rectangle(),
                 characterRectangles(reachingWord, reachingWordRectangle,
-                        ink(reachingWordRectangle, columnContrasts, fromX, minInkContrast)));
+                        ink(reachingWordRectangle, columnContrasts, fromX, minInkContrast),
+                        columnContrasts, fromX));
     }
 
-    /** Divides the word at the widest gaps in its ink. */
+    /** Divides the word at the strongest gaps in its ink. columnContrasts starts at
+     *  columnContrastsX. */
     private static List<Rectangle> characterRectangles(Word word, Rectangle wordRectangle,
-                                                       List<Rectangle> ink) {
+                                                       List<Rectangle> ink, int[] columnContrasts,
+                                                       int columnContrastsX) {
         int characterCount = characterCount(word.text());
-        joinNarrowestGaps(ink, characterCount);
+        joinWeakestGaps(ink, columnContrasts, columnContrastsX, characterCount);
         List<Integer> characterEdgeXs = characterEdgeXs(word, wordRectangle, ink,
                 characterCountByInkIndex(ink, characterCount));
         List<Rectangle> characterRectangles = new ArrayList<>();
@@ -265,19 +268,30 @@ public record TextBlock(List<List<Word>> lines) {
         return ink;
     }
 
-    private static void joinNarrowestGaps(List<Rectangle> ink, int characterCount) {
+    /**
+     * A gap is weaker when its emptiest column has more contrast: a gap inside a letter, as the
+     * thin top of an n, keeps some ink, and a gap between two letters has almost none. Of two
+     * gaps of the same contrast, the narrower is weaker.
+     */
+    private static void joinWeakestGaps(List<Rectangle> ink, int[] columnContrasts,
+                                        int columnContrastsX, int characterCount) {
         while (ink.size() > characterCount) {
-            int narrowestGapInkIndex = 0, narrowestGap = Integer.MAX_VALUE;
+            int weakestGapInkIndex = 0, weakestGapContrast = -1, weakestGap = 0;
             for (int inkIndex = 0; inkIndex < ink.size() - 1; inkIndex++) {
-                int gap = ink.get(inkIndex + 1).x() - ink.get(inkIndex).x() -
-                          ink.get(inkIndex).width();
-                if (gap < narrowestGap) {
-                    narrowestGapInkIndex = inkIndex;
-                    narrowestGap = gap;
+                int gapX = ink.get(inkIndex).x() + ink.get(inkIndex).width();
+                int gap = ink.get(inkIndex + 1).x() - gapX;
+                int gapContrast = Integer.MAX_VALUE;
+                for (int x = gapX; x < gapX + gap; x++)
+                    gapContrast = Math.min(gapContrast, columnContrasts[x - columnContrastsX]);
+                if (gapContrast > weakestGapContrast ||
+                    gapContrast == weakestGapContrast && gap < weakestGap) {
+                    weakestGapInkIndex = inkIndex;
+                    weakestGapContrast = gapContrast;
+                    weakestGap = gap;
                 }
             }
-            ink.set(narrowestGapInkIndex, Rectangle.union(List.of(ink.get(narrowestGapInkIndex),
-                    ink.remove(narrowestGapInkIndex + 1))));
+            ink.set(weakestGapInkIndex, Rectangle.union(List.of(ink.get(weakestGapInkIndex),
+                    ink.remove(weakestGapInkIndex + 1))));
         }
     }
 

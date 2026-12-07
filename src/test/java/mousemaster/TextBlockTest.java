@@ -126,6 +126,19 @@ class TextBlockTest {
                 characterRectangles(new Word("mil", new Rectangle(0, 0, 34, 20), List.of())));
     }
 
+    /** The gray middle of the n is a gap in its ink, wider than the white gap between P and e. */
+    @Test
+    void aGapWithInkIsJoinedBeforeAGapWithoutInk() {
+        fill(Color.BLACK, 0, 2, 18, 16);
+        fill(Color.BLACK, 19, 2, 9, 16);
+        fill(Color.BLACK, 30, 2, 2, 16);
+        fill(Color.GRAY, 32, 2, 2, 3);
+        fill(Color.BLACK, 34, 2, 4, 16);
+        assertEquals(List.of(new Rectangle(0, 0, 19, 20), new Rectangle(19, 0, 10, 20),
+                        new Rectangle(29, 0, 9, 20)),
+                characterRectangles(new Word("Pen", new Rectangle(0, 0, 38, 20), List.of())));
+    }
+
     @Test
     void charactersWhoseInkTouchesDivideItInEqualParts() {
         fill(Color.BLACK, 0, 2, 36, 16);
