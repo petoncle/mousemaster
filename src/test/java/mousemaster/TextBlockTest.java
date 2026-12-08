@@ -139,6 +139,30 @@ class TextBlockTest {
                 characterRectangles(new Word("Pen", new Rectangle(0, 0, 38, 20), List.of())));
     }
 
+    /** The key of a line in gray, and its value in black, with no space between them. */
+    @Test
+    void lettersOfTwoColorsAreDividedAtTheGapsBetweenThem() {
+        fill(Color.GRAY, 0, 2, 6, 16);
+        fill(Color.GRAY, 10, 2, 6, 16);
+        fill(Color.BLACK, 20, 2, 6, 16);
+        fill(Color.BLACK, 30, 2, 6, 16);
+        assertEquals(List.of(new Rectangle(0, 0, 8, 20), new Rectangle(8, 0, 10, 20),
+                        new Rectangle(18, 0, 10, 20), new Rectangle(28, 0, 8, 20)),
+                characterRectangles(new Word("abcd", new Rectangle(0, 0, 36, 20), List.of())));
+    }
+
+    /** The faint edge of the next glyph, just after the word: c keeps its rectangle. */
+    @Test
+    void theFaintEdgeOfTheNextGlyphIsNoInkOfTheWord() {
+        fill(Color.BLACK, 0, 2, 6, 16);
+        fill(Color.BLACK, 8, 2, 6, 16);
+        fill(Color.BLACK, 16, 2, 6, 16);
+        fill(new Color(192, 192, 192), 26, 2, 1, 16);
+        Word word = blockWord(new Word("abc", new Rectangle(0, 0, 26, 20), List.of()));
+        assertEquals(new Rectangle(0, 0, 26, 20), word.rectangle());
+        assertEquals(new Rectangle(15, 0, 11, 20), word.characterRectangles().getLast());
+    }
+
     @Test
     void charactersWhoseInkTouchesDivideItInEqualParts() {
         fill(Color.BLACK, 0, 2, 36, 16);

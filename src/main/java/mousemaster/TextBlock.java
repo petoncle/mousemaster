@@ -30,6 +30,7 @@ public record TextBlock(List<List<Word>> lines) {
     private static final double borderMinColorSamplePercent = 0.9;
     private static final int borderContrast = 4;
     private static final double inkMinContrastPercent = 0.7;
+    private static final double textMinContrastPercent = 0.3;
 
     public static List<TextBlock> blocks(List<List<Word>> ocrLines, DesktopCapture capture) {
         List<Word> words = new ArrayList<>(ocrLines.stream().flatMap(List::stream).toList());
@@ -198,13 +199,14 @@ public record TextBlock(List<List<Word>> lines) {
             for (int y = wordRectangle.y(); y < wordRectangle.y() + wordRectangle.height(); y++)
                 columnContrasts[x - fromX] = Math.max(columnContrasts[x - fromX],
                         colorDifference(color(capture, x, y), wordBackgroundColor));
-        double minInkContrast = inkMinContrastPercent *
-                                Arrays.stream(columnContrasts, wordRectangle.x() - fromX,
-                                        wordRight - fromX).max().orElse(0);
+        double[] minInkContrasts = minInkContrasts(columnContrasts,
+                Math.max(1, wordRectangle.width() / characterCount(word.text())));
         int inkLeft = wordRectangle.x(), inkRight = wordRight;
-        while (inkLeft > fromX && columnContrasts[inkLeft - 1 - fromX] > minInkContrast)
+        while (inkLeft > fromX &&
+               columnContrasts[inkLeft - 1 - fromX] > minInkContrasts[inkLeft - 1 - fromX])
             inkLeft--;
-        while (inkRight < toX && columnContrasts[inkRight - fromX] > minInkContrast)
+        while (inkRight < toX &&
+               columnContrasts[inkRight - fromX] > minInkContrasts[inkRight - fromX])
             inkRight++;
         Rectangle desktopInkRectangle = capture.desktopRectangle(inkLeft, 0, inkRight, 0);
         int left = inkLeft < wordRectangle.x() ? desktopInkRectangle.x() : word.rectangle().x();
@@ -217,8 +219,33 @@ public record TextBlock(List<List<Word>> lines) {
                 inkRight - inkLeft, wordRectangle.height());
         return new Word(word.text(), reachingWord.rectangle(),
                 characterRectangles(reachingWord, reachingWordRectangle,
-                        ink(reachingWordRectangle, columnContrasts, fromX, minInkContrast),
+                        ink(reachingWordRectangle, columnContrasts, fromX, minInkContrasts),
                         columnContrasts, fromX));
+    }
+
+    /**
+     * A column is a gap when its contrast is less than 70% of the text on each side, within two
+     * characters: a word can have letters of two colors, as the key and the value of a line. A
+     * side with less than 30% of the contrast of the other side has no text, as after the last
+     * letter: then the other side counts alone.
+     */
+    private static double[] minInkContrasts(int[] columnContrasts, int characterWidth) {
+        double[] minInkContrasts = new double[columnContrasts.length];
+        for (int x = 0; x < columnContrasts.length; x++) {
+            int leftContrast = 0, rightContrast = 0;
+            for (int leftX = Math.max(0, x - 2 * characterWidth); leftX < x; leftX++)
+                leftContrast = Math.max(leftContrast, columnContrasts[leftX]);
+            for (int rightX = x + 1;
+                 rightX <= Math.min(columnContrasts.length - 1, x + 2 * characterWidth);
+                 rightX++)
+                rightContrast = Math.max(rightContrast, columnContrasts[rightX]);
+            int weakerContrast = Math.min(leftContrast, rightContrast);
+            int strongerContrast = Math.max(leftContrast, rightContrast);
+            minInkContrasts[x] = inkMinContrastPercent *
+                                 (weakerContrast < textMinContrastPercent * strongerContrast ?
+                                         strongerContrast : weakerContrast);
+        }
+        return minInkContrasts;
     }
 
     /** Divides the word at the strongest gaps in its ink. columnContrasts starts at
@@ -248,14 +275,14 @@ public record TextBlock(List<List<Word>> lines) {
         return characterCount;
     }
 
-    /** The runs of columns of the word with more contrast than minInkContrast. columnContrasts
-     *  starts at columnContrastsX. */
+    /** The runs of columns of the word with more contrast than their minInkContrasts.
+     *  columnContrasts and minInkContrasts start at columnContrastsX. */
     private static List<Rectangle> ink(Rectangle wordRectangle, int[] columnContrasts,
-                                       int columnContrastsX, double minInkContrast) {
+                                       int columnContrastsX, double[] minInkContrasts) {
         int wordRight = wordRectangle.x() + wordRectangle.width();
         List<Rectangle> ink = new ArrayList<>();
         for (int x = wordRectangle.x(); x < wordRight; x++) {
-            if (columnContrasts[x - columnContrastsX] <= minInkContrast)
+            if (columnContrasts[x - columnContrastsX] <= minInkContrasts[x - columnContrastsX])
                 continue;
             if (!ink.isEmpty() && ink.getLast().x() + ink.getLast().width() == x)
                 ink.set(ink.size() - 1, new Rectangle(ink.getLast().x(), wordRectangle.y(),
