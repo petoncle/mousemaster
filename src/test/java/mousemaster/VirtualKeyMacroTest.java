@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.reflect.Proxy;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -245,8 +244,8 @@ class VirtualKeyMacroTest {
 
     @Test
     void aMacroThatSwitchesToIdleModeWithItsOwnKeyPlaysOn() throws IOException {
-        Path configurationPath = Files.createTempFile("virtual-key-macro", ".properties");
-        Files.write(configurationPath, List.of("idle-mode.stop.commands=+isenteringmode",
+        Path configurationPath = MousemasterHarness.configurationFile(
+                List.of("idle-mode.stop.commands=+isenteringmode",
                 "idle-mode.macro.x=+f6 -> f13 wait-100 esc +esc -esc",
                 "idle-mode.to.other-mode=+f13", "other-mode.to.idle-mode=+esc"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());

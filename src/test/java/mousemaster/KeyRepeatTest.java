@@ -3,7 +3,6 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,8 +21,7 @@ class KeyRepeatTest {
         List<String> configuration = new ArrayList<>(List.of(
                 "idle-mode.mouse.smooth-jump-enabled=false"));
         configuration.addAll(List.of(lines));
-        Path configurationPath = Files.createTempFile("key-repeat", ".properties");
-        Files.write(configurationPath, configuration);
+        Path configurationPath = MousemasterHarness.configurationFile(configuration);
         return new MousemasterHarness(configurationPath, List.of());
     }
 

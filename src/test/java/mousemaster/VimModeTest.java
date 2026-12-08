@@ -78,8 +78,7 @@ class VimModeTest {
     @Test
     void theLeaveKeyOfTheConfigurationGoesBackToIdleModeFromEachVimMode()
             throws IOException {
-        Path configuration = Files.createTempFile("vim-leave-key", ".properties");
-        Files.writeString(configuration,
+        Path configuration = MousemasterHarness.configurationFile(
                 Files.readString(Path.of("src/test/resources/vim-only.properties")) +
                 "\nkey-alias.vimleavekey=rightctrl\n");
         for (String keys : List.of("v", "v / t", "v s", "v f", "v +leftctrl w -leftctrl",

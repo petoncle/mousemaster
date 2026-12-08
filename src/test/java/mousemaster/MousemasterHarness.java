@@ -102,6 +102,18 @@ class MousemasterHarness {
      * The lines of a block whose top left corner is at x and y. Each character has a cell
      * of 10 by 20 pixels, a wide character has two, and a space has a cell with no character.
      */
+    /** A configuration file with these lines, deleted when the JVM of the tests ends. */
+    static Path configurationFile(Iterable<? extends CharSequence> lines) throws IOException {
+        Path configurationPath = Files.createTempFile("mousemaster", ".properties");
+        configurationPath.toFile().deleteOnExit();
+        Files.write(configurationPath, lines);
+        return configurationPath;
+    }
+
+    static Path configurationFile(String text) throws IOException {
+        return configurationFile(List.of(text));
+    }
+
     static TextBlock block(int x, int y, String... lines) {
         List<List<Word>> words = new ArrayList<>();
         for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {

@@ -3,7 +3,6 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -233,8 +232,7 @@ class ScrollSequenceTest {
 
     @Test
     void aNudgeInAUiVisionOverlayMeasuresItsScrollsFromThePixelsThenScans() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.vision-mode=+t",
                 "vision-mode.overlay.type=ui-vision",
                 "vision-mode.wheel.nudge-distance=500",
@@ -254,8 +252,7 @@ class ScrollSequenceTest {
      */
     @Test
     void aWheelEventDuringANudgeOfAUiVisionOverlayWaitsOnTheWindow() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.vision-mode=+t",
                 "vision-mode.overlay.type=ui-vision",
                 "vision-mode.overlay.area=active-screen",
@@ -284,8 +281,7 @@ class ScrollSequenceTest {
     }
 
     private static MousemasterHarness noOverlayNudgeHarness() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.wheel.nudge-distance=500",
                 "idle-mode.nudge-wheel.down=+d"));
         return new MousemasterHarness(configurationPath, List.of());
@@ -293,8 +289,7 @@ class ScrollSequenceTest {
 
     @Test
     void aNudgeByAreaWithoutAnOverlaySendsNoWheelEvent() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.wheel.nudge-unit=area",
                 "idle-mode.nudge-wheel.down=+d"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
@@ -416,8 +411,7 @@ class ScrollSequenceTest {
 
     @Test
     void aUiVisionOverlayDoesNotScrollAtTheLastCell() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.vision-mode=+t",
                 "vision-mode.overlay.type=ui-vision",
                 "vision-mode.wheel.nudge-unit=area",
@@ -447,8 +441,7 @@ class ScrollSequenceTest {
 
     @Test
     void aGridDoesNotScrollAtTheLastCell() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.grid-mode=+t",
                 "grid-mode.overlay.type=grid",
                 "grid-mode.wheel.nudge-distance=100",
@@ -1077,8 +1070,7 @@ class ScrollSequenceTest {
     /** The scan of the wheel event finds nothing. Then m waits for a jump, not for a scan. */
     @Test
     void aKeyThatWaitsForAJumpAfterAScanThatFoundNothingIsNotDropped() throws IOException {
-        Path configurationPath = Files.createTempFile("jump-after-failed-scan", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.overlay.buffer-key-events-during-scan=true",
@@ -1192,8 +1184,7 @@ class ScrollSequenceTest {
 
     @Test
     void aNudgeOfTheMouseByAreaWithoutAnOverlayDoesNotMove() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.mouse.nudge-unit=area",
                 "idle-mode.nudge.down=+j"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
@@ -1347,8 +1338,7 @@ class ScrollSequenceTest {
 
     @Test
     void aRepeatOfANudgeKeyWithoutAnOverlayWaitsForTheNudge() throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.wheel.nudge-distance=150",
                 "idle-mode.nudge-wheel.down=+d",
                 "idle-mode.key-repeat.enabled=true"));
@@ -1402,8 +1392,7 @@ class ScrollSequenceTest {
         for (String property : List.of("idle-mode.hotspots.nudge-unit=area",
                 "idle-mode.hotspots.nudge-unit=cell",
                 "idle-mode.hotspots.nudge-scrolls-at-last-cell=true")) {
-            Path configurationPath = Files.createTempFile("hotspots", ".properties");
-            Files.write(configurationPath, List.of(property));
+            Path configurationPath = MousemasterHarness.configurationFile(List.of(property));
             assertThrows(IllegalArgumentException.class,
                     () -> new MousemasterHarness(configurationPath, List.of()));
         }
@@ -1635,7 +1624,6 @@ class ScrollSequenceTest {
 
     private static MousemasterHarness nudgeHarness(String unit, String distance,
                                                    String... properties) throws IOException {
-        Path configurationPath = Files.createTempFile("nudge-wheel", ".properties");
         List<String> lines = new ArrayList<>(List.of(
                 "key-alias.digit=0 1 2 3 4 5 6 7 8 9",
                 "idle-mode.to.text-mode=+t",
@@ -1647,7 +1635,7 @@ class ScrollSequenceTest {
                 "text-mode.nudge-wheel.up=+u",
                 "text-mode.mouse.smooth-jump-enabled=false"));
         lines.addAll(List.of(properties));
-        Files.write(configurationPath, lines);
+        Path configurationPath = MousemasterHarness.configurationFile(lines);
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.moveMouse(center(26, 5));
         return harness;
@@ -1799,8 +1787,7 @@ class ScrollSequenceTest {
 
     @Test
     void theOverlayScansAfterStartWheelWhenTheScreenIsStill() throws IOException {
-        Path configurationPath = Files.createTempFile("start-wheel", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.start-wheel.down=+n",
@@ -1836,8 +1823,7 @@ class ScrollSequenceTest {
 
     @Test
     void aTargetOutsideTheAreaStaysWhenTheTextMoves() throws IOException {
-        Path configurationPath = Files.createTempFile("scan", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.overlay.area=active-window",

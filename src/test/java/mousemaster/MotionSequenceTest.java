@@ -1337,8 +1337,7 @@ class MotionSequenceTest {
     /** A count goes to the n-th match from the last one. */
     @Test
     void cycleLastGoesToTheLastMatch() throws IOException {
-        Path configurationPath = Files.createTempFile("vim", ".properties");
-        Files.writeString(configurationPath,
+        Path configurationPath = MousemasterHarness.configurationFile(
                 Files.readString(Path.of("src/test/resources/vim-only.properties")) +
                 "\nvim-mode.cycle-last.vim-search-pattern=+f12\n");
         MousemasterHarness harness = new MousemasterHarness(configurationPath,
@@ -1921,8 +1920,7 @@ class MotionSequenceTest {
     /** A harness after Ctrl+Shift+V with the mouse on the first character of the page. */
     private static MousemasterHarness openOnLayout(String keyboardLayout, List<String> page)
             throws IOException {
-        Path configurationPath = Files.createTempFile("vim", ".properties");
-        Files.writeString(configurationPath,
+        Path configurationPath = MousemasterHarness.configurationFile(
                 Files.readString(Path.of("src/test/resources/vim-only.properties")) +
                 "\nforced-active-keyboard-layout=" + keyboardLayout + "\n");
         MousemasterHarness harness =

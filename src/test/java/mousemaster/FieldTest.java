@@ -3,7 +3,6 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -55,8 +54,7 @@ class FieldTest {
                 "other-mode.cycle-next.other-pattern=+enter",
                 "other-mode.mouse.smooth-jump-enabled=false"), Stream.of(lines)).toList())
             lineByKey.put(line.substring(0, line.indexOf('=')), line);
-        Path configurationPath = Files.createTempFile("field", ".properties");
-        Files.write(configurationPath, lineByKey.values());
+        Path configurationPath = MousemasterHarness.configurationFile(lineByKey.values());
         MousemasterHarness harness = new MousemasterHarness(configurationPath,
                 List.of(MousemasterHarness.block(0, 0, "foo(bar) Bar baz fête ê^xÊ Ő")));
         harness.moveMouse(5, 10);

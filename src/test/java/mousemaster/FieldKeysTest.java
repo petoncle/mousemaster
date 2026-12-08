@@ -20,8 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class FieldKeysTest {
 
     private static MousemasterHarness open(String... lines) throws IOException {
-        Path configurationPath = Files.createTempFile("field-keys", ".properties");
-        Files.writeString(configurationPath,
+        Path configurationPath = MousemasterHarness.configurationFile(
                 Files.readString(Path.of("src/test/resources/vim-only.properties")) + """
 
                 idle-mode.to.search-mode=+f1

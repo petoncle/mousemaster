@@ -3,7 +3,6 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -85,8 +84,7 @@ class BuiltInVirtualKeyTest {
 
     @Test
     void isdarkthemeIsPressedWhileTheOsHasItsDarkTheme() throws IOException {
-        Path configurationPath = Files.createTempFile("dark-theme", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.indicator.fill-color=#FFFFFF | _{isdarktheme} -> #000000"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.keys("wait-16");

@@ -385,8 +385,7 @@ class VisualSequenceTest {
     }
 
     private static MousemasterHarness openWithLine(String line) throws IOException {
-        Path configurationPath = Files.createTempFile("vim", ".properties");
-        Files.writeString(configurationPath,
+        Path configurationPath = MousemasterHarness.configurationFile(
                 Files.readString(Path.of("src/test/resources/vim-only.properties")) +
                 "\n" + line + "\n");
         MousemasterHarness harness = new MousemasterHarness(configurationPath,

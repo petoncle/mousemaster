@@ -727,8 +727,7 @@ class TextHintTest {
 
     @Test
     void cycleNextHintOnAKeyTakesTheMultiplier() throws IOException {
-        Path configurationPath = Files.createTempFile("cycle-hint", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "key-alias.digit=0 1 2 3 4 5 6 7 8 9",
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
@@ -751,8 +750,7 @@ class TextHintTest {
     /** p goes to the match of a before the target, and not to the first match of ba. */
     @Test
     void aKeyCyclesThePatternThatItNamesAndTakesTheMultiplier() throws IOException {
-        Path configurationPath = Files.createTempFile("cycle-pattern", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "key-alias.digit=0 1 2 3 4 5 6 7 8 9",
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
@@ -774,8 +772,7 @@ class TextHintTest {
 
     @Test
     void aLayerFromTheTargetCellToACornerOfTheWindowGetsBothRectangles() throws IOException {
-        Path configurationPath = Files.createTempFile("corner", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.line-indicator.shape=rectangle",
@@ -791,8 +788,7 @@ class TextHintTest {
     @Test
     void theBackgroundScanRunsHalfASecondAfterTheHintsHideAndTheNextScanTakesItsText()
             throws IOException {
-        Path configurationPath = Files.createTempFile("background-scan", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.to.idle-mode=+esc"));
@@ -811,8 +807,7 @@ class TextHintTest {
 
     @Test
     void anAreaThatDidNotChangeIsReadOnce() throws IOException {
-        Path configurationPath = Files.createTempFile("background-scan", ".properties");
-        Files.write(configurationPath, List.of(
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.to.idle-mode=+esc"));

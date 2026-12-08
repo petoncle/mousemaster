@@ -7,7 +7,6 @@ import mousemaster.renderer.IndicatorRenderer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -195,8 +194,7 @@ class IndicatorLayerTest {
     /** A radius of 0 is a window with square corners, as a maximized one. */
     @Test
     void anActiveWindowCornerHasTheRadiusOfTheCornersOfTheActiveWindow() throws IOException {
-        Path configurationPath = Files.createTempFile("active-window-radius", ".properties");
-        Files.write(configurationPath,
+        Path configurationPath = MousemasterHarness.configurationFile(
                 List.of("idle-mode.indicator.border-radius=4 4 active-window active-window"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         for (double windowRadius : new double[]{8, 0}) {
