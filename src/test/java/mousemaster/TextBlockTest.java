@@ -163,6 +163,22 @@ class TextBlockTest {
         assertEquals(new Rectangle(15, 0, 11, 20), word.characterRectangles().getLast());
     }
 
+    /**
+     * An icon read as X_, then De: the model read _ in the background between the icon and the D,
+     * and X at the edge of that background.
+     */
+    @Test
+    void aCharacterReadInABackgroundGapHasTheGapAsItsCell() {
+        fill(Color.BLACK, 0, 2, 3, 16);
+        fill(Color.BLACK, 10, 2, 6, 16);
+        fill(Color.BLACK, 18, 2, 5, 16);
+        assertEquals(List.of(new Rectangle(0, 0, 3, 20), new Rectangle(3, 0, 7, 20),
+                        new Rectangle(10, 0, 7, 20), new Rectangle(17, 0, 7, 20)),
+                characterRectangles(new Word("X_De", new Rectangle(0, 0, 24, 20),
+                        List.of(new Rectangle(2, 0, 2, 20), new Rectangle(6, 0, 1, 20),
+                                new Rectangle(12, 0, 2, 20), new Rectangle(20, 0, 1, 20)))));
+    }
+
     @Test
     void charactersWhoseInkTouchesDivideItInEqualParts() {
         fill(Color.BLACK, 0, 2, 36, 16);

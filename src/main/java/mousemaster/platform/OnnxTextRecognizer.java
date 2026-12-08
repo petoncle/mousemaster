@@ -623,13 +623,26 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 words.add(new Word(
                         lineText.scriptGroup() == ScriptGroup.ARABIC ? logical(word) : word,
                         capture.desktopRectangle(left, line.y(), right, line.y() + line.height()),
-                        List.of()));
+                        lineText.scriptGroup() == ScriptGroup.ARABIC ? List.of() :
+                                characterRectangles(capture, line,
+                                        Arrays.copyOfRange(centers, start, index),
+                                        lineText.stepWidth())));
                 start = -1;
             }
             else if (!space && start < 0)
                 start = index;
         }
         return words;
+    }
+
+    /** The steps of the line where the model read the characters of a word. */
+    private static List<Rectangle> characterRectangles(DesktopCapture capture, Rectangle line,
+                                                       double[] centers, double stepWidth) {
+        List<Rectangle> characterRectangles = new ArrayList<>();
+        for (double center : centers)
+            characterRectangles.add(capture.desktopRectangle(center - stepWidth / 2, line.y(),
+                    center + stepWidth / 2, line.y() + line.height()));
+        return characterRectangles;
     }
 
     private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,

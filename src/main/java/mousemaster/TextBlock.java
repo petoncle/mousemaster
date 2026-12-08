@@ -214,13 +214,13 @@ public record TextBlock(List<List<Word>> lines) {
                 desktopInkRectangle.x() + desktopInkRectangle.width() :
                 word.rectangle().x() + word.rectangle().width();
         Word reachingWord = new Word(word.text(), new Rectangle(left, word.rectangle().y(),
-                right - left, word.rectangle().height()), List.of());
+                right - left, word.rectangle().height()), word.characterRectangles());
         Rectangle reachingWordRectangle = new Rectangle(inkLeft, wordRectangle.y(),
                 inkRight - inkLeft, wordRectangle.height());
         return new Word(word.text(), reachingWord.rectangle(),
                 characterRectangles(reachingWord, reachingWordRectangle,
                         ink(reachingWordRectangle, columnContrasts, fromX, minInkContrasts),
-                        columnContrasts, fromX));
+                        columnContrasts, fromX, capture));
     }
 
     /**
@@ -248,15 +248,59 @@ public record TextBlock(List<List<Word>> lines) {
         return minInkContrasts;
     }
 
-    /** Divides the word at the strongest gaps in its ink. columnContrasts starts at
-     *  columnContrastsX. */
+    /**
+     * Divides the word at the gaps in its ink. A character read in an empty gap gets the gap, as
+     * the _ in "X_Deadline", where an icon is read as X_. Else _ takes the D, D takes the e, and so
+     * on. columnContrasts starts at columnContrastsX.
+     */
     private static List<Rectangle> characterRectangles(Word word, Rectangle wordRectangle,
                                                        List<Rectangle> ink, int[] columnContrasts,
-                                                       int columnContrastsX) {
+                                                       int columnContrastsX,
+                                                       DesktopCapture capture) {
         int characterCount = characterCount(word.text());
-        joinWeakestGaps(ink, columnContrasts, columnContrastsX, characterCount);
-        List<Integer> characterEdgeXs = characterEdgeXs(word, wordRectangle, ink,
-                characterCountByInkIndex(ink, characterCount));
+        int wordRight = wordRectangle.x() + wordRectangle.width();
+        List<Double> characterLeftXs = new ArrayList<>();
+        int segmentStartIndex = 0;
+        int segmentLeft = wordRectangle.x();
+        if (word.characterRectangles().size() == characterCount) {
+            double[] centers = word.characterRectangles().stream()
+                    .map(characterRectangle -> scaledRectangle(characterRectangle, capture))
+                    .mapToDouble(characterRectangle -> characterRectangle.x() +
+                                                       characterRectangle.width() / 2.0)
+                    .toArray();
+            double characterWidth = (double) wordRectangle.width() / characterCount;
+            for (int inkIndex = 0; inkIndex < ink.size() - 1; inkIndex++) {
+                int gapLeft = ink.get(inkIndex).x() + ink.get(inkIndex).width();
+                int gapRight = ink.get(inkIndex + 1).x();
+                if (widestBackgroundRun(columnContrasts, columnContrastsX, gapLeft, gapRight) <
+                    characterWidth)
+                    continue;
+                double gapMiddle = (gapLeft + gapRight) / 2.0;
+                int gapCharacterIndex = -1;
+                for (int characterIndex = segmentStartIndex; characterIndex < characterCount;
+                     characterIndex++)
+                    if (centers[characterIndex] >= gapLeft && centers[characterIndex] < gapRight &&
+                        (gapCharacterIndex == -1 ||
+                         Math.abs(centers[characterIndex] - gapMiddle) <
+                         Math.abs(centers[gapCharacterIndex] - gapMiddle)))
+                        gapCharacterIndex = characterIndex;
+                if (gapCharacterIndex == -1)
+                    continue;
+                characterLeftXs.addAll(characterLeftXs(inkBetween(ink, segmentLeft, gapLeft),
+                        columnContrasts, columnContrastsX, gapCharacterIndex - segmentStartIndex,
+                        segmentLeft, gapLeft));
+                characterLeftXs.add((double) gapLeft);
+                segmentStartIndex = gapCharacterIndex + 1;
+                segmentLeft = gapRight;
+            }
+        }
+        characterLeftXs.addAll(characterLeftXs(inkBetween(ink, segmentLeft, wordRight),
+                columnContrasts, columnContrastsX, characterCount - segmentStartIndex,
+                segmentLeft, wordRight));
+        List<Integer> characterEdgeXs = new ArrayList<>();
+        for (double characterLeftX : characterLeftXs)
+            characterEdgeXs.add(desktopX(word, wordRectangle, characterLeftX));
+        characterEdgeXs.add(word.rectangle().x() + word.rectangle().width());
         List<Rectangle> characterRectangles = new ArrayList<>();
         for (int characterIndex = 0; characterIndex < characterCount; characterIndex++)
             characterRectangles.add(new Rectangle(characterEdgeXs.get(characterIndex),
@@ -264,6 +308,23 @@ public record TextBlock(List<List<Word>> lines) {
                                           characterEdgeXs.get(characterIndex),
                     word.rectangle().height()));
         return characterRectangles;
+    }
+
+    private static int widestBackgroundRun(int[] columnContrasts, int columnContrastsX, int left,
+                                           int right) {
+        int widestRun = 0, run = 0;
+        for (int x = left; x < right; x++) {
+            run = columnContrasts[x - columnContrastsX] == 0 ? run + 1 : 0;
+            widestRun = Math.max(widestRun, run);
+        }
+        return widestRun;
+    }
+
+    private static List<Rectangle> inkBetween(List<Rectangle> ink, int left, int right) {
+        return new ArrayList<>(ink.stream()
+                .filter(inkRectangle -> inkRectangle.x() >= left &&
+                                        inkRectangle.x() + inkRectangle.width() <= right)
+                .toList());
     }
 
     private static int characterCount(String text) {
@@ -337,29 +398,34 @@ public record TextBlock(List<List<Word>> lines) {
         return characterCountByInkIndex;
     }
 
-    private static List<Integer> characterEdgeXs(Word word, Rectangle wordRectangle,
-                                                 List<Rectangle> ink,
-                                                 int[] characterCountByInkIndex) {
-        int wordRight = wordRectangle.x() + wordRectangle.width();
-        List<Integer> characterEdgeXs = new ArrayList<>();
+    /** The left edges of characterCount characters that divide ink at its strongest gaps. */
+    private static List<Double> characterLeftXs(List<Rectangle> ink, int[] columnContrasts,
+                                                int columnContrastsX, int characterCount,
+                                                int left, int right) {
+        if (characterCount == 0)
+            return List.of();
+        joinWeakestGaps(ink, columnContrasts, columnContrastsX, characterCount);
+        int[] characterCountByInkIndex = characterCountByInkIndex(ink, characterCount);
+        List<Double> characterLeftXs = new ArrayList<>();
         for (int inkIndex = 0; inkIndex < ink.size(); inkIndex++) {
             Rectangle inkRectangle = ink.get(inkIndex);
-            double left = inkIndex == 0 ? wordRectangle.x() :
+            double inkLeft = inkIndex == 0 ? left :
                     (ink.get(inkIndex - 1).x() + ink.get(inkIndex - 1).width() +
                      inkRectangle.x()) / 2.0;
-            double right = inkIndex == ink.size() - 1 ? wordRight :
+            double inkRight = inkIndex == ink.size() - 1 ? right :
                     (inkRectangle.x() + inkRectangle.width() + ink.get(inkIndex + 1).x()) / 2.0;
             for (int characterIndex = 0; characterIndex < characterCountByInkIndex[inkIndex];
-                 characterIndex++) {
-                double characterEdgeX = left + (right - left) * characterIndex /
-                                               characterCountByInkIndex[inkIndex];
-                characterEdgeXs.add((int) Math.round(word.rectangle().x() +
-                        (characterEdgeX - wordRectangle.x()) * word.rectangle().width() /
-                        wordRectangle.width()));
-            }
+                 characterIndex++)
+                characterLeftXs.add(inkLeft + (inkRight - inkLeft) * characterIndex /
+                                              characterCountByInkIndex[inkIndex]);
         }
-        characterEdgeXs.add(word.rectangle().x() + word.rectangle().width());
-        return characterEdgeXs;
+        return characterLeftXs;
+    }
+
+    /** x is in the pixels of the capture, and wordRectangle is the word in them. */
+    private static int desktopX(Word word, Rectangle wordRectangle, double x) {
+        return (int) Math.round(word.rectangle().x() +
+                (x - wordRectangle.x()) * word.rectangle().width() / wordRectangle.width());
     }
 
     /** Cuts into rows, else into columns, at each gap that no group crosses, and sorts each. */
