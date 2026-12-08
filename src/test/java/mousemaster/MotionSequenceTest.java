@@ -564,16 +564,34 @@ class MotionSequenceTest {
             throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter wait-64");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new PressLeft(), new ReleaseLeft()),
+        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressLeft(),
+                        new ReleaseLeft()),
                 harness.ranCommands());
         harness.keys("wait-16");
         assertEquals(new Scan(), harness.ranCommands().getLast());
         harness = open(prose, 0, 4);
         harness.keys("g c wait-64");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new PressLeft(), new ReleaseLeft()),
+        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressLeft(),
+                        new ReleaseLeft()),
                 harness.ranCommands());
         harness.keys("wait-16");
         assertEquals(new Scan(), harness.ranCommands().getLast());
+    }
+
+    @Test
+    void aClickPutsTheMouseOnTheTargetFirst() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("w enter wait-64");
+        assertEquals(List.of(middle(prose, 0, 4), middle(prose, 0, 4)), harness.leftButtonPoints());
+    }
+
+    @Test
+    void gThenHPutsTheMouseOnTheTarget() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("w");
+        assertEquals(middle(prose, 0, 0), harness.mouse());
+        harness.keys("g h");
+        assertEquals(middle(prose, 0, 4), harness.mouse());
     }
 
     /** The cells of a scan come in the turn after the scan starts, after the keys of that turn. */
@@ -599,11 +617,13 @@ class MotionSequenceTest {
     void gThenRAndGThenMClickWithTheRightAndTheMiddleButton() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("g r");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new PressRight(), new ReleaseRight()),
+        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressRight(),
+                        new ReleaseRight()),
                 harness.ranCommands());
         harness = open(prose, 0, 4);
         harness.keys("g m");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new PressMiddle(), new ReleaseMiddle()),
+        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressMiddle(),
+                        new ReleaseMiddle()),
                 harness.ranCommands());
     }
 
@@ -1288,16 +1308,13 @@ class MotionSequenceTest {
         assertEquals(middle(code, 1, 4), harness.target());
     }
 
-    /** The mouse goes up to the first the, and not first to the last character below. */
     @Test
-    void gShiftDMovesTheMouseOnlyToTheFirstMatch() throws IOException {
+    void aMotionMovesTheTargetAndNotTheMouse() throws IOException {
         MousemasterHarness harness = open(prose, 1, 33);
         harness.mousePoints().clear();
-        harness.keys("g +leftshift d -leftshift wait-100");
-        assertEquals(middle(prose, 0, 0), harness.target());
-        assertFalse(harness.mousePoints().isEmpty());
-        for (Point mousePoint : harness.mousePoints())
-            assertTrue(mousePoint.y() <= middle(prose, 1, 33).y(), mousePoint.toString());
+        harness.keys("g +leftshift d -leftshift wait-100 w j");
+        assertEquals(middle(prose, 1, 4), harness.target());
+        assertEquals(List.of(), harness.mousePoints());
     }
 
     /** A count goes to the n-th match from the last one. */
@@ -1824,10 +1841,11 @@ class MotionSequenceTest {
     }
 
     @Test
-    void enterMovesTheMouseToTheMatch() throws IOException {
+    void enterInTheSearchFieldMovesTheTargetAndNotTheMouse() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
-        assertEquals(middle(prose, 1, 19), harness.mouse());
+        assertEquals(middle(prose, 1, 19), harness.target());
+        assertEquals(middle(prose, 0, 0), harness.mouse());
     }
 
     @Test

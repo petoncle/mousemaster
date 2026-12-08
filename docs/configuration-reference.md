@@ -271,7 +271,8 @@ The target is the point where the mouse goes. These move the target: a hint sele
 
 - **`overlay.mouse-follows`**: With `target`, the target is at the cursor, and a command that moves
   the target moves the mouse. With `none`, the target is a separate point, and the mouse stays where
-  it is. A change from `target` to `none` puts the target at the cursor. `move-to.target` moves the
+  it is, until a scroll puts it on the target. A change from `target` to `none` puts the target at
+  the cursor. `move-to.target` moves the
   mouse to the target. Use `none` when the next mode shows another grid. Then
   `move-to.last-selected-hint` moves the mouse there. Default: `target`.
 
@@ -384,8 +385,9 @@ normal-mode.stop-wheel.down=-n
 - **`start-wheel.<direction>`** / **`stop-wheel.<direction>`**: Start and stop a wheel scroll, with
   the `wheel` speed. The directions are `up`, `down`, `left` and `right`.
 - **`nudge-wheel.<direction>`**: Scrolls by `wheel.nudge-distance`. The wheel event goes to the
-  window under the mouse. The `overlay.target-follows` of the mode where the nudge starts says
-  what the target does.
+  window under the mouse. With `overlay.mouse-follows=none`, the mouse first goes to the target,
+  immediately. The `overlay.target-follows` of the mode where the nudge starts says what the
+  target does.
   - Each app scrolls its own number of pixels for a scroll unit. The pixels of a scroll unit are
     kept for each app, from the measured scrolls.
   - The scans of a `ui-ocr` overlay measure each scroll. Without a `ui-ocr` overlay, two captures

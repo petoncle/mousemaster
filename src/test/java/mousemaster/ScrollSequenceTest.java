@@ -702,6 +702,28 @@ class ScrollSequenceTest {
         return harness;
     }
 
+    /** The mouse is on the tabs, where a wheel event scrolls nothing. */
+    @Test
+    void aScrollPutsTheMouseOnTheTargetFirst() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 0, 5);
+        Point target = harness.target();
+        harness.moveMouse(new Point(5, MousemasterHarness.lineHeight / 2));
+        assertEquals(target, harness.target());
+        harness.keys("+leftctrl e -leftctrl wait-600");
+        assertEquals(target, harness.mouse());
+        assertTrue(harness.pageOffset() > 0);
+    }
+
+    /** j at the last line scrolls: the wheel event goes to the target. */
+    @Test
+    void jAtTheLastLinePutsTheMouseOnTheTargetFirst() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        int pageOffset = harness.pageOffset();
+        harness.moveMouse(new Point(5, MousemasterHarness.lineHeight / 2));
+        harness.keys("+leftshift l -leftshift j wait-600");
+        assertTrue(harness.pageOffset() > pageOffset);
+    }
+
     /** The scroll of the user starts in vim-mode: the target stays on its text. */
     @Test
     void aScrollOfTheUserAfterCtrlDKeepsTheTargetOnItsText() throws IOException {

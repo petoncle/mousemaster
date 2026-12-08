@@ -2135,6 +2135,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                 sendScrollUnits(unitCount);
             return;
         }
+        if (!currentMode.hintMesh().mouseFollowsTarget()) {
+            Point target = target();
+            mouseX = (int) Math.round(target.x());
+            mouseY = (int) Math.round(target.y());
+            mouseManager.moveImmediatelyTo(mouseX, mouseY);
+        }
         boolean textStale = readsText(currentMode.hintMesh()) &&
                             (overlayStale() || overlayScanFailed);
         boolean measured = wheelNudge == null && !textStale;

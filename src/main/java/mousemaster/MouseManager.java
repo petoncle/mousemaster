@@ -357,10 +357,14 @@ public class MouseManager implements ModeListener, MousePositionListener {
                 screenManager.nearestScreenContaining(x, y).scale());
         if (position == null)
             return;
+        moveImmediatelyTo((int) position.x(), (int) position.y());
+    }
+
+    public void moveImmediatelyTo(int x, int y) {
         mouseController.beginMove();
-        mouseController.synchronousMoveTo((int) position.x(), (int) position.y());
+        mouseController.synchronousMoveTo(x, y);
         // The platform reports the move later: a move back before then is not one to skip.
-        mover.moved((int) position.x(), (int) position.y());
+        mover.moved(x, y);
     }
 
     public boolean jumping() {
@@ -382,11 +386,8 @@ public class MouseManager implements ModeListener, MousePositionListener {
     @Override
     public void modeChanged(Mode newMode) {
         currentMode = newMode;
-        if (mover.jumping() && !newMode.mouse().smoothJumpEnabled()) {
-            mouseController.beginMove();
-            mouseController.synchronousMoveTo(mover.jumpEndX(), mover.jumpEndY());
-            mover.moved(mover.jumpEndX(), mover.jumpEndY());
-        }
+        if (mover.jumping() && !newMode.mouse().smoothJumpEnabled())
+            moveImmediatelyTo(mover.jumpEndX(), mover.jumpEndY());
         mover.modeChanged(newMode.mouse());
         if (wheel != null && wheelDuration != 0 && activelyWheeling()) {
             double wheelVelocity = Mover.velocity(wheel.velocity(), wheelDuration);
