@@ -51,23 +51,23 @@ class TextHintTest {
     @Test
     void aWordIsLettersDigitsAndUnderscoresOrOtherCharacters() throws IOException {
         modeName = "vim-text-hint-mode";
-        assertEquals(List.of(new Rectangle(0, 0, 30, 20), new Rectangle(30, 0, 10, 20),
-                        new Rectangle(40, 0, 30, 20), new Rectangle(70, 0, 10, 20),
-                        new Rectangle(80, 0, 30, 20), new Rectangle(110, 0, 10, 20),
-                        new Rectangle(130, 0, 30, 20), new Rectangle(0, 30, 40, 20)),
+        assertEquals(List.of(new Rectangle(0, -5, 30, 30), new Rectangle(30, -5, 10, 30),
+                        new Rectangle(40, -5, 30, 30), new Rectangle(70, -5, 10, 30),
+                        new Rectangle(80, -5, 30, 30), new Rectangle(110, -5, 10, 30),
+                        new Rectangle(130, -5, 30, 30), new Rectangle(0, 25, 40, 30)),
                 hintRectangles(Files.readString(Path.of("src/test/resources/vim-only.properties"))));
     }
 
     @Test
     void aLongWordIsAWordOfTheReader() throws IOException {
-        assertEquals(List.of(new Rectangle(0, 0, 120, 20), new Rectangle(130, 0, 30, 20),
-                        new Rectangle(0, 30, 40, 20)),
+        assertEquals(List.of(new Rectangle(0, -5, 120, 30), new Rectangle(130, -5, 30, 30),
+                        new Rectangle(0, 25, 40, 30)),
                 hintRectangles(textHintMode("long-word")));
     }
 
     @Test
     void aLineHasTheWordsOfARowOfABlock() throws IOException {
-        assertEquals(List.of(new Rectangle(0, 0, 160, 20), new Rectangle(0, 30, 40, 20)),
+        assertEquals(List.of(new Rectangle(0, -5, 160, 30), new Rectangle(0, 25, 40, 30)),
                 hintRectangles(textHintMode("line")));
     }
 
@@ -99,7 +99,7 @@ class TextHintTest {
         hintManager.nudgeTargetRight(1);
         hintManager.nudgeTargetRight(1);
         assertEquals(new Point(15, 40), hintManager.target());
-        assertEquals(List.of(new Rectangle(10, 30, 10, 20)),
+        assertEquals(List.of(new Rectangle(10, 25, 10, 30)),
                 hintManager.areaRectanglesWithoutInsets(
                         mode.indicator().layerByName().get("target-indicator").area()));
     }
@@ -297,7 +297,7 @@ class TextHintTest {
         hintManager.modeChanged(modeMap.get("nearest-mode"));
         assertFalse(hintManager.waitingForUiElements());
         assertEquals(1, readLanguages.size());
-        assertEquals(List.of(new Rectangle(130, 0, 30, 20), new Rectangle(110, 0, 10, 20)),
+        assertEquals(List.of(new Rectangle(130, -5, 30, 30), new Rectangle(110, -5, 10, 30)),
                 hintManager.hintMesh().hints().subList(0, 2).stream()
                            .map(Hint::elementRectangle).toList());
     }
@@ -413,13 +413,13 @@ class TextHintTest {
     @Test
     void theFilterPutsOneHintOnEachMatchWithTheMatchedCharactersAsItsCell()
             throws IOException {
-        assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(80, 0, 20, 20)),
+        assertEquals(List.of(new Rectangle(40, -5, 20, 30), new Rectangle(80, -5, 20, 30)),
                 hintRectangles(filterMode("ba")));
     }
 
     @Test
     void aMatchOnTwoLinesHasTheCellOfItsCharactersOnTheFirstLine() throws IOException {
-        assertEquals(List.of(new Rectangle(150, 0, 10, 20)),
+        assertEquals(List.of(new Rectangle(150, -5, 10, 30)),
                 hintRectangles(regularExpressionFilterMode("x\\\\sn")));
     }
 
@@ -430,9 +430,9 @@ class TextHintTest {
                         List.of(word("xy", new Rectangle(0, 30, 20, 20))),
                         List.of(word("cd", new Rectangle(0, 90, 20, 20))))),
                 new TextBlock(List.of(List.of(word("ef", new Rectangle(200, 0, 20, 20))))));
-        assertEquals(List.of(new Rectangle(10, 0, 10, 20)),
+        assertEquals(List.of(new Rectangle(10, -5, 10, 30)),
                 hintRectangles(regularExpressionFilterMode("b\\\\sx")));
-        assertEquals(List.of(new Rectangle(10, 30, 10, 20)),
+        assertEquals(List.of(new Rectangle(10, 25, 10, 30)),
                 hintRectangles(regularExpressionFilterMode("y\\\\s+c")));
         assertEquals(List.of(), hintRectangles(regularExpressionFilterMode("d\\\\se")));
         assertEquals(List.of(new Rectangle(210, 0, 10, 20)), hintRectangles(filterMode("f")));
@@ -441,7 +441,7 @@ class TextHintTest {
     @Test
     void anUppercaseLetterMatchesOnlyItselfUnlessTheMatchCaseIsIgnore() throws IOException {
         assertEquals(List.of(), hintRectangles(filterMode("QUX")));
-        assertEquals(List.of(new Rectangle(130, 0, 30, 20)), hintRectangles(
+        assertEquals(List.of(new Rectangle(130, -5, 30, 30)), hintRectangles(
                 filterMode("QUX") + "search-pattern.case=ignore\n"));
     }
 
@@ -476,7 +476,7 @@ class TextHintTest {
                 """);
         assertEquals(3, hintManager.hintMesh().hints().size());
         hintManager.modeChanged(modeMap.get("filter-hint-mode"));
-        assertEquals(List.of(new Rectangle(130, 0, 30, 20)),
+        assertEquals(List.of(new Rectangle(130, -5, 30, 30)),
                 hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
         assertEquals(1, readLanguages.size());
     }
@@ -665,7 +665,7 @@ class TextHintTest {
 
     @Test
     void aMatchOfBlanksOnlyIsTheGapBetweenTwoWordsOfALine() throws IOException {
-        assertEquals(List.of(new Rectangle(120, 0, 10, 20)),
+        assertEquals(List.of(new Rectangle(120, -5, 10, 30)),
                 blankMatchHintManager("").hintMesh().hints().stream()
                                          .map(Hint::elementRectangle).toList());
     }
@@ -831,7 +831,7 @@ class TextHintTest {
                 """);
         hintManager.mouseMoved(5, 10);
         hintManager.modeChanged(modeMap.get("line-mode"));
-        assertEquals(List.of(new Rectangle(0, 0, 120, 20), new Rectangle(130, 0, 30, 20)),
+        assertEquals(List.of(new Rectangle(0, -5, 120, 30), new Rectangle(130, -5, 30, 30)),
                 hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
         hintManager.modeChanged(modeMap.get("text-hint-mode"));
         assertEquals(3, hintManager.hintMesh().hints().size());
@@ -844,7 +844,7 @@ class TextHintTest {
                 hintManager(filterMode("x") + "text-hint-mode.overlay.area=target-line\n");
         hintManager.mouseMoved(5, 40);
         hintManager.modeChanged(modeMap.get("text-hint-mode"));
-        assertEquals(List.of(new Rectangle(20, 30, 10, 20)),
+        assertEquals(List.of(new Rectangle(20, 25, 10, 30)),
                 hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
     }
 
@@ -862,16 +862,16 @@ class TextHintTest {
                 text-hint-mode.paragraph-indicator.area=target-paragraph
                 """);
         hintManager.mouseMoved(35, 10);
-        assertEquals(List.of(new Rectangle(30, 0, 10, 20)),
+        assertEquals(List.of(new Rectangle(30, -5, 10, 30)),
                 rectanglesOf(hintManager, "character-indicator"));
-        assertEquals(List.of(new Rectangle(30, 0, 20, 20)),
+        assertEquals(List.of(new Rectangle(30, -5, 20, 30)),
                 rectanglesOf(hintManager, "word-indicator"));
-        assertEquals(List.of(new Rectangle(0, 0, 50, 20)),
+        assertEquals(List.of(new Rectangle(0, -5, 50, 30)),
                 rectanglesOf(hintManager, "line-indicator"));
-        assertEquals(List.of(new Rectangle(0, 0, 50, 50)),
+        assertEquals(List.of(new Rectangle(0, -5, 50, 60)),
                 rectanglesOf(hintManager, "paragraph-indicator"));
         hintManager.mouseMoved(5, 65);
-        assertEquals(List.of(new Rectangle(0, 60, 10, 20)),
+        assertEquals(List.of(new Rectangle(0, 55, 10, 30)),
                 rectanglesOf(hintManager, "paragraph-indicator"));
         blocks = List.of();
         assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") +

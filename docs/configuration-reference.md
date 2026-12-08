@@ -1429,6 +1429,8 @@ text-hint-mode.overlay.ocr-unit=word
 - The gaps in the ink of a word give the cells of its characters. Characters whose ink touches
   get equal parts of that ink.
 - The cell of a word goes from its first character to its last character.
+- The cells of a line reach the middle of the gaps to the lines above and below it, so the cells
+  of a block meet. An empty line has cells of its own.
 
 A switch between two modes that differ only by `ocr-unit`, `ui-order` or `box-center` builds the
 hints from the text of the last scan: it does not scan again.

@@ -43,6 +43,28 @@ class RecognizedTextTest {
     private final RecognizedText code = new RecognizedText(
             List.of(MousemasterHarness.block(0, 0, "int a", "  {", "", "}")));
 
+    /** Gaps of 6 between the lines, and an empty line after the second line. */
+    @Test
+    void theCellsOfABlockMeetInTheMiddleOfTheGapsBetweenItsLines() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(
+                List.of(TextHintTest.word("ab", new Rectangle(0, 0, 20, 20))),
+                List.of(TextHintTest.word("cd", new Rectangle(0, 26, 20, 20))),
+                List.of(TextHintTest.word("ef", new Rectangle(0, 78, 20, 20)))))));
+        assertEquals(List.of(new Rectangle(0, -3, 20, 26), new Rectangle(0, 23, 20, 26),
+                        new Rectangle(0, 49, 10, 26), new Rectangle(0, 75, 20, 26)),
+                text.lineRectangles());
+    }
+
+    /** A button 64 tall, whose box overlaps the line below it. */
+    @Test
+    void theCellsOfTwoLinesThatOverlapMeetMidwayBetweenTheirCenters() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(
+                List.of(TextHintTest.word("ab", new Rectangle(0, 0, 20, 64))),
+                List.of(TextHintTest.word("cd", new Rectangle(0, 40, 20, 20)))))));
+        assertEquals(List.of(new Rectangle(0, 0, 20, 41), new Rectangle(0, 41, 20, 19)),
+                text.lineRectangles());
+    }
+
     /** The center of the character at that line and column of vim. Each character is 10 wide. */
     private static Point vimCenter(int line, int column) {
         int x = line == 1 ? (column <= 12 ? 10 * (column - 1) : 130 + 10 * (column - 14)) :
@@ -166,7 +188,7 @@ class RecognizedTextTest {
 
     @Test
     void anEmptyLineIsAnElementOfEachOcrUnit() {
-        Rectangle emptyLine = new Rectangle(0, 60, 10, 20);
+        Rectangle emptyLine = new Rectangle(0, 55, 10, 30);
         List<UiElement> characters = paragraphText.elements(OcrUnit.CHARACTER);
         List<UiElement> words = paragraphText.elements(OcrUnit.WORD);
         List<UiElement> longWords = paragraphText.elements(OcrUnit.LONG_WORD);
@@ -177,7 +199,7 @@ class RecognizedTextTest {
         assertEquals(emptyLine, words.get(5).rectangle());
         assertEquals(emptyLine, longWords.get(3).rectangle());
         assertEquals(emptyLine, lines.get(2).rectangle());
-        assertEquals(new Rectangle(0, 90, 40, 20), longWords.get(4).rectangle());
+        assertEquals(new Rectangle(0, 85, 40, 30), longWords.get(4).rectangle());
     }
 
     @Test
@@ -266,7 +288,7 @@ class RecognizedTextTest {
                         TextHintTest.word("to", new Rectangle(140, 0, 40, 40))),
                 List.of(TextHintTest.word("submitted", new Rectangle(0, 50, 90, 20)),
                         TextHintTest.word("by", new Rectangle(100, 50, 20, 20)))))));
-        assertEquals(List.of(new Rectangle(0, 0, 160, 40)),
+        assertEquals(List.of(new Rectangle(0, -5, 160, 50)),
                 matchRectangles(text, "France t", MatchSyntax.LITERAL));
     }
 

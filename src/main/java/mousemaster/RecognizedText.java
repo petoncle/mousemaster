@@ -87,7 +87,6 @@ public class RecognizedText {
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
     private final List<Integer> blockStartCharacterIndexes = new ArrayList<>();
     private final List<Rectangle> blockRectangles = new ArrayList<>();
-    private final List<Integer> blockSmallestLineGaps = new ArrayList<>();
 
     public RecognizedText(List<TextBlock> blocks) {
         this.blocks = blocks;
@@ -109,7 +108,7 @@ public class RecognizedText {
             for (int lineIndex = 1; lineIndex < lineRectangles.size(); lineIndex++)
                 smallestLineGap = Math.min(smallestLineGap, Math.max(0,
                         lineGap(lineRectangles.get(lineIndex - 1), lineRectangles.get(lineIndex))));
-            blockSmallestLineGaps.add(lineRectangles.size() > 1 ? smallestLineGap : 0);
+            List<Rectangle> lineCells = lineCells(lineRectangles, smallestLineGap);
             int blockLeft = lineRectangles.stream().mapToInt(Rectangle::x).min().orElse(0);
             int[] characterWidths =
                     blockLines.stream()
@@ -125,17 +124,22 @@ public class RecognizedText {
             for (int blockLineIndex = 0; blockLineIndex < blockLines.size();
                  blockLineIndex++) {
                 List<Word> line = blockLines.get(blockLineIndex);
+                Rectangle lineCell = lineCells.get(blockLineIndex);
                 if (blockLineIndex > 0) {
-                    Rectangle above = lineRectangles.get(blockLineIndex - 1);
-                    int pitch = above.height() + smallestLineGap;
-                    int emptyLineCount = lineGap(above, lineRectangles.get(blockLineIndex)) /
-                                         Math.max(1, pitch);
-                    for (int emptyLineIndex = 1; emptyLineIndex <= emptyLineCount;
-                         emptyLineIndex++)
-                        characters.add(new TextCharacter("", new Rectangle(blockLeft,
-                                above.y() + emptyLineIndex * pitch,
+                    int emptyLineCount = emptyLineCount(lineRectangles.get(blockLineIndex - 1),
+                            lineRectangles.get(blockLineIndex), smallestLineGap);
+                    Rectangle aboveCell = lineCells.get(blockLineIndex - 1);
+                    int emptyTop = aboveCell.y() + aboveCell.height();
+                    int emptyHeight = lineCell.y() - emptyTop;
+                    for (int emptyLineIndex = 0; emptyLineIndex < emptyLineCount;
+                         emptyLineIndex++) {
+                        int top = emptyTop + emptyHeight * emptyLineIndex / emptyLineCount;
+                        int bottom =
+                                emptyTop + emptyHeight * (emptyLineIndex + 1) / emptyLineCount;
+                        characters.add(new TextCharacter("", new Rectangle(blockLeft, top,
                                 line.getFirst().characterRectangles().getFirst().width(),
-                                above.height()), lineCount++, true, false, true, 1, 1));
+                                bottom - top), lineCount++, true, false, true, 1, 1));
+                    }
                     if (emptyLineCount > 0) {
                         sentenceStart = true;
                         paragraphStartCharacterIndexes.add(characters.size());
@@ -146,7 +150,8 @@ public class RecognizedText {
                     if (nextColumn > 1)
                         characters.add(new TextCharacter(" ",
                                 blankRectangle(characters.getLast().rectangle(),
-                                        word.characterRectangles().getFirst()),
+                                        new Rectangle(word.characterRectangles().getFirst().x(),
+                                                lineCell.y(), 1, lineCell.height())),
                                 lineCount, false, false, false, nextColumn, nextColumn));
                     BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
                     characterBreaks.setText(word.text());
@@ -155,7 +160,10 @@ public class RecognizedText {
                          characterIndex < word.characterRectangles().size(); characterIndex++) {
                         int characterEnd = characterBreaks.next();
                         int codePoint = word.text().codePointAt(characterStart);
-                        Rectangle rectangle = word.characterRectangles().get(characterIndex);
+                        Rectangle characterRectangle =
+                                word.characterRectangles().get(characterIndex);
+                        Rectangle rectangle = new Rectangle(characterRectangle.x(),
+                                lineCell.y(), characterRectangle.width(), lineCell.height());
                         int firstColumn = characterIndex > 0 ? nextColumn :
                                 nextColumn == 1 ? (int) Math.round(
                                         (rectangle.x() - blockLeft) / columnWidth) + 1 :
@@ -196,6 +204,49 @@ public class RecognizedText {
         return below.y() - above.y() - above.height();
     }
 
+    private static int emptyLineCount(Rectangle above, Rectangle below, int smallestLineGap) {
+        return lineGap(above, below) / Math.max(1, above.height() + smallestLineGap);
+    }
+
+    /**
+     * The rectangles of the lines as tall as their cells: the cells of two lines meet in the
+     * middle of the gap between them, or midway between their centers when they overlap, as a
+     * tall button next to a line. Next to the first line, the last line and empty lines, a cell
+     * reaches half of the smallest gap, and the empty lines share the rest. A block of one line
+     * keeps its rectangle.
+     */
+    private static List<Rectangle> lineCells(List<Rectangle> lineRectangles,
+                                             int smallestLineGap) {
+        if (lineRectangles.size() < 2)
+            return lineRectangles;
+        int[] tops = new int[lineRectangles.size()];
+        int[] bottoms = new int[lineRectangles.size()];
+        tops[0] = lineRectangles.getFirst().y() - smallestLineGap / 2;
+        for (int lineIndex = 1; lineIndex < lineRectangles.size(); lineIndex++) {
+            Rectangle above = lineRectangles.get(lineIndex - 1);
+            Rectangle line = lineRectangles.get(lineIndex);
+            int gap = lineGap(above, line);
+            if (emptyLineCount(above, line, smallestLineGap) > 0) {
+                bottoms[lineIndex - 1] = above.y() + above.height() + smallestLineGap -
+                                         smallestLineGap / 2;
+                tops[lineIndex] = line.y() - smallestLineGap / 2;
+            }
+            else {
+                bottoms[lineIndex - 1] = gap >= 0 ? above.y() + above.height() + gap / 2 :
+                        (int) Math.round((above.center().y() + line.center().y()) / 2);
+                tops[lineIndex] = bottoms[lineIndex - 1];
+            }
+        }
+        Rectangle lastLine = lineRectangles.getLast();
+        bottoms[lineRectangles.size() - 1] = lastLine.y() + lastLine.height() + smallestLineGap -
+                                             smallestLineGap / 2;
+        List<Rectangle> lineCells = new ArrayList<>();
+        for (int lineIndex = 0; lineIndex < lineRectangles.size(); lineIndex++)
+            lineCells.add(new Rectangle(lineRectangles.get(lineIndex).x(), tops[lineIndex],
+                    lineRectangles.get(lineIndex).width(), bottoms[lineIndex] - tops[lineIndex]));
+        return lineCells;
+    }
+
     public List<TextBlock> blocks() {
         return blocks;
     }
@@ -214,8 +265,6 @@ public class RecognizedText {
             case LINE -> TextObject.LINE;
             case BLOCK -> TextObject.BLOCK;
         };
-        Iterator<Word> words = lines.stream().flatMap(List::stream).iterator();
-        Iterator<List<Word>> wordLines = lines.iterator();
         Iterator<Rectangle> blockRectangleIterator = blockRectangles.iterator();
         List<UiElement> elements = new ArrayList<>();
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
@@ -226,11 +275,9 @@ public class RecognizedText {
                                        .rectangle();
             elements.add(new UiElement(characters.get(characterIndex).emptyLine() ? first :
                     switch (ocrUnit) {
-                        case CHARACTER, WORD -> new Rectangle(first.x(), first.y(),
-                                last.x() + last.width() - first.x(), first.height());
-                        case LONG_WORD -> words.next().rectangle();
-                        case LINE -> Rectangle.union(
-                                wordLines.next().stream().map(Word::rectangle).toList());
+                        case CHARACTER, WORD, LONG_WORD, LINE -> new Rectangle(first.x(),
+                                first.y(), last.x() + last.width() - first.x(),
+                                first.height());
                         case BLOCK -> blockRectangleIterator.next();
                     }));
         }
@@ -1014,8 +1061,7 @@ public class RecognizedText {
 
     public int linePitch(Point point) {
         int characterIndex = nearestCharacterIndex(point);
-        return characters.get(characterIndex).rectangle().height() +
-               blockSmallestLineGaps.get(blockIndex(characterIndex));
+        return characters.get(characterIndex).rectangle().height();
     }
 
     public double columnPitch(Point point) {
