@@ -787,12 +787,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         setRegisterText(copyDestinationRegister, text, platform);
     }
 
-    public long copiedCharacterCount() {
-        return copiedText.codePoints().count();
-    }
-
-    public long copiedLineCount() {
-        return copiedText.lines().count();
+    public String copiedText() {
+        return copiedText;
     }
 
     private List<TextCharacter> rangeCharacters() {

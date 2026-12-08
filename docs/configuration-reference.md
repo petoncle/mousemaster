@@ -1591,9 +1591,9 @@ visual-mode.range-indicator.area=range
 - **`copy-word-pattern.range`**: Copies the text of the range as `copy-pattern.range` does,
   with `\b` at each end that is a letter, a digit or `_`. The pattern then finds only whole
   words: `\bcat\b` does not find `cats`.
-- `{copiedcharactercount}` and `{copiedlinecount}` in the [text](#text) of an indicator layer
-  show the number of characters and of lines of the text of the last copy: `copy.range`,
-  `copy.field` or `cut.field`.
+- `{copiedtext}` in the [text](#text) of an indicator layer shows the text of the last
+  copy: `copy.range`, `copy-pattern.range`, `copy-word-pattern.range`, `copy.field` or
+  `cut.field`. A space separates its lines.
 
 ### Hint selection
 

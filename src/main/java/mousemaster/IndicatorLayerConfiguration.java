@@ -37,8 +37,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String caretStartTag = "<span id=" + caretId + ">";
     public static final String matchIndexPlaceholder = "{matchindex}";
     public static final String matchCountPlaceholder = "{matchcount}";
-    public static final String copiedCharacterCountPlaceholder = "{copiedcharactercount}";
-    public static final String copiedLineCountPlaceholder = "{copiedlinecount}";
+    public static final String copiedTextPlaceholder = "{copiedtext}";
 
     public static boolean isBuiltInPlaceholder(String placeholder) {
         return textObjectByPlaceholder.containsKey(placeholder) ||
@@ -46,8 +45,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                placeholder.equals(fieldTextPlaceholder) ||
                placeholder.equals(matchIndexPlaceholder) ||
                placeholder.equals(matchCountPlaceholder) ||
-               placeholder.equals(copiedCharacterCountPlaceholder) ||
-               placeholder.equals(copiedLineCountPlaceholder);
+               placeholder.equals(copiedTextPlaceholder);
     }
 
     public List<IndicatorPosition> positions() {

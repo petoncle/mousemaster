@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public class IndicatorManager implements ModeListener, ComboListener {
 
@@ -245,12 +246,10 @@ public class IndicatorManager implements ModeListener, ComboListener {
             if (text.contains(IndicatorLayerConfiguration.matchCountPlaceholder))
                 text = text.replace(IndicatorLayerConfiguration.matchCountPlaceholder,
                         String.valueOf(hintManager.matchCount()));
-            if (text.contains(IndicatorLayerConfiguration.copiedCharacterCountPlaceholder))
-                text = text.replace(IndicatorLayerConfiguration.copiedCharacterCountPlaceholder,
-                        String.valueOf(hintManager.copiedCharacterCount()));
-            if (text.contains(IndicatorLayerConfiguration.copiedLineCountPlaceholder))
-                text = text.replace(IndicatorLayerConfiguration.copiedLineCountPlaceholder,
-                        String.valueOf(hintManager.copiedLineCount()));
+            if (text.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
+                text = text.replace(IndicatorLayerConfiguration.copiedTextPlaceholder,
+                        hintManager.copiedText().lines().map(IndicatorManager::htmlText)
+                                   .collect(Collectors.joining("&nbsp;")));
             BorderRadius borderRadius =
                     layer.enabled() && layer.borderRadius().hasActiveWindowCorner() ?
                             layer.borderRadius().withActiveWindowLength(

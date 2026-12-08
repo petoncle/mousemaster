@@ -397,12 +397,12 @@ class VisualSequenceTest {
     }
 
     @Test
-    void theStatusBarShowsTheSizeOfTheCopyUntilTheNextKey() throws IOException {
+    void theStatusBarShowsTheCopiedTextUntilTheNextKey() throws IOException {
         MousemasterHarness harness = open(code, 1, 4);
         harness.keys("v l l y");
-        assertTrue(statusText(harness).contains("copied 3 characters"));
+        assertTrue(statusText(harness).contains("<td>copied cal</table>"));
         harness.keys("+leftshift v -leftshift j y");
-        assertTrue(statusText(harness).contains("copied 2 lines"));
+        assertTrue(statusText(harness).contains("<td>copied &nbsp;&nbsp;&nbsp;&nbsp;call(b);&nbsp;}</table>"));
         harness.keys("l");
         assertFalse(statusText(harness).contains("copied"));
     }
