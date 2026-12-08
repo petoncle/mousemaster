@@ -812,12 +812,12 @@ public class WindowsPlatform implements Platform {
         boolean eventKeyReleasedByRegurgitation = false;
         if (keyRegurgitationEnabled && !eatAndRegurgitates.regurgitates().isEmpty()) {
             for (KeyboardManager.Regurgitate regurgitate : eatAndRegurgitates.regurgitates()) {
-                if (regurgitate.alsoRelease() &&
+                if (regurgitate.release() &&
                     regurgitate.key().equals(keyEvent.key()) && keyEvent.isRelease()) {
                     eventKeyReleasedByRegurgitation = true;
                 }
                 keyRegurgitator.regurgitate(regurgitate);
-                if (!regurgitate.alsoRelease()) {
+                if (!regurgitate.release()) {
                     // Press-only regurgitation: the key is now visible to the OS,
                     // so track it as not-eaten for stuck-key diagnostics.
                     currentlyPressedNotEatenKeys.add(regurgitate.key());

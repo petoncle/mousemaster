@@ -2,6 +2,7 @@ package mousemaster;
 
 import mousemaster.KeyEvent.PressKeyEvent;
 import mousemaster.KeyEvent.ReleaseKeyEvent;
+import mousemaster.KeyboardManager.Regurgitate;
 import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,8 +44,8 @@ public class MacroPlayer {
     private final Set<Key> earlyReleasedKeys = new HashSet<>();
     /**
      * Keys that a macro has released to the OS since the user's not-eaten press.
-     * isPressedKeyNotEaten returns true for a key the user is holding and that was
-     * not eaten (or was regurgitated). But if a macro later released that key,
+     * osHasPress returns true for a key that the user holds and whose press the OS
+     * got. But if a macro later released that key,
      * it is no longer pressed at the OS level. This set tracks such releases so
      * that a subsequent macro press is not incorrectly treated as a noop.
      */
@@ -75,6 +76,8 @@ public class MacroPlayer {
         private double remainingWait;
         private boolean advanced;
         private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
+        /** The OS gets them after the macro's moves to the OS. */
+        private final List<Regurgitate> deferredKeyEventsForOs = new ArrayList<>();
 
         private MacroInProgress(ResolvedMacro macro, Key comboCompletingKey) {
             this.macro = macro;
@@ -139,6 +142,34 @@ public class MacroPlayer {
         return macroSendingToOs != null;
     }
 
+    /** A macro waits before moves to the OS, or waits for its turn. */
+    public boolean osMovesWaiting() {
+        return !macrosToExecute.isEmpty() ||
+               macroSendingToOs != null && osMovesLeft(macroSendingToOs);
+    }
+
+    private static boolean osMovesLeft(MacroInProgress inProgress) {
+        List<ResolvedMacroParallel> parallels = inProgress.macro.output().parallels();
+        return parallels.subList(inProgress.currentIndex + 1, parallels.size())
+                        .stream()
+                        .flatMap(parallel -> parallel.moves().stream())
+                        .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
+    }
+
+    /** keyEventsForOs go after the macro that is the last to send moves to the OS. */
+    public void deferKeyEventsForOs(List<Regurgitate> keyEventsForOs) {
+        (macrosToExecute.isEmpty() ? macroSendingToOs : macrosToExecute.getLast())
+                .deferredKeyEventsForOs.addAll(keyEventsForOs);
+    }
+
+    private void sendDeferredKeyEventsForOs(MacroInProgress inProgress) {
+        if (inProgress.deferredKeyEventsForOs.isEmpty())
+            return;
+        logger.debug("Sending the keys that waited for the macro");
+        keyboardManager.sendKeyEventsForOsInOrder(List.copyOf(inProgress.deferredKeyEventsForOs));
+        inProgress.deferredKeyEventsForOs.clear();
+    }
+
     public void breakMacro() {
         if (!keysPressedByMacro.isEmpty()) {
             List<ResolvedMacroMove> releases = new ArrayList<>();
@@ -150,8 +181,12 @@ public class MacroPlayer {
     }
 
     /** A macro that stops plays no more move, and the keys it pressed in mousemaster are
-     *  released. */
+     *  released. The keys of the user that waited for it go to the OS. */
     public void reset() {
+        if (macroSendingToOs != null)
+            sendDeferredKeyEventsForOs(macroSendingToOs);
+        for (MacroInProgress inProgress : macrosToExecute)
+            sendDeferredKeyEventsForOs(inProgress);
         Set<Key> stoppedMacroKeys = new LinkedHashSet<>();
         for (MacroInProgress inProgress : macrosSendingNothingToOs)
             stoppedMacroKeys.addAll(inProgress.comboWatcherPressedKeys);
@@ -302,8 +337,11 @@ public class MacroPlayer {
             inProgress.remainingWait =
                     playElapsedParallels ? inProgress.remainingWait + wait : wait;
             logger.debug("Executing macro parallel: " + parallel);
-            if (!parallel.moves().isEmpty())
+            if (!parallel.moves().isEmpty()) {
                 executeParallel(inProgress, parallel);
+                if (!osMovesLeft(inProgress))
+                    sendDeferredKeyEventsForOs(inProgress);
+            }
             if (stopped(inProgress)) {
                 parallelLeft = false;
                 break;
@@ -398,7 +436,7 @@ public class MacroPlayer {
                             // Macro-press is noop if user already has the key pressed at OS level.
                             // Not noop if a macro released the key since the user's not-eaten press.
                             boolean macroPressIsNoop =
-                                    keyboardManager.isPressedKeyNotEaten(keyMove.key()) &&
+                                    keyboardManager.osHasPress(keyMove.key()) &&
                                     !macroReleasedKeys.contains(keyMove.key());
                             macroReleasedKeys.remove(keyMove.key());
                             if (!macroPressIsNoop &&
@@ -423,7 +461,7 @@ public class MacroPlayer {
                             // keysPressedByMacro is kept in sync by keyReleasedNotEaten().
                             boolean macroReleaseIsNoop =
                                     !keysPressedByMacro.contains(keyMove.key()) &&
-                                    !keyboardManager.isPressedKeyNotEaten(keyMove.key());
+                                    !keyboardManager.osHasPress(keyMove.key());
                             keysPressedByMacro.remove(keyMove.key());
                             if (!macroReleaseIsNoop) {
                                 osMoves.add(keyMove);

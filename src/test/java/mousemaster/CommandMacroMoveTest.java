@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -103,6 +104,17 @@ class CommandMacroMoveTest {
         keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
     }
 
+    private void release(String keyName) {
+        keyboardManager.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName(keyName)));
+    }
+
+    /** The order of the loop of mousemaster. */
+    private void update(double delta) {
+        now = now.plusNanos((long) (delta * 1e9));
+        keyboardManager.update(delta);
+        macroPlayer.update(delta);
+    }
+
     @Test
     void aCommandRunsInItsPlaceAmongTheKeysOfTheOutput() {
         load("idle-mode.macro.x=+a -> +b @to.other-mode -b", "other-mode.to.idle-mode=+esc");
@@ -150,6 +162,100 @@ class CommandMacroMoveTest {
         macroPlayer.update(0.01);
         assertTrue(timeline.contains(
                 new RanCommand(new Command.SelectHintKey(), Key.ofName("x"))), timeline.toString());
+    }
+
+    /** x passes, so without the wait the OS would get it between the two texts. */
+    @Test
+    void aKeyDuringTheWaitOfAMacroReachesTheOsAfterTheKeysOfTheMacro() {
+        load("idle-mode.macro.typing=+a -> 'ab' wait-100 'cd'");
+        press("a");
+        update(0.02);
+        press("x");
+        release("x");
+        for (int updateIndex = 0; updateIndex < 10; updateIndex++)
+            update(0.02);
+        assertEquals(List.of(new StringMacroMove("ab"), new StringMacroMove("cd"),
+                new ResolvedKeyMacroMove(Key.ofName("x"), true, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS)),
+                timeline);
+    }
+
+    /** The combo of s runs during the wait: cd never comes. */
+    @Test
+    void breakMacroDuringTheWaitOfAMacroStopsIt() {
+        load("idle-mode.macro.typing=+a -> 'ab' wait-100 'cd'", "idle-mode.break-macro=+s");
+        press("a");
+        update(0.02);
+        press("s");
+        for (int updateIndex = 0; updateIndex < 10; updateIndex++)
+            update(0.02);
+        assertEquals(List.of(new StringMacroMove("ab"),
+                new RanCommand(new Command.BreakMacro(), Key.ofName("s"))), timeline);
+    }
+
+    /** The macro still runs during its wait, but only presses a key of mousemaster after it. */
+    @Test
+    void aWaitWithNoKeysForTheOsAfterItDefersNoKey() {
+        load("virtual-keys=flag", "idle-mode.macro.typing=+a -> 'ab' wait-100 #flag");
+        press("a");
+        update(0.02);
+        assertFalse(keyboardManager.keyEvent(
+                new KeyEvent.PressKeyEvent(now, Key.ofName("x"))).mustBeEaten());
+    }
+
+    /** x comes before b, so the OS gets it before the macro of b. */
+    @Test
+    void aKeyDuringTheWaitOfAMacroReachesTheOsBeforeTheMacroOfALaterKey() {
+        load("idle-mode.macro.typing=+a -> 'ab' wait-100 'cd'",
+                "idle-mode.macro.other=+b -> 'ef'");
+        press("a");
+        update(0.02);
+        press("x");
+        release("x");
+        press("b");
+        for (int updateIndex = 0; updateIndex < 10; updateIndex++)
+            update(0.02);
+        assertEquals(List.of(new StringMacroMove("ab"), new StringMacroMove("cd"),
+                new ResolvedKeyMacroMove(Key.ofName("x"), true, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS),
+                new StringMacroMove("ef")), timeline);
+    }
+
+    /** The Ctrl of the user reaches the OS after the macro: the second Ctrl+Z needs the Ctrl of
+     *  the macro. */
+    @Test
+    void aModifierKeyDuringTheWaitOfAMacroDoesNotReplaceTheModifierKeyOfTheMacro() {
+        load("idle-mode.macro.undo=+a -> +leftctrl +z -z -leftctrl wait-100 " +
+             "+leftctrl +z -z -leftctrl");
+        press("a");
+        update(0.02);
+        press("leftctrl");
+        for (int updateIndex = 0; updateIndex < 10; updateIndex++)
+            update(0.02);
+        assertEquals(osMoves("+leftctrl +z -z -leftctrl +leftctrl +z -z -leftctrl +leftctrl"),
+                timeline);
+    }
+
+    /** The combo of j ends during the wait, and gives j back to the OS after the macro. */
+    @Test
+    void aKeyThatAComboGivesBackDuringTheWaitOfAMacroReachesTheOsAfterTheKeysOfTheMacro() {
+        load("idle-mode.macro.typing=+a -> 'ab' wait-100 'cd'",
+                "idle-mode.macro.jk=+j-0-50 +k -> 'jk'");
+        press("a");
+        update(0.02);
+        press("j");
+        for (int updateIndex = 0; updateIndex < 10; updateIndex++)
+            update(0.02);
+        assertEquals(List.of(new StringMacroMove("ab"), new StringMacroMove("cd"),
+                new ResolvedKeyMacroMove(Key.ofName("j"), true, MacroMoveDestination.OS)),
+                timeline);
+    }
+
+    private static List<ResolvedKeyMacroMove> osMoves(String moves) {
+        return Arrays.stream(moves.split(" "))
+                     .map(move -> new ResolvedKeyMacroMove(Key.ofName(move.substring(1)),
+                             move.startsWith("+"), MacroMoveDestination.OS))
+                     .toList();
     }
 
     /** The part after wait-0 plays in the same update. */

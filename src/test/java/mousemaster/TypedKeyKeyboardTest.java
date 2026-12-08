@@ -136,7 +136,7 @@ class TypedKeyKeyboardTest {
     void anotherKeyRegurgitatesTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
         press("a");
-        assertEquals(List.of(new Regurgitate(Key.ofName("a"), false)),
+        assertEquals(List.of(new Regurgitate(Key.ofName("a"), true, false)),
                 press("b").regurgitates());
     }
 

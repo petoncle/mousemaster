@@ -1691,7 +1691,9 @@ idle-mode.macro.open=+d -> @to.hint-mode #isdual
 
 `hint-mode` sees the press of `isdual`, because the macro switches to `hint-mode` first.
 
-A macro that sends keys to the OS waits for the previous one to end.
+A macro that sends keys to the OS waits for the previous one to end. The OS gets a key that you
+press during the `wait` of such a macro after the keys that the macro sends after the wait. The
+combos of the key run at once: `break-macro` can stop the macro.
 
 For the full output syntax, see [combo-reference.md](combo-reference.md#macro-output-syntax).
 
