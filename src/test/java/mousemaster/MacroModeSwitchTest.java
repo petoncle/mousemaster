@@ -247,6 +247,23 @@ class MacroModeSwitchTest {
                 modesGot("hint-mode").stream().distinct().toList(), timeline.toString());
     }
 
+    /** The next key of the macro comes after the +isleavingmode combos, as after a key switch. */
+    @Test
+    void theModeThatAMacroLeavesRunsItsLeavingCombosBeforeTheNextKeyOfTheMacro() {
+        load("virtual-key.tap=released",
+                "virtual-key.left=released",
+                "virtual-key.seen=released",
+                "idle-mode.macro.open=+d -> @to.other-mode tap",
+                "idle-mode.macro.leave=+isleavingmode -> #left",
+                "other-mode.macro.see=_{left} +tap -> #seen",
+                "other-mode.overlay.selection-keys=a b",
+                "other-mode.overlay.mouse-follows=target | _{seen} -> none",
+                "other-mode.to.idle-mode=+esc");
+        press("d");
+        assertEquals("other-mode mouse-follows none", modesGot("other-mode").getLast(),
+                timeline.toString());
+    }
+
     /** The key switches the mode, and a macro of the same key presses the virtual key that the
      *  mode reads. */
     @Test

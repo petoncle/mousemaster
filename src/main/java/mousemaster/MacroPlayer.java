@@ -365,8 +365,9 @@ public class MacroPlayer {
                         keyboard.sendInputMoves(osMoves, true);
                         osMoves.clear();
                     }
-                    comboWatcher.runCommands(List.of(commandMove.command()), false,
-                            inProgress.comboCompletingKey);
+                    if (comboWatcher.runCommands(List.of(commandMove.command()), false,
+                            inProgress.comboCompletingKey))
+                        comboWatcher.runLeavingModeCombos();
                     if (stopped(inProgress))
                         return;
                 }
