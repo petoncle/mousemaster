@@ -12,8 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class WindowsInputTest {
 
+    private final WinUser.INPUT[] click = new WinUser.INPUT[1];
     private final WinUser.INPUT[] press = new WinUser.INPUT[1];
     private final WinUser.INPUT[] release = new WinUser.INPUT[1];
+    private final WinUser.INPUT[] space = new WinUser.INPUT[1];
+    private final WinUser.INPUT[] a = new WinUser.INPUT[1];
     private final List<String> events = new ArrayList<>();
 
     /** The keyboard hook runs in the SendInput of a press, and its key sends a release. */
@@ -30,6 +33,40 @@ class WindowsInputTest {
         });
         assertEquals(List.of("begin press", "end press", "begin release", "end release"),
                 events);
+    }
+
+    /**
+     * During the SendInput of a click, the hook call of a sends the eaten Space again: a goes
+     * after it, as a copy.
+     */
+    @Test
+    void aKeyThatAHookCallPassesGoesAfterTheInputsThatWait() {
+        WindowsInput.sendInOrder(click, hookCallOfA(space));
+        assertEquals(List.of("click", "space", "a"), events);
+    }
+
+    @Test
+    void aKeyThatAHookCallPassesGoesAtOnceWhenNoInputsWait() {
+        WindowsInput.sendInOrder(click, hookCallOfA(null));
+        assertEquals(List.of("click", "passed a"), events);
+    }
+
+    /** The hook call of a in the SendInput of the click, as WindowsPlatform makes it. */
+    private Consumer<WinUser.INPUT[]> hookCallOfA(WinUser.INPUT[] hookCallInputs) {
+        return new Consumer<>() {
+            @Override
+            public void accept(WinUser.INPUT[] inputs) {
+                events.add(name(inputs));
+                if (inputs != click)
+                    return;
+                if (hookCallInputs != null)
+                    WindowsInput.sendInOrder(hookCallInputs, this);
+                if (WindowsInput.hasWaitingInputs())
+                    WindowsInput.sendInOrder(a, this);
+                else
+                    events.add("passed a");
+            }
+        };
     }
 
     /** A wheel SendInput of another thread can take 0.3 s. */
@@ -60,7 +97,8 @@ class WindowsInputTest {
     }
 
     private String name(WinUser.INPUT[] inputs) {
-        return inputs == press ? "press" : "release";
+        return inputs == click ? "click" : inputs == press ? "press" :
+               inputs == release ? "release" : inputs == space ? "space" : "a";
     }
 
 }

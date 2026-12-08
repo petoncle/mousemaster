@@ -24,6 +24,11 @@ final class WindowsInput {
                 new WinDef.DWORD(sentInputs.length), sentInputs, sentInputs[0].size()));
     }
 
+    /** Inputs wait for the SendInput that this thread runs. */
+    static boolean hasWaitingInputs() {
+        return queuedInputs.get().size() > 1;
+    }
+
     /** The first queued inputs stay queued while sendInput sends them. */
     static void sendInOrder(WinUser.INPUT[] inputs, Consumer<WinUser.INPUT[]> sendInput) {
         Deque<WinUser.INPUT[]> inputQueue = queuedInputs.get();

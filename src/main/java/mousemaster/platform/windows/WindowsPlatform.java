@@ -520,8 +520,7 @@ public class WindowsPlatform implements Platform {
                             ", injecting release" +
                             ", last key events: " +
                             keyRedactor.keyEventAndEatens(keyboardManager.lastKeyEvents()));
-                keyboard.sendKeyReleaseInOrder(
-                        virtualKey.virtualKeyCode,
+                keyboard.sendKeyInOrder(virtualKey.virtualKeyCode, 0, true,
                         extendedKeys.contains(key));
             }
         }
@@ -619,6 +618,10 @@ public class WindowsPlatform implements Platform {
                             return new WinDef.LRESULT(1);
                         }
                     }
+                    if (!injected && WindowsInput.hasWaitingInputs()) {
+                        sendCopyInOrder(info, wParam);
+                        return new WinDef.LRESULT(1);
+                    }
                     return ExtendedUser32.INSTANCE.CallNextHookEx(keyboardHook, nCode, wParam, info);
                 }
                 inKeyboardHookCallback = true;
@@ -626,6 +629,8 @@ public class WindowsPlatform implements Platform {
                 KeyEvent hookCallbackKeyEvent = null;
                 try {
                     boolean eaten = false;
+                    boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) ==
+                                       ExtendedUser32.LLKHF_INJECTED;
                     switch (wParam.intValue()) {
                         case WinUser.WM_KEYUP:
                         case WinUser.WM_KEYDOWN:
@@ -646,7 +651,6 @@ public class WindowsPlatform implements Platform {
                                                     info.scanCode == 0x21d;
                             KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
                             hookCallbackKeyEvent = keyEvent;
-                            boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) == ExtendedUser32.LLKHF_INJECTED;
                             // mousemaster's own injected events (macros, regurgitation,
                             // key repeat) are tagged with a dwExtraInfo signature. They
                             // must never be fed back into combo/macro processing,
@@ -703,6 +707,10 @@ public class WindowsPlatform implements Platform {
                     }
                     if (eaten)
                         return new WinDef.LRESULT(1);
+                    if (!injected && WindowsInput.hasWaitingInputs()) {
+                        sendCopyInOrder(info, wParam);
+                        return new WinDef.LRESULT(1);
+                    }
                     WinDef.LRESULT result =
                             ExtendedUser32.INSTANCE.CallNextHookEx(
                                     keyboardHook, nCode, wParam, info);
@@ -747,6 +755,20 @@ public class WindowsPlatform implements Platform {
             case WinUser.WM_SYSKEYDOWN -> "WM_SYSKEYDOWN";
             default -> "0x" + Integer.toHexString(wParam.intValue());
         };
+    }
+
+    /**
+     * Example: the hook eats Space, as the start of the combo +space +l. A click of mousemaster
+     * runs SendInput, and during it the user presses a. No combo can complete now, so Space must
+     * go to the apps again, but it waits in the queue until the SendInput of the click returns.
+     * If the hook passed a, the apps would get "a ". So the hook eats a and queues a copy of it
+     * behind Space: the apps get " a".
+     */
+    private void sendCopyInOrder(WinUser.KBDLLHOOKSTRUCT info, WinDef.WPARAM wParam) {
+        keyboard.sendKeyInOrder(info.vkCode, info.scanCode & 0xFF,
+                wParam.intValue() == WinUser.WM_KEYUP ||
+                wParam.intValue() == WinUser.WM_SYSKEYUP,
+                (info.flags & 1) == 1);
     }
 
     private void trackNotEatenKey(KeyEvent keyEvent) {
@@ -908,6 +930,10 @@ public class WindowsPlatform implements Platform {
                         logger.info(
                                 "Regurgitating pressed keys because physical mouse buttons are being used");
                         keyboardManager.regurgitatePressedKeys();
+                    }
+                    if (WindowsInput.hasWaitingInputs()) {
+                        mouse.sendCopyInOrder(wParam.intValue(), info.mouseData);
+                        return new WinDef.LRESULT(1);
                     }
                 }
             }

@@ -215,6 +215,23 @@ public class WindowsMouseController implements MouseController {
         WindowsInput.sendInOrder(new WinUser.INPUT[] {input});
     }
 
+    void sendCopyInOrder(int message, int hookMouseData) {
+        sendInOrder(0, 0, hookMouseData >> 16, switch (message) {
+            case ExtendedUser32.WM_LBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_LEFTDOWN;
+            case ExtendedUser32.WM_LBUTTONUP -> ExtendedUser32.MOUSEEVENTF_LEFTUP;
+            case ExtendedUser32.WM_RBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_RIGHTDOWN;
+            case ExtendedUser32.WM_RBUTTONUP -> ExtendedUser32.MOUSEEVENTF_RIGHTUP;
+            case ExtendedUser32.WM_MBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_MIDDLEDOWN;
+            case ExtendedUser32.WM_MBUTTONUP -> ExtendedUser32.MOUSEEVENTF_MIDDLEUP;
+            case ExtendedUser32.WM_XBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_XDOWN;
+            case ExtendedUser32.WM_XBUTTONUP -> ExtendedUser32.MOUSEEVENTF_XUP;
+            case ExtendedUser32.WM_MOUSEWHEEL -> ExtendedUser32.MOUSEEVENTF_WHEEL;
+            case ExtendedUser32.WM_MOUSEHWHEEL -> ExtendedUser32.MOUSEEVENTF_HWHEEL;
+            default -> throw new IllegalArgumentException(
+                    "Mouse hook message 0x" + Integer.toHexString(message));
+        });
+    }
+
     private boolean setMousePosition(WinDef.POINT mousePosition) {
         mousePositionSetCallback.accept(mousePosition);
         return User32.INSTANCE.SetCursorPos(mousePosition.x, mousePosition.y);

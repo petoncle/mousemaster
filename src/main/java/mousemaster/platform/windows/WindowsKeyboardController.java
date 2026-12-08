@@ -423,13 +423,15 @@ public class WindowsKeyboardController implements KeyboardController {
         WindowsInput.sendInOrder(pInputs);
     }
 
-    public void sendKeyReleaseInOrder(int virtualKeyCode, boolean extendedKey) {
+    public void sendKeyInOrder(int virtualKeyCode, int scanCode, boolean release,
+                               boolean extendedKey) {
         WinUser.INPUT[] pInputs =
                 (WinUser.INPUT[]) new WinUser.INPUT().toArray(1);
         pInputs[0].type = new WinDef.DWORD(WinUser.INPUT.INPUT_KEYBOARD);
         pInputs[0].input.setType(WinUser.KEYBDINPUT.class);
         pInputs[0].input.ki.wVk = new WinDef.WORD(virtualKeyCode);
-        int flags = WinUser.KEYBDINPUT.KEYEVENTF_KEYUP;
+        pInputs[0].input.ki.wScan = new WinDef.WORD(scanCode);
+        int flags = release ? WinUser.KEYBDINPUT.KEYEVENTF_KEYUP : 0;
         if (extendedKey)
             flags |= WinUser.KEYBDINPUT.KEYEVENTF_EXTENDEDKEY;
         pInputs[0].input.ki.dwFlags = new WinDef.DWORD(flags);
