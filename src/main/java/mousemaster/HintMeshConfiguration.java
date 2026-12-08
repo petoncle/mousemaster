@@ -24,6 +24,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     boolean rangeEnabled,
                                     TextObject rangeUnit,
                                     boolean rangeRectangleEnabled,
+                                    boolean rangeEndIncluded,
                                     int z) {
 
     public static class HintMeshConfigurationBuilder {
@@ -47,6 +48,7 @@ public record HintMeshConfiguration(boolean enabled,
         private Boolean rangeEnabled;
         private TextObject rangeUnit;
         private Boolean rangeRectangleEnabled;
+        private Boolean rangeEndIncluded;
         private Integer z;
 
         public HintMeshConfigurationBuilder enabled(Boolean enabled) {
@@ -143,6 +145,11 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
+        public HintMeshConfigurationBuilder rangeEndIncluded(Boolean rangeEndIncluded) {
+            this.rangeEndIncluded = rangeEndIncluded;
+            return this;
+        }
+
         public HintMeshConfigurationBuilder z(Integer z) {
             this.z = z;
             return this;
@@ -216,6 +223,10 @@ public record HintMeshConfiguration(boolean enabled,
             return rangeRectangleEnabled;
         }
 
+        public Boolean rangeEndIncluded() {
+            return rangeEndIncluded;
+        }
+
         public Integer z() {
             return z;
         }
@@ -230,7 +241,7 @@ public record HintMeshConfiguration(boolean enabled,
                     savedPositionHistory,
                     eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled,
                     bufferKeyEventsDuringScan, rangeEnabled, rangeUnit,
-                    rangeRectangleEnabled, z);
+                    rangeRectangleEnabled, rangeEndIncluded, z);
         }
 
     }

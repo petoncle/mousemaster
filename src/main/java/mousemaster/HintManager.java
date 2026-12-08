@@ -805,7 +805,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return text.rangeCharacters(target,
                 rangeOtherEnd == null ? target : rangeOtherEndInArea(text, rangeRectangleEnabled),
                 hintMeshConfiguration.rangeUnit(), rangeRectangleEnabled,
-                rectangleReachesLineEnd());
+                hintMeshConfiguration.rangeEndIncluded(), rectangleReachesLineEnd());
     }
 
     private boolean rectangleReachesLineEnd() {
@@ -2547,6 +2547,12 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public boolean matchTextEmpty() {
         return matchRegisterText(currentMode.hintMesh()).isEmpty();
+    }
+
+    public boolean targetAtLineStart() {
+        return !recognizedText.empty() &&
+               currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+               viewportOrAreaText().atLineStart(target());
     }
 
     public boolean noMatch() {

@@ -806,6 +806,13 @@ public class RecognizedText {
         return -1;
     }
 
+    public boolean atLineStart(Point point) {
+        if (characters.isEmpty())
+            return false;
+        int characterIndex = nearestCharacterIndex(point);
+        return objectStartCharacterIndex(TextObject.LINE, characterIndex) == characterIndex;
+    }
+
     public Rectangle nearestCharacterRectangle(Point point) {
         return characters.get(nearestCharacterIndex(point)).rectangle();
     }
@@ -1023,6 +1030,7 @@ public class RecognizedText {
 
     public List<TextCharacter> rangeCharacters(Point point, Point otherPoint, TextObject unit,
                                                boolean rangeRectangleEnabled,
+                                               boolean rangeEndIncluded,
                                                boolean rectangleReachesLineEnd) {
         if (characters.isEmpty())
             return List.of();
@@ -1032,7 +1040,9 @@ public class RecognizedText {
         int lastCharacterIndex = Math.max(characterIndex, otherCharacterIndex);
         if (!rangeRectangleEnabled)
             return characters.subList(objectStartCharacterIndex(unit, firstCharacterIndex),
-                    objectEndCharacterIndex(unit, lastCharacterIndex) + 1);
+                    !rangeEndIncluded && characterIndex != otherCharacterIndex ?
+                            objectStartCharacterIndex(unit, lastCharacterIndex) :
+                            objectEndCharacterIndex(unit, lastCharacterIndex) + 1);
         Rectangle rangeRectangle =
                 Rectangle.union(List.of(characters.get(characterIndex).rectangle(),
                         characters.get(otherCharacterIndex).rectangle()));

@@ -6773,6 +6773,7 @@
             "boolean",
             "mousemaster.RecognizedText$TextObject",
             "boolean",
+            "boolean",
             "int"
           ]
         },
@@ -6794,6 +6795,10 @@
         },
         {
           "name": "rangeRectangleEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeEndIncluded",
           "parameterTypes": []
         },
         {

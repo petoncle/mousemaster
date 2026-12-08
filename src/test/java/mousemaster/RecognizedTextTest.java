@@ -538,7 +538,7 @@ class RecognizedTextTest {
         RecognizedText text = new RecognizedText(
                 List.of(MousemasterHarness.block(0, 0, "ab cd", "ef gh")));
         return text.rangeCharacters(new Point(35, 10), new Point(15, 30), unit,
-                           rangeRectangleEnabled, rectangleReachesLineEnd)
+                           rangeRectangleEnabled, true, rectangleReachesLineEnd)
                    .stream()
                    .map(RecognizedText.TextCharacter::text)
                    .collect(Collectors.joining());

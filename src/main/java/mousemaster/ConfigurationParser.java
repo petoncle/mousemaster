@@ -364,6 +364,7 @@ public class ConfigurationParser {
         hintMesh.rangeEnabled(false);
         hintMesh.rangeUnit(TextObject.CHARACTER);
         hintMesh.rangeRectangleEnabled(false);
+        hintMesh.rangeEndIncluded(true);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -3746,6 +3747,7 @@ public class ConfigurationParser {
             case "range-enabled" -> ModePropertyHandler.of(prefix.append("rangeEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeEnabled(v));
             case "range-unit" -> ModePropertyHandler.of(prefix.append("rangeUnit"), v -> parseRangeUnit("overlay.range-unit", v), v -> hintMeshBuilder.rangeUnit(v));
             case "range-rectangle-enabled" -> ModePropertyHandler.of(prefix.append("rangeRectangleEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeRectangleEnabled(v));
+            case "range-end-included" -> ModePropertyHandler.of(prefix.append("rangeEndIncluded"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeEndIncluded(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5836,6 +5838,8 @@ public class ConfigurationParser {
                     builder.rangeUnit(parent.rangeUnit());
                 if (builder.rangeRectangleEnabled() == null)
                     builder.rangeRectangleEnabled(parent.rangeRectangleEnabled());
+                if (builder.rangeEndIncluded() == null)
+                    builder.rangeEndIncluded(parent.rangeEndIncluded());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }
