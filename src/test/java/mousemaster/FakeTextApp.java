@@ -1,0 +1,82 @@
+package mousemaster;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * A text field on the character grid of the harness, at the top left of the screen: a left press
+ * puts the caret between two characters, and the keys edit the text as a text field does.
+ */
+class FakeTextApp {
+
+    private static final Set<Key> modifierKeys =
+            Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl);
+
+    private final List<StringBuilder> lines = new ArrayList<>();
+    private final Set<Key> pressedModifierKeys = new HashSet<>();
+    private int caretLineIndex;
+    private int caretColumn;
+
+    FakeTextApp(List<String> lines) {
+        for (String line : lines)
+            this.lines.add(new StringBuilder(line));
+    }
+
+    List<String> lines() {
+        return lines.stream().map(StringBuilder::toString).toList();
+    }
+
+    /** The empty lines are the gaps between the lines of the block. */
+    TextBlock block() {
+        return new TextBlock(MousemasterHarness.block(0, 0, lines().toArray(String[]::new))
+                                               .lines().stream()
+                                               .filter(line -> !line.isEmpty())
+                                               .toList());
+    }
+
+    void click(int x, int y) {
+        caretLineIndex = Math.clamp(y / MousemasterHarness.lineHeight, 0, lines.size() - 1);
+        caretColumn = Math.clamp(Math.round((float) x / MousemasterHarness.columnWidth), 0,
+                lines.get(caretLineIndex).length());
+    }
+
+    void key(Key key, boolean press) {
+        if (modifierKeys.contains(key)) {
+            if (press)
+                pressedModifierKeys.add(key);
+            else
+                pressedModifierKeys.remove(key);
+            return;
+        }
+        if (!press)
+            return;
+        boolean shift = pressedModifierKeys.contains(Key.leftshift) ||
+                        pressedModifierKeys.contains(Key.rightshift);
+        boolean ctrl = pressedModifierKeys.contains(Key.leftctrl) ||
+                       pressedModifierKeys.contains(Key.rightctrl);
+        StringBuilder line = lines.get(caretLineIndex);
+        if (key.equals(Key.home))
+            caretColumn = 0;
+        else if (key.equals(Key.end))
+            caretColumn = line.length();
+        else if (key.equals(Key.enter)) {
+            lines.add(caretLineIndex + 1, new StringBuilder(line.substring(caretColumn)));
+            line.setLength(caretColumn);
+            caretLineIndex++;
+            caretColumn = 0;
+        }
+        else if (key.equals(Key.rightarrow))
+            caretColumn = Math.min(line.length(), caretColumn + 1);
+        else if (key.equals(Key.uparrow)) {
+            caretLineIndex = Math.max(0, caretLineIndex - 1);
+            caretColumn = Math.min(caretColumn, lines.get(caretLineIndex).length());
+        }
+        else if (!ctrl && (key.equals(Key.space) || key.name().length() == 1)) {
+            String character = key.equals(Key.space) ? " " : key.name();
+            line.insert(caretColumn++, shift ? character.toUpperCase() : character);
+        }
+    }
+
+}

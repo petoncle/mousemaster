@@ -1,0 +1,108 @@
+package mousemaster;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/** The insert keys of the vim mode on a text field: the keys go to the app until Escape. */
+class EditSequenceTest {
+
+    private static final List<String> lines = List.of(
+            "The quick brown fox",
+            "jumps over the dog");
+
+    @Test
+    void iTypesBeforeTheCharacterOfTheTarget() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("i x y wait-100");
+        assertEquals("The xyquick brown fox", harness.appLines().getFirst());
+    }
+
+    /** The left edge of the cell of the character: between it and the character before it. */
+    @Test
+    void iClicksBeforeTheCharacterOfTheTarget() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("i wait-100");
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
+        harness = open(1, 0);
+        harness.keys("i wait-100");
+        assertEquals(List.of(new Point(0, 30), new Point(0, 30)), harness.leftButtonPoints());
+    }
+
+    /** The target goes to the mouse, which is still at the click: on the x. */
+    @Test
+    void escapeGoesBackToTheVimModeWithTheTargetAtTheClick() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("i x y wait-100 esc wait-200");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(new Point(40, 10), harness.target());
+    }
+
+    @Test
+    void insertIsI() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("insert x wait-100");
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aTypesAfterTheCharacterOfTheTarget() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("a x wait-100");
+        assertEquals("The qxuick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aKeyTypedRightAfterAGoesAfterTheKeysOfA() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("a x");
+        harness.keys("wait-100");
+        assertEquals("The qxuick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void capitalITypesAtTheLineStartAndCapitalAAtTheLineEnd() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("+leftshift i -leftshift z wait-100 esc wait-200");
+        assertEquals("zThe quick brown fox", harness.appLines().getFirst());
+        harness.keys("+leftshift a -leftshift z wait-100");
+        assertEquals("zThe quick brown foxz", harness.appLines().getFirst());
+    }
+
+    @Test
+    void oOpensALineBelow() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("o z wait-100");
+        assertEquals(List.of("The quick brown fox", "z", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    @Test
+    void capitalOOpensALineAbove() throws IOException {
+        MousemasterHarness harness = open(1, 4);
+        harness.keys("+leftshift o -leftshift y wait-100");
+        assertEquals(List.of("The quick brown fox", "y", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    private static MousemasterHarness open(int lineIndex, int column) throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of());
+        harness.showApp(lines);
+        Point middle = middle(lineIndex, column);
+        harness.moveMouse((int) middle.x(), (int) middle.y());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        return harness;
+    }
+
+    private static Point middle(int lineIndex, int column) {
+        return new Point(column * MousemasterHarness.columnWidth +
+                         MousemasterHarness.columnWidth / 2,
+                lineIndex * MousemasterHarness.lineHeight + MousemasterHarness.lineHeight / 2);
+    }
+
+}

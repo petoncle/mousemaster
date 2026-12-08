@@ -67,6 +67,7 @@ class MousemasterHarness {
     private static final Duration keyRepeatDelay = Duration.ofMillis(500);
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
     private List<TextBlock> blocks;
+    private FakeTextApp app;
     private Rectangle activeWindowRectangle = screenRectangle;
     private long activeWindowId = 1;
     private double activeWindowCornerRadius;
@@ -173,6 +174,23 @@ class MousemasterHarness {
 
     void moveMouse(Point point) {
         moveMouse((int) point.x(), (int) point.y());
+    }
+
+    /** A text field at the top left that takes the left presses and the keys. */
+    void showApp(List<String> lines) {
+        app = new FakeTextApp(lines);
+        setBlocks(List.of(app.block()));
+    }
+
+    List<String> appLines() {
+        return app.lines();
+    }
+
+    private void keyReachedApp(Key key, boolean press) {
+        if (app == null)
+            return;
+        app.key(key, press);
+        setBlocks(List.of(app.block()));
     }
 
     void setBlocks(List<TextBlock> blocks) {
@@ -399,8 +417,10 @@ class MousemasterHarness {
         now = now.plusMillis(turnMillis);
         animationPlayer().update(delta);
         for (KeyEvent keyEvent : keyEvents)
-            if (!keyboardManager.keyEvent(keyEvent))
+            if (!keyboardManager.keyEvent(keyEvent)) {
                 passedKeyEvents.add(keyEvent);
+                keyReachedApp(keyEvent.key(), keyEvent.isPress());
+            }
         ModeController modeController = modeController();
         modeController.update(delta);
         keyboardManager.runEntryCombos();
@@ -506,7 +526,11 @@ class MousemasterHarness {
                 case "scrollUnitIsPixel" -> {
                     return scrollUnitIsPixel;
                 }
-                case "pressLeft" -> leftButtonPoints.add(new Point(mouseX, mouseY));
+                case "pressLeft" -> {
+                    leftButtonPoints.add(new Point(mouseX, mouseY));
+                    if (app != null)
+                        app.click(mouseX, mouseY);
+                }
                 case "releaseLeft" -> {
                     leftReleaseCount++;
                     leftButtonPoints.add(new Point(mouseX, mouseY));
@@ -521,8 +545,12 @@ class MousemasterHarness {
         });
         KeyboardController keyboard = proxy(KeyboardController.class, (method, args) -> {
             switch (method.getName()) {
-                case "sendMovesInOrder" ->
-                        sentMacroMoves.addAll((List<ResolvedMacroMove>) args[0]);
+                case "sendMovesInOrder" -> {
+                    sentMacroMoves.addAll((List<ResolvedMacroMove>) args[0]);
+                    for (ResolvedMacroMove move : (List<ResolvedMacroMove>) args[0])
+                        if (move instanceof ResolvedKeyMacroMove keyMove)
+                            keyReachedApp(keyMove.key(), keyMove.press());
+                }
                 case "keyRepeatDelay" -> {
                     return keyRepeatDelay;
                 }
