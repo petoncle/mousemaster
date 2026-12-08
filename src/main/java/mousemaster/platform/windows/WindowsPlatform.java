@@ -520,7 +520,7 @@ public class WindowsPlatform implements Platform {
                             ", injecting release" +
                             ", last key events: " +
                             keyRedactor.keyEventAndEatens(keyboardManager.lastKeyEvents()));
-                keyboard.sendInputKeyRelease(
+                keyboard.sendKeyReleaseInOrder(
                         virtualKey.virtualKeyCode,
                         extendedKeys.contains(key));
             }

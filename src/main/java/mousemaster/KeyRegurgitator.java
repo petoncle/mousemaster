@@ -22,7 +22,7 @@ public class KeyRegurgitator {
                      (regurgitate.alsoRelease() ?
                              " -" + keyRedactor.key(regurgitate.key()) : ""));
         Key key = regurgitate.key();
-        keyboard.sendInputMoves(
+        keyboard.sendMovesInOrder(
                 !regurgitate.alsoRelease()
                         ? List.of(new ResolvedKeyMacroMove(key, true, MacroMoveDestination.OS))
                         : List.of(new ResolvedKeyMacroMove(key, true, MacroMoveDestination.OS),

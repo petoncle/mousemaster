@@ -39,7 +39,7 @@ public class MacosKeyboardController implements KeyboardController {
 
     /** The OS repeats a key that the virtual keyboard holds. */
     @Override
-    public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
+    public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
         sendInputQueue.addAll(moves);
     }
 

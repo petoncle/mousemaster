@@ -67,7 +67,7 @@ class TypedKeyKeyboardTest {
             }
 
             @Override
-            public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
+            public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
                 sentMoves.addAll(moves);
             }
 

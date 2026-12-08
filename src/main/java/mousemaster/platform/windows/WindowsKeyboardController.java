@@ -3,7 +3,6 @@ package mousemaster.platform.windows;
 import mousemaster.*;
 
 import com.sun.jna.platform.win32.BaseTSD;
-import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.platform.win32.WinUser;
 import mousemaster.platform.KeyboardController;
@@ -88,7 +87,7 @@ public class WindowsKeyboardController implements KeyboardController {
     private int ticksWaitingForAcknowledgment;
 
     @Override
-    public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
+    public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
         boolean sendInputQueueWasEmpty = sendInputQueue.isEmpty();
         for (ResolvedMacroMove move : moves)
             sendInputQueue.add(new SendInputMove(move, startRepeat));
@@ -258,7 +257,8 @@ public class WindowsKeyboardController implements KeyboardController {
             return;
         durationUntilNextKeyPressRepeat -= delta;
         if (durationUntilNextKeyPressRepeat <= 0) {
-            sendInputMoves(List.of(new ResolvedKeyMacroMove(pressedKeyToRepeat, true, MacroMoveDestination.OS)), false);
+            sendMovesInOrder(List.of(new ResolvedKeyMacroMove(pressedKeyToRepeat, true,
+                    MacroMoveDestination.OS)), false);
             durationUntilNextKeyPressRepeat = keyPressRepeatInterval;
         }
     }
@@ -299,12 +299,12 @@ public class WindowsKeyboardController implements KeyboardController {
                                     m.key(), false, m.destination()));
                         }
                     }
-                    sendInputKeys(batch, sendInputMove.startRepeat());
+                    sendKeysInOrder(batch, sendInputMove.startRepeat());
                     return true;
                 }
                 case StringMacroMove stringMove -> {
                     // No acknowledgment needed for Unicode events.
-                    sendInputString(stringMove.string());
+                    sendStringInOrder(stringMove.string());
                     // Continue processing the next queued move.
                 }
                 case CommandMacroMove commandMove -> {}
@@ -313,7 +313,7 @@ public class WindowsKeyboardController implements KeyboardController {
         return false;
     }
 
-    private void sendInputKeys(List<ResolvedKeyMacroMove> moves, boolean triggerKeyRepeating) {
+    private void sendKeysInOrder(List<ResolvedKeyMacroMove> moves, boolean triggerKeyRepeating) {
 //        triggerKeyRepeating = false;
         // Send a press event for the key to regurgitate.
         WinUser.INPUT[] pInputs =
@@ -382,9 +382,7 @@ public class WindowsKeyboardController implements KeyboardController {
         }
         moveWaitingForKeyboardHookCallbackAcknowledgment = moves.getLast();
         ticksWaitingForAcknowledgment = 0;
-        WinDef.DWORD sendInput =
-                User32.INSTANCE.SendInput(new WinDef.DWORD(moves.size()), pInputs,
-                        pInputs[0].size());
+        WindowsInput.sendInOrder(pInputs);
     }
 
     private static int systemParameter(int action) {
@@ -394,7 +392,7 @@ public class WindowsKeyboardController implements KeyboardController {
         return value[0].intValue();
     }
 
-    public void sendInputString(String string) {
+    public void sendStringInOrder(String string) {
         logger.trace("Sending input string: " + string);
         int inputCount = string.length() * 2; // down + up per character
         WinUser.INPUT[] pInputs =
@@ -422,11 +420,10 @@ public class WindowsKeyboardController implements KeyboardController {
             pInputs[upIndex].input.ki.dwExtraInfo =
                     new BaseTSD.ULONG_PTR(MOUSEMASTER_INJECTED_EVENT_SIGNATURE);
         }
-        User32.INSTANCE.SendInput(new WinDef.DWORD(inputCount), pInputs,
-                pInputs[0].size());
+        WindowsInput.sendInOrder(pInputs);
     }
 
-    public void sendInputKeyRelease(int virtualKeyCode, boolean extendedKey) {
+    public void sendKeyReleaseInOrder(int virtualKeyCode, boolean extendedKey) {
         WinUser.INPUT[] pInputs =
                 (WinUser.INPUT[]) new WinUser.INPUT().toArray(1);
         pInputs[0].type = new WinDef.DWORD(WinUser.INPUT.INPUT_KEYBOARD);
@@ -438,8 +435,7 @@ public class WindowsKeyboardController implements KeyboardController {
         pInputs[0].input.ki.dwFlags = new WinDef.DWORD(flags);
         pInputs[0].input.ki.dwExtraInfo =
                 new BaseTSD.ULONG_PTR(MOUSEMASTER_INJECTED_EVENT_SIGNATURE);
-        User32.INSTANCE.SendInput(new WinDef.DWORD(1), pInputs,
-                pInputs[0].size());
+        WindowsInput.sendInOrder(pInputs);
     }
 
 }

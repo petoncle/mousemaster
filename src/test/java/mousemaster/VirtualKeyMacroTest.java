@@ -60,7 +60,7 @@ class VirtualKeyMacroTest {
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("sendInputMoves"))
+                    if (method.getName().equals("sendMovesInOrder"))
                         sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
                     return null;
                 });

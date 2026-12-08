@@ -30,7 +30,7 @@ public class WindowsMouseController implements MouseController {
                        double deltaY) {
         if (((long) deltaX) == 0 && ((long) deltaY) == 0)
             return;
-        sendInput((long) deltaX * (xForward ? 1 : -1),
+        sendInOrder((long) deltaX * (xForward ? 1 : -1),
                 (long) deltaY * (yForward ? 1 : -1), 0,
                 ExtendedUser32.MOUSEEVENTF_MOVE);
     }
@@ -153,32 +153,32 @@ public class WindowsMouseController implements MouseController {
 
     @Override
     public void pressLeft() {
-        sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTDOWN);
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTDOWN);
     }
 
     @Override
     public void pressMiddle() {
-        sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEDOWN);
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEDOWN);
     }
 
     @Override
     public void pressRight() {
-        sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTDOWN);
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTDOWN);
     }
 
     @Override
     public void releaseLeft() {
-        sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTUP);
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTUP);
     }
 
     @Override
     public void releaseMiddle() {
-        sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEUP);
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEUP);
     }
 
     @Override
     public void releaseRight() {
-        sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTUP);
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTUP);
     }
 
     /**
@@ -190,17 +190,17 @@ public class WindowsMouseController implements MouseController {
 
     @Override
     public void wheelHorizontallyBy(boolean forward, double delta) {
-        wheelExecutor.execute(() -> sendInput(0, 0, (int) delta * (forward ? 1 : -1),
+        wheelExecutor.execute(() -> sendInOrder(0, 0, (int) delta * (forward ? 1 : -1),
                 ExtendedUser32.MOUSEEVENTF_HWHEEL));
     }
 
     @Override
     public void wheelVerticallyBy(boolean forward, double delta) {
-        wheelExecutor.execute(() -> sendInput(0, 0, (int) delta * (forward ? -1 : 1),
+        wheelExecutor.execute(() -> sendInOrder(0, 0, (int) delta * (forward ? -1 : 1),
                 ExtendedUser32.MOUSEEVENTF_WHEEL));
     }
 
-    private void sendInput(long dx, long dy, int wheelDelta, int eventFlag) {
+    private void sendInOrder(long dx, long dy, int wheelDelta, int eventFlag) {
         WinUser.INPUT input = new WinUser.INPUT();
         input.type = new WinDef.DWORD(WinUser.INPUT.INPUT_MOUSE);
         WinUser.MOUSEINPUT mouseInput = new WinUser.MOUSEINPUT();
@@ -212,10 +212,7 @@ public class WindowsMouseController implements MouseController {
         mouseInput.dwFlags = new WinDef.DWORD(eventFlag);
         mouseInput.time = new WinDef.DWORD(0);
         mouseInput.dwExtraInfo = new BaseTSD.ULONG_PTR(0L);
-        WinDef.DWORD nInputs = new WinDef.DWORD(1);
-        WinUser.INPUT[] pInputs = {input};
-        int size = input.size();
-        User32.INSTANCE.SendInput(nInputs, pInputs, size);
+        WindowsInput.sendInOrder(new WinUser.INPUT[] {input});
     }
 
     private boolean setMousePosition(WinDef.POINT mousePosition) {

@@ -71,7 +71,7 @@ class CommandMacroMoveTest {
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("sendInputMoves"))
+                    if (method.getName().equals("sendMovesInOrder"))
                         timeline.addAll((List<?>) args[0]);
                     return null;
                 });

@@ -11,7 +11,7 @@ public interface KeyboardController {
 
     void reset();
 
-    void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat);
+    void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat);
 
     void keyPressedNotEaten(Key key);
 

@@ -144,7 +144,7 @@ public class MacroPlayer {
             List<ResolvedMacroMove> releases = new ArrayList<>();
             for (Key key : keysPressedByMacro)
                 releases.add(new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS));
-            keyboard.sendInputMoves(releases, false);
+            keyboard.sendMovesInOrder(releases, false);
         }
         reset();
     }
@@ -226,7 +226,7 @@ public class MacroPlayer {
         if (!releases.isEmpty()) {
             logger.debug("Processing deferred user releases: " +
                          keyRedactor.moves(releases));
-            keyboard.sendInputMoves(releases, false);
+            keyboard.sendMovesInOrder(releases, false);
         }
     }
 
@@ -362,7 +362,7 @@ public class MacroPlayer {
                 }
                 case CommandMacroMove commandMove -> {
                     if (!osMoves.isEmpty()) {
-                        keyboard.sendInputMoves(osMoves, true);
+                        keyboard.sendMovesInOrder(osMoves, true);
                         osMoves.clear();
                     }
                     if (comboWatcher.runCommands(List.of(commandMove.command()), false,
@@ -434,7 +434,7 @@ public class MacroPlayer {
                     else {
                         // Flush any pending OS moves before sending to ComboWatcher.
                         if (!osMoves.isEmpty()) {
-                            keyboard.sendInputMoves(osMoves, true);
+                            keyboard.sendMovesInOrder(osMoves, true);
                             osMoves.clear();
                         }
                         if (keyMove.press())
@@ -453,7 +453,7 @@ public class MacroPlayer {
         }
         // Flush remaining OS moves.
         if (!osMoves.isEmpty()) {
-            keyboard.sendInputMoves(osMoves, true);
+            keyboard.sendMovesInOrder(osMoves, true);
         }
     }
 
