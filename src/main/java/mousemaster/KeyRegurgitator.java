@@ -4,6 +4,8 @@ import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
+
 public class KeyRegurgitator {
 
     private static final Logger logger = LoggerFactory.getLogger(KeyRegurgitator.class);
@@ -15,11 +17,14 @@ public class KeyRegurgitator {
         this.keyRedactor = keyRedactor;
     }
 
-    public void regurgitate(KeyboardManager.Regurgitate regurgitate) {
-        Key key = regurgitate.key();
-        logger.debug("Regurgitating" + (regurgitate.press() ? " +" + keyRedactor.key(key) : "") +
-                     (regurgitate.release() ? " -" + keyRedactor.key(key) : ""));
-        keyboard.sendMovesInOrder(regurgitate.moves(), false);
+    public void regurgitate(List<KeyEvent> keyEvents) {
+        if (keyEvents.isEmpty())
+            return;
+        logger.debug("Regurgitating " + keyEvents.stream().map(keyRedactor::event).toList());
+        keyboard.sendMovesInOrder(keyEvents.stream()
+                .<ResolvedMacroMove>map(keyEvent -> new ResolvedKeyMacroMove(keyEvent.key(),
+                        keyEvent.isPress(), MacroMoveDestination.OS))
+                .toList(), false);
     }
 
 }

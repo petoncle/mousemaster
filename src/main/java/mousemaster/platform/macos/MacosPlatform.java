@@ -221,10 +221,8 @@ public class MacosPlatform implements Platform {
         if (!grabPaused) {
             KeyboardManager.EatAndRegurgitates eatAndRegurgitates =
                     keyboardManager.keyEvent(keyEvent);
-            if (keyRegurgitationEnabled) {
-                for (KeyboardManager.Regurgitate regurgitate : eatAndRegurgitates.regurgitates())
-                    keyRegurgitator.regurgitate(regurgitate);
-            }
+            if (keyRegurgitationEnabled)
+                keyRegurgitator.regurgitate(eatAndRegurgitates.regurgitates());
             if (eatAndRegurgitates.mustBeEaten())
                 return;
         }

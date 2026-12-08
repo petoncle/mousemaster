@@ -1,7 +1,6 @@
 package mousemaster;
 
 import mousemaster.KeyboardManager.EatAndRegurgitates;
-import mousemaster.KeyboardManager.Regurgitate;
 import mousemaster.platform.KeyboardController;
 import org.junit.jupiter.api.Test;
 
@@ -136,8 +135,8 @@ class TypedKeyKeyboardTest {
     void anotherKeyRegurgitatesTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
         press("a");
-        assertEquals(List.of(new Regurgitate(Key.ofName("a"), true, false)),
-                press("b").regurgitates());
+        assertEquals(List.of("+a"),
+                press("b").regurgitates().stream().map(KeyEvent::toString).toList());
     }
 
     @Test

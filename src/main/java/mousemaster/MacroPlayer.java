@@ -2,7 +2,6 @@ package mousemaster;
 
 import mousemaster.KeyEvent.PressKeyEvent;
 import mousemaster.KeyEvent.ReleaseKeyEvent;
-import mousemaster.KeyboardManager.Regurgitate;
 import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,7 +76,7 @@ public class MacroPlayer {
         private boolean advanced;
         private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
-        private final List<Regurgitate> deferredKeyEventsForOs = new ArrayList<>();
+        private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
 
         private MacroInProgress(ResolvedMacro macro, Key comboCompletingKey) {
             this.macro = macro;
@@ -157,7 +156,7 @@ public class MacroPlayer {
     }
 
     /** keyEventsForOs go after the macro that is the last to send moves to the OS. */
-    public void deferKeyEventsForOs(List<Regurgitate> keyEventsForOs) {
+    public void deferKeyEventsForOs(List<KeyEvent> keyEventsForOs) {
         (macrosToExecute.isEmpty() ? macroSendingToOs : macrosToExecute.getLast())
                 .deferredKeyEventsForOs.addAll(keyEventsForOs);
     }
