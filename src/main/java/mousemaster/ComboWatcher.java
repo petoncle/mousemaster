@@ -1662,6 +1662,7 @@ public class ComboWatcher {
                  command instanceof Command.SwitchMode ||
                  command instanceof Command.BreakComboPreparation ||
                  command instanceof Command.SavePosition ||
+                 command instanceof Command.SaveHints ||
                  command instanceof Command.UnsavePosition ||
                  command instanceof Command.ToggleSavePosition ||
                  command instanceof Command.ClearPositionHistory ||

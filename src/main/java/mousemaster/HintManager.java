@@ -4198,6 +4198,26 @@ public class HintManager implements ModeListener, MousePositionListener {
         showSavedPositions(positionHistoryName);
     }
 
+    /**
+     * Saves the hotspot of each hint that the typed selection keys keep, in the order of the
+     * hints. Of more hints than the history holds, it saves the first ones.
+     */
+    public void saveHints(String positionHistoryName) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName);
+        if (hintMesh != null) {
+            List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
+            List<Rectangle> cells = hintMesh.hints().stream()
+                    .filter(hint -> hasCell(hint) && hint.startsWith(selectedKeySequence))
+                    .map(hint -> unzoomedHintCell(hint, currentZoom))
+                    .limit(positionHistory.maxSize())
+                    .toList();
+            Map<Rectangle, Point> hotspotByCell = hotspotByCell(cells);
+            for (Rectangle cell : cells)
+                positionHistory.save(hotspotByCell.get(cell), cell);
+        }
+        showSavedPositions(positionHistoryName);
+    }
+
     public void unsaveCurrentPosition(String positionHistoryName) {
         positionHistory(positionHistoryName).unsave(target());
         showSavedPositions(positionHistoryName);

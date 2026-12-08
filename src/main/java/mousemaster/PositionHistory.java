@@ -32,6 +32,10 @@ public class PositionHistory {
         this.maxSize = maxSize;
     }
 
+    public int maxSize() {
+        return maxSize;
+    }
+
     public List<Point> positions() {
         return positions;
     }

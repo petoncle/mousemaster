@@ -585,6 +585,23 @@ class MotionSequenceTest {
         assertEquals(List.of(middle(prose, 0, 4), middle(prose, 0, 4)), harness.leftButtonPoints());
     }
 
+    /** The middle of each match gets a press and a release, in reading order. */
+    @Test
+    void gThenAThenCClicksEachMatchOfTheSearch() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g a c wait-500");
+        assertEquals(List.of(middle(prose, 1, 21), middle(prose, 1, 21), middle(prose, 2, 5),
+                middle(prose, 2, 5)), harness.leftButtonPoints());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void gThenAThenCClicksNothingWithoutASearch() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("g a c wait-500");
+        assertEquals(List.of(), harness.leftButtonPoints());
+    }
+
     @Test
     void gThenHPutsTheMouseOnTheTarget() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);

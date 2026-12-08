@@ -247,6 +247,7 @@ public class CommandRunner {
             case WheelToViewportRight wheelToViewportRight -> hintManager.wheelToViewportRight();
 
             case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName);
+            case SaveHints(String positionHistoryName) -> hintManager.saveHints(positionHistoryName);
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName);
             case ToggleSavePosition(String positionHistoryName) -> hintManager.toggleSaveCurrentPosition(positionHistoryName);
             case ClearPositionHistory(String positionHistoryName) -> hintManager.clearPositionHistory(positionHistoryName);

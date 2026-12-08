@@ -2595,7 +2595,8 @@ public class ConfigurationParser {
     }
 
     private static final List<String> HISTORY_COMMAND_NAMES = List.of(
-            "save", "unsave", "toggle-save", "clear", "cycle-next", "cycle-previous",
+            "save", "save-hints", "unsave", "toggle-save", "clear", "cycle-next",
+            "cycle-previous",
             "cycle-next-completion", "cycle-previous-completion");
 
     /**
@@ -5066,6 +5067,7 @@ public class ConfigurationParser {
             };
             case "save" -> fieldHistoryCommand ? new SaveFieldText(argument) :
                     new SavePosition(checkedPositionHistoryName(propertyName, argument));
+            case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
             case "toggle-save" -> fieldHistoryCommand ? new ToggleSaveFieldText(argument) :
@@ -6045,7 +6047,8 @@ public class ConfigurationParser {
                 "move-overlay-to", "move-target-to", "move-to", "move-range-to", "swap",
                 "wheel-to", "press",
                 "release",
-                "toggle", "start-wheel", "stop-wheel", "save", "unsave", "toggle-save", "clear",
+                "toggle", "start-wheel", "stop-wheel", "save", "save-hints", "unsave",
+                "toggle-save", "clear",
                 "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
                 "cycle-next-completion",
                 "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",

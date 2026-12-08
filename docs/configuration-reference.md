@@ -2179,6 +2179,9 @@ The commands:
 - **`save.<history>`**: Saves the position of the target. If the target is on the hotspot of the
   last selected hint, the history also keeps that hint (see [Saved hints](#saved-hints) and the
   indicator [`position-anchor`](#position)).
+- **`save-hints.<history>`**: Saves the hotspot of each hint that the mode shows, in the order
+  of the hints. A hint that the typed selection keys hide is not saved. Of more hints than
+  `max-size`, it saves the first ones.
 - **`unsave.<history>`**: Removes the saved position that the target is on.
 - **`toggle-save.<history>`**: Removes the saved position that the target is on. If the target is
   not on a saved position, saves the position.

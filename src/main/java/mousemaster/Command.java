@@ -145,6 +145,7 @@ public sealed interface Command {
     record WheelToViewportRight() implements Command {}
 
     record SavePosition(String positionHistoryName) implements Command {}
+    record SaveHints(String positionHistoryName) implements Command {}
     record UnsavePosition(String positionHistoryName) implements Command {}
     record ToggleSavePosition(String positionHistoryName) implements Command {}
     record ClearPositionHistory(String positionHistoryName) implements Command {}
