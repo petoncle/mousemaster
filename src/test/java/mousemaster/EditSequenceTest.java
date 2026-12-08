@@ -89,6 +89,35 @@ class EditSequenceTest {
                 harness.appLines());
     }
 
+    @Test
+    void ctrlWDeletesTheWordBeforeTheCaret() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("i f o o space b a r space +leftctrl w -leftctrl z wait-100");
+        assertEquals("The foo zquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void ctrlWDeletesTheTextBeforeTheClickToo() throws IOException {
+        MousemasterHarness harness = open(0, 6);
+        harness.keys("i +leftctrl w -leftctrl wait-100");
+        assertEquals("The ick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void ctrlUDeletesTheTextBeforeTheCaretOnTheLine() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("i x y +leftctrl u -leftctrl z wait-100");
+        assertEquals("zquick brown fox", harness.appLines().getFirst());
+    }
+
+    /** The app gets a Backspace without Ctrl, and the next Ctrl+H too. */
+    @Test
+    void ctrlHDeletesTheCharacterBeforeTheCaret() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("i x y z +leftctrl h h -leftctrl wait-100");
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
     private static MousemasterHarness open(int lineIndex, int column) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of());

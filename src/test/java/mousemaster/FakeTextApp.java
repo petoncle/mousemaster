@@ -8,6 +8,7 @@ import java.util.Set;
 /**
  * A text field on the character grid of the harness, at the top left of the screen: a left press
  * puts the caret between two characters, and the keys edit the text as a text field does.
+ * Ctrl+Backspace deletes the word before the caret, and Shift+Home selects to the line start.
  */
 class FakeTextApp {
 
@@ -18,6 +19,7 @@ class FakeTextApp {
     private final Set<Key> pressedModifierKeys = new HashSet<>();
     private int caretLineIndex;
     private int caretColumn;
+    private int selectionAnchorColumn = -1;
 
     FakeTextApp(List<String> lines) {
         for (String line : lines)
@@ -57,8 +59,26 @@ class FakeTextApp {
         boolean ctrl = pressedModifierKeys.contains(Key.leftctrl) ||
                        pressedModifierKeys.contains(Key.rightctrl);
         StringBuilder line = lines.get(caretLineIndex);
-        if (key.equals(Key.home))
+        int anchorColumn = selectionAnchorColumn;
+        selectionAnchorColumn = -1;
+        if (key.equals(Key.backspace) && anchorColumn >= 0)
+            line.delete(caretColumn, anchorColumn);
+        else if (key.equals(Key.backspace) && ctrl) {
+            int wordStart = caretColumn;
+            while (wordStart > 0 && line.charAt(wordStart - 1) == ' ')
+                wordStart--;
+            while (wordStart > 0 && line.charAt(wordStart - 1) != ' ')
+                wordStart--;
+            line.delete(wordStart, caretColumn);
+            caretColumn = wordStart;
+        }
+        else if (key.equals(Key.backspace) && caretColumn > 0)
+            line.deleteCharAt(--caretColumn);
+        else if (key.equals(Key.home)) {
+            if (shift)
+                selectionAnchorColumn = caretColumn;
             caretColumn = 0;
+        }
         else if (key.equals(Key.end))
             caretColumn = line.length();
         else if (key.equals(Key.enter)) {
