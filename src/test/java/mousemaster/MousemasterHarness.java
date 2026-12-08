@@ -95,10 +95,7 @@ class MousemasterHarness {
         this.blocks = blocks;
         MousemasterApplication.tempDirectory =
                 System.getProperty("java.io.tmpdir") + "/mousemaster-harness";
-        Path workPath = Files.createTempDirectory("mousemaster-harness");
-        Path harnessConfigurationPath = workPath.resolve(configurationPath.getFileName());
-        Files.copy(configurationPath, harnessConfigurationPath);
-        mousemaster = new Mousemaster(harnessConfigurationPath, platform(), false, true);
+        mousemaster = new Mousemaster(configurationPath, platform(), false, true);
     }
 
     /**
