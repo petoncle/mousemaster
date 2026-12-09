@@ -141,6 +141,13 @@ class EditSequenceTest {
     }
 
     @Test
+    void twoUndosWithin80MillisecondsScanOnce() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("u wait-40 u wait-200");
+        assertEquals(1, scanCount(harness));
+    }
+
+    @Test
     void ctrlRAndGPlusRedoAndGMinusUndoes() throws IOException {
         MousemasterHarness harness = open(0, 4);
         harness.keys("+leftctrl r -leftctrl wait-200 g plus wait-200 g minus wait-200");

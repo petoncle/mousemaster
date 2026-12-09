@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -579,6 +580,20 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theReleaseOfEnterAfterTheClickDoesNotStopTheScan() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("+enter wait-40 -enter wait-64");
+        assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
+    }
+
+    @Test
+    void aDoubleClickScansOnce() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("2 enter wait-200");
+        assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
+    }
+
+    @Test
     void aClickPutsTheMouseOnTheTargetFirst() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("w enter wait-64");
@@ -973,6 +988,14 @@ class MotionSequenceTest {
         assertEquals(List.of(), harness.ranCommands());
         harness.keys("wait-16");
         assertEquals(List.of(new Scan()), harness.ranCommands());
+    }
+
+    @Test
+    void aKeyAfterASwitchToAnotherWindowDoesNotStopTheScan() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
+        harness.keys("wait-48 l wait-96");
+        assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
     }
 
     @Test
