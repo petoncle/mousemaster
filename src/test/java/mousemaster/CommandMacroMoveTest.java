@@ -21,6 +21,7 @@ class CommandMacroMoveTest {
     /** The moves sent to the OS and the commands that ran, in their order. */
     private final List<Object> timeline = new ArrayList<>();
     private KeyboardManager keyboardManager;
+    private boolean hintMeshBuildRunning;
     private MacroPlayer macroPlayer;
 
     private record RanCommand(Command command, Key comboCompletingKey) {
@@ -49,8 +50,11 @@ class CommandMacroMoveTest {
                         new Class<?>[] {MouseController.class}, (proxy, method, args) ->
                                 method.getReturnType() == boolean.class ? false : null));
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
-                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
-                        method.getReturnType() == boolean.class ? false : null);
+                new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("hintMeshBuildRunning"))
+                        return hintMeshBuildRunning;
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         HintManager hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(), screenManager, mouseManager,
@@ -248,6 +252,27 @@ class CommandMacroMoveTest {
             update(0.02);
         assertEquals(List.of(new StringMacroMove("ab"), new StringMacroMove("cd"),
                 new ResolvedKeyMacroMove(Key.ofName("j"), true, MacroMoveDestination.OS)),
+                timeline);
+    }
+
+    /** x and y come during a hint build. z comes after the build, before the update. */
+    @Test
+    void theKeysThatComeDuringAHintBuildRunAfterItInTheirOrder() {
+        load("idle-mode.to.other-mode=+y", "other-mode.to.idle-mode=+esc");
+        hintMeshBuildRunning = true;
+        assertTrue(keyboardManager.keyEvent(
+                new KeyEvent.PressKeyEvent(now, Key.ofName("x"))).mustBeEaten());
+        release("x");
+        press("y");
+        assertEquals(List.of(), timeline);
+        hintMeshBuildRunning = false;
+        press("z");
+        update(0.01);
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("x"), true, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS),
+                new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("y")),
+                new ResolvedKeyMacroMove(Key.ofName("z"), true, MacroMoveDestination.OS)),
                 timeline);
     }
 

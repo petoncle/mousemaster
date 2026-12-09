@@ -290,6 +290,10 @@ public final class HintMeshRenderer {
         return !setUncachedHintMeshWindowRunnables.isEmpty();
     }
 
+    public boolean buildRunning() {
+        return pumpDuringHintBuild;
+    }
+
     /** Runs the deferred builds. The platform overlay drives this once per frame. */
     public void runPendingWork() {
         if (setUncachedHintMeshWindowRunnables.isEmpty())

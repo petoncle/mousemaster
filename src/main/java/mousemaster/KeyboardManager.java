@@ -19,6 +19,7 @@ public class KeyboardManager {
     private static final Logger logger = LoggerFactory.getLogger(KeyboardManager.class);
 
     private final ComboWatcher comboWatcher;
+    private final HintManager hintManager;
     private final KeyRegurgitator keyRegurgitator;
     private final Clock clock;
     private static final Duration maxOsAutoRepeatDelay = Duration.ofSeconds(1);
@@ -26,6 +27,7 @@ public class KeyboardManager {
     private static final Duration lastKeyEventsRetainDuration = Duration.ofSeconds(15);
     private static final int lastKeyEventsMinRetainCount = 128;
     private final List<KeyEventAndEaten> lastKeyEvents = new ArrayList<>();
+    private final List<KeyEvent> bufferedKeyEvents = new ArrayList<>();
     /**
      * LinkedHashMap preserves insertion (press) order for correct regurgitation order
      * (e.g. shift before a, not a before shift).
@@ -58,6 +60,7 @@ public class KeyboardManager {
     public KeyboardManager(ComboWatcher comboWatcher, HintManager hintManager,
                            KeyRegurgitator keyRegurgitator, Clock clock) {
         this.comboWatcher = comboWatcher;
+        this.hintManager = hintManager;
         this.keyRegurgitator = keyRegurgitator;
         this.clock = clock;
     }
@@ -76,6 +79,7 @@ public class KeyboardManager {
             reset();
         }
         else {
+            replayBufferedKeyEvents();
             updateCombos(delta);
             runEntryCombos();
         }
@@ -137,6 +141,7 @@ public class KeyboardManager {
         unhandledKeyJustPressedInCurrentMode = false;
         comboWatcher.reset();
         macroPlayer.reset();
+        bufferedKeyEvents.clear();
     }
 
     private void releaseKeyTheOsStoppedRepeating() {
@@ -165,9 +170,14 @@ public class KeyboardManager {
     /**
      * The combos of a key run at once, so that break-macro can stop a macro. What the key sends
      * to the OS goes after the keys that a macro sends after its wait: else the OS would get it
-     * between them.
+     * between them. A key event that comes during a hint build waits until the build ends: else
+     * its combos could render the hints again in the middle of the build.
      */
     public EatAndRegurgitates keyEvent(KeyEvent keyEvent) {
+        if (hintManager.hintMeshBuildRunning() || !bufferedKeyEvents.isEmpty()) {
+            bufferedKeyEvents.add(keyEvent);
+            return mustBeEatenOnly;
+        }
         boolean deferred = macroPlayer.osMovesWaiting();
         EatAndRegurgitates eatAndRegurgitates = processKeyEvent(keyEvent);
         List<KeyEvent> keyEventsForOs = keyEventsForOs(keyEvent, eatAndRegurgitates);
@@ -179,6 +189,23 @@ public class KeyboardManager {
         }
         sendOrDeferKeyEventsForOs(keyEventsForOs);
         return mustBeEatenOnly;
+    }
+
+    /** The platform ate these key events: the OS gets what they give it from mousemaster. */
+    private void replayBufferedKeyEvents() {
+        while (!bufferedKeyEvents.isEmpty())
+            replayKeyEvent(bufferedKeyEvents.removeFirst());
+    }
+
+    private void replayKeyEvent(KeyEvent keyEvent) {
+        boolean deferred = macroPlayer.osMovesWaiting();
+        List<KeyEvent> keyEventsForOs = keyEventsForOs(keyEvent, processKeyEvent(keyEvent));
+        if (keyEvent.isRelease() && !releases(keyEventsForOs, keyEvent.key()))
+            keysPressedInOs.remove(keyEvent.key());
+        if (deferred)
+            sendOrDeferKeyEventsForOs(keyEventsForOs);
+        else
+            sendKeyEventsForOsInOrder(keyEventsForOs);
     }
 
     /**

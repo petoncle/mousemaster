@@ -815,6 +815,11 @@ public class WindowsOverlay implements Overlay {
         return hintMeshRenderer.buildPending();
     }
 
+    @Override
+    public boolean hintMeshBuildRunning() {
+        return hintMeshRenderer.buildRunning();
+    }
+
     void mouseMoved(WinDef.POINT mousePosition) {
         if (indicatorIsCursor) {
             // The OS moves the cursor; only re-install when the scale of the image changes or a

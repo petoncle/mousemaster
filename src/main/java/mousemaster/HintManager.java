@@ -1080,6 +1080,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                             .isEmpty());
     }
 
+    public boolean hintMeshBuildRunning() {
+        return overlay.hintMeshBuildRunning();
+    }
+
     public boolean waitingForUiElements() {
         return pendingUiHintQuery != null;
     }

@@ -2,8 +2,10 @@ package mousemaster;
 
 import mousemaster.KeyboardManager.EatAndRegurgitates;
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -86,7 +88,12 @@ class TypedKeyKeyboardTest {
             public void clearEarlyReleaseForQueuedPress(Key key) {
             }
         };
-        keyboardManager = new KeyboardManager(comboWatcher, null,
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
+        keyboardManager = new KeyboardManager(comboWatcher,
+                new HintManager(configuration.positionHistoryConfigurationByName(), null, null,
+                        overlay, null, null, null, null),
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), () -> now);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());

@@ -60,6 +60,9 @@ public interface Overlay {
 
     boolean hintMeshBuildPending();
 
+    /** A deferred build runs. It pumps messages, so a key event can come during it. */
+    boolean hintMeshBuildRunning();
+
     void animateHintMatch(Hint hint);
 
     void stopHintMatchAnimation();
