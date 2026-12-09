@@ -215,6 +215,7 @@ public interface ExtendedUser32 extends User32 {
     boolean EmptyClipboard();
     Pointer SetClipboardData(int uFormat, Pointer hMem);
     boolean CloseClipboard();
+    int GetClipboardSequenceNumber();
     int CF_UNICODETEXT = 13;
 
 }

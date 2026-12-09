@@ -1,5 +1,6 @@
 package mousemaster.platform.macos;
 
+import mousemaster.ClipboardWatcher;
 import mousemaster.Clock;
 import mousemaster.Key;
 import mousemaster.KeyEvent;
@@ -93,6 +94,7 @@ public class MacosPlatform implements Platform {
     private IndicatorManager indicatorManager;
     private HintManager hintManager;
     private QPoint lastMousePosition;
+    private ClipboardWatcher clipboardWatcher;
     private boolean wasPressingPhysicalButton;
     private Pointer autoreleasePool = objectiveC.objc_autoreleasePoolPush();
     private boolean grabPaused;
@@ -259,6 +261,7 @@ public class MacosPlatform implements Platform {
             keyboardManager.regurgitatePressedKeys();
         }
         wasPressingPhysicalButton = pressingPhysicalButton;
+        clipboardWatcher.update(pasteboardChangeCount(), clock.now(), this::clipboardText);
         long sleepMillis =
                 overlay.hintTransitionAnimating() || zoomManager.animating() ||
                 indicatorManager.animating() || hintManager.waitingForUiElements() ||
@@ -284,6 +287,8 @@ public class MacosPlatform implements Platform {
         MacosWindow.makeAccessoryApplication();
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
+        clipboardWatcher = new ClipboardWatcher(keyboardManager::clipboardTextNeeded,
+                keyboardManager::clipboardChanged);
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;
@@ -584,8 +589,7 @@ public class MacosPlatform implements Platform {
 
     @Override
     public void setClipboardText(String text) {
-        Pointer pasteboard = objectiveC.objc_msgSend(objectiveC.objc_getClass("NSPasteboard"),
-                objectiveC.sel_registerName("generalPasteboard"));
+        Pointer pasteboard = generalPasteboard();
         objectiveC.objc_msgSend(pasteboard, objectiveC.sel_registerName("clearContents"));
         Pointer string = MacosAccessibility.string(text);
         objectiveC.objc_msgSend(pasteboard, objectiveC.sel_registerName("setString:forType:"),
@@ -593,6 +597,17 @@ public class MacosPlatform implements Platform {
                                      .getGlobalVariableAddress("NSPasteboardTypeString")
                                      .getPointer(0));
         CoreFoundation.INSTANCE.CFRelease(string);
+        clipboardWatcher.textCopiedByCommand(pasteboardChangeCount(), text);
+    }
+
+    private long pasteboardChangeCount() {
+        return Pointer.nativeValue(objectiveC.objc_msgSend(generalPasteboard(),
+                objectiveC.sel_registerName("changeCount")));
+    }
+
+    private Pointer generalPasteboard() {
+        return objectiveC.objc_msgSend(objectiveC.objc_getClass("NSPasteboard"),
+                objectiveC.sel_registerName("generalPasteboard"));
     }
 
     @Override

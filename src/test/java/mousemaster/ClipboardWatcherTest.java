@@ -1,0 +1,70 @@
+package mousemaster;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class ClipboardWatcherTest {
+
+    private final List<String> receivedTexts = new ArrayList<>();
+    private boolean textNeeded = true;
+    private final ClipboardWatcher watcher =
+            new ClipboardWatcher(() -> textNeeded, receivedTexts::add);
+    private String clipboardText = "a";
+    private int readCount;
+
+    private void update(long changeCount, long millis) {
+        watcher.update(changeCount, Instant.EPOCH.plusMillis(millis), () -> {
+            readCount++;
+            return clipboardText;
+        });
+    }
+
+    @Test
+    void aChangeIsReadOnceTheClipboardHasNotChangedFor100Milliseconds() {
+        update(1, 0);
+        update(1, 99);
+        assertEquals(0, readCount);
+        update(1, 100);
+        update(1, 300);
+        assertEquals(1, readCount);
+        assertEquals(List.of("a"), receivedTexts);
+    }
+
+    /** An app that writes the clipboard in two steps makes two changes. */
+    @Test
+    void aNewChangeStartsTheWaitAgain() {
+        update(1, 0);
+        clipboardText = "b";
+        update(2, 80);
+        update(2, 120);
+        assertEquals(0, readCount);
+        update(2, 180);
+        assertEquals(List.of("b"), receivedTexts);
+    }
+
+    @Test
+    void aChangeIsReadOnlyWhenTheCombosNeedTheText() {
+        textNeeded = false;
+        update(1, 0);
+        update(1, 500);
+        assertEquals(0, readCount);
+        textNeeded = true;
+        update(1, 600);
+        assertEquals(List.of("a"), receivedTexts);
+    }
+
+    @Test
+    void theTextThatACommandCopiesIsNotRead() {
+        watcher.textCopiedByCommand(1, "x\n");
+        update(1, 0);
+        update(1, 500);
+        assertEquals(0, readCount);
+        assertEquals(List.of("x\n"), receivedTexts);
+    }
+
+}

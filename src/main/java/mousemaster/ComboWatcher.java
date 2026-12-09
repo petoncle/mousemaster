@@ -53,6 +53,8 @@ public class ComboWatcher {
     private boolean lastPressFollowedDeadKey;
     private Set<Key> currentModePressedPreconditionKeys;
     private Set<Key> currentModeSequenceKeys = Set.of();
+    private final Map<String, Set<Key>> comboKeysByModeName;
+    private Set<Key> currentModeComboKeys = Set.of();
     private List<ModeListener> modeListeners;
     private List<ComboListener> comboListeners = List.of();
     private Mode baseMode;
@@ -245,10 +247,12 @@ public class ComboWatcher {
         this.comboPreparation = ComboPreparation.empty();
         Map<String, Set<Key>> preconditionKeysByModeName = new HashMap<>();
         Map<String, Set<Key>> sequenceKeysByModeName = new HashMap<>();
+        Map<String, Set<Key>> comboKeysByModeName = new HashMap<>();
         Set<Key> sequenceModifierKeys = new HashSet<>();
         for (Mode mode : modeMap.modes()) {
             Set<Key> keys = new HashSet<>();
             Set<Key> sequenceKeys = new HashSet<>();
+            Set<Key> comboKeys = new HashSet<>();
             for (Combo combo : mode.comboMap().commandsByCombo().keySet()) {
                 keys.addAll(combo.precondition()
                                  .keyPrecondition()
@@ -258,12 +262,17 @@ public class ComboWatcher {
                 keys.addAll(preconditionModifierKeys(combo));
                 sequenceKeys.addAll(combo.sequence().allKeys());
                 sequenceModifierKeys.addAll(combo.sequence().modifierKeys());
+                comboKeys.addAll(combo.precondition().keyPrecondition().unpressedKeySet());
             }
             preconditionKeysByModeName.put(mode.name(), keys);
             sequenceKeysByModeName.put(mode.name(), sequenceKeys);
+            comboKeys.addAll(keys);
+            comboKeys.addAll(sequenceKeys);
+            comboKeysByModeName.put(mode.name(), comboKeys);
         }
         this.pressedPreconditionKeysByModeName = preconditionKeysByModeName;
         this.sequenceKeysByModeName = sequenceKeysByModeName;
+        this.comboKeysByModeName = comboKeysByModeName;
         this.sequenceModifierKeys = sequenceModifierKeys;
         Set<Key> allPressedComboPreconditionKeys = new HashSet<>(pressedComboPreconditionKeys);
         preconditionKeysByModeName.values().forEach(allPressedComboPreconditionKeys::addAll);
@@ -397,6 +406,15 @@ public class ComboWatcher {
         activeScreen = newActiveScreen;
         for (Map.Entry<Key, ScreenFilter> entry : screenFilterByKey.entrySet())
             setVirtualKeyPressed(entry.getKey(), entry.getValue().matches(newActiveScreen));
+    }
+
+    /** A combo of the current mode has the key in its precondition or in its sequence. */
+    public boolean currentModeUses(Key key) {
+        return currentModeComboKeys.contains(key);
+    }
+
+    public void setClipboardLinesVirtualKeyPressed(boolean pressed) {
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_CLIPBOARD_LINES, pressed);
     }
 
     public void setCapslockOn(boolean capslockOn) {
@@ -2099,6 +2117,7 @@ public class ComboWatcher {
         currentModePressedPreconditionKeys =
                 pressedPreconditionKeysByModeName.getOrDefault(newMode.name(), Set.of());
         currentModeSequenceKeys = sequenceKeysByModeName.getOrDefault(newMode.name(), Set.of());
+        currentModeComboKeys = comboKeysByModeName.getOrDefault(newMode.name(), Set.of());
         computePreconditionOnlyByPropertyPath();
         if (!refreshPreconditionOnlyMutations(activeApp))
             notifyMutatedMode();

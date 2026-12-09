@@ -62,6 +62,8 @@ public final class BuiltInVirtualKey {
             new Key("ismatchtextempty", null, null);
     public static final Key IS_NO_MATCH =
             new Key("isnomatch", null, null);
+    public static final Key IS_CLIPBOARD_LINES =
+            new Key("isclipboardlines", null, null);
 
     public static final Key IS_ENTERING_MODE = new Key("isenteringmode", null, null);
     public static final Key IS_LEAVING_MODE = new Key("isleavingmode", null, null);
@@ -77,7 +79,8 @@ public final class BuiltInVirtualKey {
                     IS_OVERLAY_AREA_MOVING, IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING,
                     IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_KEY_REPEATING, IS_DARK_THEME,
                     IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY, IS_MATCH_TEXT_EMPTY,
-                    IS_NO_MATCH, IS_ENTERING_MODE, IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
+                    IS_NO_MATCH, IS_CLIPBOARD_LINES, IS_ENTERING_MODE, IS_LEAVING_MODE,
+                    IS_WINDOWS, IS_MACOS);
 
     public static final Set<String> STATIC_KEY_NAMES =
             STATIC_KEYS.stream().map(Key::name).collect(Collectors.toUnmodifiableSet());

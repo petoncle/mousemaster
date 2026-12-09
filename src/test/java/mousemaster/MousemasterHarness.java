@@ -178,7 +178,7 @@ class MousemasterHarness {
 
     /** A text field at the top left that takes the left presses and the keys. */
     void showApp(List<String> lines) {
-        app = new FakeTextApp(lines);
+        app = new FakeTextApp(lines, () -> clipboardText);
         setBlocks(List.of(app.block()));
     }
 
@@ -354,8 +354,14 @@ class MousemasterHarness {
         return clipboardText;
     }
 
+    /** As the platform, tells us that the clipboard changed. */
     void setClipboardText(String clipboardText) {
         this.clipboardText = clipboardText;
+        keyboardManager.clipboardChanged(clipboardText);
+    }
+
+    boolean clipboardTextNeeded() {
+        return keyboardManager.clipboardTextNeeded();
     }
 
     String modeName() {
@@ -641,6 +647,7 @@ class MousemasterHarness {
             case "clipboardText" -> clipboardText;
             case "setClipboardText" -> {
                 clipboardText = (String) args[0];
+                keyboardManager.clipboardChanged(clipboardText);
                 yield null;
             }
             case "reset" -> {

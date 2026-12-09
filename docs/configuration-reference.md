@@ -2416,6 +2416,11 @@ search-mode.delete-field-to.previous-character=+backspace
   be `clipboard-register`: the configuration does not load.
 - **`set-paste-source-to.<register>`**: `paste.field` takes its text from this register until
   the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
+- The built-in virtual key `isclipboardlines` is pressed while the text of the clipboard ends with
+  a line break, as the text that `copy.range` copies with a `range-unit` of `line`. A macro that
+  pastes with the keys of the app can then put the text on a line of its own. The text that
+  another app copies is read only in a mode whose combos use `isclipboardlines`, 100 ms after
+  the last change of the clipboard: a read during a copy can make the copy fail.
 - When one key event runs one of these two commands and field commands, the command runs first:
   `set-copy-destination-to.search-register=+enter` and `copy.field=+enter` copy the field into
   `search-register`.

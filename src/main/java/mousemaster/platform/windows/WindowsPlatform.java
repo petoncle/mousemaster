@@ -58,6 +58,7 @@ public class WindowsPlatform implements Platform {
     private WinUser.HHOOK mouseHook;
     private final BlockingQueue<WinDef.POINT> mousePositionQueue = new LinkedBlockingDeque<>();
     private final AtomicBoolean mouseWheeled = new AtomicBoolean();
+    private ClipboardWatcher clipboardWatcher;
     private WinDef.POINT lastMousePosition;
     private KeyEvent lastNotEatenKeyEvent;
     /**
@@ -168,6 +169,8 @@ public class WindowsPlatform implements Platform {
         }
         if (mouseWheeled.getAndSet(false))
             hintManager.mouseWheeled();
+        clipboardWatcher.update(ExtendedUser32.INSTANCE.GetClipboardSequenceNumber(),
+                clock.now(), this::clipboardText);
         pumpEvents();
         // A frame is painted on the first iteration after its frame interval, so this sleep
         // sets how late a frame can be.
@@ -207,6 +210,8 @@ public class WindowsPlatform implements Platform {
         }
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
+        clipboardWatcher = new ClipboardWatcher(keyboardManager::clipboardTextNeeded,
+                keyboardManager::clipboardChanged);
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;
@@ -473,6 +478,8 @@ public class WindowsPlatform implements Platform {
         ExtendedKernel32.INSTANCE.GlobalUnlock(memory);
         ExtendedUser32.INSTANCE.SetClipboardData(ExtendedUser32.CF_UNICODETEXT, memory);
         ExtendedUser32.INSTANCE.CloseClipboard();
+        clipboardWatcher.textCopiedByCommand(
+                ExtendedUser32.INSTANCE.GetClipboardSequenceNumber(), text);
     }
 
     /**

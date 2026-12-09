@@ -80,6 +80,14 @@ public class KeyboardManager {
         this.modeController = modeController;
     }
 
+    public void clipboardChanged(String clipboardText) {
+        comboWatcher.setClipboardLinesVirtualKeyPressed(clipboardText.endsWith("\n"));
+    }
+
+    public boolean clipboardTextNeeded() {
+        return comboWatcher.currentModeUses(BuiltInVirtualKey.IS_CLIPBOARD_LINES);
+    }
+
     public void setCapslockOn(boolean capslockOn) {
         comboWatcher.setCapslockOn(capslockOn);
     }

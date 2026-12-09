@@ -4,11 +4,14 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * A text field on the character grid of the harness, at the top left of the screen: a left press
  * puts the caret between two characters, and the keys edit the text as a text field does.
  * Ctrl+Backspace deletes the word before the caret, and Shift+Home selects to the line start.
+ * Enter gives the new line the indent of the text before the caret, as a code editor does, and
+ * Ctrl+V pastes the clipboard over the selection.
  */
 class FakeTextApp {
 
@@ -17,11 +20,13 @@ class FakeTextApp {
 
     private final List<StringBuilder> lines = new ArrayList<>();
     private final Set<Key> pressedModifierKeys = new HashSet<>();
+    private final Supplier<String> clipboard;
     private int caretLineIndex;
     private int caretColumn;
     private int selectionAnchorColumn = -1;
 
-    FakeTextApp(List<String> lines) {
+    FakeTextApp(List<String> lines, Supplier<String> clipboard) {
+        this.clipboard = clipboard;
         for (String line : lines)
             this.lines.add(new StringBuilder(line));
     }
@@ -74,6 +79,11 @@ class FakeTextApp {
         }
         else if (key.equals(Key.backspace) && caretColumn > 0)
             line.deleteCharAt(--caretColumn);
+        else if (key.equals(Key.backspace) && caretLineIndex > 0) {
+            StringBuilder lineAbove = lines.get(--caretLineIndex);
+            caretColumn = lineAbove.length();
+            lineAbove.append(lines.remove(caretLineIndex + 1));
+        }
         else if (key.equals(Key.home)) {
             if (shift)
                 selectionAnchorColumn = caretColumn;
@@ -81,21 +91,40 @@ class FakeTextApp {
         }
         else if (key.equals(Key.end))
             caretColumn = line.length();
-        else if (key.equals(Key.enter)) {
-            lines.add(caretLineIndex + 1, new StringBuilder(line.substring(caretColumn)));
-            line.setLength(caretColumn);
-            caretLineIndex++;
-            caretColumn = 0;
-        }
+        else if (key.equals(Key.enter))
+            breakLine(line.substring(0, caretColumn).replaceAll("\\S.*", ""));
         else if (key.equals(Key.rightarrow))
             caretColumn = Math.min(line.length(), caretColumn + 1);
         else if (key.equals(Key.uparrow)) {
             caretLineIndex = Math.max(0, caretLineIndex - 1);
             caretColumn = Math.min(caretColumn, lines.get(caretLineIndex).length());
         }
+        else if (key.name().equals("v") && ctrl) {
+            if (anchorColumn >= 0)
+                line.delete(caretColumn, anchorColumn);
+            paste(clipboard.get());
+        }
         else if (!ctrl && (key.equals(Key.space) || key.name().length() == 1)) {
             String character = key.equals(Key.space) ? " " : key.name();
             line.insert(caretColumn++, shift ? character.toUpperCase() : character);
+        }
+    }
+
+    private void breakLine(String indent) {
+        StringBuilder line = lines.get(caretLineIndex);
+        lines.add(caretLineIndex + 1, new StringBuilder(indent + line.substring(caretColumn)));
+        line.setLength(caretColumn);
+        caretLineIndex++;
+        caretColumn = indent.length();
+    }
+
+    private void paste(String text) {
+        String[] pastedLines = text.split("\n", -1);
+        for (int lineIndex = 0; lineIndex < pastedLines.length; lineIndex++) {
+            if (lineIndex > 0)
+                breakLine("");
+            lines.get(caretLineIndex).insert(caretColumn, pastedLines[lineIndex]);
+            caretColumn += pastedLines[lineIndex].length();
         }
     }
 
