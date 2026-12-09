@@ -4,11 +4,16 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The insert keys of the vim mode on a text field: the keys go to the app until Escape. */
+/**
+ * The keys of the vim mode that edit a text field: the insert keys, after which the keys go to
+ * the app until Escape, and undo and redo.
+ */
 class EditSequenceTest {
 
     private static final List<String> lines = List.of(
@@ -116,6 +121,42 @@ class EditSequenceTest {
         MousemasterHarness harness = open(0, 4);
         harness.keys("i x y z +leftctrl h h -leftctrl wait-100");
         assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void uSendsTheUndoKeysOfTheAppThenScansTheText() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("u wait-200");
+        assertEquals(osMoves("+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
+        assertEquals(1, scanCount(harness));
+    }
+
+    @Test
+    void aCountSendsTheUndoKeysThatManyTimesAndScansOnce() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("3 u wait-200");
+        assertEquals(osMoves("+leftctrl +z -z -leftctrl +leftctrl +z -z -leftctrl " +
+                             "+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
+        assertEquals(1, scanCount(harness));
+    }
+
+    @Test
+    void ctrlRAndGPlusRedoAndGMinusUndoes() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("+leftctrl r -leftctrl wait-200 g plus wait-200 g minus wait-200");
+        assertEquals(osMoves("+leftctrl +y -y -leftctrl +leftctrl +y -y -leftctrl " +
+                             "+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
+    }
+
+    private static int scanCount(MousemasterHarness harness) {
+        return Collections.frequency(harness.ranCommands(), new Command.Scan());
+    }
+
+    private static List<ResolvedKeyMacroMove> osMoves(String moves) {
+        return Arrays.stream(moves.split(" "))
+                     .map(move -> new ResolvedKeyMacroMove(Key.ofName(move.substring(1)),
+                             move.startsWith("+"), MacroMoveDestination.OS))
+                     .toList();
     }
 
     private static MousemasterHarness open(int lineIndex, int column) throws IOException {
