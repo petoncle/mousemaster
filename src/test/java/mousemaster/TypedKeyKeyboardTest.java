@@ -159,7 +159,8 @@ class TypedKeyKeyboardTest {
                              .findFirst()
                              .orElseThrow();
         macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null);
-        macroPlayer.update(0.01);
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
+            macroPlayer.update(0.01);
         assertEquals("[+leftshift, +/, -/, -leftshift]", sentMoves.toString());
     }
 

@@ -1191,6 +1191,9 @@ public class ComboWatcher {
             if (combosBlockedFromRerunningCommand.contains(combo) &&
                 (event == null || lastMoveSetIsWait || lastMoveIsWaitingMove))
                 continue;
+            // A key that the wait ignores keeps the wait: it does not start a second one.
+            if ((lastMoveSetIsWait || lastMoveIsWaitingMove) && waitingForLastMove(combo))
+                continue;
             if (lastMoveSetIsWait &&
                 combo.sequence().moveSets().getLast() instanceof WaitMoveSet lastWaitMoveSet) {
                 // Wait as last move: all event-based moves matched, now wait.
@@ -2222,6 +2225,13 @@ public class ComboWatcher {
             return;
         for (ModeListener listener : modeListeners)
             listener.combosRan();
+    }
+
+    private boolean waitingForLastMove(Combo combo) {
+        for (ComboWaitingForLastMoveToComplete waiting : combosWaitingForLastMoveToComplete)
+            if (waiting.comboAndCommands.combo == combo && waiting.comboMode.equals(baseMode))
+                return true;
+        return false;
     }
 
      private static final class ComboWaitingForLastMoveToComplete {

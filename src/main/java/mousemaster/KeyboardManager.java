@@ -168,13 +168,16 @@ public class KeyboardManager {
             mustBeEatenOnly = new EatAndRegurgitates(true, List.of());
 
     /**
-     * The combos of a key run at once, so that break-macro can stop a macro. What the key sends
-     * to the OS goes after the keys that a macro sends after its wait: else the OS would get it
-     * between them. A key event that comes during a hint build waits until the build ends: else
-     * its combos could render the hints again in the middle of the build.
+     * The combos of a key run at once, so that break-macro can stop a macro during its wait.
+     * What the key sends to the OS goes after the keys that a macro sends after its wait: else
+     * the OS would get it between them. A key event waits while a macro plays the moves of a
+     * parallel: its combos then see what all these moves did, such as a switch to another mode.
+     * It also waits during a hint build: else its combos could render the hints again in the
+     * middle of the build.
      */
     public EatAndRegurgitates keyEvent(KeyEvent keyEvent) {
-        if (hintManager.hintMeshBuildRunning() || !bufferedKeyEvents.isEmpty()) {
+        if (hintManager.hintMeshBuildRunning() || macroPlayer.playingParallel() ||
+            !bufferedKeyEvents.isEmpty()) {
             bufferedKeyEvents.add(keyEvent);
             return mustBeEatenOnly;
         }
@@ -193,7 +196,7 @@ public class KeyboardManager {
 
     /** The platform ate these key events: the OS gets what they give it from mousemaster. */
     private void replayBufferedKeyEvents() {
-        while (!bufferedKeyEvents.isEmpty())
+        while (!bufferedKeyEvents.isEmpty() && !macroPlayer.playingParallel())
             replayKeyEvent(bufferedKeyEvents.removeFirst());
     }
 

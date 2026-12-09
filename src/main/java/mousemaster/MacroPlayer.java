@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public class MacroPlayer {
 
@@ -74,6 +75,12 @@ public class MacroPlayer {
         private int currentIndex = -1;
         private double remainingWait;
         private boolean advanced;
+        /**
+         * The moves of the current parallel after a move to the OS. They play at the next
+         * update: when Ctrl+V and Backspace come in one SendInput, Notepad on Windows 11 can do
+         * the Backspace first.
+         */
+        private List<ResolvedMacroMove> waitingMoves = List.of();
         private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
@@ -111,7 +118,8 @@ public class MacroPlayer {
                 // Its moves can stop it with break-macro.
                 if (macroSendingToOs != null &&
                     macroSendingToOs.currentIndex ==
-                    macroSendingToOs.macro.output().parallels().size() - 1) {
+                    macroSendingToOs.macro.output().parallels().size() - 1 &&
+                    macroSendingToOs.waitingMoves.isEmpty()) {
                     macroSendingToOs = null;
                     processDeferredReleases();
                 }
@@ -147,12 +155,18 @@ public class MacroPlayer {
                macroSendingToOs != null && osMovesLeft(macroSendingToOs);
     }
 
+    /** A macro plays the moves of a parallel in more than one update. */
+    public boolean playingParallel() {
+        return macroSendingToOs != null && !macroSendingToOs.waitingMoves.isEmpty();
+    }
+
     private static boolean osMovesLeft(MacroInProgress inProgress) {
         List<ResolvedMacroParallel> parallels = inProgress.macro.output().parallels();
-        return parallels.subList(inProgress.currentIndex + 1, parallels.size())
-                        .stream()
-                        .flatMap(parallel -> parallel.moves().stream())
-                        .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
+        return Stream.concat(inProgress.waitingMoves.stream(),
+                             parallels.subList(inProgress.currentIndex + 1, parallels.size())
+                                      .stream()
+                                      .flatMap(parallel -> parallel.moves().stream()))
+                     .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
     }
 
     /** keyEventsForOs go after the macro that is the last to send moves to the OS. */
@@ -309,6 +323,12 @@ public class MacroPlayer {
 
     private boolean advance(MacroInProgress inProgress, double delta,
                             boolean playElapsedParallels) {
+        if (!inProgress.waitingMoves.isEmpty()) {
+            playMoves(inProgress, inProgress.waitingMoves);
+            // The wait of the parallel starts after its last move.
+            inProgress.advanced = true;
+            return !stopped(inProgress);
+        }
         // Part of the first update's delta passed before the macro started: its first wait
         // does not count it.
         if (inProgress.advanced)
@@ -336,11 +356,7 @@ public class MacroPlayer {
             inProgress.remainingWait =
                     playElapsedParallels ? inProgress.remainingWait + wait : wait;
             logger.debug("Executing macro parallel: " + parallel);
-            if (!parallel.moves().isEmpty()) {
-                executeParallel(inProgress, parallel);
-                if (!osMovesLeft(inProgress))
-                    sendDeferredKeyEventsForOs(inProgress);
-            }
+            playMoves(inProgress, expandTypedKeyMoves(parallel.moves()));
             if (stopped(inProgress)) {
                 parallelLeft = false;
                 break;
@@ -389,10 +405,20 @@ public class MacroPlayer {
         return inProgress != macroSendingToOs && !macrosSendingNothingToOs.contains(inProgress);
     }
 
-    private void executeParallel(MacroInProgress inProgress, ResolvedMacroParallel parallel) {
-        // Batch OS moves (key moves and string moves).
+    private void playMoves(MacroInProgress inProgress, List<ResolvedMacroMove> moves) {
+        inProgress.waitingMoves = List.of();
+        // A tap that replaces a press goes in one SendInput.
         List<ResolvedMacroMove> osMoves = new ArrayList<>();
-        for (ResolvedMacroMove move : expandTypedKeyMoves(parallel.moves())) {
+        boolean osMovesSent = false;
+        for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
+            ResolvedMacroMove move = moves.get(moveIndex);
+            if (move.destination() == MacroMoveDestination.OS &&
+                (osMovesSent || !osMoves.isEmpty())) {
+                if (!osMoves.isEmpty())
+                    keyboard.sendMovesInOrder(osMoves, true);
+                inProgress.waitingMoves = moves.subList(moveIndex, moves.size());
+                return;
+            }
             switch (move) {
                 case StringMacroMove stringMove -> {
                     osMoves.add(stringMove);
@@ -401,6 +427,7 @@ public class MacroPlayer {
                     if (!osMoves.isEmpty()) {
                         keyboard.sendMovesInOrder(osMoves, true);
                         osMoves.clear();
+                        osMovesSent = true;
                     }
                     if (comboWatcher.runCommands(List.of(commandMove.command()), false,
                             inProgress.comboCompletingKey))
@@ -473,6 +500,7 @@ public class MacroPlayer {
                         if (!osMoves.isEmpty()) {
                             keyboard.sendMovesInOrder(osMoves, true);
                             osMoves.clear();
+                            osMovesSent = true;
                         }
                         if (keyMove.press())
                             inProgress.comboWatcherPressedKeys.add(keyMove.key());
@@ -492,6 +520,8 @@ public class MacroPlayer {
         if (!osMoves.isEmpty()) {
             keyboard.sendMovesInOrder(osMoves, true);
         }
+        if (!osMovesLeft(inProgress))
+            sendDeferredKeyEventsForOs(inProgress);
     }
 
 }

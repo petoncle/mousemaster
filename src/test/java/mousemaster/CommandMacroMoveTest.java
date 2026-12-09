@@ -123,6 +123,10 @@ class CommandMacroMoveTest {
     void aCommandRunsInItsPlaceAmongTheKeysOfTheOutput() {
         load("idle-mode.macro.x=+a -> +b @to.other-mode -b", "other-mode.to.idle-mode=+esc");
         press("a");
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
+                new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a"))),
+                timeline);
         macroPlayer.update(0.01);
         assertEquals(List.of(
                 new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
@@ -232,12 +236,69 @@ class CommandMacroMoveTest {
         load("idle-mode.macro.undo=+a -> +leftctrl +z -z -leftctrl wait-100 " +
              "+leftctrl +z -z -leftctrl");
         press("a");
-        update(0.02);
+        for (int updateIndex = 0; updateIndex < 4; updateIndex++)
+            update(0.02);
         press("leftctrl");
-        for (int updateIndex = 0; updateIndex < 10; updateIndex++)
+        for (int updateIndex = 0; updateIndex < 20; updateIndex++)
             update(0.02);
         assertEquals(osMoves("+leftctrl +z -z -leftctrl +leftctrl +z -z -leftctrl +leftctrl"),
                 timeline);
+    }
+
+    /** When the keys come all at once, Notepad on Windows 11 can do a Backspace before the
+     *  Ctrl+V that comes before it. */
+    @Test
+    void aMacroSendsOneMoveToTheOsAtEachUpdate() {
+        load("idle-mode.macro.paste=+a -> +leftctrl +v -v -leftctrl");
+        press("a");
+        assertEquals(osMoves("+leftctrl"), timeline);
+        update(0.001);
+        assertEquals(osMoves("+leftctrl +v"), timeline);
+        update(0.001);
+        update(0.001);
+        assertEquals(osMoves("+leftctrl +v -v -leftctrl"), timeline);
+    }
+
+    /** y comes during the wait: Ctrl+Y would redo. */
+    @Test
+    void aKeyDuringTheWaitOfAMacroReachesTheOsAfterTheLastKeyOfTheNextParallel() {
+        load("idle-mode.macro.paste=+a -> 'x' wait-100 +leftctrl +v -v -leftctrl");
+        press("a");
+        update(0.02);
+        press("y");
+        release("y");
+        for (int updateIndex = 0; updateIndex < 20; updateIndex++)
+            update(0.02);
+        List<Object> expected = new ArrayList<>(List.of(new StringMacroMove("x")));
+        expected.addAll(osMoves("+leftctrl +v -v -leftctrl +y -y"));
+        assertEquals(expected, timeline);
+    }
+
+    /** x comes between +b and -b: its combo runs in other-mode, after the switch of the macro. */
+    @Test
+    void aKeyDuringTheMovesOfAParallelRunsItsCombosAfterThem() {
+        load("idle-mode.macro.switch=+a -> +b -b @to.other-mode", "other-mode.to.idle-mode=+x");
+        press("a");
+        press("x");
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
+            update(0.001);
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("b"), false, MacroMoveDestination.OS),
+                new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a")),
+                new RanCommand(new Command.SwitchMode("idle-mode"), Key.ofName("x"))),
+                timeline);
+    }
+
+    @Test
+    void aKeyBetweenTwoMovesOfAMacroReachesTheOsAfterTheLastMove() {
+        load("idle-mode.macro.paste=+a -> +leftctrl +v -v -leftctrl");
+        press("a");
+        press("x");
+        release("x");
+        for (int updateIndex = 0; updateIndex < 5; updateIndex++)
+            update(0.001);
+        assertEquals(osMoves("+leftctrl +v -v -leftctrl +x -x"), timeline);
     }
 
     /** The combo of j ends during the wait, and gives j back to the OS after the macro. */

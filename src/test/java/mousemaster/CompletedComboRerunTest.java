@@ -130,6 +130,21 @@ class CompletedComboRerunTest {
                 middleButtonCommands());
     }
 
+    /** The press switches to a mode with the same hold combo: the hold completes there. */
+    @Test
+    void aHoldCompletesInTheModeThatItsPressSwitchesTo() {
+        load("idle-mode.to.normal-mode=+f8",
+                "_hold-mode.press.middle=+k-250",
+                "normal-mode=_hold-mode",
+                "normal-mode.to.other-mode=+k",
+                "other-mode=_hold-mode");
+        tap("f8");
+        comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("k")));
+        assertEquals(modeMap.get("other-mode"), comboWatcher.getMutatedMode());
+        tick(300);
+        assertEquals(List.of(new Command.PressMiddle()), middleButtonCommands());
+    }
+
     /** The next tap presses the button again: the block is lifted by its key events. */
     @Test
     void theNextTapRunsTheComboAgain() {
