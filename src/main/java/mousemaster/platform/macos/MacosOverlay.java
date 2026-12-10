@@ -51,7 +51,8 @@ public class MacosOverlay implements Overlay {
     private Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey = Map.of();
     private List<IndicatorRenderer.WindowLayerGroup> currentWindowLayerGroups = List.of();
     private Map<Set<String>, IndicatorRenderer> anchoredIndicatorRendererByLayerNames = Map.of();
-    private List<MacosIndicatorWindow> orderedIndicatorWindows = List.of();
+    private List<MacosIndicatorWindow> orderedIndicatorWindowsAboveOverlay = List.of();
+    private List<MacosIndicatorWindow> orderedIndicatorWindowsBelowOverlay = List.of();
     private final Map<MacosIndicatorWindow, Long> levelByIndicatorWindow = new HashMap<>();
     private boolean indicatorExcludedFromCapture;
     private boolean hintMeshExcludedFromCapture;
@@ -245,6 +246,8 @@ public class MacosOverlay implements Overlay {
             Map<Point, HintRectangles> hintRectanglesByPoint, QPoint mousePosition) {
         Set<Screen> screens = MacosScreens.screens();
         List<MacosIndicatorWindow> windows = new ArrayList<>();
+        List<MacosIndicatorWindow> indicatorWindowsAboveOverlay = new ArrayList<>();
+        List<MacosIndicatorWindow> indicatorWindowsBelowOverlay = new ArrayList<>();
         anchoredIndicatorRendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
                 windowLayerGroups, anchoredIndicatorRendererByLayerNames,
                 followingIndicatorRenderer);
@@ -275,14 +278,26 @@ public class MacosOverlay implements Overlay {
                                 MacosWindow.aboveOverlayLevel);
                 window.show(images, screen);
                 windows.add(window);
+                (windowLayerGroup.belowOverlay() ? indicatorWindowsBelowOverlay :
+                        indicatorWindowsAboveOverlay).add(window);
             }
         }
         clearIndicatorWindows(windows);
-        // Within a level, the window ordered front last is drawn on top.
-        if (!windows.equals(orderedIndicatorWindows))
+        // A window that draws nothing stays in the order. Within a level, the window ordered
+        // front last is drawn on top.
+        if (!orderedIndicatorWindowsAboveOverlay.stream()
+                                                .filter(indicatorWindowsAboveOverlay::contains)
+                                                .toList()
+                                                .equals(indicatorWindowsAboveOverlay) ||
+            !orderedIndicatorWindowsBelowOverlay.stream()
+                                                .filter(indicatorWindowsBelowOverlay::contains)
+                                                .toList()
+                                                .equals(indicatorWindowsBelowOverlay)) {
             for (MacosIndicatorWindow window : windows)
                 MacosWindow.orderFront(window);
-        orderedIndicatorWindows = windows;
+            orderedIndicatorWindowsAboveOverlay = indicatorWindowsAboveOverlay;
+            orderedIndicatorWindowsBelowOverlay = indicatorWindowsBelowOverlay;
+        }
         currentWindowLayerGroups = windowLayerGroups;
         this.indicatorByCopyKey = indicatorByCopyKey;
     }

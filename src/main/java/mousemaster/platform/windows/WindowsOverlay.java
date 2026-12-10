@@ -46,8 +46,8 @@ public class WindowsOverlay implements Overlay {
             anchoredIndicatorRendererByCopyKey = new LinkedHashMap<>();
     private Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey = Map.of();
     private List<IndicatorRenderer.WindowLayerGroup> currentWindowLayerGroups = List.of();
-    private List<WindowsLayeredWindow> indicatorWindowsAboveOverlay = List.of();
-    private List<WindowsLayeredWindow> indicatorWindowsBelowOverlay = List.of();
+    private List<WindowsLayeredWindow> orderedIndicatorWindowsAboveOverlay = List.of();
+    private List<WindowsLayeredWindow> orderedIndicatorWindowsBelowOverlay = List.of();
     private Map<WindowsLayeredWindow, Set<String>> layerNamesByIndicatorWindow = Map.of();
     private Map<Set<String>, IndicatorRenderer> anchoredIndicatorRendererByLayerNames = Map.of();
     private boolean compositorWaitPending;
@@ -193,10 +193,10 @@ public class WindowsOverlay implements Overlay {
     private void enforceTopmost() {
         List<WinDef.HWND> hwnds = new ArrayList<>();
         // First in the hwnds list means drawn on top.
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindowsAboveOverlay)
+        for (WindowsLayeredWindow indicatorWindow : orderedIndicatorWindowsAboveOverlay)
             hwnds.add(indicatorWindow.hwnd());
         hwnds.addAll(hintMeshHwnds());
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindowsBelowOverlay)
+        for (WindowsLayeredWindow indicatorWindow : orderedIndicatorWindowsBelowOverlay)
             hwnds.add(indicatorWindow.hwnd());
         if (zoomHwnd != null)
             hwnds.add(zoomHwnd);
@@ -282,8 +282,8 @@ public class WindowsOverlay implements Overlay {
         List<WindowsLayeredWindow> windows = new ArrayList<>();
         List<List<IndicatorRenderer.WindowImage>> windowImages = new ArrayList<>();
         Map<WindowsLayeredWindow, Set<String>> layerNamesByWindow = new HashMap<>();
-        List<WindowsLayeredWindow> windowsAboveOverlay = new ArrayList<>();
-        List<WindowsLayeredWindow> windowsBelowOverlay = new ArrayList<>();
+        List<WindowsLayeredWindow> indicatorWindowsAboveOverlay = new ArrayList<>();
+        List<WindowsLayeredWindow> indicatorWindowsBelowOverlay = new ArrayList<>();
         anchoredIndicatorRendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
                 windowLayerGroups, anchoredIndicatorRendererByLayerNames,
                 followingIndicatorRenderer);
@@ -309,8 +309,8 @@ public class WindowsOverlay implements Overlay {
             windows.add(window);
             windowImages.add(images);
             layerNamesByWindow.put(window, windowLayerGroup.layerNames());
-            (windowLayerGroup.belowOverlay() ? windowsBelowOverlay : windowsAboveOverlay)
-                    .addFirst(window);
+            (windowLayerGroup.belowOverlay() ? indicatorWindowsBelowOverlay :
+                    indicatorWindowsAboveOverlay).addFirst(window);
         }
         // A layer that goes to another window reaches it before it leaves this one.
         List<WindowsLayeredWindow> changedWindows = new ArrayList<>();
@@ -324,10 +324,20 @@ public class WindowsOverlay implements Overlay {
         for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
             if (!windows.contains(indicatorWindow) && indicatorWindow.draw(List.of()))
                 changedWindows.add(indicatorWindow);
-        boolean orderChanged = !windowsAboveOverlay.equals(indicatorWindowsAboveOverlay) ||
-                               !windowsBelowOverlay.equals(indicatorWindowsBelowOverlay);
-        indicatorWindowsAboveOverlay = windowsAboveOverlay;
-        indicatorWindowsBelowOverlay = windowsBelowOverlay;
+        // A window that draws nothing stays in the order: a new order waits for the compositor.
+        boolean orderChanged =
+                !orderedIndicatorWindowsAboveOverlay.stream()
+                                                    .filter(indicatorWindowsAboveOverlay::contains)
+                                                    .toList()
+                                                    .equals(indicatorWindowsAboveOverlay) ||
+                !orderedIndicatorWindowsBelowOverlay.stream()
+                                                    .filter(indicatorWindowsBelowOverlay::contains)
+                                                    .toList()
+                                                    .equals(indicatorWindowsBelowOverlay);
+        if (orderChanged) {
+            orderedIndicatorWindowsAboveOverlay = indicatorWindowsAboveOverlay;
+            orderedIndicatorWindowsBelowOverlay = indicatorWindowsBelowOverlay;
+        }
         layerNamesByIndicatorWindow = layerNamesByWindow;
         currentWindowLayerGroups = windowLayerGroups;
         this.indicatorByCopyKey = indicatorByCopyKey;
