@@ -72,13 +72,13 @@ public class OnnxTextRecognizerEntryPoints {
         return result(outputStream -> {
             List<DesktopCapture> desktopCaptures = new ArrayList<>();
             for (int captureCount = buffer.getInt(); desktopCaptures.size() < captureCount; ) {
-                Rectangle bounds = new Rectangle(buffer.getInt(), buffer.getInt(),
+                Rectangle captureRectangle = new Rectangle(buffer.getInt(), buffer.getInt(),
                         buffer.getInt(), buffer.getInt());
                 int scaledWidth = buffer.getInt(), scaledHeight = buffer.getInt();
                 byte[] scaledRgb = new byte[buffer.getInt()];
                 buffer.get(scaledRgb);
                 desktopCaptures.add(
-                        new DesktopCapture(bounds, scaledRgb, scaledWidth, scaledHeight));
+                        new DesktopCapture(captureRectangle, scaledRgb, scaledWidth, scaledHeight));
             }
             List<TextBlock> blocks = recognizer.blocks(desktopCaptures,
                     languageTag == null ? null : Locale.forLanguageTag(languageTag),

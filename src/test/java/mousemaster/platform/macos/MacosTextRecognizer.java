@@ -136,12 +136,15 @@ public class MacosTextRecognizer implements TextRecognizer {
 
     /** Apple Vision boxes are parts of the image from its bottom left, and can pass its edges. */
     private static Rectangle rectangle(CGRect box, DesktopCapture capture) {
-        Rectangle bounds = capture.rectangle();
-        int x = (int) Math.floor(bounds.x() + box.x * bounds.width());
-        int y = (int) Math.floor(bounds.y() + (1 - box.y - box.height) * bounds.height());
-        int right = (int) Math.ceil(bounds.x() + (box.x + box.width) * bounds.width());
-        int bottom = (int) Math.ceil(bounds.y() + (1 - box.y) * bounds.height());
-        return new Rectangle(x, y, right - x, bottom - y).intersection(bounds);
+        Rectangle captureRectangle = capture.rectangle();
+        int x = (int) Math.floor(captureRectangle.x() + box.x * captureRectangle.width());
+        int y = (int) Math.floor(captureRectangle.y() +
+                                 (1 - box.y - box.height) * captureRectangle.height());
+        int right = (int) Math.ceil(captureRectangle.x() +
+                                    (box.x + box.width) * captureRectangle.width());
+        int bottom = (int) Math.ceil(captureRectangle.y() +
+                                     (1 - box.y) * captureRectangle.height());
+        return new Rectangle(x, y, right - x, bottom - y).intersection(captureRectangle);
     }
 
     private static Pointer image(DesktopCapture capture) {

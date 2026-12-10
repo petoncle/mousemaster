@@ -473,14 +473,15 @@ public record TextBlock(List<List<Word>> lines) {
     }
 
     private static Rectangle scaledRectangle(Rectangle rectangle, DesktopCapture capture) {
-        Rectangle bounds = capture.rectangle();
-        double xRatio = (double) capture.scaledWidth() / bounds.width();
-        double yRatio = (double) capture.scaledHeight() / bounds.height();
-        int x = (int) Math.floor((rectangle.x() - bounds.x()) * xRatio);
-        int y = (int) Math.floor((rectangle.y() - bounds.y()) * yRatio);
-        int right = (int) Math.ceil((rectangle.x() + rectangle.width() - bounds.x()) * xRatio);
-        int bottom =
-                (int) Math.ceil((rectangle.y() + rectangle.height() - bounds.y()) * yRatio);
+        Rectangle captureRectangle = capture.rectangle();
+        double xRatio = (double) capture.scaledWidth() / captureRectangle.width();
+        double yRatio = (double) capture.scaledHeight() / captureRectangle.height();
+        int x = (int) Math.floor((rectangle.x() - captureRectangle.x()) * xRatio);
+        int y = (int) Math.floor((rectangle.y() - captureRectangle.y()) * yRatio);
+        int right = (int) Math.ceil(
+                (rectangle.x() + rectangle.width() - captureRectangle.x()) * xRatio);
+        int bottom = (int) Math.ceil(
+                (rectangle.y() + rectangle.height() - captureRectangle.y()) * yRatio);
         return new Rectangle(x, y, right - x, bottom - y);
     }
 

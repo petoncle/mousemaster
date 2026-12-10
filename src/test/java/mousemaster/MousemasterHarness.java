@@ -668,8 +668,8 @@ class MousemasterHarness {
         return capture((Rectangle) args[0], (int) args[1], (int) args[2]);
     }
 
-    private DesktopCapture capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
-        int[] colors = new int[bounds.width() * bounds.height()];
+    private DesktopCapture capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
+        int[] colors = new int[captureRectangle.width() * captureRectangle.height()];
         Arrays.fill(colors, 0xFFFFFF);
         for (TextBlock block : blocks)
             for (List<Word> line : block.lines())
@@ -677,10 +677,11 @@ class MousemasterHarness {
                     int[] codePoints = word.text().codePoints().toArray();
                     for (int index = 0; index < codePoints.length; index++) {
                         Rectangle cell = word.characterRectangles().get(index);
-                        Rectangle part = cell.intersection(bounds);
+                        Rectangle part = cell.intersection(captureRectangle);
                         for (int y = part.y(); y < part.y() + part.height(); y++)
                             for (int x = part.x(); x < part.x() + part.width(); x++)
-                                colors[(y - bounds.y()) * bounds.width() + x - bounds.x()] =
+                                colors[(y - captureRectangle.y()) * captureRectangle.width() +
+                                       x - captureRectangle.x()] =
                                         (codePoints[index] * 40503 + (y - cell.y()) * 9973) &
                                         0xFFFFFF;
                     }
@@ -688,14 +689,15 @@ class MousemasterHarness {
         byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
         for (int y = 0; y < scaledHeight; y++)
             for (int x = 0; x < scaledWidth; x++) {
-                int color = colors[y * bounds.height() / scaledHeight * bounds.width() +
-                                   x * bounds.width() / scaledWidth];
+                int color = colors[y * captureRectangle.height() / scaledHeight *
+                                   captureRectangle.width() +
+                                   x * captureRectangle.width() / scaledWidth];
                 int index = (y * scaledWidth + x) * 3;
                 rgb[index] = (byte) (color >> 16);
                 rgb[index + 1] = (byte) (color >> 8);
                 rgb[index + 2] = (byte) color;
             }
-        return new DesktopCapture(bounds, rgb, scaledWidth, scaledHeight);
+        return new DesktopCapture(captureRectangle, rgb, scaledWidth, scaledHeight);
     }
 
     @SuppressWarnings("unchecked")

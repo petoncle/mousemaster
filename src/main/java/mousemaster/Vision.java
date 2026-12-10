@@ -245,15 +245,15 @@ public class Vision {
         return text;
     }
 
-    /** Whether each capture has the pixels of the other capture of its bounds. */
+    /** Whether each capture has the pixels of the other capture of its rectangle. */
     private static boolean samePixels(List<DesktopCapture> captures,
                                       List<DesktopCapture> otherCaptures) {
         if (captures.size() != otherCaptures.size())
             return false;
-        Map<Rectangle, DesktopCapture> otherCaptureByBounds = otherCaptures.stream()
+        Map<Rectangle, DesktopCapture> otherCaptureByRectangle = otherCaptures.stream()
                 .collect(Collectors.toMap(DesktopCapture::rectangle, capture -> capture));
         for (DesktopCapture capture : captures) {
-            DesktopCapture otherCapture = otherCaptureByBounds.get(capture.rectangle());
+            DesktopCapture otherCapture = otherCaptureByRectangle.get(capture.rectangle());
             if (capture.scaledWidth() != otherCapture.scaledWidth() ||
                 capture.scaledHeight() != otherCapture.scaledHeight() ||
                 !Arrays.equals(capture.scaledRgb(), otherCapture.scaledRgb()))
