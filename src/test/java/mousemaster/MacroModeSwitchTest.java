@@ -96,6 +96,7 @@ class MacroModeSwitchTest {
         };
         comboWatcher.setModeListeners(
                 List.of(modeRecorder, mouseManager, hintManager, indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         modeController = new ModeController(modeMap, mouseManager,
                 new MouseState(mouseManager), new KeyboardState(keyboardManager), hintManager,
                 comboWatcher, animationPlayer);

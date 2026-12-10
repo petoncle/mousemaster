@@ -48,6 +48,7 @@ public class ComboWatcher {
     private Set<Key> currentModePressedPreconditionKeys;
     private Set<Key> currentModeSequenceKeys = Set.of();
     private List<ModeListener> modeListeners;
+    private List<ComboListener> comboListeners = List.of();
     private Mode baseMode;
     private Mode leavingMode;
     private Mode mutatedMode;
@@ -265,6 +266,10 @@ public class ComboWatcher {
 
     public void setModeListeners(List<ModeListener> modeListeners) {
         this.modeListeners = modeListeners;
+    }
+
+    public void setComboListeners(List<ComboListener> comboListeners) {
+        this.comboListeners = comboListeners;
     }
 
     public Mode getMutatedMode() {
@@ -2271,7 +2276,7 @@ public class ComboWatcher {
     private void notifyCombosRan() {
         if (entryCombosPending || mutatedModeNotificationSuspensionCount > 0)
             return;
-        for (ModeListener listener : modeListeners)
+        for (ComboListener listener : comboListeners)
             listener.combosRan();
     }
 

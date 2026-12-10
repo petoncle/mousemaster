@@ -281,6 +281,7 @@ public class Mousemaster {
         comboWatcher.setModeListeners(
                 List.of(platform, mouseManager, hintManager, zoomManager,
                         indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         if (modeController != null)
             modeController.showCursor();
         modeController =

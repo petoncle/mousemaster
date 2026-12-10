@@ -85,6 +85,7 @@ class AnimationTest {
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
                 () -> new App("test.exe"));
         comboWatcher.setModeListeners(List.of(hintManager, indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
     }
 

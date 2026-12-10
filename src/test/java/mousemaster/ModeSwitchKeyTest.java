@@ -83,6 +83,7 @@ class ModeSwitchKeyTest {
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
                 hintManager, comboWatcher::lastActiveApp);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         modeController = new ModeController(modeMap, mouseManager,
                 new MouseState(mouseManager), new KeyboardState(keyboardManager), hintManager,
                 comboWatcher, animationPlayer);

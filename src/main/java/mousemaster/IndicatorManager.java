@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
-public class IndicatorManager implements ModeListener {
+public class IndicatorManager implements ModeListener, ComboListener {
 
     private static final Set<IndicatorPosition> activeScreenPositions = Set.of(
             PointIndicatorPosition.ACTIVE_SCREEN_CENTER,
