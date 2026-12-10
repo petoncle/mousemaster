@@ -99,6 +99,55 @@ class WindowLayerGroupTest {
                 windowLayerGroups(indicator, indicatorByCopyKey(indicator, "a-indicator"), 0));
     }
 
+    /** The indicator follows the mouse between a and b, or stays above the overlay. */
+    private static List<WindowLayerGroup> clickWindowLayerGroups(
+            boolean indicatorFollowsMouse, List<WindowLayerGroup> currentWindowLayerGroups) {
+        return IndicatorRenderer.windowLayerGroups(indicator(
+                "idle-mode.indicator.follow=" + indicatorFollowsMouse,
+                "idle-mode.indicator.z=" + (indicatorFollowsMouse ? -1 : 0),
+                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-2",
+                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-1",
+                "idle-mode.c-indicator.follow=false", "idle-mode.c-indicator.z=-1",
+                "idle-mode.d-indicator.follow=false"),
+                Map.of(), currentWindowLayerGroups, Set.of(), 0);
+    }
+
+    @Test
+    void aWindowLayerGroupGetsTheWindowThatHeldTheMostOfItsLayers() {
+        assertEquals(List.of(1, 2), IndicatorRenderer.indexesKeepingLayers(
+                IndicatorRenderer.anchoredWindowLayerNameSets(
+                        clickWindowLayerGroups(false, List.of())),
+                Map.of(0, Set.of("a-indicator"), 1, Set.of("b-indicator", "c-indicator"),
+                        2, Set.of("d-indicator"))));
+    }
+
+    @Test
+    void aWindowLayerGroupThatLosesItsWindowGetsTheFirstWindowNoGroupTakes() {
+        assertEquals(List.of(0, 1, 2), IndicatorRenderer.indexesKeepingLayers(
+                IndicatorRenderer.anchoredWindowLayerNameSets(
+                        clickWindowLayerGroups(true, List.of())),
+                Map.of(1, Set.of("a-indicator", "b-indicator", "c-indicator"),
+                        2, Set.of("indicator", "d-indicator"))));
+    }
+
+    @Test
+    void anImageThatKeepsItsLayersKeepsItsRendererWhenALayerJoinsItsWindow() {
+        List<WindowLayerGroup> followingWindowLayerGroups =
+                clickWindowLayerGroups(true, List.of());
+        List<Set<String>> followingRendererLayerNameSets =
+                IndicatorRenderer.anchoredRendererLayerNameSets(followingWindowLayerGroups);
+        List<Set<String>> stayingRendererLayerNameSets =
+                IndicatorRenderer.anchoredRendererLayerNameSets(
+                        clickWindowLayerGroups(false, followingWindowLayerGroups));
+        assertEquals(List.of(Set.of("a-indicator"), Set.of("b-indicator", "c-indicator"),
+                Set.of("d-indicator")), followingRendererLayerNameSets);
+        assertEquals(List.of(Set.of("a-indicator"), Set.of("b-indicator", "c-indicator"),
+                Set.of("indicator"), Set.of("d-indicator")), stayingRendererLayerNameSets);
+        assertEquals(List.of(0, 1, 3, 2), IndicatorRenderer.indexesKeepingLayers(
+                stayingRendererLayerNameSets, Map.of(0, Set.of("a-indicator"),
+                        1, Set.of("b-indicator", "c-indicator"), 2, Set.of("d-indicator"))));
+    }
+
     private static Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey(
             IndicatorConfiguration indicator, String layerName) {
         return Map.of(new IndicatorLayerCopyKey(layerName, 0), new IndicatorConfiguration(false,

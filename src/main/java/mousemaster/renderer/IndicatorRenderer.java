@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -134,6 +135,74 @@ public final class IndicatorRenderer {
     public record WindowLayerGroup(boolean belowOverlay, boolean followMouse,
                                    List<IndicatorLayerCopyKey> copyKeys,
                                    List<IndicatorConfiguration> indicators) {
+
+        public Set<String> layerNames() {
+            Set<String> layerNames = new HashSet<>();
+            for (IndicatorLayerCopyKey copyKey : copyKeys)
+                layerNames.add(copyKey.layerName());
+            for (IndicatorConfiguration indicator : indicators)
+                layerNames.addAll(indicator.layerByName().keySet());
+            return layerNames;
+        }
+
+    }
+
+    public static List<Set<String>> anchoredWindowLayerNameSets(
+            List<WindowLayerGroup> windowLayerGroups) {
+        return windowLayerGroups.stream()
+                                .filter(windowLayerGroup -> !windowLayerGroup.followMouse())
+                                .map(WindowLayerGroup::layerNames)
+                                .toList();
+    }
+
+    public static List<Set<String>> anchoredRendererLayerNameSets(
+            List<WindowLayerGroup> windowLayerGroups) {
+        return windowLayerGroups.stream()
+                                .filter(windowLayerGroup -> !windowLayerGroup.followMouse())
+                                .flatMap(windowLayerGroup -> windowLayerGroup.indicators()
+                                                                             .stream())
+                                .map(indicator -> indicator.layerByName().keySet())
+                                .toList();
+    }
+
+    private record SharedLayerCount(int layerNameSetIndex, int currentIndex, long count) {
+    }
+
+    /** A layer that stays keeps its window or renderer: it is not drawn again, and the windows
+     *  keep their order. */
+    public static List<Integer> indexesKeepingLayers(
+            List<Set<String>> layerNameSets, Map<Integer, Set<String>> currentLayerNamesByIndex) {
+        List<SharedLayerCount> sharedLayerCounts = new ArrayList<>();
+        for (int layerNameSetIndex = 0; layerNameSetIndex < layerNameSets.size();
+             layerNameSetIndex++)
+            for (Map.Entry<Integer, Set<String>> entry : currentLayerNamesByIndex.entrySet()) {
+                long count = layerNameSets.get(layerNameSetIndex).stream()
+                                          .filter(entry.getValue()::contains)
+                                          .count();
+                if (count != 0)
+                    sharedLayerCounts.add(
+                            new SharedLayerCount(layerNameSetIndex, entry.getKey(), count));
+            }
+        sharedLayerCounts.sort(Comparator.comparingLong(SharedLayerCount::count)
+                                         .reversed()
+                                         .thenComparingInt(SharedLayerCount::layerNameSetIndex)
+                                         .thenComparingInt(SharedLayerCount::currentIndex));
+        Integer[] indexes = new Integer[layerNameSets.size()];
+        Set<Integer> takenIndexes = new HashSet<>();
+        for (SharedLayerCount sharedLayerCount : sharedLayerCounts)
+            if (indexes[sharedLayerCount.layerNameSetIndex()] == null &&
+                takenIndexes.add(sharedLayerCount.currentIndex()))
+                indexes[sharedLayerCount.layerNameSetIndex()] = sharedLayerCount.currentIndex();
+        int freeIndex = 0;
+        for (int layerNameSetIndex = 0; layerNameSetIndex < indexes.length;
+             layerNameSetIndex++) {
+            if (indexes[layerNameSetIndex] != null)
+                continue;
+            while (!takenIndexes.add(freeIndex))
+                freeIndex++;
+            indexes[layerNameSetIndex] = freeIndex;
+        }
+        return List.of(indexes);
     }
 
     private record OrderedLayer(String layerName, IndicatorLayerCopyKey copyKey, int z,
