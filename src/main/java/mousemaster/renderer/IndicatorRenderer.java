@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -131,9 +132,19 @@ public final class IndicatorRenderer {
                 indicator.excludeFromCapture(), layerByName);
     }
 
-    public record WindowLayerGroup(boolean belowOverlay, boolean followMouse,
+    public record WindowLayerGroup(boolean belowOverlay, boolean followMouse, int windowIndex,
                                    List<IndicatorLayerCopyKey> copyKeys,
                                    List<IndicatorConfiguration> indicators) {
+
+        public Set<String> layerNames() {
+            Set<String> layerNames = new HashSet<>();
+            for (IndicatorLayerCopyKey copyKey : copyKeys)
+                layerNames.add(copyKey.layerName());
+            for (IndicatorConfiguration indicator : indicators)
+                layerNames.addAll(indicator.layerByName().keySet());
+            return layerNames;
+        }
+
     }
 
     private record OrderedLayer(String layerName, IndicatorLayerCopyKey copyKey, int z,
@@ -162,7 +173,7 @@ public final class IndicatorRenderer {
         List<IndicatorConfiguration> currentIndicators = currentWindowLayerGroups.stream()
                 .flatMap(windowLayerGroup -> windowLayerGroup.indicators().stream())
                 .toList();
-        List<WindowLayerGroup> windowLayerGroups = new ArrayList<>();
+        List<List<OrderedLayer>> layersByGroupIndex = new ArrayList<>();
         int windowStart = 0;
         for (int index = 1; index <= layers.size(); index++) {
             if (index < layers.size() &&
@@ -170,9 +181,17 @@ public final class IndicatorRenderer {
                 layers.get(index).followMouse() == layers.get(windowStart).followMouse() &&
                 (layers.get(index).copyKey() == null || layers.get(index - 1).copyKey() != null))
                 continue;
+            layersByGroupIndex.add(layers.subList(windowStart, index));
+            windowStart = index;
+        }
+        Map<Integer, Integer> windowIndexByGroupIndex =
+                windowIndexByGroupIndex(layersByGroupIndex, currentWindowLayerGroups);
+        List<WindowLayerGroup> windowLayerGroups = new ArrayList<>();
+        for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
+            List<OrderedLayer> groupLayers = layersByGroupIndex.get(groupIndex);
             List<IndicatorLayerCopyKey> copyKeys = new ArrayList<>();
             Map<String, IndicatorLayerConfiguration> layerByName = new LinkedHashMap<>();
-            for (OrderedLayer layer : layers.subList(windowStart, index)) {
+            for (OrderedLayer layer : groupLayers) {
                 if (layer.copyKey() != null)
                     copyKeys.add(layer.copyKey());
                 else
@@ -181,13 +200,91 @@ public final class IndicatorRenderer {
             }
             IndicatorConfiguration windowIndicator = new IndicatorConfiguration(
                     indicator.renderAsCursor(), indicator.excludeFromCapture(), layerByName);
-            boolean followMouse = layers.get(windowStart).followMouse();
-            windowLayerGroups.add(new WindowLayerGroup(layers.get(windowStart).z() < overlayZ,
-                    followMouse, copyKeys, followMouse ? List.of(windowIndicator) :
-                    anchoredLayers(windowIndicator, currentIndicators, layerNamesToAnchor)));
-            windowStart = index;
+            boolean followMouse = groupLayers.getFirst().followMouse();
+            windowLayerGroups.add(new WindowLayerGroup(groupLayers.getFirst().z() < overlayZ,
+                    followMouse, windowIndexByGroupIndex.get(groupIndex), copyKeys,
+                    followMouse ? List.of(windowIndicator) :
+                            anchoredLayers(windowIndicator, currentIndicators,
+                                    layerNamesToAnchor)));
         }
         return windowLayerGroups;
+    }
+
+    /** How many layers of the group at groupIndex, in z order, the anchored window at windowIndex
+     *  drew last. */
+    private record DrawnLayerCount(int groupIndex, int windowIndex, long count) {
+    }
+
+    private static Map<Integer, Integer> windowIndexByGroupIndex(
+            List<List<OrderedLayer>> layersByGroupIndex,
+            List<WindowLayerGroup> currentWindowLayerGroups) {
+        Map<Integer, Integer> windowIndexByGroupIndex = new HashMap<>();
+        List<DrawnLayerCount> drawnLayerCounts = new ArrayList<>();
+        int followingWindowIndex = 0;
+        for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
+            List<OrderedLayer> groupLayers = layersByGroupIndex.get(groupIndex);
+            if (groupLayers.getFirst().followMouse()) {
+                windowIndexByGroupIndex.put(groupIndex, followingWindowIndex++);
+                continue;
+            }
+            for (WindowLayerGroup currentWindowLayerGroup : currentWindowLayerGroups) {
+                if (currentWindowLayerGroup.followMouse())
+                    continue;
+                Set<String> drawnLayerNames = currentWindowLayerGroup.layerNames();
+                long count = groupLayers.stream()
+                                        .filter(layer -> drawnLayerNames.contains(
+                                                layer.layerName()))
+                                        .count();
+                if (count != 0)
+                    drawnLayerCounts.add(new DrawnLayerCount(groupIndex,
+                            currentWindowLayerGroup.windowIndex(), count));
+            }
+        }
+        // The fewer layers move to another window, the less is drawn again.
+        drawnLayerCounts.sort(Comparator.comparingLong(DrawnLayerCount::count)
+                                        .reversed()
+                                        .thenComparingInt(DrawnLayerCount::groupIndex)
+                                        .thenComparingInt(DrawnLayerCount::windowIndex));
+        Set<Integer> takenWindowIndexes = new HashSet<>();
+        for (DrawnLayerCount drawnLayerCount : drawnLayerCounts)
+            if (!windowIndexByGroupIndex.containsKey(drawnLayerCount.groupIndex()) &&
+                takenWindowIndexes.add(drawnLayerCount.windowIndex()))
+                windowIndexByGroupIndex.put(drawnLayerCount.groupIndex(),
+                        drawnLayerCount.windowIndex());
+        int freeWindowIndex = 0;
+        for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
+            if (windowIndexByGroupIndex.containsKey(groupIndex))
+                continue;
+            while (!takenWindowIndexes.add(freeWindowIndex))
+                freeWindowIndex++;
+            windowIndexByGroupIndex.put(groupIndex, freeWindowIndex);
+        }
+        return windowIndexByGroupIndex;
+    }
+
+    public static Map<Set<String>, IndicatorRenderer> anchoredRendererByLayerNames(
+            List<WindowLayerGroup> windowLayerGroups,
+            Map<Set<String>, IndicatorRenderer> currentRendererByLayerNames,
+            IndicatorRenderer followingRenderer) {
+        List<Set<String>> indicatorLayerNames =
+                windowLayerGroups.stream()
+                                 .filter(windowLayerGroup -> !windowLayerGroup.followMouse())
+                                 .flatMap(windowLayerGroup -> windowLayerGroup.indicators()
+                                                                              .stream())
+                                 .map(indicator -> indicator.layerByName().keySet())
+                                 .toList();
+        Map<Set<String>, IndicatorRenderer> rendererByLayerNames =
+                new HashMap<>(currentRendererByLayerNames);
+        List<Set<String>> freeRendererLayerNames =
+                new ArrayList<>(currentRendererByLayerNames.keySet());
+        freeRendererLayerNames.removeAll(indicatorLayerNames);
+        // A renderer keeps its image only when it draws the same layers again.
+        for (Set<String> layerNames : indicatorLayerNames)
+            if (!rendererByLayerNames.containsKey(layerNames))
+                rendererByLayerNames.put(layerNames, freeRendererLayerNames.isEmpty() ?
+                        new IndicatorRenderer(followingRenderer) :
+                        rendererByLayerNames.remove(freeRendererLayerNames.removeLast()));
+        return rendererByLayerNames;
     }
 
     private String hex(GradientColor color, Point gradientPoint) {

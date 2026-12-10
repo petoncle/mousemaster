@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class WindowLayerGroupTest {
 
@@ -97,6 +98,59 @@ class WindowLayerGroupTest {
                 "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-2");
         assertEquals("b-indicator copy of a-indicator,a-indicator | ",
                 windowLayerGroups(indicator, indicatorByCopyKey(indicator, "a-indicator"), 0));
+    }
+
+    private static List<WindowLayerGroup> burstWindowLayerGroups(
+            boolean burstFollowsMouse, List<WindowLayerGroup> currentWindowLayerGroups) {
+        return IndicatorRenderer.windowLayerGroups(indicator(
+                "idle-mode.burst-indicator.follow=" + burstFollowsMouse,
+                "idle-mode.burst-indicator.z=" + (burstFollowsMouse ? -1 : 0),
+                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-2",
+                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-1",
+                "idle-mode.c-indicator.follow=false", "idle-mode.c-indicator.z=-1",
+                "idle-mode.d-indicator.follow=false"),
+                Map.of(), currentWindowLayerGroups, Set.of(), 0);
+    }
+
+    @Test
+    void aWindowLayerGroupGetsTheWindowThatDrewTheMostOfItsLayers() {
+        List<WindowLayerGroup> windowLayerGroups = burstWindowLayerGroups(false,
+                burstWindowLayerGroups(true, List.of()));
+        assertEquals(List.of(1, 2), windowLayerGroups.stream()
+                                                     .map(WindowLayerGroup::windowIndex)
+                                                     .toList());
+    }
+
+    @Test
+    void aWindowLayerGroupThatLosesItsWindowGetsTheFirstWindowNoGroupTakes() {
+        List<WindowLayerGroup> windowLayerGroups = burstWindowLayerGroups(true,
+                burstWindowLayerGroups(false, burstWindowLayerGroups(true, List.of())));
+        assertEquals(List.of(0, 0, 1, 2), windowLayerGroups.stream()
+                                                           .map(WindowLayerGroup::windowIndex)
+                                                           .toList());
+    }
+
+    @Test
+    void anIndicatorKeepsTheRendererThatDrewTheSameLayers() {
+        IndicatorRenderer followingRenderer = new IndicatorRenderer();
+        List<WindowLayerGroup> groupsWithFollowingBurst = burstWindowLayerGroups(true, List.of());
+        Map<Set<String>, IndicatorRenderer> rendererByLayerNames =
+                IndicatorRenderer.anchoredRendererByLayerNames(groupsWithFollowingBurst, Map.of(),
+                        followingRenderer);
+        IndicatorRenderer dRenderer = rendererByLayerNames.get(Set.of("d-indicator"));
+        List<WindowLayerGroup> groupsWithAnchoredBurst =
+                burstWindowLayerGroups(false, groupsWithFollowingBurst);
+        rendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
+                groupsWithAnchoredBurst, rendererByLayerNames, followingRenderer);
+        assertSame(dRenderer, rendererByLayerNames.get(Set.of("d-indicator")));
+        IndicatorRenderer burstRenderer = rendererByLayerNames.get(Set.of("burst-indicator"));
+        groupsWithFollowingBurst = burstWindowLayerGroups(true, groupsWithAnchoredBurst);
+        rendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
+                groupsWithFollowingBurst, rendererByLayerNames, followingRenderer);
+        rendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
+                burstWindowLayerGroups(false, groupsWithFollowingBurst), rendererByLayerNames,
+                followingRenderer);
+        assertSame(burstRenderer, rendererByLayerNames.get(Set.of("burst-indicator")));
     }
 
     private static Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey(

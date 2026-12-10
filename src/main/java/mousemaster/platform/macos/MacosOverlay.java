@@ -42,7 +42,6 @@ public class MacosOverlay implements Overlay {
 
     private IndicatorRenderer followingIndicatorRenderer;
     private final List<IndicatorRenderer> followingIndicatorRenderers = new ArrayList<>();
-    private final List<IndicatorRenderer> anchoredIndicatorRenderers = new ArrayList<>();
     private final Map<IndicatorLayerCopyKey, IndicatorRenderer>
             anchoredIndicatorRendererByCopyKey = new LinkedHashMap<>();
     private final Map<Screen, List<MacosIndicatorWindow>> followingIndicatorWindowsByScreen =
@@ -51,6 +50,7 @@ public class MacosOverlay implements Overlay {
             new HashMap<>();
     private Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey = Map.of();
     private List<IndicatorRenderer.WindowLayerGroup> currentWindowLayerGroups = List.of();
+    private Map<Set<String>, IndicatorRenderer> anchoredIndicatorRendererByLayerNames = Map.of();
     private List<MacosIndicatorWindow> orderedIndicatorWindows = List.of();
     private final Map<MacosIndicatorWindow, Long> levelByIndicatorWindow = new HashMap<>();
     private boolean indicatorExcludedFromCapture;
@@ -157,12 +157,6 @@ public class MacosOverlay implements Overlay {
         return followingIndicatorRenderers.get(index);
     }
 
-    private IndicatorRenderer anchoredIndicatorRenderer(int index) {
-        while (anchoredIndicatorRenderers.size() <= index)
-            anchoredIndicatorRenderers.add(new IndicatorRenderer(followingIndicatorRenderer));
-        return anchoredIndicatorRenderers.get(index);
-    }
-
     private MacosIndicatorWindow createIndicatorWindow(Screen screen) {
         MacosIndicatorWindow indicatorWindow = new MacosIndicatorWindow();
         MacosWindow.applyOverlayProperties(indicatorWindow, MacosWindow.aboveOverlayLevel);
@@ -251,14 +245,14 @@ public class MacosOverlay implements Overlay {
             Map<Point, HintRectangles> hintRectanglesByPoint, QPoint mousePosition) {
         Set<Screen> screens = MacosScreens.screens();
         List<MacosIndicatorWindow> windows = new ArrayList<>();
+        anchoredIndicatorRendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
+                windowLayerGroups, anchoredIndicatorRendererByLayerNames,
+                followingIndicatorRenderer);
         int followingIndex = 0;
-        int anchoredIndex = 0;
-        int runIndex = 0;
         for (IndicatorRenderer.WindowLayerGroup windowLayerGroup : windowLayerGroups) {
             Map<Screen, List<MacosIndicatorWindow>> indicatorWindowsByScreen =
                     windowLayerGroup.followMouse() ? followingIndicatorWindowsByScreen :
                             anchoredIndicatorWindowsByScreen;
-            int windowIndex = windowLayerGroup.followMouse() ? followingIndex : anchoredIndex++;
             List<IndicatorRenderer.WindowImage> images = new ArrayList<>();
             for (IndicatorLayerCopyKey copyKey : windowLayerGroup.copyKeys())
                 images.add(windowImage(anchoredIndicatorRendererByCopyKey.get(copyKey),
@@ -269,12 +263,14 @@ public class MacosOverlay implements Overlay {
                         windowImage(followingIndicatorRenderer(followingIndex++), indicator,
                                 Set.of(), Map.of(), Map.of(), Map.of(), mousePosition,
                                 screens) :
-                        windowImage(anchoredIndicatorRenderer(runIndex++), indicator,
+                        windowImage(anchoredIndicatorRendererByLayerNames.get(
+                                        indicator.layerByName().keySet()), indicator,
                                 layerNamesToAnchor, pointsByPosition, rectangleByArea,
                                 hintRectanglesByPoint, mousePosition, screens));
             for (Screen screen : screens) {
                 MacosIndicatorWindow window = atLevel(
-                        indicatorWindow(indicatorWindowsByScreen, screen, windowIndex),
+                        indicatorWindow(indicatorWindowsByScreen, screen,
+                                windowLayerGroup.windowIndex()),
                         windowLayerGroup.belowOverlay() ? MacosWindow.belowOverlayLevel :
                                 MacosWindow.aboveOverlayLevel);
                 window.show(images, screen);

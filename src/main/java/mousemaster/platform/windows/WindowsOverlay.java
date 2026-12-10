@@ -33,7 +33,6 @@ public class WindowsOverlay implements Overlay {
     private IndicatorRenderer followingIndicatorRenderer;
     private final List<IndicatorRenderer> followingIndicatorRenderers = new ArrayList<>();
     private final List<WindowsLayeredWindow> followingIndicatorWindows = new ArrayList<>();
-    private final List<IndicatorRenderer> anchoredIndicatorRenderers = new ArrayList<>();
     private final List<WindowsLayeredWindow> anchoredIndicatorWindows = new ArrayList<>();
     private final List<WindowsLayeredWindow> hintMeshLayeredWindows = new ArrayList<>();
     private final Set<TransparentWindow> hintMeshWindowsShowingNothing = new HashSet<>();
@@ -50,6 +49,7 @@ public class WindowsOverlay implements Overlay {
     private List<WindowsLayeredWindow> indicatorWindowsAboveOverlay = List.of();
     private List<WindowsLayeredWindow> indicatorWindowsBelowOverlay = List.of();
     private Map<WindowsLayeredWindow, Set<String>> layerNamesByIndicatorWindow = Map.of();
+    private Map<Set<String>, IndicatorRenderer> anchoredIndicatorRendererByLayerNames = Map.of();
     private boolean compositorWaitPending;
     private boolean indicatorIsCursor;
     private boolean indicatorExcludedFromCapture;
@@ -284,34 +284,31 @@ public class WindowsOverlay implements Overlay {
         Map<WindowsLayeredWindow, Set<String>> layerNamesByWindow = new HashMap<>();
         List<WindowsLayeredWindow> windowsAboveOverlay = new ArrayList<>();
         List<WindowsLayeredWindow> windowsBelowOverlay = new ArrayList<>();
+        anchoredIndicatorRendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
+                windowLayerGroups, anchoredIndicatorRendererByLayerNames,
+                followingIndicatorRenderer);
         int followingIndex = 0;
-        int anchoredIndex = 0;
-        int runIndex = 0;
         for (IndicatorRenderer.WindowLayerGroup windowLayerGroup : windowLayerGroups) {
-            WindowsLayeredWindow window = windowLayerGroup.followMouse() ?
-                    indicatorWindow(followingIndicatorWindows, followingIndex, false) :
-                    indicatorWindow(anchoredIndicatorWindows, anchoredIndex++, true);
+            WindowsLayeredWindow window = indicatorWindow(windowLayerGroup.followMouse() ?
+                            followingIndicatorWindows : anchoredIndicatorWindows,
+                    windowLayerGroup.windowIndex(), !windowLayerGroup.followMouse());
             List<IndicatorRenderer.WindowImage> images = new ArrayList<>();
-            Set<String> layerNames = new HashSet<>();
-            for (IndicatorLayerCopyKey copyKey : windowLayerGroup.copyKeys()) {
+            for (IndicatorLayerCopyKey copyKey : windowLayerGroup.copyKeys())
                 images.add(windowImage(anchoredIndicatorRendererByCopyKey.get(copyKey),
                         indicatorByCopyKey.get(copyKey), Set.of(), Map.of(), Map.of(),
                         Map.of(), mousePosition, screens));
-                layerNames.add(copyKey.layerName());
-            }
-            for (IndicatorConfiguration indicator : windowLayerGroup.indicators()) {
+            for (IndicatorConfiguration indicator : windowLayerGroup.indicators())
                 images.add(windowLayerGroup.followMouse() ?
                         windowImage(followingIndicatorRenderer(followingIndex++), indicator,
                                 Set.of(), Map.of(), Map.of(), Map.of(), mousePosition,
                                 screens) :
-                        windowImage(anchoredIndicatorRenderer(runIndex++), indicator,
+                        windowImage(anchoredIndicatorRendererByLayerNames.get(
+                                        indicator.layerByName().keySet()), indicator,
                                 layerNamesToAnchor, pointsByPosition, rectangleByArea,
                                 hintRectanglesByPoint, mousePosition, screens));
-                layerNames.addAll(indicator.layerByName().keySet());
-            }
             windows.add(window);
             windowImages.add(images);
-            layerNamesByWindow.put(window, layerNames);
+            layerNamesByWindow.put(window, windowLayerGroup.layerNames());
             (windowLayerGroup.belowOverlay() ? windowsBelowOverlay : windowsAboveOverlay)
                     .addFirst(window);
         }
@@ -416,12 +413,6 @@ public class WindowsOverlay implements Overlay {
         while (followingIndicatorRenderers.size() <= index)
             followingIndicatorRenderers.add(new IndicatorRenderer(followingIndicatorRenderer));
         return followingIndicatorRenderers.get(index);
-    }
-
-    private IndicatorRenderer anchoredIndicatorRenderer(int index) {
-        while (anchoredIndicatorRenderers.size() <= index)
-            anchoredIndicatorRenderers.add(new IndicatorRenderer(followingIndicatorRenderer));
-        return anchoredIndicatorRenderers.get(index);
     }
 
     private IndicatorRenderer.WindowImage windowImage(
