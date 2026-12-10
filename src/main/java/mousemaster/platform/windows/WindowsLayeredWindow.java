@@ -84,7 +84,9 @@ final class WindowsLayeredWindow implements LayeredWindow {
                 Rectangle.union(windowImages.stream().map(WindowImage::rectangle).toList());
         Rectangle rectangle = imagesRectangle == null ?
                 new Rectangle(this.rectangle.x(), this.rectangle.y(), 1, 1) :
-                grows ? grownRectangle(imagesRectangle) : imagesRectangle;
+                grows ? grownRectangle(this.rectangle, imagesRectangle,
+                        WindowsScreen.findScreens().stream().map(Screen::rectangle).toList()) :
+                imagesRectangle;
         if (showing && rectangle.width() == this.rectangle.width() &&
             rectangle.height() == this.rectangle.height() &&
             sameInRectangle(windowImages, rectangle)) {
@@ -176,31 +178,26 @@ final class WindowsLayeredWindow implements LayeredWindow {
         return true;
     }
 
-    private Rectangle grownRectangle(Rectangle imagesRectangle) {
-        List<Rectangle> screenRectangles =
-                WindowsScreen.findScreens().stream().map(Screen::rectangle).toList();
-        Rectangle visibleRectangle =
-                imagesRectangle.intersection(Rectangle.union(screenRectangles));
-        if (!windowImages.isEmpty() && rectangle.contains(visibleRectangle) &&
-            4L * visibleRectangle.width() * visibleRectangle.height() >=
-            (long) rectangle.width() * rectangle.height())
-            return rectangle;
-        return grownRectangle(visibleRectangle, screenRectangles);
-    }
-
     /**
-     * The rectangle of the visible images with a margin, inside the screens. It never covers a
-     * whole screen the images do not cover: the shell would demote the taskbar under it.
+     * The images fill more than a quarter of a grown rectangle: the window keeps it while they
+     * move and grow a little. It never covers a whole screen the images do not cover: the shell
+     * would demote the taskbar under it.
      */
-    static Rectangle grownRectangle(Rectangle visibleRectangle,
+    static Rectangle grownRectangle(Rectangle windowRectangle, Rectangle imagesRectangle,
                                     List<Rectangle> screenRectangles) {
         Rectangle screens = Rectangle.union(screenRectangles);
-        int margin = Math.max(visibleRectangle.width(), visibleRectangle.height()) / 4;
-        int left = Math.max(visibleRectangle.x() - margin, screens.x());
-        int top = Math.max(visibleRectangle.y() - margin, screens.y());
-        int right = Math.min(visibleRectangle.x() + visibleRectangle.width() + margin,
+        Rectangle visibleRectangle = imagesRectangle.intersection(screens);
+        if (windowRectangle.contains(visibleRectangle) &&
+            4L * visibleRectangle.width() * visibleRectangle.height() >=
+            (long) windowRectangle.width() * windowRectangle.height())
+            return windowRectangle;
+        int horizontalMargin = visibleRectangle.width() / 4;
+        int verticalMargin = visibleRectangle.height() / 4;
+        int left = Math.max(visibleRectangle.x() - horizontalMargin, screens.x());
+        int top = Math.max(visibleRectangle.y() - verticalMargin, screens.y());
+        int right = Math.min(visibleRectangle.x() + visibleRectangle.width() + horizontalMargin,
                 screens.x() + screens.width());
-        int bottom = Math.min(visibleRectangle.y() + visibleRectangle.height() + margin,
+        int bottom = Math.min(visibleRectangle.y() + visibleRectangle.height() + verticalMargin,
                 screens.y() + screens.height());
         for (Rectangle screen : screenRectangles) {
             Rectangle rectangle = new Rectangle(left, top, right - left, bottom - top);
