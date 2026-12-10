@@ -215,6 +215,7 @@ public class CommandRunner {
             case SwapRange swapRange -> hintManager.swapRange();
             case CopyRange copyRange -> hintManager.copyRange(platform);
             case CopyRangePattern copyRangePattern -> hintManager.copyRangePattern(copyRangePattern.wholeWord(), platform);
+            case CopyObject(TextObject textObject) -> hintManager.copyObject(textObject, platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);
@@ -327,6 +328,7 @@ public class CommandRunner {
             case CopyField copyField -> hintManager.copyField(platform);
             case CutField cutField -> hintManager.cutField(platform);
             case PasteField pasteField -> hintManager.pasteField(platform);
+            case CompleteField completeField -> hintManager.completeField(platform);
             case SetCopyDestinationTo setCopyDestinationTo ->
                     hintManager.setCopyDestinationTo(setCopyDestinationTo.registerName());
             case SetPasteSourceTo setPasteSourceTo ->

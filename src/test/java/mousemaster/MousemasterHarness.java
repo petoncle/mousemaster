@@ -360,6 +360,10 @@ class MousemasterHarness {
         keyboardManager.clipboardChanged(clipboardText);
     }
 
+    String fieldText() {
+        return hintManager.fieldText().text();
+    }
+
     boolean clipboardTextNeeded() {
         return keyboardManager.clipboardTextNeeded();
     }

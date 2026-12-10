@@ -1589,6 +1589,10 @@ visual-mode.range-indicator.area=range
     the left edge of its block, and the text ends with a line break.
   - In a rectangle, each line starts at the column of the leftmost character of the rectangle.
   - Without text in the range, it does nothing.
+- **`copy.<unit>`**: Copies the unit at the target as `copy.range` does with that `range-unit`,
+  and the range does not change. The units are the values of `range-unit`: `copy.word`, for
+  example. When the target is on a match, the unit is at the last character of the match: in a
+  search field, the word where the search ends.
 - **`copy-pattern.range`**: Copies the text of the range as a `regular-expression` that finds
   only this text. A `\` goes before each character with a meaning in a regular expression,
   as `.` or `(`.
@@ -1596,8 +1600,8 @@ visual-mode.range-indicator.area=range
   with `\b` at each end that is a letter, a digit or `_`. The pattern then finds only whole
   words: `\bcat\b` does not find `cats`.
 - `{copiedtext}` in the [text](#text) of an indicator layer shows the text of the last
-  copy: `copy.range`, `copy-pattern.range`, `copy-word-pattern.range`, `copy.field` or
-  `cut.field`. A space separates its lines.
+  copy: `copy.range`, `copy.<unit>`, `copy-pattern.range`, `copy-word-pattern.range`,
+  `copy.field` or `cut.field`. A space separates its lines.
 
 ### Hint selection
 
@@ -2407,15 +2411,19 @@ search-mode.delete-field-to.previous-character=+backspace
   text. An empty text is not copied: the copy destination keeps its text.
 - **`cut.field`**: Does `copy.field`, then removes the text that it copied.
 - **`paste.field`**: Writes the text of the paste source at the caret. The text replaces the
-  range, and each line break becomes a space. A clipboard with no text, or an empty register,
-  writes nothing.
-- **`set-copy-destination-to.<register>`**: `copy.field`, `cut.field` and
-  [`copy.range`](#the-range) put their text into this register until the next
+  range. A line break at the end of the text is left out, and each other line break becomes a
+  space. A clipboard with no text, or an empty register, writes nothing.
+- **`complete.field`**: Does `paste.field`, without the start of the text that the word before
+  the range already has. A word is letters, digits and `_`. With `fo` before the caret, a paste
+  source of `foobar` writes `obar`. When the word before the range is not the start of the
+  text, all the text goes in.
+- **`set-copy-destination-to.<register>`**: `copy.field`, `cut.field`,
+  [`copy.range`](#the-range) and `copy.<unit>` put their text into this register until the next
   `set-copy-destination-to`. `clipboard-register` is the clipboard, and it is the copy
   destination at the start. `field-register` and the register of a [pattern](#patterns) cannot
   be `clipboard-register`: the configuration does not load.
-- **`set-paste-source-to.<register>`**: `paste.field` takes its text from this register until
-  the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
+- **`set-paste-source-to.<register>`**: `paste.field` and `complete.field` take their text from
+  this register until the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
 - The built-in virtual key `isclipboardlines` is pressed while the text of the clipboard ends with
   a line break, as the text that `copy.range` copies with a `range-unit` of `line`. A macro that
   pastes with the keys of the app can then put the text on a line of its own. The text that

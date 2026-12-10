@@ -1190,6 +1190,69 @@ class MotionSequenceTest {
     }
 
     @Test
+    void ctrlRThenSlashPutsTheLastSearchInTheField() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter / +leftctrl r -leftctrl /");
+        assertEquals("times", harness.fieldText());
+    }
+
+    @Test
+    void ctrlRThenPlusOrAsteriskPutsTheClipboardInTheField() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.setClipboardText("of");
+        harness.keys("/ +leftctrl r -leftctrl plus +leftctrl r -leftctrl asterisk");
+        assertEquals("ofof", harness.fieldText());
+    }
+
+    /** As in vim, a key after Ctrl+R that names no text puts nothing, and Escape stays in the
+     *  search. */
+    @Test
+    void aKeyAfterCtrlRThatPutsNothingDoesNotRunItsCommand() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i +leftctrl r -leftctrl esc +leftctrl r -leftctrl x m");
+        assertEquals("vim-search-mode", harness.modeName());
+        assertEquals("tim", harness.fieldText());
+    }
+
+    @Test
+    void ctrlRThenCtrlWCompletesTheWordAtTheEndOfTheMatch() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ b r o w n space f +leftctrl r w -leftctrl");
+        assertEquals("brown fox", harness.fieldText());
+    }
+
+    @Test
+    void ctrlRThenCtrlWWithoutAMatchPutsTheWordAtTheCursor() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 5);
+        harness.keys("/ +leftctrl r w -leftctrl");
+        assertEquals("quick", harness.fieldText());
+    }
+
+    @Test
+    void ctrlRThenCtrlAPutsAllOfTheLongWordAtTheEndOfTheMatch() throws IOException {
+        MousemasterHarness harness = open(code, 0, 0);
+        harness.keys("/ f o o +leftctrl r a -leftctrl");
+        assertEquals("foofoo_bar.baz();", harness.fieldText());
+    }
+
+    @Test
+    void ctrlRThenCtrlLPutsTheLineOfTheMatchAndDoesNotScan() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ s h o r t +leftctrl r l -leftctrl");
+        assertEquals("shortA short line sits between two long lines here.", harness.fieldText());
+        assertFalse(harness.ranCommands().contains(new Scan()));
+    }
+
+    @Test
+    void ctrlRThenCtrlWInASearchOfAVisualModeKeepsTheSelection() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("v / q u +leftctrl r w -leftctrl");
+        assertEquals("quick", harness.fieldText());
+        harness.keys("enter y");
+        assertEquals("The q", harness.clipboardText());
+    }
+
+    @Test
     void backspaceInAnEmptySearchFieldLeavesTheSearch() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t backspace");

@@ -13,6 +13,22 @@ class FieldTextTest {
     }
 
     @Test
+    void aCompletionLeavesOutTheStartThatTheWordBeforeTheCaretHas() {
+        assertEquals(new FieldText("a.foobar", 8, 8),
+                new FieldText("a.fo", 4, 4).complete("foobar"));
+    }
+
+    @Test
+    void aCompletionWritesAllOfATextThatDoesNotStartWithTheWordBeforeTheCaret() {
+        assertEquals(new FieldText("xfoobar", 7, 7), new FieldText("x", 1, 1).complete("foobar"));
+    }
+
+    @Test
+    void aCompletionReplacesTheRangeAndLooksAtTheWordBeforeIt() {
+        assertEquals(new FieldText("foobar", 6, 6), new FieldText("fo.Y", 4, 2).complete("foobar"));
+    }
+
+    @Test
     void aDeleteWithARangeRemovesTheRangeOnly() {
         assertEquals(new FieldText("foo z", 4, 4), new FieldText("foo baz", 6, 4).deleteTo(0));
     }

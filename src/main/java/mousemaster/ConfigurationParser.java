@@ -56,6 +56,7 @@ public class ConfigurationParser {
     private static final Map<String, Command> textPointCommandByName = textPointCommandByName();
     private static final Map<String, Command> rangeObjectCommandByName =
             rangeObjectCommandByName();
+    private static final Map<String, Command> copyCommandByName = copyCommandByName();
     private static final List<TextObject> fieldTextObjects = List.of(TextObject.CHARACTER,
             TextObject.WORD, TextObject.LONG_WORD, TextObject.SENTENCE, TextObject.LINE);
     private static final Map<String, Command> caretPointCommandByName =
@@ -4455,6 +4456,15 @@ public class ConfigurationParser {
         return commandByName;
     }
 
+    private static Map<String, Command> copyCommandByName() {
+        Map<String, Command> commandByName = new HashMap<>();
+        commandByName.put("field", new CopyField());
+        commandByName.put("range", new CopyRange());
+        for (TextObject textObject : TextObject.values())
+            commandByName.put(textObjectName(textObject), new CopyObject(textObject));
+        return commandByName;
+    }
+
     private static Map<String, Command> rangeObjectCommandByName() {
         Map<String, Command> commandByName = new HashMap<>();
         for (TextObject textObject : TextObject.values()) {
@@ -5126,12 +5136,7 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid redo property key");
             };
-            case "copy" -> switch (argument) {
-                case "field" -> new CopyField();
-                case "range" -> new CopyRange();
-                case null, default -> throw new IllegalArgumentException(
-                        "Invalid copy property key");
-            };
+            case "copy" -> namedCommand(copyCommandByName, propertyName, argument);
             case "copy-pattern" -> switch (argument) {
                 case "range" -> new CopyRangePattern(false);
                 case null, default -> throw new IllegalArgumentException(
@@ -5151,6 +5156,11 @@ public class ConfigurationParser {
                 case "field" -> new PasteField();
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid paste property key");
+            };
+            case "complete" -> switch (argument) {
+                case "field" -> new CompleteField();
+                case null, default -> throw new IllegalArgumentException(
+                        "Invalid complete property key");
             };
             case "set-copy-destination-to" ->
                     new SetCopyDestinationTo(checkedRegisterName(propertyName, argument));
@@ -6054,7 +6064,7 @@ public class ConfigurationParser {
                 "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",
                 "write", "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
-                "set-copy-destination-to",
+                "complete", "set-copy-destination-to",
                 "set-paste-source-to", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =

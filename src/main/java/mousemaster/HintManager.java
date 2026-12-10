@@ -771,6 +771,23 @@ public class HintManager implements ModeListener, MousePositionListener {
                     rangeLineRectangles(), platform);
     }
 
+    /** The object at the target, or at the last character of the target match. */
+    public void copyObject(TextObject textObject, Platform platform) {
+        if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
+            return;
+        int targetMatchIndex = targetMatchIndex();
+        Rectangle targetMatch = targetMatchIndex < 0 ? null :
+                overlayMatchElements().get(targetMatchIndex).rectangle();
+        Point point = targetMatch == null ? target() : recognizedText.cellCharacterCenter(
+                targetMatch, new Point(cellCoordinate(targetMatch, 1, true),
+                        cellCoordinate(targetMatch, 0.5, false)));
+        List<List<TextCharacter>> lines = lines(viewportOrAreaText().rangeCharacters(point,
+                point, textObject, false, true, false));
+        if (!lines.isEmpty())
+            copy(RecognizedText.rangeText(lines, textObject, false), lineRectangles(lines),
+                    platform);
+    }
+
     /** Null without text in the range. */
     private String rangeText() {
         List<List<TextCharacter>> rangeLines = rangeLines();
@@ -912,11 +929,15 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private List<Rectangle> rangeLineRectangles() {
-        return lines(rangeCharacters()).stream()
-                                       .map(line -> Rectangle.union(line.stream()
-                                               .map(TextCharacter::rectangle)
-                                               .toList()))
-                                       .toList();
+        return lineRectangles(lines(rangeCharacters()));
+    }
+
+    private static List<Rectangle> lineRectangles(List<List<TextCharacter>> lines) {
+        return lines.stream()
+                    .map(line -> Rectangle.union(line.stream()
+                                                     .map(TextCharacter::rectangle)
+                                                     .toList()))
+                    .toList();
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {
@@ -2643,11 +2664,24 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void pasteField(Platform platform) {
         if (fieldText == null)
             return;
+        String pasteSourceText = pasteSourceText(platform);
+        if (!pasteSourceText.isEmpty())
+            setFieldText(fieldText.write(pasteSourceText), true);
+    }
+
+    public void completeField(Platform platform) {
+        if (fieldText == null)
+            return;
+        String pasteSourceText = pasteSourceText(platform);
+        if (!pasteSourceText.isEmpty())
+            setFieldText(fieldText.complete(pasteSourceText), true);
+    }
+
+    private String pasteSourceText(Platform platform) {
         String registerText = pasteSourceRegister.equals(clipboardRegister) ?
                 platform.clipboardText() :
                 textByRegisterName.getOrDefault(pasteSourceRegister, "");
-        if (!registerText.isEmpty())
-            setFieldText(fieldText.write(registerText.replaceAll("\\R", " ")), true);
+        return registerText.replaceFirst("\\R\\z", "").replaceAll("\\R", " ");
     }
 
     private void setRegisterText(String registerName, String text, Platform platform) {

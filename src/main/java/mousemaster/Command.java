@@ -116,6 +116,7 @@ public sealed interface Command {
     record SwapRange() implements Command {}
     record CopyRange() implements Command {}
     record CopyRangePattern(boolean wholeWord) implements Command {}
+    record CopyObject(TextObject textObject) implements Command {}
     record SwapRangeColumns() implements Command {}
 
     record NudgeUp() implements Command {}
@@ -238,6 +239,7 @@ public sealed interface Command {
     record CopyField() implements FieldCommand {}
     record CutField() implements FieldCommand {}
     record PasteField() implements FieldCommand {}
+    record CompleteField() implements FieldCommand {}
     record CycleNextFieldText(String fieldHistoryName) implements FieldCommand {}
     record CyclePreviousFieldText(String fieldHistoryName) implements FieldCommand {}
     record CycleNextCompletion(String fieldHistoryName) implements FieldCommand {}

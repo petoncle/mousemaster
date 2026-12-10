@@ -16,6 +16,18 @@ public record FieldText(String text, int caretIndex, int rangeOtherEndIndex) {
                 newCaretIndex, newCaretIndex);
     }
 
+    /** Writes the text without its start when the word before the range already has it. */
+    public FieldText complete(String completedText) {
+        int rangeStartIndex = Math.min(caretIndex, rangeOtherEndIndex);
+        int wordStartIndex = rangeStartIndex;
+        while (wordStartIndex > 0 &&
+               RecognizedText.keyword(text.codePointBefore(wordStartIndex)))
+            wordStartIndex = text.offsetByCodePoints(wordStartIndex, -1);
+        String typedStart = text.substring(wordStartIndex, rangeStartIndex);
+        return write(completedText.startsWith(typedStart) ?
+                completedText.substring(typedStart.length()) : completedText);
+    }
+
     public String rangeText() {
         return text.substring(Math.min(caretIndex, rangeOtherEndIndex),
                 Math.max(caretIndex, rangeOtherEndIndex));
