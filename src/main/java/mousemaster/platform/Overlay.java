@@ -16,6 +16,7 @@ import mousemaster.Zoom;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
 
 public interface Overlay {
 
@@ -46,6 +47,10 @@ public interface Overlay {
 
     /** Captures the desktop inside bounds, excluding mousemaster's own windows. */
     DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth, int scaledHeight);
+
+    /** The main thread must not wait for it: update() completes it. */
+    Future<DesktopCapture> startDesktopCapture(Rectangle bounds, int scaledWidth,
+                                               int scaledHeight);
 
     /** Builds a hint mesh that update() would otherwise only build on the next frame. */
     void runPendingHintMeshWork();

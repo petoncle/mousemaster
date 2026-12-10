@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import java.nio.ByteBuffer;
 
@@ -64,6 +66,7 @@ public class WindowsOverlay implements Overlay {
     private WindowsZoomRenderer zoomRenderer;
     /** Reused across vision captures; created on first use. */
     private final List<WindowsDesktopFrameCapture> desktopCaptures = new ArrayList<>();
+    private final List<PendingCapture> pendingCaptures = new ArrayList<>();
     private WindowsDesktopDuplication zoomDuplication;
     private Zoom currentZoom;
     private boolean zoomWindowShowing;
@@ -100,6 +103,7 @@ public class WindowsOverlay implements Overlay {
 
     @Override
     public void update(double delta) {
+        completeDoneCaptures();
         hintMeshRenderer.update(delta);
         indicatorDrawPending = false;
         runPendingHintMeshWork();
@@ -447,7 +451,7 @@ public class WindowsOverlay implements Overlay {
                                                     boolean excludedFromCapture) {
         WindowsLayeredWindow window = new WindowsLayeredWindow(grows);
         applyOverlayExStyles(window.hwnd());
-        applyCaptureExclusion(window.hwnd(), currentZoom != null || excludedFromCapture);
+        applyCaptureExclusion(window.hwnd(), captureExclusion(excludedFromCapture));
         window.draw(List.of());
         window.send();
         return window;
@@ -505,7 +509,7 @@ public class WindowsOverlay implements Overlay {
                         ExtendedUser32.WS_EX_LAYERED | ExtendedUser32.WS_EX_TRANSPARENT;
         User32.INSTANCE.SetWindowLongPtr(hwnd, WinUser.GWL_EXSTYLE,
                 new Pointer(newStyle));
-        applyCaptureExclusion(hwnd, currentZoom != null);
+        applyCaptureExclusion(hwnd, captureExclusion(false));
         // enforceTopmost skips windows that are not showing.
         setWindowTopmost(hwnd);
     }
@@ -516,7 +520,7 @@ public class WindowsOverlay implements Overlay {
         window.setBeforePaint(() -> beforeHintMeshWindowPaint(window));
         hintMeshWindowsShowingNothing.add(window);
         applyOverlayExStyles(hwnd(window));
-        applyCaptureExclusion(hwnd(window), currentZoom != null || hintMeshExcludedFromCapture);
+        applyCaptureExclusion(hwnd(window), captureExclusion(hintMeshExcludedFromCapture));
         setWindowCloaked(hwnd(window), true);
         return window;
     }
@@ -599,7 +603,7 @@ public class WindowsOverlay implements Overlay {
             indicatorExcludedFromCapture = indicator.excludeFromCapture();
             for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
                 applyCaptureExclusion(indicatorWindow.hwnd(),
-                        currentZoom != null || indicatorExcludedFromCapture);
+                        captureExclusion(indicatorExcludedFromCapture));
         }
         IndicatorConfiguration cursorIndicator = IndicatorRenderer.cursorLayers(indicator);
         boolean renderAsCursor = cursorIndicator.renderAsCursor() && cursorIndicator.enabled();
@@ -729,22 +733,24 @@ public class WindowsOverlay implements Overlay {
         updateZoomWindow(0);
     }
 
-    /**
-     * Keeps the overlays out of the duplicated frame, which would otherwise magnify them.
-     * This hides them from every capture, not just ours, so it is cleared with the zoom.
-     * Each call makes the windows it touches flicker: never call it per frame.
-     */
+    /** This hides the window from every capture, not just ours, and each call makes it flicker. */
     private static void applyCaptureExclusion(WinDef.HWND hwnd, boolean excluded) {
         ExtendedUser32.INSTANCE.SetWindowDisplayAffinity(hwnd,
                 excluded ? ExtendedUser32.WDA_EXCLUDEFROMCAPTURE : ExtendedUser32.WDA_NONE);
     }
 
     private void updateCaptureExclusions() {
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-            applyCaptureExclusion(indicatorWindow.hwnd(),
-                    currentZoom != null || indicatorExcludedFromCapture);
-        for (WinDef.HWND hwnd : hintMeshHwnds())
-            applyCaptureExclusion(hwnd, currentZoom != null || hintMeshExcludedFromCapture);
+        if (!indicatorExcludedFromCapture)
+            for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
+                applyCaptureExclusion(indicatorWindow.hwnd(),
+                        captureExclusion(indicatorExcludedFromCapture));
+        if (!hintMeshExcludedFromCapture)
+            for (WinDef.HWND hwnd : hintMeshHwnds())
+                applyCaptureExclusion(hwnd, captureExclusion(hintMeshExcludedFromCapture));
+    }
+
+    private boolean captureExclusion(boolean excludedFromCapture) {
+        return currentZoom != null || excludedFromCapture || !pendingCaptures.isEmpty();
     }
 
     @Override
@@ -790,7 +796,7 @@ public class WindowsOverlay implements Overlay {
         if (hintMesh.excludeFromCapture() != hintMeshExcludedFromCapture) {
             hintMeshExcludedFromCapture = hintMesh.excludeFromCapture();
             for (WinDef.HWND hwnd : hintMeshHwnds())
-                applyCaptureExclusion(hwnd, currentZoom != null || hintMeshExcludedFromCapture);
+                applyCaptureExclusion(hwnd, captureExclusion(hintMeshExcludedFromCapture));
         }
         boolean wasShowing = hintMeshRenderer.showing();
         hintMeshRenderer.setHintMesh(hintMesh, zoom, animate, WindowsScreen.findScreens());
@@ -856,38 +862,66 @@ public class WindowsOverlay implements Overlay {
     }
 
 
-    /**
-     * Captures the desktop inside bounds and downscales it for detection, leaving the overlays
-     * that are on screen out of the frame. Runs on the Qt main thread.
-     */
-    @Override
-    public DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth,
-                                         int scaledHeight) {
-        boolean conceal = currentZoom == null;
-        if (conceal)
-            setOverlaysExcludedFromCapture(true);
-        try {
-            WindowsDesktopFrameCapture capture = captureCovering(bounds);
-            byte[] capturedRgb = capturedRgb(capture, bounds, scaledWidth, scaledHeight);
-            byte[] scaledBytes = capturedRgb != null ? capturedRgb
-                    : qtGrabbedRgb(bounds, scaledWidth, scaledHeight);
-            logger.debug("Captured desktop " + bounds.width() + "x" + bounds.height() + " via " +
-                         (capturedRgb != null ? capture.getClass().getSimpleName() : "Qt"));
-            return new DesktopCapture(bounds, scaledBytes, scaledWidth, scaledHeight);
-        }
-        finally {
-            if (conceal)
-                setOverlaysExcludedFromCapture(false);
-        }
+    private record PendingCapture(Rectangle bounds, int scaledWidth, int scaledHeight,
+                                  WindowsDesktopFrameCapture frameCapture,
+                                  CompletableFuture<byte[]> capturedRgb,
+                                  CompletableFuture<DesktopCapture> capture) {
     }
 
-    private void setOverlaysExcludedFromCapture(boolean excluded) {
-        if (hintMeshRenderer.showing())
-            for (WinDef.HWND hwnd : hintMeshHwnds())
-                applyCaptureExclusion(hwnd, excluded || hintMeshExcludedFromCapture);
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-            applyCaptureExclusion(indicatorWindow.hwnd(),
-                    excluded || indicatorExcludedFromCapture);
+    @Override
+    public Future<DesktopCapture> startDesktopCapture(Rectangle bounds, int scaledWidth,
+                                                      int scaledHeight) {
+        return startPendingCapture(bounds, scaledWidth, scaledHeight).capture();
+    }
+
+    @Override
+    public DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth, int scaledHeight) {
+        PendingCapture pendingCapture = startPendingCapture(bounds, scaledWidth, scaledHeight);
+        pendingCapture.capturedRgb().join();
+        completeDoneCaptures();
+        return pendingCapture.capture().join();
+    }
+
+    private PendingCapture startPendingCapture(Rectangle bounds, int scaledWidth,
+                                               int scaledHeight) {
+        PendingCapture pendingCapture = new PendingCapture(bounds, scaledWidth, scaledHeight,
+                captureCovering(bounds), new CompletableFuture<>(), new CompletableFuture<>());
+        pendingCaptures.add(pendingCapture);
+        if (pendingCaptures.size() == 1 && currentZoom == null)
+            updateCaptureExclusions();
+        pendingCapture.frameCapture().startCapture(bounds, scaledWidth, scaledHeight,
+                pendingCapture.capturedRgb());
+        return pendingCapture;
+    }
+
+    private void completeDoneCaptures() {
+        List<PendingCapture> doneCaptures =
+                pendingCaptures.stream()
+                               .filter(pendingCapture -> pendingCapture.capturedRgb().isDone())
+                               .toList();
+        if (doneCaptures.isEmpty())
+            return;
+        for (PendingCapture doneCapture : doneCaptures) {
+            Rectangle bounds = doneCapture.bounds();
+            byte[] capturedRgb = doneCapture.capturedRgb().join();
+            String source = capturedRgb != null ?
+                    doneCapture.frameCapture().getClass().getSimpleName() : "Qt";
+            try {
+                byte[] scaledBytes = capturedRgb != null ? capturedRgb
+                        : qtGrabbedRgb(bounds, doneCapture.scaledWidth(),
+                                doneCapture.scaledHeight());
+                logger.debug("Captured desktop " + bounds.width() + "x" + bounds.height() +
+                             " via " + source);
+                doneCapture.capture().complete(new DesktopCapture(bounds, scaledBytes,
+                        doneCapture.scaledWidth(), doneCapture.scaledHeight()));
+            }
+            catch (Throwable e) {
+                doneCapture.capture().completeExceptionally(e);
+            }
+        }
+        pendingCaptures.removeAll(doneCaptures);
+        if (pendingCaptures.isEmpty() && currentZoom == null)
+            updateCaptureExclusions();
     }
 
     private WindowsDesktopFrameCapture captureCovering(Rectangle bounds) {
@@ -898,19 +932,6 @@ public class WindowsOverlay implements Overlay {
                 new WindowsGraphicsCapture(bounds) : new WindowsDesktopDuplicationCapture(bounds);
         desktopCaptures.add(capture);
         return capture;
-    }
-
-    /** The capture scaled, or null to fall back to the Qt grab. */
-    private byte[] capturedRgb(WindowsDesktopFrameCapture capture, Rectangle bounds,
-                               int scaledWidth, int scaledHeight) {
-        try {
-            return capture.capture(bounds, scaledWidth, scaledHeight);
-        }
-        catch (Throwable e) {
-            // Never let a capture failure break a hint: fall back to the Qt grab.
-            logger.debug("Desktop capture failed, using Qt: " + e.getMessage());
-            return null;
-        }
     }
 
 

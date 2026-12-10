@@ -29,6 +29,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 
 public class MacosOverlay implements Overlay {
 
@@ -96,6 +98,18 @@ public class MacosOverlay implements Overlay {
         return new DesktopCapture(bounds,
                 captureCovering(bounds).capture(bounds, scaledWidth, scaledHeight),
                 scaledWidth, scaledHeight);
+    }
+
+    @Override
+    public Future<DesktopCapture> startDesktopCapture(Rectangle bounds, int scaledWidth,
+                                                      int scaledHeight) {
+        try {
+            return CompletableFuture.completedFuture(
+                    captureDesktop(bounds, scaledWidth, scaledHeight));
+        }
+        catch (Throwable e) {
+            return CompletableFuture.failedFuture(e);
+        }
     }
 
     private MacosDesktopCapture captureCovering(Rectangle bounds) {

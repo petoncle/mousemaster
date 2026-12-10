@@ -15,13 +15,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -71,33 +72,33 @@ public class Vision {
     public Future<List<UiElement>> startFindElements(Set<Screen> screens,
                                                      Rectangle area, int density,
                                                      double minSize) {
-        List<Supplier<List<UiElement>>> detections = new ArrayList<>();
+        Map<Screen, Future<DesktopCapture>> captureByScreen = new LinkedHashMap<>();
         for (Screen screen : screens) {
             Rectangle part = area.intersection(screen.rectangle());
             if (part.isEmpty())
                 continue;
             double downscale = Math.max(1, screen.scale());
-            DesktopCapture capture;
-            try {
-                capture = overlay.captureDesktop(part,
-                        Math.max(1, (int) Math.ceil(part.width() / downscale)),
-                        Math.max(1, (int) Math.ceil(part.height() / downscale)));
-            }
-            catch (Throwable e) {
-                logger.warn("Desktop capture failed, no vision hints on that screen", e);
-                continue;
-            }
-            detections.add(() -> findElements(capture, screen.scale(), density, minSize));
+            captureByScreen.put(screen, overlay.startDesktopCapture(part,
+                    Math.max(1, (int) Math.ceil(part.width() / downscale)),
+                    Math.max(1, (int) Math.ceil(part.height() / downscale))));
         }
-        if (detections.isEmpty())
+        if (captureByScreen.isEmpty())
             return CompletableFuture.completedFuture(List.of());
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
             List<UiElement> elements = new ArrayList<>();
-            for (Supplier<List<UiElement>> detection : detections)
-                elements.addAll(detection.get());
+            for (Screen screen : captureByScreen.keySet()) {
+                try {
+                    elements.addAll(findElements(captureByScreen.get(screen).get(),
+                            screen.scale(), density, minSize));
+                }
+                catch (ExecutionException e) {
+                    logger.warn("Desktop capture failed, no vision hints on that screen",
+                            e.getCause());
+                }
+            }
             logger.debug("Vision found " + elements.size() + " elements on " +
-                         detections.size() + " screen(s) in " +
+                         captureByScreen.size() + " screen(s) in " +
                          (System.nanoTime() - begin) / 1_000_000 + "ms");
             return elements;
         });

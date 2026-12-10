@@ -19,6 +19,7 @@ import static mousemaster.platform.windows.WindowsDesktopDuplication.S_OK;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -70,30 +71,33 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
                                     : outputBounds.contains(bounds);
     }
 
-    /**
-     * Returns the desktop inside bounds with the window changes made before the call, scaled as
-     * DesktopCapture.boxDownscaledRgb does, or null if the capture is unavailable (the
-     * caller should then fall back). Reinitializes transparently after a failure, such as the
-     * desktop switching.
-     */
-    byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    /** Completes capturedRgb with the window changes made before the call. */
+    void startCapture(Rectangle bounds, int scaledWidth, int scaledHeight,
+                      CompletableFuture<byte[]> capturedRgb) {
         if (unavailable)
+            capturedRgb.complete(null);
+        else if (outputBounds == null)
+            // The first capture waits, so that covers() knows the output.
+            capturedRgb.complete(onCaptureThread(() -> capture(bounds, scaledWidth, scaledHeight)));
+        else
+            captureThread.execute(
+                    () -> capturedRgb.complete(capture(bounds, scaledWidth, scaledHeight)));
+    }
+
+    private byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+        try {
+            if (device == null)
+                initialize();
+            return acquire(new Rectangle(bounds.x() - outputBounds.x(),
+                    bounds.y() - outputBounds.y(), bounds.width(), bounds.height()),
+                    scaledWidth, scaledHeight);
+        }
+        catch (Throwable e) {
+            logger.debug(getClass().getSimpleName() + " failed, falling back: " +
+                         e.getMessage());
+            close();
             return null;
-        return onCaptureThread(() -> {
-            try {
-                if (device == null)
-                    initialize();
-                return acquire(new Rectangle(bounds.x() - outputBounds.x(),
-                        bounds.y() - outputBounds.y(), bounds.width(), bounds.height()),
-                        scaledWidth, scaledHeight);
-            }
-            catch (Throwable e) {
-                logger.debug(getClass().getSimpleName() + " failed, falling back: " +
-                             e.getMessage());
-                close();
-                return null;
-            }
-        });
+        }
     }
 
     /** COM refuses the calls of Windows Graphics Capture from the keyboard hook. */
