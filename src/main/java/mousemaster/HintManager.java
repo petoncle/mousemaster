@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.IntFunction;
@@ -127,7 +128,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private boolean backgroundScanAreaChanged;
     private double backgroundScanSettleTimer;
     private double backgroundScanCheckTimer;
-    private DesktopCapture scanBand;
+    private Future<DesktopCapture> scanBand = CompletableFuture.completedFuture(null);
     private StillScreenWait stillScreenWait;
     private Rectangle stillScreenWaitArea;
     private boolean scanningAfterWheel;
@@ -2032,7 +2033,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             stillScreenWait.restart(clock.now());
         else {
             stillScreenWaitArea = uiElementQueryArea;
-            stillScreenWait = new StillScreenWait(scanBand, clock.now());
+            stillScreenWait = new StillScreenWait(
+                    scanBand.state() == Future.State.SUCCESS ? scanBand.resultNow() : null,
+                    clock.now());
         }
     }
 
@@ -2413,11 +2416,23 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private DesktopCapture captureBand(Rectangle area) {
         Rectangle bandRectangle = StillScreenWait.bandRectangle(area);
-        Point center = area.center();
-        int downscale = Vision.textDownscale(
-                screenManager.nearestScreenContaining(center.x(), center.y()).scale());
+        int downscale = textDownscale(area);
         return capture(bandRectangle, Math.ceilDiv(bandRectangle.width(), downscale),
                 Math.ceilDiv(bandRectangle.height(), downscale));
+    }
+
+    private Future<DesktopCapture> startBandCapture(Rectangle area) {
+        Rectangle bandRectangle = StillScreenWait.bandRectangle(area);
+        int downscale = textDownscale(area);
+        return overlay.startDesktopCapture(bandRectangle,
+                Math.ceilDiv(bandRectangle.width(), downscale),
+                Math.ceilDiv(bandRectangle.height(), downscale));
+    }
+
+    private int textDownscale(Rectangle area) {
+        Point center = area.center();
+        return Vision.textDownscale(
+                screenManager.nearestScreenContaining(center.x(), center.y()).scale());
     }
 
     private boolean areaChangedSinceScan() {
@@ -2856,8 +2871,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         return isTargetText(area.size().source()) ? areaRectangle(area) : uiElementQueryArea;
     }
 
-    /** Scans the area of the last text scan again once it settles after a change. A capture
-     *  blocks this thread: the scan waits while the mouse or the target moves. */
+    /** Scans the area of the last text scan again once it settles after a change. */
     private void updateBackgroundScan(double delta) {
         if (desktopWatchTimer <= 0)
             return;
@@ -2913,7 +2927,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                             type.density(), type.minSize()) :
                     vision.startReadText(screenManager.screens(), uiElementQueryArea,
                             type.unit(), type.language(), type.engine());
-            scanBand = captureBand(uiElementQueryArea);
+            scanBand = startBandCapture(uiElementQueryArea);
             return elements;
         }
         return area.size().source() == AreaSizeSource.ACTIVE_WINDOW &&

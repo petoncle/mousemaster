@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -980,12 +981,9 @@ class TextHintTest {
                         switch (method.getName()) {
                             case "activeWindowRectangle" -> activeWindowRectangle;
                             case "activeWindowId" -> activeWindowId;
-                            case "captureDesktop" -> {
-                                captureCount++;
-                                yield new DesktopCapture((Rectangle) args[0],
-                                        blocks.toString().getBytes(StandardCharsets.UTF_8),
-                                        (int) args[1], (int) args[2]);
-                            }
+                            case "captureDesktop" -> desktopCapture(args);
+                            case "startDesktopCapture" ->
+                                    CompletableFuture.completedFuture(desktopCapture(args));
                             case "desktopChanges" -> desktopChanges;
                             case "capturedOverlayShowing" -> false;
                             default -> null;
@@ -1028,6 +1026,12 @@ class TextHintTest {
     }
 
     @SuppressWarnings("unchecked")
+    private DesktopCapture desktopCapture(Object[] args) {
+        captureCount++;
+        return new DesktopCapture((Rectangle) args[0],
+                blocks.toString().getBytes(StandardCharsets.UTF_8), (int) args[1], (int) args[2]);
+    }
+
     private static <T> T proxy(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
                 (proxy, method, args) -> null);

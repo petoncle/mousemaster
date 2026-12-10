@@ -20,6 +20,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -109,10 +110,11 @@ public class VisionTest {
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         switch (method.getName()) {
                             case "desktopChanges" -> desktopChanges;
-                            case "captureDesktop" -> {
+                            case "startDesktopCapture" -> {
                                 captureCount++;
-                                yield new DesktopCapture((Rectangle) args[0], screenPixels,
-                                        (int) args[1], (int) args[2]);
+                                yield CompletableFuture.completedFuture(new DesktopCapture(
+                                        (Rectangle) args[0], screenPixels, (int) args[1],
+                                        (int) args[2]));
                             }
                             default -> null;
                         });

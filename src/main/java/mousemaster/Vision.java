@@ -69,12 +69,12 @@ public class Vision {
     private final Supplier<TextRecognizer> createTextRecognizer;
     private TextRecognizer textRecognizer;
     private RecognizedText recognizedText = new RecognizedText(List.of());
-    private List<DesktopCapture> lastCaptures = List.of();
+    private List<Future<DesktopCapture>> lastStartedCaptures = List.of();
 
-    /** A text scan: its captures of the screens, its language, its engine and its text. Its frame
-     *  number is the last frame number of the desktop before its captures. */
-    private record TextScan(List<DesktopCapture> captures, Locale language, OcrEngine engine,
-                            long frameNumber, Future<RecognizedText> text) {
+    /** Its frame number is the last frame number of the desktop before its captures. */
+    private record TextScan(Map<Rectangle, Future<DesktopCapture>> captureByRectangle,
+                            Locale language, OcrEngine engine, long frameNumber,
+                            Future<RecognizedText> text) {
     }
 
     private TextScan lastTextScan;
@@ -103,24 +103,22 @@ public class Vision {
                     Math.max(1, (int) Math.ceil(captureRectangle.width() / downscale)),
                     Math.max(1, (int) Math.ceil(captureRectangle.height() / downscale))));
         }
+        lastStartedCaptures = List.copyOf(captureByScreen.values());
         if (captureByScreen.isEmpty())
             return CompletableFuture.completedFuture(List.of());
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
             List<UiElement> elements = new ArrayList<>();
-            List<DesktopCapture> captures = new ArrayList<>();
             for (Screen screen : captureByScreen.keySet()) {
                 try {
-                    DesktopCapture capture = captureByScreen.get(screen).get();
-                    captures.add(capture);
-                    elements.addAll(findElements(capture, screen.scale(), density, minSize));
+                    elements.addAll(findElements(captureByScreen.get(screen).get(),
+                            screen.scale(), density, minSize));
                 }
                 catch (ExecutionException e) {
                     logger.warn("Desktop capture failed, no vision hints on that screen",
                             e.getCause());
                 }
             }
-            lastCaptures = captures;
             logger.debug("Vision found " + elements.size() + " elements on " +
                          captureByScreen.size() + " screen(s) in " +
                          (System.nanoTime() - begin) / 1_000_000 + "ms");
@@ -140,7 +138,7 @@ public class Vision {
                                                  OcrEngine ocrEngine) {
         long begin = System.nanoTime();
         TextScan scan = startTextScan(screens, area, ocrLanguage, ocrEngine);
-        lastCaptures = scan.captures();
+        lastStartedCaptures = List.copyOf(scan.captureByRectangle().values());
         return detectExecutor.submit(() -> {
             try {
                 recognizedText = scan.text().get();
@@ -150,8 +148,9 @@ public class Vision {
                 throw e;
             }
             List<UiElement> elements = recognizedText.elements(ocrUnit);
-            logger.debug("Read " + elements.size() + " text elements on " + scan.captures().size() +
-                         " screen(s) in " + (System.nanoTime() - begin) / 1_000_000 + "ms");
+            logger.debug("Read " + elements.size() + " text elements on " +
+                         scan.captureByRectangle().size() + " screen(s) in " +
+                         (System.nanoTime() - begin) / 1_000_000 + "ms");
             return elements;
         });
     }
@@ -165,16 +164,17 @@ public class Vision {
 
     /**
      * The last scan, or else a new scan. The last scan must not have failed and must have
-     * captured the same parts of the screens, with the same language and engine. The desktop
-     * must not have changed in those parts after the frame number of the last scan. Else, the new
-     * captures of those parts must have the pixels of the last captures.
+     * captured the same capture rectangles, with the same language and engine. The desktop
+     * must not have changed in those rectangles after the frame number of the last scan.
+     * Else, the new captures must have the pixels of the last captures.
      */
     private TextScan startTextScan(Set<Screen> screens, Rectangle area, Locale ocrLanguage,
                                    OcrEngine ocrEngine) {
-        Set<Rectangle> parts = screens.stream()
-                                      .map(screen -> area.intersection(screen.rectangle()))
-                                      .filter(part -> !part.isEmpty())
-                                      .collect(Collectors.toSet());
+        Set<Rectangle> captureRectangles =
+                screens.stream()
+                       .map(screen -> area.intersection(screen.rectangle()))
+                       .filter(captureRectangle -> !captureRectangle.isEmpty())
+                       .collect(Collectors.toSet());
         overlay.reportDesktopChanges();
         DesktopChanges desktopChanges = overlay.desktopChanges();
         TextScan lastScan = lastTextScan;
@@ -182,41 +182,67 @@ public class Vision {
                                    lastScan.text().state() != Future.State.FAILED &&
                                    Objects.equals(lastScan.language(), ocrLanguage) &&
                                    lastScan.engine() == ocrEngine &&
-                                   parts.equals(lastScan.captures().stream()
-                                                        .map(DesktopCapture::rectangle)
-                                                        .collect(Collectors.toSet()));
+                                   captureRectangles.equals(capturedRectangles(lastScan));
         if (lastScanReusable &&
             !desktopChanges.changedAfter(lastScan.frameNumber(), area, screens))
             return lastScan;
         long frameNumber = desktopChanges.lastFrameNumber();
-        List<DesktopCapture> captures = new ArrayList<>();
+        Map<Rectangle, Future<DesktopCapture>> captureByRectangle = new LinkedHashMap<>();
         for (Screen screen : screens) {
-            Rectangle part = area.intersection(screen.rectangle());
-            if (part.isEmpty())
+            Rectangle captureRectangle = area.intersection(screen.rectangle());
+            if (captureRectangle.isEmpty())
                 continue;
             int downscale = textDownscale(screen.scale());
-            try {
-                captures.add(overlay.captureDesktop(part, Math.ceilDiv(part.width(), downscale),
-                        Math.ceilDiv(part.height(), downscale)));
-            }
-            catch (Throwable e) {
-                logger.warn("Desktop capture failed, no text hints on that screen", e);
-            }
+            captureByRectangle.put(captureRectangle, overlay.startDesktopCapture(captureRectangle,
+                    Math.ceilDiv(captureRectangle.width(), downscale),
+                    Math.ceilDiv(captureRectangle.height(), downscale)));
         }
-        lastTextScan = new TextScan(captures, ocrLanguage, ocrEngine, frameNumber,
-                lastScanReusable && samePixels(captures, lastScan.captures()) ? lastScan.text() :
+        TextScan reusableScan = lastScanReusable ? lastScan : null;
+        lastTextScan = new TextScan(captureByRectangle, ocrLanguage, ocrEngine, frameNumber,
                 detectExecutor.submit(() -> {
-                    long begin = System.nanoTime();
-                    if (textRecognizer == null)
-                        textRecognizer = createTextRecognizer.get();
-                    RecognizedText text =
-                            textRecognizer.recognize(captures, ocrLanguage, ocrEngine);
-                    logger.debug("Recognized the text of " + captures.size() +
-                                 " capture(s) in " + (System.nanoTime() - begin) / 1_000_000 +
-                                 "ms");
-                    return text;
+                    List<DesktopCapture> captures = captures(captureByRectangle);
+                    return reusableScan != null &&
+                           samePixels(captures, captures(reusableScan.captureByRectangle())) ?
+                            reusableScan.text().get() :
+                            recognize(captures, ocrLanguage, ocrEngine);
                 }));
         return lastTextScan;
+    }
+
+    private static List<DesktopCapture> captures(
+            Map<Rectangle, Future<DesktopCapture>> captureByRectangle)
+            throws InterruptedException {
+        List<DesktopCapture> captures = new ArrayList<>();
+        for (Future<DesktopCapture> capture : captureByRectangle.values()) {
+            try {
+                captures.add(capture.get());
+            }
+            catch (ExecutionException e) {
+                logger.warn("Desktop capture failed, no text hints on that screen",
+                        e.getCause());
+            }
+        }
+        return captures;
+    }
+
+    private static Set<Rectangle> capturedRectangles(TextScan scan) {
+        return scan.captureByRectangle()
+                   .entrySet()
+                   .stream()
+                   .filter(entry -> entry.getValue().state() != Future.State.FAILED)
+                   .map(Map.Entry::getKey)
+                   .collect(Collectors.toSet());
+    }
+
+    private RecognizedText recognize(List<DesktopCapture> captures, Locale ocrLanguage,
+                                     OcrEngine ocrEngine) {
+        long begin = System.nanoTime();
+        if (textRecognizer == null)
+            textRecognizer = createTextRecognizer.get();
+        RecognizedText text = textRecognizer.recognize(captures, ocrLanguage, ocrEngine);
+        logger.debug("Recognized the text of " + captures.size() + " capture(s) in " +
+                     (System.nanoTime() - begin) / 1_000_000 + "ms");
+        return text;
     }
 
     /** Whether each capture has the pixels of the other capture of its bounds. */
@@ -241,7 +267,10 @@ public class Vision {
     }
 
     public List<DesktopCapture> lastCaptures() {
-        return lastCaptures;
+        return lastStartedCaptures.stream()
+                                  .filter(capture -> capture.state() == Future.State.SUCCESS)
+                                  .map(Future::resultNow)
+                                  .toList();
     }
 
     public void preWarm(Screen screen, int density) {
