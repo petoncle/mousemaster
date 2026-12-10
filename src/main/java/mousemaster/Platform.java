@@ -23,8 +23,7 @@ public interface Platform extends ModeListener {
     void sleep() throws InterruptedException;
 
     void reset(MouseManager mouseManager, KeyboardManager keyboardManager,
-               KeyRegurgitator keyRegurgitator, MacroPlayer macroPlayer,
-               KeyRedactor keyRedactor,
+               MacroPlayer macroPlayer, KeyRedactor keyRedactor,
                boolean logLastKeyEventsOnExit,
                ModeMap modeMap,
                ZoomManager zoomManager,

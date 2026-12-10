@@ -11,14 +11,17 @@ public class KeyRegurgitator {
     private static final Logger logger = LoggerFactory.getLogger(KeyRegurgitator.class);
     private final KeyboardController keyboard;
     private final KeyRedactor keyRedactor;
+    private final boolean enabled;
 
-    public KeyRegurgitator(KeyboardController keyboard, KeyRedactor keyRedactor) {
+    public KeyRegurgitator(KeyboardController keyboard, KeyRedactor keyRedactor,
+                           boolean enabled) {
         this.keyboard = keyboard;
         this.keyRedactor = keyRedactor;
+        this.enabled = enabled;
     }
 
     public void regurgitate(List<KeyEvent> keyEvents) {
-        if (keyEvents.isEmpty())
+        if (!enabled || keyEvents.isEmpty())
             return;
         logger.debug("Regurgitating " + keyEvents.stream().map(keyRedactor::event).toList());
         keyboard.sendMovesInOrder(keyEvents.stream()

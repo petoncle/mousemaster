@@ -74,7 +74,7 @@ class ModeSwitchKeyTest {
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> null);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
-                new KeyRegurgitator(keyboard, keyRedactor), () -> now);
+                new KeyRegurgitator(keyboard, keyRedactor, true), () -> now);
         MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager,
                 keyboard, keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);

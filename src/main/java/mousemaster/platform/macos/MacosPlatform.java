@@ -6,7 +6,6 @@ import mousemaster.KeyEvent;
 import mousemaster.KeyRedactor;
 import mousemaster.KeyEvent.PressKeyEvent;
 import mousemaster.KeyEvent.ReleaseKeyEvent;
-import mousemaster.KeyRegurgitator;
 import mousemaster.Screen;
 import mousemaster.KeyboardLayout;
 import mousemaster.HintMeshConfiguration;
@@ -72,7 +71,6 @@ public class MacosPlatform implements Platform {
     private final Clock clock =
             () -> clockBase.plusNanos(System.nanoTime() - clockBaseNanos);
 
-    private final boolean keyRegurgitationEnabled;
     private final boolean ignoreInjectedEvents;
     private final String grabbedDeviceProduct;
     private final String simulationKeyEvents;
@@ -84,7 +82,6 @@ public class MacosPlatform implements Platform {
             new LinkedBlockingDeque<>();
     private MouseManager mouseManager;
     private KeyboardManager keyboardManager;
-    private KeyRegurgitator keyRegurgitator;
     private MacroPlayer macroPlayer;
     private KeyRedactor keyRedactor;
     private boolean logLastKeyEventsOnExit;
@@ -111,10 +108,8 @@ public class MacosPlatform implements Platform {
     private FileChannel singleInstanceChannel;
 
     /** A null grabbedDeviceProduct grabs every keyboard but Karabiner's own devices. */
-    public MacosPlatform(boolean multipleInstancesAllowed, boolean keyRegurgitationEnabled,
-                         boolean ignoreInjectedEvents, String grabbedDeviceProduct,
-                         String simulationKeyEvents) {
-        this.keyRegurgitationEnabled = keyRegurgitationEnabled;
+    public MacosPlatform(boolean multipleInstancesAllowed, boolean ignoreInjectedEvents,
+                         String grabbedDeviceProduct, String simulationKeyEvents) {
         this.ignoreInjectedEvents = ignoreInjectedEvents;
         this.grabbedDeviceProduct = grabbedDeviceProduct;
         this.simulationKeyEvents = simulationKeyEvents;
@@ -219,11 +214,7 @@ public class MacosPlatform implements Platform {
     private void keyEvent(KeyEvent keyEvent, boolean injected) {
         // Whatever was already queued when the keyboard was released still has to reach the os.
         if (!grabPaused) {
-            KeyboardManager.EatAndRegurgitates eatAndRegurgitates =
-                    keyboardManager.keyEvent(keyEvent);
-            if (keyRegurgitationEnabled)
-                keyRegurgitator.regurgitate(eatAndRegurgitates.regurgitates());
-            if (eatAndRegurgitates.mustBeEaten())
+            if (keyboardManager.keyEvent(keyEvent))
                 return;
         }
         keyboard.send(keyEvent.key(), keyEvent.isPress());
@@ -273,8 +264,7 @@ public class MacosPlatform implements Platform {
 
     @Override
     public void reset(MouseManager mouseManager, KeyboardManager keyboardManager,
-                      KeyRegurgitator keyRegurgitator, MacroPlayer macroPlayer,
-                      KeyRedactor keyRedactor,
+                      MacroPlayer macroPlayer, KeyRedactor keyRedactor,
                       boolean logLastKeyEventsOnExit,
                       ModeMap newModeMap, ZoomManager zoomManager,
                IndicatorManager indicatorManager,
@@ -285,7 +275,6 @@ public class MacosPlatform implements Platform {
         MacosWindow.makeAccessoryApplication();
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
-        this.keyRegurgitator = keyRegurgitator;
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;

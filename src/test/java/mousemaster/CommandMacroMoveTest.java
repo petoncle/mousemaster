@@ -23,6 +23,7 @@ class CommandMacroMoveTest {
     private KeyboardManager keyboardManager;
     private boolean hintMeshBuildRunning;
     private MacroPlayer macroPlayer;
+    private ComboWatcher comboWatcher;
 
     private record RanCommand(Command command, Key comboCompletingKey) {
     }
@@ -67,7 +68,7 @@ class CommandMacroMoveTest {
                 super.run(command, comboCompletingKey);
             }
         };
-        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
+        comboWatcher = new ComboWatcher(commandRunner, hintManager,
                 () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
@@ -81,7 +82,7 @@ class CommandMacroMoveTest {
                     return null;
                 });
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
-                new KeyRegurgitator(keyboard, keyRedactor), () -> now);
+                new KeyRegurgitator(keyboard, keyRedactor, true), () -> now);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
@@ -117,6 +118,55 @@ class CommandMacroMoveTest {
         now = now.plusNanos((long) (delta * 1e9));
         keyboardManager.update(delta);
         macroPlayer.update(delta);
+    }
+
+    /** Ctrl waits as the start of Ctrl+Alt+Q, and P clicks: the OS gets Ctrl first. */
+    @Test
+    void theEatenKeysThatAKeyDoesNotUseReachTheOsBeforeItsCommandsRun() {
+        load("idle-mode.press.middle=+leftctrl +leftalt +q",
+                "idle-mode.press.right=_{leftctrl} +p");
+        press("leftctrl");
+        press("p");
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("leftctrl"), true, MacroMoveDestination.OS),
+                new RanCommand(new Command.PressRight(), Key.ofName("p"))), timeline);
+    }
+
+    /** Ctrl waits as the start of Ctrl+P+Q, and the release of P clicks: the OS gets Ctrl first. */
+    @Test
+    void theEatenKeysThatAReleaseDoesNotUseReachTheOsBeforeItsCommandsRun() {
+        load("idle-mode.press.middle=+leftctrl +p +q", "idle-mode.press.right=+p -p");
+        press("leftctrl");
+        press("p");
+        release("p");
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("leftctrl"), true, MacroMoveDestination.OS),
+                new RanCommand(new Command.PressRight(), Key.ofName("p"))), timeline);
+    }
+
+    /**
+     * Ctrl waits as the start of Ctrl+P+Q, whose P must last less than 200 ms. A hold of P
+     * clicks after 250 ms: the OS gets Ctrl first.
+     */
+    @Test
+    void theEatenKeysOfTheCombosThatExpireReachTheOsBeforeTheCommandsOfTheUpdate() {
+        load("idle-mode.press.middle=+leftctrl +p-0-200 +q", "idle-mode.press.right=+p-250");
+        press("leftctrl");
+        press("p");
+        update(0.3);
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("leftctrl"), true, MacroMoveDestination.OS),
+                new RanCommand(new Command.PressRight(), Key.ofName("p"))), timeline);
+    }
+
+    /** The combos of Ctrl do not see a built-in key: Ctrl still waits. */
+    @Test
+    void aBuiltInKeyRegurgitatesNoEatenKey() {
+        load("idle-mode.press.middle=+leftctrl +leftalt +q", "idle-mode.press.right=+isidling");
+        press("leftctrl");
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_IDLING, true);
+        assertEquals(List.of(new RanCommand(new Command.PressRight(), BuiltInVirtualKey.IS_IDLING)),
+                timeline);
     }
 
     @Test
@@ -208,7 +258,7 @@ class CommandMacroMoveTest {
         press("a");
         update(0.02);
         assertFalse(keyboardManager.keyEvent(
-                new KeyEvent.PressKeyEvent(now, Key.ofName("x"))).mustBeEaten());
+                new KeyEvent.PressKeyEvent(now, Key.ofName("x"))));
     }
 
     /** x comes before b, so the OS gets it before the macro of b. */
@@ -322,7 +372,7 @@ class CommandMacroMoveTest {
         load("idle-mode.to.other-mode=+y", "other-mode.to.idle-mode=+esc");
         hintMeshBuildRunning = true;
         assertTrue(keyboardManager.keyEvent(
-                new KeyEvent.PressKeyEvent(now, Key.ofName("x"))).mustBeEaten());
+                new KeyEvent.PressKeyEvent(now, Key.ofName("x"))));
         release("x");
         press("y");
         assertEquals(List.of(), timeline);

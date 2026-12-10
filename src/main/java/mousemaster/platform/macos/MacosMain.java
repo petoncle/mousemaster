@@ -73,14 +73,14 @@ public class MacosMain {
             }).start();
         }
         Platform platform = createPlatform(options.multipleInstancesAllowed(),
-                options.keyRegurgitationEnabled(), options.pauseOnError(),
-                options.ignoreInjectedEvents(), options.simulationKeyEvents());
+                options.pauseOnError(), options.ignoreInjectedEvents(),
+                options.simulationKeyEvents());
         logger.info("mousemaster v" + version + " (" + commitId + ")");
         if (platform == null)
             return;
         try {
             new Mousemaster(options.configurationPath(), platform,
-                    options.preWarmHints()).run();
+                    options.preWarmHints(), options.keyRegurgitationEnabled()).run();
         } catch (Throwable e) {
             MousemasterApplication.shutdownAfterException(e, platform, false,
                     options.pauseOnError());
@@ -88,13 +88,12 @@ public class MacosMain {
     }
 
     private static Platform createPlatform(boolean multipleInstancesAllowed,
-                                           boolean keyRegurgitationEnabled,
                                            boolean pauseOnError,
                                            boolean ignoreInjectedEvents,
                                            String simulationKeyEvents) {
         try {
-            return new MacosPlatform(multipleInstancesAllowed, keyRegurgitationEnabled,
-                    ignoreInjectedEvents, null, simulationKeyEvents);
+            return new MacosPlatform(multipleInstancesAllowed, ignoreInjectedEvents, null,
+                    simulationKeyEvents);
         } catch (Exception e) {
             MousemasterApplication.shutdownAfterException(e, null, false, pauseOnError);
         }

@@ -1,6 +1,5 @@
 package mousemaster;
 
-import mousemaster.KeyboardManager.EatAndRegurgitates;
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
@@ -94,25 +93,24 @@ class TypedKeyKeyboardTest {
         keyboardManager = new KeyboardManager(comboWatcher,
                 new HintManager(configuration.positionHistoryConfigurationByName(), null, null,
                         overlay, null, null, null, null),
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), () -> now);
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true), () -> now);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         keyboardManager.update(0);
     }
 
-    private EatAndRegurgitates press(String keyName) {
+    private boolean press(String keyName) {
         return keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
     }
 
     @Test
     void shiftIsPassedThroughWithoutRegurgitatingTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
-        assertTrue(press("a").mustBeEaten());
-        EatAndRegurgitates shift = press("leftshift");
-        assertFalse(shift.mustBeEaten());
-        assertEquals(List.of(), shift.regurgitates());
-        assertTrue(press("/").mustBeEaten());
+        assertTrue(press("a"));
+        assertFalse(press("leftshift"));
+        assertEquals(List.of(), sentMoves);
+        assertTrue(press("/"));
         assertEquals(List.of(new Command.PressMiddle()), ranCommands);
     }
 
@@ -142,8 +140,9 @@ class TypedKeyKeyboardTest {
     void anotherKeyRegurgitatesTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
         press("a");
-        assertEquals(List.of("+a"),
-                press("b").regurgitates().stream().map(KeyEvent::toString).toList());
+        press("b");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("a"), true,
+                MacroMoveDestination.OS)), sentMoves);
     }
 
     @Test

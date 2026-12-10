@@ -30,14 +30,17 @@ public class Mousemaster {
     private KeyboardLayout activeKeyboardLayout;
     private KeyboardLayout forcedActiveKeyboardLayout;
     private final boolean preWarmHints;
+    private final boolean keyRegurgitationEnabled;
     private boolean logToFileEnabledByConfiguration;
     private boolean consoleHiddenByConfiguration;
 
-    public Mousemaster(Path configurationPath, Platform platform, boolean preWarmHints)
+    public Mousemaster(Path configurationPath, Platform platform, boolean preWarmHints,
+                       boolean keyRegurgitationEnabled)
             throws IOException {
         this.configurationPath = configurationPath;
         this.platform = platform;
         this.preWarmHints = preWarmHints;
+        this.keyRegurgitationEnabled = keyRegurgitationEnabled;
         this.activeKeyboardLayout = platform.activeKeyboardLayout();
         QtManager.initialize();
         loadConfiguration(true);
@@ -259,7 +262,7 @@ public class Mousemaster {
                         configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),
                         configuration.activeKeyboardLayout());
         KeyRegurgitator keyRegurgitator =
-                new KeyRegurgitator(platform.keyboard(), keyRedactor);
+                new KeyRegurgitator(platform.keyboard(), keyRedactor, keyRegurgitationEnabled);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager, keyRegurgitator,
                 platform.clock());
         macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, keyboardManager,
@@ -291,7 +294,7 @@ public class Mousemaster {
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);
         modeController.switchMode(Mode.IDLE_MODE_NAME);
-        platform.reset(mouseManager, keyboardManager, keyRegurgitator, macroPlayer,
+        platform.reset(mouseManager, keyboardManager, macroPlayer,
                 keyRedactor, configuration.logLastKeyEventsOnExit(),
                 configuration.modeMap(),
                 zoomManager,

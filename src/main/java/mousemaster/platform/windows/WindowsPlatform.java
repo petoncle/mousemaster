@@ -7,7 +7,6 @@ import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.*;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Console;
-import mousemaster.KeyRegurgitator;
 
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.Overlay;
@@ -30,7 +29,6 @@ public class WindowsPlatform implements Platform {
     private static final long SLOW_HOOK_CALLBACK_MILLIS = 200;
     private static final long LATE_HOOK_EVENT_MILLIS = 100;
 
-    private final boolean keyRegurgitationEnabled;
     private final boolean ignoreInjectedEvents;
     private final WindowsKeyboardController keyboard = new WindowsKeyboardController();
     private final WindowsMouseController mouse = new WindowsMouseController(this::mousePositionSet);
@@ -46,7 +44,6 @@ public class WindowsPlatform implements Platform {
 
     private MouseManager mouseManager;
     private KeyboardManager keyboardManager;
-    private KeyRegurgitator keyRegurgitator;
     private MacroPlayer macroPlayer;
     private KeyRedactor keyRedactor;
     private boolean logLastKeyEventsOnExit;
@@ -92,9 +89,8 @@ public class WindowsPlatform implements Platform {
             Kernel32.INSTANCE.GetConsoleWindow() != null;
     private double consoleCheckTimer;
 
-    public WindowsPlatform(boolean multipleInstancesAllowed, boolean keyRegurgitationEnabled,
-                           boolean ignoreInjectedEvents, String simulationKeyEvents) {
-        this.keyRegurgitationEnabled = keyRegurgitationEnabled;
+    public WindowsPlatform(boolean multipleInstancesAllowed, boolean ignoreInjectedEvents,
+                           String simulationKeyEvents) {
         this.ignoreInjectedEvents = ignoreInjectedEvents;
         this.simulationKeyEvents = simulationKeyEvents;
         WindowsUiAccess.checkAndTryToGetUiAccess(); // Done before acquiring the single instance mutex.
@@ -188,8 +184,7 @@ public class WindowsPlatform implements Platform {
 
     @Override
     public void reset(MouseManager mouseManager, KeyboardManager keyboardManager,
-                      KeyRegurgitator keyRegurgitator, MacroPlayer macroPlayer,
-                      KeyRedactor keyRedactor,
+                      MacroPlayer macroPlayer, KeyRedactor keyRedactor,
                       boolean logLastKeyEventsOnExit,
                       ModeMap newModeMap,
                       ZoomManager zoomManager,
@@ -207,7 +202,6 @@ public class WindowsPlatform implements Platform {
         }
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
-        this.keyRegurgitator = keyRegurgitator;
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;
@@ -800,8 +794,8 @@ public class WindowsPlatform implements Platform {
     private boolean keyEvent(KeyEvent keyEvent, int infoFlags) {
         if (!keyEvent.isPress())
             currentlyPressedNotEatenKeys.remove(keyEvent.key());
-        KeyboardManager.EatAndRegurgitates eatAndRegurgitates = keyboardManager.keyEvent(keyEvent);
-        if (keyEvent.isPress() && !eatAndRegurgitates.mustBeEaten()) {
+        boolean eaten = keyboardManager.keyEvent(keyEvent);
+        if (keyEvent.isPress() && !eaten) {
             currentlyPressedNotEatenKeys.add(keyEvent.key());
         }
         boolean keyEventIsExtendedKey = (infoFlags & 1) == 1;
@@ -810,23 +804,7 @@ public class WindowsPlatform implements Platform {
             // This is a simple way to keep that knowledge, which we might need later (regurgitation).
             // Another way could be to hardcode the virtual codes corresponding to extended keys.
             extendedKeys.add(keyEvent.key());
-        boolean eventKeyReleasedByRegurgitation = false;
-        if (keyRegurgitationEnabled && !eatAndRegurgitates.regurgitates().isEmpty()) {
-            for (KeyEvent regurgitate : eatAndRegurgitates.regurgitates()) {
-                if (regurgitate.isRelease() &&
-                    regurgitate.key().equals(keyEvent.key()) && keyEvent.isRelease()) {
-                    eventKeyReleasedByRegurgitation = true;
-                }
-                // The key is now visible to the OS: track it for stuck-key diagnostics.
-                if (regurgitate.isPress())
-                    currentlyPressedNotEatenKeys.add(regurgitate.key());
-                else
-                    currentlyPressedNotEatenKeys.remove(regurgitate.key());
-            }
-            keyRegurgitator.regurgitate(eatAndRegurgitates.regurgitates());
-        }
-        // Eat the user key release if regurgitation is going to later generate a release.
-        return eatAndRegurgitates.mustBeEaten() || eventKeyReleasedByRegurgitation;
+        return eaten;
     }
 
     /**

@@ -65,7 +65,8 @@ class VirtualKeyMacroTest {
                     return null;
                 });
         KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, null,
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), Instant::now);
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                Instant::now);
         macroPlayer = new MacroPlayer(Instant::now, comboWatcher, keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());
