@@ -189,7 +189,9 @@ final class WindowsLayeredWindow implements LayeredWindow {
         Rectangle visibleRectangle = imagesRectangle.intersection(screens);
         if (windowRectangle.contains(visibleRectangle) &&
             4L * visibleRectangle.width() * visibleRectangle.height() >=
-            (long) windowRectangle.width() * windowRectangle.height())
+            (long) windowRectangle.width() * windowRectangle.height() &&
+            screenRectangles.stream().noneMatch(screen -> windowRectangle.contains(screen) &&
+                                                          !visibleRectangle.contains(screen)))
             return windowRectangle;
         int horizontalMargin = visibleRectangle.width() / 4;
         int verticalMargin = visibleRectangle.height() / 4;

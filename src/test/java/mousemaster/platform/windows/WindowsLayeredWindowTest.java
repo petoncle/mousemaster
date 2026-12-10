@@ -49,6 +49,13 @@ class WindowsLayeredWindowTest {
     }
 
     @Test
+    void theWindowLeavesARowOfAScreenItsImagesNoLongerCover() {
+        assertEquals(new Rectangle(0, 1, 3840, 2159),
+                WindowsLayeredWindow.grownRectangle(SCREEN, new Rectangle(0, 100, 3840, 2060),
+                        List.of(SCREEN)));
+    }
+
+    @Test
     void theWindowCoversAScreenItsImagesCover() {
         assertEquals(SCREEN, WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE, SCREEN,
                 List.of(SCREEN)));
