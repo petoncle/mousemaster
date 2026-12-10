@@ -275,7 +275,8 @@ public class KeyboardManager {
             if (processingSet == null) {
                 if (!pressingUnhandledKey()) {
                     KeyEventMatch keyEventMatch = comboWatcher.matchKeyEvent(keyEvent);
-                    regurgitateKeysOfDeadCombos(keyEvent, keyEventMatch.processingSet());
+                    sendOrDeferKeyEventsForOs(
+                            buildDeadComboRegurgitates(keyEvent, keyEventMatch.processingSet()));
                     PressKeyEventProcessingSet comboWatcherProcessingSet =
                             comboWatcher.runKeyEvent(keyEventMatch);
                     Map<Combo, PressKeyEventProcessing> processingByCombo =
@@ -285,7 +286,7 @@ public class KeyboardManager {
                 }
                 else {
                     processingSet = new PressKeyEventProcessingSet(Map.of(), Map.of());
-                    regurgitateKeysOfDeadCombos(keyEvent, processingSet);
+                    sendOrDeferKeyEventsForOs(buildDeadComboRegurgitates(keyEvent, processingSet));
                 }
                 currentlyPressedKeys.put(key, processingSet);
                 if (pressingUnhandledKeyInCurrentMode())
@@ -312,10 +313,13 @@ public class KeyboardManager {
         }
         else {
             KeyEvent.ReleaseKeyEvent releaseEvent = (KeyEvent.ReleaseKeyEvent) keyEvent;
+            eatenKeys.computeIfPresent(key, (eatenKey, eat) ->
+                    new Eat(eat.press(), releaseEvent, eat.processingSet()));
             if (processingSet != null) {
                 macroPlayer.recordEarlyRelease(key);
                 if (processingSet.handled() ||
                     processingSet.isPartOfUnpressedComboPreconditionOnly()) {
+                    List<KeyEvent> regurgitates = List.of();
                     // Avoid passing release event to comboWatcher if the key was a combo preparation breaker.
                     // We could add a property for choosing whether we want to ignore
                     // the release of the combo preparation breaker key. But for now,
@@ -324,7 +328,9 @@ public class KeyboardManager {
                         if (processingSet.isPartOfCombo() ||
                             processingSet.isIgnoredByLeadingWait()) {
                             KeyEventMatch keyEventMatch = comboWatcher.matchKeyEvent(keyEvent);
-                            regurgitateKeysOfDeadCombos(keyEvent, keyEventMatch.processingSet());
+                            regurgitates = buildDeadComboRegurgitates(keyEvent,
+                                    keyEventMatch.processingSet());
+                            sendOrDeferKeyEventsForOs(regurgitates);
                             PressKeyEventProcessingSet releaseProcessingSet =
                                     comboWatcher.runKeyEvent(keyEventMatch);
                             if (releaseProcessingSet.isPartOfCompletedComboSequence()) {
@@ -355,8 +361,6 @@ public class KeyboardManager {
                             comboWatcher.reset(key);
                         }
                     }
-                    eatenKeys.computeIfPresent(key, (eatenKey, eat) ->
-                            new Eat(eat.press(), releaseEvent, eat.processingSet()));
                     PressKeyEventProcessingSet pressedProcessingSet = currentlyPressedKeys.remove(key);
 //                    logger.info("Removed key " + key, new Exception());
                     boolean macroHoldsKey = macroPlayer.isKeyPressedByMacro(key);
@@ -383,14 +387,16 @@ public class KeyboardManager {
                     }
                     if (!mustBeEaten)
                         macroPlayer.keyReleasedNotEaten(key);
-                    return mustBeEaten;
+                    // A release that is not eaten reaches the OS before the regurgitated press.
+                    return mustBeEaten || releases(regurgitates, key);
                 }
                 else {
                     currentlyPressedKeys.remove(key);
 //                    logger.info("Removed key " + key, new Exception());
                     macroPlayer.keyReleasedNotEaten(key);
-                    sendOrDeferKeyEventsForOs(buildRegurgitates(Set.of()));
-                    return false;
+                    List<KeyEvent> regurgitates = buildRegurgitates(Set.of());
+                    sendOrDeferKeyEventsForOs(regurgitates);
+                    return releases(regurgitates, key);
                 }
             }
             else {
@@ -401,11 +407,11 @@ public class KeyboardManager {
     }
 
     /**
-     * The OS gets the eaten keys whose combos the key event ended, before the commands of the
-     * key event run: the user pressed these keys first.
+     * The eaten keys whose combos the key event ended. The OS gets them before the commands of
+     * the key event run: the user pressed these keys first.
      */
-    private void regurgitateKeysOfDeadCombos(KeyEvent keyEvent,
-                                             PressKeyEventProcessingSet processingSet) {
+    private List<KeyEvent> buildDeadComboRegurgitates(KeyEvent keyEvent,
+                                                      PressKeyEventProcessingSet processingSet) {
         List<KeyEvent> regurgitates = new ArrayList<>();
         if (keyEvent.isPress())
             regurgitates.addAll(buildPressRegurgitates(processingSet));
@@ -413,7 +419,12 @@ public class KeyboardManager {
             // No combo recognizes the release: the combo system lost track of this key.
             regurgitates.addAll(buildRegurgitates(Set.of()));
         regurgitates.addAll(handleDeadEatingCombos(computeDeadCombos(processingSet)));
-        sendOrDeferKeyEventsForOs(regurgitates);
+        return regurgitates;
+    }
+
+    private static boolean releases(List<KeyEvent> keyEvents, Key key) {
+        return keyEvents.stream()
+                        .anyMatch(keyEvent -> keyEvent.isRelease() && keyEvent.key().equals(key));
     }
 
     private boolean markOtherKeysOfTheseCombosAsCompleted(List<ComboAndMatch> completedCombos,

@@ -104,6 +104,10 @@ class TypedKeyKeyboardTest {
         return keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
     }
 
+    private boolean release(String keyName) {
+        return keyboardManager.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName(keyName)));
+    }
+
     @Test
     void shiftIsPassedThroughWithoutRegurgitatingTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
@@ -143,6 +147,15 @@ class TypedKeyKeyboardTest {
         press("b");
         assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("a"), true,
                 MacroMoveDestination.OS)), sentMoves);
+    }
+
+    /** A key event that is not eaten reaches the OS before the regurgitated keys. */
+    @Test
+    void aRegurgitatedKeyGoesToTheOsBeforeItsRelease() {
+        load("idle-mode.press.middle=+leftwin +a");
+        assertTrue(press("leftwin"));
+        assertTrue(release("leftwin"));
+        assertEquals("[+leftwin, -leftwin]", sentMoves.toString());
     }
 
     @Test
