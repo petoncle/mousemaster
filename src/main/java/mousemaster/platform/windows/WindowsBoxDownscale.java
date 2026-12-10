@@ -48,7 +48,7 @@ final class WindowsBoxDownscale implements AutoCloseable {
     private static final int GROUP_SIZE = 8;
 
     private static final String SHADER = """
-            cbuffer C : register(b0) { uint4 bounds; uint2 scaledSize; uint halfFloat; };
+            cbuffer C : register(b0) { uint4 captureRectangle; uint2 scaledSize; uint halfFloat; };
             Texture2D<float4> frame : register(t0);
             Texture2D<uint> srgbByHalf : register(t1);
             RWTexture2D<uint4> scaled : register(u0);
@@ -66,10 +66,12 @@ final class WindowsBoxDownscale implements AutoCloseable {
             void cs(uint3 id : SV_DispatchThreadID) {
                 if (id.x >= scaledSize.x || id.y >= scaledSize.y)
                     return;
-                uint fromX = bounds.x + id.x * bounds.z / scaledSize.x;
-                uint toX = max(fromX + 1, bounds.x + (id.x + 1) * bounds.z / scaledSize.x);
-                uint fromY = bounds.y + id.y * bounds.w / scaledSize.y;
-                uint toY = max(fromY + 1, bounds.y + (id.y + 1) * bounds.w / scaledSize.y);
+                uint fromX = captureRectangle.x + id.x * captureRectangle.z / scaledSize.x;
+                uint toX = max(fromX + 1,
+                        captureRectangle.x + (id.x + 1) * captureRectangle.z / scaledSize.x);
+                uint fromY = captureRectangle.y + id.y * captureRectangle.w / scaledSize.y;
+                uint toY = max(fromY + 1,
+                        captureRectangle.y + (id.y + 1) * captureRectangle.w / scaledSize.y);
                 uint3 sum = 0;
                 for (uint y = fromY; y < toY; y++)
                     for (uint x = fromX; x < toX; x++)
@@ -128,13 +130,14 @@ final class WindowsBoxDownscale implements AutoCloseable {
     }
 
     /** The frame texture must be bindable as a shader resource. */
-    byte[] downscaledRgb(Pointer frame, Rectangle bounds, int scaledWidth, int scaledHeight) {
+    byte[] downscaledRgb(Pointer frame, Rectangle captureRectangle, int scaledWidth,
+                         int scaledHeight) {
         ensureScaledTextures(scaledWidth, scaledHeight);
         Memory constants = new Memory(32);
-        constants.setInt(0, bounds.x());
-        constants.setInt(4, bounds.y());
-        constants.setInt(8, bounds.width());
-        constants.setInt(12, bounds.height());
+        constants.setInt(0, captureRectangle.x());
+        constants.setInt(4, captureRectangle.y());
+        constants.setInt(8, captureRectangle.width());
+        constants.setInt(12, captureRectangle.height());
         constants.setInt(16, scaledWidth);
         constants.setInt(20, scaledHeight);
         constants.setInt(24, srgbByHalfView == null ? 0 : 1);

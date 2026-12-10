@@ -74,13 +74,13 @@ public class Vision {
                                                      double minSize) {
         Map<Screen, Future<DesktopCapture>> captureByScreen = new LinkedHashMap<>();
         for (Screen screen : screens) {
-            Rectangle part = area.intersection(screen.rectangle());
-            if (part.isEmpty())
+            Rectangle captureRectangle = area.intersection(screen.rectangle());
+            if (captureRectangle.isEmpty())
                 continue;
             double downscale = Math.max(1, screen.scale());
-            captureByScreen.put(screen, overlay.startDesktopCapture(part,
-                    Math.max(1, (int) Math.ceil(part.width() / downscale)),
-                    Math.max(1, (int) Math.ceil(part.height() / downscale))));
+            captureByScreen.put(screen, overlay.startDesktopCapture(captureRectangle,
+                    Math.max(1, (int) Math.ceil(captureRectangle.width() / downscale)),
+                    Math.max(1, (int) Math.ceil(captureRectangle.height() / downscale))));
         }
         if (captureByScreen.isEmpty())
             return CompletableFuture.completedFuture(List.of());
@@ -142,32 +142,34 @@ public class Vision {
                     height);
         // Greedy suppression keeps whichever element comes first, so order by area.
         boxes.sort(Comparator.comparingLong(box -> -area(box)));
-        Rectangle bounds = capture.bounds();
-        double screenScaleX = (double) bounds.width() / width;
-        double screenScaleY = (double) bounds.height() / height;
+        Rectangle captureRectangle = capture.rectangle();
+        double screenScaleX = (double) captureRectangle.width() / width;
+        double screenScaleY = (double) captureRectangle.height() / height;
         List<UiElement> elements = new ArrayList<>(boxes.size());
         List<UiElement> trimmedElements = new ArrayList<>(boxes.size());
         for (Rectangle box : boxes) {
             if (Math.min(box.width() * screenScaleX, box.height() * screenScaleY)
                 < minSize * scale)
                 continue;
-            UiElement element = element(box, bounds, screenScaleX, screenScaleY);
+            UiElement element = element(box, captureRectangle, screenScaleX, screenScaleY);
             if (!UiAutomation.isTooCloseToExistingUiElements(elements, element.centerX(),
                     element.centerY(), scale)) {
                 elements.add(element);
                 trimmedElements.add(element(trimmed(capture.scaledRgb(), width, height, box),
-                        bounds, screenScaleX, screenScaleY));
+                        captureRectangle, screenScaleX, screenScaleY));
             }
         }
         return trimmedElements;
     }
 
-    private static UiElement element(Rectangle box, Rectangle bounds, double screenScaleX,
+    private static UiElement element(Rectangle box, Rectangle captureRectangle, double screenScaleX,
                                      double screenScaleY) {
-        int left = bounds.x() + (int) Math.round(box.x() * screenScaleX);
-        int top = bounds.y() + (int) Math.round(box.y() * screenScaleY);
-        int right = bounds.x() + (int) Math.round((box.x() + box.width()) * screenScaleX);
-        int bottom = bounds.y() + (int) Math.round((box.y() + box.height()) * screenScaleY);
+        int left = captureRectangle.x() + (int) Math.round(box.x() * screenScaleX);
+        int top = captureRectangle.y() + (int) Math.round(box.y() * screenScaleY);
+        int right = captureRectangle.x() +
+                    (int) Math.round((box.x() + box.width()) * screenScaleX);
+        int bottom = captureRectangle.y() +
+                     (int) Math.round((box.y() + box.height()) * screenScaleY);
         return new UiElement(new Rectangle(left, top, right - left, bottom - top));
     }
 

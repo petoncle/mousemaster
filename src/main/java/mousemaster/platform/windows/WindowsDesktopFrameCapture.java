@@ -52,45 +52,46 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
     int format;
     /** The sRGB byte of each FP16 channel value. */
     byte[] srgbByHalf;
-    private final Rectangle bounds;
-    private Rectangle outputBounds;
+    private final Rectangle captureRectangle;
+    private Rectangle outputRectangle;
     private boolean unavailable;
 
-    WindowsDesktopFrameCapture(Rectangle bounds) {
-        this.bounds = bounds;
+    WindowsDesktopFrameCapture(Rectangle captureRectangle) {
+        this.captureRectangle = captureRectangle;
     }
 
     /** The desktop coordinates of the output being captured. */
-    Rectangle outputBounds() {
-        return outputBounds;
+    Rectangle outputRectangle() {
+        return outputRectangle;
     }
 
-    /** Before the first capture the output is unknown, so the bounds asked for stand in. */
-    boolean covers(Rectangle bounds) {
-        return outputBounds == null ? this.bounds.equals(bounds)
-                                    : outputBounds.contains(bounds);
+    /** Before the first capture the output is unknown, so the capture rectangle stands in. */
+    boolean covers(Rectangle captureRectangle) {
+        return outputRectangle == null ? this.captureRectangle.equals(captureRectangle)
+                                    : outputRectangle.contains(captureRectangle);
     }
 
     /** Completes capturedRgb with the window changes made before the call. */
-    void startCapture(Rectangle bounds, int scaledWidth, int scaledHeight,
+    void startCapture(Rectangle captureRectangle, int scaledWidth, int scaledHeight,
                       CompletableFuture<byte[]> capturedRgb) {
         if (unavailable)
             capturedRgb.complete(null);
-        else if (outputBounds == null)
+        else if (outputRectangle == null)
             // The first capture waits, so that covers() knows the output.
-            capturedRgb.complete(onCaptureThread(() -> capture(bounds, scaledWidth, scaledHeight)));
+            capturedRgb.complete(onCaptureThread(
+                    () -> capture(captureRectangle, scaledWidth, scaledHeight)));
         else
-            captureThread.execute(
-                    () -> capturedRgb.complete(capture(bounds, scaledWidth, scaledHeight)));
+            captureThread.execute(() -> capturedRgb.complete(
+                    capture(captureRectangle, scaledWidth, scaledHeight)));
     }
 
-    private byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    private byte[] capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         try {
             if (device == null)
                 initialize();
-            return acquire(new Rectangle(bounds.x() - outputBounds.x(),
-                    bounds.y() - outputBounds.y(), bounds.width(), bounds.height()),
-                    scaledWidth, scaledHeight);
+            return acquire(new Rectangle(captureRectangle.x() - outputRectangle.x(),
+                    captureRectangle.y() - outputRectangle.y(), captureRectangle.width(),
+                    captureRectangle.height()), scaledWidth, scaledHeight);
         }
         catch (Throwable e) {
             logger.debug(getClass().getSimpleName() + " failed, falling back: " +
@@ -112,8 +113,8 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
 
     private void initialize() {
         WindowsDesktopDuplication.Output found =
-                WindowsDesktopDuplication.findOutputCovering(bounds);
-        outputBounds = found.bounds();
+                WindowsDesktopDuplication.findOutputCovering(captureRectangle);
+        outputRectangle = found.rectangle();
         try {
             createDevice(found.adapter());
             initialize(found);
@@ -126,8 +127,8 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
 
     abstract void initialize(WindowsDesktopDuplication.Output output);
 
-    /** Bounds are in the coordinates of the output's own frame. */
-    abstract byte[] acquire(Rectangle bounds, int scaledWidth, int scaledHeight);
+    /** The capture rectangle is in the coordinates of the output's own frame. */
+    abstract byte[] acquire(Rectangle captureRectangle, int scaledWidth, int scaledHeight);
 
     void setFormat(int format, float sdrWhiteLevel) {
         this.format = format;

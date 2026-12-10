@@ -93,30 +93,31 @@ public class MacosOverlay implements Overlay {
     }
 
     @Override
-    public DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth,
+    public DesktopCapture captureDesktop(Rectangle captureRectangle, int scaledWidth,
                                          int scaledHeight) {
-        return new DesktopCapture(bounds,
-                captureCovering(bounds).capture(bounds, scaledWidth, scaledHeight),
+        return new DesktopCapture(captureRectangle,
+                captureCovering(captureRectangle).capture(captureRectangle, scaledWidth,
+                        scaledHeight),
                 scaledWidth, scaledHeight);
     }
 
     @Override
-    public Future<DesktopCapture> startDesktopCapture(Rectangle bounds, int scaledWidth,
+    public Future<DesktopCapture> startDesktopCapture(Rectangle captureRectangle, int scaledWidth,
                                                       int scaledHeight) {
         try {
             return CompletableFuture.completedFuture(
-                    captureDesktop(bounds, scaledWidth, scaledHeight));
+                    captureDesktop(captureRectangle, scaledWidth, scaledHeight));
         }
         catch (Throwable e) {
             return CompletableFuture.failedFuture(e);
         }
     }
 
-    private MacosDesktopCapture captureCovering(Rectangle bounds) {
+    private MacosDesktopCapture captureCovering(Rectangle captureRectangle) {
         for (MacosDesktopCapture capture : desktopCaptures)
-            if (capture.covers(bounds))
+            if (capture.covers(captureRectangle))
                 return capture;
-        MacosDesktopCapture capture = new MacosDesktopCapture(bounds);
+        MacosDesktopCapture capture = new MacosDesktopCapture(captureRectangle);
         desktopCaptures.add(capture);
         return capture;
     }

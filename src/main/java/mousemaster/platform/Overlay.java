@@ -45,11 +45,11 @@ public interface Overlay {
     /** The rectangle of the box drawn for the hint, in screen pixels, null when none is drawn. */
     Rectangle hintBoxRectangle(Hint hint);
 
-    /** Captures the desktop inside bounds, excluding mousemaster's own windows. */
-    DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth, int scaledHeight);
+    /** Captures the desktop inside the capture rectangle, excluding mousemaster's own windows. */
+    DesktopCapture captureDesktop(Rectangle captureRectangle, int scaledWidth, int scaledHeight);
 
     /** The main thread must not wait for it: update() completes it. */
-    Future<DesktopCapture> startDesktopCapture(Rectangle bounds, int scaledWidth,
+    Future<DesktopCapture> startDesktopCapture(Rectangle captureRectangle, int scaledWidth,
                                                int scaledHeight);
 
     /** Builds a hint mesh that update() would otherwise only build on the next frame. */

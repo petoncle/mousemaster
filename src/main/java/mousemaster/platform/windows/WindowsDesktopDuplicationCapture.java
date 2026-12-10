@@ -63,8 +63,8 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
     private int height;
     private byte[] desktop;
 
-    WindowsDesktopDuplicationCapture(Rectangle bounds) {
-        super(bounds);
+    WindowsDesktopDuplicationCapture(Rectangle captureRectangle) {
+        super(captureRectangle);
     }
 
     @Override
@@ -88,7 +88,7 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
     }
 
     @Override
-    byte[] acquire(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    byte[] acquire(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         Dwmapi.INSTANCE.DwmFlush();
         while (true) {
             PointerByReference resourceOut = new PointerByReference();
@@ -97,7 +97,8 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
                     (int) acquireTimeout.toMillis(), frameInfo, resourceOut);
             int code = hr.intValue();
             if (code == DXGI_ERROR_WAIT_TIMEOUT) // screen unchanged since the last capture
-                return desktop == null ? null : desktopRgb(bounds, scaledWidth, scaledHeight);
+                return desktop == null ? null :
+                        desktopRgb(captureRectangle, scaledWidth, scaledHeight);
             if (code == DXGI_ERROR_ACCESS_LOST)
                 throw new IllegalStateException("desktop switched (access lost)");
             check(hr, "AcquireNextFrame");
@@ -107,7 +108,7 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
                 // it held before. The screen is then what the last capture already read.
                 if (frameInfo.getLong(LAST_PRESENT_TIME) == 0) {
                     if (desktop != null)
-                        return desktopRgb(bounds, scaledWidth, scaledHeight);
+                        return desktopRgb(captureRectangle, scaledWidth, scaledHeight);
                     continue;
                 }
                 Pointer texture = queryInterface(resource, IID_ID3D11Texture2D);
@@ -122,7 +123,7 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
                 release(resource);
                 call(duplication, IDXGIOUTPUTDUPLICATION_RELEASEFRAME);
             }
-            return desktopRgb(bounds, scaledWidth, scaledHeight);
+            return desktopRgb(captureRectangle, scaledWidth, scaledHeight);
         }
     }
 
@@ -211,12 +212,12 @@ final class WindowsDesktopDuplicationCapture extends WindowsDesktopFrameCapture 
         staging = out.getValue();
     }
 
-    private byte[] desktopRgb(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    private byte[] desktopRgb(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         return DesktopCapture.boxDownscaledRgb((x, bandWidth, fromY, toY, band) -> {
             for (int y = fromY; y < toY; y++)
                 System.arraycopy(desktop, (y * width + x) * 4, band, (y - fromY) * bandWidth * 4,
                         bandWidth * 4);
-        }, bounds, scaledWidth, scaledHeight);
+        }, captureRectangle, scaledWidth, scaledHeight);
     }
 
     /**

@@ -6,7 +6,7 @@ import mousemaster.qt.ImageChunks;
 /**
  * @param scaledRgb the capture scaled for the detection model, three bytes per pixel
  */
-public record DesktopCapture(Rectangle bounds, byte[] scaledRgb,
+public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
                              int scaledWidth, int scaledHeight) {
 
     /** The pixels of a captured frame, read where the frame is. */
@@ -17,21 +17,21 @@ public record DesktopCapture(Rectangle bounds, byte[] scaledRgb,
     }
 
     /** Averages each source block of the captured rows into one rgb pixel. */
-    public static byte[] boxDownscaledRgb(BgraRows rows, Rectangle bounds,
+    public static byte[] boxDownscaledRgb(BgraRows rows, Rectangle rectangle,
                                           int scaledWidth, int scaledHeight) {
         byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
         int[] columns = new int[scaledWidth + 1];
         for (int scaledX = 0; scaledX <= scaledWidth; scaledX++)
-            columns[scaledX] = scaledX * bounds.width() / scaledWidth;
-        int bandPitch = bounds.width() * 4;
-        int maxBandHeight = (bounds.height() + scaledHeight - 1) / scaledHeight;
-        ImageChunks.overRange(scaledHeight, bounds.width() * maxBandHeight, (from, to) -> {
+            columns[scaledX] = scaledX * rectangle.width() / scaledWidth;
+        int bandPitch = rectangle.width() * 4;
+        int maxBandHeight = (rectangle.height() + scaledHeight - 1) / scaledHeight;
+        ImageChunks.overRange(scaledHeight, rectangle.width() * maxBandHeight, (from, to) -> {
             byte[] band = new byte[maxBandHeight * bandPitch];
             for (int scaledY = from; scaledY < to; scaledY++) {
-                int fromY = bounds.y() + scaledY * bounds.height() / scaledHeight;
+                int fromY = rectangle.y() + scaledY * rectangle.height() / scaledHeight;
                 int bandHeight = Math.max(1,
-                        bounds.y() + (scaledY + 1) * bounds.height() / scaledHeight - fromY);
-                rows.read(bounds.x(), bounds.width(), fromY, fromY + bandHeight, band);
+                        rectangle.y() + (scaledY + 1) * rectangle.height() / scaledHeight - fromY);
+                rows.read(rectangle.x(), rectangle.width(), fromY, fromY + bandHeight, band);
                 for (int scaledX = 0; scaledX < scaledWidth; scaledX++) {
                     int fromX = columns[scaledX];
                     int toX = Math.max(fromX + 1, columns[scaledX + 1]);

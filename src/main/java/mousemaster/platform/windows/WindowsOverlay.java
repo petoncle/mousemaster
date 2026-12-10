@@ -862,34 +862,37 @@ public class WindowsOverlay implements Overlay {
     }
 
 
-    private record PendingCapture(Rectangle bounds, int scaledWidth, int scaledHeight,
+    private record PendingCapture(Rectangle captureRectangle, int scaledWidth, int scaledHeight,
                                   WindowsDesktopFrameCapture frameCapture,
                                   CompletableFuture<byte[]> capturedRgb,
                                   CompletableFuture<DesktopCapture> capture) {
     }
 
     @Override
-    public Future<DesktopCapture> startDesktopCapture(Rectangle bounds, int scaledWidth,
+    public Future<DesktopCapture> startDesktopCapture(Rectangle captureRectangle, int scaledWidth,
                                                       int scaledHeight) {
-        return startPendingCapture(bounds, scaledWidth, scaledHeight).capture();
+        return startPendingCapture(captureRectangle, scaledWidth, scaledHeight).capture();
     }
 
     @Override
-    public DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth, int scaledHeight) {
-        PendingCapture pendingCapture = startPendingCapture(bounds, scaledWidth, scaledHeight);
+    public DesktopCapture captureDesktop(Rectangle captureRectangle, int scaledWidth,
+                                         int scaledHeight) {
+        PendingCapture pendingCapture =
+                startPendingCapture(captureRectangle, scaledWidth, scaledHeight);
         pendingCapture.capturedRgb().join();
         completeDoneCaptures();
         return pendingCapture.capture().join();
     }
 
-    private PendingCapture startPendingCapture(Rectangle bounds, int scaledWidth,
+    private PendingCapture startPendingCapture(Rectangle captureRectangle, int scaledWidth,
                                                int scaledHeight) {
-        PendingCapture pendingCapture = new PendingCapture(bounds, scaledWidth, scaledHeight,
-                captureCovering(bounds), new CompletableFuture<>(), new CompletableFuture<>());
+        PendingCapture pendingCapture = new PendingCapture(captureRectangle, scaledWidth,
+                scaledHeight, captureCovering(captureRectangle), new CompletableFuture<>(),
+                new CompletableFuture<>());
         pendingCaptures.add(pendingCapture);
         if (pendingCaptures.size() == 1 && currentZoom == null)
             updateCaptureExclusions();
-        pendingCapture.frameCapture().startCapture(bounds, scaledWidth, scaledHeight,
+        pendingCapture.frameCapture().startCapture(captureRectangle, scaledWidth, scaledHeight,
                 pendingCapture.capturedRgb());
         return pendingCapture;
     }
@@ -902,17 +905,17 @@ public class WindowsOverlay implements Overlay {
         if (doneCaptures.isEmpty())
             return;
         for (PendingCapture doneCapture : doneCaptures) {
-            Rectangle bounds = doneCapture.bounds();
+            Rectangle captureRectangle = doneCapture.captureRectangle();
             byte[] capturedRgb = doneCapture.capturedRgb().join();
             String source = capturedRgb != null ?
                     doneCapture.frameCapture().getClass().getSimpleName() : "Qt";
             try {
                 byte[] scaledBytes = capturedRgb != null ? capturedRgb
-                        : qtGrabbedRgb(bounds, doneCapture.scaledWidth(),
+                        : qtGrabbedRgb(captureRectangle, doneCapture.scaledWidth(),
                                 doneCapture.scaledHeight());
-                logger.debug("Captured desktop " + bounds.width() + "x" + bounds.height() +
-                             " via " + source);
-                doneCapture.capture().complete(new DesktopCapture(bounds, scaledBytes,
+                logger.debug("Captured desktop " + captureRectangle.width() + "x" +
+                             captureRectangle.height() + " via " + source);
+                doneCapture.capture().complete(new DesktopCapture(captureRectangle, scaledBytes,
                         doneCapture.scaledWidth(), doneCapture.scaledHeight()));
             }
             catch (Throwable e) {
@@ -924,22 +927,24 @@ public class WindowsOverlay implements Overlay {
             updateCaptureExclusions();
     }
 
-    private WindowsDesktopFrameCapture captureCovering(Rectangle bounds) {
+    private WindowsDesktopFrameCapture captureCovering(Rectangle captureRectangle) {
         for (WindowsDesktopFrameCapture capture : desktopCaptures)
-            if (capture.covers(bounds))
+            if (capture.covers(captureRectangle))
                 return capture;
         WindowsDesktopFrameCapture capture = WindowsGraphicsCapture.supported() ?
-                new WindowsGraphicsCapture(bounds) : new WindowsDesktopDuplicationCapture(bounds);
+                new WindowsGraphicsCapture(captureRectangle) :
+                new WindowsDesktopDuplicationCapture(captureRectangle);
         desktopCaptures.add(capture);
         return capture;
     }
 
 
-    /** Qt grab of the desktop under bounds, with our windows WDA-excluded. */
-    private byte[] qtGrabbedRgb(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    /** Qt grab of the desktop under the capture rectangle, with our windows WDA-excluded. */
+    private byte[] qtGrabbedRgb(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         Dwmapi.INSTANCE.DwmFlush();
         QPixmap capture = QApplication.primaryScreen().grabWindow(
-                0, bounds.x(), bounds.y(), bounds.width(), bounds.height());
+                0, captureRectangle.x(), captureRectangle.y(), captureRectangle.width(),
+                captureRectangle.height());
         QImage image = capture.toImage();
         capture.dispose();
         QImage smallImage = image.scaled(scaledWidth, scaledHeight,

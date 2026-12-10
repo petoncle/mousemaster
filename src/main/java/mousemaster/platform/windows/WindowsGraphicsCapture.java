@@ -96,8 +96,8 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
     private Pointer framePoolStatics;
     private WindowsBoxDownscale boxDownscale;
 
-    WindowsGraphicsCapture(Rectangle bounds) {
-        super(bounds);
+    WindowsGraphicsCapture(Rectangle captureRectangle) {
+        super(captureRectangle);
     }
 
     /** Windows 10 only captures with a border around the screen. */
@@ -178,21 +178,22 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
 
     /** A frame pool takes one session only. */
     @Override
-    byte[] acquire(Rectangle bounds, int scaledWidth, int scaledHeight) {
-        Rectangle outputBounds = outputBounds();
-        if (!outputBounds.equals(monitorBounds()))
+    byte[] acquire(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
+        Rectangle outputRectangle = outputRectangle();
+        if (!outputRectangle.equals(monitorBounds()))
             throw new IllegalStateException("display changed");
         // SizeInt32 is passed by value, in one register.
         Pointer framePool = out(framePoolStatics,
                 IDIRECT3D11CAPTUREFRAMEPOOLSTATICS2_CREATEFREETHREADED, "CreateFreeThreaded",
                 graphicsDevice, format, 1,
-                (long) outputBounds.height() << 32 | outputBounds.width());
+                (long) outputRectangle.height() << 32 | outputRectangle.width());
         try {
             Pointer session = out(framePool, IDIRECT3D11CAPTUREFRAMEPOOL_CREATECAPTURESESSION,
                     "CreateCaptureSession", item);
             try {
                 start(session);
-                return readFrame(awaitFrame(framePool), bounds, scaledWidth, scaledHeight);
+                return readFrame(awaitFrame(framePool), captureRectangle, scaledWidth,
+                        scaledHeight);
             }
             finally {
                 closeAndRelease(session);
@@ -228,7 +229,7 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
         return frame;
     }
 
-    private byte[] readFrame(Pointer frame, Rectangle bounds, int scaledWidth,
+    private byte[] readFrame(Pointer frame, Rectangle captureRectangle, int scaledWidth,
                              int scaledHeight) {
         try {
             Pointer surface = out(frame, IDIRECT3D11CAPTUREFRAME_GET_SURFACE, "get_Surface");
@@ -238,7 +239,8 @@ final class WindowsGraphicsCapture extends WindowsDesktopFrameCapture {
                     "GetInterface", IID_ID3D11Texture2D);
             release(access);
             try {
-                return boxDownscale.downscaledRgb(texture, bounds, scaledWidth, scaledHeight);
+                return boxDownscale.downscaledRgb(texture, captureRectangle, scaledWidth,
+                        scaledHeight);
             }
             finally {
                 release(texture);

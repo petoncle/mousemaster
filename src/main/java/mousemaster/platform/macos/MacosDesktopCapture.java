@@ -43,23 +43,23 @@ final class MacosDesktopCapture {
             new ConcurrentHashMap<>();
     private static Pointer outputClass;
 
-    private final Rectangle bounds;
+    private final Rectangle captureRectangle;
     private final Pointer frameDispatchQueue =
             Libc.INSTANCE.dispatch_queue_create("mousemaster.capture", null);
     private final Lock latestLock = new ReentrantLock();
     private Pointer latest;
     private final AtomicReference<Pointer> stream = new AtomicReference<>();
     private Pointer streamOutput;
-    private Rectangle displayBounds;
+    private Rectangle displayRectangle;
 
-    MacosDesktopCapture(Rectangle bounds) {
-        this.bounds = bounds;
+    MacosDesktopCapture(Rectangle captureRectangle) {
+        this.captureRectangle = captureRectangle;
     }
 
-    /** Always serves the bounds it was made for: the display it settled on may be another. */
-    boolean covers(Rectangle bounds) {
-        return this.bounds.equals(bounds)
-               || displayBounds != null && displayBounds.contains(bounds);
+    /** Always serves the capture rectangle it was made for, whatever display it settled on. */
+    boolean covers(Rectangle captureRectangle) {
+        return this.captureRectangle.equals(captureRectangle)
+               || displayRectangle != null && displayRectangle.contains(captureRectangle);
     }
 
     /** ScreenCaptureKit reports the display in points, the desktop is in pixels. */
@@ -102,15 +102,15 @@ final class MacosDesktopCapture {
                 capture.replaceLatest(CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
             };
 
-    byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    byte[] capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         startStreaming();
         Pointer pixelBuffer = awaitFrame();
         if (pixelBuffer == null) {
             releaseStream();
-            throw new IllegalStateException("no frame of " + bounds);
+            throw new IllegalStateException("no frame of " + captureRectangle);
         }
         try {
-            return rgb(pixelBuffer, bounds, scaledWidth, scaledHeight);
+            return rgb(pixelBuffer, captureRectangle, scaledWidth, scaledHeight);
         }
         finally {
             CoreFoundation.INSTANCE.CFRelease(pixelBuffer);
@@ -159,11 +159,12 @@ final class MacosDesktopCapture {
                 "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
         Pointer content = shareableContent();
         try {
-            QPoint center = new QPoint((int) bounds.center().x(), (int) bounds.center().y());
+            QPoint center = new QPoint((int) captureRectangle.center().x(),
+                    (int) captureRectangle.center().y());
             Pointer display = displayContaining(content, center);
             if (display == null)
-                throw new IllegalStateException("no display contains " + bounds);
-            displayBounds = MacosScreens.findActiveScreen(center).rectangle();
+                throw new IllegalStateException("no display contains " + captureRectangle);
+            displayRectangle = MacosScreens.findActiveScreen(center).rectangle();
             Pointer filter = objectiveC.objc_msgSend(
                     objectiveC.objc_msgSend(objectiveC.objc_getClass("SCContentFilter"),
                             alloc),
@@ -175,9 +176,9 @@ final class MacosDesktopCapture {
             Pointer configuration = objectiveC.objc_msgSend(objectiveC.objc_msgSend(
                     objectiveC.objc_getClass("SCStreamConfiguration"), alloc), init);
             objectiveC.objc_msgSend(configuration,
-                    objectiveC.sel_registerName("setWidth:"), (long) displayBounds.width());
+                    objectiveC.sel_registerName("setWidth:"), (long) displayRectangle.width());
             objectiveC.objc_msgSend(configuration,
-                    objectiveC.sel_registerName("setHeight:"), (long) displayBounds.height());
+                    objectiveC.sel_registerName("setHeight:"), (long) displayRectangle.height());
             // Left alone the frames come planar, which only a layer can take.
             objectiveC.objc_msgSend(configuration,
                     objectiveC.sel_registerName("setPixelFormat:"), bgraPixelFormat);
@@ -192,7 +193,7 @@ final class MacosDesktopCapture {
             CoreFoundation.INSTANCE.CFRelease(filter);
             CoreFoundation.INSTANCE.CFRelease(configuration);
             if (newStream == null)
-                throw new IllegalStateException("no stream of " + bounds);
+                throw new IllegalStateException("no stream of " + captureRectangle);
             stream.set(newStream);
             ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(newStream,
                     objectiveC.sel_registerName(
@@ -311,7 +312,7 @@ final class MacosDesktopCapture {
         return first;
     }
 
-    private byte[] rgb(Pointer pixelBuffer, Rectangle bounds, int scaledWidth,
+    private byte[] rgb(Pointer pixelBuffer, Rectangle captureRectangle, int scaledWidth,
                        int scaledHeight) {
         CoreVideo coreVideo = CoreVideo.INSTANCE;
         coreVideo.CVPixelBufferLockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);
@@ -323,9 +324,9 @@ final class MacosDesktopCapture {
                             pixels.read((long) y * rowPitch + x * 4L, band,
                                     (y - fromY) * width * 4, width * 4);
                     },
-                    new Rectangle(bounds.x() - displayBounds.x(),
-                            bounds.y() - displayBounds.y(), bounds.width(),
-                            bounds.height()), scaledWidth, scaledHeight);
+                    new Rectangle(captureRectangle.x() - displayRectangle.x(),
+                            captureRectangle.y() - displayRectangle.y(), captureRectangle.width(),
+                            captureRectangle.height()), scaledWidth, scaledHeight);
         }
         finally {
             coreVideo.CVPixelBufferUnlockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);

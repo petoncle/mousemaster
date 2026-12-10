@@ -34,7 +34,7 @@ class WindowsBoxDownscaleTest {
     private static final int D3D11_BIND_SHADER_RESOURCE = 0x8;
 
     /** Blocks of 3 by 3, uneven blocks, the whole frame, and blocks of less than a pixel. */
-    private static final List<Rectangle> boundsList = List.of(new Rectangle(2, 3, 93, 57),
+    private static final List<Rectangle> captureRectangles = List.of(new Rectangle(2, 3, 93, 57),
             new Rectangle(1, 1, 90, 55), new Rectangle(0, 0, width, height),
             new Rectangle(3, 2, 7, 5));
     private static final List<int[]> scaledSizes =
@@ -89,8 +89,8 @@ class WindowsBoxDownscaleTest {
                                                  byte[] srgbByHalf) {
         try (WindowsBoxDownscale downscale =
                      new WindowsBoxDownscale(device, context, srgbByHalf)) {
-            for (int index = 0; index < boundsList.size(); index++) {
-                Rectangle bounds = boundsList.get(index);
+            for (int index = 0; index < captureRectangles.size(); index++) {
+                Rectangle captureRectangle = captureRectangles.get(index);
                 int scaledWidth = scaledSizes.get(index)[0];
                 int scaledHeight = scaledSizes.get(index)[1];
                 assertArrayEquals(DesktopCapture.boxDownscaledRgb(
@@ -98,9 +98,9 @@ class WindowsBoxDownscaleTest {
                                     for (int y = fromY; y < toY; y++)
                                         System.arraycopy(bgra, (y * width + x) * 4, band,
                                                 (y - fromY) * bandWidth * 4, bandWidth * 4);
-                                }, bounds, scaledWidth, scaledHeight),
-                        downscale.downscaledRgb(frame, bounds, scaledWidth, scaledHeight),
-                        bounds + " to " + scaledWidth + "x" + scaledHeight);
+                                }, captureRectangle, scaledWidth, scaledHeight),
+                        downscale.downscaledRgb(frame, captureRectangle, scaledWidth, scaledHeight),
+                        captureRectangle + " to " + scaledWidth + "x" + scaledHeight);
             }
         }
         finally {
