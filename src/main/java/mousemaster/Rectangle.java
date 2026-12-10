@@ -30,6 +30,12 @@ public record Rectangle(int x, int y, int width, int height) {
                 Math.clamp(pointY, y, y + Math.max(0, height - 1)));
     }
 
+    public double squaredDistanceTo(double pointX, double pointY) {
+        double deltaX = Math.clamp(pointX, x, x + Math.max(0, width - 1)) - pointX;
+        double deltaY = Math.clamp(pointY, y, y + Math.max(0, height - 1)) - pointY;
+        return deltaX * deltaX + deltaY * deltaY;
+    }
+
     public boolean contains(double pointX, double pointY) {
         return rectangleContains(x, y, width, height, pointX, pointY);
     }

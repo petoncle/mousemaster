@@ -44,6 +44,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Clock clock;
     private ModeController modeController;
     private HintMesh hintMesh;
+    private CellCache cellCache;
     private Point drawnAreaCenterPoint;
     private ScreenFilter screenFilter;
     private final Map<HintMeshKey, HintMeshState> hintMeshStates = new HashMap<>();
@@ -1368,14 +1369,19 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     static Rectangle nearestCell(List<Rectangle> cells, Point from) {
-        return cells.stream()
-                    .min(Comparator.comparingDouble((Rectangle cell) -> {
-                                       Point nearestPixel = cell.nearestPixel(from.x(), from.y());
-                                       return Math.hypot(nearestPixel.x() - from.x(),
-                                               nearestPixel.y() - from.y());
-                                   })
-                                   .thenComparingLong(cell -> (long) cell.width() * cell.height()))
-                    .orElseThrow();
+        Rectangle nearestCell = null;
+        double nearestSquaredDistance = Double.MAX_VALUE;
+        for (Rectangle cell : cells) {
+            double squaredDistance = cell.squaredDistanceTo(from.x(), from.y());
+            if (squaredDistance < nearestSquaredDistance ||
+                squaredDistance == nearestSquaredDistance &&
+                (long) cell.width() * cell.height() <
+                (long) nearestCell.width() * nearestCell.height()) {
+                nearestCell = cell;
+                nearestSquaredDistance = squaredDistance;
+            }
+        }
+        return nearestCell;
     }
 
     private static double cellCoordinate(double coordinate, int start, int length) {
@@ -1443,12 +1449,16 @@ public class HintManager implements ModeListener, MousePositionListener {
     private List<Rectangle> cells() {
         if (hintMesh == null)
             return null;
-        List<Rectangle> cells = hintMesh.hints()
-                                        .stream()
-                                        .filter(hint -> hint.cellWidth() > 0 ||
-                                                        hint.elementRectangle() != null)
-                                        .map(hint -> unzoomedHintCell(hint, currentZoom))
-                                        .toList();
+        if (cellCache == null || cellCache.hintMesh() != hintMesh ||
+            cellCache.zoom() != currentZoom)
+            cellCache = new CellCache(hintMesh, currentZoom,
+                    hintMesh.hints()
+                            .stream()
+                            .filter(hint -> hint.cellWidth() > 0 ||
+                                            hint.elementRectangle() != null)
+                            .map(hint -> unzoomedHintCell(hint, currentZoom))
+                            .toList());
+        List<Rectangle> cells = cellCache.cells();
         AreaCenter center = currentMode.hintMesh().type().area().centerOrDefault();
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.GRID ||
             !center.isMouseOrTarget())
@@ -1460,6 +1470,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .map(cell -> new Rectangle(cell.x() + deltaX, cell.y() + deltaY,
                             cell.width(), cell.height()))
                     .toList();
+    }
+
+    private record CellCache(HintMesh hintMesh, Zoom zoom, List<Rectangle> cells) {
     }
 
     @Override

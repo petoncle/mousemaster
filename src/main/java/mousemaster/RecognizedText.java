@@ -84,6 +84,7 @@ public class RecognizedText {
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
     private final List<Integer> characterIndexesInCenterYOrder;
+    private final int tallestCharacterHeight;
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
     private final List<Integer> blockStartCharacterIndexes = new ArrayList<>();
     private final List<Rectangle> blockRectangles = new ArrayList<>();
@@ -186,6 +187,10 @@ public class RecognizedText {
         characterIndexesInCenterYOrder = IntStream.range(0, characters.size()).boxed().sorted(
                 Comparator.comparingDouble(characterIndex ->
                         characters.get(characterIndex).rectangle().center().y())).toList();
+        tallestCharacterHeight = characters.stream()
+                                           .mapToInt(character -> character.rectangle().height())
+                                           .max()
+                                           .orElse(0);
         for (int blockIndex = 0; blockIndex < blockStartCharacterIndexes.size();
              blockIndex++) {
             blockRectangles.add(Rectangle.union(characters.subList(
@@ -865,16 +870,29 @@ public class RecognizedText {
     }
 
     public int nearestCharacterIndex(Point point) {
+        int startOrderIndex = firstIndexFailing(characterIndexesInCenterYOrder.size(),
+                orderIndex -> characters.get(characterIndexesInCenterYOrder.get(orderIndex))
+                                        .rectangle().center().y() < point.y());
         int nearestCharacterIndex = 0;
-        double nearestDistance = Double.MAX_VALUE;
-        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
-            Point nearestPixel = characters.get(characterIndex).rectangle()
-                                           .nearestPixel(point.x(), point.y());
-            double distance = Math.hypot(nearestPixel.x() - point.x(),
-                    nearestPixel.y() - point.y());
-            if (distance < nearestDistance) {
-                nearestCharacterIndex = characterIndex;
-                nearestDistance = distance;
+        double nearestSquaredDistance = Double.MAX_VALUE;
+        for (int step : new int[]{1, -1}) {
+            for (int orderIndex = step == 1 ? startOrderIndex : startOrderIndex - 1;
+                 orderIndex >= 0 && orderIndex < characterIndexesInCenterYOrder.size();
+                 orderIndex += step) {
+                int characterIndex = characterIndexesInCenterYOrder.get(orderIndex);
+                Rectangle rectangle = characters.get(characterIndex).rectangle();
+                double leastVerticalDistance = Math.abs(rectangle.center().y() - point.y()) -
+                                               tallestCharacterHeight / 2d;
+                if (leastVerticalDistance > 0 &&
+                    leastVerticalDistance * leastVerticalDistance > nearestSquaredDistance)
+                    break;
+                double squaredDistance = rectangle.squaredDistanceTo(point.x(), point.y());
+                if (squaredDistance < nearestSquaredDistance ||
+                    squaredDistance == nearestSquaredDistance &&
+                    characterIndex < nearestCharacterIndex) {
+                    nearestCharacterIndex = characterIndex;
+                    nearestSquaredDistance = squaredDistance;
+                }
             }
         }
         return nearestCharacterIndex;
@@ -1002,17 +1020,15 @@ public class RecognizedText {
 
     public Point nearestCharacterCenter(Point point, Rectangle area) {
         Point nearestCenter = null;
-        double nearestDistance = Double.MAX_VALUE;
+        double nearestSquaredDistance = Double.MAX_VALUE;
         for (TextCharacter character : characters) {
             Point center = character.rectangle().center();
             if (!area.contains(center.x(), center.y()))
                 continue;
-            Point nearestPixel = character.rectangle().nearestPixel(point.x(), point.y());
-            double distance = Math.hypot(nearestPixel.x() - point.x(),
-                    nearestPixel.y() - point.y());
-            if (distance < nearestDistance) {
+            double squaredDistance = character.rectangle().squaredDistanceTo(point.x(), point.y());
+            if (squaredDistance < nearestSquaredDistance) {
                 nearestCenter = center;
-                nearestDistance = distance;
+                nearestSquaredDistance = squaredDistance;
             }
         }
         return nearestCenter;

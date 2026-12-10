@@ -1,11 +1,13 @@
 package mousemaster;
 
 import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -63,6 +65,38 @@ class RecognizedTextTest {
                 List.of(TextHintTest.word("cd", new Rectangle(0, 40, 20, 20)))))));
         assertEquals(List.of(new Rectangle(0, 0, 20, 41), new Rectangle(0, 41, 20, 19)),
                 text.lineRectangles());
+    }
+
+    /** The first block is below the second: (5, 70) is 30 from c and from x. */
+    @Test
+    void theNearestCharacterOfAPointIsTheFirstOfTheNearestOnes() {
+        List<RecognizedText> texts = List.of(
+                new RecognizedText(List.of(new TextBlock(List.of(
+                        List.of(TextHintTest.word("ab", new Rectangle(0, 0, 20, 64)),
+                                TextHintTest.word("cd", new Rectangle(30, 10, 20, 10))),
+                        List.of(TextHintTest.word("efg", new Rectangle(0, 40, 30, 20))),
+                        List.of(TextHintTest.word("hi", new Rectangle(40, 90, 20, 30))))))),
+                new RecognizedText(List.of(
+                        new TextBlock(List.of(List.of(
+                                TextHintTest.word("c", new Rectangle(0, 100, 10, 20))))),
+                        new TextBlock(List.of(List.of(
+                                TextHintTest.word("x", new Rectangle(35, 60, 10, 20))))))));
+        for (RecognizedText text : texts) {
+            List<TextCharacter> characters =
+                    text.charactersIn(new Rectangle(-100, -100, 300, 300));
+            for (int y = -20; y < 140; y++) {
+                for (int x = -20; x < 80; x++) {
+                    Point point = new Point(x, y);
+                    int nearestCharacterIndex = IntStream.range(0, characters.size()).boxed().min(
+                            Comparator.comparingDouble(characterIndex ->
+                                    characters.get(characterIndex).rectangle()
+                                              .squaredDistanceTo(point.x(), point.y())))
+                                                     .orElseThrow();
+                    assertEquals(nearestCharacterIndex, text.nearestCharacterIndex(point),
+                            point::toString);
+                }
+            }
+        }
     }
 
     /** The center of the character at that line and column of vim. Each character is 10 wide. */
