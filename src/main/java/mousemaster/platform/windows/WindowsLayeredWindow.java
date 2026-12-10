@@ -182,18 +182,28 @@ final class WindowsLayeredWindow implements LayeredWindow {
                                     List<Rectangle> screenRectangles) {
         Rectangle screens = Rectangle.union(screenRectangles);
         Rectangle visibleRectangle = imagesRectangle.intersection(screens);
+        int left;
+        int top;
+        int right;
+        int bottom;
         if (windowRectangle.contains(visibleRectangle) &&
             4L * visibleRectangle.width() * visibleRectangle.height() >=
-            (long) windowRectangle.width() * windowRectangle.height())
-            return windowRectangle;
-        int horizontalMargin = visibleRectangle.width() / 4;
-        int verticalMargin = visibleRectangle.height() / 4;
-        int left = Math.max(visibleRectangle.x() - horizontalMargin, screens.x());
-        int top = Math.max(visibleRectangle.y() - verticalMargin, screens.y());
-        int right = Math.min(visibleRectangle.x() + visibleRectangle.width() + horizontalMargin,
-                screens.x() + screens.width());
-        int bottom = Math.min(visibleRectangle.y() + visibleRectangle.height() + verticalMargin,
-                screens.y() + screens.height());
+            (long) windowRectangle.width() * windowRectangle.height()) {
+            left = windowRectangle.x();
+            top = windowRectangle.y();
+            right = windowRectangle.x() + windowRectangle.width();
+            bottom = windowRectangle.y() + windowRectangle.height();
+        }
+        else {
+            int horizontalMargin = visibleRectangle.width() / 4;
+            int verticalMargin = visibleRectangle.height() / 4;
+            left = Math.max(visibleRectangle.x() - horizontalMargin, screens.x());
+            top = Math.max(visibleRectangle.y() - verticalMargin, screens.y());
+            right = Math.min(visibleRectangle.x() + visibleRectangle.width() + horizontalMargin,
+                    screens.x() + screens.width());
+            bottom = Math.min(visibleRectangle.y() + visibleRectangle.height() + verticalMargin,
+                    screens.y() + screens.height());
+        }
         // The shell demotes the taskbar when a topmost window contains a whole screen.
         for (Rectangle screen : screenRectangles) {
             Rectangle rectangle = new Rectangle(left, top, right - left, bottom - top);
