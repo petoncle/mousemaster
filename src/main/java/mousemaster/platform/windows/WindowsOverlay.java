@@ -38,9 +38,9 @@ public class WindowsOverlay implements Overlay {
     private final Set<TransparentWindow> hintMeshWindowsShowingNothing = new HashSet<>();
     private final Map<TransparentWindow, Double> opacityByInvisibleHintMeshWindow =
             new HashMap<>();
-    private List<WindowsLayeredWindow> unsentLayeredWindows = List.of();
-    /** After a mode change, the hint mesh layered windows go out with the indicator, drawn
-     *  last. */
+    private List<WindowsLayeredWindow> layeredWindowsToShow = List.of();
+    /** After a mode change, the hint mesh layered windows show with the indicator, which
+     *  draws last. */
     private boolean indicatorDrawPending;
     private final Map<IndicatorLayerCopyKey, IndicatorRenderer>
             anchoredIndicatorRendererByCopyKey = new LinkedHashMap<>();
@@ -50,7 +50,7 @@ public class WindowsOverlay implements Overlay {
     private List<WindowsLayeredWindow> orderedIndicatorWindowsBelowOverlay = List.of();
     private Map<WindowsLayeredWindow, Set<String>> layerNamesByIndicatorWindow = Map.of();
     private Map<Set<String>, IndicatorRenderer> anchoredIndicatorRendererByLayerNames = Map.of();
-    private boolean compositorWaitPending;
+    private boolean dwmFlushNeeded;
     private boolean indicatorIsCursor;
     private boolean indicatorExcludedFromCapture;
     private boolean hintMeshExcludedFromCapture;
@@ -98,7 +98,7 @@ public class WindowsOverlay implements Overlay {
     @Override
     public void runPendingHintMeshWork() {
         hintMeshRenderer.runPendingWork();
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
@@ -341,35 +341,36 @@ public class WindowsOverlay implements Overlay {
         layerNamesByIndicatorWindow = layerNamesByWindow;
         currentWindowLayerGroups = windowLayerGroups;
         this.indicatorByCopyKey = indicatorByCopyKey;
-        sendLayeredWindows(changedWindows, orderChanged);
+        showLayeredWindowsTogether(changedWindows, orderChanged);
     }
 
-    /** What goes out right after DwmFlush shows in one frame, so slow work goes before it. */
-    private void sendLayeredWindows(List<WindowsLayeredWindow> changedWindows,
-                                    boolean orderChanged) {
+    /** What shows right after DwmFlush reaches the screen in one frame: slow work runs
+     *  before it. */
+    private void showLayeredWindowsTogether(List<WindowsLayeredWindow> changedWindows,
+                                            boolean orderChanged) {
         indicatorDrawPending = false;
         List<WindowsLayeredWindow> windows = new ArrayList<>(changedWindows);
         hintMeshLayeredWindows.stream().filter(WindowsLayeredWindow::changed).forEach(windows::add);
         if (orderChanged)
             setTopmost();
-        windows.forEach(WindowsLayeredWindow::sendHidden);
-        unsentLayeredWindows = windows;
-        compositorWaitPending = !windows.isEmpty();
+        windows.forEach(WindowsLayeredWindow::preload);
+        layeredWindowsToShow = windows;
+        dwmFlushNeeded = !windows.isEmpty();
         // Qt shows a widget with a paint request that it sends later.
         QApplication.sendPostedEvents(null, QEvent.Type.UpdateLater);
         for (TransparentWindow window : hintMeshRenderer.windows())
             QApplication.sendPostedEvents(window, QEvent.Type.UpdateRequest);
         if (orderChanged || !opacityByInvisibleHintMeshWindow.isEmpty())
-            waitForCompositorIfPending();
-        compositorWaitPending = false;
-        sendUnsentLayeredWindows();
+            dwmFlushIfNeeded();
+        dwmFlushNeeded = false;
+        showLayeredWindows();
     }
 
-    private void sendUnsentLayeredWindows() {
+    private void showLayeredWindows() {
         opacityByInvisibleHintMeshWindow.forEach(TransparentWindow::setWindowOpacity);
         opacityByInvisibleHintMeshWindow.clear();
-        unsentLayeredWindows.forEach(WindowsLayeredWindow::send);
-        unsentLayeredWindows = List.of();
+        layeredWindowsToShow.forEach(WindowsLayeredWindow::show);
+        layeredWindowsToShow = List.of();
     }
 
     private void beforeHintMeshWindowPaint(TransparentWindow window) {
@@ -379,13 +380,13 @@ public class WindowsOverlay implements Overlay {
             hintMeshWindowsShowingNothing.add(window);
         else
             hintMeshWindowsShowingNothing.remove(window);
-        if (compositorWaitPending && showedNothing && !showsNothing) {
+        if (dwmFlushNeeded && showedNothing && !showsNothing) {
             makeInvisible(window);
             return;
         }
-        waitForCompositorIfPending();
-        if (!unsentLayeredWindows.isEmpty() && !showedNothing && showsNothing) {
-            sendUnsentLayeredWindows();
+        dwmFlushIfNeeded();
+        if (!layeredWindowsToShow.isEmpty() && !showedNothing && showsNothing) {
+            showLayeredWindows();
             makeInvisible(window);
         }
     }
@@ -395,20 +396,20 @@ public class WindowsOverlay implements Overlay {
         window.setWindowOpacity(0);
     }
 
-    private void sendHintMeshLayeredWindows() {
+    private void showHintMeshLayeredWindows() {
         if (!indicatorDrawPending &&
             hintMeshLayeredWindows.stream().anyMatch(WindowsLayeredWindow::changed))
-            sendLayeredWindows(List.of(), false);
+            showLayeredWindowsTogether(List.of(), false);
     }
 
     void modeChanged() {
         indicatorDrawPending = true;
     }
 
-    private void waitForCompositorIfPending() {
-        if (!compositorWaitPending)
+    private void dwmFlushIfNeeded() {
+        if (!dwmFlushNeeded)
             return;
-        compositorWaitPending = false;
+        dwmFlushNeeded = false;
         Dwmapi.INSTANCE.DwmFlush();
     }
 
@@ -454,7 +455,7 @@ public class WindowsOverlay implements Overlay {
         applyOverlayExStyles(window.hwnd());
         applyCaptureExclusion(window.hwnd(), captureExclusion(excludedFromCapture));
         window.draw(List.of());
-        window.send();
+        window.show();
         return window;
     }
 
@@ -462,7 +463,7 @@ public class WindowsOverlay implements Overlay {
         WindowsLayeredWindow layeredWindow =
                 createLayeredWindow(false, hintMeshExcludedFromCapture);
         layeredWindow.clear();
-        layeredWindow.send();
+        layeredWindow.show();
         hintMeshLayeredWindows.add(layeredWindow);
         return layeredWindow;
     }
@@ -620,14 +621,14 @@ public class WindowsOverlay implements Overlay {
         if (!renderAsCursor && !indicatorIsCursor &&
             windowLayerGroups.equals(currentWindowLayerGroups) && indicatorByCopyKey.isEmpty() &&
             this.indicatorByCopyKey.isEmpty() && layerNamesToAnchor.isEmpty()) {
-            sendHintMeshLayeredWindows();
+            showHintMeshLayeredWindows();
             return;
         }
         if (mouse.tryFindMousePosition() == null) {
             if (!mousePositionMissing)
                 logger.warn("Unable to find mouse position for indicator");
             mousePositionMissing = true;
-            sendHintMeshLayeredWindows();
+            showHintMeshLayeredWindows();
             return;
         }
         mousePositionMissing = false;
@@ -765,7 +766,7 @@ public class WindowsOverlay implements Overlay {
         for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
             if (indicatorWindow.draw(List.of()))
                 changedWindows.add(indicatorWindow);
-        sendLayeredWindows(changedWindows, false);
+        showLayeredWindowsTogether(changedWindows, false);
         indicatorByCopyKey = Map.of();
         currentWindowLayerGroups = List.of();
         layerNamesByIndicatorWindow = Map.of();
@@ -778,13 +779,13 @@ public class WindowsOverlay implements Overlay {
     @Override
     public void animateHintMatch(Hint hint) {
         hintMeshRenderer.animateHintMatch(hint, WindowsScreen.findScreens());
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
     public void stopHintMatchAnimation() {
         hintMeshRenderer.stopHintMatchAnimation();
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
@@ -803,13 +804,13 @@ public class WindowsOverlay implements Overlay {
         hintMeshRenderer.setHintMesh(hintMesh, zoom, animate, WindowsScreen.findScreens());
         if (!wasShowing)
             setTopmost();
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
     public void hideHintMesh(boolean animate) {
         hintMeshRenderer.hideHintMesh(animate);
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override

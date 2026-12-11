@@ -24,8 +24,8 @@ import java.util.function.BiConsumer;
 /**
  * An indicator window or the layered window of a hint mesh: UpdateLayeredWindow moves it and
  * replaces its pixels in one call, which a Qt window cannot do. It is painted across cores, and
- * redraws and sends only where it changed. It is shown once and never hidden: a window that
- * shows reaches the screen a frame after the others are updated.
+ * redraws and shows only where it changed. ShowWindow runs once and the window is never hidden:
+ * a window that ShowWindow shows reaches the screen a frame after the others are updated.
  */
 final class WindowsLayeredWindow implements LayeredWindow {
 
@@ -41,13 +41,13 @@ final class WindowsLayeredWindow implements LayeredWindow {
     private int dibHeight;
     private Rectangle rectangle = new Rectangle(0, 0, 1, 1);
     private List<WindowImage> windowImages = List.of();
-    private Rectangle unsentArea;
+    private Rectangle changedArea;
     /** The pixels outside it are transparent. */
     private Rectangle drawnArea;
     private double opacity = 1;
     private boolean cleared;
-    private int sentAlpha;
-    private boolean showing;
+    private int shownAlpha;
+    private boolean windowShown;
 
     /** A window that grows keeps its rectangle while its images move and grow a little. */
     WindowsLayeredWindow(boolean grows) {
@@ -76,7 +76,7 @@ final class WindowsLayeredWindow implements LayeredWindow {
     }
 
     /**
-     * Draws the images, in z order, and tells whether {@link #send} has something to put on
+     * Draws the images, in z order, and tells whether {@link #show} has something to put on
      * the screen.
      */
     boolean draw(List<WindowImage> windowImages) {
@@ -87,17 +87,17 @@ final class WindowsLayeredWindow implements LayeredWindow {
                 grows ? grownRectangle(this.rectangle, imagesRectangle,
                         WindowsScreen.findScreens().stream().map(Screen::rectangle).toList()) :
                 imagesRectangle;
-        if (showing && rectangle.width() == this.rectangle.width() &&
+        if (windowShown && rectangle.width() == this.rectangle.width() &&
             rectangle.height() == this.rectangle.height() &&
             sameInRectangle(windowImages, rectangle)) {
             boolean moved = !rectangle.equals(this.rectangle);
             if (moved)
-                unsentArea = rectangle;
+                changedArea = rectangle;
             this.rectangle = rectangle;
             this.windowImages = windowImages;
             return moved;
         }
-        Rectangle dirty = showing && rectangle.equals(this.rectangle) ?
+        Rectangle dirty = windowShown && rectangle.equals(this.rectangle) ?
                 IndicatorRenderer.changedRectangle(windowImages, this.windowImages) : rectangle;
         this.windowImages = windowImages;
         draw(rectangle, dirty, (painter, area) -> {
@@ -128,8 +128,8 @@ final class WindowsLayeredWindow implements LayeredWindow {
         reserve(rectangle.width(), rectangle.height());
         ImageChunks.paintChunks(dibBuffer, dibWidth, new Rectangle(area.x() - rectangle.x(),
                 area.y() - rectangle.y(), area.width(), area.height()), paintArea);
-        unsentArea = unsentArea == null ? area :
-                Rectangle.union(List.of(unsentArea, area)).intersection(rectangle);
+        changedArea = changedArea == null ? area :
+                Rectangle.union(List.of(changedArea, area)).intersection(rectangle);
     }
 
     /** Through the alpha: growing back to the size of a screen takes longer than a frame. */
@@ -143,23 +143,24 @@ final class WindowsLayeredWindow implements LayeredWindow {
         this.opacity = opacity;
     }
 
-    /** Whether {@link #send} has something to put on the screen. */
+    /** Whether {@link #show} has something to put on the screen. */
     boolean changed() {
-        return unsentArea != null || alpha() != sentAlpha;
+        return changedArea != null || alpha() != shownAlpha;
     }
 
-    /** Sends what {@link #draw} changed while the window shows nothing. */
-    void sendHidden() {
-        if (sentAlpha == 0 && unsentArea != null)
+    /** When the window shows nothing, gives Windows what {@link #draw} changed: {@link #show}
+     *  then only changes the alpha. */
+    void preload() {
+        if (shownAlpha == 0 && changedArea != null)
             updateLayeredWindow(0);
     }
 
     /** Puts on the screen what {@link #draw} changed. */
-    void send() {
-        sentAlpha = alpha();
-        updateLayeredWindow(sentAlpha);
-        if (!showing) {
-            showing = true;
+    void show() {
+        shownAlpha = alpha();
+        updateLayeredWindow(shownAlpha);
+        if (!windowShown) {
+            windowShown = true;
             User32.INSTANCE.ShowWindow(hwnd, WinUser.SW_SHOWNOACTIVATE);
         }
     }
@@ -234,8 +235,8 @@ final class WindowsLayeredWindow implements LayeredWindow {
         blend.BlendOp = WinUser.AC_SRC_OVER;
         blend.SourceConstantAlpha = (byte) alpha;
         blend.AlphaFormat = WinUser.AC_SRC_ALPHA;
-        Rectangle dirty = unsentArea;
-        unsentArea = null;
+        Rectangle dirty = changedArea;
+        changedArea = null;
         if (dirty == null) {
             User32.INSTANCE.UpdateLayeredWindow(hwnd, null, null, null, null, null, 0, blend,
                     WinUser.ULW_ALPHA);
