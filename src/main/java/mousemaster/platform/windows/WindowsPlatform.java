@@ -965,10 +965,12 @@ public class WindowsPlatform implements Platform {
 
     /** The mouse hook reports a move past the screen edge before Windows clips the cursor. */
     private static WinDef.POINT clippedToScreen(WinDef.POINT mousePosition) {
-        Rectangle screen = WindowsScreen.findActiveScreen(mousePosition).rectangle();
+        Rectangle screenRectangle = WindowsScreen.findActiveScreen(mousePosition).rectangle();
         return new WinDef.POINT(
-                Math.clamp(mousePosition.x, screen.x(), screen.x() + screen.width() - 1),
-                Math.clamp(mousePosition.y, screen.y(), screen.y() + screen.height() - 1));
+                Math.clamp(mousePosition.x, screenRectangle.x(),
+                        screenRectangle.x() + screenRectangle.width() - 1),
+                Math.clamp(mousePosition.y, screenRectangle.y(),
+                        screenRectangle.y() + screenRectangle.height() - 1));
     }
 
     @Override

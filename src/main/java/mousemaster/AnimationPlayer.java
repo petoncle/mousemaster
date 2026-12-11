@@ -10,13 +10,13 @@ import java.util.Set;
 public class AnimationPlayer {
 
     private final Map<String, AnimationConfiguration> animationConfigurationByName;
-    private final Map<String, Double> elapsedByAnimationName = new HashMap<>();
+    private final Map<String, Double> elapsedTimeByAnimationName = new HashMap<>();
     private final Set<String> runningAnimationNames = new HashSet<>();
     private final Set<String> startedAnimationNames = new HashSet<>();
     private Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath = Map.of();
     private Mode animatedMode;
 
-    public record RunningTimeline(Timeline timeline, double elapsed, Object current) {
+    public record RunningTimeline(Timeline timeline, double elapsedTime, Object current) {
     }
 
     public AnimationPlayer(Map<String, AnimationConfiguration> animationConfigurationByName) {
@@ -24,7 +24,7 @@ public class AnimationPlayer {
     }
 
     public void start(String animationName) {
-        elapsedByAnimationName.put(animationName, 0d);
+        elapsedTimeByAnimationName.put(animationName, 0d);
         runningAnimationNames.add(animationName);
         startedAnimationNames.add(animationName);
     }
@@ -37,17 +37,17 @@ public class AnimationPlayer {
      *  of the frame that started it takes none of its time. */
     public void update(double delta) {
         for (String animationName : List.copyOf(runningAnimationNames)) {
-            if (ended(animationName, elapsed(animationName)))
+            if (ended(animationName, elapsedTime(animationName)))
                 runningAnimationNames.remove(animationName);
             else if (!startedAnimationNames.contains(animationName))
-                elapsedByAnimationName.merge(animationName, delta, Double::sum);
+                elapsedTimeByAnimationName.merge(animationName, delta, Double::sum);
         }
         startedAnimationNames.clear();
     }
 
-    public boolean ended(String animationName, double elapsed) {
+    public boolean ended(String animationName, double elapsedTime) {
         Integer repeatCount = animationConfigurationByName.get(animationName).repeatCount();
-        return repeatCount != null && elapsed >= repeatCount * cycleSeconds(animationName);
+        return repeatCount != null && elapsedTime >= repeatCount * cycleSeconds(animationName);
     }
 
     public Set<String> animationNames() {
@@ -58,14 +58,14 @@ public class AnimationPlayer {
         return runningAnimationNames.contains(animationName);
     }
 
-    public double elapsed(String animationName) {
-        return elapsedByAnimationName.get(animationName);
+    public double elapsedTime(String animationName) {
+        return elapsedTimeByAnimationName.get(animationName);
     }
 
-    public double progress(String animationName, double elapsed) {
+    public double progress(String animationName, double elapsedTime) {
         AnimationConfiguration animation = animationConfigurationByName.get(animationName);
-        double cycles = elapsed / cycleSeconds(animationName);
-        boolean ended = ended(animationName, elapsed);
+        double cycles = elapsedTime / cycleSeconds(animationName);
+        boolean ended = ended(animationName, elapsedTime);
         long cycle = ended ? animation.repeatCount() - 1 : (long) cycles;
         double progress = ended ? 1 : cycles - cycle;
         boolean backward =
@@ -76,10 +76,10 @@ public class AnimationPlayer {
     /** The running timeline with its new elapsed time, or null when the timeline starts: it is
      *  new, another one, or its animation started again. */
     public RunningTimeline runOn(RunningTimeline runningTimeline, Timeline timeline) {
-        double elapsed = elapsed(timeline.animationName());
+        double elapsedTime = elapsedTime(timeline.animationName());
         return runningTimeline != null && timeline.equals(runningTimeline.timeline()) &&
-               elapsed >= runningTimeline.elapsed() ?
-                new RunningTimeline(timeline, elapsed, runningTimeline.current()) : null;
+               elapsedTime >= runningTimeline.elapsedTime() ?
+                new RunningTimeline(timeline, elapsedTime, runningTimeline.current()) : null;
     }
 
     public Mode animate(Mode mode, String fieldName) {
@@ -95,12 +95,12 @@ public class AnimationPlayer {
             RunningTimeline runningTimeline =
                     runOn(runningTimelineByPropertyPath.get(propertyPath), timeline);
             if (runningTimeline == null)
-                runningTimeline = new RunningTimeline(timeline, elapsed(animationName),
+                runningTimeline = new RunningTimeline(timeline, elapsedTime(animationName),
                         ModePropertyMutator.getModeProperty(animatedMode == null ? mode :
                                 animatedMode, propertyPath.fieldNames()));
             newRunningTimelineByPropertyPath.put(propertyPath, runningTimeline);
             newAnimatedMode = newAnimatedMode.mutate(propertyPath, timeline.valueAt(
-                    progress(animationName, runningTimeline.elapsed()), duration(animationName),
+                    progress(animationName, runningTimeline.elapsedTime()), duration(animationName),
                     runningTimeline.current()));
         }
         runningTimelineByPropertyPath = newRunningTimelineByPropertyPath;

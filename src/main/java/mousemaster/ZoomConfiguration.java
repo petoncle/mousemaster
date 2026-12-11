@@ -5,11 +5,12 @@ public record ZoomConfiguration(double percent, ZoomAreaSize areaSize, AreaCente
 
     /** The effective zoom, given the last selected hint cell (null if none). PERCENT uses percent;
      *  LAST_SELECTED_HINT_CELL fits the cell scaled by width/heightPercent into the screen. */
-    public double percent(Rectangle cell, Rectangle screen) {
+    public double percent(Rectangle cell, Rectangle screenRectangle) {
         if (areaSize.source() != ZoomAreaSizeSource.LAST_SELECTED_HINT_CELL || cell == null)
             return percent;
-        return Math.clamp(Math.min(screen.width() / (cell.width() * areaSize.widthPercent()),
-                screen.height() / (cell.height() * areaSize.heightPercent())), 1, 100);
+        return Math.clamp(Math.min(
+                screenRectangle.width() / (cell.width() * areaSize.widthPercent()),
+                screenRectangle.height() / (cell.height() * areaSize.heightPercent())), 1, 100);
     }
 
     public static class ZoomConfigurationBuilder {

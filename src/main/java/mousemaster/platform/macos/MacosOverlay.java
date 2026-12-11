@@ -45,7 +45,6 @@ public class MacosOverlay implements Overlay {
 
     private IndicatorRenderer followingIndicatorRenderer;
     private final List<IndicatorRenderer> followingIndicatorRenderers = new ArrayList<>();
-    private final List<IndicatorRenderer> anchoredIndicatorRenderers = new ArrayList<>();
     private final Map<IndicatorLayerCopyKey, IndicatorRenderer>
             anchoredIndicatorRendererByCopyKey = new LinkedHashMap<>();
     private final Map<Screen, List<MacosIndicatorWindow>> followingIndicatorWindowsByScreen =
@@ -54,9 +53,9 @@ public class MacosOverlay implements Overlay {
             new HashMap<>();
     private Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey = Map.of();
     private List<IndicatorRenderer.WindowLayerGroup> currentWindowLayerGroups = List.of();
-    private Map<Integer, Set<String>> layerNamesByAnchoredWindowIndex = Map.of();
-    private Map<Integer, Set<String>> layerNamesByAnchoredRendererIndex = Map.of();
-    private List<MacosIndicatorWindow> orderedIndicatorWindows = List.of();
+    private Map<Set<String>, IndicatorRenderer> anchoredIndicatorRendererByLayerNames = Map.of();
+    private List<MacosIndicatorWindow> orderedIndicatorWindowsAboveOverlay = List.of();
+    private List<MacosIndicatorWindow> orderedIndicatorWindowsBelowOverlay = List.of();
     private final Map<MacosIndicatorWindow, Long> levelByIndicatorWindow = new HashMap<>();
     private boolean indicatorExcludedFromCapture;
     private boolean hintMeshExcludedFromCapture;
@@ -183,12 +182,6 @@ public class MacosOverlay implements Overlay {
         return followingIndicatorRenderers.get(index);
     }
 
-    private IndicatorRenderer anchoredIndicatorRenderer(int index) {
-        while (anchoredIndicatorRenderers.size() <= index)
-            anchoredIndicatorRenderers.add(new IndicatorRenderer(followingIndicatorRenderer));
-        return anchoredIndicatorRenderers.get(index);
-    }
-
     private MacosIndicatorWindow createIndicatorWindow(Screen screen) {
         MacosIndicatorWindow indicatorWindow = new MacosIndicatorWindow();
         MacosWindow.applyOverlayProperties(indicatorWindow, MacosWindow.aboveOverlayLevel);
@@ -220,10 +213,10 @@ public class MacosOverlay implements Overlay {
 
     @Override
     public Rectangle activeWindowRectangle() {
-        Rectangle window = MacosAccessibility.focusedWindowFrame();
-        if (window == null || window.isEmpty())
+        Rectangle windowRectangle = MacosAccessibility.focusedWindowFrame();
+        if (windowRectangle == null || windowRectangle.isEmpty())
             return MacosScreens.findActiveScreen(mouse.findMousePosition()).rectangle();
-        return window;
+        return windowRectangle;
     }
 
     @Override
@@ -287,66 +280,59 @@ public class MacosOverlay implements Overlay {
             Map<Point, HintRectangles> hintRectanglesByPoint, QPoint mousePosition) {
         Set<Screen> screens = MacosScreens.screens();
         List<MacosIndicatorWindow> windows = new ArrayList<>();
-        List<Integer> windowIndexByAnchoredGroupIndex = IndicatorRenderer.indexesKeepingLayers(
-                IndicatorRenderer.anchoredWindowLayerNameSets(windowLayerGroups),
-                layerNamesByAnchoredWindowIndex);
-        List<Integer> rendererIndexByAnchoredImageIndex = IndicatorRenderer.indexesKeepingLayers(
-                IndicatorRenderer.anchoredRendererLayerNameSets(windowLayerGroups),
-                layerNamesByAnchoredRendererIndex);
-        Map<Integer, Set<String>> layerNamesByAnchoredWindowIndex = new HashMap<>();
-        Map<Integer, Set<String>> layerNamesByAnchoredRendererIndex = new HashMap<>();
+        List<MacosIndicatorWindow> indicatorWindowsAboveOverlay = new ArrayList<>();
+        List<MacosIndicatorWindow> indicatorWindowsBelowOverlay = new ArrayList<>();
+        anchoredIndicatorRendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
+                windowLayerGroups, anchoredIndicatorRendererByLayerNames,
+                followingIndicatorRenderer);
         int followingIndex = 0;
-        int anchoredGroupIndex = 0;
-        int anchoredImageIndex = 0;
         for (IndicatorRenderer.WindowLayerGroup windowLayerGroup : windowLayerGroups) {
-            Map<Screen, List<MacosIndicatorWindow>> indicatorWindowsByScreen;
-            int windowIndex;
-            if (windowLayerGroup.followMouse()) {
-                indicatorWindowsByScreen = followingIndicatorWindowsByScreen;
-                windowIndex = followingIndex;
-            }
-            else {
-                indicatorWindowsByScreen = anchoredIndicatorWindowsByScreen;
-                windowIndex = windowIndexByAnchoredGroupIndex.get(anchoredGroupIndex++);
-                layerNamesByAnchoredWindowIndex.put(windowIndex, windowLayerGroup.layerNames());
-            }
+            Map<Screen, List<MacosIndicatorWindow>> indicatorWindowsByScreen =
+                    windowLayerGroup.followMouse() ? followingIndicatorWindowsByScreen :
+                            anchoredIndicatorWindowsByScreen;
             List<IndicatorRenderer.WindowImage> images = new ArrayList<>();
             for (IndicatorLayerCopyKey copyKey : windowLayerGroup.copyKeys())
                 images.add(windowImage(anchoredIndicatorRendererByCopyKey.get(copyKey),
                         indicatorByCopyKey.get(copyKey), Set.of(), Map.of(), Map.of(),
                         Map.of(), mousePosition, screens));
-            for (IndicatorConfiguration indicator : windowLayerGroup.indicators()) {
-                if (windowLayerGroup.followMouse()) {
-                    images.add(windowImage(followingIndicatorRenderer(followingIndex++),
-                            indicator, Set.of(), Map.of(), Map.of(), Map.of(), mousePosition,
-                            screens));
-                    continue;
-                }
-                int rendererIndex = rendererIndexByAnchoredImageIndex.get(anchoredImageIndex++);
-                images.add(windowImage(anchoredIndicatorRenderer(rendererIndex), indicator,
-                        layerNamesToAnchor, pointsByPosition, rectanglesByArea,
-                        hintRectanglesByPoint, mousePosition, screens));
-                layerNamesByAnchoredRendererIndex.put(rendererIndex,
-                        indicator.layerByName().keySet());
-            }
+            for (IndicatorConfiguration indicator : windowLayerGroup.indicators())
+                images.add(windowLayerGroup.followMouse() ?
+                        windowImage(followingIndicatorRenderer(followingIndex++), indicator,
+                                Set.of(), Map.of(), Map.of(), Map.of(), mousePosition,
+                                screens) :
+                        windowImage(anchoredIndicatorRendererByLayerNames.get(
+                                        indicator.layerByName().keySet()), indicator,
+                                layerNamesToAnchor, pointsByPosition, rectanglesByArea,
+                                hintRectanglesByPoint, mousePosition, screens));
             for (Screen screen : screens) {
                 MacosIndicatorWindow window = atLevel(
-                        indicatorWindow(indicatorWindowsByScreen, screen, windowIndex),
+                        indicatorWindow(indicatorWindowsByScreen, screen,
+                                windowLayerGroup.windowIndex()),
                         windowLayerGroup.belowOverlay() ? MacosWindow.belowOverlayLevel :
                                 MacosWindow.aboveOverlayLevel);
                 window.show(images, screen);
                 windows.add(window);
+                (windowLayerGroup.belowOverlay() ? indicatorWindowsBelowOverlay :
+                        indicatorWindowsAboveOverlay).add(window);
             }
         }
         clearIndicatorWindows(windows);
-        // Within a level, the window ordered front last is drawn on top.
-        if (!windows.equals(orderedIndicatorWindows))
+        // A window that draws nothing stays in the order. Within a level, the window ordered
+        // front last is drawn on top.
+        if (!orderedIndicatorWindowsAboveOverlay.stream()
+                                                .filter(indicatorWindowsAboveOverlay::contains)
+                                                .toList()
+                                                .equals(indicatorWindowsAboveOverlay) ||
+            !orderedIndicatorWindowsBelowOverlay.stream()
+                                                .filter(indicatorWindowsBelowOverlay::contains)
+                                                .toList()
+                                                .equals(indicatorWindowsBelowOverlay)) {
             for (MacosIndicatorWindow window : windows)
                 MacosWindow.orderFront(window);
-        orderedIndicatorWindows = windows;
+            orderedIndicatorWindowsAboveOverlay = indicatorWindowsAboveOverlay;
+            orderedIndicatorWindowsBelowOverlay = indicatorWindowsBelowOverlay;
+        }
         currentWindowLayerGroups = windowLayerGroups;
-        this.layerNamesByAnchoredWindowIndex = layerNamesByAnchoredWindowIndex;
-        this.layerNamesByAnchoredRendererIndex = layerNamesByAnchoredRendererIndex;
         this.indicatorByCopyKey = indicatorByCopyKey;
     }
 
