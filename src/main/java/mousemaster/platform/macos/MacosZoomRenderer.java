@@ -97,14 +97,14 @@ public final class MacosZoomRenderer {
     }
 
     public void render(Zoom zoom) {
-        Rectangle screen = zoom.screenRectangle();
-        if (!screen.equals(windowRectangle)) {
+        Rectangle screenRectangle = zoom.screenRectangle();
+        if (!screenRectangle.equals(windowRectangle)) {
             hide();
-            widget.coverInPixels(
-                    MacosScreens.findActiveScreen(new QPoint(screen.x(), screen.y())));
+            widget.coverInPixels(MacosScreens.findActiveScreen(
+                    new QPoint(screenRectangle.x(), screenRectangle.y())));
             widget.show();
             createContentLayer();
-            windowRectangle = screen;
+            windowRectangle = screenRectangle;
             requestStream();
         }
         else if (streamStopped)
@@ -112,7 +112,7 @@ public final class MacosZoomRenderer {
         Pointer transaction = objectiveC.objc_getClass("CATransaction");
         objectiveC.objc_msgSend(transaction, begin);
         objectiveC.objc_msgSend(transaction, setDisableActions, 1);
-        objectiveC.objc_msgSend(contentLayer, setContentsRect, magnifiedPart(zoom, screen));
+        objectiveC.objc_msgSend(contentLayer, setContentsRect, contentsRect(zoom, screenRectangle));
         Pointer pixelBuffer = captured.getAndSet(null);
         if (pixelBuffer != null) {
             objectiveC.objc_msgSend(contentLayer, setContents,
@@ -127,11 +127,13 @@ public final class MacosZoomRenderer {
         }
     }
 
-    /** The whole display is streamed, so magnifying is showing the part of it under the zoom. */
-    private static CoreGraphics.CGRect.ByValue magnifiedPart(Zoom zoom, Rectangle screen) {
+    /** The whole display is streamed, so magnifying shows the rectangle of it under the zoom. */
+    private static CoreGraphics.CGRect.ByValue contentsRect(Zoom zoom, Rectangle screenRectangle) {
         return new CoreGraphics.CGRect.ByValue(
-                (zoom.unzoomedX(screen.x()) - screen.x()) / screen.width(),
-                (zoom.unzoomedY(screen.y()) - screen.y()) / screen.height(),
+                (zoom.unzoomedX(screenRectangle.x()) - screenRectangle.x()) /
+                screenRectangle.width(),
+                (zoom.unzoomedY(screenRectangle.y()) - screenRectangle.y()) /
+                screenRectangle.height(),
                 1 / zoom.percent(), 1 / zoom.percent());
     }
 

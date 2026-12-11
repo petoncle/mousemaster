@@ -9096,6 +9096,13 @@
     {
       "type": {
         "proxy": [
+          "mousemaster.platform.windows.Imm32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
           "mousemaster.platform.windows.Winmm"
         ]
       }

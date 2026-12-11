@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.IndicatorPosition.PositionHistoryIndicatorPosition;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
@@ -10,7 +11,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,6 +33,8 @@ class IndicatorEffectsTest {
     private IndicatorConfiguration drawnIndicator;
     private boolean hidden;
     private final List<Set<String>> anchored = new ArrayList<>();
+    private Map<String, LayerAnchor> drawnLayerAnchorByLayerName = Map.of();
+    private int anchorCount;
 
     @SuppressWarnings("unchecked")
     private void load(String... lines) {
@@ -43,14 +48,28 @@ class IndicatorEffectsTest {
                                                     .keyPrecondition()
                                                     .pressedKeyPrecondition()
                                                     .allKeys());
+        Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(
                 Overlay.class.getClassLoader(), new Class<?>[] {Overlay.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("setIndicator")) {
-                        drawnIndicator = (IndicatorConfiguration) args[0];
+                        IndicatorSnapshot snapshot = (IndicatorSnapshot) args[0];
+                        Set<String> layerNames =
+                                new HashSet<>(snapshot.layerAnchorByLayerName().keySet());
+                        layerNames.removeIf(layerName ->
+                                snapshot.layerAnchorByLayerName().get(layerName).equals(
+                                        drawnLayerAnchorByLayerName.get(layerName)));
+                        anchored.add(layerNames);
+                        drawnLayerAnchorByLayerName = snapshot.layerAnchorByLayerName();
+                        drawnIndicator = snapshot.indicator(animationPlayer.updateTime());
                         hidden = false;
-                        anchored.add((Set<String>) args[2]);
                     }
+                    else if (method.getName().equals("layerAnchor"))
+                        return new LayerAnchor(new Rectangle(anchorCount++, 0, 1, 1),
+                                new Point(0, 0), screen, Set.of(screen),
+                                (Map<IndicatorPosition, List<Point>>) args[0],
+                                (Map<Area, List<Rectangle>>) args[1],
+                                (Map<Point, HintRectangles>) args[2]);
                     else if (method.getName().equals("hideIndicator")) {
                         drawnIndicator = null;
                         hidden = true;
@@ -107,7 +126,7 @@ class IndicatorEffectsTest {
 
     private void tick(double delta) {
         now = now.plusNanos((long) (delta * 1e9));
-        animationPlayer.update(delta);
+        animationPlayer.update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         comboWatcher.update(delta);
         comboWatcher.updateBuiltInVirtualKeys(
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
@@ -145,6 +164,20 @@ class IndicatorEffectsTest {
         hintManager.saveCurrentPosition("position-history");
         tick(0);
         assertFalse(hidden);
+    }
+
+    @Test
+    void aLayerThatDoesNotFollowIsAnchoredAtTheFirstPositionOfItsPositionHistory() {
+        load("idle-mode.save.position-history=+f1", "idle-mode.indicator.enabled=true",
+                "idle-mode.history-indicator.position=position-history",
+                "idle-mode.history-indicator.follow=false");
+        tick(0);
+        hintManager.mouseMoved(100, 100);
+        hintManager.saveCurrentPosition("position-history");
+        tick(0);
+        assertEquals(List.of(new Point(100, 100)),
+                drawnLayerAnchorByLayerName.get("history-indicator").pointsByPosition().get(
+                        new PositionHistoryIndicatorPosition("position-history")));
     }
 
     @Test

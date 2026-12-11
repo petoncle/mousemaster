@@ -6,6 +6,7 @@ import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MacroModeSwitchTest {
 
     private final Instant now = Instant.parse("2020-01-01T00:00:00Z");
+    private long nanoTime;
     /** The modes that the overlay, the mouse and the indicator get, and the commands that ran. */
     private final List<String> timeline = new ArrayList<>();
     private ModeController modeController;
@@ -119,7 +121,8 @@ class MacroModeSwitchTest {
     private void press(String keyName) {
         keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
         for (int frameIndex = 0; frameIndex < 3; frameIndex++) {
-            animationPlayer.update(0.016);
+            nanoTime += Duration.ofMillis(16).toNanos();
+            animationPlayer.update(nanoTime);
             modeController.update(0.016);
             keyboardManager.runEntryCombos();
             mouseManager.update(0.016);

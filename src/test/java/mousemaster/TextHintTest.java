@@ -226,13 +226,21 @@ class TextHintTest {
 
     private String lensText(HintManager hintManager) {
         List<IndicatorConfiguration> drawnIndicators = new ArrayList<>();
+        Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
+        AnimationPlayer animationPlayer = new AnimationPlayer(Map.of());
         IndicatorManager indicatorManager = new IndicatorManager((Overlay) Proxy.newProxyInstance(
                 Overlay.class.getClassLoader(), new Class<?>[] {Overlay.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("setIndicator"))
-                        drawnIndicators.add((IndicatorConfiguration) args[0]);
+                        drawnIndicators.add(((IndicatorSnapshot) args[0]).indicator(
+                                animationPlayer.updateTime()));
+                    if (method.getName().equals("layerAnchor"))
+                        return new LayerAnchor(new Rectangle(5, 10, 1, 1), new Point(0, 0), screen,
+                                Set.of(screen), (Map<IndicatorPosition, List<Point>>) args[0],
+                                (Map<Area, List<Rectangle>>) args[1],
+                                (Map<Point, HintRectangles>) args[2]);
                     return null;
-                }), new AnimationPlayer(Map.of()), hintManager, () -> new App("test.exe"),
+                }), animationPlayer, hintManager, () -> new App("test.exe"),
                 () -> 0);
         indicatorManager.modeChanged(mode);
         indicatorManager.update(0);

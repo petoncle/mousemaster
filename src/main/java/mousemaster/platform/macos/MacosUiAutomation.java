@@ -57,9 +57,9 @@ public class MacosUiAutomation implements UiAutomation {
         return elements;
     }
 
-    private static boolean covered(List<Rectangle> covering, Rectangle element) {
-        for (Rectangle window : covering) {
-            if (window.intersection(element).equals(element))
+    private static boolean covered(List<Rectangle> covering, Rectangle elementRectangle) {
+        for (Rectangle windowRectangle : covering) {
+            if (windowRectangle.intersection(elementRectangle).equals(elementRectangle))
                 return true;
         }
         return false;

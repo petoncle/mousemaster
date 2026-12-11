@@ -24,8 +24,8 @@ import java.util.function.BiConsumer;
 /**
  * An indicator window or the layered window of a hint mesh: UpdateLayeredWindow moves it and
  * replaces its pixels in one call, which a Qt window cannot do. It is painted across cores, and
- * redraws and sends only where it changed. It is shown once and never hidden: a window that
- * shows reaches the screen a frame after the others are updated.
+ * redraws and shows only where it changed. ShowWindow runs once and the window is never hidden:
+ * a window that ShowWindow shows reaches the screen a frame after the others are updated.
  */
 final class WindowsLayeredWindow implements LayeredWindow {
 
@@ -41,13 +41,13 @@ final class WindowsLayeredWindow implements LayeredWindow {
     private int dibHeight;
     private Rectangle rectangle = new Rectangle(0, 0, 1, 1);
     private List<WindowImage> windowImages = List.of();
-    private Rectangle unsentArea;
+    private Rectangle changedArea;
     /** The pixels outside it are transparent. */
     private Rectangle drawnArea;
     private double opacity = 1;
     private boolean cleared;
-    private int sentAlpha;
-    private boolean showing;
+    private int shownAlpha;
+    private boolean windowShown;
 
     /** A window that grows keeps its rectangle while its images move and grow a little. */
     WindowsLayeredWindow(boolean grows) {
@@ -76,7 +76,7 @@ final class WindowsLayeredWindow implements LayeredWindow {
     }
 
     /**
-     * Draws the images, in z order, and tells whether {@link #send} has something to put on
+     * Draws the images, in z order, and tells whether {@link #show} has something to put on
      * the screen.
      */
     boolean draw(List<WindowImage> windowImages) {
@@ -87,17 +87,17 @@ final class WindowsLayeredWindow implements LayeredWindow {
                 grows ? grownRectangle(this.rectangle, imagesRectangle,
                         WindowsScreen.findScreens().stream().map(Screen::rectangle).toList()) :
                 imagesRectangle;
-        if (showing && rectangle.width() == this.rectangle.width() &&
+        if (windowShown && rectangle.width() == this.rectangle.width() &&
             rectangle.height() == this.rectangle.height() &&
             sameInRectangle(windowImages, rectangle)) {
             boolean moved = !rectangle.equals(this.rectangle);
             if (moved)
-                unsentArea = rectangle;
+                changedArea = rectangle;
             this.rectangle = rectangle;
             this.windowImages = windowImages;
             return moved;
         }
-        Rectangle dirty = showing && rectangle.equals(this.rectangle) ?
+        Rectangle dirty = windowShown && rectangle.equals(this.rectangle) ?
                 IndicatorRenderer.changedRectangle(windowImages, this.windowImages) : rectangle;
         this.windowImages = windowImages;
         draw(rectangle, dirty, (painter, area) -> {
@@ -128,8 +128,8 @@ final class WindowsLayeredWindow implements LayeredWindow {
         reserve(rectangle.width(), rectangle.height());
         ImageChunks.paintChunks(dibBuffer, dibWidth, new Rectangle(area.x() - rectangle.x(),
                 area.y() - rectangle.y(), area.width(), area.height()), paintArea);
-        unsentArea = unsentArea == null ? area :
-                Rectangle.union(List.of(unsentArea, area)).intersection(rectangle);
+        changedArea = changedArea == null ? area :
+                Rectangle.union(List.of(changedArea, area)).intersection(rectangle);
     }
 
     /** Through the alpha: growing back to the size of a screen takes longer than a frame. */
@@ -143,28 +143,29 @@ final class WindowsLayeredWindow implements LayeredWindow {
         this.opacity = opacity;
     }
 
-    /** Whether {@link #send} has something to put on the screen. */
+    /** Whether {@link #show} has something to put on the screen. */
     boolean changed() {
-        return unsentArea != null || alpha() != sentAlpha;
+        return changedArea != null || alpha() != shownAlpha;
     }
 
-    /** Sends what {@link #draw} changed while the window shows nothing. */
-    void sendHidden() {
-        if (sentAlpha == 0 && unsentArea != null)
+    /** When the window shows nothing, gives Windows what {@link #draw} changed: {@link #show}
+     *  then only changes the alpha. */
+    void preload() {
+        if (shownAlpha == 0 && changedArea != null)
             updateLayeredWindow(0);
     }
 
     /** Whether the window shows on the screen: an alpha of 0 hides it. */
     boolean onScreen() {
-        return showing && sentAlpha > 0;
+        return windowShown && shownAlpha > 0;
     }
 
     /** Puts on the screen what {@link #draw} changed. */
-    void send() {
-        sentAlpha = alpha();
-        updateLayeredWindow(sentAlpha);
-        if (!showing) {
-            showing = true;
+    void show() {
+        shownAlpha = alpha();
+        updateLayeredWindow(shownAlpha);
+        if (!windowShown) {
+            windowShown = true;
             User32.INSTANCE.ShowWindow(hwnd, WinUser.SW_SHOWNOACTIVATE);
         }
     }
@@ -183,42 +184,49 @@ final class WindowsLayeredWindow implements LayeredWindow {
         return true;
     }
 
-    /**
-     * The images fill more than a quarter of a grown rectangle: the window keeps it while they
-     * move and grow a little. It never covers a whole screen the images do not cover: the shell
-     * would demote the taskbar under it.
-     */
     static Rectangle grownRectangle(Rectangle windowRectangle, Rectangle imagesRectangle,
                                     List<Rectangle> screenRectangles) {
-        Rectangle screens = Rectangle.union(screenRectangles);
-        Rectangle visibleRectangle = imagesRectangle.intersection(screens);
-        if (windowRectangle.contains(visibleRectangle) &&
-            4L * visibleRectangle.width() * visibleRectangle.height() >=
-            (long) windowRectangle.width() * windowRectangle.height() &&
-            screenRectangles.stream().noneMatch(screen -> windowRectangle.contains(screen) &&
-                                                          !visibleRectangle.contains(screen)))
-            return windowRectangle;
-        int horizontalMargin = visibleRectangle.width() / 4;
-        int verticalMargin = visibleRectangle.height() / 4;
-        int left = Math.max(visibleRectangle.x() - horizontalMargin, screens.x());
-        int top = Math.max(visibleRectangle.y() - verticalMargin, screens.y());
-        int right = Math.min(visibleRectangle.x() + visibleRectangle.width() + horizontalMargin,
-                screens.x() + screens.width());
-        int bottom = Math.min(visibleRectangle.y() + visibleRectangle.height() + verticalMargin,
-                screens.y() + screens.height());
-        for (Rectangle screen : screenRectangles) {
+        Rectangle screensRectangle = Rectangle.union(screenRectangles);
+        Rectangle visibleImagesRectangle = imagesRectangle.intersection(screensRectangle);
+        int left;
+        int top;
+        int right;
+        int bottom;
+        if (windowRectangle.contains(visibleImagesRectangle) &&
+            4L * visibleImagesRectangle.width() * visibleImagesRectangle.height() >=
+            (long) windowRectangle.width() * windowRectangle.height()) {
+            left = windowRectangle.x();
+            top = windowRectangle.y();
+            right = windowRectangle.x() + windowRectangle.width();
+            bottom = windowRectangle.y() + windowRectangle.height();
+        }
+        else {
+            int horizontalMargin = visibleImagesRectangle.width() / 4;
+            int verticalMargin = visibleImagesRectangle.height() / 4;
+            left = Math.max(visibleImagesRectangle.x() - horizontalMargin, screensRectangle.x());
+            top = Math.max(visibleImagesRectangle.y() - verticalMargin, screensRectangle.y());
+            right = Math.min(
+                    visibleImagesRectangle.x() + visibleImagesRectangle.width() + horizontalMargin,
+                    screensRectangle.x() + screensRectangle.width());
+            bottom = Math.min(
+                    visibleImagesRectangle.y() + visibleImagesRectangle.height() + verticalMargin,
+                    screensRectangle.y() + screensRectangle.height());
+        }
+        // The shell demotes the taskbar when a topmost window contains a whole screen.
+        for (Rectangle screenRectangle : screenRectangles) {
             Rectangle rectangle = new Rectangle(left, top, right - left, bottom - top);
-            if (!rectangle.contains(screen) || visibleRectangle.contains(screen))
+            if (!rectangle.contains(screenRectangle) ||
+                visibleImagesRectangle.contains(screenRectangle))
                 continue;
-            if (visibleRectangle.y() > screen.y())
-                top = screen.y() + 1;
-            else if (visibleRectangle.y() + visibleRectangle.height() <
-                     screen.y() + screen.height())
-                bottom = screen.y() + screen.height() - 1;
-            else if (visibleRectangle.x() > screen.x())
-                left = screen.x() + 1;
+            if (visibleImagesRectangle.y() > screenRectangle.y())
+                top = screenRectangle.y() + 1;
+            else if (visibleImagesRectangle.y() + visibleImagesRectangle.height() <
+                     screenRectangle.y() + screenRectangle.height())
+                bottom = screenRectangle.y() + screenRectangle.height() - 1;
+            else if (visibleImagesRectangle.x() > screenRectangle.x())
+                left = screenRectangle.x() + 1;
             else
-                right = screen.x() + screen.width() - 1;
+                right = screenRectangle.x() + screenRectangle.width() - 1;
         }
         return new Rectangle(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
     }
@@ -232,8 +240,8 @@ final class WindowsLayeredWindow implements LayeredWindow {
         blend.BlendOp = WinUser.AC_SRC_OVER;
         blend.SourceConstantAlpha = (byte) alpha;
         blend.AlphaFormat = WinUser.AC_SRC_ALPHA;
-        Rectangle dirty = unsentArea;
-        unsentArea = null;
+        Rectangle dirty = changedArea;
+        changedArea = null;
         if (dirty == null) {
             User32.INSTANCE.UpdateLayeredWindow(hwnd, null, null, null, null, null, 0, blend,
                     WinUser.ULW_ALPHA);

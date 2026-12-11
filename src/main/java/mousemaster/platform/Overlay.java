@@ -7,9 +7,9 @@ import mousemaster.Area;
 import mousemaster.HintMesh;
 import mousemaster.HintMeshConfiguration;
 import mousemaster.HintRectangles;
-import mousemaster.IndicatorConfiguration;
-import mousemaster.IndicatorLayerCopyKey;
 import mousemaster.IndicatorPosition;
+import mousemaster.IndicatorSnapshot;
+import mousemaster.LayerAnchor;
 import mousemaster.Point;
 import mousemaster.Rectangle;
 
@@ -42,13 +42,12 @@ public interface Overlay {
 
     long activeWindowId();
 
-    void setIndicator(IndicatorConfiguration indicator,
-                      Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
-                      Set<String> layerNamesToAnchor,
-                      Map<IndicatorPosition, List<Point>> pointsByPosition,
-                      Map<Area, List<Rectangle>> rectanglesByArea,
-                      Map<Point, HintRectangles> hintRectanglesByPoint, int overlayZ,
-                      boolean animating, boolean includeOriginalCursor);
+    void setIndicator(IndicatorSnapshot snapshot);
+
+    /** Null when the mouse position is unknown. */
+    LayerAnchor layerAnchor(Map<IndicatorPosition, List<Point>> pointsByPosition,
+                            Map<Area, List<Rectangle>> rectanglesByArea,
+                            Map<Point, HintRectangles> hintRectanglesByPoint);
 
     /** The rectangle of the box drawn for the hint, in screen pixels, null when none is drawn. */
     Rectangle hintBoxRectangle(Hint hint);

@@ -108,22 +108,26 @@ public class MousemasterApplication {
     public static void shutdownAfterException(Throwable e, Platform platform,
                                               boolean jnaCallback,
                                               boolean pauseOnError) {
-        if (platform != null)
-            platform.shutdown();
         logger.error(jnaCallback ? "Error in JNA callback" : "", e);
-        // Without a terminal there is nobody to press Enter: the read blocks or throws,
-        // either of which skips the shutdown below. System.console() alone stopped
-        // meaning interactive in java 22, it is now non null on a redirected stream too.
-        if (pauseOnError && System.console() != null && System.console().isTerminal()) {
-            logger.info(
-                    "An error has occurred. The details of the error should be right above this message. Press Enter in this window to close mousemaster.");
-            new Scanner(System.in).nextLine();
+        try {
+            if (platform != null)
+                platform.shutdown();
+            // Without a terminal, nobody presses Enter: the read blocks or throws, and both skip
+            // the shutdown below. Since Java 22, System.console() is set for a redirected stream.
+            if (pauseOnError && System.console() != null && System.console().isTerminal()) {
+                logger.info("An error has occurred. The details of the error should be " +
+                            "right above this message. Press Enter in this window to close " +
+                            "mousemaster.");
+                new Scanner(System.in).nextLine();
+            }
         }
-        if (platform == null) {
-            stopLogging();
-            System.exit(1); // Qt was never initialized: exiting cannot hang.
+        finally {
+            if (platform == null) {
+                stopLogging();
+                System.exit(1); // Qt was never initialized: exiting cannot hang.
+            }
+            platform.killProcess(1);
         }
-        platform.killProcess(1);
     }
 
     public static void stopLogging() {

@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -341,7 +342,8 @@ class IndicatorLayerTest {
                                                               .indicator();
         assertTrue(indicator.layerByName().get("indicator").followMouse());
         assertEquals(List.of(Set.of("sheet-indicator")),
-                layerNames(IndicatorRenderer.anchoredLayers(indicator, List.of(), Set.of())));
+                layerNames(IndicatorRenderer.anchoredLayers(indicator, List.of(), Map.of(),
+                        Map.of())));
     }
 
     @Test
@@ -365,24 +367,31 @@ class IndicatorLayerTest {
         IndicatorConfiguration indicator = parse(lines.toArray(String[]::new)).modeMap()
                 .get(Mode.IDLE_MODE_NAME).indicator();
         List<IndicatorConfiguration> current =
-                IndicatorRenderer.anchoredLayers(indicator, List.of(), Set.of());
+                IndicatorRenderer.anchoredLayers(indicator, List.of(), Map.of(), Map.of());
         assertEquals(List.of(Set.of("a-indicator", "b-indicator", "c-indicator")),
                 layerNames(current));
         assertEquals(List.of(Set.of("a-indicator", "b-indicator", "c-indicator")),
-                layerNames(IndicatorRenderer.anchoredLayers(indicator, current, Set.of())));
+                layerNames(IndicatorRenderer.anchoredLayers(indicator, current, Map.of(),
+                        Map.of())));
         List<String> changedLines = new ArrayList<>(lines);
         changedLines.add("idle-mode.b-indicator.size=40");
         IndicatorConfiguration changed = parse(changedLines.toArray(String[]::new)).modeMap()
                 .get(Mode.IDLE_MODE_NAME).indicator();
         List<IndicatorConfiguration> split =
-                IndicatorRenderer.anchoredLayers(changed, current, Set.of());
+                IndicatorRenderer.anchoredLayers(changed, current, Map.of(), Map.of());
         assertEquals(List.of(Set.of("a-indicator"), Set.of("b-indicator"), Set.of("c-indicator")),
                 layerNames(split));
         assertEquals(List.of(Set.of("a-indicator"), Set.of("b-indicator"), Set.of("c-indicator")),
-                layerNames(IndicatorRenderer.anchoredLayers(changed, split, Set.of())));
+                layerNames(IndicatorRenderer.anchoredLayers(changed, split, Map.of(),
+                        Map.of())));
+        Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
+        LayerAnchor anchor = new LayerAnchor(
+                new Rectangle(500, 500, 32, 32), new Point(4, 4), screen, Set.of(screen),
+                Map.of(), Map.of(), Map.of());
         assertEquals(List.of(Set.of("a-indicator", "b-indicator"), Set.of("c-indicator")),
                 layerNames(IndicatorRenderer.anchoredLayers(indicator, current,
-                        Set.of("a-indicator", "b-indicator"))));
+                        Map.of("a-indicator", anchor, "b-indicator", anchor),
+                        Map.of())));
     }
 
     private static List<Set<String>> layerNames(List<IndicatorConfiguration> indicators) {
