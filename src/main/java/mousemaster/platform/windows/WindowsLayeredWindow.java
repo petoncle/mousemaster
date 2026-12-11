@@ -11,7 +11,6 @@ import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.PointerByReference;
 import io.qt.gui.QPainter;
 import mousemaster.Rectangle;
-import mousemaster.Screen;
 import mousemaster.qt.ImageChunks;
 import mousemaster.renderer.LayeredWindow;
 import mousemaster.renderer.IndicatorRenderer;
@@ -79,13 +78,12 @@ final class WindowsLayeredWindow implements LayeredWindow {
      * Draws the images, in z order, and tells whether {@link #show} has something to put on
      * the screen.
      */
-    boolean draw(List<WindowImage> windowImages) {
+    boolean draw(List<WindowImage> windowImages, List<Rectangle> screenRectangles) {
         Rectangle imagesRectangle = windowImages.isEmpty() ? null :
                 Rectangle.union(windowImages.stream().map(WindowImage::rectangle).toList());
         Rectangle rectangle = imagesRectangle == null ?
                 new Rectangle(this.rectangle.x(), this.rectangle.y(), 1, 1) :
-                grows ? grownRectangle(this.rectangle, imagesRectangle,
-                        WindowsScreen.findScreens().stream().map(Screen::rectangle).toList()) :
+                grows ? grownRectangle(this.rectangle, imagesRectangle, screenRectangles) :
                 imagesRectangle;
         if (windowShown && rectangle.width() == this.rectangle.width() &&
             rectangle.height() == this.rectangle.height() &&

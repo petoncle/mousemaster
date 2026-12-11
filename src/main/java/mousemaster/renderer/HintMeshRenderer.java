@@ -4519,42 +4519,15 @@ public final class HintMeshRenderer {
     private static <T> Map<Rectangle, Map<T, Rectangle>> byMergedArea(
             Map<Rectangle, Map<T, Rectangle>> inkByCasterByArea) {
         List<Rectangle> areas = new ArrayList<>(inkByCasterByArea.keySet());
-        int[] parents = new int[areas.size()];
-        for (int index = 0; index < parents.length; index++)
-            parents[index] = index;
-        Integer[] indexesByLeft = new Integer[areas.size()];
-        for (int index = 0; index < indexesByLeft.length; index++)
-            indexesByLeft[index] = index;
-        Arrays.sort(indexesByLeft, Comparator.comparingInt(index -> areas.get(index).x()));
-        for (int i = 0; i < indexesByLeft.length; i++) {
-            Rectangle area = areas.get(indexesByLeft[i]);
-            for (int j = i + 1; j < indexesByLeft.length; j++) {
-                Rectangle otherArea = areas.get(indexesByLeft[j]);
-                if (otherArea.x() >= area.x() + area.width())
-                    break;
-                if (otherArea.y() < area.y() + area.height() &&
-                    area.y() < otherArea.y() + otherArea.height())
-                    parents[root(parents, indexesByLeft[i])] = root(parents, indexesByLeft[j]);
-            }
-        }
-        Map<Integer, List<Rectangle>> areasByRoot = new LinkedHashMap<>();
-        for (int index = 0; index < parents.length; index++)
-            areasByRoot.computeIfAbsent(root(parents, index), groupRoot -> new ArrayList<>())
-                       .add(areas.get(index));
         Map<Rectangle, Map<T, Rectangle>> inkByCasterByMergedArea = new LinkedHashMap<>();
-        for (List<Rectangle> mergedAreas : areasByRoot.values()) {
+        for (List<Integer> areaIndexes : Rectangle.mergedAreaIndexes(areas)) {
+            List<Rectangle> mergedAreas = areaIndexes.stream().map(areas::get).toList();
             Map<T, Rectangle> mergedInkByCaster = new LinkedHashMap<>();
             for (Rectangle area : mergedAreas)
                 mergedInkByCaster.putAll(inkByCasterByArea.get(area));
             inkByCasterByMergedArea.put(Rectangle.union(mergedAreas), mergedInkByCaster);
         }
         return inkByCasterByMergedArea;
-    }
-
-    private static int root(int[] parents, int index) {
-        while (parents[index] != index)
-            index = parents[index] = parents[parents[index]];
-        return index;
     }
 
     /** Paints into a chunk of an area the casters whose shadows reach into it, the way

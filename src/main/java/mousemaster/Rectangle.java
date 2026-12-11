@@ -1,6 +1,12 @@
 package mousemaster;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public record Rectangle(int x, int y, int width, int height) {
     public static boolean rectangleContains(int rectX, int rectY, int rectWidth,
@@ -67,10 +73,11 @@ public record Rectangle(int x, int y, int width, int height) {
     public Rectangle intersection(Rectangle other) {
         int left = Math.max(this.x, other.x);
         int top = Math.max(this.y, other.y);
-        int right = Math.min(this.x + this.width, other.x + other.width);
-        int bottom = Math.min(this.y + this.height, other.y + other.height);
-        return new Rectangle(left, top, Math.max(0, right - left),
-                Math.max(0, bottom - top));
+        // A rectangle can end past Integer.MAX_VALUE.
+        long right = Math.min((long) this.x + this.width, (long) other.x + other.width);
+        long bottom = Math.min((long) this.y + this.height, (long) other.y + other.height);
+        return new Rectangle(left, top, (int) Math.max(0, right - left),
+                (int) Math.max(0, bottom - top));
     }
 
     public static Rectangle covering(double x, double y, double width, double height) {
@@ -78,6 +85,40 @@ public record Rectangle(int x, int y, int width, int height) {
         int top = (int) Math.floor(y);
         return new Rectangle(left, top, (int) Math.ceil(x + width) - left,
                 (int) Math.ceil(y + height) - top);
+    }
+
+    /** The indexes of the areas, by merged area: areas that overlap, directly or through others,
+     *  merge. */
+    public static List<List<Integer>> mergedAreaIndexes(List<Rectangle> areas) {
+        int[] parents = new int[areas.size()];
+        for (int index = 0; index < parents.length; index++)
+            parents[index] = index;
+        Integer[] indexesByLeft = new Integer[areas.size()];
+        for (int index = 0; index < indexesByLeft.length; index++)
+            indexesByLeft[index] = index;
+        Arrays.sort(indexesByLeft, Comparator.comparingInt(index -> areas.get(index).x()));
+        for (int i = 0; i < indexesByLeft.length; i++) {
+            Rectangle area = areas.get(indexesByLeft[i]);
+            for (int j = i + 1; j < indexesByLeft.length; j++) {
+                Rectangle otherArea = areas.get(indexesByLeft[j]);
+                if (otherArea.x() >= area.x() + area.width())
+                    break;
+                if (otherArea.y() < area.y() + area.height() &&
+                    area.y() < otherArea.y() + otherArea.height())
+                    parents[root(parents, indexesByLeft[i])] = root(parents, indexesByLeft[j]);
+            }
+        }
+        Map<Integer, List<Integer>> indexesByRoot = new LinkedHashMap<>();
+        for (int index = 0; index < parents.length; index++)
+            indexesByRoot.computeIfAbsent(root(parents, index), groupRoot -> new ArrayList<>())
+                         .add(index);
+        return List.copyOf(indexesByRoot.values());
+    }
+
+    private static int root(int[] parents, int index) {
+        while (parents[index] != index)
+            index = parents[index] = parents[parents[index]];
+        return index;
     }
 
     public static Rectangle union(Collection<Rectangle> rectangles) {
