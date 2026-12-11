@@ -46,6 +46,11 @@ public final class IndicatorRenderer {
     private int fieldKeptStart;
     private QImage windowImage;
     private WindowImageKey windowImageKey;
+    /** Constructing a QtJambi object costs ~10us and a layer over the matches of a scan draws a
+     *  shape per match: the shapes share these, and QPainter copies what it is given. */
+    private final QPainterPath sharedShapePath = new QPainterPath();
+    private final QPainterPath sharedEdgesPath = new QPainterPath();
+    private final QPen sharedStrokePen = new QPen();
 
     private DrawnLayer drawnLayer(int index) {
         if (index == drawnLayers.size())
@@ -1259,11 +1264,11 @@ public final class IndicatorRenderer {
         drawnLayer.setSweepArea(sweepArea(topLeft));
         drawnLayer.setLayer(layer);
         GradientColor fillColor = layer.fillColor().gradientColor(lastSelectedHintColors);
-        drawnLayer.setFill(QtColorUtil.qColor(hex(fillColor, gradientPoint), layer.fillOpacity()),
+        drawnLayer.setFill(QtColorUtil.rgba(hex(fillColor, gradientPoint), layer.fillOpacity()),
                 sweep(fillColor));
         IndicatorStroke stroke = layer.stroke();
         GradientColor strokeColor = stroke.color().gradientColor(lastSelectedHintColors);
-        drawnLayer.setStroke(QtColorUtil.qColor(hex(strokeColor, gradientPoint), stroke.opacity()),
+        drawnLayer.setStroke(QtColorUtil.rgba(hex(strokeColor, gradientPoint), stroke.opacity()),
                 sweep(strokeColor));
     }
 
@@ -1357,9 +1362,9 @@ public final class IndicatorRenderer {
         private Rectangle rectangle;
         private double layerSize;
         private IndicatorLayerConfiguration layer;
-        private QColor fillColor;
+        private final QColor fillColor = new QColor();
         private GradientColor fillSweep;
-        private QColor strokeColor;
+        private final QColor strokeColor = new QColor();
         private GradientColor strokeSweep;
         private Rectangle sweepArea;
         private double scale;
@@ -1407,17 +1412,13 @@ public final class IndicatorRenderer {
             this.layer = layer;
         }
 
-        void setFill(QColor fillColor, GradientColor fillSweep) {
-            if (this.fillColor != null)
-                this.fillColor.dispose();
-            this.fillColor = fillColor;
+        void setFill(int fillRgba, GradientColor fillSweep) {
+            fillColor.setRgba(fillRgba);
             this.fillSweep = fillSweep;
         }
 
-        void setStroke(QColor strokeColor, GradientColor strokeSweep) {
-            if (this.strokeColor != null)
-                this.strokeColor.dispose();
-            this.strokeColor = strokeColor;
+        void setStroke(int strokeRgba, GradientColor strokeSweep) {
+            strokeColor.setRgba(strokeRgba);
             this.strokeSweep = strokeSweep;
         }
 
@@ -1444,15 +1445,28 @@ public final class IndicatorRenderer {
             return List.copyOf(starPoints);
         }
 
+        private record ShapeBox(double left, double top, double width, double height) {
+        }
+
         /** The shape fills a box centered in the layer: size is the box's largest dimension
          *  and aspectRatio its width over its height. */
-        private QPainterPath shapePath() {
+        private ShapeBox shapeBox() {
             double aspectRatio = aspectRatio(layer, scale);
             double boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
             double boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
-            double left = (width() - boxWidth) / 2;
-            double top = (height() - boxHeight) / 2;
-            QPainterPath path = new QPainterPath();
+            return new ShapeBox((width() - boxWidth) / 2, (height() - boxHeight) / 2, boxWidth,
+                    boxHeight);
+        }
+
+        /** The shared path: valid until the next shape. */
+        private QPainterPath shapePath() {
+            ShapeBox box = shapeBox();
+            double left = box.left();
+            double top = box.top();
+            double boxWidth = box.width();
+            double boxHeight = box.height();
+            QPainterPath path = sharedShapePath;
+            path.clear();
             switch (layer.shape()) {
                 case CIRCLE -> path.addEllipse(left, top, boxWidth, boxHeight);
                 case RECTANGLE -> addRectangle(path, left, top, left + boxWidth, top + boxHeight);
@@ -1663,13 +1677,13 @@ public final class IndicatorRenderer {
                     from.y() + fraction * (to.y() - from.y()));
         }
 
-        private QPainterPath edgesPath(QPainterPath path, Set<RectangleEdge> edges) {
-            QRectF box = path.boundingRect();
+        /** The edges of the rectangle shape. The shared path: valid until the next shape. */
+        private QPainterPath edgesPath(Set<RectangleEdge> edges) {
+            ShapeBox box = shapeBox();
             double left = box.left();
             double top = box.top();
-            double right = box.right();
-            double bottom = box.bottom();
-            box.dispose();
+            double right = left + box.width();
+            double bottom = top + box.height();
             List<Double> xRadii = cornerRadii(right - left);
             List<Double> yRadii = cornerRadii(bottom - top);
             List<Point> starts = List.of(new Point(left + xRadii.get(0), top),
@@ -1688,7 +1702,8 @@ public final class IndicatorRenderer {
             while (!edges.contains(clockwiseEdges[first]) ||
                    edges.contains(clockwiseEdges[(first + 3) % 4]))
                 first++;
-            QPainterPath edgesPath = new QPainterPath();
+            QPainterPath edgesPath = sharedEdgesPath;
+            edgesPath.clear();
             for (int step = 0; step < 4; step++) {
                 int index = (first + step) % 4;
                 if (!edges.contains(clockwiseEdges[index]))
@@ -1749,7 +1764,8 @@ public final class IndicatorRenderer {
             IndicatorStroke stroke = layer.stroke();
             double strokeThickness = stroke.thickness() * scale;
             if (strokeThickness > 0 && strokeColor.alpha() != 0 && stroke.lengthPercent() != 0) {
-                QPen pen = new QPen(strokeColor);
+                QPen pen = sharedStrokePen;
+                pen.setColor(strokeColor);
                 if (strokeSweep != null)
                     pen.setBrush(strokeSweep.span() == GradientSpan.BOX ?
                             shapeBoxBrush(path, strokeColor, strokeSweep) :
@@ -1767,13 +1783,13 @@ public final class IndicatorRenderer {
                             stroke.dashGap() * scale / strokeThickness));
                     pen.setDashOffset(stroke.dashOffset() * scale / strokeThickness);
                 }
+                else
+                    pen.setStyle(Qt.PenStyle.SolidLine);
                 painter.setBrush(Qt.BrushStyle.NoBrush);
                 if (layer.shape() == IndicatorShape.RECTANGLE &&
                     stroke.edges().size() < RectangleEdge.values().length) {
                     painter.setPen(pen);
-                    QPainterPath edgesPath = edgesPath(path, stroke.edges());
-                    painter.drawPath(edgesPath);
-                    edgesPath.dispose();
+                    painter.drawPath(edgesPath(stroke.edges()));
                 }
                 else if (Math.abs(stroke.lengthPercent()) >= 1 ||
                          !layer.shape().hasOneOutline()) {
@@ -1787,9 +1803,7 @@ public final class IndicatorRenderer {
                     painter.drawPath(strokePath);
                     strokePath.dispose();
                 }
-                pen.dispose();
             }
-            path.dispose();
             if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
                 painter.translate(width() / 2.0, height() / 2.0);
                 drawDocument(painter);
