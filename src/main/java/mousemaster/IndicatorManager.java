@@ -56,7 +56,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
     }
 
     /** The layer as it was when anchored, and the points that its positions resolved to then.
-     *  Shown: a draw found the layer shown, so its layer anchor no longer changes. */
+     *  Shown: a draw found the layer shown at its layer anchor, so the layer anchor no longer
+     *  changes. */
     private record AnchoredLayer(IndicatorLayerConfiguration layer, LayerAnchor layerAnchor,
                                  List<Point> positionPoints, boolean shown) {
     }
@@ -90,11 +91,19 @@ public class IndicatorManager implements ModeListener, ComboListener {
             IndicatorLayerConfiguration layer = entry.getValue();
             AnchoredLayer anchoredLayer = anchoredLayerByName.get(layerName);
             if (layerNamesToAnchor.contains(layerName))
-                shownByLayerNameToAnchor.put(layerName, layer.enabled());
+                shownByLayerNameToAnchor.put(layerName, layer.enabled() && !layer.followMouse());
+            else if (anchoredLayer != null && layer.followMouse()) {
+                // A keyframe can make the layer stop following the mouse between two draws.
+                if (followMouseAnimated(runningTimelineByPropertyPath, layerName))
+                    shownByLayerNameToAnchor.put(layerName, false);
+                else if (anchoredLayer.shown())
+                    anchoredLayerByName.put(layerName, new AnchoredLayer(anchoredLayer.layer(),
+                            anchoredLayer.layerAnchor(), anchoredLayer.positionPoints(), false));
+            }
             else if (anchoredLayer != null && !anchoredLayer.shown()) {
                 // A keyframe can show the layer between two draws, with the layer anchor of the
                 // draw before.
-                if (drawnSnapshotShows(layerName, time))
+                if (drawnSnapshotShowsAtLayerAnchor(layerName, time))
                     anchoredLayerByName.put(layerName, new AnchoredLayer(anchoredLayer.layer(),
                             anchoredLayer.layerAnchor(), anchoredLayer.positionPoints(), true));
                 else
@@ -104,15 +113,26 @@ public class IndicatorManager implements ModeListener, ComboListener {
         Map<IndicatorLayerCopyKey, Boolean> shownByCopyKeyToAnchor = new HashMap<>();
         for (Map.Entry<IndicatorLayerCopyKey, IndicatorLayerCopy> entry : copyByKey.entrySet()) {
             IndicatorLayerCopy copy = entry.getValue();
-            if (copy.shown())
+            String layerName = entry.getKey().layerName();
+            boolean followMouseAnimated =
+                    followMouseAnimated(copy.runningTimelineByPropertyPath(), layerName);
+            if (copy.shown() && !followMouseAnimated)
                 continue;
-            boolean shown = copy.drawnIndicator().animate(copy.runningTimelineByPropertyPath(),
-                    time, animationConfigurationByName).enabled();
-            if (shown && copy.layerAnchor() != null)
-                entry.setValue(new IndicatorLayerCopy(copy.drawnIndicator(),
-                        copy.runningTimelineByPropertyPath(), copy.layerAnchor(), true));
-            else
-                shownByCopyKeyToAnchor.put(entry.getKey(), shown);
+            IndicatorLayerConfiguration layer = copy.drawnIndicator()
+                    .animate(copy.runningTimelineByPropertyPath(), time,
+                            animationConfigurationByName)
+                    .layerByName()
+                    .get(layerName);
+            if (copy.layerAnchor() == null || (followMouseAnimated && layer.followMouse()))
+                shownByCopyKeyToAnchor.put(entry.getKey(),
+                        layer.enabled() && !layer.followMouse());
+            else if (!copy.shown() && !layer.followMouse()) {
+                if (layer.enabled())
+                    entry.setValue(new IndicatorLayerCopy(copy.drawnIndicator(),
+                            copy.runningTimelineByPropertyPath(), copy.layerAnchor(), true));
+                else
+                    shownByCopyKeyToAnchor.put(entry.getKey(), false);
+            }
         }
         if (!shownByLayerNameToAnchor.isEmpty() || !shownByCopyKeyToAnchor.isEmpty()) {
             LayerAnchor layerAnchor = overlay.layerAnchor(pointsByPosition, rectangleByArea,
@@ -144,12 +164,25 @@ public class IndicatorManager implements ModeListener, ComboListener {
         overlay.setIndicator(drawnSnapshot);
     }
 
-    private boolean drawnSnapshotShows(String layerName, long time) {
+    private boolean drawnSnapshotShowsAtLayerAnchor(String layerName, long time) {
         if (drawnSnapshot == null)
             return false;
         IndicatorLayerConfiguration layer =
                 drawnSnapshot.indicator(time).layerByName().get(layerName);
-        return layer != null && layer.enabled();
+        return layer != null && layer.enabled() && !layer.followMouse();
+    }
+
+    private static boolean followMouseAnimated(
+            Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath,
+            String layerName) {
+        for (ModePropertyPath propertyPath : runningTimelineByPropertyPath.keySet()) {
+            List<String> fieldNames = propertyPath.fieldNames();
+            if (fieldNames.get(1).equals("layerByName") && fieldNames.get(2).equals(layerName) &&
+                IndicatorLayerConfiguration.followMouseReads(
+                        fieldNames.subList(3, fieldNames.size())))
+                return true;
+        }
+        return false;
     }
 
     /** The mode being left is resolved too: a state that lasts less than a frame is what

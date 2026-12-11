@@ -17,7 +17,8 @@ public record IndicatorSnapshot(
         Map<String, AnimationConfiguration> animationConfigurationByName, int overlayZ,
         boolean includeOriginalCursor) {
 
-    /** Shown: a draw found the copy shown, so its layer anchor no longer changes. */
+    /** Shown: a draw found the copy shown at its layer anchor, so the layer anchor no longer
+     *  changes. */
     public record IndicatorLayerCopy(
             IndicatorConfiguration drawnIndicator,
             Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath,
