@@ -756,10 +756,13 @@ public final class IndicatorRenderer {
     private Point layerTopLeft(LayerAnchor anchor, Zoom zoom, IndicatorPosition position,
                                LayerSize layerSizeWithStroke) {
         Rectangle mouseRectangle = anchor.mouseRectangle();
-        Rectangle screen = anchor.activeScreen().rectangle();
+        Rectangle screenRectangle = anchor.activeScreen().rectangle();
         if (position == PointIndicatorPosition.ACTIVE_SCREEN_CENTER)
-            return new Point(screen.x() + (screen.width() - layerSizeWithStroke.width()) / 2.0,
-                    screen.y() + (screen.height() - layerSizeWithStroke.height()) / 2.0);
+            return new Point(
+                    screenRectangle.x() +
+                    (screenRectangle.width() - layerSizeWithStroke.width()) / 2.0,
+                    screenRectangle.y() +
+                    (screenRectangle.height() - layerSizeWithStroke.height()) / 2.0);
         boolean screenRight = position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT ||
                               position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT;
         boolean screenBottom = position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT ||
@@ -767,42 +770,43 @@ public final class IndicatorRenderer {
         if (position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT || screenRight ||
             screenBottom)
             return new Point(screenRight ?
-                    screen.x() + screen.width() - layerSizeWithStroke.width() : screen.x(),
+                    screenRectangle.x() + screenRectangle.width() -
+                    layerSizeWithStroke.width() : screenRectangle.x(),
                     screenBottom ?
-                            screen.y() + screen.height() - layerSizeWithStroke.height() :
-                            screen.y());
+                            screenRectangle.y() + screenRectangle.height() -
+                            layerSizeWithStroke.height() : screenRectangle.y());
         if (position == PointIndicatorPosition.MOUSE || position == PointIndicatorPosition.TARGET ||
             position == PointIndicatorPosition.LAST_SELECTED_HINT ||
             position == PointIndicatorPosition.ACTIVE_WINDOW_CENTER ||
             position == PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER) {
             double centerX = mouseRectangle.x() + anchor.cursorVisualCenter().x();
             double centerY = mouseRectangle.y() + anchor.cursorVisualCenter().y();
-            centerX = Math.max(screen.x(), Math.min(centerX,
-                    screen.x() + screen.width()));
-            centerY = Math.max(screen.y(), Math.min(centerY,
-                    screen.y() + screen.height()));
+            centerX = Math.max(screenRectangle.x(), Math.min(centerX,
+                    screenRectangle.x() + screenRectangle.width()));
+            centerY = Math.max(screenRectangle.y(), Math.min(centerY,
+                    screenRectangle.y() + screenRectangle.height()));
             return new Point(zoomedX(centerX, zoom) - layerSizeWithStroke.width() / 2.0,
                     zoomedY(centerY, zoom) - layerSizeWithStroke.height() / 2.0);
         }
-        int mouseX = Math.max(screen.x(), Math.min(mouseRectangle.x(),
-                screen.x() + screen.width()));
-        int mouseY = Math.max(screen.y(), Math.min(mouseRectangle.y(),
-                screen.y() + screen.height()));
+        int mouseX = Math.max(screenRectangle.x(), Math.min(mouseRectangle.x(),
+                screenRectangle.x() + screenRectangle.width()));
+        int mouseY = Math.max(screenRectangle.y(), Math.min(mouseRectangle.y(),
+                screenRectangle.y() + screenRectangle.height()));
         boolean defaultRight = position == PointIndicatorPosition.MOUSE_BOTTOM_RIGHT ||
                                position == PointIndicatorPosition.MOUSE_TOP_RIGHT;
         boolean defaultBottom = position == PointIndicatorPosition.MOUSE_BOTTOM_RIGHT ||
                                 position == PointIndicatorPosition.MOUSE_BOTTOM_LEFT;
         boolean nearRightEdge = mouseX >=
-                screen.x() + screen.width() - layerEdgeThreshold;
+                screenRectangle.x() + screenRectangle.width() - layerEdgeThreshold;
         boolean nearLeftEdge = mouseX <=
-                screen.x() + layerEdgeThreshold;
+                screenRectangle.x() + layerEdgeThreshold;
         boolean placeRight = defaultRight ? !nearRightEdge : nearLeftEdge;
         int layerX = placeRight ?
                 mouseX + mouseRectangle.width() / 2 : mouseX - layerSizeWithStroke.width();
         boolean nearBottomEdge = mouseY >=
-                screen.y() + screen.height() - layerEdgeThreshold;
+                screenRectangle.y() + screenRectangle.height() - layerEdgeThreshold;
         boolean nearTopEdge = mouseY <=
-                screen.y() + layerEdgeThreshold;
+                screenRectangle.y() + layerEdgeThreshold;
         boolean placeBottom = defaultBottom ? !nearBottomEdge : nearTopEdge;
         int layerY = placeBottom ?
                 mouseY + mouseRectangle.height() / 2 : mouseY - layerSizeWithStroke.height();

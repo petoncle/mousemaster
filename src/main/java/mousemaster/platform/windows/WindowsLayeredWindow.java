@@ -180,14 +180,14 @@ final class WindowsLayeredWindow implements LayeredWindow {
 
     static Rectangle grownRectangle(Rectangle windowRectangle, Rectangle imagesRectangle,
                                     List<Rectangle> screenRectangles) {
-        Rectangle screens = Rectangle.union(screenRectangles);
-        Rectangle visibleRectangle = imagesRectangle.intersection(screens);
+        Rectangle screensRectangle = Rectangle.union(screenRectangles);
+        Rectangle visibleImagesRectangle = imagesRectangle.intersection(screensRectangle);
         int left;
         int top;
         int right;
         int bottom;
-        if (windowRectangle.contains(visibleRectangle) &&
-            4L * visibleRectangle.width() * visibleRectangle.height() >=
+        if (windowRectangle.contains(visibleImagesRectangle) &&
+            4L * visibleImagesRectangle.width() * visibleImagesRectangle.height() >=
             (long) windowRectangle.width() * windowRectangle.height()) {
             left = windowRectangle.x();
             top = windowRectangle.y();
@@ -195,29 +195,32 @@ final class WindowsLayeredWindow implements LayeredWindow {
             bottom = windowRectangle.y() + windowRectangle.height();
         }
         else {
-            int horizontalMargin = visibleRectangle.width() / 4;
-            int verticalMargin = visibleRectangle.height() / 4;
-            left = Math.max(visibleRectangle.x() - horizontalMargin, screens.x());
-            top = Math.max(visibleRectangle.y() - verticalMargin, screens.y());
-            right = Math.min(visibleRectangle.x() + visibleRectangle.width() + horizontalMargin,
-                    screens.x() + screens.width());
-            bottom = Math.min(visibleRectangle.y() + visibleRectangle.height() + verticalMargin,
-                    screens.y() + screens.height());
+            int horizontalMargin = visibleImagesRectangle.width() / 4;
+            int verticalMargin = visibleImagesRectangle.height() / 4;
+            left = Math.max(visibleImagesRectangle.x() - horizontalMargin, screensRectangle.x());
+            top = Math.max(visibleImagesRectangle.y() - verticalMargin, screensRectangle.y());
+            right = Math.min(
+                    visibleImagesRectangle.x() + visibleImagesRectangle.width() + horizontalMargin,
+                    screensRectangle.x() + screensRectangle.width());
+            bottom = Math.min(
+                    visibleImagesRectangle.y() + visibleImagesRectangle.height() + verticalMargin,
+                    screensRectangle.y() + screensRectangle.height());
         }
         // The shell demotes the taskbar when a topmost window contains a whole screen.
-        for (Rectangle screen : screenRectangles) {
+        for (Rectangle screenRectangle : screenRectangles) {
             Rectangle rectangle = new Rectangle(left, top, right - left, bottom - top);
-            if (!rectangle.contains(screen) || visibleRectangle.contains(screen))
+            if (!rectangle.contains(screenRectangle) ||
+                visibleImagesRectangle.contains(screenRectangle))
                 continue;
-            if (visibleRectangle.y() > screen.y())
-                top = screen.y() + 1;
-            else if (visibleRectangle.y() + visibleRectangle.height() <
-                     screen.y() + screen.height())
-                bottom = screen.y() + screen.height() - 1;
-            else if (visibleRectangle.x() > screen.x())
-                left = screen.x() + 1;
+            if (visibleImagesRectangle.y() > screenRectangle.y())
+                top = screenRectangle.y() + 1;
+            else if (visibleImagesRectangle.y() + visibleImagesRectangle.height() <
+                     screenRectangle.y() + screenRectangle.height())
+                bottom = screenRectangle.y() + screenRectangle.height() - 1;
+            else if (visibleImagesRectangle.x() > screenRectangle.x())
+                left = screenRectangle.x() + 1;
             else
-                right = screen.x() + screen.width() - 1;
+                right = screenRectangle.x() + screenRectangle.width() - 1;
         }
         return new Rectangle(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
     }

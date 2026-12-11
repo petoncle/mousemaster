@@ -189,10 +189,10 @@ public class MacosOverlay implements Overlay {
 
     @Override
     public Rectangle activeWindowRectangle() {
-        Rectangle window = MacosAccessibility.focusedWindowFrame();
-        if (window == null || window.isEmpty())
+        Rectangle windowRectangle = MacosAccessibility.focusedWindowFrame();
+        if (windowRectangle == null || windowRectangle.isEmpty())
             return MacosScreens.findActiveScreen(mouse.findMousePosition()).rectangle();
-        return window;
+        return windowRectangle;
     }
 
     @Override

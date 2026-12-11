@@ -16,56 +16,56 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WindowsLayeredWindowTest {
 
-    private static final Rectangle SCREEN = new Rectangle(0, 0, 3840, 2160);
+    private static final Rectangle SCREEN_RECTANGLE = new Rectangle(0, 0, 3840, 2160);
     private static final Rectangle NEW_WINDOW_RECTANGLE = new Rectangle(0, 0, 1, 1);
 
     @Test
     void theWindowGrowsByAQuarterOfEachSideOfItsImages() {
         assertEquals(new Rectangle(900, 950, 600, 300),
                 WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE,
-                        new Rectangle(1000, 1000, 400, 200), List.of(SCREEN)));
+                        new Rectangle(1000, 1000, 400, 200), List.of(SCREEN_RECTANGLE)));
     }
 
     @Test
     void aWideWindowKeepsItsRectangleWhileItsImagesGrowALittle() {
         Rectangle windowRectangle = WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE,
-                new Rectangle(0, 2000, 3840, 160), List.of(SCREEN));
+                new Rectangle(0, 2000, 3840, 160), List.of(SCREEN_RECTANGLE));
         assertEquals(windowRectangle, WindowsLayeredWindow.grownRectangle(windowRectangle,
-                new Rectangle(0, 1990, 3840, 170), List.of(SCREEN)));
+                new Rectangle(0, 1990, 3840, 170), List.of(SCREEN_RECTANGLE)));
     }
 
     @Test
     void theWindowShrinksWhenItsImagesFillLessThanAQuarterOfIt() {
         assertEquals(new Rectangle(75, 75, 150, 150),
                 WindowsLayeredWindow.grownRectangle(new Rectangle(0, 0, 1000, 1000),
-                        new Rectangle(100, 100, 100, 100), List.of(SCREEN)));
+                        new Rectangle(100, 100, 100, 100), List.of(SCREEN_RECTANGLE)));
     }
 
     @Test
     void theWindowStaysInsideTheScreens() {
         assertEquals(new Rectangle(0, 0, 250, 250),
                 WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE,
-                        new Rectangle(0, 0, 200, 200), List.of(SCREEN)));
+                        new Rectangle(0, 0, 200, 200), List.of(SCREEN_RECTANGLE)));
     }
 
     @Test
     void theWindowLeavesARowOfAScreenItsImagesDoNotCover() {
         assertEquals(new Rectangle(0, 1, 3840, 2159),
                 WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE,
-                        new Rectangle(0, 100, 3840, 2060), List.of(SCREEN)));
+                        new Rectangle(0, 100, 3840, 2060), List.of(SCREEN_RECTANGLE)));
     }
 
     @Test
     void theWindowLeavesARowOfAScreenItsImagesNoLongerCover() {
         assertEquals(new Rectangle(0, 1, 3840, 2159),
-                WindowsLayeredWindow.grownRectangle(SCREEN, new Rectangle(0, 100, 3840, 2060),
-                        List.of(SCREEN)));
+                WindowsLayeredWindow.grownRectangle(SCREEN_RECTANGLE,
+                        new Rectangle(0, 100, 3840, 2060), List.of(SCREEN_RECTANGLE)));
     }
 
     @Test
     void theWindowCoversAScreenItsImagesCover() {
-        assertEquals(SCREEN, WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE, SCREEN,
-                List.of(SCREEN)));
+        assertEquals(SCREEN_RECTANGLE, WindowsLayeredWindow.grownRectangle(NEW_WINDOW_RECTANGLE,
+                SCREEN_RECTANGLE, List.of(SCREEN_RECTANGLE)));
     }
 
     @Test

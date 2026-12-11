@@ -1488,7 +1488,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             hintMesh.hints(hints)
                     .prefixLength(-1);
             // Background covers all screens that contain at least one hint.
-            List<Rectangle> screensWithHint = screenManager.screens()
+            List<Rectangle> screenRectanglesWithHint = screenManager.screens()
                     .stream()
                     .map(Screen::rectangle)
                     .filter(screenRectangle -> hints.stream()
@@ -1497,9 +1497,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .toList();
             if (areaOverride != null)
                 hintMesh.area(areaOverride).backgroundArea(areaOverride);
-            else if (!screensWithHint.isEmpty()) {
-                Rectangle hintScreens = Rectangle.union(screensWithHint);
-                hintMesh.area(hintScreens).backgroundArea(hintScreens);
+            else if (!screenRectanglesWithHint.isEmpty()) {
+                Rectangle hintScreensRectangle = Rectangle.union(screenRectanglesWithHint);
+                hintMesh.area(hintScreensRectangle).backgroundArea(hintScreensRectangle);
             }
         }
         // Prefer the live selection from the current mesh when the hint
