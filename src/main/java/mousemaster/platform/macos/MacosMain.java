@@ -79,6 +79,9 @@ public class MacosMain {
         if (platform == null)
             return;
         try {
+            Thread.setDefaultUncaughtExceptionHandler((thread, e) ->
+                    MousemasterApplication.shutdownAfterException(e, platform, false,
+                            options.pauseOnError()));
             new Mousemaster(options.configurationPath(), platform,
                     options.preWarmHints(), options.keyRegurgitationEnabled()).run();
         } catch (Throwable e) {

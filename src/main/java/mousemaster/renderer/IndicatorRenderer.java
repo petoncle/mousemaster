@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -37,31 +38,15 @@ public final class IndicatorRenderer {
     private Rectangle shadowSourceArea;
     private List<PositionedLayer> currentLayers;
     private Rectangle gradientArea;
-    private final Map<String, LayerAnchor> layerAnchorByLayerName;
     private final Map<TextKey, QPainterPath> outlineByText = new HashMap<>();
     private final Map<TextKey, QTextDocument> documentByText = new HashMap<>();
     private QImage windowImage;
     private WindowImageKey windowImageKey;
 
-    public IndicatorRenderer() {
-        layerAnchorByLayerName = new HashMap<>();
-    }
-
-    public IndicatorRenderer(IndicatorRenderer renderer) {
-        layerAnchorByLayerName = renderer.layerAnchorByLayerName;
-    }
-
     private DrawnLayer drawnLayer(int index) {
         if (index == drawnLayers.size())
             drawnLayers.add(new DrawnLayer());
         return drawnLayers.get(index);
-    }
-
-    private record LayerAnchor(Rectangle mouseRectangle, Point cursorVisualCenter,
-                               Screen activeScreen, Set<Screen> screens,
-                               Map<IndicatorPosition, List<Point>> pointsByPosition,
-                               Map<Area, Rectangle> rectangleByArea,
-                               Map<Point, HintRectangles> hintRectanglesByPoint) {
     }
 
     private static List<String> enabledLayerNames(IndicatorConfiguration indicator) {
@@ -84,32 +69,35 @@ public final class IndicatorRenderer {
     }
 
     public static List<IndicatorConfiguration> anchoredLayers(
-            IndicatorConfiguration indicator, List<IndicatorConfiguration> currentIndicators,
-            Set<String> layerNamesToAnchor) {
+            IndicatorConfiguration indicator, List<IndicatorConfiguration> drawnIndicators,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            Map<String, LayerAnchor> drawnLayerAnchorByLayerName) {
         List<Map<String, IndicatorLayerConfiguration>> layerByNames = new ArrayList<>();
         boolean previousLayerChanged = false;
-        IndicatorConfiguration previousCurrentIndicator = null;
+        IndicatorConfiguration previousDrawnIndicator = null;
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
             if (layer.followMouse())
                 continue;
-            IndicatorConfiguration currentIndicator =
-                    currentIndicators.stream()
+            IndicatorConfiguration drawnIndicator =
+                    drawnIndicators.stream()
                                      .filter(current -> current.layerByName()
                                                                .containsKey(layerName))
                                      .findFirst()
                                      .orElse(null);
-            boolean layerChanged = layerNamesToAnchor.contains(layerName) ||
-                                   currentIndicator == null ||
-                                   !layer.equals(currentIndicator.layerByName().get(layerName));
+            boolean layerChanged =
+                    !Objects.equals(layerAnchorByLayerName.get(layerName),
+                            drawnLayerAnchorByLayerName.get(layerName)) ||
+                    drawnIndicator == null ||
+                    !layer.equals(drawnIndicator.layerByName().get(layerName));
             // A new window where changed and unchanged layers meet keeps the z order. Layers
             // of different windows never share one, so that a window that split stays split.
             if (layerByNames.isEmpty() || layerChanged != previousLayerChanged ||
-                currentIndicator != previousCurrentIndicator)
+                drawnIndicator != previousDrawnIndicator)
                 layerByNames.add(new LinkedHashMap<>());
             layerByNames.getLast().put(layerName, layer);
             previousLayerChanged = layerChanged;
-            previousCurrentIndicator = currentIndicator;
+            previousDrawnIndicator = drawnIndicator;
         }
         return layerByNames.stream()
                            .map(layerByName -> new IndicatorConfiguration(
@@ -154,8 +142,9 @@ public final class IndicatorRenderer {
     public static List<WindowLayerGroup> windowLayerGroups(
             IndicatorConfiguration indicator,
             Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
-            List<WindowLayerGroup> currentWindowLayerGroups, Set<String> layerNamesToAnchor,
-            int overlayZ) {
+            List<WindowLayerGroup> drawnWindowLayerGroups,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            Map<String, LayerAnchor> drawnLayerAnchorByLayerName, int overlayZ) {
         List<OrderedLayer> layers = new ArrayList<>();
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
@@ -170,7 +159,7 @@ public final class IndicatorRenderer {
         layers.sort(Comparator.comparingInt(OrderedLayer::z)
                               .thenComparing(layer -> layer.copyKey() == null)
                               .thenComparing(layer -> !layer.followMouse()));
-        List<IndicatorConfiguration> currentIndicators = currentWindowLayerGroups.stream()
+        List<IndicatorConfiguration> drawnIndicators = drawnWindowLayerGroups.stream()
                 .flatMap(windowLayerGroup -> windowLayerGroup.indicators().stream())
                 .toList();
         List<List<OrderedLayer>> layersByGroupIndex = new ArrayList<>();
@@ -185,7 +174,7 @@ public final class IndicatorRenderer {
             windowStart = index;
         }
         Map<Integer, Integer> windowIndexByGroupIndex =
-                windowIndexByGroupIndex(layersByGroupIndex, currentWindowLayerGroups);
+                windowIndexByGroupIndex(layersByGroupIndex, drawnWindowLayerGroups);
         List<WindowLayerGroup> windowLayerGroups = new ArrayList<>();
         for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
             List<OrderedLayer> groupLayers = layersByGroupIndex.get(groupIndex);
@@ -204,8 +193,9 @@ public final class IndicatorRenderer {
             windowLayerGroups.add(new WindowLayerGroup(groupLayers.getFirst().z() < overlayZ,
                     followMouse, windowIndexByGroupIndex.get(groupIndex), copyKeys,
                     followMouse ? List.of(windowIndicator) :
-                            anchoredLayers(windowIndicator, currentIndicators,
-                                    layerNamesToAnchor)));
+                            anchoredLayers(windowIndicator, drawnIndicators,
+                                    layerAnchorByLayerName,
+                                    drawnLayerAnchorByLayerName)));
         }
         return windowLayerGroups;
     }
@@ -217,7 +207,7 @@ public final class IndicatorRenderer {
 
     private static Map<Integer, Integer> windowIndexByGroupIndex(
             List<List<OrderedLayer>> layersByGroupIndex,
-            List<WindowLayerGroup> currentWindowLayerGroups) {
+            List<WindowLayerGroup> drawnWindowLayerGroups) {
         Map<Integer, Integer> windowIndexByGroupIndex = new HashMap<>();
         List<DrawnLayerCount> drawnLayerCounts = new ArrayList<>();
         int followingWindowIndex = 0;
@@ -227,17 +217,17 @@ public final class IndicatorRenderer {
                 windowIndexByGroupIndex.put(groupIndex, followingWindowIndex++);
                 continue;
             }
-            for (WindowLayerGroup currentWindowLayerGroup : currentWindowLayerGroups) {
-                if (currentWindowLayerGroup.followMouse())
+            for (WindowLayerGroup drawnWindowLayerGroup : drawnWindowLayerGroups) {
+                if (drawnWindowLayerGroup.followMouse())
                     continue;
-                Set<String> drawnLayerNames = currentWindowLayerGroup.layerNames();
+                Set<String> drawnLayerNames = drawnWindowLayerGroup.layerNames();
                 long count = groupLayers.stream()
                                         .filter(layer -> drawnLayerNames.contains(
                                                 layer.layerName()))
                                         .count();
                 if (count != 0)
                     drawnLayerCounts.add(new DrawnLayerCount(groupIndex,
-                            currentWindowLayerGroup.windowIndex(), count));
+                            drawnWindowLayerGroup.windowIndex(), count));
             }
         }
         // The fewer layers move to another window, the less is drawn again.
@@ -264,8 +254,7 @@ public final class IndicatorRenderer {
 
     public static Map<Set<String>, IndicatorRenderer> anchoredRendererByLayerNames(
             List<WindowLayerGroup> windowLayerGroups,
-            Map<Set<String>, IndicatorRenderer> currentRendererByLayerNames,
-            IndicatorRenderer followingRenderer) {
+            Map<Set<String>, IndicatorRenderer> currentRendererByLayerNames) {
         List<Set<String>> indicatorLayerNames =
                 windowLayerGroups.stream()
                                  .filter(windowLayerGroup -> !windowLayerGroup.followMouse())
@@ -282,7 +271,7 @@ public final class IndicatorRenderer {
         for (Set<String> layerNames : indicatorLayerNames)
             if (!rendererByLayerNames.containsKey(layerNames))
                 rendererByLayerNames.put(layerNames, freeRendererLayerNames.isEmpty() ?
-                        new IndicatorRenderer(followingRenderer) :
+                        new IndicatorRenderer() :
                         rendererByLayerNames.remove(freeRendererLayerNames.removeLast()));
         return rendererByLayerNames;
     }
@@ -472,28 +461,6 @@ public final class IndicatorRenderer {
     }
 
 
-    private void anchor(Set<String> layerNamesToAnchor,
-                        Map<IndicatorPosition, List<Point>> pointsByPosition,
-                        Map<Area, Rectangle> rectangleByArea,
-                        Map<Point, HintRectangles> hintRectanglesByPoint,
-                        Rectangle mouseRectangle, Point cursorVisualCenter,
-                        Screen activeScreen, Set<Screen> screens) {
-        for (String layerName : layerNamesToAnchor)
-            layerAnchorByLayerName.put(layerName, new LayerAnchor(mouseRectangle,
-                    cursorVisualCenter, activeScreen, screens, pointsByPosition, rectangleByArea,
-                    hintRectanglesByPoint));
-    }
-
-    public void anchor(String layerName, IndicatorRenderer renderer) {
-        layerAnchorByLayerName.put(layerName, renderer.layerAnchorByLayerName.get(layerName));
-    }
-
-    private LayerAnchor anchor(String layerName, IndicatorLayerConfiguration layer,
-                               LayerAnchor mouseLayerAnchor) {
-        return layer.followMouse() ? mouseLayerAnchor :
-                layerAnchorByLayerName.computeIfAbsent(layerName, name -> mouseLayerAnchor);
-    }
-
     /** A point a layer is laid out by, on the screen, the hint box or cell it starts and stops
      *  at when the point is in it, null when there is none, and the screen of the point. */
     private record PositionPoint(Point point, Rectangle rectangle, Screen screen) {
@@ -513,11 +480,11 @@ public final class IndicatorRenderer {
         return positionPoints;
     }
 
-    private static PositionPoint positionPoint(Point point, LayerAnchor layerAnchor, Zoom zoom,
-                                               PositionAnchor positionAnchor) {
+    private static PositionPoint positionPoint(Point point, LayerAnchor layerAnchor,
+                                               Zoom zoom, PositionAnchor positionAnchor) {
         Point zoomedPoint = new Point(zoomedX(point.x(), zoom), zoomedY(point.y(), zoom));
-        Screen screen =
-                ScreenManager.nearestScreenContaining(layerAnchor.screens(), point.x(), point.y());
+        Screen screen = ScreenManager.nearestScreenContaining(layerAnchor.screens(),
+                point.x(), point.y());
         HintRectangles hintRectangles = layerAnchor.hintRectanglesByPoint().get(point);
         if (positionAnchor == PositionAnchor.POINT || hintRectangles == null)
             return new PositionPoint(zoomedPoint, null, screen);
@@ -533,14 +500,17 @@ public final class IndicatorRenderer {
     }
 
     /** The enabled layers and their top-lefts, in z order. */
-    private List<PositionedLayer> positionedLayers(IndicatorConfiguration indicator,
-                                                   LayerAnchor mouseLayerAnchor, Zoom zoom) {
+    private List<PositionedLayer> positionedLayers(
+            IndicatorConfiguration indicator,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            LayerAnchor mouseLayerAnchor, Zoom zoom) {
         // Screen pixels: the configured size does not change with the zoom. Only the
         // position does, because the cursor it marks is a desktop point.
         List<PositionedLayer> positionedLayers = new ArrayList<>();
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
-            LayerAnchor layerAnchor = anchor(layerName, layer, mouseLayerAnchor);
+            LayerAnchor layerAnchor = layer.followMouse() ? mouseLayerAnchor :
+                    layerAnchorByLayerName.get(layerName);
             if (layer.area().size().source() != null) {
                 Rectangle area = layerAnchor.rectangleByArea().get(layer.area());
                 Point areaCenter = area.center();
@@ -548,19 +518,21 @@ public final class IndicatorRenderer {
                         new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),
                         new Point(zoomedX(area.x() + area.width(), zoom),
                                 zoomedY(area.y() + area.height(), zoom)),
-                        ScreenManager.nearestScreenContaining(layerAnchor.screens(), areaCenter.x(),
-                                areaCenter.y()));
+                        ScreenManager.nearestScreenContaining(layerAnchor.screens(),
+                                areaCenter.x(), areaCenter.y()));
             }
             else if (layer.endPosition() == null) {
                 List<Point> points = layerAnchor.pointsByPosition().get(layer.position());
                 if (points == null)
-                    add(positionedLayers, layer, layerTopLeft(layerAnchor, zoom, layer.position(),
-                            layerSizeWithStroke(layer, layerAnchor.activeScreen().scale())),
+                    add(positionedLayers, layer,
+                            layerTopLeft(layerAnchor, zoom, layer.position(),
+                                    layerSizeWithStroke(layer,
+                                            layerAnchor.activeScreen().scale())),
                             layerAnchor.activeScreen());
                 else
                     for (Point point : points) {
-                        PositionPoint positionPoint =
-                                positionPoint(point, layerAnchor, zoom, layer.positionAnchor());
+                        PositionPoint positionPoint = positionPoint(point, layerAnchor,
+                                zoom, layer.positionAnchor());
                         Screen screen = positionPoint.screen();
                         LayerSize layerSizeWithStroke = layerSizeWithStroke(layer, screen.scale());
                         Rectangle rectangle = positionPoint.rectangle();
@@ -578,8 +550,8 @@ public final class IndicatorRenderer {
                     }
             }
             else {
-                List<PositionPoint> points =
-                        positionPoints(layerAnchor, zoom, layer.position(), layer.positionAnchor());
+                List<PositionPoint> points = positionPoints(layerAnchor, zoom,
+                        layer.position(), layer.positionAnchor());
                 List<PositionPoint> endPoints = positionPoints(layerAnchor, zoom,
                         layer.endPosition(), layer.endPositionAnchor());
                 if (layer.endPosition().equals(layer.position()))
@@ -753,8 +725,8 @@ public final class IndicatorRenderer {
      * For a mouse corner, the layer is placed in that corner relative to the cursor,
      * flipping to the opposite side when near the corresponding screen edge.
      */
-    private Point layerTopLeft(LayerAnchor layerAnchor, Zoom zoom, IndicatorPosition position,
-                               LayerSize layerSizeWithStroke) {
+    private Point layerTopLeft(LayerAnchor layerAnchor, Zoom zoom,
+                               IndicatorPosition position, LayerSize layerSizeWithStroke) {
         Rectangle mouseRectangle = layerAnchor.mouseRectangle();
         Rectangle screenRectangle = layerAnchor.activeScreen().rectangle();
         if (position == PointIndicatorPosition.ACTIVE_SCREEN_CENTER)
@@ -860,24 +832,14 @@ public final class IndicatorRenderer {
      *  draws. When the layers keep their places inside the image, which they do when they all
      *  follow the mouse, and no color depends on where the indicator is, the last image is
      *  returned with its new screen position instead. */
-    public WindowImage renderWindowImage(IndicatorConfiguration indicator,
-                                         Set<String> layerNamesToAnchor,
-                                         Map<IndicatorPosition, List<Point>> pointsByPosition,
-                                         Map<Area, Rectangle> rectangleByArea,
-                                         Map<Point, HintRectangles> hintRectanglesByPoint,
-                                         Rectangle mouseRectangle, Point cursorVisualCenter,
-                                         Set<Screen> screens, Zoom zoom,
-                                         LastSelectedHintColors lastSelectedHintColors) {
-        Screen activeScreen = ScreenManager.nearestScreenContaining(screens, mouseRectangle.x(),
-                mouseRectangle.y());
-        gradientArea = activeScreen.rectangle();
-        anchor(layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
-                mouseRectangle, cursorVisualCenter, activeScreen, screens);
-        LayerAnchor mouseLayerAnchor =
-                new LayerAnchor(mouseRectangle, cursorVisualCenter, activeScreen, screens,
-                        Map.of(), Map.of(), Map.of());
-        List<PositionedLayer> positionedLayers =
-                positionedLayers(indicator, mouseLayerAnchor, zoom);
+    public WindowImage renderWindowImage(
+            IndicatorConfiguration indicator,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            LayerAnchor mouseLayerAnchor, Zoom zoom,
+            LastSelectedHintColors lastSelectedHintColors) {
+        gradientArea = mouseLayerAnchor.activeScreen().rectangle();
+        List<PositionedLayer> positionedLayers = positionedLayers(indicator,
+                layerAnchorByLayerName, mouseLayerAnchor, zoom);
         Rectangle layersRectangle = layersRectangle(positionedLayers);
         int shadowPadding = shadowPadding(positionedLayers);
         int x = layersRectangle.x() - shadowPadding;

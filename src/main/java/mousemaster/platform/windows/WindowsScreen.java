@@ -12,7 +12,9 @@ import java.util.Set;
 
 public class WindowsScreen {
 
-    private static final Set<Screen> enumeratedScreens = new HashSet<>();
+    /** Per thread: the main thread and the indicator thread enumerate the screens. */
+    private static final ThreadLocal<Set<Screen>> enumeratedScreens =
+            ThreadLocal.withInitial(HashSet::new);
 
     // Allocating a callback builds a native trampoline, which costs more than the
     // enumeration itself, so this one is allocated once.
@@ -24,7 +26,7 @@ public class WindowsScreen {
                     int scaledDpi = findScreenDpi(hMonitor, true);
                     double scale = screenScale(scaledDpi);
                     int dpi = (int) (scaledDpi / scale);
-                    enumeratedScreens.add(
+                    enumeratedScreens.get().add(
                             new Screen(new Rectangle(lprcMonitor.left, lprcMonitor.top,
                                     lprcMonitor.right - lprcMonitor.left,
                                     lprcMonitor.bottom - lprcMonitor.top), dpi,
@@ -34,9 +36,10 @@ public class WindowsScreen {
             };
 
     public static Set<Screen> findScreens() {
-        enumeratedScreens.clear();
+        Set<Screen> screens = enumeratedScreens.get();
+        screens.clear();
         User32.INSTANCE.EnumDisplayMonitors(null, null, monitorEnumProc, null);
-        return Set.copyOf(enumeratedScreens);
+        return Set.copyOf(screens);
     }
 
     public static Screen findActiveScreen(WinDef.POINT containedPoint) {

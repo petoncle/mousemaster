@@ -1,8 +1,10 @@
 package mousemaster;
 
+import mousemaster.AnimationPlayer.RunningTimeline;
 import mousemaster.IndicatorLayerConfiguration.IndicatorLayerConfigurationBuilder;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public record IndicatorConfiguration(boolean renderAsCursor, boolean excludeFromCapture,
@@ -13,6 +15,59 @@ public record IndicatorConfiguration(boolean renderAsCursor, boolean excludeFrom
             if (layer.enabled())
                 return true;
         return false;
+    }
+
+    public IndicatorConfiguration animate(
+            Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath, long time,
+            Map<String, AnimationConfiguration> animationConfigurationByName) {
+        IndicatorConfiguration indicator = this;
+        Map<String, IndicatorLayerConfiguration> layerByName =
+                new LinkedHashMap<>(this.layerByName);
+        for (Map.Entry<ModePropertyPath, RunningTimeline> entry :
+                runningTimelineByPropertyPath.entrySet()) {
+            ModePropertyPath propertyPath = entry.getKey();
+            Timeline timeline = entry.getValue().timeline();
+            AnimationConfiguration animationConfiguration =
+                    animationConfigurationByName.get(timeline.animationName());
+            List<String> fieldNames = indicatorFieldNames(propertyPath);
+            Object value = timeline.valueAt(
+                    animationConfiguration.progress(entry.getValue().elapsedTime(time)),
+                    animationConfiguration.duration(), entry.getValue().current());
+            if (fieldNames.getFirst().equals("layerByName"))
+                layerByName.put(fieldNames.get(1),
+                        (IndicatorLayerConfiguration) ModePropertyMutator.mutateModeProperty(
+                                layerByName.get(fieldNames.get(1)),
+                                fieldNames.subList(2, fieldNames.size()), value, null));
+            else
+                indicator = (IndicatorConfiguration) ModePropertyMutator.mutateModeProperty(
+                        indicator, fieldNames, value, null);
+        }
+        return new IndicatorConfiguration(indicator.renderAsCursor(),
+                indicator.excludeFromCapture(), layerByName);
+    }
+
+    public static List<String> indicatorFieldNames(ModePropertyPath propertyPath) {
+        return propertyPath.fieldNames().subList(1, propertyPath.fieldNames().size());
+    }
+
+    public IndicatorConfiguration disableLayersWithoutShapes(
+            Map<IndicatorPosition, Integer> pointCountByPosition) {
+        Map<String, IndicatorLayerConfiguration> layerByName =
+                new LinkedHashMap<>(this.layerByName);
+        layerByName.replaceAll((layerName, layer) ->
+                layer.enabled() && shapeCount(layer, pointCountByPosition) == 0 ?
+                        layer.builder().enabled(false).build() : layer);
+        return new IndicatorConfiguration(renderAsCursor, excludeFromCapture, layerByName);
+    }
+
+    private static int shapeCount(IndicatorLayerConfiguration layer,
+                                  Map<IndicatorPosition, Integer> pointCountByPosition) {
+        int pointCount = pointCountByPosition.getOrDefault(layer.position(), 1);
+        if (layer.endPosition() == null)
+            return pointCount;
+        if (layer.endPosition().equals(layer.position()))
+            return Math.max(pointCount - 1, 0);
+        return pointCount * pointCountByPosition.getOrDefault(layer.endPosition(), 1);
     }
 
     public static class IndicatorConfigurationBuilder {

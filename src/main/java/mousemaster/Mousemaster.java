@@ -58,7 +58,7 @@ public class Mousemaster {
             long deltaNanos = iterationBeginTime - previousIterationBeginTime;
             previousIterationBeginTime = iterationBeginTime;
             double delta = deltaNanos / 1e9d;
-            animationPlayer.update(delta);
+            animationPlayer.update(iterationBeginTime);
             long timeBeforeOp = iterationBeginTime;
             long pumpEventsNanos = 0;
             updateConfiguration(watchService);
@@ -301,7 +301,8 @@ public class Mousemaster {
                 zoomManager,
                 indicatorManager,
                 hintManager,
-                List.of(mouseManager, hintManager, screenManager), activeKeyboardLayout);
+                List.of(mouseManager, hintManager, screenManager, zoomManager),
+                activeKeyboardLayout);
         if (preWarmHints)
             hintManager.preWarmHintMeshes(configuration.modeMap());
         // Last, so the detector does not compete with the mesh pre-warm for cores.

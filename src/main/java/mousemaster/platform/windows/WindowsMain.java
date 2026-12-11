@@ -67,6 +67,9 @@ public class WindowsMain {
             Native.setCallbackExceptionHandler((c, e) ->
                     MousemasterApplication.shutdownAfterException(e, platform, true,
                             options.pauseOnError()));
+            Thread.setDefaultUncaughtExceptionHandler((thread, e) ->
+                    MousemasterApplication.shutdownAfterException(e, platform, false,
+                            options.pauseOnError()));
             new Mousemaster(options.configurationPath(), platform,
                     options.preWarmHints(), options.keyRegurgitationEnabled()).run();
         } catch (Throwable e) {
