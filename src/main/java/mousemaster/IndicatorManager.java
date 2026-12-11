@@ -250,7 +250,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
             AnimationOverlap overlap = animationPlayer.overlap(animationName);
             if (!propertyPath.fieldNames().get(1).equals("layerByName") ||
                 overlap == AnimationOverlap.NOWHERE ||
-                animationPlayer.elapsed(animationName) >= entry.getValue().elapsed())
+                animationPlayer.elapsedTime(animationName) >= entry.getValue().elapsedTime())
                 continue;
             String layerName = propertyPath.fieldNames().get(2);
             if (overlap == AnimationOverlap.ELSEWHERE &&
@@ -275,7 +275,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
         for (IndicatorLayerCopy copy : copyByKey.values())
             copy.runningTimelineByPropertyPath().replaceAll((propertyPath, runningTimeline) ->
                     new RunningTimeline(runningTimeline.timeline(),
-                            runningTimeline.elapsed() + delta, runningTimeline.current()));
+                            runningTimeline.elapsedTime() + delta, runningTimeline.current()));
         if (copyByKey.values().stream().anyMatch(this::ended))
             frameWait = 0;
     }
@@ -283,7 +283,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private boolean ended(IndicatorLayerCopy copy) {
         return copy.runningTimelineByPropertyPath().values().stream()
                    .allMatch(runningTimeline -> animationPlayer.ended(
-                           runningTimeline.timeline().animationName(), runningTimeline.elapsed()));
+                           runningTimeline.timeline().animationName(),
+                           runningTimeline.elapsedTime()));
     }
 
     private void updateTimelines() {
@@ -298,14 +299,14 @@ public class IndicatorManager implements ModeListener, ComboListener {
                     runningTimelineByPropertyPath.get(propertyPath), timeline);
             if (runningTimeline != null) {
                 newRunningTimelineByPropertyPath.put(propertyPath, runningTimeline);
-                if (animationPlayer.ended(timeline.animationName(), runningTimeline.elapsed()))
+                if (animationPlayer.ended(timeline.animationName(), runningTimeline.elapsedTime()))
                     frameWait = 0;
                 continue;
             }
             Object current = ModePropertyMutator.getModeProperty(resolvedIndicator,
                     indicatorFieldNames(propertyPath));
             newRunningTimelineByPropertyPath.put(propertyPath, new RunningTimeline(timeline,
-                    animationPlayer.elapsed(timeline.animationName()), current == null ?
+                    animationPlayer.elapsedTime(timeline.animationName()), current == null ?
                     ModePropertyMutator.getModeProperty(currentMode.indicator(),
                             indicatorFieldNames(propertyPath)) : current));
             frameWait = 0;
@@ -326,7 +327,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
             Timeline timeline = entry.getValue().timeline();
             List<String> fieldNames = indicatorFieldNames(propertyPath);
             Object value = timeline.valueAt(animationPlayer.progress(timeline.animationName(),
-                            entry.getValue().elapsed()),
+                            entry.getValue().elapsedTime()),
                     animationPlayer.duration(timeline.animationName()),
                     entry.getValue().current());
             if (fieldNames.getFirst().equals("layerByName"))

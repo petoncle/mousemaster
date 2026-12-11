@@ -5,10 +5,10 @@ import java.util.List;
 
 public class TransitionedValue {
 
-    private record RunningTransition(double change, Transition transition, double elapsed) {
+    private record RunningTransition(double change, Transition transition, double elapsedTime) {
 
         double progress() {
-            return Math.min(1, elapsed / (transition.duration().toNanos() / 1e9));
+            return Math.min(1, elapsedTime / (transition.duration().toNanos() / 1e9));
         }
 
     }
@@ -47,7 +47,7 @@ public class TransitionedValue {
     public void update(double delta) {
         runningTransitions.replaceAll(runningTransition -> new RunningTransition(
                 runningTransition.change, runningTransition.transition,
-                runningTransition.elapsed + delta));
+                runningTransition.elapsedTime + delta));
         runningTransitions.removeIf(runningTransition -> runningTransition.progress() == 1);
     }
 

@@ -66,7 +66,7 @@ class KeyAliasCharacterTest {
     }
 
     private void tick(long millis) {
-        for (long elapsed = 0; elapsed < millis; elapsed += 10) {
+        for (long elapsedMillis = 0; elapsedMillis < millis; elapsedMillis += 10) {
             now = now.plusMillis(10);
             comboWatcher.update(0.01);
         }
