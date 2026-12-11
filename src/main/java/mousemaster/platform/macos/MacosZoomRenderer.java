@@ -112,8 +112,7 @@ public final class MacosZoomRenderer {
         Pointer transaction = objectiveC.objc_getClass("CATransaction");
         objectiveC.objc_msgSend(transaction, begin);
         objectiveC.objc_msgSend(transaction, setDisableActions, 1);
-        objectiveC.objc_msgSend(contentLayer, setContentsRect,
-                magnifiedPart(zoom, screenRectangle));
+        objectiveC.objc_msgSend(contentLayer, setContentsRect, contentsRect(zoom, screenRectangle));
         Pointer pixelBuffer = captured.getAndSet(null);
         if (pixelBuffer != null) {
             objectiveC.objc_msgSend(contentLayer, setContents,
@@ -128,9 +127,8 @@ public final class MacosZoomRenderer {
         }
     }
 
-    /** The whole display is streamed, so magnifying is showing the part of it under the zoom. */
-    private static CoreGraphics.CGRect.ByValue magnifiedPart(Zoom zoom,
-                                                             Rectangle screenRectangle) {
+    /** The whole display is streamed, so magnifying shows the rectangle of it under the zoom. */
+    private static CoreGraphics.CGRect.ByValue contentsRect(Zoom zoom, Rectangle screenRectangle) {
         return new CoreGraphics.CGRect.ByValue(
                 (zoom.unzoomedX(screenRectangle.x()) - screenRectangle.x()) /
                 screenRectangle.width(),
