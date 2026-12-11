@@ -37,18 +37,18 @@ public final class IndicatorRenderer {
     private Rectangle shadowSourceArea;
     private List<PositionedLayer> currentLayers;
     private Rectangle gradientArea;
-    private final Map<String, LayerAnchor> anchorByLayerName;
+    private final Map<String, LayerAnchor> layerAnchorByLayerName;
     private final Map<TextKey, QPainterPath> outlineByText = new HashMap<>();
     private final Map<TextKey, QTextDocument> documentByText = new HashMap<>();
     private QImage windowImage;
     private WindowImageKey windowImageKey;
 
     public IndicatorRenderer() {
-        anchorByLayerName = new HashMap<>();
+        layerAnchorByLayerName = new HashMap<>();
     }
 
     public IndicatorRenderer(IndicatorRenderer renderer) {
-        anchorByLayerName = renderer.anchorByLayerName;
+        layerAnchorByLayerName = renderer.layerAnchorByLayerName;
     }
 
     private DrawnLayer drawnLayer(int index) {
@@ -479,19 +479,19 @@ public final class IndicatorRenderer {
                         Rectangle mouseRectangle, Point cursorVisualCenter,
                         Screen activeScreen, Set<Screen> screens) {
         for (String layerName : layerNamesToAnchor)
-            anchorByLayerName.put(layerName, new LayerAnchor(mouseRectangle, cursorVisualCenter,
-                    activeScreen, screens, pointsByPosition, rectangleByArea,
+            layerAnchorByLayerName.put(layerName, new LayerAnchor(mouseRectangle,
+                    cursorVisualCenter, activeScreen, screens, pointsByPosition, rectangleByArea,
                     hintRectanglesByPoint));
     }
 
     public void anchor(String layerName, IndicatorRenderer renderer) {
-        anchorByLayerName.put(layerName, renderer.anchorByLayerName.get(layerName));
+        layerAnchorByLayerName.put(layerName, renderer.layerAnchorByLayerName.get(layerName));
     }
 
     private LayerAnchor anchor(String layerName, IndicatorLayerConfiguration layer,
-                               LayerAnchor mouseAnchor) {
-        return layer.followMouse() ? mouseAnchor :
-                anchorByLayerName.computeIfAbsent(layerName, name -> mouseAnchor);
+                               LayerAnchor mouseLayerAnchor) {
+        return layer.followMouse() ? mouseLayerAnchor :
+                layerAnchorByLayerName.computeIfAbsent(layerName, name -> mouseLayerAnchor);
     }
 
     /** A point a layer is laid out by, on the screen, the hint box or cell it starts and stops
@@ -499,26 +499,26 @@ public final class IndicatorRenderer {
     private record PositionPoint(Point point, Rectangle rectangle, Screen screen) {
     }
 
-    private List<PositionPoint> positionPoints(LayerAnchor anchor, Zoom zoom,
+    private List<PositionPoint> positionPoints(LayerAnchor layerAnchor, Zoom zoom,
                                                IndicatorPosition position,
                                                PositionAnchor positionAnchor) {
-        List<Point> points = anchor.pointsByPosition().get(position);
+        List<Point> points = layerAnchor.pointsByPosition().get(position);
         if (points == null)
             return List.of(new PositionPoint(
-                    layerTopLeft(anchor, zoom, position, new LayerSize(0, 0)), null,
-                    anchor.activeScreen()));
+                    layerTopLeft(layerAnchor, zoom, position, new LayerSize(0, 0)), null,
+                    layerAnchor.activeScreen()));
         List<PositionPoint> positionPoints = new ArrayList<>();
         for (Point point : points)
-            positionPoints.add(positionPoint(point, anchor, zoom, positionAnchor));
+            positionPoints.add(positionPoint(point, layerAnchor, zoom, positionAnchor));
         return positionPoints;
     }
 
-    private static PositionPoint positionPoint(Point point, LayerAnchor anchor, Zoom zoom,
+    private static PositionPoint positionPoint(Point point, LayerAnchor layerAnchor, Zoom zoom,
                                                PositionAnchor positionAnchor) {
         Point zoomedPoint = new Point(zoomedX(point.x(), zoom), zoomedY(point.y(), zoom));
         Screen screen =
-                ScreenManager.nearestScreenContaining(anchor.screens(), point.x(), point.y());
-        HintRectangles hintRectangles = anchor.hintRectanglesByPoint().get(point);
+                ScreenManager.nearestScreenContaining(layerAnchor.screens(), point.x(), point.y());
+        HintRectangles hintRectangles = layerAnchor.hintRectanglesByPoint().get(point);
         if (positionAnchor == PositionAnchor.POINT || hintRectangles == null)
             return new PositionPoint(zoomedPoint, null, screen);
         return new PositionPoint(zoomedPoint,
@@ -534,33 +534,33 @@ public final class IndicatorRenderer {
 
     /** The enabled layers and their top-lefts, in z order. */
     private List<PositionedLayer> positionedLayers(IndicatorConfiguration indicator,
-                                                   LayerAnchor mouseAnchor, Zoom zoom) {
+                                                   LayerAnchor mouseLayerAnchor, Zoom zoom) {
         // Screen pixels: the configured size does not change with the zoom. Only the
         // position does, because the cursor it marks is a desktop point.
         List<PositionedLayer> positionedLayers = new ArrayList<>();
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
-            LayerAnchor anchor = anchor(layerName, layer, mouseAnchor);
+            LayerAnchor layerAnchor = anchor(layerName, layer, mouseLayerAnchor);
             if (layer.area().size().source() != null) {
-                Rectangle area = anchor.rectangleByArea().get(layer.area());
+                Rectangle area = layerAnchor.rectangleByArea().get(layer.area());
                 Point areaCenter = area.center();
                 addLayerOverRectangle(positionedLayers, layer,
                         new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),
                         new Point(zoomedX(area.x() + area.width(), zoom),
                                 zoomedY(area.y() + area.height(), zoom)),
-                        ScreenManager.nearestScreenContaining(anchor.screens(), areaCenter.x(),
+                        ScreenManager.nearestScreenContaining(layerAnchor.screens(), areaCenter.x(),
                                 areaCenter.y()));
             }
             else if (layer.endPosition() == null) {
-                List<Point> points = anchor.pointsByPosition().get(layer.position());
+                List<Point> points = layerAnchor.pointsByPosition().get(layer.position());
                 if (points == null)
-                    add(positionedLayers, layer, layerTopLeft(anchor, zoom, layer.position(),
-                            layerSizeWithStroke(layer, anchor.activeScreen().scale())),
-                            anchor.activeScreen());
+                    add(positionedLayers, layer, layerTopLeft(layerAnchor, zoom, layer.position(),
+                            layerSizeWithStroke(layer, layerAnchor.activeScreen().scale())),
+                            layerAnchor.activeScreen());
                 else
                     for (Point point : points) {
                         PositionPoint positionPoint =
-                                positionPoint(point, anchor, zoom, layer.positionAnchor());
+                                positionPoint(point, layerAnchor, zoom, layer.positionAnchor());
                         Screen screen = positionPoint.screen();
                         LayerSize layerSizeWithStroke = layerSizeWithStroke(layer, screen.scale());
                         Rectangle rectangle = positionPoint.rectangle();
@@ -579,8 +579,8 @@ public final class IndicatorRenderer {
             }
             else {
                 List<PositionPoint> points =
-                        positionPoints(anchor, zoom, layer.position(), layer.positionAnchor());
-                List<PositionPoint> endPoints = positionPoints(anchor, zoom,
+                        positionPoints(layerAnchor, zoom, layer.position(), layer.positionAnchor());
+                List<PositionPoint> endPoints = positionPoints(layerAnchor, zoom,
                         layer.endPosition(), layer.endPositionAnchor());
                 if (layer.endPosition().equals(layer.position()))
                     for (int i = 1; i < points.size(); i++)
@@ -753,10 +753,10 @@ public final class IndicatorRenderer {
      * For a mouse corner, the layer is placed in that corner relative to the cursor,
      * flipping to the opposite side when near the corresponding screen edge.
      */
-    private Point layerTopLeft(LayerAnchor anchor, Zoom zoom, IndicatorPosition position,
+    private Point layerTopLeft(LayerAnchor layerAnchor, Zoom zoom, IndicatorPosition position,
                                LayerSize layerSizeWithStroke) {
-        Rectangle mouseRectangle = anchor.mouseRectangle();
-        Rectangle screenRectangle = anchor.activeScreen().rectangle();
+        Rectangle mouseRectangle = layerAnchor.mouseRectangle();
+        Rectangle screenRectangle = layerAnchor.activeScreen().rectangle();
         if (position == PointIndicatorPosition.ACTIVE_SCREEN_CENTER)
             return new Point(
                     screenRectangle.x() +
@@ -779,8 +779,8 @@ public final class IndicatorRenderer {
             position == PointIndicatorPosition.LAST_SELECTED_HINT ||
             position == PointIndicatorPosition.ACTIVE_WINDOW_CENTER ||
             position == PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER) {
-            double centerX = mouseRectangle.x() + anchor.cursorVisualCenter().x();
-            double centerY = mouseRectangle.y() + anchor.cursorVisualCenter().y();
+            double centerX = mouseRectangle.x() + layerAnchor.cursorVisualCenter().x();
+            double centerY = mouseRectangle.y() + layerAnchor.cursorVisualCenter().y();
             centerX = Math.max(screenRectangle.x(), Math.min(centerX,
                     screenRectangle.x() + screenRectangle.width()));
             centerY = Math.max(screenRectangle.y(), Math.min(centerY,
@@ -873,10 +873,11 @@ public final class IndicatorRenderer {
         gradientArea = activeScreen.rectangle();
         anchor(layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
                 mouseRectangle, cursorVisualCenter, activeScreen, screens);
-        LayerAnchor mouseAnchor =
+        LayerAnchor mouseLayerAnchor =
                 new LayerAnchor(mouseRectangle, cursorVisualCenter, activeScreen, screens,
                         Map.of(), Map.of(), Map.of());
-        List<PositionedLayer> positionedLayers = positionedLayers(indicator, mouseAnchor, zoom);
+        List<PositionedLayer> positionedLayers =
+                positionedLayers(indicator, mouseLayerAnchor, zoom);
         Rectangle layersRectangle = layersRectangle(positionedLayers);
         int shadowPadding = shadowPadding(positionedLayers);
         int x = layersRectangle.x() - shadowPadding;
@@ -1351,11 +1352,11 @@ public final class IndicatorRenderer {
          * Builds an open path tracing a portion of a closed shape's outline.
          * startAngle: 0 = top (12 o'clock), increases clockwise, in degrees.
          * lengthPercent: a fraction of the perimeter, negative going counterclockwise.
-         * anchor: MIDDLE = expand symmetrically from startAngle.
+         * strokeAnchor: MIDDLE = expand symmetrically from startAngle.
          */
         private static QPainterPath partialPath(QPainterPath shapePath, double centerX,
                                                 double centerY, double startAngle,
-                                                double lengthPercent, StrokeAnchor anchor) {
+                                                double lengthPercent, StrokeAnchor strokeAnchor) {
             QTransform identity = new QTransform();
             QPolygonF polygon = shapePath.toFillPolygon(identity);
             identity.dispose();
@@ -1386,7 +1387,7 @@ public final class IndicatorRenderer {
             double anchorPosition = findAnchorPosition(centerX, centerY, Math.cos(mathAngle),
                     -Math.sin(mathAngle), vertices, positions);
             double length = Math.abs(lengthPercent) * totalLength;
-            double start = anchor == StrokeAnchor.MIDDLE ? anchorPosition - length / 2 :
+            double start = strokeAnchor == StrokeAnchor.MIDDLE ? anchorPosition - length / 2 :
                     lengthPercent > 0 ? anchorPosition : anchorPosition - length;
             return tracePerimeter(vertices, positions, start, length);
         }
