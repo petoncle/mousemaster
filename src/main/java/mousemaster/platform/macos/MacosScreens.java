@@ -46,6 +46,14 @@ public class MacosScreens {
                 geometry.y() + (int) Math.round((pixelPoint.y() - rectangle.y()) / scale));
     }
 
+    /** The Accessibility API and the window server answer in points. */
+    public static Rectangle pixelRectangle(double x, double y, double width, double height) {
+        QPoint topLeft = pixelPoint(new QPoint((int) x, (int) y));
+        double scale = findActiveScreen(topLeft).scale();
+        return new Rectangle(topLeft.x(), topLeft.y(), (int) Math.round(width * scale),
+                (int) Math.round(height * scale));
+    }
+
     public static QPoint pixelPoint(QPoint logicalPoint) {
         QScreen qScreen = QGuiApplication.screenAt(logicalPoint);
         if (qScreen == null)

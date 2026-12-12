@@ -3,6 +3,8 @@ package mousemaster.platform;
 import mousemaster.Rectangle;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -74,5 +76,16 @@ class DesktopCaptureTest {
     @Test
     void moreScaledPixelsThanSourcePixels() {
         assertAveraged(new Rectangle(3, 2, 5, 4), 12, 9);
+    }
+
+    @Test
+    void aCaptureWithBlackOutsideRectanglesKeepsEachScaledPixelThatOneOverlaps() {
+        byte[] rgb = new byte[4 * 2 * DesktopCapture.bytesPerPixel];
+        Arrays.fill(rgb, (byte) 7);
+        DesktopCapture capture = new DesktopCapture(new Rectangle(10, 20, 8, 4), rgb, 4, 2);
+        byte[] keptRgb = {0, 0, 0, 7, 7, 7, 7, 7, 7, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0, 7, 7, 7, 0, 0, 0};
+        assertArrayEquals(keptRgb, capture.withBlackOutside(List.of(
+                new Rectangle(13, 20, 2, 2), new Rectangle(14, 22, 2, 2))).scaledRgb());
     }
 }

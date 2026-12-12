@@ -1088,6 +1088,22 @@ class MotionSequenceTest {
     }
 
     @Test
+    void aScanOfTheWindowReadsItsMenuPastItAndNothingAroundThem() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"),
+                List.of(MousemasterHarness.block(0, 0, "window text"),
+                        MousemasterHarness.block(310, 100, "menu past the window"),
+                        MousemasterHarness.block(0, 130, "under")));
+        harness.activateWindow(new Rectangle(0, 0, 400, 100), 2);
+        harness.setActiveWindowPopupRectangles(new Rectangle(300, 60, 300, 100));
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl / m e n u enter");
+        assertEquals(new Point(315, 110), harness.target());
+        harness.keys("/ u n d e r enter");
+        assertEquals(new Point(315, 110), harness.target());
+    }
+
+    @Test
     void aKeyAfterASwitchToAnotherWindowDoesNotStopTheScan() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);

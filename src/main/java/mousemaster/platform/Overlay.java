@@ -37,6 +37,9 @@ public interface Overlay {
 
     Rectangle activeWindowRectangle();
 
+    /** An open menu is a window of its own, and can go past the active window. */
+    List<Rectangle> activeWindowPopupRectangles();
+
     /** 0 when the corners of the active window are square. */
     double activeWindowCornerRadius();
 

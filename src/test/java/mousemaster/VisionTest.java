@@ -17,6 +17,7 @@ import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -33,12 +34,16 @@ public class VisionTest {
 
     private static final Rectangle screenRectangle = new Rectangle(0, 0, 1920, 1080);
     private static final Set<Screen> screens = Set.of(new Screen(screenRectangle, 96, 1));
-    private static final Rectangle textArea = new Rectangle(100, 100, 400, 300);
+    private static final List<Rectangle> textArea = List.of(new Rectangle(100, 100, 400, 300));
+    /** A window with a popup that goes past its bottom right corner. */
+    private static final List<Rectangle> windowAndPopup = List.of(
+            new Rectangle(100, 100, 400, 300), new Rectangle(400, 300, 300, 200));
 
     private final DesktopChanges desktopChanges = new DesktopChanges();
     private byte[] screenPixels = {0};
     private int captureCount;
     private int detectionCount;
+    private List<DesktopCapture> recognizedCaptures;
 
     private static BufferedImage screen(Color background) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -120,6 +125,7 @@ public class VisionTest {
                         });
         return new Vision(overlay, () -> (captures, language, engine) -> {
             detectionCount++;
+            recognizedCaptures = captures;
             return new RecognizedText(List.of());
         });
     }
@@ -483,7 +489,7 @@ public class VisionTest {
         Vision vision = visionOfAWatchedScreen();
         Set<Screen> twoScreens = Set.of(new Screen(screenRectangle, 96, 1),
                 new Screen(new Rectangle(1920, 0, 1920, 1080), 96, 1));
-        Rectangle area = new Rectangle(1800, 100, 400, 300);
+        List<Rectangle> area = List.of(new Rectangle(1800, 100, 400, 300));
         vision.startReadText(twoScreens, area, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         vision.startReadText(twoScreens, area, OcrUnit.WORD, null, OcrEngine.ACCURATE).get();
         assertEquals(4, captureCount);
@@ -514,6 +520,76 @@ public class VisionTest {
         vision.startReadText(screens, textArea, OcrUnit.WORD, null, OcrEngine.FAST).get();
         assertEquals(2, captureCount);
         assertEquals(2, detectionCount);
+    }
+
+    @Test
+    public void aScanOfAWindowAndItsPopupAfterAChangeAroundThemTakesTheTextOfTheLastScan()
+            throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        screenPixels = new byte[600 * 400 * DesktopCapture.bytesPerPixel];
+        vision.startReadText(screens, windowAndPopup, OcrUnit.WORD, null, OcrEngine.ACCURATE)
+              .get();
+        desktopChanges.add(List.of(new Rectangle(150, 450, 50, 30)));
+        vision.startReadText(screens, windowAndPopup, OcrUnit.WORD, null, OcrEngine.ACCURATE)
+              .get();
+        assertEquals(1, captureCount);
+    }
+
+    @Test
+    public void aScanAfterAPopupClosesInTheSameCaptureReadsTheRectanglesAgain()
+            throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        screenPixels = new byte[600 * 400 * DesktopCapture.bytesPerPixel];
+        Rectangle closingPopup = new Rectangle(150, 420, 100, 50);
+        List<Rectangle> withClosingPopup = List.of(windowAndPopup.get(0),
+                windowAndPopup.get(1), closingPopup);
+        vision.startReadText(screens, withClosingPopup, OcrUnit.WORD, null,
+                OcrEngine.ACCURATE).get();
+        desktopChanges.add(List.of(closingPopup));
+        vision.startReadText(screens, windowAndPopup, OcrUnit.WORD, null, OcrEngine.ACCURATE)
+              .get();
+        assertEquals(2, detectionCount);
+    }
+
+    @Test
+    public void theTextRecognizerSeesBlackAroundAWindowAndItsPopup() throws Exception {
+        Vision vision = visionOfAWatchedScreen();
+        screenPixels = new byte[600 * 400 * DesktopCapture.bytesPerPixel];
+        Arrays.fill(screenPixels, (byte) 7);
+        vision.startReadText(screens, windowAndPopup, OcrUnit.WORD, null, OcrEngine.ACCURATE)
+              .get();
+        DesktopCapture capture = recognizedCaptures.getFirst();
+        assertEquals(new Rectangle(100, 100, 600, 400), capture.rectangle());
+        // The window, the popup, then the corner that neither covers.
+        assertEquals(7, capture.scaledRgb()[(50 * 600 + 50) * DesktopCapture.bytesPerPixel]);
+        assertEquals(7, capture.scaledRgb()[(350 * 600 + 550) * DesktopCapture.bytesPerPixel]);
+        assertEquals(0, capture.scaledRgb()[(350 * 600 + 50) * DesktopCapture.bytesPerPixel]);
+    }
+
+    @Test
+    public void theElementsOfAWindowAndItsPopupLeaveOutTheElementsAroundThem()
+            throws Exception {
+        BufferedImage image = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
+        Graphics2D pen = pen(image);
+        pen.setColor(new Color(0x2E3035));
+        pen.fillRect(0, 0, 600, 400);
+        pen.setColor(new Color(0x5865F2));
+        // An icon in the window, then one in the corner that neither covers.
+        pen.fillRoundRect(80, 80, 40, 40, 12, 12);
+        pen.fillRoundRect(80, 330, 40, 40, 12, 12);
+        pen.dispose();
+        screenPixels = new byte[600 * 400 * DesktopCapture.bytesPerPixel];
+        for (int y = 0, i = 0; y < 400; y++)
+            for (int x = 0; x < 600; x++) {
+                int pixel = image.getRGB(x, y);
+                screenPixels[i++] = (byte) (pixel >> 16);
+                screenPixels[i++] = (byte) (pixel >> 8);
+                screenPixels[i++] = (byte) pixel;
+            }
+        List<UiElement> elements = vision().startFindElements(screens, windowAndPopup,
+                defaultDensity, 0).get();
+        assertEquals(1, elements.size());
+        assertEquals(1, within(elements, 190, 190, 210, 210));
     }
 
     @Test

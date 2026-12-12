@@ -21,6 +21,10 @@ public final class MacosWindowList {
     private static final Pointer yKey = string("Y");
     private static final Pointer widthKey = string("Width");
     private static final Pointer heightKey = string("Height");
+    private static final int menuBarLayer =
+            CoreGraphics.INSTANCE.CGWindowLevelForKey(CoreGraphics.mainMenuWindowLevelKey);
+    private static final int menuBarExtraLayer =
+            CoreGraphics.INSTANCE.CGWindowLevelForKey(CoreGraphics.statusWindowLevelKey);
 
     public record OnScreenWindow(int processId, Rectangle bounds) {
     }
@@ -86,6 +90,33 @@ public final class MacosWindowList {
                 windows.add(new OnScreenWindow(integer(window, ownerProcessIdKey), bounds));
             }
             return windows;
+        }
+        finally {
+            coreFoundation.CFRelease(list);
+        }
+    }
+
+    /** The menu bar and its extras are in front of every window, and are no popup. */
+    public static List<Rectangle> popupRectangles(int windowId, int processId) {
+        Pointer list = CoreGraphics.INSTANCE.CGWindowListCopyWindowInfo(
+                CoreGraphics.windowListOnScreenAboveWindow |
+                CoreGraphics.windowListExcludeDesktopElements, windowId);
+        if (list == null)
+            return List.of();
+        try {
+            List<Rectangle> popupRectangles = new ArrayList<>();
+            long count = coreFoundation.CFArrayGetCount(list);
+            for (long index = 0; index < count; index++) {
+                Pointer window = coreFoundation.CFArrayGetValueAtIndex(list, index);
+                int layer = integer(window, layerKey);
+                if (integer(window, ownerProcessIdKey) != processId || layer == menuBarLayer ||
+                    layer == menuBarExtraLayer)
+                    continue;
+                Rectangle popupRectangle = bounds(window);
+                if (popupRectangle != null)
+                    popupRectangles.add(popupRectangle);
+            }
+            return popupRectangles;
         }
         finally {
             coreFoundation.CFRelease(list);

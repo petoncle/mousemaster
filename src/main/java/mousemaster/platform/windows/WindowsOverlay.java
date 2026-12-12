@@ -160,13 +160,82 @@ public class WindowsOverlay implements Overlay {
     public Rectangle activeWindowRectangle() {
         WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
         // https://stackoverflow.com/a/65605845
-        WinDef.RECT excludeShadow = windowRectExcludingShadow(foregroundWindow);
-        Rectangle windowRectangle = new Rectangle(excludeShadow.left, excludeShadow.top,
-                excludeShadow.right - excludeShadow.left,
-                excludeShadow.bottom - excludeShadow.top);
+        Rectangle windowRectangle = rectangle(windowRectExcludingShadow(foregroundWindow));
         if (windowRectangle.isEmpty())
             return WindowsScreen.findActiveScreen(mouse.findMousePosition()).rectangle();
         return windowRectangle;
+    }
+
+    @Override
+    public List<Rectangle> activeWindowPopupRectangles() {
+        WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
+        if (foregroundWindow == null)
+            return List.of();
+        return popups(foregroundWindow).stream()
+                                       .map(popup -> rectangle(windowRectExcludingShadow(popup)))
+                                       // A visible popup can have no size.
+                                       .filter(rectangle -> !rectangle.isEmpty())
+                                       .toList();
+    }
+
+    /**
+     * A menu is a window of the thread of its window. Chromium- and Gecko-based browsers share a
+     * UI thread across their windows: a popup that the window does not own, on a monitor that
+     * the window does not cover, is one of another browser window.
+     */
+    static List<WinDef.HWND> popups(WinDef.HWND window) {
+        int threadId = User32.INSTANCE.GetWindowThreadProcessId(window, null);
+        long windowKey = Pointer.nativeValue(window.getPointer());
+        Set<Long> windowMonitors = monitorsIntersectingWindow(window);
+        List<WinDef.HWND> popups = new ArrayList<>();
+        ExtendedUser32.INSTANCE.EnumThreadWindows(threadId, (hwnd, data) -> {
+            if (Pointer.nativeValue(hwnd.getPointer()) != windowKey &&
+                User32.INSTANCE.IsWindowVisible(hwnd) &&
+                isPopupOf(hwnd, windowKey, windowMonitors))
+                popups.add(hwnd);
+            return true;
+        }, null);
+        return popups;
+    }
+
+    private static Set<Long> monitorsIntersectingWindow(WinDef.HWND hwnd) {
+        // GetWindowRect includes the invisible resize border, which for a maximized window
+        // hangs over the neighboring monitors.
+        WinDef.RECT windowRect = windowRectExcludingShadow(hwnd);
+        Set<Long> monitors = new HashSet<>();
+        User32.INSTANCE.EnumDisplayMonitors(null, windowRect,
+                (hMonitor, hdcMonitor, lprcMonitor, dwData) -> {
+                    monitors.add(Pointer.nativeValue(hMonitor.getPointer()));
+                    return 1;
+                }, null);
+        return monitors;
+    }
+
+    private static boolean isPopupOf(WinDef.HWND hwnd, long windowKey,
+                                     Set<Long> windowMonitors) {
+        // Another browser window is not a popup.
+        if ((User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_STYLE) &
+             WinUser.WS_POPUP) == 0)
+            return false;
+        // Owned popups (menus, dropdowns, dialogs anchored to the focused window)
+        // are kept regardless of which monitor they land on.
+        WinDef.HWND owner = User32.INSTANCE.GetWindow(hwnd, new WinDef.DWORD(User32.GW_OWNER));
+        if (owner != null &&
+            Pointer.nativeValue(owner.getPointer()) == windowKey)
+            return true;
+        WinDef.RECT rect = new WinDef.RECT();
+        if (!User32.INSTANCE.GetWindowRect(hwnd, rect))
+            return false;
+        WinUser.HMONITOR monitor = User32.INSTANCE.MonitorFromRect(rect,
+                WinUser.MONITOR_DEFAULTTONULL);
+        if (monitor == null)
+            return false;
+        return windowMonitors.contains(Pointer.nativeValue(monitor.getPointer()));
+    }
+
+    static Rectangle rectangle(WinDef.RECT rect) {
+        return new Rectangle(rect.left, rect.top, rect.right - rect.left,
+                rect.bottom - rect.top);
     }
 
     /** Windows 11 rounds a window that is neither maximized nor snapped: 8, or 4 for small

@@ -988,6 +988,7 @@ class TextHintTest {
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         switch (method.getName()) {
                             case "activeWindowRectangle" -> activeWindowRectangle;
+                            case "activeWindowPopupRectangles" -> List.of();
                             case "activeWindowId" -> activeWindowId;
                             case "captureDesktop" -> desktopCapture(args);
                             case "startDesktopCapture" ->

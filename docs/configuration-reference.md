@@ -1375,8 +1375,11 @@ ui-hint-mode.overlay.area=active-screen
 ui-hint-mode.overlay.vision-density=6
 ```
 
-- The capture is the rectangle of the area. The accessibility rules for popups, covered windows and
-  cuts do not apply: with `active-window`, the capture includes what is on top of the window.
+- The capture is the rectangle of the area, with what is on top of it. The capture of an
+  `active-window` area also has the popups of the window, with their parts outside the window: on
+  Windows its menus, lists and dialogs, as with accessibility UI hints, and on macOS the windows of
+  its app in front of it, such as an open menu. Nothing around the window and its popups gets a
+  hint. The popups count only for an `active-window` area that you do not scale, move or inset.
 - On macOS, the capture needs the Screen Recording permission.
 
 **`vision-density`**: How much the detection finds, from `1` to `8`. A higher value gives more hints,

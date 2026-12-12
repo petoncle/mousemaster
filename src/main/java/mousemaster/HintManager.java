@@ -125,8 +125,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private double desktopWatchTimer;
     /** Null when the area of the last text scan depends on that scan or on a command. */
     private HintMeshType backgroundScanType;
-    private Rectangle checkedArea;
-    private long checkedFrameNumber;
+    private List<Rectangle> lastBackgroundScanCheckRectangles;
+    private long lastBackgroundScanCheckFrameNumber;
     private boolean backgroundScanAreaChanged;
     private double backgroundScanSettleTimer;
     private double backgroundScanCheckTimer;
@@ -2922,20 +2922,20 @@ public class HintManager implements ModeListener, MousePositionListener {
             overlay.capturedOverlayShowing())
             return;
         backgroundScanCheckTimer = backgroundScanCheckInterval.toNanos() / 1e9;
-        Rectangle area = areaRectangle(backgroundScanType.area());
+        List<Rectangle> scanRectangles = scanRectangles(backgroundScanType.area());
         DesktopChanges desktopChanges = overlay.desktopChanges();
         long frameNumber = desktopChanges.lastFrameNumber();
-        if (!area.equals(checkedArea) ||
-            desktopChanges.changedAfter(checkedFrameNumber, area,
+        if (!scanRectangles.equals(lastBackgroundScanCheckRectangles) ||
+            desktopChanges.changedAfter(lastBackgroundScanCheckFrameNumber, scanRectangles,
                     screenManager.screens())) {
             backgroundScanAreaChanged = true;
             backgroundScanSettleTimer = backgroundScanSettleDuration.toNanos() / 1e9;
         }
-        checkedArea = area;
-        checkedFrameNumber = frameNumber;
+        lastBackgroundScanCheckRectangles = scanRectangles;
+        lastBackgroundScanCheckFrameNumber = frameNumber;
         if (backgroundScanAreaChanged && backgroundScanSettleTimer <= 0) {
             backgroundScanAreaChanged = false;
-            vision.startBackgroundScan(screenManager.screens(), area,
+            vision.startBackgroundScan(screenManager.screens(), scanRectangles,
                     backgroundScanType.language(), backgroundScanType.engine());
         }
     }
@@ -2947,9 +2947,11 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private Future<List<UiElement>> startUiElementQuery(HintMeshType type) {
         Area area = type.area();
-        uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
         lastScannedArea = area;
         if (capturesTheScreen(type)) {
+            List<Rectangle> scanRectangles =
+                    areaOverride != null ? List.of(areaOverride) : scanRectangles(area);
+            uiElementQueryArea = Rectangle.union(scanRectangles);
             if (type.type() == HintMeshTypeType.UI_OCR) {
                 desktopWatchTimer = desktopWatchDuration.toNanos() / 1e9;
                 backgroundScanType = areaOverride != null || isTargetText(area.size().source()) ?
@@ -2957,17 +2959,29 @@ public class HintManager implements ModeListener, MousePositionListener {
                 overlay.watchDesktop();
             }
             Future<List<UiElement>> elements = type.type() == HintMeshTypeType.UI_VISION ?
-                    vision.startFindElements(screenManager.screens(), uiElementQueryArea,
+                    vision.startFindElements(screenManager.screens(), scanRectangles,
                             type.density(), type.minSize()) :
-                    vision.startReadText(screenManager.screens(), uiElementQueryArea,
+                    vision.startReadText(screenManager.screens(), scanRectangles,
                             type.unit(), type.language(), type.engine());
             scanBand = startBandCapture(uiElementQueryArea);
             return elements;
         }
+        uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
         return area.size().source() == AreaSizeSource.ACTIVE_WINDOW &&
                uiElementQueryArea.equals(overlay.activeWindowRectangle()) ?
                 uiAutomation.startFindActiveWindowUiElements() :
                 uiAutomation.startFindUiElementsInArea(uiElementQueryArea);
+    }
+
+    /** The whole active window comes with its popups, as for its UI elements. */
+    private List<Rectangle> scanRectangles(Area area) {
+        Rectangle areaRectangle = areaRectangle(area);
+        if (area.size().source() != AreaSizeSource.ACTIVE_WINDOW ||
+            !areaRectangle.equals(overlay.activeWindowRectangle()))
+            return List.of(areaRectangle);
+        List<Rectangle> rectangles = new ArrayList<>(List.of(areaRectangle));
+        rectangles.addAll(overlay.activeWindowPopupRectangles());
+        return rectangles;
     }
 
     /** An indicator layer applies the insets itself, to a fraction of a pixel. */

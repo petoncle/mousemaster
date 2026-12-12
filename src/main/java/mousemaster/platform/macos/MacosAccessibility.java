@@ -3,7 +3,6 @@ package mousemaster.platform.macos;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
-import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 
 import java.util.ArrayList;
@@ -126,6 +125,26 @@ public final class MacosAccessibility {
             int[] windowId = new int[1];
             return applicationServices._AXUIElementGetWindow(window, windowId) == 0 ?
                     MacosWindowList.cornerRadius(windowId[0]) : 0;
+        }
+        finally {
+            coreFoundation.CFRelease(window);
+        }
+    }
+
+    public static List<Rectangle> focusedWindowPopupFrames() {
+        Pointer window = focusedWindow();
+        if (window == null)
+            return List.of();
+        try {
+            int[] windowId = new int[1];
+            if (applicationServices._AXUIElementGetWindow(window, windowId) != 0)
+                return List.of();
+            return MacosWindowList.popupRectangles(windowId[0], frontmostProcessId())
+                                  .stream()
+                                  .map(popupRectangle -> MacosScreens.pixelRectangle(
+                                          popupRectangle.x(), popupRectangle.y(),
+                                          popupRectangle.width(), popupRectangle.height()))
+                                  .toList();
         }
         finally {
             coreFoundation.CFRelease(window);
@@ -283,11 +302,7 @@ public final class MacosAccessibility {
         double[] size = value(element, sizeAttribute, ApplicationServices.cgSizeType);
         if (position == null || size == null)
             return null;
-        QPoint topLeft = MacosScreens.pixelPoint(
-                new QPoint((int) position[0], (int) position[1]));
-        double scale = MacosScreens.findActiveScreen(topLeft).scale();
-        return new Rectangle(topLeft.x(), topLeft.y(),
-                (int) Math.round(size[0] * scale), (int) Math.round(size[1] * scale));
+        return MacosScreens.pixelRectangle(position[0], position[1], size[0], size[1]);
     }
 
     private static String role(Pointer element) {

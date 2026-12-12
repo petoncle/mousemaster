@@ -72,7 +72,8 @@ public class Vision {
     private List<Future<DesktopCapture>> lastStartedCaptures = List.of();
 
     /** Its frame number is the last frame number of the desktop before its captures. */
-    private record TextScan(Map<Rectangle, Future<DesktopCapture>> captureByRectangle,
+    private record TextScan(List<Rectangle> scanRectangles,
+                            Map<Rectangle, Future<DesktopCapture>> captureByRectangle,
                             Locale language, OcrEngine engine, long frameNumber,
                             Future<RecognizedText> text) {
     }
@@ -91,8 +92,9 @@ public class Vision {
     }
 
     public Future<List<UiElement>> startFindElements(Set<Screen> screens,
-                                                     Rectangle area, int density,
-                                                     double minSize) {
+                                                     List<Rectangle> scanRectangles,
+                                                     int density, double minSize) {
+        Rectangle area = Rectangle.union(scanRectangles);
         Map<Screen, Future<DesktopCapture>> captureByScreen = new LinkedHashMap<>();
         for (Screen screen : screens) {
             Rectangle captureRectangle = area.intersection(screen.rectangle());
@@ -111,8 +113,11 @@ public class Vision {
             List<UiElement> elements = new ArrayList<>();
             for (Screen screen : captureByScreen.keySet()) {
                 try {
-                    elements.addAll(findElements(captureByScreen.get(screen).get(),
-                            screen.scale(), density, minSize));
+                    for (UiElement element : findElements(captureByScreen.get(screen).get(),
+                            screen.scale(), density, minSize))
+                        if (scanRectangles.stream().anyMatch(scanRectangle ->
+                                scanRectangle.contains(element.centerX(), element.centerY())))
+                            elements.add(element);
                 }
                 catch (ExecutionException e) {
                     logger.warn("Desktop capture failed, no vision hints on that screen",
@@ -131,13 +136,14 @@ public class Vision {
         return Math.max(1, (int) (screenScale / 1.5));
     }
 
-    /** The elements of the unit in the text of the area. The text is that of the last scan when
-     *  startTextScan can reuse it, or else of a new scan. */
-    public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
+    /** The elements of the unit in the text of the scan rectangles. The text is that of the last
+     *  scan when startTextScan can reuse it, or else of a new scan. */
+    public Future<List<UiElement>> startReadText(Set<Screen> screens,
+                                                 List<Rectangle> scanRectangles,
                                                  OcrUnit ocrUnit, Locale ocrLanguage,
                                                  OcrEngine ocrEngine) {
         long begin = System.nanoTime();
-        TextScan scan = startTextScan(screens, area, ocrLanguage, ocrEngine);
+        TextScan scan = startTextScan(screens, scanRectangles, ocrLanguage, ocrEngine);
         lastStartedCaptures = List.copyOf(scan.captureByRectangle().values());
         return detectExecutor.submit(() -> {
             try {
@@ -155,21 +161,22 @@ public class Vision {
         });
     }
 
-    /** Scans the text of the area unless startTextScan can reuse the last scan, so that a later
-     *  startReadText of the area takes the text. */
-    public void startBackgroundScan(Set<Screen> screens, Rectangle area, Locale ocrLanguage,
-                                    OcrEngine ocrEngine) {
-        startTextScan(screens, area, ocrLanguage, ocrEngine);
+    /** Scans the text of the scan rectangles unless startTextScan can reuse the last scan, so
+     *  that a later startReadText of the scan rectangles takes the text. */
+    public void startBackgroundScan(Set<Screen> screens, List<Rectangle> scanRectangles,
+                                    Locale ocrLanguage, OcrEngine ocrEngine) {
+        startTextScan(screens, scanRectangles, ocrLanguage, ocrEngine);
     }
 
     /**
      * The last scan, or else a new scan. The last scan must not have failed and must have
-     * captured the same capture rectangles, with the same language and engine. The desktop
-     * must not have changed in those rectangles after the frame number of the last scan.
-     * Else, the new captures must have the pixels of the last captures.
+     * the same scan rectangles and capture rectangles, with the same language and engine. The
+     * desktop must not have changed in the scan rectangles after the frame number of the last
+     * scan. Else, the new captures must have the pixels of the last captures.
      */
-    private TextScan startTextScan(Set<Screen> screens, Rectangle area, Locale ocrLanguage,
-                                   OcrEngine ocrEngine) {
+    private TextScan startTextScan(Set<Screen> screens, List<Rectangle> scanRectangles,
+                                   Locale ocrLanguage, OcrEngine ocrEngine) {
+        Rectangle area = Rectangle.union(scanRectangles);
         Set<Rectangle> captureRectangles =
                 screens.stream()
                        .map(screen -> area.intersection(screen.rectangle()))
@@ -182,9 +189,10 @@ public class Vision {
                                    lastScan.text().state() != Future.State.FAILED &&
                                    Objects.equals(lastScan.language(), ocrLanguage) &&
                                    lastScan.engine() == ocrEngine &&
+                                   lastScan.scanRectangles().equals(scanRectangles) &&
                                    captureRectangles.equals(capturedRectangles(lastScan));
         if (lastScanReusable &&
-            !desktopChanges.changedAfter(lastScan.frameNumber(), area, screens))
+            !desktopChanges.changedAfter(lastScan.frameNumber(), scanRectangles, screens))
             return lastScan;
         long frameNumber = desktopChanges.lastFrameNumber();
         Map<Rectangle, Future<DesktopCapture>> captureByRectangle = new LinkedHashMap<>();
@@ -198,13 +206,18 @@ public class Vision {
                     Math.ceilDiv(captureRectangle.height(), downscale)));
         }
         TextScan reusableScan = lastScanReusable ? lastScan : null;
-        lastTextScan = new TextScan(captureByRectangle, ocrLanguage, ocrEngine, frameNumber,
-                detectExecutor.submit(() -> {
+        lastTextScan = new TextScan(scanRectangles, captureByRectangle, ocrLanguage, ocrEngine,
+                frameNumber, detectExecutor.submit(() -> {
                     List<DesktopCapture> captures = captures(captureByRectangle);
-                    return reusableScan != null &&
-                           samePixels(captures, captures(reusableScan.captureByRectangle())) ?
-                            reusableScan.text().get() :
-                            recognize(captures, ocrLanguage, ocrEngine);
+                    if (reusableScan != null &&
+                        samePixels(captures, captures(reusableScan.captureByRectangle())))
+                        return reusableScan.text().get();
+                    // A capture also has the windows around the scan rectangles: a word of
+                    // theirs would join a line of the scan rectangles.
+                    return recognize(captures.stream()
+                                             .map(capture -> capture.withBlackOutside(
+                                                     scanRectangles))
+                                             .toList(), ocrLanguage, ocrEngine);
                 }));
         return lastTextScan;
     }
@@ -274,7 +287,7 @@ public class Vision {
     }
 
     public void preWarm(Screen screen, int density) {
-        startFindElements(Set.of(screen), screen.rectangle(), density, 0);
+        startFindElements(Set.of(screen), List.of(screen.rectangle()), density, 0);
     }
 
     List<UiElement> findElements(DesktopCapture capture, double scale, int density,

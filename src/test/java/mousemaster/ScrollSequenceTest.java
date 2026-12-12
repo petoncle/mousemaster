@@ -1785,17 +1785,17 @@ class ScrollSequenceTest {
 
     /** Without a band of the last scan, the overlay scans when the screen is still. */
     @Test
-    void aWheelEventAfterAScanWhoseCaptureFailedScans() throws IOException {
+    void aWheelEventAfterAScanWhoseBandCaptureFailedScans() throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of(block(fixedPage)));
         harness.moveMouse(center(29, 5));
-        harness.setCapturesFail(true);
+        harness.setBandCapturesFail(true);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
-        harness.setCapturesFail(false);
-        int detectionCount = harness.detectionCount();
+        harness.setBandCapturesFail(false);
+        int textScanCount = harness.indicatorsAtTextScans().size();
         harness.wheel();
         harness.keys("wait-200");
-        assertEquals(detectionCount + 1, harness.detectionCount());
+        assertEquals(textScanCount + 1, harness.indicatorsAtTextScans().size());
     }
 
     @Test

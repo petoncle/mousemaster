@@ -223,6 +223,11 @@ public class MacosOverlay implements Overlay {
     }
 
     @Override
+    public List<Rectangle> activeWindowPopupRectangles() {
+        return MacosAccessibility.focusedWindowPopupFrames();
+    }
+
+    @Override
     public double activeWindowCornerRadius() {
         return MacosAccessibility.focusedWindowCornerRadius();
     }

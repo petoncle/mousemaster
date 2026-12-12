@@ -3,6 +3,8 @@ package mousemaster.platform;
 import mousemaster.Rectangle;
 import mousemaster.qt.ImageChunks;
 
+import java.util.List;
+
 /**
  * @param scaledRgb the capture scaled for the detection model, three bytes per pixel
  */
@@ -71,6 +73,31 @@ public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
             }
         });
         return rgb;
+    }
+
+    public DesktopCapture withBlackOutside(List<Rectangle> keptRectangles) {
+        if (keptRectangles.stream().anyMatch(keptRectangle -> keptRectangle.contains(rectangle)))
+            return this;
+        byte[] keptRgb = new byte[scaledRgb.length];
+        for (Rectangle keptRectangle : keptRectangles) {
+            Rectangle keptRectangleInCapture = keptRectangle.intersection(rectangle);
+            if (keptRectangleInCapture.isEmpty())
+                continue;
+            int fromX = (keptRectangleInCapture.x() - rectangle.x()) * scaledWidth /
+                        rectangle.width();
+            int toX = Math.ceilDiv((keptRectangleInCapture.x() + keptRectangleInCapture.width() -
+                                    rectangle.x()) * scaledWidth, rectangle.width());
+            int fromY = (keptRectangleInCapture.y() - rectangle.y()) * scaledHeight /
+                        rectangle.height();
+            int toY = Math.ceilDiv((keptRectangleInCapture.y() + keptRectangleInCapture.height() -
+                                    rectangle.y()) * scaledHeight, rectangle.height());
+            for (int y = fromY; y < toY; y++) {
+                int rowStart = (y * scaledWidth + fromX) * bytesPerPixel;
+                System.arraycopy(scaledRgb, rowStart, keptRgb, rowStart,
+                        (toX - fromX) * bytesPerPixel);
+            }
+        }
+        return new DesktopCapture(rectangle, keptRgb, scaledWidth, scaledHeight);
     }
 
     /** The rectangle on the desktop of the area of the scaled pixels. */

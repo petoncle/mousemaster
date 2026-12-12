@@ -77,26 +77,29 @@ public final class DesktopChanges {
         }
     }
 
-    /** Whether the desktop inside the area may have changed after the frame number: a frame
-     *  changed it, a screen with a part of the area was not watched from that frame number on,
-     *  or the changes after that frame number are no longer kept. */
-    public boolean changedAfter(long frameNumber, Rectangle area, Set<Screen> screens) {
+    /** Whether the desktop inside one of the rectangles may have changed after the frame
+     *  number: a frame changed it, a screen with a part of it was not watched from that frame
+     *  number on, or the changes after that frame number are no longer kept. */
+    public boolean changedAfter(long frameNumber, List<Rectangle> rectangles,
+                                Set<Screen> screens) {
         lock.lock();
         try {
             if (frameNumber < forgottenFrameNumber)
                 return true;
-            for (Screen screen : screens) {
-                Long watchFrameNumber =
-                        watchFrameNumberByScreenRectangle.get(screen.rectangle());
-                if (!area.intersection(screen.rectangle()).isEmpty() &&
-                    (watchFrameNumber == null || watchFrameNumber > frameNumber))
-                    return true;
+            for (Rectangle rectangle : rectangles) {
+                for (Screen screen : screens) {
+                    Long watchFrameNumber =
+                            watchFrameNumberByScreenRectangle.get(screen.rectangle());
+                    if (!rectangle.intersection(screen.rectangle()).isEmpty() &&
+                        (watchFrameNumber == null || watchFrameNumber > frameNumber))
+                        return true;
+                }
+                for (Change change : changes)
+                    if (change.frameNumber() > frameNumber)
+                        for (Rectangle changedRectangle : change.rectangles())
+                            if (!changedRectangle.intersection(rectangle).isEmpty())
+                                return true;
             }
-            for (Change change : changes)
-                if (change.frameNumber() > frameNumber)
-                    for (Rectangle rectangle : change.rectangles())
-                        if (!rectangle.intersection(area).isEmpty())
-                            return true;
             return false;
         }
         finally {

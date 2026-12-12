@@ -121,6 +121,7 @@ public interface CoreGraphics extends Library {
                           Pointer decode, boolean shouldInterpolate, int intent);
 
     int windowListOnScreenOnly = 1;
+    int windowListOnScreenAboveWindow = 2;
     int windowListOnScreenBelowWindow = 4;
     int windowListExcludeDesktopElements = 16;
 
@@ -128,6 +129,11 @@ public interface CoreGraphics extends Library {
 
     /** The on screen windows, front to back. */
     Pointer CGWindowListCopyWindowInfo(int option, int relativeToWindow);
+
+    int mainMenuWindowLevelKey = 8;
+    int statusWindowLevelKey = 9;
+
+    int CGWindowLevelForKey(int key);
 
     /**
      * Obsoleted in the headers since macOS 15 in favor of ScreenCaptureKit, whose frames

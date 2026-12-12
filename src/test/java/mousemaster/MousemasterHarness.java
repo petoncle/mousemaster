@@ -52,6 +52,7 @@ class MousemasterHarness {
     private int detectionCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
+    private boolean bandCapturesFail;
     private boolean scansFail;
     private boolean scrollUnitIsPixel;
     private boolean cutLinesRead;
@@ -70,6 +71,7 @@ class MousemasterHarness {
     private List<TextBlock> blocks;
     private FakeTextApp app;
     private Rectangle activeWindowRectangle = screenRectangle;
+    private List<Rectangle> activeWindowPopupRectangles = List.of();
     private long activeWindowId = 1;
     private double activeWindowCornerRadius;
     private Duration caretFlashTime = Duration.ZERO;
@@ -211,6 +213,10 @@ class MousemasterHarness {
         this.capturesFail = capturesFail;
     }
 
+    void setBandCapturesFail(boolean bandCapturesFail) {
+        this.bandCapturesFail = bandCapturesFail;
+    }
+
     void setAreaCapturesFail(boolean areaCapturesFail) {
         this.areaCapturesFail = areaCapturesFail;
     }
@@ -332,6 +338,11 @@ class MousemasterHarness {
     void activateWindow(Rectangle rectangle, long id) {
         activeWindowRectangle = rectangle;
         activeWindowId = id;
+    }
+
+    void setActiveWindowPopupRectangles(Rectangle... activeWindowPopupRectangles) {
+        this.activeWindowPopupRectangles = List.of(activeWindowPopupRectangles);
+        desktopChanges.add(List.of(screenRectangle));
     }
 
     Point target() {
@@ -483,6 +494,7 @@ class MousemasterHarness {
     private Platform platform() {
         Overlay overlay = proxy(Overlay.class, (method, args) -> switch (method.getName()) {
             case "activeWindowRectangle" -> activeWindowRectangle;
+            case "activeWindowPopupRectangles" -> activeWindowPopupRectangles;
             case "activeWindowId" -> activeWindowId;
             case "activeWindowCornerRadius" -> activeWindowCornerRadius;
             case "caretFlashTime" -> caretFlashTime;
@@ -585,17 +597,17 @@ class MousemasterHarness {
             detectionCount++;
             if (scansFail)
                 throw new IllegalStateException("the scan failed");
-            return new RecognizedText(blocks);
+            return new RecognizedText(blocksShownIn(captures));
         };
         // The scan ends before the turn that starts it ends: the next turn gets its hints.
         Vision vision = new Vision(overlay, () -> textRecognizer) {
             @Override
             public Future<List<UiElement>> startFindElements(Set<Screen> screens,
-                                                             Rectangle area, int density,
-                                                             double minSize) {
+                                                             List<Rectangle> scanRectangles,
+                                                             int density, double minSize) {
                 detectionCount++;
                 Future<List<UiElement>> elements =
-                        super.startFindElements(screens, area, density, minSize);
+                        super.startFindElements(screens, scanRectangles, density, minSize);
                 try {
                     elements.get();
                 }
@@ -609,23 +621,24 @@ class MousemasterHarness {
             }
 
             @Override
-            public void startBackgroundScan(Set<Screen> screens, Rectangle area,
+            public void startBackgroundScan(Set<Screen> screens, List<Rectangle> scanRectangles,
                                             Locale ocrLanguage,
                                             HintMeshType.OcrEngine ocrEngine) {
                 indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());
-                super.startBackgroundScan(screens, area, ocrLanguage, ocrEngine);
+                super.startBackgroundScan(screens, scanRectangles, ocrLanguage, ocrEngine);
             }
 
             @Override
-            public Future<List<UiElement>> startReadText(Set<Screen> screens, Rectangle area,
+            public Future<List<UiElement>> startReadText(Set<Screen> screens,
+                                                         List<Rectangle> scanRectangles,
                                                          HintMeshType.OcrUnit ocrUnit,
                                                          Locale ocrLanguage,
                                                          HintMeshType.OcrEngine ocrEngine) {
                 indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());
-                Future<List<UiElement>> elements =
-                        super.startReadText(screens, area, ocrUnit, ocrLanguage, ocrEngine);
+                Future<List<UiElement>> elements = super.startReadText(screens, scanRectangles,
+                        ocrUnit, ocrLanguage, ocrEngine);
                 try {
                     elements.get();
                 }
@@ -668,8 +681,44 @@ class MousemasterHarness {
         });
     }
 
+    /** The words of the blocks whose first character shows in a capture, and is not black. */
+    private List<TextBlock> blocksShownIn(List<DesktopCapture> captures) {
+        List<TextBlock> shownBlocks = new ArrayList<>();
+        for (TextBlock block : blocks) {
+            List<List<Word>> shownLines =
+                    block.lines().stream()
+                         .map(line -> line.stream()
+                                          .filter(word -> anyCaptureShows(captures, word))
+                                          .toList())
+                         .filter(line -> !line.isEmpty())
+                         .toList();
+            if (!shownLines.isEmpty())
+                shownBlocks.add(new TextBlock(shownLines));
+        }
+        return shownBlocks;
+    }
+
+    private static boolean anyCaptureShows(List<DesktopCapture> captures, Word word) {
+        Point center = word.characterRectangles().getFirst().center();
+        for (DesktopCapture capture : captures) {
+            Rectangle rectangle = capture.rectangle();
+            if (!rectangle.contains(center.x(), center.y()))
+                continue;
+            int scaledPixel = ((int) ((center.y() - rectangle.y()) * capture.scaledHeight() /
+                                      rectangle.height()) * capture.scaledWidth() +
+                               (int) ((center.x() - rectangle.x()) * capture.scaledWidth() /
+                                      rectangle.width())) * DesktopCapture.bytesPerPixel;
+            if (capture.scaledRgb()[scaledPixel] != 0 ||
+                capture.scaledRgb()[scaledPixel + 1] != 0 ||
+                capture.scaledRgb()[scaledPixel + 2] != 0)
+                return true;
+        }
+        return false;
+    }
+
     private DesktopCapture desktopCapture(Object[] args) {
-        if (capturesFail || areaCapturesFail && args[0].equals(screenRectangle))
+        if (capturesFail || areaCapturesFail && args[0].equals(screenRectangle) ||
+            bandCapturesFail && !args[0].equals(screenRectangle))
             throw new IllegalStateException("no frame");
         return capture((Rectangle) args[0], (int) args[1], (int) args[2]);
     }
