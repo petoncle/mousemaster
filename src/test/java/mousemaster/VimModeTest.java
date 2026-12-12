@@ -130,9 +130,10 @@ class VimModeTest {
                 assertFalse(hexColorPattern.matcher(property).find(), property);
     }
 
-    /** 4.5 is the contrast of WCAG 2 for small text. */
+    /** 4.5 is the contrast of WCAG 2 for small text. The labels take the white letters of the
+     *  hints of the shipped configurations. */
     @Test
-    void eachTextOfTheVimModeHasAContrastOfAtLeast4Point5WithItsBackground() throws IOException {
+    void eachPanelTextOfTheVimModeHasAContrastOfAtLeast4Point5() throws IOException {
         Map<String, String> valueByKey = new HashMap<>();
         for (String property : vimModeProperties())
             valueByKey.put(property.split("=", 2)[0], property.split("=", 2)[1]);
@@ -147,7 +148,6 @@ class VimModeTest {
                 Pattern.compile("#[0-9A-F]{6}").matcher(valueByKey.get("color-alias.vimaccent"));
         while (accentColors.find()) {
             Color accent = Color.decode(accentColors.group());
-            assertReadable(color.apply("vimaccenttext"), accent);
             assertReadable(chipTextColors.getFirst(),
                     tint(accent, chipOpacity, color.apply("vimsurface")));
             assertReadable(chipTextColors.getLast(),
@@ -159,7 +159,6 @@ class VimModeTest {
         assertReadable(color.apply("vimdarktext"), color.apply("vimdarktargetcharacter"));
         assertReadable(color.apply("vimtext"), color.apply("vimrange"));
         assertReadable(color.apply("vimdarktext"), color.apply("vimdarkrange"));
-        assertReadable(color.apply("vimaccenttext"), color.apply("vimlabelsurface"));
     }
 
     private static Color tint(Color color, double opacity, Color backgroundColor) {
