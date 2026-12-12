@@ -191,8 +191,7 @@ public class KeyboardManager {
      * middle of the build. Returns whether the platform eats the key event.
      */
     public boolean keyEvent(KeyEvent keyEvent) {
-        if (waitingForHints() || hintManager.bufferingKeyEvents() ||
-            comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
+        if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
             !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
             bufferedKeyEvents.add(keyEvent);
@@ -229,9 +228,10 @@ public class KeyboardManager {
             keyEventsWaitingForScan = false;
     }
 
-    /** A key event waits for the hints that it acts on. */
+    /** A key event waits for the hints that it acts on: those of a build, or those of the scan
+     *  after a wheel event. */
     public boolean waitingForHints() {
-        return hintManager.hintMeshBuildRunning();
+        return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
     }
 
     /** A key event of a macro runs as a key event of the keyboard. The macro gave the OS its

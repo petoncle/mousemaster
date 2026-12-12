@@ -309,15 +309,12 @@ class CommandsDuringAJumpTest {
         assertEquals("idle-mode", modeController.currentMode().name());
     }
 
-    /** The click activates another app, after the combo of the macro checked the app. */
     @Test
-    void theKeysOfAMacroCompleteTheirCombosBeforeTheClickThatWaitsForTheJump()
-            throws IOException {
+    void aMacroSwitchesTheModeAfterItsClickActivatesAnotherApp() throws IOException {
         start(hintModeThatDragsAcrossACell + """
                 hint-mode.press.left=+space
                 hint-mode.release.left=-space
-                hint-mode.to.idle-mode=_{test.exe} +space -space
-                hint-mode.macro.click=+w -> space
+                hint-mode.macro.click=_{test.exe} +w -> space @to.idle-mode
                 """);
         tap("h");
         assertTrue(mouseManager.jumping());
@@ -336,6 +333,20 @@ class CommandsDuringAJumpTest {
         tap("h");
         tap("x");
         tap("k");
+        tickUntilTheMacrosEnd();
+        assertEquals(List.of("pressLeft", "releaseLeft", "pressRight"), osMoves);
+    }
+
+    @Test
+    void aKeyOfAMacroWhileCommandsWaitForTheJumpGoesToTheModeAfterThem() throws IOException {
+        start(hintModeThatDragsAcrossACell + """
+                hint-mode.press.middle=+k
+                idle-mode.press.right=+k
+                hint-mode.macro.dragandk=+w -> @move-to.cell-right @press.left @move-to.cell-left \
+                    @release.left @to.idle-mode k
+                """);
+        tap("h");
+        tap("w");
         tickUntilTheMacrosEnd();
         assertEquals(List.of("pressLeft", "releaseLeft", "pressRight"), osMoves);
     }

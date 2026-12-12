@@ -454,7 +454,8 @@ public class MacroPlayer {
             ResolvedMacroMove move = moves.get(moveIndex);
             if (move instanceof ResolvedKeyMacroMove keyMove &&
                 keyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
-                !comboWatcher.isVirtualKey(keyMove.key()) && keyboardManager.waitingForHints()) {
+                !comboWatcher.isVirtualKey(keyMove.key()) &&
+                (keyboardManager.waitingForHints() || comboWatcher.waitingForJump())) {
                 if (!osMoves.isEmpty())
                     keyboard.sendMovesInOrder(osMoves, true);
                 inProgress.waitingMoves = moves.subList(moveIndex, moves.size());

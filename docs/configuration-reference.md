@@ -358,8 +358,8 @@ normal-mode.wheel.max-velocity=2000
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. A command that acts outside mousemaster, such as a click,
-  waits until the mouse is there. The commands after it, the keys that a macro sends to the app
-  and the keys you type wait with it.
+  waits until the mouse is there. The commands after it, the keys you type and the keys of a macro
+  wait with it.
   If `false`, the mouse goes there immediately.
 - **`smooth-jump-velocity`**: The average speed of a smooth jump: the jump takes
   `distance / smooth-jump-velocity` seconds.
@@ -2277,8 +2277,10 @@ The output sends keys to the OS or to mousemaster, and runs commands:
 A key that `+key` presses repeats until its release, as a held key does, at the repeat delay and the
 repeat rate of the OS.
 
-The combos get a `#key` or `~key` move as a key of the keyboard: it waits while the hints build,
-and the OS gets it when no combo eats it. A virtual key does not wait, and the OS never gets it.
+The combos get a `#key` or `~key` move as a key of the keyboard, and the OS gets it when no combo
+eats it. It waits as a key of the keyboard does: while the hints build, while
+`buffer-key-events-during-scan` holds the keys and while a command waits for a smooth jump. A
+virtual key does not wait, and the OS never gets it.
 
 A command of the output runs as the same command of a combo runs, in the mode that is current when
 it plays. A command that reads the key, as `select` does, gets the key that completed the combo of

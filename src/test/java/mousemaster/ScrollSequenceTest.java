@@ -323,6 +323,19 @@ class ScrollSequenceTest {
         assertEquals(new Point(65, 560), harness.target());
     }
 
+    /** As aKeyDuringTheScrollRunsOnTheTextOfItsScan, with the keys of a macro. */
+    @Test
+    void aMacroKeyAfterTheScrollRunsOnTheTextOfItsScan() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.mouse.nudge-unit=cell",
+                "text-mode.nudge-target.down=+j",
+                "text-mode.macro.scrolldown=+f5 -> d j");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 f5 wait-500");
+        assertEquals(new Point(65, 560), harness.target());
+    }
+
     @Test
     void withoutBufferKeyEventsDuringScanAKeyRunsAtOnceOnTheOldText() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
