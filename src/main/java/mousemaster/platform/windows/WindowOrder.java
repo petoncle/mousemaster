@@ -74,14 +74,22 @@ final class WindowOrder {
         }
     }
 
-    /** Our hidden IME window sits directly above the overlay that owns it. */
+    /** A window that shows nothing does not come between two of ours, as our hidden IME window
+     *  directly above the overlay that owns it. */
     private static WinDef.HWND windowBelow(WinDef.HWND hwnd, List<WinDef.HWND> hwnds) {
         WinDef.HWND nextHwnd = hwnd;
         do {
             nextHwnd = User32.INSTANCE.GetWindow(nextHwnd,
                     new WinDef.DWORD(User32.GW_HWNDNEXT));
-        } while (nextHwnd != null && !hwnds.contains(nextHwnd));
+        } while (nextHwnd != null && !hwnds.contains(nextHwnd) && !showing(nextHwnd));
         return nextHwnd;
+    }
+
+    private static boolean showing(WinDef.HWND hwnd) {
+        WinDef.RECT rect = new WinDef.RECT();
+        User32.INSTANCE.GetWindowRect(hwnd, rect);
+        return User32.INSTANCE.IsWindowVisible(hwnd) && !Dwmapi.isCloaked(hwnd) &&
+               rect.right > rect.left && rect.bottom > rect.top;
     }
 
     static void setWindowTopmost(WinDef.HWND hwnd) {
