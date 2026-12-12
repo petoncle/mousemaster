@@ -193,6 +193,11 @@ public interface ExtendedUser32 extends User32 {
     int WDA_NONE = 0x00000000;
     int WDA_EXCLUDEFROMCAPTURE = 0x00000011;
 
+    int MsgWaitForMultipleObjects(int nCount, HANDLE[] pHandles, boolean fWaitAll,
+                                  int dwMilliseconds, int dwWakeMask);
+    int QS_ALLINPUT = 0x04FF;
+    int PM_REMOVE = 1;
+
     boolean DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon,
                        int cxWidth, int cyWidth, int istepIfAniCur,
                        WinDef.HBRUSH hbrFlickerFreeDraw, int diFlags);

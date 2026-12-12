@@ -32,12 +32,12 @@ public final class QtColorUtil {
     /** Constructing a QtJambi object costs ~10us and a screen-sized hint grid paints tens of
      *  thousands of boxes sharing a few appearances. QPainter copies the state it is given, so one
      *  brush or pen can back any number of paints. */
-    private static final Map<Integer, QBrush> brushByRgba = new HashMap<>();
+    private static final Map<Integer, QBrush> brushByRgba = new ConcurrentHashMap<>();
     /** By instance: QBrush equality is a native call, and every brush comes from these caches. */
     private static final Map<QBrush, Map<PenKey, QPen>> penByKeyByBrush =
             new IdentityHashMap<>();
     private static final Lock penLock = new ReentrantLock();
-    private static QBrush noBrush;
+    private static volatile QBrush noBrush;
 
     private record PenKey(int width, Qt.PenCapStyle capStyle, Qt.PenJoinStyle joinStyle) {
     }
@@ -59,7 +59,7 @@ public final class QtColorUtil {
                                double startY, double endX, double endY) {
     }
 
-    private static final Map<GradientKey, QBrush> brushByGradient = new HashMap<>();
+    private static final Map<GradientKey, QBrush> brushByGradient = new ConcurrentHashMap<>();
 
     /** One sweep inside every shape it fills, whatever that shape's size and position. */
     public static QBrush qBrush(GradientColor color, double opacity) {
@@ -71,7 +71,7 @@ public final class QtColorUtil {
     private record AreaKey(GradientColor color, int alpha, Rectangle area) {
     }
 
-    private static final Map<AreaKey, QBrush> brushByArea = new HashMap<>();
+    private static final Map<AreaKey, QBrush> brushByArea = new ConcurrentHashMap<>();
 
     /** The sweep of qBrush(color, opacity) inside area, whatever path it paints. */
     public static QBrush qBrush(GradientColor color, double opacity, Rectangle area) {
@@ -161,7 +161,7 @@ public final class QtColorUtil {
     private record SweepKey(GradientColor color, int alpha, int step) {
     }
 
-    private static final Map<SweepKey, QBrush> brushBySweepStep = new HashMap<>();
+    private static final Map<SweepKey, QBrush> brushBySweepStep = new ConcurrentHashMap<>();
 
     public static QBrush qBrush(GradientColor color, double opacity, double sweepPosition) {
         int step = rampStep(sweepPosition);

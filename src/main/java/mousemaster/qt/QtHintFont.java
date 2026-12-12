@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Builds Qt font styles from the cross-platform hint font model.
@@ -37,7 +38,7 @@ public final class QtHintFont {
 
     private static final Logger logger = LoggerFactory.getLogger(QtHintFont.class);
 
-    private static final Set<String> missingFonts = new HashSet<>();
+    private static final Set<String> missingFonts = ConcurrentHashMap.newKeySet();
 
     public static final boolean gdiFontEngine =
             Os.windows;

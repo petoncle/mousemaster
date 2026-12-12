@@ -65,6 +65,12 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                        IndicatorPosition.PositionHistoryIndicatorPosition.class::isInstance);
     }
 
+    /** Whether followMouse() reads the field at the path. */
+    public static boolean followMouseReads(List<String> fieldNames) {
+        return List.of(List.of("position"), List.of("endPosition"),
+                List.of("area", "size", "source"), List.of("follow")).contains(fieldNames);
+    }
+
     public IndicatorLayerConfigurationBuilder builder() {
         return new IndicatorLayerConfigurationBuilder(this);
     }

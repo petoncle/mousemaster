@@ -135,7 +135,7 @@ public class WindowsPlatform implements Platform {
 
     @Override
     public void pumpEvents() {
-        while (User32.INSTANCE.PeekMessage(msg, null, 0, 0, 1)) {
+        while (User32.INSTANCE.PeekMessage(msg, null, 0, 0, ExtendedUser32.PM_REMOVE)) {
             User32.INSTANCE.TranslateMessage(msg);
             User32.INSTANCE.DispatchMessage(msg);
         }
@@ -152,20 +152,18 @@ public class WindowsPlatform implements Platform {
             mousePosition = mouse.tryFindMousePosition();
         else
             mousePosition = clippedToScreen(mousePosition);
+        // Before the listeners: the zoom that they compute is drawn at this position. Also when
+        // the mouse stays: the cursor can change its shape without moving (an arrow becomes a
+        // hand after a keyboard-driven move stops).
+        if (mousePosition != null)
+            overlay.setMousePosition(mousePosition);
         if (mousePosition != null &&
             (lastMousePosition == null || mousePosition.x != lastMousePosition.x ||
              mousePosition.y != lastMousePosition.y)) {
             lastMousePosition = mousePosition;
-            overlay.mouseMoved(mousePosition);
             for (MousePositionListener listener : mousePositionListeners) {
                 listener.mouseMoved(mousePosition.x, mousePosition.y);
             }
-        }
-        else if (lastMousePosition != null) {
-            // Mouse position hasn't changed, but the cursor shape may have changed
-            // (e.g., arrow to hand after keyboard-driven movement stopped).
-            // Reposition the indicator with the updated cursor visual center.
-            overlay.mouseMoved(lastMousePosition);
         }
         if (mouseWheeled.getAndSet(false))
             hintManager.mouseWheeled();
@@ -399,7 +397,7 @@ public class WindowsPlatform implements Platform {
             macroPlayer.breakMacro();
             mouseManager.releaseAll();
         }
-        mouse.showCursor(); // Just in case we are shutting down while cursor is hidden.
+        mouse.shutdown();
         if (keyboardHookCallback != null) {
             boolean keyboardHookUnhooked =
                     User32.INSTANCE.UnhookWindowsHookEx(keyboardHook);

@@ -29,7 +29,7 @@ class WindowLayerGroupTest {
         List<String> below = new ArrayList<>();
         List<String> above = new ArrayList<>();
         for (WindowLayerGroup windowLayerGroup : IndicatorRenderer.windowLayerGroups(indicator,
-                indicatorByCopyKey, List.of(), Set.of(), overlayZ)) {
+                indicatorByCopyKey, List.of(), Map.of(), Map.of(), overlayZ)) {
             List<String> windowImages = new ArrayList<>();
             for (IndicatorLayerCopyKey copyKey : windowLayerGroup.copyKeys())
                 windowImages.add("copy of " + copyKey.layerName());
@@ -101,7 +101,7 @@ class WindowLayerGroupTest {
     }
 
     private static List<WindowLayerGroup> burstWindowLayerGroups(
-            boolean burstFollowsMouse, List<WindowLayerGroup> currentWindowLayerGroups) {
+            boolean burstFollowsMouse, List<WindowLayerGroup> drawnWindowLayerGroups) {
         return IndicatorRenderer.windowLayerGroups(indicator(
                 "idle-mode.burst-indicator.follow=" + burstFollowsMouse,
                 "idle-mode.burst-indicator.z=" + (burstFollowsMouse ? -1 : 0),
@@ -109,7 +109,7 @@ class WindowLayerGroupTest {
                 "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-1",
                 "idle-mode.c-indicator.follow=false", "idle-mode.c-indicator.z=-1",
                 "idle-mode.d-indicator.follow=false"),
-                Map.of(), currentWindowLayerGroups, Set.of(), 0);
+                Map.of(), drawnWindowLayerGroups, Map.of(), Map.of(), 0);
     }
 
     @Test
@@ -132,24 +132,21 @@ class WindowLayerGroupTest {
 
     @Test
     void anIndicatorKeepsTheRendererThatDrewTheSameLayers() {
-        IndicatorRenderer followingRenderer = new IndicatorRenderer();
         List<WindowLayerGroup> groupsWithFollowingBurst = burstWindowLayerGroups(true, List.of());
         Map<Set<String>, IndicatorRenderer> rendererByLayerNames =
-                IndicatorRenderer.anchoredRendererByLayerNames(groupsWithFollowingBurst, Map.of(),
-                        followingRenderer);
+                IndicatorRenderer.anchoredRendererByLayerNames(groupsWithFollowingBurst, Map.of());
         IndicatorRenderer dRenderer = rendererByLayerNames.get(Set.of("d-indicator"));
         List<WindowLayerGroup> groupsWithAnchoredBurst =
                 burstWindowLayerGroups(false, groupsWithFollowingBurst);
         rendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
-                groupsWithAnchoredBurst, rendererByLayerNames, followingRenderer);
+                groupsWithAnchoredBurst, rendererByLayerNames);
         assertSame(dRenderer, rendererByLayerNames.get(Set.of("d-indicator")));
         IndicatorRenderer burstRenderer = rendererByLayerNames.get(Set.of("burst-indicator"));
         groupsWithFollowingBurst = burstWindowLayerGroups(true, groupsWithAnchoredBurst);
         rendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
-                groupsWithFollowingBurst, rendererByLayerNames, followingRenderer);
+                groupsWithFollowingBurst, rendererByLayerNames);
         rendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
-                burstWindowLayerGroups(false, groupsWithFollowingBurst), rendererByLayerNames,
-                followingRenderer);
+                burstWindowLayerGroups(false, groupsWithFollowingBurst), rendererByLayerNames);
         assertSame(burstRenderer, rendererByLayerNames.get(Set.of("burst-indicator")));
     }
 

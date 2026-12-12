@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Runs keys through the loop of Mousemaster, in turns of 16 ms or 1 ms, on a platform whose text
@@ -425,7 +426,7 @@ class MousemasterHarness {
         long turnMillis = macroPlayer.playingParallel() ? 1 : 16;
         double delta = turnMillis / 1000d;
         now = now.plusMillis(turnMillis);
-        animationPlayer().update(delta);
+        animationPlayer().update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         for (KeyEvent keyEvent : keyEvents)
             if (!keyboardManager.keyEvent(keyEvent)) {
                 passedKeyEvents.add(keyEvent);
@@ -497,9 +498,14 @@ class MousemasterHarness {
                 yield null;
             }
             case "capturedOverlayShowing" -> false;
-            case "setIndicator" -> {
-                drawnRectanglesByArea = (Map<Area, List<Rectangle>>) args[4];
-                yield drawnIndicators.add((IndicatorConfiguration) args[0]);
+            case "setIndicator" -> drawnIndicators.add(
+                    ((IndicatorSnapshot) args[0]).indicator(animationPlayer().updateTime()));
+            case "layerAnchor" -> {
+                drawnRectanglesByArea = (Map<Area, List<Rectangle>>) args[1];
+                Screen screen = new Screen(screenRectangle, 96, 1);
+                yield new LayerAnchor(new Rectangle(mouseX, mouseY, 1, 1), new Point(0, 0),
+                        screen, Set.of(screen), (Map<IndicatorPosition, List<Point>>) args[0],
+                        drawnRectanglesByArea, (Map<Point, HintRectangles>) args[2]);
             }
             case "captureDesktop" -> desktopCapture(args);
             case "startDesktopCapture" -> {
