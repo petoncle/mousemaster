@@ -1927,6 +1927,10 @@ public class ComboWatcher {
         notifyCombosRan();
     }
 
+    public boolean isVirtualKey(Key key) {
+        return virtualKeys.contains(key);
+    }
+
     public boolean isCurrentModePressedPreconditionKey(Key key) {
         Key modifiedTypedKey = modifiedTypedKeyByModifiedKey.get(key);
         return currentModePressedPreconditionKeys.contains(key) ||

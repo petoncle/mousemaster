@@ -54,8 +54,8 @@ public record Macro(String name, MacroSequence output,
                 continue;
             }
             if (!token.matches("[+\\-#~].*")) {
-                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, true, MacroMoveDestination.COMBO_WATCHER));
-                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, false, MacroMoveDestination.COMBO_WATCHER));
+                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, true, MacroMoveDestination.MOUSEMASTER));
+                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, false, MacroMoveDestination.MOUSEMASTER));
             }
             else {
                 moves.add(parseKeyMacroMove(name, keyAliases, keyResolver, token));
@@ -122,7 +122,7 @@ public record Macro(String name, MacroSequence output,
         boolean press = prefix.equals("+") || prefix.equals("#");
         MacroMoveDestination destination = (prefix.equals("+") || prefix.equals("-"))
                 ? MacroMoveDestination.OS
-                : MacroMoveDestination.COMBO_WATCHER;
+                : MacroMoveDestination.MOUSEMASTER;
         return parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, negated,
                 press, destination);
     }
@@ -138,7 +138,7 @@ public record Macro(String name, MacroSequence output,
         else {
             if (keyResolver.isVirtual(keyOrAliasName))
                 // A virtual key has no OS side, so +/- and #/~ mean the same thing.
-                destination = MacroMoveDestination.COMBO_WATCHER;
+                destination = MacroMoveDestination.MOUSEMASTER;
             keyOrAlias = KeyOrAlias.ofKey(keyResolver.resolve(keyOrAliasName));
         }
         // A screen alias is a key alias of built-in keys, so an alias is checked key by key.

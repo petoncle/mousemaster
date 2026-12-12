@@ -5,7 +5,7 @@ public record CommandMacroMove(String commandName, Command command)
 
     @Override
     public MacroMoveDestination destination() {
-        return MacroMoveDestination.COMBO_WATCHER;
+        return MacroMoveDestination.MOUSEMASTER;
     }
 
     @Override
