@@ -370,11 +370,15 @@ public class ComboWatcher {
                     animationPlayer.running(animationName));
         // Refreshed once all the keys are set, and before the tick moves the mouse, which
         // reads properties these keys can mutate.
+        refreshPendingPreconditionOnlyMutations();
+        resumeMutatedModeNotification();
+    }
+
+    void refreshPendingPreconditionOnlyMutations() {
         if (preconditionOnlyMutationRefreshPending) {
             preconditionOnlyMutationRefreshPending = false;
             refreshPreconditionOnlyMutations();
         }
-        resumeMutatedModeNotification();
     }
 
     void suspendMutatedModeNotification() {

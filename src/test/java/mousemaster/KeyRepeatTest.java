@@ -64,6 +64,15 @@ class KeyRepeatTest {
     }
 
     @Test
+    void aMutationOfIskeyrepeatingGivesItsValueToTheFirstRepeat() throws IOException {
+        MousemasterHarness harness = open("idle-mode.key-repeat.enabled=true",
+                "idle-mode.mouse.nudge-distance=1 | _{iskeyrepeating} -> 10",
+                "idle-mode.nudge.right=+l");
+        assertEquals(1, nudgedDistance(harness, "+l wait-400"));
+        assertEquals(10, nudgedDistance(harness, "wait-150"));
+    }
+
+    @Test
     void iskeyrepeatingIsPressedFromTheFirstRepeatUntilTheRelease() throws IOException {
         MousemasterHarness harness = open("idle-mode.key-repeat.enabled=true",
                 "idle-mode.nudge.right=+l");
