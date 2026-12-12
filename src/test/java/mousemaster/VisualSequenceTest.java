@@ -275,6 +275,17 @@ class VisualSequenceTest {
         assertEquals(List.of(), harness.passedKeyEvents());
     }
 
+    /** The burst of a drop, as a configuration draws it. */
+    @Test
+    void theReleaseOfADragArrivesInTheVimModeBeforeItCloses() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 5, "drop-animation.duration-millis=500",
+                "_vim-base-mode.start.drop-animation=_{vimdragging} -isleftmousepressed");
+        harness.keys("v l l enter wait-100");
+        assertEquals("idle-mode", harness.modeName());
+        assertTrue(harness.pressedKeys().stream()
+                          .anyMatch(key -> key.name().equals("dropanimation")));
+    }
+
     @Test
     void dollarTakesTheRectangleToTheEndOfEachLine() throws IOException {
         MousemasterHarness harness = open(0, 40);
@@ -437,9 +448,12 @@ class VisualSequenceTest {
     }
 
     private static MousemasterHarness open(List<String> lines, int lineIndex,
-                                           int characterIndex) throws IOException {
+                                           int characterIndex, String... properties)
+            throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
-                Path.of("src/test/resources/vim-only.properties"),
+                MousemasterHarness.configurationFile(
+                        Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                        "\n" + String.join("\n", properties) + "\n"),
                 List.of(MousemasterHarness.block(0, 0, lines.toArray(String[]::new))));
         harness.moveMouse(MousemasterHarness.columnWidth * characterIndex +
                           MousemasterHarness.columnWidth / 2,
