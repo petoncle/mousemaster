@@ -57,7 +57,7 @@ class OverlayEmptyVirtualKeyTest {
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 overlay(), uiAutomation(), noApp,
@@ -113,6 +113,11 @@ class OverlayEmptyVirtualKeyTest {
         comboWatcher.updateBuiltInVirtualKeys(
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
                 new KeyboardState(null) {
+                    @Override
+                    public boolean recordingRunning() {
+                        return false;
+                    }
+
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;

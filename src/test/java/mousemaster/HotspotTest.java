@@ -73,7 +73,7 @@ class HotspotTest {
                         }));
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager,
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
@@ -728,6 +728,11 @@ class HotspotTest {
     private void down(String keyName) {
         comboWatcher.updateBuiltInVirtualKeys(new MouseState(mouseManager),
                 new KeyboardState(null) {
+                    @Override
+                    public boolean recordingRunning() {
+                        return false;
+                    }
+
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;

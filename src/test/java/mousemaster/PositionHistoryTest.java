@@ -121,10 +121,10 @@ public class PositionHistoryTest {
                 """);
         assertEquals(Map.of("position-history",
                         new HistoryConfiguration(16,
-                                HistoryIsolation.NONE),
+                                Isolation.NONE),
                         "browser-position-history",
                         new HistoryConfiguration(4,
-                                HistoryIsolation.ACTIVE_APP)),
+                                Isolation.ACTIVE_APP)),
                 configuration.positionHistoryConfigurationByName());
     }
 
@@ -135,7 +135,7 @@ public class PositionHistoryTest {
         HintManager hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager,
                 new MouseManager(screenManager, null),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
@@ -177,6 +177,11 @@ public class PositionHistoryTest {
                             new Class<?>[] {MouseController.class},
                             (proxy, method, args) -> null))),
                     new KeyboardState(null) {
+                        @Override
+                        public boolean recordingRunning() {
+                            return false;
+                        }
+
                         @Override
                         public boolean pressingUnhandledKeyInCurrentMode() {
                             return false;

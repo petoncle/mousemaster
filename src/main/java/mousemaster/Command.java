@@ -252,5 +252,9 @@ public sealed interface Command {
 
     record SetCopyDestinationTo(String registerName) implements Command {}
     record SetPasteSourceTo(String registerName) implements Command {}
+    record StartRecording(String registerName) implements Command {}
+    record StopRecording(String registerName) implements Command {}
+    record PlayRegister(String registerName) implements Command {}
+    record ReplayRegister(String registerName) implements Command {}
 
 }

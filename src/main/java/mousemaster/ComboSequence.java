@@ -22,6 +22,24 @@ public record ComboSequence(List<MoveSet> moveSets, Set<Key> modifierKeys) {
         return moveSets.isEmpty();
     }
 
+    public boolean anyMoveHasMinDuration() {
+        for (MoveSet moveSet : moveSets) {
+            List<ComboMove> moves = new ArrayList<>();
+            switch (moveSet) {
+                case KeyMoveSet keyMoveSet -> {
+                    moves.addAll(keyMoveSet.requiredMoves());
+                    moves.addAll(keyMoveSet.optionalMoves());
+                    if (keyMoveSet.waitMove() != null)
+                        moves.add(keyMoveSet.waitMove());
+                }
+                case WaitMoveSet waitMoveSet -> moves.add(waitMoveSet.waitMove());
+            }
+            if (moves.stream().anyMatch(move -> move.duration().min().isPositive()))
+                return true;
+        }
+        return false;
+    }
+
     public boolean allWaitMoveSets() {
         return allWaitMoveSets(moveSets);
     }

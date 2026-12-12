@@ -236,7 +236,7 @@ public class Mousemaster {
         hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
                         configuration.fieldHistoryConfigurationByName(),
-                        configuration.textByRegisterName(),
+                        configuration.registerConfigurationByName(),
                         configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
@@ -274,10 +274,12 @@ public class Mousemaster {
         macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, keyboardManager,
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
+        keyboardManager.setMacroOutputParser(configuration.macroOutputParser());
         KeyboardState keyboardState = new KeyboardState(keyboardManager);
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(platform.overlay(), animationPlayer, hintManager,
-                comboWatcher::lastActiveApp, comboWatcher::multiplier);
+                comboWatcher::lastActiveApp, comboWatcher::multiplier,
+                keyboardManager::recordingKey);
         zoomManager = new ZoomManager(screenManager, hintManager, platform.overlay());
         // ComboWatcher is the sole broadcaster to ModeListeners: it broadcasts
         // on mode switch (delegated from ModeController) and on mode mutation.
@@ -298,6 +300,7 @@ public class Mousemaster {
         commandRunner.setModeController(modeController);
         keyboardManager.setModeController(modeController);
         commandRunner.setMacroPlayer(macroPlayer);
+        commandRunner.setKeyboardManager(keyboardManager);
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);
         modeController.switchMode(Mode.IDLE_MODE_NAME);

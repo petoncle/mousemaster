@@ -150,6 +150,12 @@ public class MacroPlayer {
         return macroSendingToOs != null;
     }
 
+    public boolean playing(ResolvedMacro macro) {
+        return macroSendingToOs != null && macroSendingToOs.macro == macro ||
+               Stream.concat(macrosToExecute.stream(), macrosSendingNothingToOs.stream())
+                     .anyMatch(inProgress -> inProgress.macro == macro);
+    }
+
     public boolean playing() {
         return macroSendingToOs != null || !macrosToExecute.isEmpty() ||
                !macrosSendingNothingToOs.isEmpty();

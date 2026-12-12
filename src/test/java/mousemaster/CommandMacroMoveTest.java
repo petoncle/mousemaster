@@ -61,7 +61,7 @@ class CommandMacroMoveTest {
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null, () -> new App("test.exe"),
                 keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
@@ -95,7 +95,7 @@ class CommandMacroMoveTest {
         AnimationPlayer animationPlayer =
                 new AnimationPlayer(configuration.animationConfigurationByName());
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
-                hintManager, comboWatcher::lastActiveApp, comboWatcher::multiplier);
+                hintManager, comboWatcher::lastActiveApp, comboWatcher::multiplier, () -> null);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
         comboWatcher.setComboListeners(List.of(indicatorManager));
         ModeController modeController = new ModeController(modeMap, mouseManager,

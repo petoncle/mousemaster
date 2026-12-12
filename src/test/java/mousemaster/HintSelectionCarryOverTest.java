@@ -190,7 +190,7 @@ class HintSelectionCarryOverTest {
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         return new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override

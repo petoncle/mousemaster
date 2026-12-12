@@ -104,7 +104,7 @@ class TypedKeyKeyboardTest {
         keyboardManager = new KeyboardManager(comboWatcher,
                 new HintManager(configuration.positionHistoryConfigurationByName(),
                         configuration.fieldHistoryConfigurationByName(),
-                        configuration.textByRegisterName(),
+                        configuration.registerConfigurationByName(),
                         configuration.patternConfigurationByName(),
                         null, null, overlay, null, null,
                         null, null, Instant::now),

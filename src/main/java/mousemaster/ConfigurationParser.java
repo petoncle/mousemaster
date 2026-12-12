@@ -70,10 +70,12 @@ public class ConfigurationParser {
                     DeleteFieldToPreviousObjectEnd::new, DeleteFieldToObjectStart::new,
                     DeleteFieldToObjectEnd::new);
     private static final List<String> vimModeProperties = vimModeProperties();
+    // The vim mode also adds to idle-mode, the mode that it goes back to.
     private static final Set<String> vimModeNames =
             vimModeProperties.stream()
                              .map(property -> propertyKey(property).split("\\.")[0])
-                             .filter(name -> name.endsWith("-mode"))
+                             .filter(name -> name.endsWith("-mode") &&
+                                             !name.equals(Mode.IDLE_MODE_NAME))
                              .collect(Collectors.toSet());
     // td { color: vimtext; }: a word after a colon and before a ; or a }
     private static final Pattern styleSheetColorAliasPattern =
@@ -544,7 +546,7 @@ public class ConfigurationParser {
         for (String historyName : historyNames)
             (isFieldHistoryName(historyName) ? fieldHistoryConfigurationByName :
                     positionHistoryConfigurationByName).put(historyName,
-                    new HistoryConfiguration(16, HistoryIsolation.NONE));
+                    new HistoryConfiguration(16, Isolation.NONE));
         Set<String> initiallySetVariables = new HashSet<>();
         Map<String, ModeBuilder> modeByName = new HashMap<>();
         Map<PropertyKey, Property<?>> propertyByKey = new HashMap<>();
@@ -554,7 +556,7 @@ public class ConfigurationParser {
         Map<PropertyKey, Set<PropertyKey>> childPropertiesByParentProperty =
                 new HashMap<>();
         Map<String, List<String>> parentModesByChildMode = new HashMap<>();
-        Map<String, String> textByRegisterName = new HashMap<>();
+        Map<String, RegisterConfiguration> registerConfigurationByName = new HashMap<>();
         Set<String> visitedPropertyKeys = new HashSet<>();
         for (String property : properties) {
             checkPropertyLineCorrectness(property, visitedPropertyKeys);
@@ -614,8 +616,8 @@ public class ConfigurationParser {
                     case "isolation" -> historyConfigurationByName.put(
                             historyName, new HistoryConfiguration(
                                     history.maxSize(),
-                                    parseHistoryIsolation(propertyKey,
-                                            propertyValue)));
+                                    parseIsolation(propertyKey, propertyValue,
+                                            List.of(Isolation.NONE, Isolation.ACTIVE_APP))));
                     default -> throw new IllegalArgumentException(
                             "Invalid " + historyKind + " property key " + propertyKey);
                 }
@@ -646,9 +648,16 @@ public class ConfigurationParser {
             }
             else if (isRegisterProperty(propertyKey)) {
                 int dotIndex = propertyKey.indexOf('.');
+                String registerName = propertyKey.substring(0, dotIndex);
+                RegisterConfiguration register = registerConfigurationByName.getOrDefault(
+                        registerName, new RegisterConfiguration("", Isolation.NONE));
                 switch (propertyKey.substring(dotIndex + 1)) {
-                    case "text" -> textByRegisterName.put(propertyKey.substring(0, dotIndex),
-                            propertyValue);
+                    case "text" -> registerConfigurationByName.put(registerName,
+                            new RegisterConfiguration(propertyValue, register.isolation()));
+                    case "isolation" -> registerConfigurationByName.put(registerName,
+                            new RegisterConfiguration(register.text(),
+                                    parseIsolation(propertyKey, propertyValue, List.of(
+                                            Isolation.NONE, Isolation.COMBO_COMPLETING_KEY))));
                     default -> throw new IllegalArgumentException(
                             "Invalid register property key " + propertyKey);
                 }
@@ -697,14 +706,7 @@ public class ConfigurationParser {
                 throw e2;
             }
         }
-        // Verify mode name references are valid.
-        for (String modeNameReference : modeReferences) {
-            if (modeNameReference.equals(Mode.PREVIOUS_MODE_FROM_HISTORY_STACK_IDENTIFIER))
-                continue;
-            if (!modeByName.containsKey(modeNameReference))
-                throw new IllegalArgumentException(
-                        "Definition of mode " + modeNameReference + " is missing");
-        }
+        checkModesDefined(modeReferences, modeByName.keySet());
         for (Map.Entry<PropertyKey, Set<PropertyKey>> entry :
                 childPropertiesByParentProperty.entrySet())
             if (!propertyByKey.containsKey(entry.getKey()))
@@ -913,8 +915,10 @@ public class ConfigurationParser {
         allComboAndMacroKeys.stream()
                             .filter(key -> BuiltInVirtualKey.screenFilter(key) != null)
                             .forEach(virtualKeys::add);
+        checkComboCompletingKeyRegisters(registerConfigurationByName, patternConfigurationByName,
+                modes);
         return new Configuration(positionHistoryConfigurationByName,
-                fieldHistoryConfigurationByName, textByRegisterName,
+                fieldHistoryConfigurationByName, registerConfigurationByName,
                 patternConfigurationByName, animationConfigurationByName,
                 new ModeMap(modes), logLevel, keyRedaction, logLastKeyEventsOnExit,
                 logToFile, hideConsole, activeKeyboardLayout,
@@ -924,7 +928,70 @@ public class ConfigurationParser {
                 declaredVirtualKeyNames.initiallyPressed()
                                        .stream()
                                        .map(keyResolver::resolve)
-                                       .collect(Collectors.toSet()));
+                                       .collect(Collectors.toSet()),
+                new MacroOutputParser(keyResolver, Set.copyOf(modeByName.keySet()),
+                        animationConfigurationByName, patternConfigurationByName.keySet()));
+    }
+
+    static void checkModesDefined(Set<String> modeNames, Set<String> definedModeNames) {
+        for (String modeName : modeNames) {
+            if (modeName.equals(Mode.PREVIOUS_MODE_FROM_HISTORY_STACK_IDENTIFIER))
+                continue;
+            if (!definedModeNames.contains(modeName))
+                throw new IllegalArgumentException(
+                        "Definition of mode " + modeName + " is missing");
+        }
+    }
+
+    /** A register with isolation=combo-completing-key has a text under each key: what reads the
+     *  text of a register cannot name it. */
+    private static void checkComboCompletingKeyRegisters(
+            Map<String, RegisterConfiguration> registerConfigurationByName,
+            Map<String, PatternConfiguration> patternConfigurationByName, Set<Mode> modes) {
+        Set<String> comboCompletingKeyRegisterNames = new HashSet<>();
+        registerConfigurationByName.forEach((registerName, register) -> {
+            if (register.isolation() != Isolation.COMBO_COMPLETING_KEY)
+                return;
+            if (!register.text().isEmpty())
+                throw new IllegalArgumentException("Invalid register property key " +
+                        registerName + ".text: " + registerName +
+                        " has isolation=combo-completing-key");
+            comboCompletingKeyRegisterNames.add(registerName);
+        });
+        patternConfigurationByName.forEach((patternName, pattern) -> {
+            if (comboCompletingKeyRegisterNames.contains(pattern.register()))
+                throw new IllegalArgumentException("Invalid pattern property key " +
+                        patternName + ".register: " + pattern.register() +
+                        " has isolation=combo-completing-key");
+        });
+        for (Mode mode : modes) {
+            if (comboCompletingKeyRegisterNames.contains(mode.fieldRegister()))
+                throw new IllegalArgumentException("Invalid property key " + mode.name() +
+                        ".field-register: " + mode.fieldRegister() +
+                        " has isolation=combo-completing-key");
+            for (List<Command> commands : mode.comboMap().commandsByCombo().values())
+                for (Command command : commands) {
+                    List<Command> registerCommands =
+                            command instanceof MacroCommand macroCommand ?
+                                    macroCommand.macro().moves()
+                                                .filter(CommandMacroMove.class::isInstance)
+                                                .map(move -> ((CommandMacroMove) move).command())
+                                                .toList() : List.of(command);
+                    for (Command registerCommand : registerCommands) {
+                        String registerName = switch (registerCommand) {
+                            case SetCopyDestinationTo setCopyDestinationTo ->
+                                    setCopyDestinationTo.registerName();
+                            case SetPasteSourceTo setPasteSourceTo ->
+                                    setPasteSourceTo.registerName();
+                            default -> null;
+                        };
+                        if (comboCompletingKeyRegisterNames.contains(registerName))
+                            throw new IllegalArgumentException("Invalid command of mode " +
+                                    mode.name() + ": " + registerName +
+                                    " has isolation=combo-completing-key");
+                    }
+                }
+        }
     }
 
     private static List<Combo> deriveSelectCombosFromHintSelectionKeys(ModeBuilder mode,
@@ -4749,15 +4816,17 @@ public class ConfigurationParser {
         };
     }
 
-    private static HistoryIsolation parseHistoryIsolation(String propertyKey,
-                                                          String propertyValue) {
-        return switch (propertyValue) {
-            case "none" -> HistoryIsolation.NONE;
-            case "active-app" -> HistoryIsolation.ACTIVE_APP;
-            default -> throw new IllegalArgumentException(
+    private static Isolation parseIsolation(String propertyKey, String propertyValue,
+                                            List<Isolation> isolations) {
+        List<String> isolationNames = isolations.stream()
+                .map(isolation -> isolation.name().toLowerCase().replace('_', '-'))
+                .toList();
+        int isolationIndex = isolationNames.indexOf(propertyValue);
+        if (isolationIndex == -1)
+            throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
-                    ": expected one of " + List.of("none", "active-app"));
-        };
+                    ": expected one of " + isolationNames);
+        return isolations.get(isolationIndex);
     }
 
     private static KeyRedaction parseKeyRedaction(String propertyKey,
@@ -4864,7 +4933,7 @@ public class ConfigurationParser {
     /**
      * The command of a name, written as in a property after the mode name: nudge.up, exit.
      */
-    private static Command command(
+    static Command command(
             String commandName, Set<String> modeReferences,
             Map<String, AnimationConfiguration> animationConfigurationByName,
             Set<String> patternNames) {
@@ -5166,6 +5235,14 @@ public class ConfigurationParser {
                     new SetCopyDestinationTo(checkedRegisterName(propertyName, argument));
             case "set-paste-source-to" ->
                     new SetPasteSourceTo(checkedRegisterName(propertyName, argument));
+            case "start-recording" ->
+                    new StartRecording(checkedRegisterName(propertyName, argument));
+            case "stop-recording" ->
+                    new StopRecording(checkedRegisterName(propertyName, argument));
+            case "play" ->
+                    new PlayRegister(checkedRegisterName(propertyName, argument));
+            case "replay" ->
+                    new ReplayRegister(checkedRegisterName(propertyName, argument));
             case "exit" -> new Exit();
             case "restart" -> new Restart();
             case "noop" -> new Noop(argument == null ? "" : argument);
@@ -6065,7 +6142,8 @@ public class ConfigurationParser {
                 "write", "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
                 "complete", "set-copy-destination-to",
-                "set-paste-source-to", "exit", "restart", "noop", "set-variable", "unset-variable",
+                "set-paste-source-to", "start-recording", "stop-recording", "play",
+                "replay", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();

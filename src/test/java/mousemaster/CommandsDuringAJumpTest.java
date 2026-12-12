@@ -78,7 +78,7 @@ class CommandsDuringAJumpTest {
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
                 () -> new App(activeApp), keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);

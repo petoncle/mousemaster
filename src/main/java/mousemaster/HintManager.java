@@ -63,7 +63,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PositionHistory currentPositionHistory;
     private final Map<String, HistoryConfiguration> positionHistoryConfigurationByName;
     private final Map<String, HistoryConfiguration> fieldHistoryConfigurationByName;
-    private final Map<String, String> textByRegisterName;
+    private final Map<String, RegisterConfiguration> registerConfigurationByName;
+    private final Map<String, String> textByRegisterName = new HashMap<>();
+    private final Map<String, Map<Key, String>> textByKeyByRegisterName = new HashMap<>();
     private final Map<String, PatternConfiguration> patternConfigurationByName;
     private String copyDestinationRegister = clipboardRegister;
     private String pasteSourceRegister = clipboardRegister;
@@ -190,7 +192,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     public HintManager(
             Map<String, HistoryConfiguration> positionHistoryConfigurationByName,
             Map<String, HistoryConfiguration> fieldHistoryConfigurationByName,
-            Map<String, String> textByRegisterName,
+            Map<String, RegisterConfiguration> registerConfigurationByName,
             Map<String, PatternConfiguration> patternConfigurationByName,
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
@@ -198,7 +200,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             KeyRedactor keyRedactor, Vision vision, Clock clock) {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
         this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
-        this.textByRegisterName = new HashMap<>(textByRegisterName);
+        this.registerConfigurationByName = registerConfigurationByName;
+        registerConfigurationByName.forEach(
+                (registerName, register) -> textByRegisterName.put(registerName, register.text()));
         this.patternConfigurationByName = patternConfigurationByName;
         this.screenManager = screenManager;
         this.mouseManager = mouseManager;
@@ -2642,6 +2646,18 @@ public class HintManager implements ModeListener, MousePositionListener {
         return registerName == null ? "" : textByRegisterName.getOrDefault(registerName, "");
     }
 
+    public String registerText(String registerName, Key comboCompletingKey) {
+        if (!comboCompletingKeyIsolated(registerName))
+            return registerText(registerName);
+        return textByKeyByRegisterName.getOrDefault(registerName, Map.of())
+                                      .getOrDefault(comboCompletingKey, "");
+    }
+
+    private boolean comboCompletingKeyIsolated(String registerName) {
+        RegisterConfiguration register = registerConfigurationByName.get(registerName);
+        return register != null && register.isolation() == Isolation.COMBO_COMPLETING_KEY;
+    }
+
     public void writeField(String typedText) {
         if (fieldText == null || typedText.isEmpty())
             return;
@@ -2719,6 +2735,14 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void setRegisterText(String registerName, String text, Platform platform) {
         if (registerName.equals(clipboardRegister))
             platform.setClipboardText(text);
+        else
+            setRegisterText(registerName, null, text);
+    }
+
+    public void setRegisterText(String registerName, Key comboCompletingKey, String text) {
+        if (comboCompletingKeyIsolated(registerName))
+            textByKeyByRegisterName.computeIfAbsent(registerName, name -> new HashMap<>())
+                                   .put(comboCompletingKey, text);
         else if (registerName.equals(fieldRegister))
             setFieldText(new FieldText(text, text.length(), text.length()), true);
         else
@@ -4257,11 +4281,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                 key1 -> new PositionHistory(key1, configuration.maxSize()));
     }
 
-    private static HistoryIsolationKey isolationKey(HistoryIsolation isolation,
+    private static HistoryIsolationKey isolationKey(Isolation isolation,
                                                     Supplier<App> activeApp) {
         return switch (isolation) {
             case NONE -> new NoneHistoryIsolationKey();
             case ACTIVE_APP -> new ActiveAppHistoryIsolationKey(activeApp.get());
+            case COMBO_COMPLETING_KEY -> throw new IllegalStateException(
+                    "The parser gives no history isolation=combo-completing-key");
         };
     }
 

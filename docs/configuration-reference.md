@@ -199,7 +199,8 @@ color-alias.vimaccent=#FF8800
 
 - mousemaster adds the vim mode when the configuration names one of its modes. It drops each vim
   mode that `idle-mode` cannot reach.
-- `vim-mode` and `vim-text-hint-mode` go back to `idle-mode`.
+- `vim-mode` and `vim-text-hint-mode` go back to `idle-mode`, where a recording of the vim mode
+  stops.
 - The names that start with `vim` belong to the vim mode: its modes, aliases, virtual keys,
   patterns and registers.
 - A property of the vim mode cannot be set again, but its aliases can. An alias of the
@@ -212,6 +213,7 @@ color-alias.vimaccent=#FF8800
 |---------------------------------|-------------------------------------------------------|------------------------------------------------------------------------|
 | `key-alias.vimjumpkey`          | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | The keys of the labels of a jump and of the text hints.                |
 | `key-alias.vimallmatcheskey`   | `a s d f g h j k l q w e t y u i o p z x v b n`       | The keys of the labels of `g a`. It has no c, r or m: these keys click. |
+| `key-alias.vimrecordingkey`    | `vimletter vimdigit`                                  | The keys that name a recording after `q` and `@`.                      |
 | `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
 | `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
@@ -2518,6 +2520,47 @@ is pressed while `search-field-history` has no text.
 
 A text from the history is one step for `undo.field`. An edit of it starts a new cycle from the
 edited text: the saved text does not change.
+
+### Record and play
+
+A recording keeps the keys that you type as the text of a register. `play` plays the text of a
+register: the keys of a recording, or a text of the configuration.
+
+```properties
+key-alias.letter=a b c d e f g h i j k l m n o p q r s t u v w x y z
+macro-register.isolation=combo-completing-key
+normal-mode.start-recording.macro-register=_{leftalt} +letter
+normal-mode.stop-recording.macro-register=_{isrecording} +f12
+normal-mode.play.macro-register=_{rightalt} +letter
+```
+
+- **`<register>.isolation`**: `none`, the default, gives the register one text.
+  `combo-completing-key` gives it one text under each key: each command uses the text under the
+  key that completes its combo. Alt+A records under A. A register with `combo-completing-key` has
+  no `text`, and it is not the register of a field or of a pattern, a copy destination or a paste
+  source.
+- **`start-recording.<register>`**: Starts a recording. A recording that runs stops first.
+- **`stop-recording.<register>`**: Stops the recording of the register and puts its keys into the
+  register. A recording with no key leaves the register as it is.
+- **`play.<register>`**: Plays the text of the register as the output of a [macro](#macros). With
+  a [multiplier](#multiplier) n, it plays it n times.
+- **`replay.<register>`**: If the last `play` was of the register, plays the register again: with
+  `combo-completing-key`, the text under the key of that play.
+
+Rules:
+
+- The key event that starts a recording and the one that stops it are not in it, and neither are
+  the keys of a macro or of a `play`. The release of a key pressed before the start is not in it,
+  and the text releases at its end each key that is pressed then.
+- The text is a macro output: `#key` for a press, `~key` for a release, and `key` for a press
+  that its release follows. Between two key events, it waits as long as you did only when time
+  completed or ended a combo, as a hold does.
+- A text of the configuration can hold each move of a macro output, `@command` too:
+  `macro-register.text=@nudge-target.down`.
+- A `play` starts once no key is pressed: a pressed key would combine with its keys, as Shift does
+  with l. Until it ends, the key events of the keyboard wait.
+- `isrecording` is pressed while a recording runs. `{recordingkey}` in the [text](#text) of an
+  indicator layer shows the key that the recording goes under, with `combo-completing-key`.
 
 ## Patterns
 

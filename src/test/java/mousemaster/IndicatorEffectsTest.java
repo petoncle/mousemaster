@@ -81,7 +81,7 @@ class IndicatorEffectsTest {
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
@@ -105,7 +105,7 @@ class IndicatorEffectsTest {
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         commandRunner.setAnimationPlayer(animationPlayer);
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                () -> new App("test.exe"), comboWatcher::multiplier);
+                () -> new App("test.exe"), comboWatcher::multiplier, () -> null);
         comboWatcher.setModeListeners(List.of(hintManager, indicatorManager));
         comboWatcher.setComboListeners(List.of(indicatorManager));
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
@@ -131,6 +131,11 @@ class IndicatorEffectsTest {
         comboWatcher.updateBuiltInVirtualKeys(
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
                 new KeyboardState(null) {
+                    @Override
+                    public boolean recordingRunning() {
+                        return false;
+                    }
+
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;

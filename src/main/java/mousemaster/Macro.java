@@ -70,6 +70,43 @@ public record Macro(String name, MacroSequence output,
                 outputAliasAllKeys);
     }
 
+    public static String outputString(MacroSequence output) {
+        List<String> tokens = new ArrayList<>();
+        List<MacroParallel> parallels = output.parallels();
+        for (int parallelIndex = 0; parallelIndex < parallels.size(); parallelIndex++) {
+            MacroParallel parallel = parallels.get(parallelIndex);
+            List<MacroMove> moves = parallel.moves();
+            for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
+                MacroMove move = moves.get(moveIndex);
+                MacroMove nextMove = moveIndex + 1 < moves.size() ? moves.get(moveIndex + 1) : null;
+                if (move instanceof KeyMacroMove keyMove && isTap(keyMove, nextMove)) {
+                    tokens.add(keyMove.keyOrAlias().toString());
+                    moveIndex++;
+                }
+                else
+                    tokens.add(switch (move) {
+                        case KeyMacroMove keyMove -> keyMove.toString();
+                        case StringMacroMove stringMove ->
+                                "'" + withUnicodeEscapes(stringMove.string()) + "'";
+                        case CommandMacroMove commandMove -> commandMove.toString();
+                    });
+            }
+            if (parallelIndex < parallels.size() - 1 || parallel.duration().isPositive())
+                tokens.add("wait-" + parallel.duration().toMillis());
+        }
+        return String.join(" ", tokens);
+    }
+
+    private static boolean isTap(KeyMacroMove move, MacroMove nextMove) {
+        return nextMove instanceof KeyMacroMove nextKeyMove &&
+               move.destination() == MacroMoveDestination.MOUSEMASTER &&
+               nextKeyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
+               move.press() && !nextKeyMove.press() && !move.negated() &&
+               !nextKeyMove.negated() && nextKeyMove.keyOrAlias().equals(move.keyOrAlias()) &&
+               // A token that starts with ' is a string.
+               !move.keyOrAlias().toString().startsWith("'");
+    }
+
     private static List<String> tokenize(String string) {
         List<String> tokens = new ArrayList<>();
         int i = 0;
@@ -109,6 +146,21 @@ public record Macro(String name, MacroSequence output,
                 sb.append(s.charAt(i));
                 i++;
             }
+        }
+        return sb.toString();
+    }
+
+    private static String withUnicodeEscapes(String string) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < string.length(); i++) {
+            char c = string.charAt(i);
+            boolean endsTheString = c == '\'';
+            boolean startsAnEscape =
+                    c == '\\' && i + 1 < string.length() && string.charAt(i + 1) == 'u';
+            if (endsTheString || startsAnEscape)
+                sb.append(String.format("\\u%04x", (int) c));
+            else
+                sb.append(c);
         }
         return sb.toString();
     }

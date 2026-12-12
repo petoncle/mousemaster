@@ -47,6 +47,13 @@ public class KeyboardManager {
     private final Map<Key, Eat> eatenKeys = new LinkedHashMap<>();
     private MacroPlayer macroPlayer;
     private ModeController modeController;
+    private MacroOutputParser macroOutputParser;
+    private Recording recording;
+    private String replayRegisterName;
+    private Key replayComboCompletingKey;
+    private ResolvedMacro submittedRegisterTextMacro;
+    private ResolvedMacro pendingRegisterTextMacro;
+    private int pendingPlayCount;
     /**
      * Set when a key press is unhandled in the current mode. This persists across
      * key releases so that briefly-pressed unhandled keys are not missed by the
@@ -80,6 +87,10 @@ public class KeyboardManager {
         this.modeController = modeController;
     }
 
+    public void setMacroOutputParser(MacroOutputParser macroOutputParser) {
+        this.macroOutputParser = macroOutputParser;
+    }
+
     public void clipboardChanged(String clipboardText) {
         comboWatcher.setClipboardLinesVirtualKeyPressed(clipboardText.endsWith("\n"));
     }
@@ -98,6 +109,7 @@ public class KeyboardManager {
             reset();
         }
         else {
+            submitPendingRegisterTextMacro();
             replayBufferedKeyEvents();
             keyRepeat.update();
             updateCombos(delta);
@@ -126,6 +138,11 @@ public class KeyboardManager {
         if (expiredCombos.preparationIsNotPrefixAnymore())
             regurgitatePressedKeys();
         ComboWatcherUpdateResult watcherUpdateResult = comboWatcher.update(delta);
+        if (recording != null && (!expiredCombos.combos().isEmpty() ||
+                                  watcherUpdateResult.completedCombos().stream().anyMatch(
+                                          comboAndMatch -> comboAndMatch.combo().sequence()
+                                                                        .anyMoveHasMinDuration())))
+            recording.keepWait();
         if (!watcherUpdateResult.completedCombos().isEmpty()) {
             markOtherKeysOfTheseCombosAsCompleted(
                     watcherUpdateResult.completedCombos(),
@@ -192,14 +209,16 @@ public class KeyboardManager {
      */
     public boolean keyEvent(KeyEvent keyEvent) {
         if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
-            !bufferedKeyEvents.isEmpty()) {
+            registerTextPlaying() || !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
             bufferedKeyEvents.add(keyEvent);
             return true;
         }
         runEntryCombos();
         boolean deferred = macroPlayer.osMovesWaiting();
+        Recording recordingBeforeKeyEvent = recording;
         boolean eaten = processKeyEvent(keyEvent);
+        recordKeyEvent(recordingBeforeKeyEvent, keyEvent);
         if (eaten) {
             if (keyEvent.isRelease())
                 keysPressedInOs.remove(keyEvent.key());
@@ -218,11 +237,15 @@ public class KeyboardManager {
         boolean pressesDropped = keyEventsWaitingForScan &&
                 !hintManager.bufferingKeyEvents() && hintManager.overlayScanFailed();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
-               !comboWatcher.waitingForJump() && !macroPlayer.playingParallel()) {
+               !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
+               !registerTextPlaying()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             if (!pressesDropped ||
-                keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key()))
+                keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key())) {
+                Recording recordingBeforeKeyEvent = recording;
                 replayKeyEvent(keyEvent, true);
+                recordKeyEvent(recordingBeforeKeyEvent, keyEvent);
+            }
         }
         if (bufferedKeyEvents.isEmpty())
             keyEventsWaitingForScan = false;
@@ -232,6 +255,79 @@ public class KeyboardManager {
      *  after a wheel event. */
     public boolean waitingForHints() {
         return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
+    }
+
+    private void recordKeyEvent(Recording recordingBeforeKeyEvent, KeyEvent keyEvent) {
+        if (recordingBeforeKeyEvent != null && recordingBeforeKeyEvent == recording)
+            recordingBeforeKeyEvent.add(keyEvent);
+    }
+
+    public boolean recordingRunning() {
+        return recording != null;
+    }
+
+    public Key recordingKey() {
+        return recording == null ? null : recording.comboCompletingKey();
+    }
+
+    public void startRecording(String registerName, KeyEvent comboCompletingKeyEvent) {
+        if (recording != null)
+            stopRecording(recording.registerName());
+        recording = new Recording(registerName,
+                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key());
+    }
+
+    public void stopRecording(String registerName) {
+        if (recording == null || !recording.registerName().equals(registerName))
+            return;
+        if (!recording.empty())
+            hintManager.setRegisterText(registerName, recording.comboCompletingKey(),
+                    recording.text());
+        recording = null;
+    }
+
+    public void playRegister(String registerName, KeyEvent comboCompletingKeyEvent,
+                              int multiplier) {
+        replayRegisterName = registerName;
+        replayComboCompletingKey =
+                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key();
+        playRegisterText(registerName, replayComboCompletingKey, multiplier);
+    }
+
+    public void replayRegister(String registerName, int multiplier) {
+        if (registerName.equals(replayRegisterName))
+            playRegisterText(registerName, replayComboCompletingKey, multiplier);
+    }
+
+    private void playRegisterText(String registerName, Key comboCompletingKey, int multiplier) {
+        String text = hintManager.registerText(registerName, comboCompletingKey);
+        if (text.isEmpty())
+            return;
+        Macro macro;
+        try {
+            macro = macroOutputParser.parse(registerName, text);
+        }
+        catch (IllegalArgumentException e) {
+            logger.warn("Unable to play the text of " + registerName + ": " +
+                        e.getMessage());
+            return;
+        }
+        pendingRegisterTextMacro = macro.resolve(new AliasResolution(Map.of()));
+        pendingPlayCount = Math.max(1, multiplier);
+    }
+
+    private void submitPendingRegisterTextMacro() {
+        // A pressed key would combine with the played keys, as Shift does with l.
+        if (pendingRegisterTextMacro == null || !currentlyPressedKeys.isEmpty())
+            return;
+        submittedRegisterTextMacro = pendingRegisterTextMacro;
+        pendingRegisterTextMacro = null;
+        macroPlayer.submit(submittedRegisterTextMacro, null, pendingPlayCount);
+    }
+
+    private boolean registerTextPlaying() {
+        return submittedRegisterTextMacro != null &&
+               macroPlayer.playing(submittedRegisterTextMacro);
     }
 
     /** A key event of a macro runs as a key event of the keyboard. The macro gave the OS its

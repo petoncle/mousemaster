@@ -35,6 +35,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private final HintManager hintManager;
     private final Supplier<App> activeApp;
     private final IntSupplier multiplier;
+    private final Supplier<Key> recordingKey;
     private Mode currentMode;
     private Mode resolvedMode;
     private boolean drawPending;
@@ -57,13 +58,14 @@ public class IndicatorManager implements ModeListener, ComboListener {
 
     public IndicatorManager(Overlay overlay, AnimationPlayer animationPlayer,
                             HintManager hintManager, Supplier<App> activeApp,
-                            IntSupplier multiplier) {
+                            IntSupplier multiplier, Supplier<Key> recordingKey) {
         this.overlay = overlay;
         this.animationPlayer = animationPlayer;
         animationConfigurationByName = animationPlayer.animationConfigurationByName();
         this.hintManager = hintManager;
         this.activeApp = activeApp;
         this.multiplier = multiplier;
+        this.recordingKey = recordingKey;
     }
 
     /** The layer as it was when anchored, and the points that its positions resolved to then.
@@ -392,6 +394,11 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (joinedText.contains(IndicatorLayerConfiguration.savedHintCountPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.savedHintCountPlaceholder,
                     String.valueOf(hintManager.savedHintCount()));
+        if (joinedText.contains(IndicatorLayerConfiguration.recordingKeyPlaceholder)) {
+            Key key = recordingKey.get();
+            textByPlaceholder.put(IndicatorLayerConfiguration.recordingKeyPlaceholder,
+                    key == null ? "" : htmlText(key.name()));
+        }
         if (joinedText.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.copiedTextPlaceholder,
                     hintManager.copiedText().lines().map(IndicatorManager::htmlText)

@@ -99,7 +99,8 @@ class VimModeTest {
             String[] keyParts = property.split("=", 2)[0].split("\\.");
             String name = List.of("key-alias", "color-alias", "virtual-key").contains(keyParts[0]) ?
                     keyParts[1] : keyParts[0];
-            assertTrue(name.startsWith("vim") || name.startsWith("_vim"), property);
+            assertTrue(name.startsWith("vim") || name.startsWith("_vim") ||
+                       name.equals(Mode.IDLE_MODE_NAME), property);
         }
     }
 

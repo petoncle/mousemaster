@@ -59,7 +59,7 @@ class MacroModeSwitchTest {
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null, () -> new App("test.exe"),
                 keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
@@ -88,7 +88,7 @@ class MacroModeSwitchTest {
         keyboardManager.setMacroPlayer(macroPlayer);
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                comboWatcher::lastActiveApp, comboWatcher::multiplier);
+                comboWatcher::lastActiveApp, comboWatcher::multiplier, () -> null);
         ModeListener modeRecorder = new ModeListener() {
             @Override
             public void modeChanged(Mode newMode) {

@@ -1,5 +1,5 @@
 package mousemaster;
 
-public record HistoryConfiguration(int maxSize, HistoryIsolation isolation) {
+public record HistoryConfiguration(int maxSize, Isolation isolation) {
 
 }

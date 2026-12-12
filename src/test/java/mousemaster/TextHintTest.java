@@ -241,7 +241,7 @@ class TextHintTest {
                                 (Map<Point, HintRectangles>) args[2]);
                     return null;
                 }), animationPlayer, hintManager, () -> new App("test.exe"),
-                () -> 0);
+                () -> 0, () -> null);
         indicatorManager.modeChanged(mode);
         indicatorManager.update(0);
         return drawnIndicators.getLast().layerByName().get("lens-indicator").text();
@@ -1001,7 +1001,7 @@ class TextHintTest {
         MouseManager mouseManager =
                 new MouseManager(screenManager, proxy(MouseController.class));
         HintManager hintManager = new HintManager(Map.of(), Map.of(),
-                configuration.textByRegisterName(), configuration.patternConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null,
                 () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE),
                 new Vision(overlay, () -> (captures, language, engine) -> {

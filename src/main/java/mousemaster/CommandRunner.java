@@ -11,6 +11,7 @@ public class CommandRunner {
     private final HintManager hintManager;
     private final Platform platform;
     private MacroPlayer macroPlayer;
+    private KeyboardManager keyboardManager;
     private AnimationPlayer animationPlayer;
 
     public CommandRunner(MouseManager mouseManager, HintManager hintManager,
@@ -26,6 +27,10 @@ public class CommandRunner {
 
     public void setMacroPlayer(MacroPlayer macroPlayer) {
         this.macroPlayer = macroPlayer;
+    }
+
+    public void setKeyboardManager(KeyboardManager keyboardManager) {
+        this.keyboardManager = keyboardManager;
     }
 
     public void setAnimationPlayer(AnimationPlayer animationPlayer) {
@@ -99,7 +104,8 @@ public class CommandRunner {
                command instanceof NudgeHotspotsUp || command instanceof NudgeHotspotsDown ||
                command instanceof NudgeHotspotsLeft || command instanceof NudgeHotspotsRight ||
                command instanceof NudgeWheelUp || command instanceof NudgeWheelDown ||
-               command instanceof NudgeWheelLeft || command instanceof NudgeWheelRight;
+               command instanceof NudgeWheelLeft || command instanceof NudgeWheelRight ||
+               command instanceof PlayRegister || command instanceof ReplayRegister;
     }
 
     public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
@@ -333,6 +339,16 @@ public class CommandRunner {
                     hintManager.setCopyDestinationTo(setCopyDestinationTo.registerName());
             case SetPasteSourceTo setPasteSourceTo ->
                     hintManager.setPasteSourceTo(setPasteSourceTo.registerName());
+            case StartRecording startRecording ->
+                    keyboardManager.startRecording(startRecording.registerName(),
+                            comboCompletingKeyEvent);
+            case StopRecording stopRecording ->
+                    keyboardManager.stopRecording(stopRecording.registerName());
+            case PlayRegister playRegister ->
+                    keyboardManager.playRegister(playRegister.registerName(),
+                            comboCompletingKeyEvent, multiplier);
+            case ReplayRegister replayRegister ->
+                    keyboardManager.replayRegister(replayRegister.registerName(), multiplier);
             case CycleNextFieldText cycleNextFieldText ->
                     hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(),
                             true, multiplier, false);
