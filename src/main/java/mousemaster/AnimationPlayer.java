@@ -1,6 +1,5 @@
 package mousemaster;
 
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -10,13 +9,21 @@ import java.util.Set;
 public class AnimationPlayer {
 
     private final Map<String, AnimationConfiguration> animationConfigurationByName;
-    private final Map<String, Double> elapsedTimeByAnimationName = new HashMap<>();
+    private final Map<String, Long> startTimeByAnimationName = new HashMap<>();
     private final Set<String> runningAnimationNames = new HashSet<>();
     private final Set<String> startedAnimationNames = new HashSet<>();
     private Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath = Map.of();
     private Mode animatedMode;
+    private long updateTime;
+    private long previousUpdateTime;
 
-    public record RunningTimeline(Timeline timeline, double elapsedTime, Object current) {
+    /** The start time is null until the update after the start of the animation. */
+    public record RunningTimeline(Timeline timeline, Long startTime, Object current) {
+
+        public double elapsedTime(long time) {
+            return startTime == null ? 0 : (time - startTime) / 1e9;
+        }
+
     }
 
     public AnimationPlayer(Map<String, AnimationConfiguration> animationConfigurationByName) {
@@ -24,7 +31,7 @@ public class AnimationPlayer {
     }
 
     public void start(String animationName) {
-        elapsedTimeByAnimationName.put(animationName, 0d);
+        startTimeByAnimationName.remove(animationName);
         runningAnimationNames.add(animationName);
         startedAnimationNames.add(animationName);
     }
@@ -34,20 +41,17 @@ public class AnimationPlayer {
     }
 
     /** An animation started since the last update starts its clock at this one, so the work
-     *  of the frame that started it takes none of its time. */
-    public void update(double delta) {
-        for (String animationName : List.copyOf(runningAnimationNames)) {
-            if (ended(animationName, elapsedTime(animationName)))
+     *  of the frame that started it takes none of its time. The time is a System.nanoTime()
+     *  reading. */
+    public void update(long time) {
+        for (String animationName : List.copyOf(runningAnimationNames))
+            if (animationConfigurationByName.get(animationName).ended(elapsedTime(animationName)))
                 runningAnimationNames.remove(animationName);
-            else if (!startedAnimationNames.contains(animationName))
-                elapsedTimeByAnimationName.merge(animationName, delta, Double::sum);
-        }
+        previousUpdateTime = updateTime;
+        updateTime = time;
+        for (String animationName : startedAnimationNames)
+            startTimeByAnimationName.put(animationName, updateTime);
         startedAnimationNames.clear();
-    }
-
-    public boolean ended(String animationName, double elapsedTime) {
-        Integer repeatCount = animationConfigurationByName.get(animationName).repeatCount();
-        return repeatCount != null && elapsedTime >= repeatCount * cycleSeconds(animationName);
     }
 
     public Set<String> animationNames() {
@@ -58,28 +62,33 @@ public class AnimationPlayer {
         return runningAnimationNames.contains(animationName);
     }
 
-    public double elapsedTime(String animationName) {
-        return elapsedTimeByAnimationName.get(animationName);
+    public long updateTime() {
+        return updateTime;
     }
 
-    public double progress(String animationName, double elapsedTime) {
-        AnimationConfiguration animation = animationConfigurationByName.get(animationName);
-        double cycles = elapsedTime / cycleSeconds(animationName);
-        boolean ended = ended(animationName, elapsedTime);
-        long cycle = ended ? animation.repeatCount() - 1 : (long) cycles;
-        double progress = ended ? 1 : cycles - cycle;
-        boolean backward =
-                animation.direction() == AnimationDirection.ALTERNATE && cycle % 2 == 1;
-        return backward ? 1 - progress : progress;
+    public Long startTime(String animationName) {
+        return startTimeByAnimationName.get(animationName);
     }
 
-    /** The running timeline with its new elapsed time, or null when the timeline starts: it is
+    /** Whether the timeline reached its end by the previous update. */
+    public boolean ended(RunningTimeline runningTimeline) {
+        return animationConfigurationByName.get(runningTimeline.timeline().animationName())
+                                           .ended(runningTimeline.elapsedTime(previousUpdateTime));
+    }
+
+    private double elapsedTime(String animationName) {
+        Long startTime = startTimeByAnimationName.get(animationName);
+        return startTime == null ? 0 : (updateTime - startTime) / 1e9;
+    }
+
+    /** The running timeline with its new start time, or null when the timeline starts: it is
      *  new, another one, or its animation started again. */
     public RunningTimeline runOn(RunningTimeline runningTimeline, Timeline timeline) {
-        double elapsedTime = elapsedTime(timeline.animationName());
+        Long startTime = startTime(timeline.animationName());
         return runningTimeline != null && timeline.equals(runningTimeline.timeline()) &&
-               elapsedTime >= runningTimeline.elapsedTime() ?
-                new RunningTimeline(timeline, elapsedTime, runningTimeline.current()) : null;
+               (runningTimeline.startTime() == null ||
+                runningTimeline.startTime().equals(startTime)) ?
+                new RunningTimeline(timeline, startTime, runningTimeline.current()) : null;
     }
 
     public Mode animate(Mode mode, String fieldName) {
@@ -95,29 +104,23 @@ public class AnimationPlayer {
             RunningTimeline runningTimeline =
                     runOn(runningTimelineByPropertyPath.get(propertyPath), timeline);
             if (runningTimeline == null)
-                runningTimeline = new RunningTimeline(timeline, elapsedTime(animationName),
+                runningTimeline = new RunningTimeline(timeline, startTime(animationName),
                         ModePropertyMutator.getModeProperty(animatedMode == null ? mode :
                                 animatedMode, propertyPath.fieldNames()));
             newRunningTimelineByPropertyPath.put(propertyPath, runningTimeline);
+            AnimationConfiguration animationConfiguration =
+                    animationConfigurationByName.get(animationName);
             newAnimatedMode = newAnimatedMode.mutate(propertyPath, timeline.valueAt(
-                    progress(animationName, runningTimeline.elapsedTime()), duration(animationName),
-                    runningTimeline.current()));
+                    animationConfiguration.progress(runningTimeline.elapsedTime(updateTime)),
+                    animationConfiguration.duration(), runningTimeline.current()));
         }
         runningTimelineByPropertyPath = newRunningTimelineByPropertyPath;
         animatedMode = newAnimatedMode;
         return newAnimatedMode;
     }
 
-    public Duration duration(String animationName) {
-        return animationConfigurationByName.get(animationName).duration();
-    }
-
-    public AnimationOverlap overlap(String animationName) {
-        return animationConfigurationByName.get(animationName).overlap();
-    }
-
-    private double cycleSeconds(String animationName) {
-        return duration(animationName).toNanos() / 1e9;
+    public Map<String, AnimationConfiguration> animationConfigurationByName() {
+        return animationConfigurationByName;
     }
 
 }

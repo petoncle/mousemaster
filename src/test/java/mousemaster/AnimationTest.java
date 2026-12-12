@@ -6,12 +6,14 @@ import mousemaster.platform.UiAutomation;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -24,9 +26,13 @@ class AnimationTest {
     private HintManager hintManager;
     private IndicatorManager indicatorManager;
     private final List<IndicatorLayerConfiguration> drawn = new ArrayList<>();
+    private IndicatorSnapshot drawnSnapshot;
     private IndicatorConfiguration drawnIndicator;
     private Map<IndicatorLayerCopyKey, IndicatorConfiguration> drawnIndicatorByCopyKey;
+    private Map<IndicatorLayerCopyKey, IndicatorSnapshot.IndicatorLayerCopy> drawnCopyByKey;
     private final List<Set<String>> anchored = new ArrayList<>();
+    private Map<String, LayerAnchor> drawnLayerAnchorByLayerName = Map.of();
+    private int anchorCount;
 
     @SuppressWarnings("unchecked")
     private void load(String... lines) {
@@ -40,16 +46,32 @@ class AnimationTest {
                                                     .keyPrecondition()
                                                     .pressedKeyPrecondition()
                                                     .allKeys());
+        Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(
                 Overlay.class.getClassLoader(), new Class<?>[] {Overlay.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("setIndicator")) {
-                        drawnIndicator = (IndicatorConfiguration) args[0];
+                        IndicatorSnapshot snapshot = (IndicatorSnapshot) args[0];
+                        drawnSnapshot = snapshot;
+                        Set<String> layerNames =
+                                new HashSet<>(snapshot.layerAnchorByLayerName().keySet());
+                        layerNames.removeIf(layerName ->
+                                snapshot.layerAnchorByLayerName().get(layerName).equals(
+                                        drawnLayerAnchorByLayerName.get(layerName)));
+                        anchored.add(layerNames);
+                        drawnLayerAnchorByLayerName = snapshot.layerAnchorByLayerName();
+                        drawnIndicator = snapshot.indicator(animationPlayer.updateTime());
                         drawnIndicatorByCopyKey =
-                                (Map<IndicatorLayerCopyKey, IndicatorConfiguration>) args[1];
+                                snapshot.indicatorByCopyKey(animationPlayer.updateTime());
+                        drawnCopyByKey = snapshot.copyByKey();
                         drawn.add(drawnIndicator.layerByName().get("indicator"));
-                        anchored.add((Set<String>) args[2]);
                     }
+                    else if (method.getName().equals("layerAnchor"))
+                        return new LayerAnchor(new Rectangle(anchorCount++, 0, 1, 1),
+                                new Point(0, 0), screen, Set.of(screen),
+                                (Map<IndicatorPosition, List<Point>>) args[0],
+                                (Map<Area, Rectangle>) args[1],
+                                (Map<Point, HintRectangles>) args[2]);
                     else if (method.getName().equals("hideIndicator"))
                         drawn.add(null);
                     return null;
@@ -97,7 +119,7 @@ class AnimationTest {
 
     private void tick(double delta) {
         now = now.plusNanos((long) (delta * 1e9));
-        animationPlayer.update(delta);
+        animationPlayer.update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         comboWatcher.update(delta);
         comboWatcher.updateBuiltInVirtualKeys(
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
@@ -165,12 +187,107 @@ class AnimationTest {
     }
 
     @Test
-    void theFrameAtTheEndOfAnAnimationIsDrawn() {
-        load("grow-animation.duration-millis=100",
+    void aSnapshotStaysEqualWhileOnlyTheTimeAndTheMouseChange() {
+        load("grow-animation.duration-millis=1000",
+                "grow-animation.repeat=loop",
                 "idle-mode.start.grow-animation=+a",
                 "idle-mode.indicator.enabled=true",
                 "idle-mode.indicator.size=26 | _{growanimation} -> 0% 10; 100% 50");
         tap("a");
+        tick(0);
+        tick(0.02);
+        IndicatorSnapshot snapshot = drawnSnapshot;
+        double size = drawnSize();
+        hintManager.mouseMoved(500, 500);
+        tick(0.02);
+        assertEquals(snapshot, drawnSnapshot);
+        assertNotEquals(size, drawnSize());
+    }
+
+    @Test
+    void currentIsTheValueShownWhenTheAnimationStartsAgainAfterALongTurn() {
+        load("grow-animation.duration-millis=100",
+                "idle-mode.start.grow-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{growanimation} -> 0% current; 100% 50");
+        tap("a");
+        tick(0);
+        tick(0.02);
+        tap("a");
+        tick(0.05);
+        // 70% of the way from 26 to 50.
+        assertEquals(42.8, drawnSize(), 1e-9);
+    }
+
+    @Test
+    void anAnimationThatADrawShowedBeforeItsFirstUpdatePlaysFromThatUpdate() {
+        load("grow-animation.duration-millis=100",
+                "idle-mode.start.grow-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.fill-color=#FF0000 | _{a} -> #00FF00",
+                "idle-mode.indicator.size=26 | _{growanimation} -> 0% 10; 100% 50");
+        tick(0);
+        tap("a");
+        tick(0);
+        // 20% of the way from 10 to 50.
+        assertEquals(18, drawnSnapshot.indicator(
+                animationPlayer.updateTime() + Duration.ofMillis(20).toNanos())
+                                      .layerByName().get("indicator").size(), 1e-9);
+    }
+
+    @Test
+    void aKeyframeShowsNoLayerAtAnEmptyPositionHistory() {
+        load("idle-mode.save.position-history=+f1",
+                "ripple-animation.duration-millis=100",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.position=position-history",
+                "idle-mode.indicator.enabled=false | _{rippleanimation} -> 0% false; 50% true");
+        tick(0);
+        tap("a");
+        tick(0);
+        assertFalse(drawnSnapshot.indicator(
+                animationPlayer.updateTime() + Duration.ofMillis(60).toNanos()).enabled());
+    }
+
+    @Test
+    void aLayerThatAKeyframeShowsIsAnchoredAtTheLastDrawBeforeIt() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=nowhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.follow=false",
+                "idle-mode.indicator.enabled=false | _{rippleanimation} -> 0% false; 50% true");
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.06);
+        LayerAnchor firstRunAnchor = drawnLayerAnchorByLayerName.get("indicator");
+        tap("a");
+        tick(0);
+        LayerAnchor layerAnchor = drawnLayerAnchorByLayerName.get("indicator");
+        assertNotEquals(firstRunAnchor, layerAnchor);
+        assertTrue(drawnSnapshot.indicator(
+                animationPlayer.updateTime() + Duration.ofMillis(60).toNanos()).enabled());
+        tick(0.06);
+        assertTrue(drawnIndicator.enabled());
+        assertEquals(layerAnchor, drawnLayerAnchorByLayerName.get("indicator"));
+    }
+
+    @Test
+    void theFrameAtTheEndOfAnAnimationIsDrawn() {
+        load("grow-animation.duration-millis=100",
+                "grow-animation.overlap=anywhere",
+                "idle-mode.start.grow-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{growanimation} -> 0% 10; 100% 50");
+        tap("a");
+        tick(0);
+        long firstRunStartTime = animationPlayer.updateTime();
+        tick(0.02);
+        tap("a");
+        tick(0);
+        assertEquals(Set.of(firstRunStartTime + Duration.ofMillis(100).toNanos(),
+                        animationPlayer.updateTime() + Duration.ofMillis(100).toNanos()),
+                Set.copyOf(drawnSnapshot.endTimes()));
         for (int i = 0; i < 110; i++)
             tick(0.001);
         assertTrue(drawn.stream().anyMatch(layer -> layer != null && layer.size() == 50));
@@ -229,6 +346,70 @@ class AnimationTest {
         assertEquals(Set.of("indicator"), newlyAnchored());
         tick(0.01);
         assertEquals(Set.of(), newlyAnchored());
+    }
+
+    @Test
+    void anAnimatedLayerIsAnchoredWhenItStopsFollowingTheMouse() {
+        load("burst-animation.duration-millis=500",
+                "idle-mode.start.burst-animation=+a",
+                "idle-mode.indicator.enabled=false | _{a | burstanimation} -> true",
+                "idle-mode.indicator.size=26 | _{burstanimation} -> 0% 30; 100% 180",
+                "idle-mode.indicator.follow=true | _{burstanimation} -> false " +
+                "| _{burstanimation a} -> true");
+        tick(0);
+        comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("a")));
+        tick(0.02);
+        newlyAnchored();
+        comboWatcher.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName("a")));
+        assertEquals(Set.of("indicator"), newlyAnchored());
+        LayerAnchor layerAnchor = drawnLayerAnchorByLayerName.get("indicator");
+        tick(0.02);
+        assertEquals(layerAnchor, drawnLayerAnchorByLayerName.get("indicator"));
+    }
+
+    @Test
+    void anAnimatedLayerThatFollowsTheMouseAgainIsAnchoredAgainWhenItStops() {
+        load("pulse-animation.duration-millis=1000",
+                "pulse-animation.repeat=loop",
+                "idle-mode.start.pulse-animation=+b",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{pulseanimation} -> 0% 10; 100% 50",
+                "idle-mode.indicator.follow=true | _{a} -> false");
+        tap("b");
+        tick(0);
+        for (int stop = 0; stop < 2; stop++) {
+            newlyAnchored();
+            comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("a")));
+            tick(0.02);
+            assertEquals(Set.of("indicator"), newlyAnchored());
+            comboWatcher.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName("a")));
+            tick(0.02);
+        }
+    }
+
+    @Test
+    void aLayerThatAKeyframeStopsFollowingTheMouseIsAnchoredAtTheLastDrawBeforeIt() {
+        load("ripple-animation.duration-millis=200",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.follow=true " +
+                "| _{rippleanimation} -> 0% true; 15% false; 25% true; 45% false");
+        tick(0);
+        tap("a");
+        tick(0);
+        newlyAnchored();
+        tick(0.02);
+        assertEquals(Set.of("indicator"), newlyAnchored());
+        LayerAnchor layerAnchor = drawnLayerAnchorByLayerName.get("indicator");
+        tick(0.02);
+        assertEquals(layerAnchor, drawnLayerAnchorByLayerName.get("indicator"));
+        tick(0.02);
+        newlyAnchored();
+        tick(0.02);
+        assertEquals(Set.of("indicator"), newlyAnchored());
+        layerAnchor = drawnLayerAnchorByLayerName.get("indicator");
+        tick(0.02);
+        assertEquals(layerAnchor, drawnLayerAnchorByLayerName.get("indicator"));
     }
 
     @Test
@@ -305,13 +486,15 @@ class AnimationTest {
         tap("a");
         tick(0);
         tick(0.02);
-        assertEquals(Set.of(new IndicatorLayerCopyKey("indicator", 0),
-                new IndicatorLayerCopyKey("indicator", 1)), drawnIndicatorByCopyKey.keySet());
+        assertEquals(List.of(new IndicatorLayerCopyKey("indicator", 0),
+                        new IndicatorLayerCopyKey("indicator", 1)),
+                List.copyOf(drawnIndicatorByCopyKey.keySet()));
         tick(0.01);
         tap("a");
         tick(0.01);
-        assertEquals(Set.of(new IndicatorLayerCopyKey("indicator", 0),
-                new IndicatorLayerCopyKey("indicator", 1)), drawnIndicatorByCopyKey.keySet());
+        assertEquals(List.of(new IndicatorLayerCopyKey("indicator", 1),
+                        new IndicatorLayerCopyKey("indicator", 0)),
+                List.copyOf(drawnIndicatorByCopyKey.keySet()));
         assertEquals(18, copyLayer(0).size(), 1e-9);
     }
 
@@ -372,6 +555,95 @@ class AnimationTest {
         tick(0.02);
         assertEquals(Map.of(), drawnIndicatorByCopyKey);
         assertEquals(14, drawnSize(), 1e-9);
+    }
+
+    @Test
+    void aCopyOfALayerThatNoFrameShowedIsAnchoredAtTheLastDrawBeforeItShows() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=anywhere",
+                "idle-mode.start.ripple-animation=+a", "idle-mode.indicator.follow=false",
+                "idle-mode.indicator.enabled=false | _{rippleanimation} -> 0% false; 50% true");
+        IndicatorLayerCopyKey copyKey = new IndicatorLayerCopyKey("indicator", 0);
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        tap("a");
+        tick(0);
+        LayerAnchor firstLayerAnchor = drawnCopyByKey.get(copyKey).layerAnchor();
+        tick(0.02);
+        LayerAnchor layerAnchor = drawnCopyByKey.get(copyKey).layerAnchor();
+        assertNotEquals(firstLayerAnchor, layerAnchor);
+        tick(0.02);
+        assertTrue(drawnIndicatorByCopyKey.get(copyKey).enabled());
+        assertEquals(layerAnchor, drawnCopyByKey.get(copyKey).layerAnchor());
+    }
+
+    @Test
+    void aCopyThatAKeyframeStopsFollowingTheMouseIsAnchoredAtTheLastDrawBeforeIt() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=anywhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.follow=true " +
+                "| _{rippleanimation} -> 0% false; 30% true; 70% false");
+        IndicatorLayerCopyKey copyKey = new IndicatorLayerCopyKey("indicator", 0);
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        LayerAnchor layerAnchor = drawnCopyByKey.get(copyKey).layerAnchor();
+        tick(0.02);
+        assertNotEquals(layerAnchor, drawnCopyByKey.get(copyKey).layerAnchor());
+        layerAnchor = drawnCopyByKey.get(copyKey).layerAnchor();
+        tick(0.02);
+        assertEquals(layerAnchor, drawnCopyByKey.get(copyKey).layerAnchor());
+    }
+
+    @Test
+    void aCopyKeepsItsLayerAnchorWhileAKeyframeHidesIt() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=anywhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true " +
+                "| _{rippleanimation} -> 0% true; 50% false; 70% true",
+                "idle-mode.indicator.follow=true | _{rippleanimation} -> 0% true; 30% false");
+        IndicatorLayerCopyKey copyKey = new IndicatorLayerCopyKey("indicator", 0);
+        tick(0);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        tap("a");
+        tick(0);
+        tick(0.02);
+        LayerAnchor layerAnchor = drawnCopyByKey.get(copyKey).layerAnchor();
+        tick(0.02);
+        assertFalse(drawnIndicatorByCopyKey.get(copyKey).enabled());
+        tick(0.02);
+        assertEquals(layerAnchor, drawnCopyByKey.get(copyKey).layerAnchor());
+    }
+
+    @Test
+    void aCopyKeepsTheAnchorOfItsLayerWhenTheLayerIsAnchoredAgain() {
+        load("ripple-animation.duration-millis=100",
+                "ripple-animation.overlap=elsewhere",
+                "idle-mode.start.ripple-animation=+a",
+                "idle-mode.indicator.enabled=true", "idle-mode.indicator.follow=false",
+                "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
+        tick(0);
+        tap("a");
+        tick(0);
+        LayerAnchor layerAnchor = drawnLayerAnchorByLayerName.get("indicator");
+        tick(0.05);
+        hintManager.mouseMoved(100, 0);
+        tap("a");
+        tick(0);
+        assertEquals(layerAnchor,
+                drawnCopyByKey.get(new IndicatorLayerCopyKey("indicator", 0)).layerAnchor());
+        assertNotEquals(layerAnchor, drawnLayerAnchorByLayerName.get("indicator"));
     }
 
     @Test
@@ -731,6 +1003,9 @@ class AnimationTest {
         tick(0);
         assertNotNull(drawn.getLast());
         tick(0.06);
+        assertFalse(drawn.getLast().enabled());
+        tick(0.05);
+        tick(0);
         assertNull(drawn.getLast());
     }
 

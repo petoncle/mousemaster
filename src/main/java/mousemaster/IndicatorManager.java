@@ -2,6 +2,7 @@ package mousemaster;
 
 import mousemaster.AnimationPlayer.RunningTimeline;
 import mousemaster.IndicatorPosition.PointIndicatorPosition;
+import mousemaster.IndicatorSnapshot.IndicatorLayerCopy;
 import mousemaster.platform.Overlay;
 
 import java.util.ArrayList;
@@ -25,17 +26,20 @@ public class IndicatorManager implements ModeListener, ComboListener {
 
     private final Overlay overlay;
     private final AnimationPlayer animationPlayer;
+    private final Map<String, AnimationConfiguration> animationConfigurationByName;
     private final HintManager hintManager;
     private final Supplier<App> activeApp;
     private Mode currentMode;
+    private Mode resolvedMode;
     private boolean drawPending;
-    private IndicatorConfiguration resolvedIndicator;
+    private IndicatorConfiguration shownIndicator;
     private IndicatorConfiguration drawnIndicator;
+    /** Null while the indicator is hidden. */
+    private IndicatorSnapshot drawnSnapshot;
     private Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath = Map.of();
     private final Map<IndicatorLayerCopyKey, IndicatorLayerCopy> copyByKey =
             new LinkedHashMap<>();
-    private final Map<String, IndicatorLayerConfiguration> anchoredLayerByName = new HashMap<>();
-    private final Map<String, List<Point>> anchoredPointsByLayerName = new HashMap<>();
+    private final Map<String, AnchoredLayer> anchoredLayerByName = new HashMap<>();
     private final Set<String> layerNamesToAnchor = new HashSet<>();
     private Map<IndicatorPosition, List<Point>> pointsByPosition = Map.of();
     private Map<Area, Rectangle> rectangleByArea = Map.of();
@@ -46,8 +50,16 @@ public class IndicatorManager implements ModeListener, ComboListener {
                             HintManager hintManager, Supplier<App> activeApp) {
         this.overlay = overlay;
         this.animationPlayer = animationPlayer;
+        animationConfigurationByName = animationPlayer.animationConfigurationByName();
         this.hintManager = hintManager;
         this.activeApp = activeApp;
+    }
+
+    /** The layer as it was when anchored, and the points that its positions resolved to then.
+     *  Shown: a draw found the layer shown at its layer anchor, so the layer anchor no longer
+     *  changes. */
+    private record AnchoredLayer(IndicatorLayerConfiguration layer, LayerAnchor layerAnchor,
+                                 List<Point> positionPoints, boolean shown) {
     }
 
     public boolean animating() {
@@ -55,7 +67,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
     }
 
     public void update(double delta) {
-        IndicatorConfiguration indicator = resolve(delta);
+        IndicatorConfiguration indicator = resolve();
         frameWait -= delta;
         if (animating() && frameWait > 0)
             return;
@@ -66,25 +78,111 @@ public class IndicatorManager implements ModeListener, ComboListener {
         drawPending = false;
         drawnIndicator = indicator;
         frameWait = Mousemaster.FRAME_INTERVAL;
-        if (!drawnIndicator.enabled() && copyByKey.isEmpty()) {
+        if (!drawnIndicator.enabled() && !animating()) {
+            drawnSnapshot = null;
             overlay.hideIndicator();
-            layerNamesToAnchor.clear();
             return;
         }
-        Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey =
-                new LinkedHashMap<>();
-        for (Map.Entry<IndicatorLayerCopyKey, IndicatorLayerCopy> entry : copyByKey.entrySet())
-            indicatorByCopyKey.put(entry.getKey(), withTimelines(entry.getValue().indicator(),
-                    entry.getValue().runningTimelineByPropertyPath()));
-        overlay.setIndicator(drawnIndicator, indicatorByCopyKey, Set.copyOf(layerNamesToAnchor),
-                pointsByPosition, rectangleByArea, hintRectanglesByPoint,
-                currentMode.hintMesh().z(), animating(),
-                !animationPlayer.animate(currentMode, "hideCursor").hideCursor().enabled());
+        long time = animationPlayer.updateTime();
+        Map<String, Boolean> shownByLayerNameToAnchor = new HashMap<>();
         for (Map.Entry<String, IndicatorLayerConfiguration> entry : drawnIndicator.layerByName()
-                                                                                  .entrySet())
-            if (layerNamesToAnchor.contains(entry.getKey()))
-                anchoredPointsByLayerName.put(entry.getKey(), points(entry.getValue()));
+                                                                                  .entrySet()) {
+            String layerName = entry.getKey();
+            IndicatorLayerConfiguration layer = entry.getValue();
+            AnchoredLayer anchoredLayer = anchoredLayerByName.get(layerName);
+            if (layerNamesToAnchor.contains(layerName))
+                shownByLayerNameToAnchor.put(layerName, layer.enabled() && !layer.followMouse());
+            else if (anchoredLayer != null && layer.followMouse()) {
+                // A keyframe can make the layer stop following the mouse between two draws.
+                if (followMouseAnimated(runningTimelineByPropertyPath, layerName))
+                    shownByLayerNameToAnchor.put(layerName, false);
+                else if (anchoredLayer.shown())
+                    anchoredLayerByName.put(layerName, new AnchoredLayer(anchoredLayer.layer(),
+                            anchoredLayer.layerAnchor(), anchoredLayer.positionPoints(), false));
+            }
+            else if (anchoredLayer != null && !anchoredLayer.shown()) {
+                // A keyframe can show the layer between two draws, with the layer anchor of the
+                // draw before.
+                if (drawnSnapshotShowsAtLayerAnchor(layerName, time))
+                    anchoredLayerByName.put(layerName, new AnchoredLayer(anchoredLayer.layer(),
+                            anchoredLayer.layerAnchor(), anchoredLayer.positionPoints(), true));
+                else
+                    shownByLayerNameToAnchor.put(layerName, layer.enabled());
+            }
+        }
+        Map<IndicatorLayerCopyKey, Boolean> shownByCopyKeyToAnchor = new HashMap<>();
+        for (Map.Entry<IndicatorLayerCopyKey, IndicatorLayerCopy> entry : copyByKey.entrySet()) {
+            IndicatorLayerCopy copy = entry.getValue();
+            String layerName = entry.getKey().layerName();
+            boolean followMouseAnimated =
+                    followMouseAnimated(copy.runningTimelineByPropertyPath(), layerName);
+            if (copy.shown() && !followMouseAnimated)
+                continue;
+            IndicatorLayerConfiguration layer = copy.drawnIndicator()
+                    .animate(copy.runningTimelineByPropertyPath(), time,
+                            animationConfigurationByName)
+                    .layerByName()
+                    .get(layerName);
+            if (copy.layerAnchor() == null || (followMouseAnimated && layer.followMouse()))
+                shownByCopyKeyToAnchor.put(entry.getKey(),
+                        layer.enabled() && !layer.followMouse());
+            else if (!copy.shown() && !layer.followMouse()) {
+                if (layer.enabled())
+                    entry.setValue(new IndicatorLayerCopy(copy.drawnIndicator(),
+                            copy.runningTimelineByPropertyPath(), copy.layerAnchor(), true));
+                else
+                    shownByCopyKeyToAnchor.put(entry.getKey(), false);
+            }
+        }
+        if (!shownByLayerNameToAnchor.isEmpty() || !shownByCopyKeyToAnchor.isEmpty()) {
+            LayerAnchor layerAnchor = overlay.layerAnchor(pointsByPosition, rectangleByArea,
+                    hintRectanglesByPoint);
+            // While the mouse position is unknown, the overlay draws nothing either.
+            if (layerAnchor == null)
+                return;
+            shownByLayerNameToAnchor.forEach((layerName, shown) -> {
+                IndicatorLayerConfiguration layer = drawnIndicator.layerByName().get(layerName);
+                anchoredLayerByName.put(layerName,
+                        new AnchoredLayer(layer, layerAnchor, positionPoints(layer), shown));
+            });
+            shownByCopyKeyToAnchor.forEach((copyKey, shown) -> {
+                IndicatorLayerCopy copy = copyByKey.get(copyKey);
+                copyByKey.put(copyKey, new IndicatorLayerCopy(copy.drawnIndicator(),
+                        copy.runningTimelineByPropertyPath(), layerAnchor, shown));
+            });
+        }
         layerNamesToAnchor.clear();
+        Map<String, LayerAnchor> layerAnchorByLayerName = new HashMap<>();
+        anchoredLayerByName.forEach((layerName, anchoredLayer) ->
+                layerAnchorByLayerName.put(layerName, anchoredLayer.layerAnchor()));
+        drawnSnapshot = new IndicatorSnapshot(currentMode.indicator(),
+                runningTimelineByPropertyPath, new LinkedHashMap<>(copyByKey),
+                layerAnchorByLayerName, pointCountByPosition(pointsByPosition),
+                animationConfigurationByName,
+                currentMode.hintMesh().z(),
+                !animationPlayer.animate(currentMode, "hideCursor").hideCursor().enabled());
+        overlay.setIndicator(drawnSnapshot);
+    }
+
+    private boolean drawnSnapshotShowsAtLayerAnchor(String layerName, long time) {
+        if (drawnSnapshot == null)
+            return false;
+        IndicatorLayerConfiguration layer =
+                drawnSnapshot.indicator(time).layerByName().get(layerName);
+        return layer != null && layer.enabled() && !layer.followMouse();
+    }
+
+    private static boolean followMouseAnimated(
+            Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath,
+            String layerName) {
+        for (ModePropertyPath propertyPath : runningTimelineByPropertyPath.keySet()) {
+            List<String> fieldNames = propertyPath.fieldNames();
+            if (fieldNames.get(1).equals("layerByName") && fieldNames.get(2).equals(layerName) &&
+                IndicatorLayerConfiguration.followMouseReads(
+                        fieldNames.subList(3, fieldNames.size())))
+                return true;
+        }
+        return false;
     }
 
     /** The mode being left is resolved too: a state that lasts less than a frame is what
@@ -93,7 +191,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
     @Override
     public void modeChanged(Mode newMode) {
         if (currentMode != null)
-            resolve(0);
+            resolve();
         currentMode = newMode;
         drawPending = true;
     }
@@ -102,65 +200,81 @@ public class IndicatorManager implements ModeListener, ComboListener {
     @Override
     public void combosRan() {
         if (drawPending)
-            draw(resolve(0));
+            draw(resolve());
     }
 
-    private IndicatorConfiguration resolve(double delta) {
+    private IndicatorConfiguration resolve() {
+        long time = animationPlayer.updateTime();
+        // Until this update, the indicator showed the running timelines of the resolved mode.
+        if (resolvedMode != null) {
+            IndicatorConfiguration resolvedModeIndicator = resolvedMode.indicator().animate(
+                    runningTimelineByPropertyPath, time, animationConfigurationByName);
+            if (resolvedModeIndicator.enabled())
+                shownIndicator = resolvedModeIndicator;
+        }
         Map<ModePropertyPath, RunningTimeline> previousRunningTimelineByPropertyPath =
                 runningTimelineByPropertyPath;
         updateTimelines();
-        IndicatorConfiguration indicator = withTimelines(currentMode.indicator(),
-                runningTimelineByPropertyPath);
-        if (indicator.enabled())
-            resolvedIndicator = indicator;
-        Map<String, IndicatorLayerConfiguration> previousAnchoredLayerByName =
-                Map.copyOf(anchoredLayerByName);
-        anchoredLayerByName.clear();
+        resolvedMode = currentMode;
+        IndicatorConfiguration indicator = currentMode.indicator()
+                .animate(runningTimelineByPropertyPath, time, animationConfigurationByName);
+        Set<String> animatedLayerNames = new HashSet<>();
+        for (ModePropertyPath propertyPath : runningTimelineByPropertyPath.keySet())
+            if (propertyPath.fieldNames().get(1).equals("layerByName"))
+                animatedLayerNames.add(propertyPath.fieldNames().get(2));
+        // A keyframe can enable a layer before the next draw.
+        Map<String, IndicatorLayerConfiguration> enabledOrAnimatedLayerByName = new HashMap<>();
         for (Map.Entry<String, IndicatorLayerConfiguration> entry : indicator.layerByName()
-                                                                             .entrySet()) {
+                                                                             .entrySet())
+            if (entry.getValue().enabled() || animatedLayerNames.contains(entry.getKey()))
+                enabledOrAnimatedLayerByName.put(entry.getKey(), entry.getValue());
+        // A keyframe can also make a layer stop following the mouse.
+        Set<String> anchoredLayerNames = new HashSet<>();
+        for (Map.Entry<String, IndicatorLayerConfiguration> entry : enabledOrAnimatedLayerByName
+                .entrySet()) {
+            String layerName = entry.getKey();
             IndicatorLayerConfiguration layer = entry.getValue();
-            if (!layer.enabled() || layer.followMouse())
+            if (layer.followMouse() && !animatedLayerNames.contains(layerName))
                 continue;
-            anchoredLayerByName.put(entry.getKey(), layer);
-            IndicatorLayerConfiguration previousLayer =
-                    previousAnchoredLayerByName.get(entry.getKey());
-            if (previousLayer == null || !previousLayer.positions().equals(layer.positions()) ||
-                previousLayer.positionAnchor() != layer.positionAnchor() ||
-                previousLayer.endPositionAnchor() != layer.endPositionAnchor() ||
-                !Objects.equals(previousLayer.area(), layer.area()))
-                layerNamesToAnchor.add(entry.getKey());
+            anchoredLayerNames.add(layerName);
+            AnchoredLayer anchoredLayer = anchoredLayerByName.get(layerName);
+            if (anchoredLayer == null ||
+                !anchoredLayer.layer().positions().equals(layer.positions()) ||
+                anchoredLayer.layer().positionAnchor() != layer.positionAnchor() ||
+                anchoredLayer.layer().endPositionAnchor() != layer.endPositionAnchor() ||
+                !Objects.equals(anchoredLayer.layer().area(), layer.area()))
+                layerNamesToAnchor.add(layerName);
         }
+        anchoredLayerByName.keySet().retainAll(anchoredLayerNames);
         Map<IndicatorPosition, List<Point>> newPointsByPosition = new HashMap<>();
         newPointsByPosition.put(IndicatorPosition.PointIndicatorPosition.TARGET,
                 List.of(hintManager.target()));
         if (hintManager.lastSelectedHotspot() != null)
             newPointsByPosition.put(IndicatorPosition.PointIndicatorPosition.LAST_SELECTED_HINT,
                     List.of(hintManager.lastSelectedHotspot()));
-        for (IndicatorLayerConfiguration layer : indicator.layerByName().values())
+        for (IndicatorLayerConfiguration layer : enabledOrAnimatedLayerByName.values())
             for (IndicatorPosition position : layer.positions())
-                if (layer.enabled() && position instanceof
-                        IndicatorPosition.PositionHistoryIndicatorPosition(
-                                String positionHistoryName))
+                if (position instanceof IndicatorPosition.PositionHistoryIndicatorPosition(
+                        String positionHistoryName))
                     newPointsByPosition.put(position, List.copyOf(
                             hintManager.positionHistory(positionHistoryName, activeApp)
                                        .positions()));
-                else if (layer.enabled() &&
-                         position == IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_CENTER)
+                else if (position == IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_CENTER)
                     newPointsByPosition.put(position, List.of(
                             hintManager.areaCenterPoint(AreaCenter.ACTIVE_WINDOW_CENTER)));
-                else if (layer.enabled() &&
-                         position == IndicatorPosition.PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER)
+                else if (position ==
+                         IndicatorPosition.PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER)
                     newPointsByPosition.put(position, List.of(
                             hintManager.areaCenterPoint(AreaCenter.LAST_OVERLAY_AREA_CENTER)));
         Map<Area, Rectangle> newRectangleByArea = new HashMap<>();
-        for (IndicatorLayerConfiguration layer : indicator.layerByName().values())
-            if (layer.enabled() && layer.area().size().source() != null)
+        for (IndicatorLayerConfiguration layer : enabledOrAnimatedLayerByName.values())
+            if (layer.area().size().source() != null)
                 newRectangleByArea.put(layer.area(),
                         hintManager.areaRectangleWithoutInsets(layer.area()));
         Map<Point, HintRectangles> newHintRectanglesByPoint = new HashMap<>();
-        for (IndicatorLayerConfiguration layer : indicator.layerByName().values()) {
-            if (!layer.enabled() || layer.positionAnchor() == PositionAnchor.POINT &&
-                                    layer.endPositionAnchor() == PositionAnchor.POINT)
+        for (IndicatorLayerConfiguration layer : enabledOrAnimatedLayerByName.values()) {
+            if (layer.positionAnchor() == PositionAnchor.POINT &&
+                layer.endPositionAnchor() == PositionAnchor.POINT)
                 continue;
             for (IndicatorPosition position : layer.positions()) {
                 if (position == IndicatorPosition.PointIndicatorPosition.LAST_SELECTED_HINT &&
@@ -179,10 +293,10 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 }
             }
         }
-        for (Map.Entry<String, IndicatorLayerConfiguration> entry : indicator.layerByName()
-                                                                             .entrySet()) {
+        for (Map.Entry<String, IndicatorLayerConfiguration> entry : enabledOrAnimatedLayerByName
+                .entrySet()) {
             IndicatorLayerConfiguration layer = entry.getValue();
-            if (layer.enabled() && layer.follow() && !layer.followMouse() &&
+            if (layer.follow() && !layer.followMouse() &&
                 (layer.area().size().source() == null && layer.positions().stream().anyMatch(
                         position -> !newPointsByPosition.containsKey(position)) ||
                  layer.positions().stream().anyMatch(
@@ -199,92 +313,79 @@ public class IndicatorManager implements ModeListener, ComboListener {
         pointsByPosition = newPointsByPosition;
         rectangleByArea = newRectangleByArea;
         hintRectanglesByPoint = newHintRectanglesByPoint;
-        updateCopies(delta, previousRunningTimelineByPropertyPath);
-        Map<String, IndicatorLayerConfiguration> layerByName =
-                new LinkedHashMap<>(indicator.layerByName());
-        layerByName.replaceAll((layerName, layer) ->
-                layer.enabled() && shapeCount(layer) == 0 ?
-                        layer.builder().enabled(false).build() : layer);
-        return new IndicatorConfiguration(indicator.renderAsCursor(),
-                indicator.excludeFromCapture(), layerByName);
+        updateCopies(previousRunningTimelineByPropertyPath);
+        return indicator.disableLayersWithoutShapes(pointCountByPosition(pointsByPosition));
     }
 
-    private int shapeCount(IndicatorLayerConfiguration layer) {
-        int pointCount = pointCount(layer.position());
-        if (layer.endPosition() == null)
-            return pointCount;
-        if (layer.endPosition().equals(layer.position()))
-            return Math.max(pointCount - 1, 0);
-        return pointCount * pointCount(layer.endPosition());
+    private static Map<IndicatorPosition, Integer> pointCountByPosition(
+            Map<IndicatorPosition, List<Point>> pointsByPosition) {
+        Map<IndicatorPosition, Integer> pointCountByPosition = new HashMap<>();
+        pointsByPosition.forEach((position, points) ->
+                pointCountByPosition.put(position, points.size()));
+        return pointCountByPosition;
     }
 
-    private int pointCount(IndicatorPosition position) {
-        List<Point> points = pointsByPosition.get(position);
-        return points == null ? 1 : points.size();
-    }
-
-    private List<Point> points(IndicatorLayerConfiguration layer) {
+    private List<Point> positionPoints(IndicatorLayerConfiguration layer) {
         if (layer.area().size().source() != null)
             return List.of(hintManager.areaRectangleWithoutInsets(layer.area()).center());
-        List<Point> points = new ArrayList<>();
+        List<Point> positionPoints = new ArrayList<>();
         for (IndicatorPosition position : layer.positions())
-            points.addAll(pointsByPosition.getOrDefault(position, List.of(
+            positionPoints.addAll(pointsByPosition.getOrDefault(position, List.of(
                     hintManager.areaCenterPoint(activeScreenPositions.contains(position) ?
                             AreaCenter.ACTIVE_SCREEN_CENTER : AreaCenter.MOUSE))));
-        return points;
-    }
-
-    private record IndicatorLayerCopy(
-            IndicatorConfiguration indicator,
-            Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath) {
+        return positionPoints;
     }
 
     private void updateCopies(
-            double delta,
             Map<ModePropertyPath, RunningTimeline> previousRunningTimelineByPropertyPath) {
-        Map<String, IndicatorLayerCopy> copyByLayerName = new LinkedHashMap<>();
+        Map<String, Map<ModePropertyPath, RunningTimeline>>
+                runningTimelineByPropertyPathByLayerName = new LinkedHashMap<>();
         for (Map.Entry<ModePropertyPath, RunningTimeline> entry :
                 previousRunningTimelineByPropertyPath.entrySet()) {
             ModePropertyPath propertyPath = entry.getKey();
+            Long startTime = entry.getValue().startTime();
             String animationName = entry.getValue().timeline().animationName();
-            AnimationOverlap overlap = animationPlayer.overlap(animationName);
+            AnimationOverlap overlap = animationConfigurationByName.get(animationName).overlap();
             if (!propertyPath.fieldNames().get(1).equals("layerByName") ||
-                overlap == AnimationOverlap.NOWHERE ||
-                animationPlayer.elapsedTime(animationName) >= entry.getValue().elapsedTime())
+                overlap == AnimationOverlap.NOWHERE || startTime == null ||
+                startTime.equals(animationPlayer.startTime(animationName)))
                 continue;
             String layerName = propertyPath.fieldNames().get(2);
-            if (overlap == AnimationOverlap.ELSEWHERE &&
-                points(drawnIndicator.layerByName().get(layerName))
-                        .equals(anchoredPointsByLayerName.get(layerName)))
+            AnchoredLayer anchoredLayer = anchoredLayerByName.get(layerName);
+            if (overlap == AnimationOverlap.ELSEWHERE && anchoredLayer != null &&
+                positionPoints(drawnIndicator.layerByName().get(layerName))
+                        .equals(anchoredLayer.positionPoints()))
                 continue;
-            IndicatorLayerCopy copy = copyByLayerName.computeIfAbsent(layerName,
-                    layerName_ -> new IndicatorLayerCopy(new IndicatorConfiguration(
-                            drawnIndicator.renderAsCursor(), drawnIndicator.excludeFromCapture(),
-                            Map.of(layerName, drawnIndicator.layerByName().get(layerName))),
-                            new HashMap<>()));
-            copy.runningTimelineByPropertyPath().put(propertyPath, entry.getValue());
+            runningTimelineByPropertyPathByLayerName
+                    .computeIfAbsent(layerName, layerName_ -> new HashMap<>())
+                    .put(propertyPath, entry.getValue());
         }
-        for (Map.Entry<String, IndicatorLayerCopy> entry : copyByLayerName.entrySet()) {
+        for (Map.Entry<String, Map<ModePropertyPath, RunningTimeline>> entry :
+                runningTimelineByPropertyPathByLayerName.entrySet()) {
+            String layerName = entry.getKey();
             int index = 0;
-            while (copyByKey.containsKey(new IndicatorLayerCopyKey(entry.getKey(), index)))
+            while (copyByKey.containsKey(new IndicatorLayerCopyKey(layerName, index)))
                 index++;
-            copyByKey.put(new IndicatorLayerCopyKey(entry.getKey(), index), entry.getValue());
-            layerNamesToAnchor.add(entry.getKey());
+            AnchoredLayer anchoredLayer = anchoredLayerByName.get(layerName);
+            copyByKey.put(new IndicatorLayerCopyKey(layerName, index), new IndicatorLayerCopy(
+                    new IndicatorConfiguration(drawnIndicator.renderAsCursor(),
+                            drawnIndicator.excludeFromCapture(),
+                            Map.of(layerName, drawnIndicator.layerByName().get(layerName))),
+                    entry.getValue(), anchoredLayer == null ? null : anchoredLayer.layerAnchor(),
+                    anchoredLayer != null && anchoredLayer.shown()));
+            layerNamesToAnchor.add(layerName);
         }
         copyByKey.values().removeIf(this::ended);
-        for (IndicatorLayerCopy copy : copyByKey.values())
-            copy.runningTimelineByPropertyPath().replaceAll((propertyPath, runningTimeline) ->
-                    new RunningTimeline(runningTimeline.timeline(),
-                            runningTimeline.elapsedTime() + delta, runningTimeline.current()));
-        if (copyByKey.values().stream().anyMatch(this::ended))
+        if (copyByKey.values().stream().anyMatch(copy -> copy.runningTimelineByPropertyPath()
+                .values().stream().allMatch(runningTimeline -> animationConfigurationByName
+                        .get(runningTimeline.timeline().animationName())
+                        .ended(runningTimeline.elapsedTime(animationPlayer.updateTime())))))
             frameWait = 0;
     }
 
     private boolean ended(IndicatorLayerCopy copy) {
         return copy.runningTimelineByPropertyPath().values().stream()
-                   .allMatch(runningTimeline -> animationPlayer.ended(
-                           runningTimeline.timeline().animationName(),
-                           runningTimeline.elapsedTime()));
+                   .allMatch(animationPlayer::ended);
     }
 
     private void updateTimelines() {
@@ -295,56 +396,32 @@ public class IndicatorManager implements ModeListener, ComboListener {
             Timeline timeline = entry.getValue();
             if (!propertyPath.fieldNames().getFirst().equals("indicator"))
                 continue;
-            RunningTimeline runningTimeline = animationPlayer.runOn(
-                    runningTimelineByPropertyPath.get(propertyPath), timeline);
+            RunningTimeline previousRunningTimeline =
+                    runningTimelineByPropertyPath.get(propertyPath);
+            RunningTimeline runningTimeline =
+                    animationPlayer.runOn(previousRunningTimeline, timeline);
             if (runningTimeline != null) {
                 newRunningTimelineByPropertyPath.put(propertyPath, runningTimeline);
-                if (animationPlayer.ended(timeline.animationName(), runningTimeline.elapsedTime()))
+                // Without its start time, the indicator stays at the start of the timeline.
+                if (!Objects.equals(previousRunningTimeline.startTime(),
+                        runningTimeline.startTime()) ||
+                    animationConfigurationByName.get(timeline.animationName())
+                                                .ended(runningTimeline.elapsedTime(
+                                                        animationPlayer.updateTime())))
                     frameWait = 0;
                 continue;
             }
-            Object current = ModePropertyMutator.getModeProperty(resolvedIndicator,
-                    indicatorFieldNames(propertyPath));
+            Object current = ModePropertyMutator.getModeProperty(shownIndicator,
+                    IndicatorConfiguration.indicatorFieldNames(propertyPath));
             newRunningTimelineByPropertyPath.put(propertyPath, new RunningTimeline(timeline,
-                    animationPlayer.elapsedTime(timeline.animationName()), current == null ?
+                    animationPlayer.startTime(timeline.animationName()), current == null ?
                     ModePropertyMutator.getModeProperty(currentMode.indicator(),
-                            indicatorFieldNames(propertyPath)) : current));
+                            IndicatorConfiguration.indicatorFieldNames(propertyPath)) : current));
             frameWait = 0;
             if (propertyPath.fieldNames().get(1).equals("layerByName"))
                 layerNamesToAnchor.add(propertyPath.fieldNames().get(2));
         }
         runningTimelineByPropertyPath = newRunningTimelineByPropertyPath;
-    }
-
-    private IndicatorConfiguration withTimelines(
-            IndicatorConfiguration indicator,
-            Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath) {
-        Map<String, IndicatorLayerConfiguration> layerByName =
-                new LinkedHashMap<>(indicator.layerByName());
-        for (Map.Entry<ModePropertyPath, RunningTimeline> entry :
-                runningTimelineByPropertyPath.entrySet()) {
-            ModePropertyPath propertyPath = entry.getKey();
-            Timeline timeline = entry.getValue().timeline();
-            List<String> fieldNames = indicatorFieldNames(propertyPath);
-            Object value = timeline.valueAt(animationPlayer.progress(timeline.animationName(),
-                            entry.getValue().elapsedTime()),
-                    animationPlayer.duration(timeline.animationName()),
-                    entry.getValue().current());
-            if (fieldNames.getFirst().equals("layerByName"))
-                layerByName.put(fieldNames.get(1),
-                        (IndicatorLayerConfiguration) ModePropertyMutator.mutateModeProperty(
-                                layerByName.get(fieldNames.get(1)),
-                                fieldNames.subList(2, fieldNames.size()), value, null));
-            else
-                indicator = (IndicatorConfiguration) ModePropertyMutator.mutateModeProperty(
-                        indicator, fieldNames, value, null);
-        }
-        return new IndicatorConfiguration(indicator.renderAsCursor(),
-                indicator.excludeFromCapture(), layerByName);
-    }
-
-    private static List<String> indicatorFieldNames(ModePropertyPath propertyPath) {
-        return propertyPath.fieldNames().subList(1, propertyPath.fieldNames().size());
     }
 
     @Override
