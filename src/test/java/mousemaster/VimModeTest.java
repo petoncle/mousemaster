@@ -2,6 +2,7 @@ package mousemaster;
 
 import org.junit.jupiter.api.Test;
 
+import java.awt.Color;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -12,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -110,6 +112,66 @@ class VimModeTest {
         for (String property : vimModeProperties())
             if (!property.startsWith("color-alias."))
                 assertFalse(hexColorPattern.matcher(property).find(), property);
+    }
+
+    /** 4.5 is the contrast of WCAG 2 for small text. */
+    @Test
+    void eachTextOfTheVimModeHasAContrastOfAtLeast4Point5WithItsBackground() throws IOException {
+        Map<String, String> valueByKey = new HashMap<>();
+        for (String property : vimModeProperties())
+            valueByKey.put(property.split("=", 2)[0], property.split("=", 2)[1]);
+        Function<String, Color> color =
+                alias -> Color.decode(valueByKey.get("color-alias." + alias));
+        List<Color> chipTextColors = Pattern.compile("color: (\\w+)")
+                .matcher(valueByKey.get("_vim-status-style-mode.mode-indicator.text-style-sheet"))
+                .results().map(result -> color.apply(result.group(1))).toList();
+        double chipOpacity = Double.parseDouble(
+                valueByKey.get("_vim-status-style-mode.mode-indicator.fill-opacity"));
+        Matcher accentColors =
+                Pattern.compile("#[0-9A-F]{6}").matcher(valueByKey.get("color-alias.vimaccent"));
+        while (accentColors.find()) {
+            Color accent = Color.decode(accentColors.group());
+            assertReadable(color.apply("vimaccenttext"), accent);
+            assertReadable(chipTextColors.getFirst(),
+                    tint(accent, chipOpacity, color.apply("vimsurface")));
+            assertReadable(chipTextColors.getLast(),
+                    tint(accent, chipOpacity, color.apply("vimdarksurface")));
+        }
+        assertReadable(color.apply("vimtext"), color.apply("vimsurface"));
+        assertReadable(color.apply("vimtext"), color.apply("vimtargetcharacter"));
+        assertReadable(color.apply("vimdarktext"), color.apply("vimdarksurface"));
+        assertReadable(color.apply("vimdarktext"), color.apply("vimdarktargetcharacter"));
+        assertReadable(color.apply("vimtext"), color.apply("vimrange"));
+        assertReadable(color.apply("vimdarktext"), color.apply("vimdarkrange"));
+        assertReadable(color.apply("vimaccenttext"), color.apply("vimlabelsurface"));
+    }
+
+    private static Color tint(Color color, double opacity, Color backgroundColor) {
+        float[] colorChannels = color.getRGBColorComponents(null);
+        float[] backgroundChannels = backgroundColor.getRGBColorComponents(null);
+        float[] tintChannels = new float[3];
+        for (int channel = 0; channel < 3; channel++)
+            tintChannels[channel] = (float) (opacity * colorChannels[channel] +
+                                             (1 - opacity) * backgroundChannels[channel]);
+        return new Color(tintChannels[0], tintChannels[1], tintChannels[2]);
+    }
+
+    private static void assertReadable(Color textColor, Color backgroundColor) {
+        double[] luminances = {luminance(textColor), luminance(backgroundColor)};
+        double contrast = (Math.max(luminances[0], luminances[1]) + 0.05) /
+                          (Math.min(luminances[0], luminances[1]) + 0.05);
+        assertTrue(contrast >= 4.5, String.format("#%06X on #%06X: %.2f",
+                textColor.getRGB() & 0xFFFFFF, backgroundColor.getRGB() & 0xFFFFFF, contrast));
+    }
+
+    private static double luminance(Color color) {
+        double[] weights = {0.2126, 0.7152, 0.0722};
+        float[] channels = color.getRGBColorComponents(null);
+        double luminance = 0;
+        for (int channel = 0; channel < 3; channel++)
+            luminance += weights[channel] * (channels[channel] <= 0.03928 ?
+                    channels[channel] / 12.92 : Math.pow((channels[channel] + 0.055) / 1.055, 2.4));
+        return luminance;
     }
 
     @Test
