@@ -290,7 +290,7 @@ public class WindowsOverlay implements Overlay {
         applyOverlayExStyles(layeredWindow.hwnd());
         applyCaptureExclusion(layeredWindow.hwnd(),
                 captureExclusion(hintMeshExcludedFromCapture));
-        layeredWindow.draw(List.of());
+        layeredWindow.draw(List.of(), List.of());
         layeredWindow.show();
         layeredWindow.clear();
         layeredWindow.show();

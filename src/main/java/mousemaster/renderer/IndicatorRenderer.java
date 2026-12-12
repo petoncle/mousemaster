@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -128,19 +130,24 @@ public final class IndicatorRenderer {
                                    List<IndicatorLayerCopyKey> copyKeys,
                                    List<IndicatorConfiguration> indicators) {
 
-        public Set<String> layerNames() {
-            Set<String> layerNames = new HashSet<>();
+        public Set<WindowLayer> windowLayers() {
+            Set<WindowLayer> windowLayers = new HashSet<>();
             for (IndicatorLayerCopyKey copyKey : copyKeys)
-                layerNames.add(copyKey.layerName());
+                windowLayers.add(new WindowLayer(copyKey.layerName(), copyKey));
             for (IndicatorConfiguration indicator : indicators)
-                layerNames.addAll(indicator.layerByName().keySet());
-            return layerNames;
+                for (String layerName : indicator.layerByName().keySet())
+                    windowLayers.add(new WindowLayer(layerName, null));
+            return windowLayers;
         }
 
     }
 
     private record OrderedLayer(String layerName, IndicatorLayerCopyKey copyKey, int z,
                                 boolean followMouse) {
+    }
+
+    /** A layer or a copy of it, which a window draws: the copy key is null for a layer. */
+    public record WindowLayer(String layerName, IndicatorLayerCopyKey copyKey) {
     }
 
     public static List<WindowLayerGroup> windowLayerGroups(
@@ -204,56 +211,70 @@ public final class IndicatorRenderer {
         return windowLayerGroups;
     }
 
-    /** How many layers of the group at groupIndex, in z order, the anchored window at windowIndex
-     *  drew last. */
-    private record DrawnLayerCount(int groupIndex, int windowIndex, long count) {
-    }
-
     private static Map<Integer, Integer> windowIndexByGroupIndex(
             List<List<OrderedLayer>> layersByGroupIndex,
             List<WindowLayerGroup> drawnWindowLayerGroups) {
         Map<Integer, Integer> windowIndexByGroupIndex = new HashMap<>();
-        List<DrawnLayerCount> drawnLayerCounts = new ArrayList<>();
+        SortedMap<Integer, List<WindowLayer>> anchoredWindowLayersByGroupIndex = new TreeMap<>();
         int followingWindowIndex = 0;
         for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
             List<OrderedLayer> groupLayers = layersByGroupIndex.get(groupIndex);
-            if (groupLayers.getFirst().followMouse()) {
+            if (groupLayers.getFirst().followMouse())
                 windowIndexByGroupIndex.put(groupIndex, followingWindowIndex++);
-                continue;
-            }
-            for (WindowLayerGroup drawnWindowLayerGroup : drawnWindowLayerGroups) {
-                if (drawnWindowLayerGroup.followMouse())
-                    continue;
-                Set<String> drawnLayerNames = drawnWindowLayerGroup.layerNames();
-                long count = groupLayers.stream()
-                                        .filter(layer -> drawnLayerNames.contains(
-                                                layer.layerName()))
-                                        .count();
-                if (count != 0)
-                    drawnLayerCounts.add(new DrawnLayerCount(groupIndex,
-                            drawnWindowLayerGroup.windowIndex(), count));
-            }
+            else
+                anchoredWindowLayersByGroupIndex.put(groupIndex, groupLayers.stream()
+                        .map(layer -> new WindowLayer(layer.layerName(), layer.copyKey()))
+                        .toList());
         }
+        Map<Integer, Set<WindowLayer>> drawnWindowLayersByWindowIndex = new HashMap<>();
+        for (WindowLayerGroup drawnWindowLayerGroup : drawnWindowLayerGroups)
+            if (!drawnWindowLayerGroup.followMouse())
+                drawnWindowLayersByWindowIndex.put(drawnWindowLayerGroup.windowIndex(),
+                        drawnWindowLayerGroup.windowLayers());
+        windowIndexByGroupIndex.putAll(
+                windowIndexes(anchoredWindowLayersByGroupIndex, drawnWindowLayersByWindowIndex));
+        return windowIndexByGroupIndex;
+    }
+
+    /** How many layers at index the window at windowIndex drew last. */
+    private record DrawnLayerCount(int index, int windowIndex, long count) {
+    }
+
+    /** The window index of each index of windowLayersByIndex. */
+    public static Map<Integer, Integer> windowIndexes(
+            SortedMap<Integer, List<WindowLayer>> windowLayersByIndex,
+            Map<Integer, Set<WindowLayer>> drawnWindowLayersByWindowIndex) {
+        List<DrawnLayerCount> drawnLayerCounts = new ArrayList<>();
+        for (Map.Entry<Integer, List<WindowLayer>> entry : windowLayersByIndex.entrySet())
+            for (Map.Entry<Integer, Set<WindowLayer>> drawnEntry :
+                    drawnWindowLayersByWindowIndex.entrySet()) {
+                long count = entry.getValue().stream()
+                                  .filter(drawnEntry.getValue()::contains)
+                                  .count();
+                if (count != 0)
+                    drawnLayerCounts.add(
+                            new DrawnLayerCount(entry.getKey(), drawnEntry.getKey(), count));
+            }
         // The fewer layers move to another window, the less is drawn again.
         drawnLayerCounts.sort(Comparator.comparingLong(DrawnLayerCount::count)
                                         .reversed()
-                                        .thenComparingInt(DrawnLayerCount::groupIndex)
+                                        .thenComparingInt(DrawnLayerCount::index)
                                         .thenComparingInt(DrawnLayerCount::windowIndex));
+        Map<Integer, Integer> windowIndexByIndex = new HashMap<>();
         Set<Integer> takenWindowIndexes = new HashSet<>();
         for (DrawnLayerCount drawnLayerCount : drawnLayerCounts)
-            if (!windowIndexByGroupIndex.containsKey(drawnLayerCount.groupIndex()) &&
+            if (!windowIndexByIndex.containsKey(drawnLayerCount.index()) &&
                 takenWindowIndexes.add(drawnLayerCount.windowIndex()))
-                windowIndexByGroupIndex.put(drawnLayerCount.groupIndex(),
-                        drawnLayerCount.windowIndex());
+                windowIndexByIndex.put(drawnLayerCount.index(), drawnLayerCount.windowIndex());
         int freeWindowIndex = 0;
-        for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
-            if (windowIndexByGroupIndex.containsKey(groupIndex))
+        for (int index : windowLayersByIndex.keySet()) {
+            if (windowIndexByIndex.containsKey(index))
                 continue;
             while (!takenWindowIndexes.add(freeWindowIndex))
                 freeWindowIndex++;
-            windowIndexByGroupIndex.put(groupIndex, freeWindowIndex);
+            windowIndexByIndex.put(index, freeWindowIndex);
         }
-        return windowIndexByGroupIndex;
+        return windowIndexByIndex;
     }
 
     public static Map<Set<String>, IndicatorRenderer> anchoredRendererByLayerNames(

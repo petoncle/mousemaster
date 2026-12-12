@@ -37,4 +37,10 @@ class RectangleTest {
                 new Rectangle(10, 10, 10, 10)));
     }
 
+    @Test
+    void areasThatOverlapDirectlyOrThroughOthersMerge() {
+        assertEquals(List.of(List.of(0), List.of(1, 2, 3)), Rectangle.mergedAreaIndexes(List.of(
+                new Rectangle(1000, 1000, 10, 10), new Rectangle(0, 0, 100, 100),
+                new Rectangle(300, 0, 100, 100), new Rectangle(50, 0, 300, 50))));
+    }
 }
