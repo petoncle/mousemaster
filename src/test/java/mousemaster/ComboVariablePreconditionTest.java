@@ -117,6 +117,24 @@ class ComboVariablePreconditionTest {
     // --- Variable precondition combined with key precondition ---
 
     @Test
+    void twoPressedKeyPreconditionsHoldAsOne() {
+        assertEquals(parseSingle("_{leftshift leftctrl} +a", Set.of()).precondition(),
+                parseSingle("_{leftshift} _{leftctrl} +a", Set.of()).precondition());
+    }
+
+    @Test
+    void twoPressedKeyPreconditionsCombineTheirAlternatives() {
+        assertEquals(parseSingle("_{a c | b c} +x", Set.of()).precondition(),
+                parseSingle("_{a | b} _{c} +x", Set.of()).precondition());
+    }
+
+    @Test
+    void twoUnpressedKeyPreconditionsHoldAsOne() {
+        assertEquals(parseSingle("^{a b} +x", Set.of()).precondition(),
+                parseSingle("^{a} ^{b} +x", Set.of()).precondition());
+    }
+
+    @Test
     void separateVariableAndKeyBlocks() {
         Combo combo = parseSingle("_{islclick} _{leftctrl} +a", Set.of("islclick"));
         ComboVariablePrecondition varPre = combo.precondition().variablePrecondition();
@@ -203,10 +221,12 @@ class ComboVariablePreconditionTest {
     }
 
     @Test
-    void multipleVariableBlocksThrows() {
-        assertThrows(IllegalArgumentException.class,
-                () -> parseSingle("_{is3level} _{islclick | ismclick | isrclick} +a",
-                        Set.of("is3level", "islclick", "ismclick", "isrclick")));
+    void twoVariablePreconditionsCombineTheirAlternatives() {
+        Set<String> variableNames = Set.of("is3level", "islclick", "ismclick", "isrclick");
+        assertEquals(parseSingle("_{is3level islclick | is3level ismclick | is3level isrclick} +a",
+                        variableNames).precondition(),
+                parseSingle("_{is3level} _{islclick | ismclick | isrclick} +a", variableNames)
+                        .precondition());
     }
 
 }

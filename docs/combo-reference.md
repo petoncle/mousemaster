@@ -450,6 +450,15 @@ Multiple preconditions can appear together. All must be satisfied.
   rightalt must not be pressed, AND (no keys or a modifier must be pressed)
 ```
 
+Two preconditions of one kind hold as one. Each alternative of one goes with each alternative of
+the other:
+
+```
+_{leftshift} _{leftctrl} +a      the same as _{leftshift leftctrl} +a
+^{leftshift} ^{leftctrl} +a      the same as ^{leftshift leftctrl} +a
+_{a | b} _{c} +x                 the same as _{a c | b c} +x
+```
+
 ### App preconditions
 
 Match based on the active application's process name.
@@ -511,11 +520,12 @@ _{isslow | iszoom}     either is pressed
 _{rightalt iszoom}     a real key and a virtual key in one precondition
 ```
 
-A branch carries at most one key `_{}` precondition and one key `^{}` precondition; two of the same kind is a configuration error (an app precondition is separate and can sit alongside). Combine them:
+A virtual key goes in a `_{}` of its own or in one with the real keys. Two `_{}` of one kind hold
+as one (see [Combining preconditions](#combining-preconditions)):
 
 ```
-_{isslow iszoom} +a       correct
-_{isslow} _{iszoom} +a    error: combine into one precondition
+_{isslow iszoom} +a
+_{isslow} _{iszoom} +a    the same
 ```
 
 A pressed virtual key never disturbs a combo that does not mention it. It is not a key the user is pressing, so it does not break another combo's sequence and does not falsify `_{none}`.

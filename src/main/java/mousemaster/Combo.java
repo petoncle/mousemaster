@@ -55,11 +55,8 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                             parseMustNotBeActiveApps(mustNotBeActiveAppsString, appAliases);
                 }
                 else {
-                    if (unpressedKeySetString != null)
-                        throw new IllegalArgumentException(
-                                "[" + label + "] Multiple key ^{...} preconditions are not " +
-                                "allowed, combine them into a single precondition: " + string);
-                    unpressedKeySetString = content;
+                    unpressedKeySetString = unpressedKeySetString == null ? content :
+                            unpressedKeySetString + " " + content;
                     unpressedKeySet =
                             parseUnpressedKeySet(unpressedKeySetString,
                                     keyAliases, keyResolver);
@@ -72,10 +69,7 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                     mustBeActiveApps = parseMustBeActiveApps(mustBeActiveAppsString, appAliases);
                 }
                 else if (isVariablePrecondition(content, allVariableNames)) {
-                    if (!variableConditionGroups.isEmpty())
-                        throw new IllegalArgumentException(
-                                "[" + label + "] Multiple variable _{...} preconditions are not " +
-                                "allowed, combine them into a single precondition: " + string);
+                    List<List<VariableCondition>> groups = new ArrayList<>();
                     for (String groupString : content.split("\\|")) {
                         List<VariableCondition> group = new ArrayList<>();
                         for (String token : groupString.trim().split("\\s+")) {
@@ -83,8 +77,10 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                             String name = negated ? token.substring(1) : token;
                             group.add(new VariableCondition(name, negated));
                         }
-                        variableConditionGroups.add(List.copyOf(group));
+                        groups.add(List.copyOf(group));
                     }
+                    variableConditionGroups = variableConditionGroups.isEmpty() ? groups :
+                            alternativesOfBoth(variableConditionGroups, groups);
                 }
                 else {
                     for (String token : content.split("[\\s|]+")) {
@@ -93,11 +89,8 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
                                     "! prefix is only valid for variable names in a " +
                                     "variable-only _{...} precondition: " + token);
                     }
-                    if (pressedKeyPreconditionString != null)
-                        throw new IllegalArgumentException(
-                                "[" + label + "] Multiple key _{...} preconditions are not " +
-                                "allowed, combine them into a single precondition: " + string);
-                    pressedKeyPreconditionString = content;
+                    pressedKeyPreconditionString = pressedKeyPreconditionString == null ?
+                            content : keyAlternativesOfBoth(pressedKeyPreconditionString, content);
                     pressedKeyPrecondition =
                             parsePressedKeyPrecondition(
                                     pressedKeyPreconditionString,
@@ -174,6 +167,33 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
         if (precondition.isEmpty() && sequence.isEmpty())
             throw new IllegalArgumentException("Empty combo: " + string);
         return new Combo(label, precondition, sequence);
+    }
+
+    /** _{a | b} _{c} holds as _{a c | b c}: each alternative of one with each of the other. */
+    private static <T> List<List<T>> alternativesOfBoth(List<? extends List<T>> alternatives,
+                                                        List<? extends List<T>> otherAlternatives) {
+        List<List<T>> alternativesOfBoth = new ArrayList<>();
+        for (List<T> alternative : alternatives)
+            for (List<T> otherAlternative : otherAlternatives) {
+                List<T> alternativeOfBoth = new ArrayList<>(alternative);
+                alternativeOfBoth.addAll(otherAlternative);
+                alternativesOfBoth.add(alternativeOfBoth);
+            }
+        return alternativesOfBoth;
+    }
+
+    private static String keyAlternativesOfBoth(String keySetsString, String otherKeySetsString) {
+        return alternativesOfBoth(keyAlternatives(keySetsString),
+                keyAlternatives(otherKeySetsString)).stream()
+                                                    .map(keys -> String.join(" ", keys))
+                                                    .collect(Collectors.joining(" | "));
+    }
+
+    /** a b | c: the alternatives, each with its keys. */
+    private static List<List<String>> keyAlternatives(String keySetsString) {
+        return Arrays.stream(keySetsString.split("\\|"))
+                     .map(alternative -> List.of(alternative.strip().split("\\s+")))
+                     .toList();
     }
 
     private static Set<Key> parseUnpressedKeySet(String keySetString,
