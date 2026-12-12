@@ -176,6 +176,83 @@ class CommandMacroMoveTest {
                 timeline);
     }
 
+    /** As from the keyboard: no combo of idle-mode eats a. */
+    @Test
+    void aKeyOfTheOutputThatNoComboEatsReachesTheOs() {
+        load("idle-mode.macro.x=+f1 -> a");
+        press("f1");
+        assertEquals(osMoves("+a -a"), timeline);
+    }
+
+    @Test
+    void aKeyOfTheOutputThatAComboEatsDoesNotReachTheOs() {
+        load("idle-mode.macro.x=+f1 -> c", "idle-mode.to.other-mode=+c",
+                "other-mode.to.idle-mode=+esc");
+        press("f1");
+        assertEquals(List.of(new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))),
+                timeline);
+    }
+
+    @Test
+    void breakMacroGivesTheOsTheReleaseOfAKeyThatTheOutputGaveIt() {
+        load("idle-mode.macro.x=+f1 -> #a wait-1000 ~a");
+        press("f1");
+        macroPlayer.breakMacro();
+        assertEquals(osMoves("+a -a"), timeline);
+    }
+
+    @Test
+    void aMacroWhoseOwnKeyRunsBreakMacroPlaysNoMoreMove() {
+        load("idle-mode.macro.x=+f6 -> f7 +leftshift wait-100 -leftshift",
+                "idle-mode.break-macro=+f7");
+        press("f6");
+        update(0.01);
+        update(0.2);
+        assertEquals(List.of(new RanCommand(new Command.BreakMacro(), Key.ofName("f7"))),
+                timeline);
+    }
+
+    /** As theKeysThatComeDuringAHintBuildRunAfterItInTheirOrder, with the key of a macro. */
+    @Test
+    void aKeyOfTheOutputWaitsForTheHintBuild() {
+        load("idle-mode.macro.x=+f1 -> wait-10 c", "idle-mode.to.other-mode=+c",
+                "other-mode.to.idle-mode=+esc");
+        press("f1");
+        hintMeshBuildRunning = true;
+        update(0.02);
+        update(0.02);
+        assertEquals(List.of(), timeline);
+        hintMeshBuildRunning = false;
+        update(0.02);
+        assertEquals(List.of(new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))),
+                timeline);
+    }
+
+    @Test
+    void aVirtualKeyOfTheOutputDoesNotWaitForTheHintBuild() {
+        load("virtual-keys=flag", "idle-mode.macro.x=+f1 -> wait-10 flag",
+                "idle-mode.to.other-mode=+flag", "other-mode.to.idle-mode=+esc");
+        press("f1");
+        hintMeshBuildRunning = true;
+        update(0.02);
+        update(0.02);
+        assertEquals(
+                List.of(new RanCommand(new Command.SwitchMode("other-mode"), new Key("flag", null, null))),
+                timeline);
+    }
+
+    /** f8 needs f7 released. */
+    @Test
+    void aKeyOfTheOutputThatStopsItsMacroIsReleased() {
+        load("idle-mode.macro.x=+f1 -> f7 wait-100", "idle-mode.break-macro=+f7",
+                "idle-mode.to.other-mode=^{f7} +f8", "other-mode.to.idle-mode=+esc");
+        press("f1");
+        press("f8");
+        assertEquals(List.of(new RanCommand(new Command.BreakMacro(), Key.ofName("f7")),
+                new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("f8"))),
+                timeline);
+    }
+
     @Test
     void aCommandRunsInItsPlaceAmongTheKeysOfTheOutput() {
         load("idle-mode.macro.x=+a -> +b @to.other-mode -b", "other-mode.to.idle-mode=+esc");

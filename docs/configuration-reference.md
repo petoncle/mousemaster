@@ -2268,14 +2268,17 @@ The output sends keys to the OS or to mousemaster, and runs commands:
 | `+key`     | Press the key. The OS gets it.                                      | `+leftctrl` |
 | `-key`     | Release the key. The OS gets it.                                    | `-leftctrl` |
 | `'text'`   | Type the text, whatever the active keyboard layout. The OS gets it. | `'hello'`   |
-| `#key`     | Press the key. mousemaster gets it, and its combos can complete.    | `#rightalt` |
-| `~key`     | Release the key. mousemaster gets it.                               | `~rightalt` |
+| `#key`     | Press the key. mousemaster gets it as from the keyboard.            | `#rightalt` |
+| `~key`     | Release the key. mousemaster gets it as from the keyboard.          | `~rightalt` |
 | `wait-N`   | Wait N milliseconds.                                                | `wait-50`   |
 | `key`      | Tap: `#key ~key`.                                                   | `rightalt`  |
 | `@command` | Run the command. Write it as in a property, without the mode name.  | `@exit`     |
 
 A key that `+key` presses repeats until its release, as a held key does, at the repeat delay and the
 repeat rate of the OS.
+
+The combos get a `#key` or `~key` move as a key of the keyboard: it waits while the hints build,
+and the OS gets it when no combo eats it. A virtual key does not wait, and the OS never gets it.
 
 A command of the output runs as the same command of a combo runs, in the mode that is current when
 it plays. A command that reads the key, as `select` does, gets the key that completed the combo of

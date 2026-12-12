@@ -233,16 +233,6 @@ class VirtualKeyMacroTest {
     }
 
     @Test
-    void aMacroWhoseOwnKeyRunsBreakMacroPlaysNoMoreMove() {
-        load("idle-mode.macro.x=+f6 -> f7 +leftshift wait-100 -leftshift",
-                "idle-mode.break-macro=+f7");
-        submit("x");
-        macroPlayer.update(0.01);
-        macroPlayer.update(0.2);
-        assertEquals(List.of(), sentMoves);
-    }
-
-    @Test
     void aMacroThatSwitchesToIdleModeWithItsOwnKeyPlaysOn() throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(
                 List.of("idle-mode.stop.commands=+isenteringmode",

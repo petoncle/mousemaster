@@ -81,7 +81,7 @@ public class MacroPlayer {
          * Windows 11 can do the Backspace first.
          */
         private List<ResolvedMacroMove> waitingMoves = List.of();
-        private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
+        private final Set<Key> mousemasterPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
 
@@ -203,15 +203,15 @@ public class MacroPlayer {
             sendDeferredKeyEventsForOs(inProgress);
         Set<Key> stoppedMacroKeys = new LinkedHashSet<>();
         for (MacroInProgress inProgress : macrosSendingNothingToOs)
-            stoppedMacroKeys.addAll(inProgress.comboWatcherPressedKeys);
+            stoppedMacroKeys.addAll(inProgress.mousemasterPressedKeys);
         if (macroSendingToOs != null)
-            stoppedMacroKeys.addAll(macroSendingToOs.comboWatcherPressedKeys);
+            stoppedMacroKeys.addAll(macroSendingToOs.mousemasterPressedKeys);
         macrosSendingNothingToOs.clear();
         macrosToExecute.clear();
         macroSendingToOs = null;
         clearKeysPressedByMacro();
         for (Key key : stoppedMacroKeys)
-            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
+            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
 
     /** A macro whose move fails stops as break-macro stops it, and the other macros continue. */
@@ -222,8 +222,8 @@ public class MacroPlayer {
             macroSendingToOs = null;
         }
         macrosSendingNothingToOs.remove(inProgress);
-        for (Key key : List.copyOf(inProgress.comboWatcherPressedKeys))
-            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
+        for (Key key : List.copyOf(inProgress.mousemasterPressedKeys))
+            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
 
     private void releaseKeysPressedByMacro() {
@@ -241,6 +241,14 @@ public class MacroPlayer {
         earlyReleasedKeys.clear();
         macroReleasedKeys.clear();
         deferredUserReleases.clear();
+    }
+
+    /** The OS cannot get a virtual key. */
+    private void playMousemasterKeyEvent(KeyEvent keyEvent) {
+        if (comboWatcher.isVirtualKey(keyEvent.key()))
+            comboWatcher.keyEvent(keyEvent);
+        else
+            keyboardManager.macroKeyEvent(keyEvent);
     }
 
     public void keyPressedNotEaten(Key key) {
@@ -389,6 +397,8 @@ public class MacroPlayer {
                 parallelLeft = false;
                 break;
             }
+            if (!inProgress.waitingMoves.isEmpty())
+                break;
         } while (playElapsedParallels);
         playingMacroNames.remove(inProgress.macro.name());
         return parallelLeft;
@@ -442,6 +452,14 @@ public class MacroPlayer {
         boolean osMovesSent = false;
         for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
             ResolvedMacroMove move = moves.get(moveIndex);
+            if (move instanceof ResolvedKeyMacroMove keyMove &&
+                keyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
+                !comboWatcher.isVirtualKey(keyMove.key()) && keyboardManager.waitingForHints()) {
+                if (!osMoves.isEmpty())
+                    keyboard.sendMovesInOrder(osMoves, true);
+                inProgress.waitingMoves = moves.subList(moveIndex, moves.size());
+                return;
+            }
             if (move.destination() == MacroMoveDestination.OS &&
                 (comboWatcher.waitingForJump() || osMovesSent || !osMoves.isEmpty())) {
                 if (!osMoves.isEmpty())
@@ -524,20 +542,27 @@ public class MacroPlayer {
                         }
                     }
                     else {
-                        // Flush any pending OS moves before sending to ComboWatcher.
+                        // Flush any pending OS moves before sending to mousemaster.
                         if (!osMoves.isEmpty()) {
                             keyboard.sendMovesInOrder(osMoves, true);
                             osMoves.clear();
                             osMovesSent = true;
                         }
-                        if (keyMove.press())
-                            inProgress.comboWatcherPressedKeys.add(keyMove.key());
-                        else
-                            inProgress.comboWatcherPressedKeys.remove(keyMove.key());
                         KeyEvent event = keyMove.press()
                                 ? new PressKeyEvent(clock.now(), keyMove.key())
                                 : new ReleaseKeyEvent(clock.now(), keyMove.key());
-                        comboWatcher.keyEvent(event);
+                        playMousemasterKeyEvent(event);
+                        // A press that stops its macro is released once it is processed.
+                        if (stopped(inProgress)) {
+                            if (keyMove.press())
+                                playMousemasterKeyEvent(
+                                        new ReleaseKeyEvent(clock.now(), keyMove.key()));
+                            return;
+                        }
+                        if (keyMove.press())
+                            inProgress.mousemasterPressedKeys.add(keyMove.key());
+                        else
+                            inProgress.mousemasterPressedKeys.remove(keyMove.key());
                     }
                 }
             }

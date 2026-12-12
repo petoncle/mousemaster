@@ -191,7 +191,7 @@ public class KeyboardManager {
      * middle of the build. Returns whether the platform eats the key event.
      */
     public boolean keyEvent(KeyEvent keyEvent) {
-        if (hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents() ||
+        if (waitingForHints() || hintManager.bufferingKeyEvents() ||
             comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
             !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
@@ -223,15 +223,26 @@ public class KeyboardManager {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             if (!pressesDropped ||
                 keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key()))
-                replayKeyEvent(keyEvent);
+                replayKeyEvent(keyEvent, true);
         }
         if (bufferedKeyEvents.isEmpty())
             keyEventsWaitingForScan = false;
     }
 
-    private void replayKeyEvent(KeyEvent keyEvent) {
+    /** A key event waits for the hints that it acts on. */
+    public boolean waitingForHints() {
+        return hintManager.hintMeshBuildRunning();
+    }
+
+    /** A key event of a macro runs as a key event of the keyboard. The macro gave the OS its
+     *  moves before this one. */
+    public void macroKeyEvent(KeyEvent keyEvent) {
+        replayKeyEvent(keyEvent, false);
+    }
+
+    private void replayKeyEvent(KeyEvent keyEvent, boolean waitsForMacroMovesToOs) {
         runEntryCombos();
-        boolean deferred = macroPlayer.osMovesWaiting();
+        boolean deferred = waitsForMacroMovesToOs && macroPlayer.osMovesWaiting();
         boolean eaten = processKeyEvent(keyEvent);
         if (eaten) {
             if (keyEvent.isRelease())
