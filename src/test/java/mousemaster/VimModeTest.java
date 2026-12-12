@@ -95,6 +95,22 @@ class VimModeTest {
         }
     }
 
+    /** The macro of f13 switches to vim-mode and to the search at once: vim-mode does not start. */
+    @Test
+    void aSearchThatOpensAfterTheLeaveKeyInASelectionSelectsNothing() throws IOException {
+        Path configuration = MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\nkey-alias.vimleavekey=rightctrl\n" +
+                "idle-mode.macro.vimsearch=+f13 -> @to.vim-mode @to.vim-search-mode\n");
+        MousemasterHarness harness = new MousemasterHarness(configuration,
+                List.of(MousemasterHarness.block(0, 0, "hello world")));
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl v l rightctrl f13 w o");
+        assertEquals("vim-search-mode", harness.modeName());
+        assertEquals(new Point(65, 10), harness.target());
+        assertFalse(harness.drawnIndicator().layerByName().get("range-indicator").enabled());
+    }
+
     @Test
     void eachNameThatTheVimModeDeclaresStartsWithVim() throws IOException {
         for (String property : vimModeProperties()) {
