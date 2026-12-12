@@ -997,6 +997,22 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theBarAndTheLensAreLightUnlessTheOsHasItsDarkTheme() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("wait-200");
+        assertEquals(Color.parse("#FFFFFF"),
+                harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
+        assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").textStyleSheet()
+                          .contains(".target { color: #FFFFFF; background-color: #262626;"));
+        harness.setDarkTheme(true);
+        harness.keys("wait-100");
+        assertEquals(Color.parse("#111111"),
+                harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
+        assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").textStyleSheet()
+                          .contains(".target { color: #111111; background-color: #E5E5E5;"));
+    }
+
+    @Test
     void noDrawOfAScanShowsTheLensOfTheLastScan() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("wait-200");
