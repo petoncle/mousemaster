@@ -771,13 +771,13 @@ class ScrollSequenceTest {
     }
 
     @Test
-    void theStatusBarShowsReadingAndTheBoxOfTheTargetHidesDuringAScroll() throws IOException {
+    void theStatusBarShowsScanningAndTheBoxOfTheTargetHidesDuringAScroll() throws IOException {
         MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
         harness.keys("+leftctrl d -leftctrl wait-50");
-        assertTrue(harness.drawnIndicator().layerByName().get("reading-indicator").enabled());
+        assertTrue(harness.drawnIndicator().layerByName().get("scanning-indicator").enabled());
         assertFalse(harness.drawnIndicator().layerByName().get("target-indicator").enabled());
         harness.keys("wait-600");
-        assertFalse(harness.drawnIndicator().layerByName().get("reading-indicator").enabled());
+        assertFalse(harness.drawnIndicator().layerByName().get("scanning-indicator").enabled());
         assertTrue(harness.drawnIndicator().layerByName().get("target-indicator").enabled());
     }
 
