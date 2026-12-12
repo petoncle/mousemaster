@@ -96,7 +96,8 @@ public class MacroPlayer {
     }
 
     /** Plays the moves before the first wait now: they can complete combos and run commands
-     *  before this returns. */
+     *  before this returns. A key of mousemaster waits for the end of the key event that
+     *  submits the macro. */
     public void submit(ResolvedMacro macro, Key comboCompletingKey) {
         SubmittedMacro started = new SubmittedMacro(macro, comboCompletingKey);
         // A macro that sends nothing to the OS does not wait for its turn and does not hold back
@@ -330,6 +331,25 @@ public class MacroPlayer {
         comboWatcher.resumeMutatedModeNotification();
     }
 
+    /** Plays the moves that waited at a key of mousemaster for the end of a key event. */
+    public void playMovesAfterKeyEvent() {
+        comboWatcher.suspendMutatedModeNotification();
+        List<SubmittedMacro> startedMacros = new ArrayList<>(macrosSendingNothingToOs);
+        if (macroSendingToOs != null)
+            startedMacros.add(macroSendingToOs);
+        for (SubmittedMacro submittedMacro : startedMacros)
+            if (!submittedMacro.waitingMoves.isEmpty() &&
+                isMousemasterKeyMove(submittedMacro.waitingMoves.getFirst()))
+                playMoves(submittedMacro, submittedMacro.waitingMoves);
+        comboWatcher.resumeMutatedModeNotification();
+    }
+
+    private boolean isMousemasterKeyMove(ResolvedMacroMove move) {
+        return move instanceof ResolvedKeyMacroMove keyMove &&
+               keyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
+               !comboWatcher.isVirtualKey(keyMove.key());
+    }
+
     private boolean advance(SubmittedMacro submittedMacro, double delta,
                             boolean playElapsedParallels) {
         if (!submittedMacro.waitingMoves.isEmpty()) {
@@ -424,9 +444,8 @@ public class MacroPlayer {
         boolean osMovesSent = false;
         for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
             ResolvedMacroMove move = moves.get(moveIndex);
-            if (move instanceof ResolvedKeyMacroMove keyMove &&
-                keyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
-                !comboWatcher.isVirtualKey(keyMove.key()) && keyboardManager.waitingForHints()) {
+            if (isMousemasterKeyMove(move) &&
+                (keyboardManager.waitingForHints() || keyboardManager.handlingKeyEvent())) {
                 if (!osMoves.isEmpty())
                     keyboard.sendMovesInOrder(osMoves, true);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());

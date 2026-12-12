@@ -50,6 +50,7 @@ public class KeyboardManager {
      * poll-based check in ModeController.update().
      */
     private boolean unhandledKeyJustPressedInCurrentMode;
+    private boolean handlingKeyEvent;
 
     /**
      * press is null when the OS got the press, and release is null while the user holds the
@@ -195,6 +196,12 @@ public class KeyboardManager {
             replayKeyEvent(bufferedKeyEvents.removeFirst(), true);
     }
 
+    /** A key of a macro that the combos of the key event start waits for its end, as a key of
+     *  the keyboard does. */
+    public boolean handlingKeyEvent() {
+        return handlingKeyEvent;
+    }
+
     /** A key event waits for the hints that it acts on. */
     public boolean waitingForHints() {
         return hintManager.hintMeshBuildRunning();
@@ -247,7 +254,9 @@ public class KeyboardManager {
         boolean osAutoRepeat = keyEvent.isPress() &&
                                currentlyPressedKeys.containsKey(keyEvent.key());
         lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;
+        handlingKeyEvent = true;
         boolean eaten = singleKeyEvent(keyEvent);
+        handlingKeyEvent = false;
         if (!osAutoRepeat) {
             lastKeyEvents.add(new KeyEventAndEaten(keyEvent, eaten));
             Instant cutoff = keyEvent.time().minus(lastKeyEventsRetainDuration);
@@ -256,6 +265,7 @@ public class KeyboardManager {
                 lastKeyEvents.removeFirst();
         }
         runEntryCombos();
+        macroPlayer.playMovesAfterKeyEvent();
         return eaten;
     }
 
