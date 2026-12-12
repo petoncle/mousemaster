@@ -127,7 +127,7 @@ class CommandMacroMoveTest {
         macroPlayer.update(delta);
     }
 
-    /** Ctrl waits as the start of Ctrl+Alt+Q, and P clicks: the OS gets Ctrl first. */
+    /** The combo Ctrl+Alt+Q eats Ctrl, and P clicks: the OS gets Ctrl back before the click. */
     @Test
     void theEatenKeysThatAKeyDoesNotUseReachTheOsBeforeItsCommandsRun() {
         load("idle-mode.press.middle=+leftctrl +leftalt +q",
@@ -139,7 +139,8 @@ class CommandMacroMoveTest {
                 new RanCommand(new Command.PressRight(), Key.ofName("p"))), timeline);
     }
 
-    /** Ctrl waits as the start of Ctrl+P+Q, and the release of P clicks: the OS gets Ctrl first. */
+    /** The combo Ctrl+P+Q eats Ctrl, and the release of P clicks: the OS gets Ctrl back before the
+     *  click. */
     @Test
     void theEatenKeysThatAReleaseDoesNotUseReachTheOsBeforeItsCommandsRun() {
         load("idle-mode.press.middle=+leftctrl +p +q", "idle-mode.press.right=+p -p");
@@ -152,8 +153,8 @@ class CommandMacroMoveTest {
     }
 
     /**
-     * Ctrl waits as the start of Ctrl+P+Q, whose P must last less than 200 ms. A hold of P
-     * clicks after 250 ms: the OS gets Ctrl first.
+     * The combo Ctrl+P+Q, whose P must last less than 200 ms, eats Ctrl. A hold of P clicks
+     * after 250 ms: the OS gets Ctrl back before the click.
      */
     @Test
     void theEatenKeysOfTheCombosThatExpireReachTheOsBeforeTheCommandsOfTheUpdate() {
@@ -166,7 +167,7 @@ class CommandMacroMoveTest {
                 new RanCommand(new Command.PressRight(), Key.ofName("p"))), timeline);
     }
 
-    /** The combos of Ctrl do not see a built-in key: Ctrl still waits. */
+    /** The combos of Ctrl do not see a built-in key: Ctrl stays eaten. */
     @Test
     void aBuiltInKeyRegurgitatesNoEatenKey() {
         load("idle-mode.press.middle=+leftctrl +leftalt +q", "idle-mode.press.right=+isidling");
@@ -191,6 +192,25 @@ class CommandMacroMoveTest {
         press("f1");
         assertEquals(List.of(new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))),
                 timeline);
+    }
+
+    /** The combo F1+B eats F1 and B, and its macro types a: the OS gets a, and never F1. */
+    @Test
+    void aKeyOfTheOutputRegurgitatesNoEatenKeyOfTheCombo() {
+        load("idle-mode.macro.x=+f1 +b -> a");
+        press("f1");
+        press("b");
+        assertEquals(osMoves("+a -a"), timeline);
+    }
+
+    /** As from the keyboard: the release of a ends its press before the macro presses a. */
+    @Test
+    void aKeyOfTheOutputWhoseReleaseEndedTheComboReachesTheOs() {
+        load("idle-mode.macro.x=+f1 +a -a -> a");
+        press("f1");
+        press("a");
+        release("a");
+        assertEquals(osMoves("+a -a"), timeline);
     }
 
     @Test
