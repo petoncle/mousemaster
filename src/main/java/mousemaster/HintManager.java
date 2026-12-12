@@ -1651,6 +1651,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void showSavedHintsAndHotspots() {
         if (hintMesh == null || hintJustSelected || pendingUiHintQuery != null)
             return;
+        setSavedHintsAndHotspots();
+        overlay.setHintMesh(hintMesh, currentZoom, true);
+    }
+
+    private void setSavedHintsAndHotspots() {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         PositionHistory savedPositionHistory = savedPositionHistory(hintMeshConfiguration);
         hintMesh = hintMesh.builder()
@@ -1665,7 +1670,6 @@ public class HintManager implements ModeListener, MousePositionListener {
                 (k, hintMeshState) -> new HintMeshState(hintMesh,
                         hintMeshState.previousModeSelectedHotspot,
                         hintMeshState.previousModeSelectedHintCell));
-        overlay.setHintMesh(hintMesh, currentZoom, true);
     }
 
     private void buildUiHints(HintMeshConfiguration hintMeshConfiguration,
@@ -2227,6 +2231,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         if (!hintMeshConfiguration.enabled())
             return;
+        // showSavedHintsAndHotspots does not show a save while the selection is complete.
+        if (hintJustSelected)
+            setSavedHintsAndHotspots();
         hintJustSelected = false;
         List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
         if (!selectedKeySequence.isEmpty()) {

@@ -758,6 +758,25 @@ class GridCommandTest {
     }
 
     @Test
+    void aDeselectShowsTheSaveThatFollowedTheSelection() throws IOException {
+        start("""
+                grid-mode.hint.saved-hints=position-history
+                grid-mode.hint.selection-keys=a b c d
+                grid-mode.hint.grid-max-row-count=2
+                grid-mode.hint.grid-max-column-count=2
+                grid-mode.hint.mouse-movement=no-movement
+                grid-mode.save.position-history=+s
+                """);
+        hintManager.mouseMoved(100, 100);
+        switchMode("grid-mode");
+        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.saveCurrentPosition("position-history");
+        hintManager.deselectAllHintKeys();
+        assertEquals(List.of(List.of(Key.ofName("a"))), hintManager.hintMesh()
+                .savedHints().stream().map(Hint::keySequence).toList());
+    }
+
+    @Test
     void aSavedFontInheritsFromTheFont() throws IOException {
         start("""
                 grid-mode.hint.font-size=20
