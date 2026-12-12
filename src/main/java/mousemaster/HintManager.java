@@ -988,6 +988,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         long nudgeCount = Math.max(1, multiplier);
         if (movement.nudgeUnit() == NudgeUnit.CELL)
             return cellNudgedPoint(point, nudgeCount * (long) movement.nudgeDistance(),
+                    movement.nudgeLeavesBlockAtLastCell(),
                     horizontal, forward);
         double distance;
         if (movement.nudgeUnit() == NudgeUnit.AREA) {
@@ -1006,8 +1007,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 horizontal ? 0 : signedDistance), 0);
     }
 
-    private NudgedPoint cellNudgedPoint(Point point, long cellCount, boolean horizontal,
-                                        boolean forward) {
+    private NudgedPoint cellNudgedPoint(Point point, long cellCount, boolean leavesBlockAtLastCell,
+                                        boolean horizontal, boolean forward) {
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty()) {
             moveFailed = true;
@@ -1018,6 +1019,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             currentMode.hintMesh().type().unit() == OcrUnit.CHARACTER) {
             Point lineCharacterCenter =
                     viewportOrAreaText().lineCharacterCenter(point, cellCount, forward);
+            if (lineCharacterCenter == null && leavesBlockAtLastCell)
+                lineCharacterCenter =
+                        viewportOrAreaText().nudgedBlockLineCharacterCenter(point, forward);
             if (lineCharacterCenter == null) {
                 moveFailed = true;
                 return new NudgedPoint(cell.center(), 0);
@@ -2000,7 +2004,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         remainingNudge = null;
         Point start = nudge.movesTarget() ? target() : new Point(mouseX, mouseY);
         NudgedPoint nudged =
-                cellNudgedPoint(start, nudge.cellCount(), nudge.horizontal(), nudge.forward());
+                cellNudgedPoint(start, nudge.cellCount(),
+                        nudge.movement().nudgeLeavesBlockAtLastCell(), nudge.horizontal(),
+                        nudge.forward());
         if (nudge.movesTarget())
             moveTargetTo(nudged.point());
         else

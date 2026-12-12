@@ -110,7 +110,8 @@ public class ConfigurationParser {
              .smoothJumpVelocity(30000d)
              .nudgeDistance(1d)
              .nudgeUnit(NudgeUnit.PIXEL)
-             .nudgeScrollsAtLastCell(false);
+             .nudgeScrollsAtLastCell(false)
+             .nudgeLeavesBlockAtLastCell(false);
         MovementConfigurationBuilder target = new MovementConfigurationBuilder();
         target.smoothJumpEnabled(false)
               .smoothJumpVelocity(0d);
@@ -3533,6 +3534,7 @@ public class ConfigurationParser {
             case "nudge-distance" -> ModePropertyHandler.of(prefix.append("nudgeDistance"), v -> Double.parseDouble(v), v -> movement.nudgeDistance(v));
             case "nudge-unit" -> ModePropertyHandler.of(prefix.append("nudgeUnit"), v -> parseNudgeUnit("nudge-unit", v, List.of("pixel", "cell", "area")), v -> movement.nudgeUnit(v));
             case "nudge-scrolls-at-last-cell" -> ModePropertyHandler.of(prefix.append("nudgeScrollsAtLastCell"), v -> Boolean.parseBoolean(v), v -> movement.nudgeScrollsAtLastCell(v));
+            case "nudge-leaves-block-at-last-cell" -> ModePropertyHandler.of(prefix.append("nudgeLeavesBlockAtLastCell"), v -> Boolean.parseBoolean(v), v -> movement.nudgeLeavesBlockAtLastCell(v));
             default -> velocityHandler(prefix.append("velocity"), movement.velocity(), key);
         };
     }
@@ -4866,6 +4868,8 @@ public class ConfigurationParser {
             builder.nudgeUnit(parent.nudgeUnit());
         if (builder.nudgeScrollsAtLastCell() == null)
             builder.nudgeScrollsAtLastCell(parent.nudgeScrollsAtLastCell());
+        if (builder.nudgeLeavesBlockAtLastCell() == null)
+            builder.nudgeLeavesBlockAtLastCell(parent.nudgeLeavesBlockAtLastCell());
     }
 
     private static void extendVelocity(

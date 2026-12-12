@@ -5,7 +5,8 @@ import mousemaster.VelocityConfiguration.VelocityConfigurationBuilder;
 public record MovementConfiguration(VelocityConfiguration velocity,
                                     boolean smoothJumpEnabled, double smoothJumpVelocity,
                                     double nudgeDistance, NudgeUnit nudgeUnit,
-                                    boolean nudgeScrollsAtLastCell) {
+                                    boolean nudgeScrollsAtLastCell,
+                                    boolean nudgeLeavesBlockAtLastCell) {
 
     public static class MovementConfigurationBuilder {
 
@@ -15,6 +16,7 @@ public record MovementConfiguration(VelocityConfiguration velocity,
         private Double nudgeDistance;
         private NudgeUnit nudgeUnit;
         private Boolean nudgeScrollsAtLastCell;
+        private Boolean nudgeLeavesBlockAtLastCell;
 
         public VelocityConfigurationBuilder velocity() {
             return velocity;
@@ -49,6 +51,16 @@ public record MovementConfiguration(VelocityConfiguration velocity,
             return nudgeScrollsAtLastCell;
         }
 
+        public MovementConfigurationBuilder nudgeLeavesBlockAtLastCell(
+                Boolean nudgeLeavesBlockAtLastCell) {
+            this.nudgeLeavesBlockAtLastCell = nudgeLeavesBlockAtLastCell;
+            return this;
+        }
+
+        public Boolean nudgeLeavesBlockAtLastCell() {
+            return nudgeLeavesBlockAtLastCell;
+        }
+
         public Double smoothJumpVelocity() {
             return smoothJumpVelocity;
         }
@@ -67,7 +79,8 @@ public record MovementConfiguration(VelocityConfiguration velocity,
 
         public MovementConfiguration build() {
             return new MovementConfiguration(velocity.build(), smoothJumpEnabled,
-                    smoothJumpVelocity, nudgeDistance, nudgeUnit, nudgeScrollsAtLastCell);
+                    smoothJumpVelocity, nudgeDistance, nudgeUnit, nudgeScrollsAtLastCell,
+                    nudgeLeavesBlockAtLastCell);
         }
     }
 }

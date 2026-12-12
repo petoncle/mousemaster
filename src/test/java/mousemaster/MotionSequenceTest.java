@@ -197,6 +197,41 @@ class MotionSequenceTest {
         assertEquals(new Point(5, 110), targetAfterCtrlW(true, 5, 610, "+leftctrl w -leftctrl k"));
     }
 
+    /** The countries on the left, and the capitals on the right, one line lower. */
+    private static final List<TextBlock> countriesAndCapitals = List.of(
+            MousemasterHarness.block(0, 0, "France", "Spain"),
+            MousemasterHarness.block(300, 20, "Paris", "Madrid"));
+
+    @Test
+    void lAtTheEndOfALineGoesToTheFirstCharacterOfTheNearestLineOfTheBlockOnTheRight()
+            throws IOException {
+        MousemasterHarness harness = openBlocks(countriesAndCapitals, 55, 10);
+        harness.keys("l");
+        assertEquals(new Point(305, 30), harness.target());
+    }
+
+    @Test
+    void hAtTheStartOfALineGoesToTheLastCharacterOfTheNearestLineOfTheBlockOnTheLeft()
+            throws IOException {
+        MousemasterHarness harness = openBlocks(countriesAndCapitals, 305, 30);
+        harness.keys("h");
+        assertEquals(new Point(45, 30), harness.target());
+    }
+
+    @Test
+    void aHeldLStopsAtTheEndOfTheLine() throws IOException {
+        MousemasterHarness harness = openBlocks(countriesAndCapitals, 45, 10);
+        harness.keys("+l wait-1500 -l");
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
+    @Test
+    void lAtTheEndOfALineOfASelectionStaysInTheBlock() throws IOException {
+        MousemasterHarness harness = openBlocks(countriesAndCapitals, 55, 10);
+        harness.keys("v l");
+        assertEquals(new Point(55, 10), harness.target());
+    }
+
     /** The footer is as wide as the two columns. */
     @Test
     void ctrlWThenKFromTheFooterGoesToTheBlockAboveTheTarget() throws IOException {

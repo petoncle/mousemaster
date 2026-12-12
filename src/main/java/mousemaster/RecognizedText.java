@@ -1495,6 +1495,33 @@ public class RecognizedText {
      * first, or columns for up and down. The nearest has the smallest gap to it plus two times
      * its gap to the row of the point, or its column for up and down. Null if there is none.
      */
+    /**
+     * In the block beside the block of the point, the line nearest to the point: the center of its
+     * first character, or of its last one backward. Null without a block on that side.
+     */
+    public Point nudgedBlockLineCharacterCenter(Point point, boolean forward) {
+        if (characters.isEmpty())
+            return null;
+        Rectangle block = nudgedBlockRectangle(
+                blockRectangles.get(blockIndex(nearestCharacterIndex(point))), point, true,
+                forward);
+        if (block == null)
+            return null;
+        int blockIndex = blockRectangles.indexOf(block);
+        int blockEndIndex = blockIndex + 1 < blockStartCharacterIndexes.size() ?
+                blockStartCharacterIndexes.get(blockIndex + 1) : characters.size();
+        int nearestCharacterIndex = blockStartCharacterIndexes.get(blockIndex);
+        for (int characterIndex = nearestCharacterIndex + 1; characterIndex < blockEndIndex;
+             characterIndex++)
+            if (Math.abs(characters.get(characterIndex).rectangle().center().y() - point.y()) <
+                Math.abs(characters.get(nearestCharacterIndex).rectangle().center().y() -
+                         point.y()))
+                nearestCharacterIndex = characterIndex;
+        return characterCenter(forward ?
+                objectStartCharacterIndex(TextObject.LINE, nearestCharacterIndex) :
+                objectEndCharacterIndex(TextObject.LINE, nearestCharacterIndex));
+    }
+
     public Rectangle nudgedBlockRectangle(Rectangle block, Point point, boolean horizontal,
                                           boolean forward) {
         for (boolean sharingRowsOrColumns : List.of(true, false)) {

@@ -359,6 +359,11 @@ normal-mode.wheel.max-velocity=2000
   with the cells that are left, and it can scroll again. If a scroll moves nothing, the text is at
   its end on that side. Then a nudge to that side does not scroll until the next wheel event, or
   the next scan that is not after a wheel event.
+- **`nudge-leaves-block-at-last-cell`**: For `mouse` and `target`: if `true`, a nudge left or right
+  by `cell` in a [`ui-ocr`](#ocr-ui-hints) overlay with `ocr-unit=character` goes to the nearest
+  block on that side when the line has no character left on that side. The block is the one of a
+  nudge with `ocr-unit=block`. The nudge goes to the line of that block nearest to the target: to
+  its first character, or to its last one for a nudge left.
 - **`smooth-jump-enabled`**: When mousemaster puts the mouse at a new position, for example after a
   hint selection, the mouse jumps there. If `true`, the mouse moves there with a
   [`smootherstep`](#easings) curve. A command that acts outside mousemaster, such as a click,

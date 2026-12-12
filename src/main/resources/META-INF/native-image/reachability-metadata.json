@@ -7824,11 +7824,16 @@
             "double",
             "double",
             "mousemaster.NudgeUnit",
+            "boolean",
             "boolean"
           ]
         },
         {
           "name": "nudgeScrollsAtLastCell",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeLeavesBlockAtLastCell",
           "parameterTypes": []
         },
         {
