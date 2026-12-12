@@ -2614,6 +2614,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         return overlayMatchElements().size();
     }
 
+    public int savedHintCount() {
+        return hintMesh == null ? 0 : hintMesh.savedHints().size();
+    }
+
     /** -1 without a target match. The right edge of a match is not in it: matches can touch. */
     public int targetMatchIndex() {
         Point target = target();

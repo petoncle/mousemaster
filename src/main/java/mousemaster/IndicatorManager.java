@@ -389,6 +389,9 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (joinedText.contains(IndicatorLayerConfiguration.matchCountPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.matchCountPlaceholder,
                     String.valueOf(hintManager.matchCount()));
+        if (joinedText.contains(IndicatorLayerConfiguration.savedHintCountPlaceholder))
+            textByPlaceholder.put(IndicatorLayerConfiguration.savedHintCountPlaceholder,
+                    String.valueOf(hintManager.savedHintCount()));
         if (joinedText.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.copiedTextPlaceholder,
                     hintManager.copiedText().lines().map(IndicatorManager::htmlText)

@@ -211,6 +211,7 @@ color-alias.vimaccent=#FF8800
 | Alias                           | Value                                                 | Use                                                                    |
 |---------------------------------|-------------------------------------------------------|------------------------------------------------------------------------|
 | `key-alias.vimjumpkey`          | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | The keys of the labels of a jump and of the text hints.                |
+| `key-alias.vimallmatcheskey`   | `a s d f g h j k l q w e t y u i o p z x v b n`       | The keys of the labels of `g a`. It has no c, r or m: these keys click. |
 | `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
 | `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
@@ -220,8 +221,8 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimnonzerodigit`     | `1 2 3 4 5 6 7 8 9 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9` | The keys that start a count. |
 | `key-alias.vimdigit`            | `vimzero vimnonzerodigit`                             | The keys that continue a count.                                        |
 | `key-alias.vimblockmovekey`     | `h j k l w`                                           | The keys after Ctrl+W that use the count. Another key removes it.      |
-| `color-alias.vimaccent`         | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | The target, the matches, the outlines, the mode chip, the labels of a jump and of the text hints, the border of the lens and the spinner. |
-| `color-alias.vimaccenttext`     | `#FFFFFF`                                             | The letters of the mode chip and of the labels. The background of the character at the target in the lens. |
+| `color-alias.vimaccent`         | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | The target, the matches, the outlines, the mode chip, the labels of a jump, of the text hints and of `g a`, the border of the lens and the spinner. |
+| `color-alias.vimaccenttext`     | `#FFFFFF`                                             | The letters of the mode chip and of the labels. The background of the character at the target in the lens and of a saved label of `g a`. |
 | `color-alias.vimsurface`        | `#111111`                                             | The status bar, the lens and the scan card. The character at the target in the lens. |
 | `color-alias.vimtext`           | `#E5E5E5`                                             | The text of the status bar, of the lens and of the scan card. The faint border of the status bar and of the scan card. |
 | `color-alias.vimrange`          | `#3B82F6`                                             | The background of the range of a field. |
@@ -2249,6 +2250,8 @@ ui-hint-mode.overlay.saved-font-color=#000000
   [Hint font states](#hint-font-states)).
 - A saved hint stays when the typed keys hide the other hints.
 - A save, an unsave or a clear of the history shows on the overlay immediately.
+- `{savedhintcount}` in the [text](#text) of an indicator layer shows the number of saved hints of
+  the overlay.
 
 ## Macros
 

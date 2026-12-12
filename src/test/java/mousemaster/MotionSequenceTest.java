@@ -617,6 +617,52 @@ class MotionSequenceTest {
         assertEquals(List.of(), harness.leftButtonPoints());
     }
 
+    /** The labels go in reading order: a is on the first match. */
+    @Test
+    void aLabelOfGThenALeavesItsMatchOutOfTheClicks() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g a a c wait-500");
+        assertEquals(List.of(middle(prose, 2, 5), middle(prose, 2, 5)),
+                harness.leftButtonPoints());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void twoLabelsOfGThenALeaveTwoMatchesOutOfTheClicks() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g a a s c wait-500");
+        assertEquals(List.of(), harness.leftButtonPoints());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    /** A match that a label puts back gets its click last. */
+    @Test
+    void theLabelOfAMatchThatGThenALeftOutPutsItBack() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g a a a c wait-500");
+        assertEquals(List.of(middle(prose, 2, 5), middle(prose, 2, 5), middle(prose, 1, 21),
+                middle(prose, 1, 21)), harness.leftButtonPoints());
+    }
+
+    @Test
+    void gThenAClicksNoMatchOfAGThenAThatEscapeEnded() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g a esc / q u i c k enter g a c wait-500");
+        assertEquals(List.of(middle(prose, 0, 6), middle(prose, 0, 6)),
+                harness.leftButtonPoints());
+    }
+
+    @Test
+    void theModeChipOfGThenAShowsTheNumberOfSavedMatches() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter g a");
+        assertEquals("<table width=72 cellpadding=3><tr><td align=center>ALL 2</table>",
+                harness.drawnIndicator().layerByName().get("mode-indicator").text());
+        harness.keys("s");
+        assertEquals("<table width=72 cellpadding=3><tr><td align=center>ALL 1</table>",
+                harness.drawnIndicator().layerByName().get("mode-indicator").text());
+    }
+
     @Test
     void gThenHPutsTheMouseOnTheTarget() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
