@@ -16,7 +16,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Matcher;
@@ -79,6 +78,7 @@ public class RecognizedText {
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
     private static final int allowedOffsetDifferencePixelCount = 2;
     private static final double minBestOffsetWordPercent = 0.25;
+    private static final int cellSize = 2 * allowedOffsetDifferencePixelCount + 1;
 
     private final List<TextBlock> blocks;
     private final List<List<Word>> lines;
@@ -301,25 +301,28 @@ public class RecognizedText {
     }
 
     private static Rectangle matchRectangle(MatchText matchText, MatchPattern.Match match) {
-        TreeMap<Integer, TextCharacter> characterByIndex = matchText.characterByIndex();
-        List<TextCharacter> matchedCharacters = List.copyOf(
-                characterByIndex.subMap(match.startIndex(), match.endIndex()).values());
-        if (!matchedCharacters.isEmpty()) {
-            int lineIndex = matchedCharacters.getFirst().lineIndex();
-            return Rectangle.union(matchedCharacters
-                    .stream()
-                    .filter(character -> character.lineIndex() == lineIndex)
-                    .map(TextCharacter::rectangle)
-                    .toList());
+        List<TextCharacter> characters = matchText.characters();
+        int[] characterTextIndexes = matchText.characterTextIndexes();
+        int firstIndex = firstIndexFailing(characters.size(),
+                index -> characterTextIndexes[index] < match.startIndex());
+        int endIndex = firstIndexFailing(characters.size(),
+                index -> characterTextIndexes[index] < match.endIndex());
+        if (firstIndex < endIndex) {
+            int lineIndex = characters.get(firstIndex).lineIndex();
+            List<Rectangle> rectangles = new ArrayList<>();
+            for (int index = firstIndex; index < endIndex; index++)
+                if (characters.get(index).lineIndex() == lineIndex)
+                    rectangles.add(characters.get(index).rectangle());
+            return Rectangle.union(rectangles);
         }
-        Map.Entry<Integer, TextCharacter> before = characterByIndex.lowerEntry(match.startIndex());
         String text = matchText.text();
         int lineEnd = text.indexOf('\n', match.startIndex());
-        Map.Entry<Integer, TextCharacter> next = characterByIndex.ceilingEntry(match.startIndex());
-        if (next != null && (lineEnd == -1 || next.getKey() <= lineEnd))
-            return next.getValue().rectangle();
-        if (before != null && text.lastIndexOf('\n', match.startIndex() - 1) < before.getKey())
-            return before.getValue().rectangle();
+        if (firstIndex < characters.size() &&
+            (lineEnd == -1 || characterTextIndexes[firstIndex] <= lineEnd))
+            return characters.get(firstIndex).rectangle();
+        if (firstIndex > 0 &&
+            text.lastIndexOf('\n', match.startIndex() - 1) < characterTextIndexes[firstIndex - 1])
+            return characters.get(firstIndex - 1).rectangle();
         return null;
     }
 
@@ -337,7 +340,8 @@ public class RecognizedText {
         return charactersAfterMatches;
     }
 
-    private record MatchText(String text, TreeMap<Integer, TextCharacter> characterByIndex) {
+    private record MatchText(String text, List<TextCharacter> characters,
+                             int[] characterTextIndexes) {
     }
 
     private List<MatchText> blockTexts() {
@@ -357,21 +361,22 @@ public class RecognizedText {
     private static MatchText columnText(List<TextCharacter> characters,
                                         int firstLineStartColumn, int lineStartColumn) {
         StringBuilder text = new StringBuilder();
-        TreeMap<Integer, TextCharacter> characterByIndex = new TreeMap<>();
+        int[] characterTextIndexes = new int[characters.size()];
         int lineIndex = characters.getFirst().lineIndex();
         int column = firstLineStartColumn;
-        for (TextCharacter character : characters) {
+        for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
+            TextCharacter character = characters.get(characterIndex);
             if (character.lineIndex() != lineIndex) {
                 text.append('\n');
                 lineIndex = character.lineIndex();
                 column = lineStartColumn;
             }
             text.repeat(' ', character.firstColumn() - column);
-            characterByIndex.put(text.length(), character);
+            characterTextIndexes[characterIndex] = text.length();
             text.append(character.text());
             column = character.lastColumn() + 1;
         }
-        return new MatchText(text.toString(), characterByIndex);
+        return new MatchText(text.toString(), characters, characterTextIndexes);
     }
 
     /** A negative characterCount moves back. */
@@ -914,9 +919,20 @@ public class RecognizedText {
                 voteByOffset.merge(Offset.between(word.rectangle(), newRectangle),
                         1d / newRectangles.size(), Double::sum);
         }
+        if (voteByOffset.isEmpty())
+            return null;
+        Map<Offset, Double> voteByCell = new HashMap<>();
+        voteByOffset.forEach((offset, vote) -> voteByCell.merge(cell(offset), vote, Double::sum));
+        Offset mostVotedOffset = Collections.max(voteByOffset.entrySet(),
+                Map.Entry.comparingByValue()).getKey();
+        double leastBestNearOffsetVote = nearOffsetVote(voteByOffset, mostVotedOffset);
         Offset bestOffset = null;
         double bestNearOffsetVote = 0;
         for (Map.Entry<Offset, Double> entry : voteByOffset.entrySet()) {
+            // The margin is for the sums in another order: an offset that ties is not skipped.
+            if (nearCellVote(voteByCell, entry.getKey()) * (1 + 1e-9) <
+                Math.max(leastBestNearOffsetVote, bestNearOffsetVote))
+                continue;
             double nearOffsetVote = nearOffsetVote(voteByOffset, entry.getKey());
             if (nearOffsetVote > bestNearOffsetVote ||
                 nearOffsetVote == bestNearOffsetVote &&
@@ -1032,6 +1048,25 @@ public class RecognizedText {
             }
         }
         return nearestCenter;
+    }
+
+    /** A cell is as wide as the near offsets of an offset, so they are in at most 4 cells. */
+    private static Offset cell(Offset offset) {
+        return new Offset(Math.floorDiv(offset.x(), cellSize),
+                Math.floorDiv(offset.y(), cellSize));
+    }
+
+    /** At least the near offset vote: the votes of the cells of the near offsets. */
+    private static double nearCellVote(Map<Offset, Double> voteByCell, Offset offset) {
+        Offset firstCell = cell(new Offset(offset.x() - allowedOffsetDifferencePixelCount,
+                offset.y() - allowedOffsetDifferencePixelCount));
+        Offset lastCell = cell(new Offset(offset.x() + allowedOffsetDifferencePixelCount,
+                offset.y() + allowedOffsetDifferencePixelCount));
+        double nearCellVote = 0;
+        for (int x = firstCell.x(); x <= lastCell.x(); x++)
+            for (int y = firstCell.y(); y <= lastCell.y(); y++)
+                nearCellVote += voteByCell.getOrDefault(new Offset(x, y), 0d);
+        return nearCellVote;
     }
 
     private static double nearOffsetVote(Map<Offset, Double> voteByOffset, Offset offset) {
@@ -1355,9 +1390,9 @@ public class RecognizedText {
         MatchText blockText = blockText(characters.subList(blockStartIndex,
                 blockIndex + 1 < blockStartCharacterIndexes.size() ?
                         blockStartCharacterIndexes.get(blockIndex + 1) : characters.size()));
-        List<Integer> textIndexes = List.copyOf(blockText.characterByIndex().keySet());
-        int firstTextIndex = textIndexes.get(first - blockStartIndex);
-        int lastTextIndex = textIndexes.get(last - blockStartIndex);
+        int[] textIndexes = blockText.characterTextIndexes();
+        int firstTextIndex = textIndexes[first - blockStartIndex];
+        int lastTextIndex = textIndexes[last - blockStartIndex];
         int count = Math.max(1, multiplier);
         for (TagPair tagPair : tagPairs(blockText.text())) {
             if (tagPair.openingStart() > firstTextIndex || tagPair.closingEnd() <= lastTextIndex)
@@ -1366,10 +1401,10 @@ public class RecognizedText {
                     first == last ? List.of(false) : List.of(false, true)) {
                 int textStart = withTags ? tagPair.openingStart() : tagPair.openingEnd();
                 int textEnd = withTags ? tagPair.closingEnd() : tagPair.closingStart();
-                int objectFirst = blockStartIndex + firstIndexFailing(textIndexes.size(),
-                        index -> textIndexes.get(index) < textStart);
-                int objectLast = blockStartIndex + firstIndexFailing(textIndexes.size(),
-                        index -> textIndexes.get(index) < textEnd) - 1;
+                int objectFirst = blockStartIndex + firstIndexFailing(textIndexes.length,
+                        index -> textIndexes[index] < textStart);
+                int objectLast = blockStartIndex + firstIndexFailing(textIndexes.length,
+                        index -> textIndexes[index] < textEnd) - 1;
                 if (objectGrowsRange(objectFirst, objectLast, first, last) && --count == 0)
                     return new Range(characterCenter(objectFirst), characterCenter(objectLast));
             }

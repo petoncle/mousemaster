@@ -72,14 +72,17 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         catch (PatternSyntaxException e) {
             return List.of();
         }
-        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-        characterBreaks.setText(searchedText);
+        BreakIterator characterBreaks = null;
         List<Match> matches = new ArrayList<>();
         int searchStart = 0;
         try {
             while (searchStart <= searchedText.length() && matcher.find(searchStart)) {
                 Match match = new Match(matcher.start(), matcher.end());
                 matches.add(normalizedText.textMatch(match));
+                if (match.endIndex() == match.startIndex() && characterBreaks == null) {
+                    characterBreaks = BreakIterator.getCharacterInstance();
+                    characterBreaks.setText(searchedText);
+                }
                 searchStart = nextSearchStart(searchedText, characterBreaks, match);
             }
         }
@@ -121,11 +124,17 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
     private static NormalizedText normalizedText(String text, boolean withoutDiacritics) {
         BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
         characterBreaks.setText(text);
-        StringBuilder normalizedText = new StringBuilder();
-        List<Integer> textIndexes = new ArrayList<>();
+        StringBuilder normalizedText = new StringBuilder(text.length());
+        List<Integer> textIndexes = new ArrayList<>(text.length() + 1);
         for (int characterStart = characterBreaks.first(), characterEnd = characterBreaks.next();
              characterEnd != BreakIterator.DONE;
              characterStart = characterEnd, characterEnd = characterBreaks.next()) {
+            // The normalizations keep an ASCII character, and none is a mark.
+            if (characterEnd - characterStart == 1 && text.charAt(characterStart) < 0x80) {
+                textIndexes.add(characterStart);
+                normalizedText.append(text.charAt(characterStart));
+                continue;
+            }
             String character = text.substring(characterStart, characterEnd);
             String normalizedCharacter = Normalizer.normalize(
                     withoutDiacritics ? withoutMarks(character) : character, Normalizer.Form.NFC);
