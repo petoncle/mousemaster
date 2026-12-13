@@ -336,6 +336,54 @@ class FieldTest {
         assertEquals(new Point(145, 10), harness.target());
     }
 
+    /** The open has no undo step: Ctrl+Z leaves baz, and does not give bar back. */
+    @Test
+    void openPutsTheTextOfTheRegisterIntoTheField() throws IOException {
+        MousemasterHarness harness = open("other-register.text=baz",
+                "search-mode.open.other-register=+f5", "search-mode.undo.field=_{leftctrl} +z");
+        harness.keys("b a r f5 +leftctrl z -leftctrl enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** other-mode has other-register as its field: it finds baz. */
+    @Test
+    void savePutsTheTextOfTheFieldIntoTheRegister() throws IOException {
+        MousemasterHarness harness = open("search-mode.save.other-register=+f6");
+        harness.keys("b a z f6 f9 enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** f5 opens the text under f5, and save puts baz there: the next open of f5 gets baz. */
+    @Test
+    void saveOfARegisterWithComboCompletingKeyIsolationWritesUnderTheKeyOfTheOpen()
+            throws IOException {
+        MousemasterHarness harness = open("key-register.isolation=combo-completing-key",
+                "search-mode.open.key-register=+f5", "search-mode.save.key-register=+f6",
+                "search-mode.clear.field=+f7");
+        harness.keys("f5 b a z f6 f7 f5 enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** The field of search-mode is empty: other-register keeps baz, which other-mode finds. */
+    @Test
+    void saveOfAnEmptyFieldLeavesTheRegister() throws IOException {
+        MousemasterHarness harness = open("other-register.text=baz",
+                "search-mode.save.other-register=+f6");
+        harness.keys("f6 f9 enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
+    /** The open of f5 ends with the switch to other-mode: its save writes nothing, and the next
+     *  open of f5 gets an empty text, which finds nothing. */
+    @Test
+    void anOpenEndsWhenTheFieldRegisterChanges() throws IOException {
+        MousemasterHarness harness = open("key-register.isolation=combo-completing-key",
+                "search-mode.open.key-register=+f5", "other-mode.save.key-register=+f6",
+                "other-mode.to.search-mode=+f8");
+        harness.keys("f5 f9 b a z f6 f8 f5 enter");
+        assertEquals(new Point(5, 10), harness.target());
+    }
+
     /** bar goes into other-register, and the paste takes baz from the clipboard. */
     @Test
     void theCopyDestinationIsNotThePasteSource() throws IOException {

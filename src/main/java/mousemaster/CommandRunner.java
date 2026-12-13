@@ -336,13 +336,14 @@ public class CommandRunner {
             case PasteField pasteField -> hintManager.pasteField(platform);
             case CompleteField completeField -> hintManager.completeField(platform);
             case SetCopyDestinationTo setCopyDestinationTo ->
-                    hintManager.setCopyDestinationTo(setCopyDestinationTo.registerName(),
-                            comboCompletingKeyEvent == null ? null :
-                                    comboCompletingKeyEvent.key());
+                    hintManager.setCopyDestinationTo(setCopyDestinationTo.registerName());
             case SetPasteSourceTo setPasteSourceTo ->
-                    hintManager.setPasteSourceTo(setPasteSourceTo.registerName(),
-                            comboCompletingKeyEvent == null ? null :
-                                    comboCompletingKeyEvent.key());
+                    hintManager.setPasteSourceTo(setPasteSourceTo.registerName());
+            case OpenRegister openRegister -> hintManager.openRegister(openRegister.registerName(),
+                    comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
+                    platform);
+            case SaveRegister saveRegister ->
+                    hintManager.saveRegister(saveRegister.registerName(), platform);
             case StartRecording startRecording ->
                     keyboardManager.startRecording(startRecording.registerName(),
                             comboCompletingKeyEvent);

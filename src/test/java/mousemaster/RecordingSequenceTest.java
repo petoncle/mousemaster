@@ -271,6 +271,15 @@ class RecordingSequenceTest {
                      "isolation=combo-completing-key", exception.getMessage());
     }
 
+    @Test
+    void aCopyCannotGoToARegisterWithComboCompletingKeyIsolation() {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> parse("macro-register.isolation=combo-completing-key",
+                        "idle-mode.macro.x=+a -> @set-copy-destination-to.macro-register"));
+        assertEquals("Invalid command of mode idle-mode: macro-register has " +
+                     "isolation=combo-completing-key", exception.getMessage());
+    }
+
     /** Q a shows the keys of a in the field, and Enter saves the edit: a then moves one line. */
     @Test
     void anEditOfARecordingChangesWhatItsPlayDoes() throws IOException {
@@ -306,16 +315,16 @@ class RecordingSequenceTest {
         assertEquals(middle(2, 0), harness.target());
     }
 
-    /** In the field, Ctrl+V pastes the clipboard. After the edit, y copies to the clipboard. */
+    /** Ctrl+C copies the field to the clipboard. The paste of Ctrl+R Ctrl+W moves the copy
+     *  destination, and Enter still saves the edit into the recording. */
     @Test
-    void theClipboardIsThePasteSourceOfAnEditAndTheCopyDestinationAfterIt() throws IOException {
+    void theFieldKeysOfAnEditUseTheClipboard() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.setClipboardText("j");
-        harness.keys("q a l q " + capitalQ + " a +leftctrl u -leftctrl +leftctrl v -leftctrl " +
-                     "enter " + atSign + " a wait-100");
+        harness.keys("q a l q " + capitalQ + " a +leftctrl a c -leftctrl");
+        assertEquals("l", harness.clipboardText());
+        harness.keys("+leftctrl r w u -leftctrl j enter " + atSign + " a wait-100");
         assertEquals(middle(1, 1), harness.target());
-        harness.keys("y i w");
-        assertEquals("jumps", harness.clipboardText());
+        assertEquals("l", harness.clipboardText());
     }
 
     private static String statusText(MousemasterHarness harness) {

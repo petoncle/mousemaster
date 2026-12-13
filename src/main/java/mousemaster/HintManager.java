@@ -68,11 +68,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Map<String, Map<Key, String>> textByKeyByRegisterName = new HashMap<>();
     private final Map<String, PatternConfiguration> patternConfigurationByName;
     private String copyDestinationRegister = clipboardRegister;
-    /** With combo-completing-key, the copy destination is the text under this key. */
-    private Key copyDestinationKey;
     private String pasteSourceRegister = clipboardRegister;
-    /** With combo-completing-key, the paste source is the text under this key. */
-    private Key pasteSourceKey;
+    private OpenedText openedText;
     private MacroOutputParser macroOutputParser;
     private FieldCheck lastFieldCheck;
     private String fieldRegister;
@@ -816,7 +813,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (copyDestinationRegister.equals(clipboardRegister))
             platform.setClipboardText(text);
         else
-            setRegisterText(copyDestinationRegister, copyDestinationKey, text);
+            setRegisterText(copyDestinationRegister, null, text);
     }
 
     public String copiedText() {
@@ -2701,18 +2698,48 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(fieldText.deleteTo(pointIndex.applyAsInt(fieldText)), true);
     }
 
-    public void setCopyDestinationTo(String registerName, Key comboCompletingKey) {
+    public void setCopyDestinationTo(String registerName) {
         copyDestinationRegister = registerName;
-        copyDestinationKey = comboCompletingKeyIsolated(registerName) ? comboCompletingKey : null;
     }
 
-    public Key copyDestinationKey() {
-        return copyDestinationKey;
-    }
-
-    public void setPasteSourceTo(String registerName, Key comboCompletingKey) {
+    public void setPasteSourceTo(String registerName) {
         pasteSourceRegister = registerName;
-        pasteSourceKey = comboCompletingKeyIsolated(registerName) ? comboCompletingKey : null;
+    }
+
+    /** The text of a register that the field has a copy of: save writes the field back into
+     *  it. comboCompletingKey is the key of that text, with combo-completing-key. */
+    private record OpenedText(String registerName, Key comboCompletingKey) {
+    }
+
+    /** As the open of a file in an editor, the copy has no undo step. */
+    public void openRegister(String registerName, Key comboCompletingKey, Platform platform) {
+        if (fieldText == null)
+            return;
+        Key key = comboCompletingKeyIsolated(registerName) ? comboCompletingKey : null;
+        String text = fieldLine(registerName.equals(clipboardRegister) ?
+                platform.clipboardText() : registerText(registerName, key));
+        setFieldText(new FieldText(text, text.length(), text.length()), false);
+        fieldUndoSteps.clear();
+        fieldRedoSteps.clear();
+        openedText = new OpenedText(registerName, key);
+    }
+
+    /** A register with combo-completing-key gets the text under the key of the opened text:
+     *  if the field did not open that register, it does not change. An empty text is not
+     *  saved. */
+    public void saveRegister(String registerName, Platform platform) {
+        if (fieldText == null || fieldText.text().isEmpty())
+            return;
+        if (registerName.equals(clipboardRegister))
+            platform.setClipboardText(fieldText.text());
+        else if (!comboCompletingKeyIsolated(registerName))
+            setRegisterText(registerName, null, fieldText.text());
+        else if (openedText != null && openedText.registerName().equals(registerName))
+            setRegisterText(registerName, openedText.comboCompletingKey(), fieldText.text());
+    }
+
+    public Key openedTextKey() {
+        return openedText == null ? null : openedText.comboCompletingKey();
     }
 
     public void copyField(Platform platform) {
@@ -2747,9 +2774,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private String pasteSourceText(Platform platform) {
-        String registerText = pasteSourceRegister.equals(clipboardRegister) ?
-                platform.clipboardText() : registerText(pasteSourceRegister, pasteSourceKey);
-        return registerText.replaceFirst("\\R\\z", "").replaceAll("\\R", " ");
+        return fieldLine(pasteSourceRegister.equals(clipboardRegister) ?
+                platform.clipboardText() : registerText(pasteSourceRegister));
+    }
+
+    /** The field is one line. */
+    private static String fieldLine(String text) {
+        return text.replaceFirst("\\R\\z", "").replaceAll("\\R", " ");
     }
 
     public void setRegisterText(String registerName, Key comboCompletingKey, String text) {
@@ -2855,6 +2886,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void setFieldRegister(String fieldRegister) {
         this.fieldRegister = fieldRegister;
+        openedText = null;
         fieldUndoSteps.clear();
         fieldRedoSteps.clear();
         lastFieldCommandWasWrite = false;

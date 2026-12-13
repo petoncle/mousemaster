@@ -2450,18 +2450,22 @@ search-mode.delete-field-to.previous-character=+backspace
   the range already has. A word is letters, digits and `_`. With `fo` before the caret, a paste
   source of `foobar` writes `obar`. When the word before the range is not the start of the
   text, all the text goes in.
+- **`open.<register>`**: Puts the text of the register into the field, in place of its text, with
+  the caret at the end. With [`combo-completing-key`](#record-and-play), it is the text under the
+  key that completes the combo of the command. As the open of a file in an editor, it has no undo
+  step. The field remembers what it opened until the next `open`, or until the field register
+  changes. `{openedtextkey}` in the [text](#text) of an indicator layer shows the key of that text.
+- **`save.<register>`**: Puts the text of the field into the register. With
+  `combo-completing-key`, it is the text under the key of the `open` of the register: with no such
+  `open`, the register does not change. An empty text is not saved, as in a
+  [field history](#field-history).
 - **`set-copy-destination-to.<register>`**: `copy.field`, `cut.field`,
   [`copy.range`](#the-range) and `copy.<unit>` put their text into this register until the next
   `set-copy-destination-to`. `clipboard-register` is the clipboard, and it is the copy
   destination at the start. `field-register` and the register of a [pattern](#patterns) cannot
-  be `clipboard-register`: the configuration does not load. With a register with
-  [`combo-completing-key`](#record-and-play), the copy destination is its text under the key that
-  completes the combo of the command. `{copydestinationkey}` in the [text](#text) of an indicator
-  layer shows that key.
+  be `clipboard-register`: the configuration does not load.
 - **`set-paste-source-to.<register>`**: `paste.field` and `complete.field` take their text from
   this register until the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
-  With a register with `combo-completing-key`, the paste source is its text under the key that
-  completes the combo of the command.
 - The built-in virtual key `isclipboardlines` is pressed while the text of the clipboard ends with
   a line break, as the text that `copy.range` copies with a `range-unit` of `line`. A macro that
   pastes with the keys of the app can then put the text on a line of its own. The text that
@@ -2565,9 +2569,9 @@ normal-mode.play.macro-register=_{rightalt} +letter
 - **`<register>.isolation`**: `none`, the default, gives the register one text.
   `combo-completing-key` gives it one text under each key: each command uses the text under the
   key that completes its combo. Alt+A records under A. A register with `combo-completing-key` has
-  no `text`, and it is not the register of a field or of a pattern. A field edits a recording
-  through `set-paste-source-to` and `set-copy-destination-to`, and `field-syntax=macro-output`
-  shows what is wrong in the text.
+  no `text`, and it is not the register of a field or of a pattern, a copy destination or a paste
+  source. A field edits a recording with `open.<register>` and `save.<register>`, and
+  `field-syntax=macro-output` shows what is wrong in the text.
 - **`start-recording.<register>`**: Starts a recording. A recording that runs stops first.
 - **`stop-recording.<register>`**: Stops the recording of the register and puts its keys into the
   register. A recording with no key leaves the register as it is.

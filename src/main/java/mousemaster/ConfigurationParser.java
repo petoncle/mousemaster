@@ -947,8 +947,8 @@ public class ConfigurationParser {
         }
     }
 
-    /** A register with isolation=combo-completing-key has a text under each key: a pattern and a
-     *  field read the text of a register with no key. */
+    /** A register with isolation=combo-completing-key has a text under each key: a pattern, a
+     *  field, a copy destination and a paste source read the text of a register with no key. */
     private static void checkComboCompletingKeyRegisters(
             Map<String, RegisterConfiguration> registerConfigurationByName,
             Map<String, PatternConfiguration> patternConfigurationByName, Set<Mode> modes) {
@@ -973,6 +973,28 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException("Invalid property key " + mode.name() +
                         ".field-register: " + mode.fieldRegister() +
                         " has isolation=combo-completing-key");
+            for (List<Command> commands : mode.comboMap().commandsByCombo().values())
+                for (Command command : commands) {
+                    List<Command> registerCommands =
+                            command instanceof MacroCommand macroCommand ?
+                                    macroCommand.macro().moves()
+                                                .filter(CommandMacroMove.class::isInstance)
+                                                .map(move -> ((CommandMacroMove) move).command())
+                                                .toList() : List.of(command);
+                    for (Command registerCommand : registerCommands) {
+                        String registerName = switch (registerCommand) {
+                            case SetCopyDestinationTo setCopyDestinationTo ->
+                                    setCopyDestinationTo.registerName();
+                            case SetPasteSourceTo setPasteSourceTo ->
+                                    setPasteSourceTo.registerName();
+                            default -> null;
+                        };
+                        if (comboCompletingKeyRegisterNames.contains(registerName))
+                            throw new IllegalArgumentException("Invalid command of mode " +
+                                    mode.name() + ": " + registerName +
+                                    " has isolation=combo-completing-key");
+                    }
+                }
         }
     }
 
@@ -5155,7 +5177,9 @@ public class ConfigurationParser {
                         "Invalid wheel-to property key");
             };
             case "save" -> fieldHistoryCommand ? new SaveFieldText(argument) :
+                    argument != null && isRegisterName(argument) ? new SaveRegister(argument) :
                     new SavePosition(checkedPositionHistoryName(propertyName, argument));
+            case "open" -> new OpenRegister(checkedRegisterName(propertyName, argument));
             case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
@@ -6161,7 +6185,7 @@ public class ConfigurationParser {
                 "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",
                 "write", "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
-                "complete", "set-copy-destination-to",
+                "complete", "open", "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording", "play",
                 "replay", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");

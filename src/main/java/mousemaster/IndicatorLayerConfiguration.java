@@ -43,7 +43,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String playKeyPlaceholder = "{playkey}";
     public static final String playPercentPlaceholder = "{playpercent}";
     public static final String copiedTextPlaceholder = "{copiedtext}";
-    public static final String copyDestinationKeyPlaceholder = "{copydestinationkey}";
+    public static final String openedTextKeyPlaceholder = "{openedtextkey}";
 
     public static boolean isBuiltInPlaceholder(String placeholder) {
         return textObjectByPlaceholder.containsKey(placeholder) ||
@@ -57,7 +57,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                placeholder.equals(playKeyPlaceholder) ||
                placeholder.equals(playPercentPlaceholder) ||
                placeholder.equals(copiedTextPlaceholder) ||
-               placeholder.equals(copyDestinationKeyPlaceholder);
+               placeholder.equals(openedTextKeyPlaceholder);
     }
 
     public List<IndicatorPosition> positions() {

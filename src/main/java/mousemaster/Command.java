@@ -240,6 +240,8 @@ public sealed interface Command {
     record CutField() implements FieldCommand {}
     record PasteField() implements FieldCommand {}
     record CompleteField() implements FieldCommand {}
+    record OpenRegister(String registerName) implements FieldCommand {}
+    record SaveRegister(String registerName) implements FieldCommand {}
     record CycleNextFieldText(String fieldHistoryName) implements FieldCommand {}
     record CyclePreviousFieldText(String fieldHistoryName) implements FieldCommand {}
     record CycleNextCompletion(String fieldHistoryName) implements FieldCommand {}

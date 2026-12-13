@@ -419,9 +419,9 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (joinedText.contains(IndicatorLayerConfiguration.playPercentPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.playPercentPlaceholder,
                     (int) (registerPlayPercent.getAsDouble() * 100) + "%");
-        if (joinedText.contains(IndicatorLayerConfiguration.copyDestinationKeyPlaceholder)) {
-            Key key = hintManager.copyDestinationKey();
-            textByPlaceholder.put(IndicatorLayerConfiguration.copyDestinationKeyPlaceholder,
+        if (joinedText.contains(IndicatorLayerConfiguration.openedTextKeyPlaceholder)) {
+            Key key = hintManager.openedTextKey();
+            textByPlaceholder.put(IndicatorLayerConfiguration.openedTextKeyPlaceholder,
                     key == null ? "" : htmlText(key.name()));
         }
         if (joinedText.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
