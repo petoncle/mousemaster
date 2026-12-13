@@ -258,7 +258,7 @@ public class MacosOverlay implements Overlay {
      * IndicatorRenderer.anchoredLayers splits the anchored layers into more window images, a
      * layer leaves one window image and enters another in the same update.
      */
-    private boolean showIndicator(
+    private void showIndicator(
             List<IndicatorRenderer.WindowLayerGroup> windowLayerGroups,
             Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
             IndicatorSnapshot snapshot, QPoint mousePosition) {
@@ -270,7 +270,6 @@ public class MacosOverlay implements Overlay {
         List<MacosIndicatorWindow> indicatorWindowsBelowOverlay = new ArrayList<>();
         anchoredIndicatorRendererByLayerNames = IndicatorRenderer.anchoredRendererByLayerNames(
                 windowLayerGroups, anchoredIndicatorRendererByLayerNames);
-        boolean repainted = false;
         int followingIndex = 0;
         for (IndicatorRenderer.WindowLayerGroup windowLayerGroup : windowLayerGroups) {
             Map<Screen, List<MacosIndicatorWindow>> indicatorWindowsByScreen =
@@ -295,13 +294,13 @@ public class MacosOverlay implements Overlay {
                                 windowLayerGroup.windowIndex()),
                         windowLayerGroup.belowOverlay() ? MacosWindow.belowOverlayLevel :
                                 MacosWindow.aboveOverlayLevel);
-                repainted |= window.show(images, screen);
+                window.show(images, screen);
                 windows.add(window);
                 (windowLayerGroup.belowOverlay() ? indicatorWindowsBelowOverlay :
                         indicatorWindowsAboveOverlay).add(window);
             }
         }
-        repainted |= clearIndicatorWindows(windows);
+        clearIndicatorWindows(windows);
         // A window that draws nothing stays in the order. Within a level, the window ordered
         // front last is drawn on top.
         if (!orderedIndicatorWindowsAboveOverlay.stream()
@@ -320,7 +319,6 @@ public class MacosOverlay implements Overlay {
         drawnWindowLayerGroups = windowLayerGroups;
         drawnIndicatorByCopyKey = indicatorByCopyKey;
         drawnSnapshot = snapshot;
-        return repainted;
     }
 
     private MacosIndicatorWindow indicatorWindow(
@@ -333,16 +331,14 @@ public class MacosOverlay implements Overlay {
         return indicatorWindows.get(index);
     }
 
-    private boolean clearIndicatorWindows(List<MacosIndicatorWindow> shownWindows) {
-        boolean[] repainted = {false};
+    private void clearIndicatorWindows(List<MacosIndicatorWindow> shownWindows) {
         for (Map<Screen, List<MacosIndicatorWindow>> indicatorWindowsByScreen : List.of(
                 followingIndicatorWindowsByScreen, anchoredIndicatorWindowsByScreen))
             indicatorWindowsByScreen.forEach((screen, indicatorWindows) -> {
                 for (MacosIndicatorWindow indicatorWindow : indicatorWindows)
                     if (!shownWindows.contains(indicatorWindow))
-                        repainted[0] |= indicatorWindow.show(List.of(), screen);
+                        indicatorWindow.show(List.of(), screen);
             });
-        return repainted[0];
     }
 
     private IndicatorRenderer.WindowImage windowImage(
@@ -361,15 +357,10 @@ public class MacosOverlay implements Overlay {
         drawnSnapshot = null;
     }
 
-    public boolean hasFollowingIndicator() {
-        return followingIndicatorRenderer != null;
-    }
-
-    public boolean repositionIndicator(QPoint mousePosition) {
+    public void repositionIndicator(QPoint mousePosition) {
         if (followingIndicatorRenderer != null)
-            return showIndicator(drawnWindowLayerGroups, drawnIndicatorByCopyKey, drawnSnapshot,
+            showIndicator(drawnWindowLayerGroups, drawnIndicatorByCopyKey, drawnSnapshot,
                     mousePosition);
-        return false;
     }
 
     /** The cursor is measured in points, and the indicator it positions is in pixels. */
