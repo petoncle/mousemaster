@@ -213,6 +213,17 @@ class CommandMacroMoveTest {
         assertEquals(osMoves("+a -a"), timeline);
     }
 
+    /** As a key of the keyboard: a key of the output sees the button that the press before
+     *  it pressed. */
+    @Test
+    void aKeyOfTheOutputSeesTheBuiltInKeysThatTheMovesBeforeItChanged() {
+        load("idle-mode.macro.x=+f1 -> @press.left a",
+                "idle-mode.release.left=_{ismousepressed} +a");
+        press("f1");
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("f1")),
+                new RanCommand(new Command.ReleaseLeft(), Key.ofName("a"))), timeline);
+    }
+
     @Test
     void breakMacroGivesTheOsTheReleaseOfAKeyThatTheOutputGaveIt() {
         load("idle-mode.macro.x=+f1 -> #a wait-1000 ~a");
