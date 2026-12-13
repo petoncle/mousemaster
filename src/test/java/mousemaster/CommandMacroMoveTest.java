@@ -338,6 +338,23 @@ class CommandMacroMoveTest {
                 timeline);
     }
 
+    /** z waits for the c of the macro, and the wheel stops the macro: z goes to the OS after
+     *  the release of b. */
+    @Test
+    void aKeyThatWaitsForAMacroThatAMoveStopsReachesTheOs() {
+        load("idle-mode.macro.x=+a -> +b wait-10 @wheel-to.viewport-top +c -c -b");
+        press("a");
+        press("z");
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
+            update(0.06);
+        assertEquals(List.of(
+                new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
+                new RanCommand(new Command.WheelToViewportTop(), Key.ofName("a")),
+                new ResolvedKeyMacroMove(Key.ofName("b"), false, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("z"), true, MacroMoveDestination.OS)),
+                timeline);
+    }
+
     /** Both waits end in the second update. The release of held completes the switch to
      *  third-mode. */
     @Test

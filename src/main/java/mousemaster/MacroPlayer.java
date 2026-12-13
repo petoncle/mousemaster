@@ -230,6 +230,7 @@ public class MacroPlayer {
             macroSendingToOs = null;
         }
         macrosSendingNothingToOs.remove(submittedMacro);
+        sendDeferredKeyEventsForOs(submittedMacro);
         for (Key key : List.copyOf(submittedMacro.mousemasterPressedKeys))
             playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
