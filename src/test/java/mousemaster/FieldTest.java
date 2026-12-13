@@ -325,6 +325,17 @@ class FieldTest {
         assertEquals(new Point(145, 10), harness.target());
     }
 
+    /** The paste goes into the field of other-mode, the mode that the macro switched to, and
+     *  not into the field of search-mode. */
+    @Test
+    void aFieldCommandAfterASwitchOfItsMacroUsesTheFieldOfTheNewMode() throws IOException {
+        MousemasterHarness harness =
+                open("search-mode.macro.other=+f6 -> @to.other-mode @paste.field");
+        harness.setClipboardText("baz");
+        harness.keys("f6 enter");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
     /** bar goes into other-register, and the paste takes baz from the clipboard. */
     @Test
     void theCopyDestinationIsNotThePasteSource() throws IOException {

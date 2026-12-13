@@ -1556,6 +1556,8 @@ public class ComboWatcher {
         // Before the other commands: a key can write and then go to a match of the new text.
         boolean fieldCommandTakesMultiplier = false;
         for (Command command : commands) {
+            if (command instanceof Command.FieldCommand)
+                notifyPendingMutatedMode();
             if (command instanceof Command.WriteField) {
                 if (comboCompletingKeyEvent != null && comboCompletingKeyEvent.typedText() != null)
                     hintManager.writeField(comboCompletingKeyEvent.typedText());
