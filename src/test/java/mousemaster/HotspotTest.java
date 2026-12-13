@@ -734,6 +734,11 @@ class HotspotTest {
                     }
 
                     @Override
+                    public boolean registerPlayRunning() {
+                        return false;
+                    }
+
+                    @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
                     }

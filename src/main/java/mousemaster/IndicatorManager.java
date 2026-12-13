@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -36,6 +37,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
     private final Supplier<App> activeApp;
     private final IntSupplier multiplier;
     private final Supplier<Key> recordingKey;
+    private final Supplier<Key> registerPlayKey;
+    private final DoubleSupplier registerPlayPercent;
     private Mode currentMode;
     private Mode resolvedMode;
     private boolean drawPending;
@@ -58,7 +61,9 @@ public class IndicatorManager implements ModeListener, ComboListener {
 
     public IndicatorManager(Overlay overlay, AnimationPlayer animationPlayer,
                             HintManager hintManager, Supplier<App> activeApp,
-                            IntSupplier multiplier, Supplier<Key> recordingKey) {
+                            IntSupplier multiplier, Supplier<Key> recordingKey,
+                            Supplier<Key> registerPlayKey,
+                            DoubleSupplier registerPlayPercent) {
         this.overlay = overlay;
         this.animationPlayer = animationPlayer;
         animationConfigurationByName = animationPlayer.animationConfigurationByName();
@@ -66,6 +71,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
         this.activeApp = activeApp;
         this.multiplier = multiplier;
         this.recordingKey = recordingKey;
+        this.registerPlayKey = registerPlayKey;
+        this.registerPlayPercent = registerPlayPercent;
     }
 
     /** The layer as it was when anchored, and the points that its positions resolved to then.
@@ -399,6 +406,14 @@ public class IndicatorManager implements ModeListener, ComboListener {
             textByPlaceholder.put(IndicatorLayerConfiguration.recordingKeyPlaceholder,
                     key == null ? "" : htmlText(key.name()));
         }
+        if (joinedText.contains(IndicatorLayerConfiguration.playKeyPlaceholder)) {
+            Key key = registerPlayKey.get();
+            textByPlaceholder.put(IndicatorLayerConfiguration.playKeyPlaceholder,
+                    key == null ? "" : htmlText(key.name()));
+        }
+        if (joinedText.contains(IndicatorLayerConfiguration.playPercentPlaceholder))
+            textByPlaceholder.put(IndicatorLayerConfiguration.playPercentPlaceholder,
+                    (int) (registerPlayPercent.getAsDouble() * 100) + "%");
         if (joinedText.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.copiedTextPlaceholder,
                     hintManager.copiedText().lines().map(IndicatorManager::htmlText)

@@ -2572,11 +2572,14 @@ Rules:
 - A text of the configuration can hold each move of a macro output, `@command` too:
   `macro-register.text=@nudge-target.down`.
 - A `play` starts once no key is pressed: a pressed key would combine with its keys, as Shift does
-  with l. Until it ends, the key events of the keyboard wait.
+  with l. A key that you press during a `play` stops it, and does nothing else up to its release.
 - While a `play` runs, a key of a macro waits for a scan that runs: you typed it once the scan had
   read the screen.
 - `isrecording` is pressed while a recording runs. `{recordingkey}` in the [text](#text) of an
   indicator layer shows the key that the recording goes under, with `combo-completing-key`.
+- `isplaying` is pressed while a `play` runs. `{playkey}` in the [text](#text) of an indicator
+  layer shows the key of the text that it plays, with `combo-completing-key`. `{playpercent}`
+  shows the part of the time of its plays that is done, such as `40%`.
 
 ## Patterns
 

@@ -51,9 +51,10 @@ public class KeyboardManager {
     private Recording recording;
     private String replayRegisterName;
     private Key replayComboCompletingKey;
-    private ResolvedMacro submittedRegisterTextMacro;
-    private ResolvedMacro pendingRegisterTextMacro;
-    private int pendingPlayCount;
+    private RegisterPlay pendingRegisterPlay;
+    private RegisterPlay submittedRegisterPlay;
+    /** The platform eats each of their key events until their release. */
+    private final Set<Key> keysThatStoppedARegisterPlay = new HashSet<>();
     /**
      * Set when a key press is unhandled in the current mode. This persists across
      * key releases so that briefly-pressed unhandled keys are not missed by the
@@ -61,6 +62,10 @@ public class KeyboardManager {
      */
     private boolean unhandledKeyJustPressedInCurrentMode;
     private boolean handlingKeyEvent;
+
+    /** key is the key of the text of the register, with combo-completing-key. */
+    private record RegisterPlay(ResolvedMacro macro, Key key, int count) {
+    }
 
     /**
      * press is null when the OS got the press, and release is null while the user holds the
@@ -110,7 +115,7 @@ public class KeyboardManager {
             reset();
         }
         else {
-            submitPendingRegisterTextMacro();
+            submitPendingRegisterPlay();
             replayBufferedKeyEvents();
             keyRepeat.update();
             updateCombos(delta);
@@ -169,6 +174,7 @@ public class KeyboardManager {
             regurgitatePressedKeys();
         currentlyPressedKeys.clear();
         keysPressedInOs.clear();
+        keysThatStoppedARegisterPlay.clear();
         eatenKeys.clear();
         lastOsAutoRepeat = null;
         unhandledKeyJustPressedInCurrentMode = false;
@@ -201,11 +207,22 @@ public class KeyboardManager {
      * commands still run at once. A key event waits while a macro plays the moves of a
      * parallel: its combos then see what all these moves did, such as a switch to another mode.
      * It also waits during a hint build: else its combos could render the hints again in the
-     * middle of the build. Returns whether the platform eats the key event.
+     * middle of the build. A press during a register play stops it and does nothing else.
+     * Returns whether the platform eats the key event.
      */
     public boolean keyEvent(KeyEvent keyEvent) {
+        if (keysThatStoppedARegisterPlay.contains(keyEvent.key())) {
+            if (keyEvent.isRelease())
+                keysThatStoppedARegisterPlay.remove(keyEvent.key());
+            return true;
+        }
+        if (keyEvent.isPress() && registerPlayRunning()) {
+            keysThatStoppedARegisterPlay.add(keyEvent.key());
+            macroPlayer.stop(submittedRegisterPlay.macro());
+            return true;
+        }
         if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
-            registerTextPlaying() || !bufferedKeyEvents.isEmpty()) {
+            !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
             bufferedKeyEvents.add(keyEvent);
             return true;
@@ -234,7 +251,7 @@ public class KeyboardManager {
                 !hintManager.bufferingKeyEvents() && hintManager.overlayScanFailed();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
                !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
-               !registerTextPlaying()) {
+               !registerPlayRunning()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             if (!pressesDropped ||
                 keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key())) {
@@ -314,27 +331,37 @@ public class KeyboardManager {
                         e.getMessage());
             return;
         }
-        pendingRegisterTextMacro = macro.resolve(new AliasResolution(Map.of()));
-        pendingPlayCount = Math.max(1, multiplier);
+        pendingRegisterPlay = new RegisterPlay(macro.resolve(new AliasResolution(Map.of())),
+                comboCompletingKey, Math.max(1, multiplier));
     }
 
-    private void submitPendingRegisterTextMacro() {
+    private void submitPendingRegisterPlay() {
         // A pressed key would combine with the played keys, as Shift does with l.
-        if (pendingRegisterTextMacro == null || !currentlyPressedKeys.isEmpty())
+        if (pendingRegisterPlay == null || !currentlyPressedKeys.isEmpty())
             return;
-        submittedRegisterTextMacro = pendingRegisterTextMacro;
-        pendingRegisterTextMacro = null;
-        macroPlayer.submit(submittedRegisterTextMacro, null, pendingPlayCount);
+        submittedRegisterPlay = pendingRegisterPlay;
+        pendingRegisterPlay = null;
+        macroPlayer.submit(submittedRegisterPlay.macro(), null, submittedRegisterPlay.count());
     }
 
-    private boolean registerTextPlaying() {
-        return submittedRegisterTextMacro != null &&
-               macroPlayer.playing(submittedRegisterTextMacro);
+    public boolean registerPlayRunning() {
+        return submittedRegisterPlay != null &&
+               macroPlayer.playing(submittedRegisterPlay.macro());
     }
 
-    /** A key of a play waits for a scan: you typed it once the scan had read the screen. */
-    public boolean registerTextWaitingForScan() {
-        return registerTextPlaying() && hintManager.waitingForUiElements();
+    public Key registerPlayKey() {
+        return registerPlayRunning() ? submittedRegisterPlay.key() : null;
+    }
+
+    public double registerPlayPercent() {
+        return registerPlayRunning() ? macroPlayer.playPercent(submittedRegisterPlay.macro(),
+                submittedRegisterPlay.count()) : 0;
+    }
+
+    /** A key of a register play waits for a scan: you typed it once the scan had read the
+     *  screen. */
+    public boolean registerPlayWaitingForScan() {
+        return registerPlayRunning() && hintManager.waitingForUiElements();
     }
 
     /** A key event of a macro runs as a key event of the keyboard. The macro gave the OS its

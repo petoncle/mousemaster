@@ -24,4 +24,8 @@ public class KeyboardState {
     public boolean recordingRunning() {
         return keyboardManager.recordingRunning();
     }
+
+    public boolean registerPlayRunning() {
+        return keyboardManager.registerPlayRunning();
+    }
 }

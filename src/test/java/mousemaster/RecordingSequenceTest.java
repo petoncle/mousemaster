@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -168,18 +170,56 @@ class RecordingSequenceTest {
         assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
     }
 
-    /** l comes during the play, which holds f7: l moves after the play. */
+    /** l comes during the play, which holds f7: l stops the play and does nothing else, and
+     *  neither does its repeat. */
     @Test
-    void aKeyDuringAPlayWaitsForItsEnd() throws IOException {
+    void aKeyDuringAPlayStopsIt() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0, "vim-mode.nudge-target.down=+f7-300");
         harness.keys("q a +f7 wait-400 -f7 q");
         harness.ranCommands().clear();
-        harness.keys(atSign + " a wait-100 l wait-500");
-        assertEquals(List.of(new Command.NudgeTargetDown(), new Command.NudgeTargetRight()),
-                harness.ranCommands().stream()
-                       .filter(command -> command instanceof Command.NudgeTargetDown ||
-                                          command instanceof Command.NudgeTargetRight)
-                       .toList());
+        harness.keys(atSign + " a wait-100 +l wait-100 +l wait-100 -l wait-500");
+        assertEquals(List.of(), nudges(harness));
+        harness.keys("l");
+        assertEquals(List.of(new Command.NudgeTargetRight()), nudges(harness));
+    }
+
+    private static List<Command> nudges(MousemasterHarness harness) {
+        return harness.ranCommands().stream()
+                      .filter(command -> command instanceof Command.NudgeTargetDown ||
+                                         command instanceof Command.NudgeTargetRight)
+                      .toList();
+    }
+
+    /** Each of the two plays is a half of the part done. */
+    @Test
+    void theVimBarShowsTheKeyOfAPlayAndThePartOfItsTimeThatIsDone() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a l wait-1000 l q 2 " + atSign + " a wait-300");
+        assertEquals(15, playPercent(harness), 5);
+        harness.keys("wait-1000");
+        assertEquals(63, playPercent(harness), 5);
+        harness.keys("wait-1000");
+        assertFalse(harness.drawnIndicator().layerByName().get("play-indicator").enabled());
+    }
+
+    /** The play of a shows in place of the recording of b. */
+    @Test
+    void aPlayDuringARecordingShowsInPlaceOfTheRecording() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a l wait-500 l q q b " + atSign + " a wait-100");
+        assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
+        assertEquals(10, playPercent(harness), 10);
+        harness.keys("wait-1000");
+        assertTrue(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
+    }
+
+    private static int playPercent(MousemasterHarness harness) {
+        IndicatorLayerConfiguration layer =
+                harness.drawnIndicator().layerByName().get("play-indicator");
+        assertTrue(layer.enabled());
+        Matcher matcher = Pattern.compile("playing @a (\\d+)%").matcher(layer.text());
+        assertTrue(matcher.find(), layer.text());
+        return Integer.parseInt(matcher.group(1));
     }
 
     @Test

@@ -353,6 +353,7 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_RUNNING,
                 commandRunner.commandRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RECORDING, keyboardState.recordingRunning());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY, hintManager.matchTextEmpty());

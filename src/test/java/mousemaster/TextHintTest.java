@@ -241,7 +241,7 @@ class TextHintTest {
                                 (Map<Point, HintRectangles>) args[2]);
                     return null;
                 }), animationPlayer, hintManager, () -> new App("test.exe"),
-                () -> 0, () -> null);
+                () -> 0, () -> null, () -> null, () -> 0);
         indicatorManager.modeChanged(mode);
         indicatorManager.update(0);
         return drawnIndicators.getLast().layerByName().get("lens-indicator").text();

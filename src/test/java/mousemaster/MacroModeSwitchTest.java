@@ -88,7 +88,8 @@ class MacroModeSwitchTest {
         keyboardManager.setMacroPlayer(macroPlayer);
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                comboWatcher::lastActiveApp, comboWatcher::multiplier, () -> null);
+                comboWatcher::lastActiveApp, comboWatcher::multiplier, () -> null,
+                () -> null, () -> 0);
         ModeListener modeRecorder = new ModeListener() {
             @Override
             public void modeChanged(Mode newMode) {

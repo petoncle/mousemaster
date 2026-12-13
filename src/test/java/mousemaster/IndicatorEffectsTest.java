@@ -105,7 +105,8 @@ class IndicatorEffectsTest {
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         commandRunner.setAnimationPlayer(animationPlayer);
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                () -> new App("test.exe"), comboWatcher::multiplier, () -> null);
+                () -> new App("test.exe"), comboWatcher::multiplier, () -> null,
+                () -> null, () -> 0);
         comboWatcher.setModeListeners(List.of(hintManager, indicatorManager));
         comboWatcher.setComboListeners(List.of(indicatorManager));
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
@@ -133,6 +134,11 @@ class IndicatorEffectsTest {
                 new KeyboardState(null) {
                     @Override
                     public boolean recordingRunning() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean registerPlayRunning() {
                         return false;
                     }
 

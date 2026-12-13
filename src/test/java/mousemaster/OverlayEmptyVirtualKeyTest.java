@@ -119,6 +119,11 @@ class OverlayEmptyVirtualKeyTest {
                     }
 
                     @Override
+                    public boolean registerPlayRunning() {
+                        return false;
+                    }
+
+                    @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
                     }
