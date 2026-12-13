@@ -22,8 +22,8 @@ final class MacosIndicatorWindow extends TransparentWindow {
     private Screen screen;
     private List<WindowImage> windowImages = List.of();
 
-    /** The images, in z order. Returns whether a repaint was scheduled. */
-    boolean show(List<WindowImage> windowImages, Screen screen) {
+    /** The images, in z order. */
+    void show(List<WindowImage> windowImages, Screen screen) {
         Rectangle dirty;
         if (screen.equals(this.screen))
             dirty = IndicatorRenderer.changedRectangle(windowImages, this.windowImages)
@@ -37,7 +37,7 @@ final class MacosIndicatorWindow extends TransparentWindow {
         if (!isVisible())
             show();
         if (dirty.isEmpty())
-            return false;
+            return;
         Rectangle screenRectangle = screen.rectangle();
         double scale = screen.scale();
         Rectangle dirtyInPoints = Rectangle.covering((dirty.x() - screenRectangle.x()) / scale,
@@ -45,7 +45,6 @@ final class MacosIndicatorWindow extends TransparentWindow {
                 dirty.height() / scale);
         update(dirtyInPoints.x(), dirtyInPoints.y(), dirtyInPoints.width(),
                 dirtyInPoints.height());
-        return true;
     }
 
     @Override
