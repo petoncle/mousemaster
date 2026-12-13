@@ -429,6 +429,21 @@ class FieldTest {
                 drawnRectangles(harness, "matches-indicator"));
     }
 
+    /** bb matches the b of bar and the b of baz, and not the B of Bar. */
+    @Test
+    void aLayerOnTheMatchesShowsOnlyTheFragmentsOfAWordStartsMatch() throws IOException {
+        MousemasterHarness harness = open("search-pattern.syntax=word-starts",
+                "search-mode.matches-indicator.shape=rectangle",
+                "search-mode.matches-indicator.area=matches",
+                "search-mode.target-match-indicator.shape=rectangle",
+                "search-mode.target-match-indicator.area=target-match");
+        harness.keys("b b enter");
+        List<Rectangle> fragmentCells =
+                List.of(new Rectangle(40, 0, 10, 20), new Rectangle(130, 0, 10, 20));
+        assertEquals(fragmentCells, drawnRectangles(harness, "matches-indicator"));
+        assertEquals(fragmentCells, drawnRectangles(harness, "target-match-indicator"));
+    }
+
     @Test
     void aLayerOnTheTargetMatchShowsOnTheMatchThatTheTargetIsIn() throws IOException {
         MousemasterHarness harness = open("search-mode.target-match-indicator.shape=rectangle",

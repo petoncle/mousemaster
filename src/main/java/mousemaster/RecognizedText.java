@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
@@ -289,24 +290,37 @@ public class RecognizedText {
         return elements;
     }
 
-    public List<UiElement> matchElements(MatchPattern matchPattern) {
-        List<UiElement> elements = new ArrayList<>();
-        for (MatchText matchText : blockTexts())
-            for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
-                Rectangle rectangle = matchRectangle(matchText, match);
-                if (rectangle != null)
-                    elements.add(new UiElement(rectangle));
-            }
-        return elements;
+    public record TextMatch(Rectangle matchCell, List<Rectangle> fragmentCells) {
     }
 
-    private static Rectangle matchRectangle(MatchText matchText, MatchPattern.Match match) {
+    public List<TextMatch> textMatches(MatchPattern matchPattern) {
+        List<TextMatch> textMatches = new ArrayList<>();
+        for (MatchText matchText : blockTexts())
+            for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
+                Rectangle matchCell =
+                        matchRectangle(matchText, match.startIndex(), match.endIndex());
+                if (matchCell == null)
+                    continue;
+                List<Rectangle> fragmentCells = match.fragments().size() == 1 ?
+                        List.of(matchCell) :
+                        match.fragments().stream()
+                             .map(fragment -> matchRectangle(matchText, fragment.startIndex(),
+                                     fragment.endIndex()))
+                             .filter(Objects::nonNull)
+                             .toList();
+                textMatches.add(new TextMatch(matchCell, fragmentCells));
+            }
+        return textMatches;
+    }
+
+    private static Rectangle matchRectangle(MatchText matchText, int matchStartIndex,
+                                            int matchEndIndex) {
         List<TextCharacter> characters = matchText.characters();
         int[] characterTextIndexes = matchText.characterTextIndexes();
         int firstIndex = firstIndexFailing(characters.size(),
-                index -> characterTextIndexes[index] < match.startIndex());
+                index -> characterTextIndexes[index] < matchStartIndex);
         int endIndex = firstIndexFailing(characters.size(),
-                index -> characterTextIndexes[index] < match.endIndex());
+                index -> characterTextIndexes[index] < matchEndIndex);
         if (firstIndex < endIndex) {
             int lineIndex = characters.get(firstIndex).lineIndex();
             List<Rectangle> rectangles = new ArrayList<>();
@@ -316,12 +330,12 @@ public class RecognizedText {
             return Rectangle.union(rectangles);
         }
         String text = matchText.text();
-        int lineEnd = text.indexOf('\n', match.startIndex());
+        int lineEnd = text.indexOf('\n', matchStartIndex);
         if (firstIndex < characters.size() &&
             (lineEnd == -1 || characterTextIndexes[firstIndex] <= lineEnd))
             return characters.get(firstIndex).rectangle();
         if (firstIndex > 0 &&
-            text.lastIndexOf('\n', match.startIndex() - 1) < characterTextIndexes[firstIndex - 1])
+            text.lastIndexOf('\n', matchStartIndex - 1) < characterTextIndexes[firstIndex - 1])
             return characters.get(firstIndex - 1).rectangle();
         return null;
     }

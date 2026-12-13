@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static mousemaster.Command.*;
@@ -1302,6 +1303,99 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 7), harness.target());
     }
 
+    /**
+     * With vimwordstartssearch, T and b start The and brown. In the second line, the t of It is
+     * inside the word.
+     */
+    @Test
+    void slashSearchesByTheStartsOfTheWordsWithVimwordstartssearch() throws IOException {
+        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        harness.keys("/ t b enter");
+        assertEquals(middle(prose, 1, 7), harness.target());
+        harness.keys("n");
+        assertEquals(middle(prose, 0, 0), harness.target());
+    }
+
+    /** th also matches as a regular expression: n of a regular expression does not also run. */
+    @Test
+    void nOfAWordStartsSearchGoesToTheNextMatchOnce() throws IOException {
+        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        harness.keys("/ t h enter n");
+        assertEquals(middle(prose, 1, 7), harness.target());
+    }
+
+    /** With vimwordstartssearch released again, t.e finds the twe of between. */
+    @Test
+    void aSearchAfterAReleaseOfVimwordstartssearchIsARegularExpression() throws IOException {
+        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        harness.keys("/ t b enter f13 / t . e enter n");
+        assertEquals(middle(prose, 3, 20), harness.target());
+    }
+
+    /** As a regular expression, tb has no match. Ctrl+G does not also go to the next match of
+     *  th as a regular expression. */
+    @Test
+    void ctrlGWithVimwordstartssearchGoesToTheNextMatchByTheStartsOfTheWords()
+            throws IOException {
+        for (Map.Entry<String, Point> keysAndTarget : Map.of(
+                "/ t b +leftctrl g -leftctrl enter", middle(prose, 0, 0),
+                "/ t h +leftctrl g -leftctrl enter", middle(prose, 1, 7)).entrySet()) {
+            MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+            harness.keys(keysAndTarget.getKey());
+            assertEquals(keysAndTarget.getValue(), harness.target(), keysAndTarget.getKey());
+        }
+    }
+
+    /** * searches \bthe\b: by the starts of the words, it has no match. */
+    @Test
+    void starWithVimwordstartssearchMakesNUseARegularExpression() throws IOException {
+        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        harness.keys("/ t b enter +leftshift 8 -leftshift n");
+        assertEquals(middle(prose, 0, 0), harness.target());
+    }
+
+    /** After *, Escape and Enter in an empty field keep the regular expression of the search. */
+    @Test
+    void escapeAndEnterInAnEmptyFieldKeepTheKindOfTheLastSearch() throws IOException {
+        for (Map.Entry<String, Point> keysAndTarget : Map.of(
+                "/ x esc n", middle(prose, 0, 0),
+                "/ enter n", middle(prose, 0, 31)).entrySet()) {
+            MousemasterHarness harness = openWithWordStartsSearch(prose, 1, 7);
+            harness.keys("+leftshift 8 -leftshift " + keysAndTarget.getKey());
+            assertEquals(keysAndTarget.getValue(), harness.target(), keysAndTarget.getKey());
+        }
+    }
+
+    /** The search of a regular expression does not also repeat: th matches as one too. */
+    @Test
+    void enterInAnEmptyFieldRepeatsAWordStartsSearchOnce() throws IOException {
+        for (Map.Entry<String, Point> keysAndTarget : Map.of(
+                "/ t h enter / enter", middle(prose, 1, 7),
+                "/ t h enter +leftshift / -leftshift enter", middle(prose, 0, 0)).entrySet()) {
+            MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+            harness.keys(keysAndTarget.getKey());
+            assertEquals(keysAndTarget.getValue(), harness.target(), keysAndTarget.getKey());
+        }
+    }
+
+    /** The marks are on T and b of The quick brown, and on t and b of the best. */
+    @Test
+    void theMarksOfAWordStartsSearchAreOnTheFragmentsOfEachMatch() throws IOException {
+        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        harness.keys("/ t b enter");
+        assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(100, 0, 10, 20),
+                        new Rectangle(70, 20, 10, 20), new Rectangle(110, 20, 10, 20)),
+                drawnRectangles(harness, "matches-indicator"));
+    }
+
+    @Test
+    void gThenAThenCClicksEachMatchOfAWordStartsSearch() throws IOException {
+        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        harness.keys("/ t b enter g a c wait-500");
+        assertEquals(List.of(middle(prose, 0, 5), middle(prose, 0, 5), middle(prose, 1, 9),
+                middle(prose, 1, 9)), harness.leftButtonPoints());
+    }
+
     @Test
     void ctrlRThenSlashPutsTheLastSearchInTheField() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
@@ -2114,6 +2208,25 @@ class MotionSequenceTest {
                                            int characterIndex) throws IOException {
         Point middle = middle(lines, lineIndex, characterIndex);
         return openBlocks(List.of(block(lines)), (int) middle.x(), (int) middle.y());
+    }
+
+    /**
+     * A harness after Ctrl+Shift+V, with / and ? that search by the starts of the words. F13
+     * releases vimwordstartssearch.
+     */
+    private static MousemasterHarness openWithWordStartsSearch(List<String> lines, int lineIndex,
+                                                               int characterIndex)
+            throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\nvirtual-key.vimwordstartssearch=pressed\n" +
+                "vim-mode.macro.regularexpressionsearch=+f13 -> ~vimwordstartssearch\n");
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(block(lines)));
+        Point middle = middle(lines, lineIndex, characterIndex);
+        harness.moveMouse((int) middle.x(), (int) middle.y());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
+        return harness;
     }
 
     /** A harness after Ctrl+Shift+V with the mouse on the first character of the page. */

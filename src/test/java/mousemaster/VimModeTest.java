@@ -69,11 +69,27 @@ class VimModeTest {
     }
 
     @Test
+    void aVirtualKeyOfTheConfigurationReplacesTheVirtualKeyOfTheVimMode() {
+        assertTrue(parse("idle-mode.to.vim-mode=+v", "virtual-key.vimwordstartssearch=pressed")
+                .initiallyPressedVirtualKeys().stream()
+                .anyMatch(key -> key.name().equals("vimwordstartssearch")));
+    }
+
+    @Test
+    void aVirtualKeyThatStartsWithVimAndThatTheVimModeDoesNotHaveIsAnError() {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> parse("idle-mode.to.vim-mode=+v", "virtual-key.vimwordstarts=pressed"));
+        assertEquals("Invalid property key virtual-key.vimwordstarts: the vim mode has no " +
+                     "virtual key vimwordstarts", exception.getMessage());
+    }
+
+    @Test
     void aPropertyOfTheVimModeCannotBeSetAgain() {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> parse("idle-mode.to.vim-mode=+v", "vim-mode.to.idle-mode=+q"));
         assertEquals("Property vim-mode.to.idle-mode is defined twice: the vim mode defines it," +
-                     " and only its aliases can be replaced", exception.getMessage());
+                     " and only its aliases and virtual keys can be replaced",
+                exception.getMessage());
     }
 
     /** From each vim mode, the leave key of the configuration goes back to idle-mode. */

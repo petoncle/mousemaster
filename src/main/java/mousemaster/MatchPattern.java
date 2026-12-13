@@ -11,7 +11,28 @@ import java.util.regex.PatternSyntaxException;
 
 public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matchSyntax) {
 
-    public record Match(int startIndex, int endIndex) {
+    /** A longer text matches as a literal: its fragments take too long to search. */
+    private static final int maxWordStartsPatternLength = 100;
+
+    public record Fragment(int startIndex, int endIndex) {
+    }
+
+    /** A match of word-starts can have several fragments: fs in font-size has f and s. A match of
+     *  another syntax has one. */
+    public record Match(List<Fragment> fragments) {
+
+        public Match(int startIndex, int endIndex) {
+            this(List.of(new Fragment(startIndex, endIndex)));
+        }
+
+        public int startIndex() {
+            return fragments.getFirst().startIndex();
+        }
+
+        public int endIndex() {
+            return fragments.getLast().endIndex();
+        }
+
     }
 
     /** The match runs at each typed key: a pattern that takes longer, as (.*a){12}b on many a,
@@ -58,15 +79,29 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         }
     }
 
-    /** A pattern is invalid while it is typed: it matches nothing. */
     public List<Match> matches(String text) {
         NormalizedText normalizedText = normalizedText(text, ignoresDiacritics());
-        String searchedText = normalizedText.text();
+        try {
+            return (matchSyntax == MatchSyntax.WORD_STARTS &&
+                    pattern.length() <= maxWordStartsPatternLength ?
+                    wordStartMatches(normalizedText.text()) :
+                    regularExpressionMatches(normalizedText.text()))
+                    .stream().map(normalizedText::textMatch).toList();
+        }
+        catch (PatternMatchTimeout e) {
+            return List.of();
+        }
+    }
+
+    /** A pattern is invalid while it is typed: it matches nothing. */
+    private List<Match> regularExpressionMatches(String searchedText) {
         Matcher matcher;
         try {
             matcher = Pattern.compile(regularExpression(),
                                       Pattern.MULTILINE | Pattern.UNICODE_CHARACTER_CLASS |
-                                      caseFlags())
+                                      (ignoreCase() ?
+                                              Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE :
+                                              0))
                              .matcher(new TimedText(searchedText));
         }
         catch (PatternSyntaxException e) {
@@ -75,19 +110,29 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         BreakIterator characterBreaks = null;
         List<Match> matches = new ArrayList<>();
         int searchStart = 0;
-        try {
-            while (searchStart <= searchedText.length() && matcher.find(searchStart)) {
-                Match match = new Match(matcher.start(), matcher.end());
-                matches.add(normalizedText.textMatch(match));
-                if (match.endIndex() == match.startIndex() && characterBreaks == null) {
-                    characterBreaks = BreakIterator.getCharacterInstance();
-                    characterBreaks.setText(searchedText);
-                }
-                searchStart = nextSearchStart(searchedText, characterBreaks, match);
+        while (searchStart <= searchedText.length() && matcher.find(searchStart)) {
+            Match match = new Match(matcher.start(), matcher.end());
+            matches.add(match);
+            if (match.endIndex() == match.startIndex() && characterBreaks == null) {
+                characterBreaks = BreakIterator.getCharacterInstance();
+                characterBreaks.setText(searchedText);
             }
+            searchStart = nextSearchStart(searchedText, characterBreaks, match);
         }
-        catch (PatternMatchTimeout e) {
-            return List.of();
+        return matches;
+    }
+
+    private List<Match> wordStartMatches(String searchedText) {
+        WordStartMatcher matcher = new WordStartMatcher(
+                Normalizer.normalize(pattern, Normalizer.Form.NFC), ignoreCase());
+        TimedText timedText = new TimedText(searchedText);
+        List<Match> matches = new ArrayList<>();
+        for (int lineStart = 0; lineStart <= searchedText.length(); ) {
+            int lineEnd = searchedText.indexOf('\n', lineStart);
+            if (lineEnd == -1)
+                lineEnd = searchedText.length();
+            matches.addAll(matcher.lineMatches(timedText, lineStart, lineEnd));
+            lineStart = lineEnd + 1;
         }
         return matches;
     }
@@ -108,15 +153,18 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
 
     private String regularExpression() {
         String composedPattern = Normalizer.normalize(pattern, Normalizer.Form.NFC);
-        return matchSyntax == MatchSyntax.LITERAL ? Pattern.quote(composedPattern) :
-                composedPattern;
+        return matchSyntax == MatchSyntax.REGULAR_EXPRESSION ? composedPattern :
+                Pattern.quote(composedPattern);
     }
 
     private record NormalizedText(String text, List<Integer> textIndexes) {
 
         private Match textMatch(Match match) {
-            return new Match(textIndexes.get(match.startIndex()),
-                    textIndexes.get(match.endIndex()));
+            return new Match(match.fragments().stream()
+                                  .map(fragment -> new Fragment(
+                                          textIndexes.get(fragment.startIndex()),
+                                          textIndexes.get(fragment.endIndex())))
+                                  .toList());
         }
 
     }
@@ -173,18 +221,18 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         return next >= lineEnd ? lineEnd + 1 : next;
     }
 
-    private int caseFlags() {
-        boolean ignoreCase = switch (matchCase) {
+    private boolean ignoreCase() {
+        return switch (matchCase) {
             case EXACT -> false;
             case IGNORE -> true;
             case LETTER -> !hasUppercaseLetter();
         };
-        return ignoreCase ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0;
     }
 
     /** In a regular expression, a letter after a backslash is not one: \S is a class. */
     private boolean hasUppercaseLetter() {
-        return Pattern.compile(matchSyntax == MatchSyntax.LITERAL ? "\\p{Lu}" : "(?<!\\\\)\\p{Lu}")
+        return Pattern.compile(matchSyntax == MatchSyntax.REGULAR_EXPRESSION ?
+                                       "(?<!\\\\)\\p{Lu}" : "\\p{Lu}")
                       .matcher(pattern).find();
     }
 

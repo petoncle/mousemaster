@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.MatchPattern.Match;
+import mousemaster.MatchPattern.Fragment;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -28,6 +29,9 @@ class MatchPatternTest {
     }
     private static MatchPattern regularExpression(String pattern, MatchCase matchCase) {
         return new MatchPattern(pattern, matchCase, MatchSyntax.REGULAR_EXPRESSION);
+    }
+    private static MatchPattern wordStarts(String pattern, MatchCase matchCase) {
+        return new MatchPattern(pattern, matchCase, MatchSyntax.WORD_STARTS);
     }
 
     @Test
@@ -132,6 +136,102 @@ class MatchPatternTest {
         assertEquals(MatchSyntax.LITERAL, MatchSyntax.fromString("literal"));
         assertEquals(MatchSyntax.REGULAR_EXPRESSION,
                 MatchSyntax.fromString("regular-expression"));
+        assertEquals(MatchSyntax.WORD_STARTS, MatchSyntax.fromString("word-starts"));
+    }
+
+    /** In files, the s is inside the word, and fs is not in it. In (PatternConfiguration, the a
+     *  is inside the word too. */
+    @Test
+    void aWordStartsPatternIsOneFragmentAnywhereOrFragmentsThatEachStartAWord() {
+        MatchPattern fs = wordStarts("fs", MatchCase.LETTER);
+        assertEquals(List.of("File S", "fileS", "font-s", "fs"), matchedTexts(
+                "File System\nfileSize\nfont-size\noffset\nfiles", fs));
+        assertEquals(List.of(new Fragment(0, 1), new Fragment(5, 6)),
+                fs.matches("font-size").getFirst().fragments());
+        assertEquals(List.of(), matchedTexts("(PatternConfiguration pattern)",
+                wordStarts("(a", MatchCase.LETTER)));
+    }
+
+    @Test
+    void aFirstFragmentInAWordHasThreeCharactersOrMore() {
+        assertEquals(List.of("name f"),
+                matchedTexts("username field", wordStarts("namef", MatchCase.LETTER)));
+        assertEquals(List.of(),
+                matchedTexts("username field", wordStarts("naf", MatchCase.LETTER)));
+    }
+
+    /** 061234 is one word of the text: 1 and 3 start the words 12 and 34. */
+    @Test
+    void aDigitStartsAWord() {
+        assertEquals(List.of("06 12 34"),
+                matchedTexts("06 12 34", wordStarts("061234", MatchCase.LETTER)));
+    }
+
+    /** The n of username is inside the word. */
+    @Test
+    void aSpaceOfAWordStartsPatternStartsALaterWordAndAStarGoesAnywhere() {
+        assertEquals(List.of("user_name", "UserName"), matchedTexts(
+                "username\nuser_name\nUserName", wordStarts("user name", MatchCase.LETTER)));
+        assertEquals(List.of("username"),
+                matchedTexts("username", wordStarts("user*name", MatchCase.LETTER)));
+    }
+
+    /** The s of fileresize is inside the word. */
+    @Test
+    void withIgnoreAnUppercaseLetterStartsAFragmentAtAnUppercaseLetterOrAWordStart() {
+        assertEquals(List.of("file_size"), matchedTexts("fileresize\nfile_size",
+                wordStarts("file*Size", MatchCase.IGNORE)));
+    }
+
+    /** The L of URL is inside the word URL. */
+    @Test
+    void aWordStartsAtAnUppercaseLetterAfterALowercaseOneAndBeforeALowercaseOne() {
+        assertEquals(List.of(new Fragment(0, 2), new Fragment(8, 9)),
+                wordStarts("ret", MatchCase.LETTER).matches("registerText").getFirst().fragments());
+        assertEquals(List.of("URLC"),
+                matchedTexts("URLConnection", wordStarts("uc", MatchCase.LETTER)));
+        assertEquals(List.of(), matchedTexts("URLConnection", wordStarts("ul", MatchCase.LETTER)));
+    }
+
+    /** Cu of CurrentUser has the letters of CU, but the U starts a word. */
+    @Test
+    void anUppercaseLetterOfAPatternThatIgnoresTheCaseFindsAnUppercaseLetterOfTheText() {
+        assertEquals(List.of(new Fragment(0, 1), new Fragment(7, 8)),
+                wordStarts("CU", MatchCase.IGNORE).matches("CurrentUser").getFirst().fragments());
+    }
+
+    /** The r at the end of register starts a match rT, but inside a word. */
+    @Test
+    void ofTheWordStartsMatchesThatEndAtTheSamePlaceTheMatchStartsAWordIfOneCan() {
+        assertEquals(List.of("registerT"),
+                matchedTexts("registerText", wordStarts("rt", MatchCase.LETTER)));
+    }
+
+    /** show and status start a match that ends at the b of bar. */
+    @Test
+    void ofTheWordStartsMatchesThatEndAtTheSamePlaceTheMatchIsTheOneThatStartsLast() {
+        assertEquals(List.of("status b"),
+                matchedTexts("show status bar", wordStarts("sb", MatchCase.LETTER)));
+    }
+
+    @Test
+    void aWordStartsMatchIsOnOneLine() {
+        assertEquals(List.of(), matchedTexts("File\nSystem", wordStarts("fs", MatchCase.LETTER)));
+    }
+
+    @Test
+    void aWordStartsPatternWithoutACharacterOtherThanASpaceMatchesNothing() {
+        assertEquals(List.of(), wordStarts(" ", MatchCase.LETTER).matches("a b"));
+    }
+
+    /** In fragments, the a of the pattern would each start a word after a -. */
+    @Test
+    void aWordStartsPatternOfMoreThan100CharactersMatchesAsALiteralText() {
+        String pattern = "a".repeat(101);
+        assertEquals(List.of(pattern),
+                matchedTexts("x" + pattern + " b", wordStarts(pattern, MatchCase.LETTER)));
+        assertEquals(List.of(),
+                matchedTexts("a-".repeat(101), wordStarts(pattern, MatchCase.LETTER)));
     }
 
 }

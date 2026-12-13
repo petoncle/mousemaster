@@ -205,19 +205,21 @@ color-alias.vimaccent=#FF8800
   stops.
 - The names that start with `vim` belong to the vim mode: its modes, aliases, virtual keys,
   patterns and registers.
-- A property of the vim mode cannot be set again, but its aliases can. An alias of the
-  configuration replaces the alias of the vim mode that has its name. An alias of the configuration
-  that starts with `vim` and that the vim mode does not have is an error.
+- A property of the vim mode cannot be set again, but its aliases and its virtual keys can. An
+  alias or a virtual key of the configuration replaces the one of the vim mode that has its name.
+  An alias or a virtual key of the configuration that starts with `vim` and that the vim mode does
+  not have is an error.
 - The keys of the vim mode use the keyboard layout of the configuration.
 - The vim mode is the file [vim.properties](../src/main/resources/vim.properties).
 
-| Alias                           | Value                                                 | Use                                                                    |
+| Property                        | Value                                                 | Use                                                                    |
 |---------------------------------|-------------------------------------------------------|------------------------------------------------------------------------|
 | `key-alias.vimjumpkey`          | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | The keys of the labels of a jump and of the text hints.                |
 | `key-alias.vimallmatcheskey`   | `a s d f g h j k l q w e t y u i o p z x v b n`       | The keys of the labels of `g a`. It has no c, r or m: these keys click. |
 | `key-alias.vimrecordingkey`    | `vimletter vimdigit`                                  | The keys that name a recording after `q` and `@`.                      |
 | `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
 | `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
+| `virtual-key.vimwordstartssearch` | `released`                                        | With `pressed`, `/` and `?` search by the starts of the words ([word-starts](#word-starts)). `*` and `#` still search a regular expression. |
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
 | `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
 | `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |
@@ -812,8 +814,10 @@ A layer also takes three areas of the text of a `ui-ocr` overlay. The overlay `a
 take them.
 
 - `target-match`: the [match](#the-match) that the target is in. With no target match, the
-  layer does not show.
-- `matches`: each match. The layer shows on each one.
+  layer does not show. On a [`word-starts`](#word-starts) match, the layer shows on each
+  fragment.
+- `matches`: each match. The layer shows on each one, and on each fragment of a `word-starts`
+  match.
 - `range`: each line of the [range](#the-range). The layer shows on each one.
 - `last-copy`: each line of the text of the last copy, where it was at the copy. The layer
   shows on each one. A copy of a field has no line on the screen.
@@ -1505,9 +1509,9 @@ search-mode.overlay.filter=matches
 | `match-pattern` | –       | The pattern whose matches the overlay finds. |
 | `filter`        | `none`  | Which hints the overlay keeps. `none`: the hints of the `ocr-unit`. `matches`: one hint for each match, whatever the `ocr-unit`. |
 
-- A match is on the text of a block, whatever the `syntax` of the pattern: its lines, with a
-  line break between two lines. Each character is at its [column](#points-of-the-text), and a
-  blank column is a space: a line starts with its indentation. An empty line has no text.
+- A match is on the text of a block: its lines, with a line break between two lines. Each
+  character is at its [column](#points-of-the-text), and a blank column is a space: a line starts
+  with its indentation. An empty line has no text.
 - In a `regular-expression`, `^` and `$` match at the start and the end of each line. `\A` and `\z`
   match at the start and the end of the block.
 - In a `regular-expression`, a letter after `\` is no uppercase letter for `case=letter`: `\S`
@@ -1518,7 +1522,8 @@ search-mode.overlay.filter=matches
   match: some patterns take a very long time on some texts.
 - Matches do not overlap: the next match starts after the end of a match. `aa` finds one match in
   `aaa`. In a pattern, the end of a line is a match only before the other matches of its line.
-- The cell of the hint of a match is its characters on the line of its first character.
+- The cell of the hint of a match is its characters on the line of its first character. The
+  cell of a `word-starts` match also has the characters between its fragments.
 - A match can have no character on the screen: `^`, `$`, a line break or the indentation of a
   line. Its cell is then the next character of its line, or else the previous one. On an empty
   line, its cell is the empty line.
@@ -2616,7 +2621,7 @@ line-mode.cycle-next.character-pattern=+n
 | Property | Default | Description |
 |----------|---------|-------------|
 | `register` | – | The register whose text the pattern matches. With no text, the pattern has no match. |
-| `syntax` | `literal` | How the pattern reads the text of the register. `literal`: as it is. `regular-expression`: as a pattern in the syntax of `java.util.regex`. |
+| `syntax` | `literal` | How the pattern reads the text of the register. `literal`: as it is. `regular-expression`: as a pattern in the syntax of `java.util.regex`. `word-starts`: by the starts of the words ([word-starts](#word-starts)). |
 | `case` | `letter` | `letter`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
 | `area` | – | Where the matches are. The values of the overlay `area`: `target-line` keeps the matches whose center is on the line of the target. Without an area, the matches are in all the text of the last scan. |
 | `cell-x-percent` | `0.5` | Where a cycle puts the target across the cell of a match, from `0` to `1`. `0` is the start of the match. |
@@ -2636,6 +2641,37 @@ before-character-pattern.cell-character-offset=-1
 In each mode, `cycle-next.<pattern>`, `cycle-previous.<pattern>`, `cycle-first.<pattern>` and
 `cycle-last.<pattern>` go through the matches of a pattern. `overlay.match-pattern` shows the matches of a pattern in the overlay
 ([The match](#the-match)).
+
+### word-starts
+
+With `syntax=word-starts`, a match has the text of the register in one fragment anywhere, or in
+fragments that each start a word, in order. `fs` finds `File System`, `fileSize`, `font-size`
+and `offset`. It does not find `files`: there the `s` is inside the word, and `fs` is not in it.
+
+```properties
+search-pattern.register=search-register
+search-pattern.syntax=word-starts
+```
+
+- A word starts at a letter after a character that is not a letter or a digit, at an uppercase
+  letter that does not follow an uppercase letter (the `T` of `registerText`), at the last
+  uppercase letter before a lowercase letter (the `C` of `URLConnection`), at each digit and at
+  each ideograph.
+- A first fragment that is not the only one starts inside a word only with 3 characters or
+  more: `namef` finds `name f` in `username field`, and `naf` finds nothing there.
+- In the text of the register, a space means that the next character starts a later word, and a
+  `*` means that it can be anywhere: `user name` finds `user_name` and `UserName`, and
+  `user*name` also finds `username`.
+- With `case=letter`, an uppercase letter makes the case `exact`, as in the other syntaxes. With
+  `case=ignore` and a text that has a lowercase letter, an uppercase letter that is not the first
+  letter starts a fragment only at an uppercase letter or at a word start: `file*Size` finds
+  `file_size`, but not `fileresize`.
+- A match is on one line. A match ends where the first match of the line ends. Of the matches
+  that end there, it is the one that starts last at a word start, else the one that starts last:
+  in `show status bar`, `sb` finds `status b`, and in `registerText`, `rt` finds `registerT`.
+- A text of more than 100 characters matches as with `literal`: the search of its fragments
+  would take too long.
+
 ## Console window, exit and restart
 
 ```properties

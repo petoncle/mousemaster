@@ -289,9 +289,9 @@ class RecognizedTextTest {
 
     private static List<Rectangle> matchRectangles(RecognizedText text, String pattern,
                                                    MatchSyntax matchSyntax) {
-        return text.matchElements(new MatchPattern(pattern, MatchCase.EXACT, matchSyntax))
+        return text.textMatches(new MatchPattern(pattern, MatchCase.EXACT, matchSyntax))
                    .stream()
-                   .map(UiElement::rectangle)
+                   .map(RecognizedText.TextMatch::matchCell)
                    .toList();
     }
 
@@ -304,6 +304,16 @@ class RecognizedTextTest {
         assertEquals(List.of(), matchRectangles(code, "a {", MatchSyntax.LITERAL));
         assertEquals(List.of(new Rectangle(20, 20, 10, 20)),
                 matchRectangles(code, "  {", MatchSyntax.LITERAL));
+    }
+
+    @Test
+    void theCellOfAWordStartsMatchHasTheCharactersBetweenItsFragments() {
+        RecognizedText text =
+                new RecognizedText(List.of(MousemasterHarness.block(0, 0, "File System")));
+        assertEquals(List.of(new RecognizedText.TextMatch(new Rectangle(0, 0, 60, 20),
+                        List.of(new Rectangle(0, 0, 10, 20), new Rectangle(50, 0, 10, 20)))),
+                text.textMatches(new MatchPattern("fs", MatchCase.LETTER,
+                        MatchSyntax.WORD_STARTS)));
     }
 
     @Test
