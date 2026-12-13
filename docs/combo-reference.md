@@ -1032,6 +1032,7 @@ Breakdown:
 | `-> #key` | Output: press key to ComboWatcher |
 | `-> ~key` | Output: release key to ComboWatcher |
 | `-> key` | Output: tap to ComboWatcher (`#key ~key`) |
+| `-> key-N` | Output: held tap to ComboWatcher (`#key wait-N ~key`) |
 | `-> 'text'` | Output: typed text |
 | `-> wait-N` | Output: pause N ms |
 | `combo -> remap -> output` | Macro with alias remap |

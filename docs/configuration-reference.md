@@ -49,6 +49,8 @@ normal-mode.to.idle-mode=+exit
 
 - An alias can name other aliases: `key-alias.digit=0 nonzerodigit`.
 - An alias set to `none` has no key: no combo of it completes.
+- The name of an alias cannot end with `-` and digits: in a [macro](#macros), `up-300` is a held
+  tap.
 - `key-alias.<name>.<layout>` declares the alias for one keyboard layout:
   `key-alias.up.us-qwerty=w`. mousemaster uses the declaration of the active layout. If no
   declaration has the active layout, mousemaster uses the declaration without a layout. For the
@@ -2288,6 +2290,7 @@ The output sends keys to the OS or to mousemaster, and runs commands:
 | `~key`     | Release the key. mousemaster gets it as from the keyboard.          | `~rightalt` |
 | `wait-N`   | Wait N milliseconds.                                                | `wait-50`   |
 | `key`      | Tap: `#key ~key`.                                                   | `rightalt`  |
+| `key-N`    | Held tap: `#key wait-N ~key`.                                       | `j-300`     |
 | `@command` | Run the command. Write it as in a property, without the mode name.  | `@exit`     |
 
 A key that `+key` presses repeats until its release, as a held key does, at the repeat delay and the
@@ -2364,6 +2367,8 @@ virtual-key.drilling=released
 - A virtual key keeps its state after a mode switch. A configuration reload returns it to its start
   state.
 - A key name that is not declared and is not a real key is an error when the configuration loads.
+- The name of a virtual key cannot end with `-` and digits: in a [macro](#macros), `drilling-300`
+  is a held tap.
 
 ```properties
 # drilling is pressed while the macro runs. The overlay hides while drilling is pressed.
@@ -2576,9 +2581,9 @@ Rules:
 - The key event that starts a recording and the one that stops it are not in it, and neither are
   the keys of a macro or of a `play`. The release of a key pressed before the start is not in it,
   and the text releases at its end each key that is pressed then.
-- The text is a macro output: `#key` for a press, `~key` for a release, and `key` for a press
-  that its release follows. Between two key events, it waits as long as you did: you waited for
-  the app.
+- The text is a macro output: `#key` for a press, `~key` for a release, `key` for a press that
+  its release follows at once, and `key-N` for a press that its release follows N milliseconds
+  later. Between two key events, it waits as long as you did: you waited for the app.
 - A text of the configuration can hold each move of a macro output, `@command` too:
   `macro-register.text=@nudge-target.down`.
 - A `play` starts once no key is pressed: a pressed key would combine with its keys, as Shift does

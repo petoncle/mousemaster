@@ -25,7 +25,7 @@ class RecordingTest {
         release("leftshift", 0);
         press("j", 10);
         release("j", 20);
-        assertEquals("#j wait-10 ~j", recording.text());
+        assertEquals("j-10", recording.text());
     }
 
     @Test
@@ -41,7 +41,7 @@ class RecordingTest {
         release("f7", 400);
         press("j", 900);
         release("j", 900);
-        assertEquals("#f7 wait-400 ~f7 wait-500 j", recording.text());
+        assertEquals("f7-400 wait-500 j", recording.text());
     }
 
     @Test

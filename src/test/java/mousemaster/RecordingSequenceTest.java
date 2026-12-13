@@ -223,6 +223,27 @@ class RecordingSequenceTest {
         return Integer.parseInt(matcher.group(1));
     }
 
+    /** f7-400 holds f7 for 400 ms, as the combo +f7-300 needs. */
+    @Test
+    void aHeldTapHoldsTheKeyForItsTime() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0, "vim-mode.nudge-target.down=+f7-300",
+                "macro-register.text=f7-400", "vim-mode.play.macro-register=+f8");
+        harness.keys("f8 wait-600");
+        assertEquals(middle(1, 0), harness.target());
+    }
+
+    @Test
+    void theNameOfAKeyAliasOrOfAVirtualKeyCannotBeAHeldTap() {
+        IllegalArgumentException aliasException = assertThrows(IllegalArgumentException.class,
+                () -> parse("key-alias.left-2=a"));
+        assertEquals("[key-alias.left-2] Invalid key alias left-2: in a macro, left-2 is a " +
+                     "held tap", aliasException.getMessage());
+        IllegalArgumentException virtualKeyException = assertThrows(
+                IllegalArgumentException.class, () -> parse("virtual-key.flag-2=released"));
+        assertEquals("Invalid virtual key flag-2: in a macro, flag-2 is a held tap",
+                virtualKeyException.getMessage());
+    }
+
     @Test
     void aRegisterWithComboCompletingKeyIsolationHasNoTextOfItsOwn() {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,

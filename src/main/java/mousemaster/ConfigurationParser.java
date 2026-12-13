@@ -1717,6 +1717,7 @@ public class ConfigurationParser {
             String propertyKey = lineMatcher.group(1).strip();
             if (propertyKey.startsWith("virtual-key.")) {
                 String name = propertyKey.substring("virtual-key.".length());
+                checkNameIsNoHeldTap("virtual key", name);
                 String state = lineMatcher.group(2).strip();
                 if (!state.equals("pressed") && !state.equals("released"))
                     throw new IllegalArgumentException(
@@ -1738,6 +1739,7 @@ public class ConfigurationParser {
                     continue;
                 boolean pressed = token.startsWith("+");
                 String name = pressed || token.startsWith("-") ? token.substring(1) : token;
+                checkNameIsNoHeldTap("virtual key", name);
                 if (!names.add(name))
                     throw new IllegalArgumentException(
                             "Virtual key " + name + " is declared twice");
@@ -3175,6 +3177,7 @@ public class ConfigurationParser {
             List<String> tokens = propertyValue.equals("none") ? List.of() :
                     List.of(propertyValue.split("\\s+"));
             String aliasName = keyMatcher.group(1);
+            checkNameIsNoHeldTap("key alias", aliasName);
             if (IndicatorLayerConfiguration.isBuiltInPlaceholder("{" + aliasName + "}"))
                 throw new IllegalArgumentException("Invalid key alias " + aliasName + ": {" +
                                                    aliasName + "} is a placeholder of mousemaster");
@@ -3189,6 +3192,13 @@ public class ConfigurationParser {
                 layoutKeyAlias.tokensByLayout.put(layout, tokens);
             }
         }
+    }
+
+    /** In a macro, j-300 is a tap of j held 300 ms. */
+    private static void checkNameIsNoHeldTap(String kind, String name) {
+        if (name.matches(".*-\\d+"))
+            throw new IllegalArgumentException("Invalid " + kind + " " + name + ": in a macro, " +
+                                               name + " is a held tap");
     }
 
     private static KeyboardLayout parseKeyboardLayout(String layoutName) {

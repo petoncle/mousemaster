@@ -18,6 +18,13 @@ class MacroTest {
     }
 
     @Test
+    void outputStringWritesAPressThatItsReleaseFollowsAfterAWaitAsAHeldTap() {
+        String output = "j-300 wait-50 #leftshift wait-10 k-20 ~leftshift #!a wait-5 ~!a";
+        assertEquals(output, Macro.outputString(parse(output).output()));
+        assertEquals("j-300 k", Macro.outputString(parse("#j wait-300 ~j k").output()));
+    }
+
+    @Test
     void outputStringEscapesAQuoteAndABackslashBeforeU() {
         MacroSequence output = new MacroSequence(List.of(new MacroParallel(
                 List.of(new StringMacroMove("it's C:\\users")), Duration.ZERO)));

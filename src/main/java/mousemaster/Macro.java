@@ -25,6 +25,7 @@ public record Macro(String name, MacroSequence output,
      * - #key = press key, send to ComboWatcher
      * - ~key = release key, send to ComboWatcher
      * - key (no prefix) = shorthand for #key ~key (press+release to ComboWatcher)
+     * - key-N = shorthand for #key wait-N ~key
      * - wait-N = wait N milliseconds
      * - 'text' = send string to OS
      * - @command = run the command, written as in a property after the mode name
@@ -56,6 +57,18 @@ public record Macro(String name, MacroSequence output,
                 moves = new ArrayList<>();
                 continue;
             }
+            Matcher heldTapMatcher = Pattern.compile("([^+\\-#~].*)-(\\d+)").matcher(token);
+            if (heldTapMatcher.matches()) {
+                String keyOrAliasName = heldTapMatcher.group(1);
+                moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false, true,
+                        MacroMoveDestination.MOUSEMASTER));
+                parallels.add(new MacroParallel(moves,
+                        Duration.ofMillis(Integer.parseUnsignedInt(heldTapMatcher.group(2)))));
+                moves = new ArrayList<>();
+                moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false,
+                        false, MacroMoveDestination.MOUSEMASTER));
+                continue;
+            }
             if (!token.matches("[+\\-#~].*")) {
                 moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, true, MacroMoveDestination.MOUSEMASTER));
                 moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, false, MacroMoveDestination.MOUSEMASTER));
@@ -73,15 +86,25 @@ public record Macro(String name, MacroSequence output,
     public static String outputString(MacroSequence output) {
         List<String> tokens = new ArrayList<>();
         List<MacroParallel> parallels = output.parallels();
+        boolean releaseWritten = false;
         for (int parallelIndex = 0; parallelIndex < parallels.size(); parallelIndex++) {
             MacroParallel parallel = parallels.get(parallelIndex);
             List<MacroMove> moves = parallel.moves();
-            for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
+            List<MacroMove> nextParallelMoves = parallelIndex + 1 < parallels.size() ?
+                    parallels.get(parallelIndex + 1).moves() : List.of();
+            boolean heldTapWritten = false;
+            for (int moveIndex = releaseWritten ? 1 : 0; moveIndex < moves.size(); moveIndex++) {
                 MacroMove move = moves.get(moveIndex);
                 MacroMove nextMove = moveIndex + 1 < moves.size() ? moves.get(moveIndex + 1) : null;
                 if (move instanceof KeyMacroMove keyMove && isTap(keyMove, nextMove)) {
                     tokens.add(keyMove.keyOrAlias().toString());
                     moveIndex++;
+                }
+                else if (move instanceof KeyMacroMove keyMove && nextMove == null &&
+                         !nextParallelMoves.isEmpty() &&
+                         isTap(keyMove, nextParallelMoves.getFirst())) {
+                    tokens.add(keyMove.keyOrAlias() + "-" + parallel.duration().toMillis());
+                    heldTapWritten = true;
                 }
                 else
                     tokens.add(switch (move) {
@@ -91,7 +114,9 @@ public record Macro(String name, MacroSequence output,
                         case CommandMacroMove commandMove -> commandMove.toString();
                     });
             }
-            if (parallelIndex < parallels.size() - 1 || parallel.duration().isPositive())
+            releaseWritten = heldTapWritten;
+            if (!heldTapWritten &&
+                (parallelIndex < parallels.size() - 1 || parallel.duration().isPositive()))
                 tokens.add("wait-" + parallel.duration().toMillis());
         }
         return String.join(" ", tokens);
