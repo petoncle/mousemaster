@@ -27,6 +27,19 @@ class RecordingSequenceTest {
         assertEquals(middle(2, 0), harness.target());
     }
 
+    /** As keys that you type: the Enter of the search sees the text that the keys before it
+     *  wrote, not an empty field that would repeat the last search, fox. */
+    @Test
+    void aPlayOfASearchAndAClickClicksTheMatch() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a / w o o d s enter enter q wait-100 / f o x enter wait-100 " +
+                     "/ esc wait-100");
+        harness.leftButtonPoints().clear();
+        harness.keys(atSign + " a wait-100");
+        assertEquals(middle(2, 16), harness.target());
+        assertEquals(List.of(middle(2, 16), middle(2, 16)), harness.leftButtonPoints());
+    }
+
     @Test
     void aCountPlaysTheRecordingThatManyTimes() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
