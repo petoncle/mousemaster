@@ -597,35 +597,26 @@ class MotionSequenceTest {
     }
 
     @Test
-    void enterAndGThenCClickTheMiddleOfTheCharacterAndScan80MillisecondsAfterTheRelease()
-            throws IOException {
+    void enterAndGThenCClickTheMiddleOfTheCharacter() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter wait-64");
         assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressLeft(),
                         new ReleaseLeft()),
                 harness.ranCommands());
-        harness.keys("wait-16");
-        assertEquals(new Scan(), harness.ranCommands().getLast());
         harness = open(prose, 0, 4);
         harness.keys("g c wait-64");
         assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressLeft(),
                         new ReleaseLeft()),
                 harness.ranCommands());
-        harness.keys("wait-16");
-        assertEquals(new Scan(), harness.ranCommands().getLast());
     }
 
-    @Test
-    void theReleaseOfEnterAfterTheClickDoesNotStopTheScan() throws IOException {
-        MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("+enter wait-40 -enter wait-64");
-        assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
-    }
-
+    /** The page of the app changes after the first click. One scan runs, when the page is still. */
     @Test
     void aDoubleClickScansOnce() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("2 enter wait-200");
+        harness.keys("2 enter wait-50");
+        harness.setBlocks(List.of(block(prose.subList(1, 4))));
+        harness.keys("wait-300");
         assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
     }
 
@@ -712,7 +703,7 @@ class MotionSequenceTest {
     @Test
     void aMotionKeyWhileAScanRunsMovesOnTheCellsOfTheScanBefore() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("enter wait-80");
+        harness.keys("+leftctrl l -leftctrl");
         assertEquals(new Scan(), harness.ranCommands().getLast());
         harness.keys("l");
         assertEquals(middle(prose, 0, 5), harness.target());
@@ -721,7 +712,7 @@ class MotionSequenceTest {
     @Test
     void aWordMotionWhileAScanRunsMovesOnTheTextOfTheScanBefore() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("enter wait-80");
+        harness.keys("+leftctrl l -leftctrl");
         assertEquals(new Scan(), harness.ranCommands().getLast());
         harness.keys("w");
         assertEquals(middle(prose, 0, 10), harness.target());
@@ -1070,22 +1061,17 @@ class MotionSequenceTest {
                 harness.ranCommands().subList(0, 2));
     }
 
+    /** Each window shows other text. One scan runs, when the last window is still. */
     @Test
-    void aSwitchToAnotherWindowScans100MillisecondsAfterTheLastSwitch() throws IOException {
+    void twoSwitchesToOtherWindowsScanOnce() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
-        harness.keys("wait-128");
-        assertEquals(List.of(), harness.ranCommands());
-        harness.keys("wait-16");
-        assertEquals(List.of(new Scan()), harness.ranCommands());
-        harness = open(prose, 0, 4);
-        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
-        harness.keys("wait-80");
+        harness.setBlocks(List.of(block(prose.subList(1, 4))));
+        harness.keys("wait-20");
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 3);
-        harness.keys("wait-128");
-        assertEquals(List.of(), harness.ranCommands());
-        harness.keys("wait-16");
-        assertEquals(List.of(new Scan()), harness.ranCommands());
+        harness.setBlocks(List.of(block(prose.subList(2, 4))));
+        harness.keys("wait-300");
+        assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
     }
 
     @Test
@@ -1108,7 +1094,8 @@ class MotionSequenceTest {
     void aKeyAfterASwitchToAnotherWindowDoesNotStopTheScan() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 2);
-        harness.keys("wait-48 l wait-96");
+        harness.setBlocks(List.of(block(prose.subList(1, 4))));
+        harness.keys("wait-48 l wait-300");
         assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
     }
 

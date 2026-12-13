@@ -32,6 +32,8 @@ public final class BuiltInVirtualKey {
             new Key("isoverlaystale", null, null);
     public static final Key IS_OVERLAY_SCAN_FAILED =
             new Key("isoverlayscanfailed", null, null);
+    public static final Key IS_OVERLAY_SETTLED =
+            new Key("isoverlaysettled", null, null);
     public static final Key IS_MOVE_FAILED =
             new Key("ismovefailed", null, null);
     public static final Key IS_RANGE_LOST =
@@ -79,9 +81,10 @@ public final class BuiltInVirtualKey {
             Set.of(IS_IDLING, IS_MOVING, IS_TARGET_MOVING, IS_WHEELING, IS_MOUSE_PRESSED,
                     IS_LEFT_MOUSE_PRESSED, IS_MIDDLE_MOUSE_PRESSED, IS_RIGHT_MOUSE_PRESSED,
                     IS_UNHANDLED_KEY_PRESSED, IS_OVERLAY_EMPTY, IS_SCANNING, IS_OVERLAY_STALE,
-                    IS_OVERLAY_SCAN_FAILED, IS_MOVE_FAILED, IS_RANGE_LOST, IS_TARGET_AT_LINE_START,
-                    IS_OVERLAY_AREA_MOVING, IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING,
-                    IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_RECORDING, IS_PLAYING, IS_KEY_REPEATING,
+                    IS_OVERLAY_SCAN_FAILED, IS_OVERLAY_SETTLED, IS_MOVE_FAILED, IS_RANGE_LOST,
+                    IS_TARGET_AT_LINE_START, IS_OVERLAY_AREA_MOVING, IS_HOTSPOTS_CENTERED,
+                    IS_HOTSPOTS_MOVING, IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_RECORDING,
+                    IS_PLAYING, IS_KEY_REPEATING,
                     IS_DARK_THEME, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY, IS_FIELD_INVALID,
                     IS_MATCH_TEXT_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES, IS_ENTERING_MODE,
                     IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);

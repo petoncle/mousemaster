@@ -1298,10 +1298,37 @@ with no scan.
   most for the move, then 500 ms at most for the still screen.
 - After one more wheel event, the screen must move again from the last capture.
 - If the band does not move in 500 ms, the overlay compares all its area with the last scan. It
-  scans again only if the area changed.
+  scans again only if the area changed. One character that changed is a change.
 
-**`buffer-key-events-during-scan`**: If `true`, the key events after a wheel event wait in a buffer
-until the scan ends or the wait ends with no scan. They then run in order, and the app gets each
+After a click, a key press that the app gets, or a move of the overlay area, a `ui-vision` or
+`ui-ocr` overlay waits for its area to change, then to be still. A click comes from a press or a
+release command, or on Windows from a mouse button. A key comes from the keyboard or from a macro.
+The overlay does not scan by itself: the built-in virtual key `isoverlaysettled` is pressed when
+the area settles: it is still, and it differs from the last scan. It stays pressed until the next
+scan starts. The configuration scans on it:
+
+```properties
+text-mode.scan=+isoverlaysettled
+```
+
+- Each 40 ms, the overlay captures a thumbnail of its area, at an eighth of the size of the capture
+  of a scan, and compares it with the thumbnail of the last scan. One chunk that changed is a
+  change.
+- After a change, the area is still when it does not change in two captures in a row. The overlay
+  waits 500 ms at most for the change, then 500 ms at most for the still area: an app can take that
+  long to change its screen, and a spinner does not stop the wait.
+- Another click or key press during the wait starts its 500 ms again.
+- A change of a quarter or more of the chunks, as a new page, presses `isoverlaystale` until the
+  next scan ends. A smaller change, as a blinking caret or one edited line, does not, and its scan
+  does not either.
+- A click or a key press during the wait after a wheel event starts no other wait: the wait after
+  the wheel event scans if the area changed.
+- A scan that starts during the wait, such as the scan of a `scan` command, ends the wait: that
+  scan reads the area as it is.
+
+**`buffer-key-events-during-scan`**: If `true`, the key events wait in a buffer while
+`isoverlaystale` is pressed: after a wheel event, or after a big change of the area, until the scan
+ends or the wait ends with no scan. They then run in order, and the app gets each
 one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the last
 scan found no element, or failed, the key presses in the buffer are dropped. The release of a key
 that was down before the wait still runs. Default: `false`.

@@ -2,6 +2,7 @@ package mousemaster;
 
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -66,7 +67,16 @@ class VirtualKeyMacroTest {
                         sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
                     return null;
                 });
-        KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, null,
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
+        KeyboardManager keyboardManager = new KeyboardManager(comboWatcher,
+                new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.fieldHistoryConfigurationByName(),
+                        configuration.registerConfigurationByName(),
+                        configuration.patternConfigurationByName(),
+                        null, null, overlay, null, null,
+                        null, null, Instant::now),
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, Instant::now),
                 Instant::now);

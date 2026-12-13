@@ -4,7 +4,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -1770,6 +1772,179 @@ class ScrollSequenceTest {
         harness.keys("wait-300");
         assertEquals(detectionCount + 1, harness.detectionCount());
         assertEquals(center(1, 5), harness.target());
+    }
+
+    /** Enter clicks the character. The page does not change, so j runs at once. */
+    @Test
+    void aClickThatChangesNothingDoesNotScan() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        int detectionCount = harness.detectionCount();
+        harness.keys("enter wait-20 j");
+        assertEquals(center(30, 5), harness.target());
+        harness.keys("wait-600");
+        assertEquals(detectionCount, harness.detectionCount());
+    }
+
+    /** The app shows its new page 300 ms after the click. The scan waits for the new page. */
+    @Test
+    void aPageThatChangesAfterAClickIsScannedOnceItIsStill() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        int detectionCount = harness.detectionCount();
+        harness.keys("enter wait-300");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** A new page is a big change. The keys wait for the scan of the new page. */
+    @Test
+    void aBigChangeAfterAClickMakesTheTextStaleUntilTheScanEnds() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        harness.setScanDuration(Duration.ofMillis(200));
+        harness.keys("enter wait-100");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-50");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+        harness.keys("wait-150");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+        harness.keys("wait-300");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    @Test
+    void aSwitchToAModeWithTheSameOverlayDuringTheScanOfABigChangeKeepsTheTextStale()
+            throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.to.text-mode=+f1",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.scan=+isoverlaysettled",
+                "text-mode.to.other-text-mode=+f2",
+                "other-text-mode=text-mode"));
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(block(fixedPage)));
+        harness.keys("f1 wait-100");
+        harness.setScanDuration(Duration.ofMillis(200));
+        harness.keys("tab wait-100");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-150");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        harness.keys("f2 wait-16");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    /** One edited line is a small change. The keys do not wait for its scan. */
+    @Test
+    void aSmallChangeAfterAClickDoesNotMakeTheTextStaleDuringItsScan() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        harness.setScanDuration(Duration.ofMillis(200));
+        harness.keys("enter wait-50");
+        List<String> editedPage = new ArrayList<>(fixedPage);
+        editedPage.set(2, "line x");
+        harness.setBlocks(List.of(block(editedPage)));
+        harness.keys("wait-200");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    /** The app gets Tab. Tab moves the focus to another place in the window of the app. */
+    @Test
+    void aKeyThatTheAppGetsAndThatChangesTheScreenScans() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        int detectionCount = harness.detectionCount();
+        harness.keys("tab wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** A key acts on the app when the key is pressed. The wait after the press of Tab ends
+     *  before the release. */
+    @Test
+    void aKeyReleaseThatTheAppGetsStartsNoWait() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        int detectionCount = harness.detectionCount();
+        harness.keys("+tab wait-600");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("-tab wait-300");
+        assertEquals(detectionCount, harness.detectionCount());
+    }
+
+    /** Ctrl+L scans the new page, and ends the wait after the click. Else that wait would find
+     *  the change, and scan the page again. */
+    @Test
+    void aScanEndsTheWaitAfterAClick() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        harness.keys("enter wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("+leftctrl l -leftctrl wait-400");
+        assertEquals(1, Collections.frequency(harness.ranCommands(), new Command.Scan()));
+    }
+
+    /** The wait after the wheel event scans if the area changed. The band does not move: that wait
+     *  lasts 500 ms, longer than a wait after Tab. */
+    @Test
+    void aKeyDuringTheWaitOfAWheelEventDoesNotPressIsoverlaysettled() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.to.text-mode=+f1",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.scan=+isoverlaysettled"));
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(block(fixedPage)));
+        harness.keys("f1 wait-100");
+        harness.wheel();
+        harness.keys("wait-24 tab wait-26");
+        List<String> editedPage = new ArrayList<>(fixedPage);
+        editedPage.set(2, "line x");
+        harness.setBlocks(List.of(block(editedPage)));
+        harness.keys("wait-300");
+        assertEquals(0, Collections.frequency(harness.ranCommands(), new Command.Scan()));
+    }
+
+    /**
+     * line 3 is far above the band. One changed line is much less than a quarter of the area. The
+     * search finds line x only in the text of a new scan.
+     */
+    @Test
+    void aSmallChangeOutsideTheBandAfterAWheelEventScans() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        List<String> editedPage = new ArrayList<>(fixedPage);
+        editedPage.set(2, "line x");
+        harness.setBlocks(List.of(block(editedPage)));
+        harness.wheel();
+        harness.keys("wait-700 / l i n e space x enter");
+        assertEquals(center(2, 0), harness.target());
+    }
+
+    @Test
+    void aSwitchToAnotherWindowScansItsText() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        int detectionCount = harness.detectionCount();
+        harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** With no scan on isoverlaysettled, the key stays pressed until a scan starts. */
+    @Test
+    void isoverlaysettledIsPressedOnceTheAreaChangedAfterAClickUntilAScanStarts()
+            throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.to.text-mode=+f1",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.press.left=+f2",
+                "text-mode.release.left=-f2",
+                "text-mode.scan=+f3"));
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(block(fixedPage)));
+        harness.keys("f1 wait-100 f2 wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-200");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+        harness.keys("f3");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
     }
 
     @Test

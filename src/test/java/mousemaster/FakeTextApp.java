@@ -1,6 +1,8 @@
 package mousemaster;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -11,7 +13,7 @@ import java.util.function.Supplier;
  * puts the caret between two characters, and the keys edit the text as a text field does.
  * Ctrl+Backspace deletes the word before the caret, and Shift+Home selects to the line start.
  * Enter gives the new line the indent of the text before the caret, as a code editor does, and
- * Ctrl+V pastes the clipboard over the selection.
+ * Ctrl+V pastes the clipboard over the selection, and Ctrl+Z undoes the last change.
  */
 class FakeTextApp {
 
@@ -19,6 +21,8 @@ class FakeTextApp {
             Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl);
 
     private final List<StringBuilder> lines = new ArrayList<>();
+    /** The lines before each change, the last change first. */
+    private final Deque<List<String>> linesBeforeChanges = new ArrayDeque<>();
     private final Set<Key> pressedModifierKeys = new HashSet<>();
     private final Supplier<String> clipboard;
     private int caretLineIndex;
@@ -59,10 +63,27 @@ class FakeTextApp {
         }
         if (!press)
             return;
-        boolean shift = pressedModifierKeys.contains(Key.leftshift) ||
-                        pressedModifierKeys.contains(Key.rightshift);
         boolean ctrl = pressedModifierKeys.contains(Key.leftctrl) ||
                        pressedModifierKeys.contains(Key.rightctrl);
+        if (key.name().equals("z") && ctrl) {
+            if (!linesBeforeChanges.isEmpty()) {
+                lines.clear();
+                for (String line : linesBeforeChanges.pop())
+                    lines.add(new StringBuilder(line));
+                caretLineIndex = Math.min(caretLineIndex, lines.size() - 1);
+                caretColumn = Math.min(caretColumn, lines.get(caretLineIndex).length());
+            }
+            return;
+        }
+        List<String> linesBeforeKey = lines();
+        edit(key, ctrl);
+        if (!lines().equals(linesBeforeKey))
+            linesBeforeChanges.push(linesBeforeKey);
+    }
+
+    private void edit(Key key, boolean ctrl) {
+        boolean shift = pressedModifierKeys.contains(Key.leftshift) ||
+                        pressedModifierKeys.contains(Key.rightshift);
         StringBuilder line = lines.get(caretLineIndex);
         int anchorColumn = selectionAnchorColumn;
         selectionAnchorColumn = -1;

@@ -25,7 +25,7 @@ class StillScreenWaitTest {
      * A row of ten chunks of ten pixels. A space is a chunk of one color, and a letter a chunk with
      * two colors, one of them from the letter.
      */
-    private static DesktopCapture capture(String... rows) {
+    static DesktopCapture capture(String... rows) {
         int width = 100;
         byte[] rgb = new byte[width * rows.length * 3];
         for (int y = 0; y < rows.length; y++)
@@ -116,7 +116,7 @@ class StillScreenWaitTest {
                 capture((x, y) -> x >= 5 ? columnColor.applyAsInt(x - 5, y) : 0), true));
     }
 
-    private static Instant at(int millis) {
+    static Instant at(int millis) {
         return Instant.EPOCH.plusMillis(millis);
     }
 

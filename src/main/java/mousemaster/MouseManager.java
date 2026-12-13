@@ -16,6 +16,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     private Wheel wheel;
     private boolean leftPressing, middlePressing, rightPressing;
     private boolean leftJustPressed, middleJustPressed, rightJustPressed;
+    private long sentButtonEventCount;
     private double wheelDuration;
     private final Deque<Boolean> xWheelForwardStack = new ArrayDeque<>();
     private final Deque<Boolean> yWheelForwardStack = new ArrayDeque<>();
@@ -51,6 +52,11 @@ public class MouseManager implements ModeListener, MousePositionListener {
 
     boolean moving() {
         return mover.moving();
+    }
+
+    /** A count: a press and its release can be in one turn. */
+    public long sentButtonEventCount() {
+        return sentButtonEventCount;
     }
 
     public boolean leftPressing() {
@@ -205,6 +211,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
             return;
         releaseAll();
         leftPressing = leftJustPressed = true;
+        sentButtonEventCount++;
         mouseController.pressLeft();
     }
 
@@ -213,6 +220,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
             return;
         releaseAll();
         middlePressing = middleJustPressed = true;
+        sentButtonEventCount++;
         mouseController.pressMiddle();
     }
 
@@ -221,24 +229,31 @@ public class MouseManager implements ModeListener, MousePositionListener {
             return;
         releaseAll();
         rightPressing = rightJustPressed = true;
+        sentButtonEventCount++;
         mouseController.pressRight();
     }
 
     public void releaseLeft() {
-        if (leftPressing)
+        if (leftPressing) {
+            sentButtonEventCount++;
             mouseController.releaseLeft();
+        }
         leftPressing = false;
     }
 
     public void releaseMiddle() {
-        if (middlePressing)
+        if (middlePressing) {
+            sentButtonEventCount++;
             mouseController.releaseMiddle();
+        }
         middlePressing = false;
     }
 
     public void releaseRight() {
-        if (rightPressing)
+        if (rightPressing) {
+            sentButtonEventCount++;
             mouseController.releaseRight();
+        }
         rightPressing = false;
     }
 

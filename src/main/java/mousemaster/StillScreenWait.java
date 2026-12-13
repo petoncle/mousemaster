@@ -16,14 +16,14 @@ class StillScreenWait {
 
     enum State {WAITING, MOVED, UNCHANGED}
 
-    private static final Duration captureInterval = Duration.ofMillis(40);
-    private static final Duration maxWaitDuration = Duration.ofMillis(500);
+    static final Duration captureInterval = Duration.ofMillis(40);
+    static final Duration maxWaitDuration = Duration.ofMillis(500);
     private static final double bandAreaHeightPercent = 0.125;
     private static final int minBandHeightPixelCount = 32;
     private static final int chunkCountInRow = 10;
     private static final double minChangedChunkPercent = 0.25;
     private static final double minBestOffsetChunkPercent = 0.25;
-    private static final int stillCaptureCount = 2;
+    static final int stillCaptureCount = 2;
     private static final long fnvOffsetBasis = 1469598103934665603L;
     private static final long fnvPrime = 1099511628211L;
 
@@ -76,10 +76,28 @@ class StillScreenWait {
         return moved ? State.MOVED : State.UNCHANGED;
     }
 
+    /** A quarter or more of the chunks changed. */
     static boolean differ(DesktopCapture capture, DesktopCapture otherCapture) {
+        ChunkComparison comparison = chunkComparison(capture, otherCapture);
+        return comparison == null || comparison.changedChunkCount() > 0 &&
+               comparison.changedChunkCount() >=
+               minChangedChunkPercent * comparison.comparedChunkCount();
+    }
+
+    static boolean anyChunkChanged(DesktopCapture capture, DesktopCapture otherCapture) {
+        ChunkComparison comparison = chunkComparison(capture, otherCapture);
+        return comparison == null || comparison.changedChunkCount() > 0;
+    }
+
+    private record ChunkComparison(int comparedChunkCount, int changedChunkCount) {
+    }
+
+    /** Null when the captures differ in size. */
+    private static ChunkComparison chunkComparison(DesktopCapture capture,
+                                                   DesktopCapture otherCapture) {
         if (otherCapture.scaledWidth() != capture.scaledWidth() ||
             otherCapture.scaledHeight() != capture.scaledHeight())
-            return true;
+            return null;
         byte[] rgb = capture.scaledRgb();
         byte[] otherRgb = otherCapture.scaledRgb();
         int width = capture.scaledWidth();
@@ -96,8 +114,7 @@ class StillScreenWait {
                 if (!Arrays.equals(rgb, from, to, otherRgb, from, to))
                     changedChunkCount++;
             }
-        return changedChunkCount > 0 &&
-               changedChunkCount >= minChangedChunkPercent * comparedChunkCount;
+        return new ChunkComparison(comparedChunkCount, changedChunkCount);
     }
 
     private static boolean oneColor(byte[] rgb, int from, int to) {

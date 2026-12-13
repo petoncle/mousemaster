@@ -55,7 +55,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point lastVerticalNudgePoint;
     private double verticalNudgeColumnX;
     private boolean moveFailed;
-    private boolean overlayAreaMovingUsed;
+    /** overlayAreaMoving asks the OS for the active window at each frame. */
+    private boolean overlayAreaMovingTracked;
     private boolean overlayAreaMoving;
     private Rectangle lastUpdateOverlayArea;
     private long lastUpdateActiveWindowId;
@@ -107,13 +108,16 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private boolean lastHintCommandSupercedesOtherCommands;
 
-    /** A capture starts two turns late: the combos get isscanning, then its layers are drawn. */
     private record PendingUiHintQuery(
             Future<List<UiElement>> future,
+            /** A capture starts two turns late. First the combos get isscanning. Then the layers
+             *  that isscanning shows are drawn. */
             int turnsBeforeStart,
             HintMeshConfiguration hintMeshConfiguration,
             Zoom zoom,
-            ScreenFilter screenFilter) {
+            ScreenFilter screenFilter,
+            boolean afterWheel,
+            boolean overlayStale) {
     }
 
     private PendingUiHintQuery pendingUiHintQuery;
@@ -134,10 +138,14 @@ public class HintManager implements ModeListener, MousePositionListener {
     private boolean backgroundScanAreaChanged;
     private double backgroundScanSettleTimer;
     private double backgroundScanCheckTimer;
-    private Future<DesktopCapture> scanBand = CompletableFuture.completedFuture(null);
+    private Future<DesktopCapture> lastScanBandCapture = CompletableFuture.completedFuture(null);
+    private Future<DesktopCapture> lastScanThumbnailCapture =
+            CompletableFuture.completedFuture(null);
     private StillScreenWait stillScreenWait;
     private Rectangle stillScreenWaitArea;
-    private boolean scanningAfterWheel;
+    private ScreenChangeWait screenChangeWait;
+    private Rectangle screenChangeWaitArea;
+    private long lastSentButtonEventCount;
     private TargetFollows scrollTargetFollows;
     private Offset nudgeTextOffset;
     private Rectangle lastScrolledViewport;
@@ -507,6 +515,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void scan() {
+        scan(false);
+    }
+
+    private void scan(boolean afterWheel) {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         HintMeshTypeType type = hintMeshConfiguration.type().type();
         if (!hintMeshConfiguration.enabled() ||
@@ -515,8 +527,10 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         if (pendingUiHintQuery != null && pendingUiHintQuery.future() != null)
             pendingUiHintQuery.future().cancel(false);
-        pendingUiHintQuery =
-                pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter);
+        pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter,
+                afterWheel,
+                afterWheel || screenChangeWait != null && screenChangeWait.moved());
+        screenChangeWait = null;
     }
 
     public void moveTargetToMouse() {
@@ -1304,7 +1318,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void update(double delta) {
         if (mouseManager.wheeling())
             mouseWheeled();
+        long sentButtonEventCount = mouseManager.sentButtonEventCount();
+        if (sentButtonEventCount != lastSentButtonEventCount) {
+            lastSentButtonEventCount = sentButtonEventCount;
+            inputSentToApp();
+        }
         updateStillScreenWait();
+        updateScreenChangeWait();
         Point move = targetMover.move(delta);
         if (move != null) {
             double scale = screenManager.nearestScreenContaining(detachedTarget.x(),
@@ -1321,12 +1341,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         updateBackgroundScan(delta);
         centerGridOnAreaCenterPoint();
-        if (!overlayAreaMovingUsed)
+        if (!overlayAreaMovingTracked)
             return;
         overlayAreaFrameDelta += delta;
         if (overlayAreaFrameDelta >= Mousemaster.FRAME_INTERVAL) {
             overlayAreaFrameDelta = 0;
+            boolean overlayAreaMoved = overlayAreaMoving;
             updateOverlayAreaMoving();
+            if (overlayAreaMoved && !overlayAreaMoving)
+                startScreenChangeWait();
         }
     }
 
@@ -1515,7 +1538,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 currentMode != null && newMode.name().equals(currentMode.name());
         if (!sameMode) {
             lastOverlayArea = overlayArea();
-            overlayAreaMovingUsed = modeUsesKey(newMode, BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING);
+            overlayAreaMovingTracked = readsCapture(newMode.hintMesh()) || modeUsesKey(newMode,
+                    BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING);
             overlayAreaMoving = false;
             lastUpdateOverlayArea = null;
         }
@@ -1566,7 +1590,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         if (!sameUiElementQuery && currentMode != null && readsCapture(currentMode.hintMesh())) {
             stillScreenWait = null;
-            scanningAfterWheel = false;
+            screenChangeWait = null;
             overlayScanFailed = false;
             stopWheelNudge();
         }
@@ -1691,8 +1715,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 AreaCenter orderCenter = hintMeshConfiguration.type().order().center();
                 uiElementQueryOrderPoint = orderCenter == null ? null :
                         areaCenterPoint(orderCenter);
-                pendingUiHintQuery =
-                        pendingUiHintQuery(hintMeshConfiguration, newZoom, newScreenFilter);
+                pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, newZoom,
+                        newScreenFilter, false, false);
                 firstScanOfMode = true;
                 overlayScanFailed = false;
                 currentMode = newMode;
@@ -1707,7 +1731,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 // Future unchanged.
                 pendingUiHintQuery = new PendingUiHintQuery(pendingUiHintQuery.future,
                         pendingUiHintQuery.turnsBeforeStart, hintMeshConfiguration, newZoom,
-                        newScreenFilter);
+                        newScreenFilter, pendingUiHintQuery.afterWheel,
+                        pendingUiHintQuery.overlayStale);
                 // completePendingUiHintQuery() will use the new mode's configuration/zoom/screenFilter.
                 return;
             }
@@ -1920,15 +1945,15 @@ public class HintManager implements ModeListener, MousePositionListener {
             pendingUiHintQuery = new PendingUiHintQuery(turnsBeforeStart > 0 ? null :
                     startUiElementQuery(pendingUiHintQuery.hintMeshConfiguration().type()),
                     turnsBeforeStart, pendingUiHintQuery.hintMeshConfiguration(),
-                    pendingUiHintQuery.zoom(), pendingUiHintQuery.screenFilter());
+                    pendingUiHintQuery.zoom(), pendingUiHintQuery.screenFilter(),
+                    pendingUiHintQuery.afterWheel(), pendingUiHintQuery.overlayStale());
             return;
         }
         if (!pendingUiHintQuery.future().isDone())
             return;
         PendingUiHintQuery pending = pendingUiHintQuery;
         pendingUiHintQuery = null;
-        boolean scannedAfterWheel = scanningAfterWheel;
-        scanningAfterWheel = false;
+        boolean scannedAfterWheel = pending.afterWheel();
         boolean firstScan = firstScanOfMode;
         firstScanOfMode = false;
         if (!scannedAfterWheel)
@@ -2046,12 +2071,14 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void startStillScreenWait() {
         if (!readsCapture(currentMode.hintMesh()))
             return;
+        screenChangeWait = null;
         if (stillScreenWait != null)
             stillScreenWait.restart(clock.now());
         else {
             stillScreenWaitArea = uiElementQueryArea;
             stillScreenWait = new StillScreenWait(
-                    scanBand.state() == Future.State.SUCCESS ? scanBand.resultNow() : null,
+                    lastScanBandCapture.state() == Future.State.SUCCESS ?
+                            lastScanBandCapture.resultNow() : null,
                     clock.now());
         }
     }
@@ -2262,6 +2289,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (readsText)
             startStillScreenWait();
         else {
+            screenChangeWait = null;
             stillScreenWaitArea = wheelWindowRectangle;
             stillScreenWait = new StillScreenWait(windowBand, clock.now());
         }
@@ -2385,8 +2413,39 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean overlayStale() {
-        return (stillScreenWait != null || scanningAfterWheel && pendingUiHintQuery != null) &&
+        return (stillScreenWait != null || screenChangeWait != null && screenChangeWait.moved() ||
+                pendingUiHintQuery != null && pendingUiHintQuery.overlayStale()) &&
                readsCapture(currentMode.hintMesh());
+    }
+
+    public boolean overlaySettled() {
+        return screenChangeWait != null && screenChangeWait.settled();
+    }
+
+    public void inputSentToApp() {
+        startScreenChangeWait();
+    }
+
+    private void startScreenChangeWait() {
+        if (currentMode == null || !readsCapture(currentMode.hintMesh()) ||
+            uiElementQueryArea == null || stillScreenWait != null)
+            return;
+        if (screenChangeWait != null)
+            screenChangeWait.restart(clock.now());
+        else {
+            screenChangeWaitArea = uiElementQueryArea;
+            screenChangeWait = new ScreenChangeWait(
+                    lastScanThumbnailCapture.state() == Future.State.SUCCESS ?
+                            lastScanThumbnailCapture.resultNow() : null, clock.now());
+        }
+    }
+
+    private void updateScreenChangeWait() {
+        if (screenChangeWait == null || !screenChangeWait.captureDue(clock.now()))
+            return;
+        if (screenChangeWait.add(captureThumbnail(screenChangeWaitArea), clock.now()) ==
+            ScreenChangeWait.State.UNCHANGED)
+            screenChangeWait = null;
     }
 
     public boolean wheelNudging() {
@@ -2427,8 +2486,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void scanAfterWheel() {
-        scan();
-        scanningAfterWheel = pendingUiHintQuery != null;
+        scan(true);
     }
 
     private DesktopCapture captureBand(Rectangle area) {
@@ -2436,6 +2494,22 @@ public class HintManager implements ModeListener, MousePositionListener {
         int downscale = textDownscale(area);
         return capture(bandRectangle, Math.ceilDiv(bandRectangle.width(), downscale),
                 Math.ceilDiv(bandRectangle.height(), downscale));
+    }
+
+    private DesktopCapture captureThumbnail(Rectangle area) {
+        int downscale = thumbnailDownscale(area);
+        return capture(area, Math.ceilDiv(area.width(), downscale),
+                Math.ceilDiv(area.height(), downscale));
+    }
+
+    private Future<DesktopCapture> startThumbnailCapture(Rectangle area) {
+        int downscale = thumbnailDownscale(area);
+        return overlay.startDesktopCapture(area, Math.ceilDiv(area.width(), downscale),
+                Math.ceilDiv(area.height(), downscale));
+    }
+
+    private int thumbnailDownscale(Rectangle area) {
+        return textDownscale(area) * ScreenChangeWait.thumbnailDownscale;
     }
 
     private Future<DesktopCapture> startBandCapture(Rectangle area) {
@@ -2456,7 +2530,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         for (DesktopCapture capture : vision.lastCaptures()) {
             DesktopCapture newCapture = capture(capture.rectangle(), capture.scaledWidth(),
                     capture.scaledHeight());
-            if (newCapture == null || StillScreenWait.differ(capture, newCapture))
+            if (newCapture == null || StillScreenWait.anyChunkChanged(capture, newCapture))
                 return true;
         }
         return false;
@@ -2949,11 +3023,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private PendingUiHintQuery pendingUiHintQuery(HintMeshConfiguration hintMeshConfiguration,
-                                                  Zoom zoom, ScreenFilter screenFilter) {
+                                                  Zoom zoom, ScreenFilter screenFilter,
+                                                  boolean afterWheel, boolean overlayStale) {
         return capturesTheScreen(hintMeshConfiguration.type()) ?
-                new PendingUiHintQuery(null, 2, hintMeshConfiguration, zoom, screenFilter) :
+                new PendingUiHintQuery(null, 2, hintMeshConfiguration, zoom, screenFilter,
+                        afterWheel, overlayStale) :
                 new PendingUiHintQuery(startUiElementQuery(hintMeshConfiguration.type()), 0,
-                        hintMeshConfiguration, zoom, screenFilter);
+                        hintMeshConfiguration, zoom, screenFilter, afterWheel, overlayStale);
     }
 
     private Area scannedArea(Area area) {
@@ -3045,7 +3121,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                             type.density(), type.minSize()) :
                     vision.startReadText(screenManager.screens(), scanRectangles,
                             type.unit(), type.language(), type.engine());
-            scanBand = startBandCapture(uiElementQueryArea);
+            lastScanBandCapture = startBandCapture(uiElementQueryArea);
+            lastScanThumbnailCapture = startThumbnailCapture(uiElementQueryArea);
             return elements;
         }
         uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);

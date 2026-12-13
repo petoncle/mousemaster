@@ -330,10 +330,13 @@ class TextHintTest {
     }
 
     @Test
-    void theOverlayAreaIsNotWatchedInAModeWithNoComboOnIsoverlayareamoving()
+    void theOverlayAreaIsNotTrackedInAModeWithNoScanAndNoComboOnIsoverlayareamoving()
             throws IOException {
-        HintManager hintManager = hintManager(
-                textHintMode("word") + "text-hint-mode.overlay.area=active-window\n");
+        HintManager hintManager = hintManager("""
+                idle-mode.to.text-hint-mode=+t
+                text-hint-mode.overlay.type=grid
+                text-hint-mode.overlay.area=active-window
+                """);
         hintManager.update(Mousemaster.FRAME_INTERVAL);
         activeWindowRectangle = new Rectangle(100, 0, 1820, 1080);
         hintManager.update(Mousemaster.FRAME_INTERVAL);
@@ -501,7 +504,7 @@ class TextHintTest {
         hintManager.completePendingUiHintQuery();
         assertEquals(captureCountBeforeTheScan, captureCount);
         hintManager.completePendingUiHintQuery();
-        assertEquals(captureCountBeforeTheScan + 2, captureCount);
+        assertEquals(captureCountBeforeTheScan + 3, captureCount);
     }
 
     /** The labels in the order of the hints: a, b, ca, cb, cc, cd, da, db. c keeps bar ( baz ). */
@@ -1037,8 +1040,11 @@ class TextHintTest {
     @SuppressWarnings("unchecked")
     private DesktopCapture desktopCapture(Object[] args) {
         captureCount++;
+        int width = (int) args[1];
+        int height = (int) args[2];
         return new DesktopCapture((Rectangle) args[0],
-                blocks.toString().getBytes(StandardCharsets.UTF_8), (int) args[1], (int) args[2]);
+                Arrays.copyOf(blocks.toString().getBytes(StandardCharsets.UTF_8),
+                        width * height * DesktopCapture.bytesPerPixel), width, height);
     }
 
     private static <T> T proxy(Class<T> type) {

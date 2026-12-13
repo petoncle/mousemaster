@@ -21,6 +21,20 @@ class EditSequenceTest {
     private static final List<String> lines = List.of(
             "The quick brown fox",
             "jumps over the dog");
+    /** An undo changes one line of the page. That is a small change, so no key waits. */
+    private static final List<String> page = List.of(
+            "The quick brown fox",
+            "jumps over the dog",
+            "and the cat sleeps",
+            "on the warm mat now",
+            "while the bird sings",
+            "a song in the tree",
+            "near the old house",
+            "by the long road",
+            "under the blue sky",
+            "of a summer day",
+            "that ends in rain",
+            "over the green hill");
 
     @Test
     void iTypesBeforeTheCharacterOfTheTarget() throws IOException {
@@ -146,7 +160,7 @@ class EditSequenceTest {
     void aCountPutsTheClipboardThatManyTimesThenScansOnce() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.setClipboardText("xy");
-        harness.keys("3 p wait-200");
+        harness.keys("3 p wait-300");
         assertEquals("The qxyxyxyuick brown fox", harness.appLines().getFirst());
         assertEquals(1, scanCount(harness));
     }
@@ -211,26 +225,48 @@ class EditSequenceTest {
 
     @Test
     void uSendsTheUndoKeysOfTheAppThenScansTheText() throws IOException {
-        MousemasterHarness harness = open(lines, 0, 4);
-        harness.keys("u wait-200");
+        MousemasterHarness harness = openAfterThreePuts();
+        int scanCount = scanCount(harness);
+        harness.keys("u wait-300");
         assertEquals(osMoves("+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
-        assertEquals(1, scanCount(harness));
+        assertEquals("The qxyxyuick brown fox", harness.appLines().getFirst());
+        assertEquals(scanCount + 1, scanCount(harness));
     }
 
     @Test
     void aCountSendsTheUndoKeysThatManyTimesAndScansOnce() throws IOException {
-        MousemasterHarness harness = open(lines, 0, 4);
-        harness.keys("3 u wait-200");
+        MousemasterHarness harness = openAfterThreePuts();
+        int scanCount = scanCount(harness);
+        harness.keys("3 u wait-300");
         assertEquals(osMoves("+leftctrl +z -z -leftctrl +leftctrl +z -z -leftctrl " +
                              "+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
-        assertEquals(1, scanCount(harness));
+        assertEquals(page.getFirst(), harness.appLines().getFirst());
+        assertEquals(scanCount + 1, scanCount(harness));
     }
 
+    /** The screen is still only after the second undo. */
     @Test
-    void twoUndosWithin80MillisecondsScanOnce() throws IOException {
+    void twoUndosInARowScanOnce() throws IOException {
+        MousemasterHarness harness = openAfterThreePuts();
+        int scanCount = scanCount(harness);
+        harness.keys("u wait-40 u wait-300");
+        assertEquals(scanCount + 1, scanCount(harness));
+    }
+
+    /** The wait after the undo ends after 500 ms. */
+    @Test
+    void anUndoThatChangesNothingInTheAppDoesNotScan() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
-        harness.keys("u wait-40 u wait-200");
-        assertEquals(1, scanCount(harness));
+        harness.keys("u wait-600");
+        assertEquals(0, scanCount(harness));
+    }
+
+    private static MousemasterHarness openAfterThreePuts() throws IOException {
+        MousemasterHarness harness = open(page, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("3 p wait-300");
+        harness.sentMacroMoves().clear();
+        return harness;
     }
 
     @Test

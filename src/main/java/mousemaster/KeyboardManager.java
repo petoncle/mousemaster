@@ -242,6 +242,8 @@ public class KeyboardManager {
             return true;
         }
         updateKeysPressedInOs(List.of(keyEvent));
+        if (keyEvent.isPress())
+            hintManager.inputSentToApp();
         return false;
     }
 
@@ -394,9 +396,18 @@ public class KeyboardManager {
             sendKeyEventsForOsInOrder(keyEventsForOs);
     }
 
+    public void macroMovesSentToOs(List<ResolvedMacroMove> moves) {
+        if (moves.stream().anyMatch(move -> move instanceof StringMacroMove ||
+                                            move instanceof ResolvedKeyMacroMove keyMove &&
+                                            keyMove.press()))
+            hintManager.inputSentToApp();
+    }
+
     public void sendKeyEventsForOsInOrder(List<KeyEvent> keyEventsForOs) {
         keyRegurgitator.regurgitate(keyEventsForOs);
         updateKeysPressedInOs(keyEventsForOs);
+        if (keyEventsForOs.stream().anyMatch(KeyEvent::isPress))
+            hintManager.inputSentToApp();
     }
 
     /** The OS gets keyEventsForOs now. */

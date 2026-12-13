@@ -228,6 +228,11 @@ public class MacroPlayer {
                 .deferredKeyEventsForOs.addAll(keyEventsForOs);
     }
 
+    private void sendPlayedMovesToOs(List<ResolvedMacroMove> osMoves) {
+        keyboard.sendMovesInOrder(osMoves, true);
+        keyboardManager.macroMovesSentToOs(osMoves);
+    }
+
     private void sendDeferredKeyEventsForOs(SubmittedMacro submittedMacro) {
         if (submittedMacro.deferredKeyEventsForOs.isEmpty())
             return;
@@ -528,14 +533,14 @@ public class MacroPlayer {
                  comboWatcher.waitingForJump() ||
                  keyboardManager.registerPlayWaitingForScan())) {
                 if (!osMoves.isEmpty())
-                    keyboard.sendMovesInOrder(osMoves, true);
+                    sendPlayedMovesToOs(osMoves);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
                 return;
             }
             if (move.destination() == MacroMoveDestination.OS &&
                 (comboWatcher.waitingForJump() || osMovesSent || !osMoves.isEmpty())) {
                 if (!osMoves.isEmpty())
-                    keyboard.sendMovesInOrder(osMoves, true);
+                    sendPlayedMovesToOs(osMoves);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
                 return;
             }
@@ -545,7 +550,7 @@ public class MacroPlayer {
                 }
                 case CommandMacroMove commandMove -> {
                     if (!osMoves.isEmpty()) {
-                        keyboard.sendMovesInOrder(osMoves, true);
+                        sendPlayedMovesToOs(osMoves);
                         osMoves.clear();
                         osMovesSent = true;
                     }
@@ -616,7 +621,7 @@ public class MacroPlayer {
                     else {
                         // Flush any pending OS moves before sending to mousemaster.
                         if (!osMoves.isEmpty()) {
-                            keyboard.sendMovesInOrder(osMoves, true);
+                            sendPlayedMovesToOs(osMoves);
                             osMoves.clear();
                             osMovesSent = true;
                         }
@@ -643,7 +648,7 @@ public class MacroPlayer {
         }
         // Flush remaining OS moves.
         if (!osMoves.isEmpty()) {
-            keyboard.sendMovesInOrder(osMoves, true);
+            sendPlayedMovesToOs(osMoves);
         }
         if (!osMovesLeft(submittedMacro))
             sendDeferredKeyEventsForOs(submittedMacro);

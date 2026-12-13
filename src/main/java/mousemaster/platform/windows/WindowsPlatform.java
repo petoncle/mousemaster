@@ -58,6 +58,7 @@ public class WindowsPlatform implements Platform {
     private WinUser.HHOOK mouseHook;
     private final BlockingQueue<WinDef.POINT> mousePositionQueue = new LinkedBlockingDeque<>();
     private final AtomicBoolean mouseWheeled = new AtomicBoolean();
+    private final AtomicBoolean mouseButtonUsed = new AtomicBoolean();
     private ClipboardWatcher clipboardWatcher;
     private WinDef.POINT lastMousePosition;
     private KeyEvent lastNotEatenKeyEvent;
@@ -167,6 +168,8 @@ public class WindowsPlatform implements Platform {
         }
         if (mouseWheeled.getAndSet(false))
             hintManager.mouseWheeled();
+        if (mouseButtonUsed.getAndSet(false))
+            hintManager.inputSentToApp();
         clipboardWatcher.update(ExtendedUser32.INSTANCE.GetClipboardSequenceNumber(),
                 clock.now(), this::clipboardText);
         pumpEvents();
@@ -939,6 +942,9 @@ public class WindowsPlatform implements Platform {
             else {
                 int WM_MOUSEMOVE = 0x0200;
                 if (wParam.intValue() != WM_MOUSEMOVE) {
+                    if (wParam.intValue() != ExtendedUser32.WM_MOUSEWHEEL &&
+                        wParam.intValue() != ExtendedUser32.WM_MOUSEHWHEEL)
+                        mouseButtonUsed.set(true);
                     // This is racy, but regurgitating from the event loop (where
                     // mousePositionQueue is consumed) is too late and a shift click
                     // cannot be done if shift is the key being eaten.
