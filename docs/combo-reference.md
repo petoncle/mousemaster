@@ -564,6 +564,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `iscapslockon`             | Caps Lock is on. |
 | `iscomposing`              | A dead key waits for the key after it: from the press of the dead key to the press that ends it. |
 | `isfieldempty`             | The current mode has a [field](configuration-reference.md#registers), and the text of the field is empty. |
+| `isfieldinvalid`           | The text of the [field](configuration-reference.md#registers) is not empty and does not have its `field-syntax`. |
 | `ismatchtextempty`         | The current mode has no text to match: no [`match-pattern`](configuration-reference.md#the-match), or a pattern with no text. |
 | `isnomatch`                | The [`match-pattern`](configuration-reference.md#the-match) has a text and no match in the text of the last scan. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |

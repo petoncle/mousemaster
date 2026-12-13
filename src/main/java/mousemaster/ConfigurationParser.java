@@ -97,6 +97,7 @@ public class ConfigurationParser {
         AtomicReference<String> modeAfterPressingUnhandledKeysOnly = new AtomicReference<>();
         AtomicReference<String> fieldRegister = new AtomicReference<>();
         AtomicReference<Boolean> fieldRangeEnabled = new AtomicReference<>(false);
+        AtomicReference<FieldSyntax> fieldSyntax = new AtomicReference<>(FieldSyntax.TEXT);
         AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
                 "0 1 2 3 4 5 6 7 8 9 numpad0 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9"
                         .split(" ")).map(Key::ofName).toList());
@@ -218,6 +219,7 @@ public class ConfigurationParser {
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
                 new Property<>("field-register", fieldRegister),
                 new Property<>("field-range-enabled", fieldRangeEnabled),
+                new Property<>("field-syntax", fieldSyntax),
                 new Property<>("multiplier-keys", multiplierKeys),
                 new Property<>("key-repeat", keyRepeat),
                 new Property<>("mouse", mouse),
@@ -814,6 +816,7 @@ public class ConfigurationParser {
                     mode.modeAfterUnhandledKeyPress,
                     mode.fieldRegister,
                     mode.fieldRangeEnabled,
+                    mode.fieldSyntax,
                     mode.multiplierKeys,
                     mode.keyRepeat,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
@@ -944,8 +947,8 @@ public class ConfigurationParser {
         }
     }
 
-    /** A register with isolation=combo-completing-key has a text under each key: what reads the
-     *  text of a register cannot name it. */
+    /** A register with isolation=combo-completing-key has a text under each key: a pattern and a
+     *  field read the text of a register with no key. */
     private static void checkComboCompletingKeyRegisters(
             Map<String, RegisterConfiguration> registerConfigurationByName,
             Map<String, PatternConfiguration> patternConfigurationByName, Set<Mode> modes) {
@@ -970,28 +973,6 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException("Invalid property key " + mode.name() +
                         ".field-register: " + mode.fieldRegister() +
                         " has isolation=combo-completing-key");
-            for (List<Command> commands : mode.comboMap().commandsByCombo().values())
-                for (Command command : commands) {
-                    List<Command> registerCommands =
-                            command instanceof MacroCommand macroCommand ?
-                                    macroCommand.macro().moves()
-                                                .filter(CommandMacroMove.class::isInstance)
-                                                .map(move -> ((CommandMacroMove) move).command())
-                                                .toList() : List.of(command);
-                    for (Command registerCommand : registerCommands) {
-                        String registerName = switch (registerCommand) {
-                            case SetCopyDestinationTo setCopyDestinationTo ->
-                                    setCopyDestinationTo.registerName();
-                            case SetPasteSourceTo setPasteSourceTo ->
-                                    setPasteSourceTo.registerName();
-                            default -> null;
-                        };
-                        if (comboCompletingKeyRegisterNames.contains(registerName))
-                            throw new IllegalArgumentException("Invalid command of mode " +
-                                    mode.name() + ": " + registerName +
-                                    " has isolation=combo-completing-key");
-                    }
-                }
         }
     }
 
@@ -1971,6 +1952,21 @@ public class ConfigurationParser {
                                         defaultComboMoveDuration, keyAliases, appAliases,
                                         keyResolver, allVariableNames, null))
                                     builder.set(Boolean.parseBoolean(propertyValue));
+                            },
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
+            case "field-syntax" ->
+                    mode.fieldSyntax.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("fieldSyntax")),
+                                        FieldSyntax::fromString,
+                                        v -> builder.set(FieldSyntax.fromString(v)),
+                                        mode.fieldSyntax.mutateModeCommands,
+                                        mode.fieldSyntax.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(FieldSyntax.fromString(propertyValue));
                             },
                             childPropertiesByParentProperty,
                             nonRootPropertyKeys);
@@ -5298,6 +5294,7 @@ public class ConfigurationParser {
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
         Property<AtomicReference<String>> fieldRegister;
         Property<AtomicReference<Boolean>> fieldRangeEnabled;
+        Property<AtomicReference<FieldSyntax>> fieldSyntax;
         Property<AtomicReference<List<Key>>> multiplierKeys;
         Property<KeyRepeatConfigurationBuilder> keyRepeat;
         ComboMapConfigurationBuilder comboMap;
@@ -5370,6 +5367,15 @@ public class ConfigurationParser {
                 @Override
                 void extend(Object parent_) {
                     AtomicReference<Boolean> parent = (AtomicReference<Boolean>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
+            fieldSyntax = new Property<>("field-syntax", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<FieldSyntax> parent = (AtomicReference<FieldSyntax>) parent_;
                     if (builder.get() == null)
                         builder.set(parent.get());
                 }
@@ -5469,7 +5475,7 @@ public class ConfigurationParser {
         public Mode build() {
             return new Mode(modeName, pushModeToHistoryStack.builder.get(),
                     modeAfterUnhandledKeyPress.builder.get(), fieldRegister.builder.get(),
-                    fieldRangeEnabled.builder.get(),
+                    fieldRangeEnabled.builder.get(), fieldSyntax.builder.get(),
                     multiplierKeys.builder.get(),
                     keyRepeat.builder.build(),
                     comboMap.build(),

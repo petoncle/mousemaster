@@ -390,6 +390,11 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (joinedText.contains(IndicatorLayerConfiguration.fieldTextPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.fieldTextPlaceholder,
                     markedFieldText());
+        if (joinedText.contains(IndicatorLayerConfiguration.fieldErrorPlaceholder)) {
+            String fieldError = hintManager.fieldError();
+            textByPlaceholder.put(IndicatorLayerConfiguration.fieldErrorPlaceholder,
+                    fieldError == null ? "" : htmlText(fieldError));
+        }
         if (joinedText.contains(IndicatorLayerConfiguration.matchIndexPlaceholder)) {
             int targetMatchIndex = hintManager.targetMatchIndex();
             textByPlaceholder.put(IndicatorLayerConfiguration.matchIndexPlaceholder,
@@ -414,6 +419,11 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (joinedText.contains(IndicatorLayerConfiguration.playPercentPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.playPercentPlaceholder,
                     (int) (registerPlayPercent.getAsDouble() * 100) + "%");
+        if (joinedText.contains(IndicatorLayerConfiguration.copyDestinationKeyPlaceholder)) {
+            Key key = hintManager.copyDestinationKey();
+            textByPlaceholder.put(IndicatorLayerConfiguration.copyDestinationKeyPlaceholder,
+                    key == null ? "" : htmlText(key.name()));
+        }
         if (joinedText.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.copiedTextPlaceholder,
                     hintManager.copiedText().lines().map(IndicatorManager::htmlText)

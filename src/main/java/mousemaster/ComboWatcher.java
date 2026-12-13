@@ -356,6 +356,7 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_INVALID, hintManager.fieldError() != null);
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY, hintManager.matchTextEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_NO_MATCH, hintManager.noMatch());
         for (String positionHistoryName : hintManager.positionHistoryNames())

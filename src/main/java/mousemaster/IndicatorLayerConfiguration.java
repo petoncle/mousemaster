@@ -32,6 +32,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             "{targetsentence}", TextObject.SENTENCE);
     public static final String multiplierPlaceholder = "{multiplier}";
     public static final String fieldTextPlaceholder = "{fieldtext}";
+    public static final String fieldErrorPlaceholder = "{fielderror}";
     public static final String fieldStartTag = "<span class=field>";
     public static final String caretId = "caret";
     public static final String caretStartTag = "<span id=" + caretId + ">";
@@ -42,18 +43,21 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String playKeyPlaceholder = "{playkey}";
     public static final String playPercentPlaceholder = "{playpercent}";
     public static final String copiedTextPlaceholder = "{copiedtext}";
+    public static final String copyDestinationKeyPlaceholder = "{copydestinationkey}";
 
     public static boolean isBuiltInPlaceholder(String placeholder) {
         return textObjectByPlaceholder.containsKey(placeholder) ||
                placeholder.equals(multiplierPlaceholder) ||
                placeholder.equals(fieldTextPlaceholder) ||
+               placeholder.equals(fieldErrorPlaceholder) ||
                placeholder.equals(matchIndexPlaceholder) ||
                placeholder.equals(matchCountPlaceholder) ||
                placeholder.equals(savedHintCountPlaceholder) ||
                placeholder.equals(recordingKeyPlaceholder) ||
                placeholder.equals(playKeyPlaceholder) ||
                placeholder.equals(playPercentPlaceholder) ||
-               placeholder.equals(copiedTextPlaceholder);
+               placeholder.equals(copiedTextPlaceholder) ||
+               placeholder.equals(copyDestinationKeyPlaceholder);
     }
 
     public List<IndicatorPosition> positions() {

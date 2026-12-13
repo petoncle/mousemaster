@@ -20,6 +20,7 @@ class RecordingSequenceTest {
             "jumps over the dog",
             "and runs to the woods");
     private static final String atSign = "+leftshift 2 -leftshift";
+    private static final String capitalQ = "+leftshift q -leftshift";
 
     @Test
     void qRecordsTheKeysUpToQAndTheAtSignPlaysThem() throws IOException {
@@ -249,13 +250,56 @@ class RecordingSequenceTest {
                      "isolation=combo-completing-key", exception.getMessage());
     }
 
+    /** Q a shows the keys of a in the field, and Enter saves the edit: a then moves one line. */
     @Test
-    void aCopyCannotGoToARegisterWithComboCompletingKeyIsolation() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> parse("macro-register.isolation=combo-completing-key",
-                        "idle-mode.macro.x=+a -> @set-copy-destination-to.macro-register"));
-        assertEquals("Invalid command of mode idle-mode: macro-register has " +
-                     "isolation=combo-completing-key", exception.getMessage());
+    void anEditOfARecordingChangesWhatItsPlayDoes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a j j q g g " + capitalQ + " a");
+        assertTrue(statusText(harness).startsWith("@a j wait-"), statusText(harness));
+        harness.keys("+leftctrl u -leftctrl j enter g g " + atSign + " a wait-100");
+        assertEquals(middle(1, 0), harness.target());
+    }
+
+    /** The next edit starts from the recording, not from the text of the edit before. */
+    @Test
+    void anEditThatEscapeEndsLeavesTheRecordingAsItWas() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a j j q g g " + capitalQ + " a +leftctrl u -leftctrl j esc g g " +
+                     atSign + " a wait-100");
+        assertEquals(middle(2, 0), harness.target());
+        harness.keys(capitalQ + " a");
+        assertTrue(statusText(harness).startsWith("@a j wait-"), statusText(harness));
+    }
+
+    /** zz is no key name: the bar says so, and Enter does not save the text. */
+    @Test
+    void anEditThatIsNoMacroOutputShowsWhyAndEnterDoesNotSaveIt() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a j j q g g " + capitalQ + " a +leftctrl u -leftctrl z z");
+        harness.passedKeyEvents().clear();
+        harness.keys("enter");
+        assertEquals(List.of(), harness.passedKeyEvents());
+        assertEquals("vim-recording-edit-mode", harness.modeName());
+        assertTrue(statusText(harness).endsWith("— Invalid key name: zz"), statusText(harness));
+        harness.keys("esc g g " + atSign + " a wait-100");
+        assertEquals(middle(2, 0), harness.target());
+    }
+
+    /** In the field, Ctrl+V pastes the clipboard. After the edit, y copies to the clipboard. */
+    @Test
+    void theClipboardIsThePasteSourceOfAnEditAndTheCopyDestinationAfterIt() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.setClipboardText("j");
+        harness.keys("q a l q " + capitalQ + " a +leftctrl u -leftctrl +leftctrl v -leftctrl " +
+                     "enter " + atSign + " a wait-100");
+        assertEquals(middle(1, 1), harness.target());
+        harness.keys("y i w");
+        assertEquals("jumps", harness.clipboardText());
+    }
+
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text()
+                      .replaceAll("<[^>]+>", "").replace("&nbsp;", " ").strip();
     }
 
     @Test

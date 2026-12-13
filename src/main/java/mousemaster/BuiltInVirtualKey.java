@@ -60,6 +60,8 @@ public final class BuiltInVirtualKey {
             new Key("iscomposing", null, null);
     public static final Key IS_FIELD_EMPTY =
             new Key("isfieldempty", null, null);
+    public static final Key IS_FIELD_INVALID =
+            new Key("isfieldinvalid", null, null);
     public static final Key IS_MATCH_TEXT_EMPTY =
             new Key("ismatchtextempty", null, null);
     public static final Key IS_NO_MATCH =
@@ -80,7 +82,7 @@ public final class BuiltInVirtualKey {
                     IS_OVERLAY_SCAN_FAILED, IS_MOVE_FAILED, IS_RANGE_LOST, IS_TARGET_AT_LINE_START,
                     IS_OVERLAY_AREA_MOVING, IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING,
                     IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_RECORDING, IS_PLAYING, IS_KEY_REPEATING,
-                    IS_DARK_THEME, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY,
+                    IS_DARK_THEME, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY, IS_FIELD_INVALID,
                     IS_MATCH_TEXT_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES, IS_ENTERING_MODE,
                     IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
 

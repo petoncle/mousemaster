@@ -275,6 +275,7 @@ public class Mousemaster {
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         keyboardManager.setMacroOutputParser(configuration.macroOutputParser());
+        hintManager.setMacroOutputParser(configuration.macroOutputParser());
         KeyboardState keyboardState = new KeyboardState(keyboardManager);
         animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(platform.overlay(), animationPlayer, hintManager,

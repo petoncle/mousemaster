@@ -5,7 +5,7 @@ import java.util.Map;
 
 public record Mode(String name, boolean pushModeToHistoryStack,
                    String modeAfterUnhandledKeyPress, String fieldRegister,
-                   boolean fieldRangeEnabled,
+                   boolean fieldRangeEnabled, FieldSyntax fieldSyntax,
                    List<Key> multiplierKeys, KeyRepeatConfiguration keyRepeat,
                    ComboMap comboMap, MovementConfiguration mouse,
                    MovementConfiguration target, HotspotConfiguration hotspots,

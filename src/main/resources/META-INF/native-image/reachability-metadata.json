@@ -7694,6 +7694,7 @@
             "java.lang.String",
             "java.lang.String",
             "boolean",
+            "mousemaster.FieldSyntax",
             "java.util.List",
             "mousemaster.KeyRepeatConfiguration",
             "mousemaster.ComboMap",
@@ -7719,6 +7720,10 @@
         },
         {
           "name": "fieldRegister",
+          "parameterTypes": []
+        },
+        {
+          "name": "fieldSyntax",
           "parameterTypes": []
         },
         {

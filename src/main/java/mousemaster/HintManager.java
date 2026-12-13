@@ -68,7 +68,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Map<String, Map<Key, String>> textByKeyByRegisterName = new HashMap<>();
     private final Map<String, PatternConfiguration> patternConfigurationByName;
     private String copyDestinationRegister = clipboardRegister;
+    /** With combo-completing-key, the copy destination is the text under this key. */
+    private Key copyDestinationKey;
     private String pasteSourceRegister = clipboardRegister;
+    /** With combo-completing-key, the paste source is the text under this key. */
+    private Key pasteSourceKey;
+    private MacroOutputParser macroOutputParser;
+    private FieldCheck lastFieldCheck;
     private String fieldRegister;
     private FieldText fieldText;
     private final List<FieldText> fieldUndoSteps = new ArrayList<>();
@@ -807,7 +813,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void copy(String text, List<Rectangle> lineRectangles, Platform platform) {
         copiedText = text;
         lastCopyLineRectangles = lineRectangles;
-        setRegisterText(copyDestinationRegister, text, platform);
+        if (copyDestinationRegister.equals(clipboardRegister))
+            platform.setClipboardText(text);
+        else
+            setRegisterText(copyDestinationRegister, copyDestinationKey, text);
     }
 
     public String copiedText() {
@@ -2692,12 +2701,18 @@ public class HintManager implements ModeListener, MousePositionListener {
             setFieldText(fieldText.deleteTo(pointIndex.applyAsInt(fieldText)), true);
     }
 
-    public void setCopyDestinationTo(String registerName) {
+    public void setCopyDestinationTo(String registerName, Key comboCompletingKey) {
         copyDestinationRegister = registerName;
+        copyDestinationKey = comboCompletingKeyIsolated(registerName) ? comboCompletingKey : null;
     }
 
-    public void setPasteSourceTo(String registerName) {
+    public Key copyDestinationKey() {
+        return copyDestinationKey;
+    }
+
+    public void setPasteSourceTo(String registerName, Key comboCompletingKey) {
         pasteSourceRegister = registerName;
+        pasteSourceKey = comboCompletingKeyIsolated(registerName) ? comboCompletingKey : null;
     }
 
     public void copyField(Platform platform) {
@@ -2733,16 +2748,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private String pasteSourceText(Platform platform) {
         String registerText = pasteSourceRegister.equals(clipboardRegister) ?
-                platform.clipboardText() :
-                textByRegisterName.getOrDefault(pasteSourceRegister, "");
+                platform.clipboardText() : registerText(pasteSourceRegister, pasteSourceKey);
         return registerText.replaceFirst("\\R\\z", "").replaceAll("\\R", " ");
-    }
-
-    private void setRegisterText(String registerName, String text, Platform platform) {
-        if (registerName.equals(clipboardRegister))
-            platform.setClipboardText(text);
-        else
-            setRegisterText(registerName, null, text);
     }
 
     public void setRegisterText(String registerName, Key comboCompletingKey, String text) {
@@ -2761,6 +2768,40 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public boolean fieldEmpty() {
         return fieldText != null && fieldText.text().isEmpty();
+    }
+
+    public void setMacroOutputParser(MacroOutputParser macroOutputParser) {
+        this.macroOutputParser = macroOutputParser;
+    }
+
+    /** The last text of the field that fieldError checked. */
+    private record FieldCheck(String text, FieldSyntax fieldSyntax, String error) {
+    }
+
+    /** Null while the text of the field has the field syntax of the mode, and while it is
+     *  empty. */
+    public String fieldError() {
+        if (fieldText == null || fieldText.text().isEmpty())
+            return null;
+        FieldSyntax fieldSyntax = currentMode.fieldSyntax();
+        if (lastFieldCheck == null || !lastFieldCheck.text().equals(fieldText.text()) ||
+            lastFieldCheck.fieldSyntax() != fieldSyntax)
+            lastFieldCheck = new FieldCheck(fieldText.text(), fieldSyntax,
+                    switch (fieldSyntax) {
+                        case TEXT -> null;
+                        case MACRO_OUTPUT -> macroOutputError(fieldText.text());
+                    });
+        return lastFieldCheck.error();
+    }
+
+    private String macroOutputError(String text) {
+        try {
+            macroOutputParser.parse(fieldRegister, text);
+            return null;
+        }
+        catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
     }
 
     public void undoField(int multiplier) {
