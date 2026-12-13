@@ -1,7 +1,9 @@
 package mousemaster;
 
+import io.qt.gui.QImage;
 import mousemaster.renderer.IndicatorRenderer;
 import mousemaster.renderer.IndicatorRenderer.WindowLayerGroup;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -11,8 +13,27 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class WindowLayerGroupTest {
+
+    private static boolean qtAvailable;
+
+    @BeforeAll
+    static void initializeQt() {
+        MousemasterApplication.tempDirectory =
+                System.getProperty("java.io.tmpdir") + "/mousemaster-window-layer-group-test";
+        try {
+            QtManager.initialize();
+        } catch (Throwable alreadyInitializedByAnotherTest) {
+        }
+        try {
+            new QImage(1, 1, QImage.Format.Format_ARGB32_Premultiplied).dispose();
+            qtAvailable = true;
+        } catch (Throwable e) {
+            qtAvailable = false;
+        }
+    }
 
     private static ModeMap modeMap(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
@@ -132,6 +153,7 @@ class WindowLayerGroupTest {
 
     @Test
     void anIndicatorKeepsTheRendererThatDrewTheSameLayers() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
         List<WindowLayerGroup> groupsWithFollowingBurst = burstWindowLayerGroups(true, List.of());
         Map<Set<String>, IndicatorRenderer> rendererByLayerNames =
                 IndicatorRenderer.anchoredRendererByLayerNames(groupsWithFollowingBurst, Map.of());
