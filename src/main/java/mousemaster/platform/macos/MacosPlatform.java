@@ -44,6 +44,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -77,7 +78,7 @@ public class MacosPlatform implements Platform {
     /** wait_key blocks on its own thread, so events are handed to the loop thread. */
     private final LinkedBlockingDeque<KeyEvent> keyEventQueue = new LinkedBlockingDeque<>();
     private final ArrayDeque<KeyEvent> injectedKeyEventQueue = new ArrayDeque<>();
-    private final Set<Key> injectedPressedModifiers = new java.util.HashSet<>();
+    private final Set<Key> injectedPressedModifierKeys = new HashSet<>();
     /** An event no key maps to, a media key for instance, which is passed on as it is. */
     private final LinkedBlockingDeque<Driverkit.DKEvent> unmappedEventQueue =
             new LinkedBlockingDeque<>();
@@ -195,7 +196,7 @@ public class MacosPlatform implements Platform {
         if (regrabbed) {
             regrabbed = false;
             grabPaused = false;
-            injectedPressedModifiers.clear();
+            injectedPressedModifierKeys.clear();
             keyboardManager.reset();
         }
         grabPausedCheckTimer -= delta;
@@ -210,7 +211,6 @@ public class MacosPlatform implements Platform {
         logger.info(
                 "Releasing the keyboard: the screen is locked or another user has the console");
         Driverkit.INSTANCE.release_input_only();
-        injectedPressedModifiers.clear();
         keyboardManager.reset();
     }
 
@@ -413,8 +413,7 @@ public class MacosPlatform implements Platform {
                 CoreGraphics.keyboardEventKeycode);
         Key key = MacosHidUsage.keyFromVirtualKeyCode(virtualKeyCode,
                 keyboard.activeKeyboardLayout);
-        // Only the flags of a modifier say whether it is down: caps lock sets its flag
-        // for the lock state in some apps.
+        // Caps lock sets its flag for the lock state in some apps: its event passes as it is.
         if (key == null || type == CoreGraphics.flagsChanged &&
                            !MacosHidUsage.flagMaskByModifierKey.containsKey(key))
             return event;
@@ -426,27 +425,17 @@ public class MacosPlatform implements Platform {
             return event;
         boolean press;
         if (type == CoreGraphics.flagsChanged) {
-            boolean flagSet = MacosHidUsage.isModifierFlagSet(key, flags);
-            if (!flagSet) {
-                press = false;
-            }
-            else if (injectedPressedModifiers.contains(key) &&
-                     keyboard.isModifierPressedInSink(key)) {
-                // The virtual HID sink holds this modifier down, so macOS ORs its flag
-                // into the injected release event.
-                press = false;
-            }
-            else {
-                press = true;
-            }
+            // A modifier does not repeat: the event after its press is its release, whatever
+            // its flags say.
+            press = !injectedPressedModifierKeys.contains(key) &&
+                    MacosHidUsage.isModifierFlagSet(key, flags);
             if (press)
-                injectedPressedModifiers.add(key);
+                injectedPressedModifierKeys.add(key);
             else
-                injectedPressedModifiers.remove(key);
+                injectedPressedModifierKeys.remove(key);
         }
-        else {
+        else
             press = type == CoreGraphics.keyDown;
-        }
         Instant time = clock.now();
         injectedKeyEventQueue.add(press ? new PressKeyEvent(time, key) :
                 new ReleaseKeyEvent(time, key));

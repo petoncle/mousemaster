@@ -3,6 +3,7 @@
 // probe cursor: prints the pointer location in points, "x y".
 // probe window [x y]: moves the focused window of the frontmost app to that point, in points, and
 // prints its frame in points, "x y width height".
+// probe post <virtual key code> <flags>: posts a key event with those flags, both in hex.
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 
@@ -28,6 +29,14 @@ int main(int argc, char **argv) {
             CGPoint location = CGEventGetLocation(event);
             CFRelease(event);
             printf("%.0f %.0f\n", location.x, location.y);
+            return 0;
+        }
+        if (strcmp(argv[1], "post") == 0) {
+            CGEventRef event = CGEventCreateKeyboardEvent(NULL,
+                    (CGKeyCode) strtol(argv[2], NULL, 16), true);
+            CGEventSetFlags(event, strtoull(argv[3], NULL, 16));
+            CGEventPost(kCGHIDEventTap, event);
+            CFRelease(event);
             return 0;
         }
         pid_t pid = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;

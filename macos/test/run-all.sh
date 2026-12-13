@@ -23,8 +23,8 @@ FAILED=0
 
 # Wheel first: it scrolls whichever window is active, and the suites below leave Finder with more
 # than one open. Then the cheapest, so a broken setup shows up before the long ones.
-for suite in wheel startup caps-lock reload zoom app-precondition ui-hint mouse-move \
-             hint-geometry grid-geometry window-area wheel-axis default-duration \
+for suite in wheel startup caps-lock injected-modifier reload zoom app-precondition ui-hint \
+             mouse-move hint-geometry grid-geometry window-area wheel-axis default-duration \
              combo-suite; do
     echo "== $suite =="
     if "$here/run-$suite.sh"; then
