@@ -2567,12 +2567,14 @@ Rules:
   the keys of a macro or of a `play`. The release of a key pressed before the start is not in it,
   and the text releases at its end each key that is pressed then.
 - The text is a macro output: `#key` for a press, `~key` for a release, and `key` for a press
-  that its release follows. Between two key events, it waits as long as you did only when time
-  completed or ended a combo, as a hold does.
+  that its release follows. Between two key events, it waits as long as you did: you waited for
+  the app.
 - A text of the configuration can hold each move of a macro output, `@command` too:
   `macro-register.text=@nudge-target.down`.
 - A `play` starts once no key is pressed: a pressed key would combine with its keys, as Shift does
   with l. Until it ends, the key events of the keyboard wait.
+- While a `play` runs, a key of a macro waits for a scan that runs: you typed it once the scan had
+  read the screen.
 - `isrecording` is pressed while a recording runs. `{recordingkey}` in the [text](#text) of an
   indicator layer shows the key that the recording goes under, with `combo-completing-key`.
 

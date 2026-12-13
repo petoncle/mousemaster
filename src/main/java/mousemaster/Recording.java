@@ -15,7 +15,6 @@ final class Recording {
     private List<MacroMove> moves = new ArrayList<>();
     private final SequencedSet<Key> pressedKeys = new LinkedHashSet<>();
     private Instant lastKeyEventTime;
-    private boolean waitKept;
 
     Recording(String registerName, Key comboCompletingKey) {
         this.registerName = registerName;
@@ -30,20 +29,15 @@ final class Recording {
         return comboCompletingKey;
     }
 
-    void keepWait() {
-        waitKept = true;
-    }
-
     void add(KeyEvent keyEvent) {
         Key key = keyEvent.key();
         if (keyEvent.isRelease() && !pressedKeys.remove(key))
             return;
-        if (waitKept && lastKeyEventTime != null) {
+        if (lastKeyEventTime != null && keyEvent.time().isAfter(lastKeyEventTime)) {
             parallels.add(new MacroParallel(moves,
                     Duration.between(lastKeyEventTime, keyEvent.time())));
             moves = new ArrayList<>();
         }
-        waitKept = false;
         lastKeyEventTime = keyEvent.time();
         if (keyEvent.isPress())
             pressedKeys.add(key);

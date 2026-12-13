@@ -54,6 +54,13 @@ class MousemasterHarness {
     private boolean areaCapturesFail;
     private boolean bandCapturesFail;
     private boolean scansFail;
+    private Duration scanDuration = Duration.ZERO;
+    private final List<SlowScan> slowScans = new ArrayList<>();
+
+    /** A scan that the hint manager sees end once the harness reaches its end time. */
+    private record SlowScan(Instant endTime, Future<List<UiElement>> elements,
+                            CompletableFuture<List<UiElement>> endedElements) {
+    }
     private boolean scrollUnitIsPixel;
     private boolean cutLinesRead;
     private List<String> pageTopBarLines = List.of();
@@ -219,6 +226,10 @@ class MousemasterHarness {
 
     void setAreaCapturesFail(boolean areaCapturesFail) {
         this.areaCapturesFail = areaCapturesFail;
+    }
+
+    void setScanDuration(Duration scanDuration) {
+        this.scanDuration = scanDuration;
     }
 
     void setScansFail(boolean scansFail) {
@@ -437,6 +448,16 @@ class MousemasterHarness {
         long turnMillis = macroPlayer.playingParallel() ? 1 : 16;
         double delta = turnMillis / 1000d;
         now = now.plusMillis(turnMillis);
+        for (SlowScan slowScan : List.copyOf(slowScans)) {
+            if (now.isBefore(slowScan.endTime()))
+                continue;
+            slowScans.remove(slowScan);
+            if (slowScan.elements().state() == Future.State.SUCCESS)
+                slowScan.endedElements().complete(slowScan.elements().resultNow());
+            else
+                slowScan.endedElements().completeExceptionally(
+                        slowScan.elements().exceptionNow());
+        }
         animationPlayer().update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         for (KeyEvent keyEvent : keyEvents)
             if (!keyboardManager.keyEvent(keyEvent)) {
@@ -648,7 +669,12 @@ class MousemasterHarness {
                 catch (ExecutionException e) {
                     // The future keeps the failure of the scan for HintManager.
                 }
-                return elements;
+                if (scanDuration.isZero())
+                    return elements;
+                SlowScan slowScan = new SlowScan(now.plus(scanDuration), elements,
+                        new CompletableFuture<>());
+                slowScans.add(slowScan);
+                return slowScan.endedElements();
             }
         };
         Console console = proxy(Console.class, (method, args) -> defaultValue(method));

@@ -12,12 +12,12 @@ class RecordingTest {
     private final Recording recording = new Recording("macro-register", Key.ofName("a"));
 
     @Test
-    void aPressThatItsReleaseFollowsIsATap() {
+    void aPressThatItsReleaseFollowsAtTheSameTimeIsATap() {
         press("leftshift", 0);
         press("j", 10);
-        release("j", 20);
+        release("j", 10);
         release("leftshift", 30);
-        assertEquals("#leftshift j ~leftshift", recording.text());
+        assertEquals("#leftshift wait-10 j wait-20 ~leftshift", recording.text());
     }
 
     @Test
@@ -25,31 +25,31 @@ class RecordingTest {
         release("leftshift", 0);
         press("j", 10);
         release("j", 20);
-        assertEquals("j", recording.text());
+        assertEquals("#j wait-10 ~j", recording.text());
     }
 
     @Test
     void aKeyPressedAtTheEndIsReleasedAtTheEnd() {
         press("j", 0);
         press("k", 10);
-        assertEquals("#j k ~j", recording.text());
+        assertEquals("#j wait-10 k ~j", recording.text());
     }
 
     @Test
-    void aKeptWaitIsTheTimeBetweenTheTwoKeyEvents() {
+    void eachWaitIsTheTimeBetweenTheTwoKeyEvents() {
         press("f7", 0);
-        recording.keepWait();
         release("f7", 400);
         press("j", 900);
-        assertEquals("#f7 wait-400 ~f7 j", recording.text());
+        release("j", 900);
+        assertEquals("#f7 wait-400 ~f7 wait-500 j", recording.text());
     }
 
     @Test
     void aPressThatTheReleaseOfAnotherKeyFollowsIsNoTap() {
         press("j", 0);
-        press("k", 10);
-        release("j", 20);
-        release("k", 30);
+        press("k", 0);
+        release("j", 0);
+        release("k", 0);
         assertEquals("#j #k ~j ~k", recording.text());
     }
 

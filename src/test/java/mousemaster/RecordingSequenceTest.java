@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,6 +39,28 @@ class RecordingSequenceTest {
         harness.keys(atSign + " a wait-100");
         assertEquals(middle(2, 16), harness.target());
         assertEquals(List.of(middle(2, 16), middle(2, 16)), harness.leftButtonPoints());
+    }
+
+    /** You waited for the app before the second j: so does the play. */
+    @Test
+    void aPlayWaitsAsLongAsYouDidBetweenTwoKeys() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("q a j wait-500 j q g g wait-100 " + atSign + " a wait-200");
+        assertEquals(middle(1, 0), harness.target());
+        harness.keys("wait-400");
+        assertEquals(middle(2, 0), harness.target());
+    }
+
+    /** You typed the search and clicked once the scan of Ctrl+L had read the screen. */
+    @Test
+    void aKeyOfAPlayWaitsForTheScanThatTheKeysBeforeItStarted() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0,
+                "macro-register.text=#leftctrl l ~leftctrl / w o o d s enter enter",
+                "vim-mode.play.macro-register=+f8");
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "woods ahead")));
+        harness.setScanDuration(Duration.ofMillis(200));
+        harness.keys("f8 wait-500");
+        assertEquals(List.of(middle(0, 0), middle(0, 0)), harness.leftButtonPoints());
     }
 
     @Test

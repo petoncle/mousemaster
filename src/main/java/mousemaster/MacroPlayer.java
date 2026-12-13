@@ -482,7 +482,7 @@ public class MacroPlayer {
             ResolvedMacroMove move = moves.get(moveIndex);
             if (isMousemasterKeyMove(move) &&
                 (keyboardManager.waitingForHints() || keyboardManager.handlingKeyEvent() ||
-                 comboWatcher.waitingForJump())) {
+                 comboWatcher.waitingForJump() || keyboardManager.registerTextWaitingForScan())) {
                 if (!osMoves.isEmpty())
                     keyboard.sendMovesInOrder(osMoves, true);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());

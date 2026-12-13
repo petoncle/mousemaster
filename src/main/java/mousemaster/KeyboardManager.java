@@ -139,11 +139,6 @@ public class KeyboardManager {
         if (expiredCombos.preparationIsNotPrefixAnymore())
             regurgitatePressedKeys();
         ComboWatcherUpdateResult watcherUpdateResult = comboWatcher.update(delta);
-        if (recording != null && (!expiredCombos.combos().isEmpty() ||
-                                  watcherUpdateResult.completedCombos().stream().anyMatch(
-                                          comboAndMatch -> comboAndMatch.combo().sequence()
-                                                                        .anyMoveHasMinDuration())))
-            recording.keepWait();
         if (!watcherUpdateResult.completedCombos().isEmpty()) {
             markOtherKeysOfTheseCombosAsCompleted(
                     watcherUpdateResult.completedCombos(),
@@ -335,6 +330,11 @@ public class KeyboardManager {
     private boolean registerTextPlaying() {
         return submittedRegisterTextMacro != null &&
                macroPlayer.playing(submittedRegisterTextMacro);
+    }
+
+    /** A key of a play waits for a scan: you typed it once the scan had read the screen. */
+    public boolean registerTextWaitingForScan() {
+        return registerTextPlaying() && hintManager.waitingForUiElements();
     }
 
     /** A key event of a macro runs as a key event of the keyboard. The macro gave the OS its
