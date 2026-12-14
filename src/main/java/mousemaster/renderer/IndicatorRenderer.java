@@ -1705,19 +1705,18 @@ public final class IndicatorRenderer {
             double top = box.top();
             double right = left + box.width();
             double bottom = top + box.height();
-            List<Double> xRadii = cornerRadii(right - left);
-            List<Double> yRadii = cornerRadii(bottom - top);
-            List<Point> starts = List.of(new Point(left + xRadii.get(0), top),
-                    new Point(right, top + yRadii.get(1)),
-                    new Point(right - xRadii.get(2), bottom),
-                    new Point(left, bottom - yRadii.get(3)));
-            List<Point> ends = List.of(new Point(right - xRadii.get(1), top),
-                    new Point(right, bottom - yRadii.get(2)),
-                    new Point(left + xRadii.get(3), bottom),
-                    new Point(left, top + yRadii.get(0)));
-            List<Point> cornerTopLefts = List.of(new Point(right - 2 * xRadii.get(1), top),
-                    new Point(right - 2 * xRadii.get(2), bottom - 2 * yRadii.get(2)),
-                    new Point(left, bottom - 2 * yRadii.get(3)), new Point(left, top));
+            List<Double> radii = cornerRadii(right - left, bottom - top);
+            List<Point> starts = List.of(new Point(left + radii.get(0), top),
+                    new Point(right, top + radii.get(1)),
+                    new Point(right - radii.get(2), bottom),
+                    new Point(left, bottom - radii.get(3)));
+            List<Point> ends = List.of(new Point(right - radii.get(1), top),
+                    new Point(right, bottom - radii.get(2)),
+                    new Point(left + radii.get(3), bottom),
+                    new Point(left, top + radii.get(0)));
+            List<Point> cornerTopLefts = List.of(new Point(right - 2 * radii.get(1), top),
+                    new Point(right - 2 * radii.get(2), bottom - 2 * radii.get(2)),
+                    new Point(left, bottom - 2 * radii.get(3)), new Point(left, top));
             RectangleEdge[] clockwiseEdges = RectangleEdge.values();
             int first = 0;
             while (!edges.contains(clockwiseEdges[first]) ||
@@ -1734,8 +1733,8 @@ public final class IndicatorRenderer {
                 edgesPath.lineTo(ends.get(index).x(), ends.get(index).y());
                 if (step < 3 && edges.contains(clockwiseEdges[(index + 1) % 4]))
                     edgesPath.arcTo(cornerTopLefts.get(index).x(),
-                            cornerTopLefts.get(index).y(), 2 * xRadii.get((index + 1) % 4),
-                            2 * yRadii.get((index + 1) % 4), 90 - 90 * index, -90);
+                            cornerTopLefts.get(index).y(), 2 * radii.get((index + 1) % 4),
+                            2 * radii.get((index + 1) % 4), 90 - 90 * index, -90);
             }
             return edgesPath;
         }
@@ -1743,31 +1742,38 @@ public final class IndicatorRenderer {
         /** As QPainterPath.addRoundedRect, with the radius of each corner. */
         private void addRectangle(QPainterPath path, double left, double top, double right,
                                   double bottom) {
-            List<Double> xRadii = cornerRadii(right - left);
-            List<Double> yRadii = cornerRadii(bottom - top);
-            path.moveTo(left, top + yRadii.get(0));
-            addCorner(path, left, top, xRadii.get(0), yRadii.get(0), 180);
-            addCorner(path, right - 2 * xRadii.get(1), top, xRadii.get(1), yRadii.get(1), 90);
-            addCorner(path, right - 2 * xRadii.get(2), bottom - 2 * yRadii.get(2),
-                    xRadii.get(2), yRadii.get(2), 0);
-            addCorner(path, left, bottom - 2 * yRadii.get(3), xRadii.get(3), yRadii.get(3), 270);
+            List<Double> radii = cornerRadii(right - left, bottom - top);
+            path.moveTo(left, top + radii.get(0));
+            addCorner(path, left, top, radii.get(0), 180);
+            addCorner(path, right - 2 * radii.get(1), top, radii.get(1), 90);
+            addCorner(path, right - 2 * radii.get(2), bottom - 2 * radii.get(2), radii.get(2), 0);
+            addCorner(path, left, bottom - 2 * radii.get(3), radii.get(3), 270);
             path.closeSubpath();
         }
 
         /** Qt draws no arc in an empty rectangle. */
-        private static void addCorner(QPainterPath path, double left, double top, double xRadius,
-                                      double yRadius, double startAngle) {
-            if (xRadius == 0 || yRadius == 0)
+        private static void addCorner(QPainterPath path, double left, double top, double radius,
+                                      double startAngle) {
+            if (radius == 0)
                 path.lineTo(left, top);
             else
-                path.arcTo(left, top, 2 * xRadius, 2 * yRadius, startAngle, -90);
+                path.arcTo(left, top, 2 * radius, 2 * radius, startAngle, -90);
         }
 
-        /** As Qt, a radius is at most half the side. */
-        private List<Double> cornerRadii(double side) {
-            return layer.borderRadius().cornerRadii().stream()
-                        .map(cornerRadius -> Math.min(cornerRadius.length() * scale, side / 2))
-                        .toList();
+        /** As in CSS: radii longer than their side all shrink by one factor. */
+        private List<Double> cornerRadii(double width, double height) {
+            List<Double> radii = layer.borderRadius().cornerRadii().stream()
+                                      .map(cornerRadius -> cornerRadius.length() * scale)
+                                      .toList();
+            double factor = 1;
+            for (int corner = 0; corner < 4; corner++) {
+                double sideRadii = radii.get(corner) + radii.get((corner + 1) % 4);
+                double side = corner % 2 == 0 ? width : height;
+                if (sideRadii > side)
+                    factor = Math.min(factor, side / sideRadii);
+            }
+            double cornerFactor = factor;
+            return radii.stream().map(radius -> radius * cornerFactor).toList();
         }
 
         private void drawShape(QPainter painter, QColor fillColor, QColor strokeColor) {

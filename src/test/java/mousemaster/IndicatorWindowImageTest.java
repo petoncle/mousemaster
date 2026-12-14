@@ -370,6 +370,40 @@ class IndicatorWindowImageTest {
         assertTrue(inked(image, 220, 338));
     }
 
+    /**
+     * The rectangle is 40 wide and 10 high, in the top-left corner of the window. As in CSS, the
+     * radii shrink to 5: the top edge is straight from x 205.
+     */
+    @Test
+    void radiiLongerThanTheirSideShrinkByOneFactorAndMakeAPill() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        WindowImage image = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.size=40", "idle-mode.indicator.aspect-ratio=4",
+                        "idle-mode.indicator.fill-opacity=1",
+                        "idle-mode.indicator.stroke-thickness=0",
+                        "idle-mode.indicator.border-radius=100",
+                        "idle-mode.indicator.position=active-window-top-left"),
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400))));
+        assertTrue(inked(image, 206, 300));
+        assertTrue(inked(image, 233, 300));
+        assertFalse(inked(image, 200, 300));
+    }
+
+    /** The radii of each side, 10 and 10 on the top, 10 and 0 on the left, fit that side. */
+    @Test
+    void radiiThatFitTheirSidesKeepTheirLength() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        WindowImage image = renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.size=40", "idle-mode.indicator.aspect-ratio=4",
+                        "idle-mode.indicator.fill-opacity=1",
+                        "idle-mode.indicator.stroke-thickness=0",
+                        "idle-mode.indicator.border-radius=10 10 0 0",
+                        "idle-mode.indicator.position=active-window-top-left"),
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400))));
+        assertFalse(inked(image, 201, 301));
+        assertTrue(inked(image, 200, 309));
+    }
+
     @Test
     void aRectangleHasTheStrokeOnlyOnItsStrokeEdges() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
