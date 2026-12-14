@@ -4,6 +4,8 @@ import mousemaster.ScreenChangeWait.State;
 import mousemaster.platform.DesktopCapture;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CompletableFuture;
+
 import static mousemaster.StillScreenWaitTest.at;
 import static mousemaster.StillScreenWaitTest.capture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,6 +107,26 @@ class ScreenChangeWaitTest {
         screenChangeWait.restart(at(140));
         assertTrue(screenChangeWait.settled());
         assertFalse(screenChangeWait.captureDue(at(200)));
+    }
+
+    /** A capture slower than the interval between captures still gives its thumbnail. */
+    @Test
+    void noCaptureIsDueWhileACaptureRuns() {
+        ScreenChangeWait screenChangeWait = new ScreenChangeWait(page, at(0));
+        screenChangeWait.captureStarted(new WaitCapture(new CompletableFuture<>(), at(0)));
+        assertFalse(screenChangeWait.captureDue(at(100)));
+    }
+
+    @Test
+    void anotherInputDropsTheCaptureThatStartedBeforeIt() {
+        ScreenChangeWait screenChangeWait = new ScreenChangeWait(page, at(0));
+        assertEquals(State.WAITING, screenChangeWait.add(editedPage, at(40)));
+        screenChangeWait.captureStarted(
+                new WaitCapture(CompletableFuture.completedFuture(editedPage), at(80)));
+        screenChangeWait.restart(at(90));
+        assertEquals(State.WAITING, screenChangeWait.addDoneCapture());
+        assertEquals(State.WAITING, screenChangeWait.add(editedPage, at(120)));
+        assertEquals(State.SETTLED, screenChangeWait.add(editedPage, at(160)));
     }
 
     /** The scan reads the area as it is. */

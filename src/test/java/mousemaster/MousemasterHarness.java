@@ -50,6 +50,7 @@ class MousemasterHarness {
     private final List<Point> leftButtonPoints = new ArrayList<>();
     private final List<Point> mousePoints = new ArrayList<>();
     private int detectionCount;
+    private int synchronousCaptureCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
     private boolean bandCapturesFail;
@@ -210,6 +211,10 @@ class MousemasterHarness {
 
     void wheel() {
         hintManager.mouseWheeled();
+    }
+
+    int synchronousCaptureCount() {
+        return synchronousCaptureCount;
     }
 
     int detectionCount() {
@@ -540,7 +545,10 @@ class MousemasterHarness {
                         screen, Set.of(screen), (Map<IndicatorPosition, List<Point>>) args[0],
                         drawnRectanglesByArea, (Map<Point, HintRectangles>) args[2]);
             }
-            case "captureDesktop" -> desktopCapture(args);
+            case "captureDesktop" -> {
+                synchronousCaptureCount++;
+                yield desktopCapture(args);
+            }
             case "startDesktopCapture" -> {
                 try {
                     yield CompletableFuture.completedFuture(desktopCapture(args));

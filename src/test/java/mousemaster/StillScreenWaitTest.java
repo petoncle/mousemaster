@@ -5,6 +5,7 @@ import mousemaster.platform.DesktopCapture;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.IntBinaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,6 +115,26 @@ class StillScreenWaitTest {
         IntBinaryOperator columnColor = (x, y) -> (x * 7919 + y / 3 * 104729) & 0xFFFFFF;
         assertEquals(new Offset(5, 0), StillScreenWait.offset(capture(columnColor),
                 capture((x, y) -> x >= 5 ? columnColor.applyAsInt(x - 5, y) : 0), true));
+    }
+
+    /** A capture slower than the interval between captures still gives its band. */
+    @Test
+    void noCaptureIsDueWhileACaptureRuns() {
+        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        stillScreenWait.captureStarted(new WaitCapture(new CompletableFuture<>(), at(0)));
+        assertFalse(stillScreenWait.captureDue(at(100)));
+    }
+
+    @Test
+    void aCaptureThatRunsAtAWheelEventGivesTheBandBeforeThatEvent() {
+        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        stillScreenWait.captureStarted(
+                new WaitCapture(CompletableFuture.completedFuture(movedPage), at(40)));
+        stillScreenWait.restart(at(50));
+        assertEquals(State.WAITING, stillScreenWait.addDoneCapture());
+        assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(90)));
+        assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(130)));
+        assertEquals(State.UNCHANGED, stillScreenWait.add(movedPage, at(550)));
     }
 
     static Instant at(int millis) {

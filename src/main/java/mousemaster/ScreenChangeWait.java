@@ -13,6 +13,7 @@ class ScreenChangeWait {
     private final DesktopCapture thumbnailOfScan;
     private Instant waitStartTime;
     private Instant lastCaptureTime;
+    private WaitCapture runningCapture;
     private DesktopCapture lastThumbnail;
     private boolean changeFound;
     private boolean moved;
@@ -24,16 +25,29 @@ class ScreenChangeWait {
         waitStartTime = now;
     }
 
-    /** Another input starts the wait again. A change that the wait found before still counts. A
-     *  settled wait does not start again. */
+    /** A capture that started before the input does not count. */
     void restart(Instant now) {
         waitStartTime = now;
         unchangedCaptureCount = 0;
+        runningCapture = null;
     }
 
     boolean captureDue(Instant now) {
-        return !settled && (lastCaptureTime == null ||
-                            !now.isBefore(lastCaptureTime.plus(StillScreenWait.captureInterval)));
+        return !settled && runningCapture == null &&
+               (lastCaptureTime == null ||
+                !now.isBefore(lastCaptureTime.plus(StillScreenWait.captureInterval)));
+    }
+
+    void captureStarted(WaitCapture capture) {
+        runningCapture = capture;
+    }
+
+    State addDoneCapture() {
+        if (runningCapture == null || !runningCapture.done())
+            return State.WAITING;
+        WaitCapture doneCapture = runningCapture;
+        runningCapture = null;
+        return add(doneCapture.result(), doneCapture.startTime());
     }
 
     boolean moved() {

@@ -250,7 +250,8 @@ class ScrollSequenceTest {
 
     /**
      * The wheel event of the user restarts the wait of the nudge on the active window, which does
-     * not move after it. Its band is not compared with the band of the area of the overlay.
+     * not move after it. Its band is not compared with the band of the area of the overlay. The
+     * wheel event comes after the first capture of the window after the second send.
      */
     @Test
     void aWheelEventDuringANudgeOfAUiVisionOverlayWaitsOnTheWindow() throws IOException {
@@ -263,7 +264,7 @@ class ScrollSequenceTest {
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.showPage(page, browserNotchPixelCount, false);
         harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
-        harness.keys("t wait-300 d wait-100");
+        harness.keys("t wait-300 d wait-130");
         int detectionCount = harness.detectionCount();
         harness.wheel();
         harness.keys("wait-200");
@@ -1832,6 +1833,21 @@ class ScrollSequenceTest {
         harness.keys("f2 wait-16");
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    /** The main loop, where the keyboard hook runs, does not wait for the captures of a wait. */
+    @Test
+    void theWaitsAfterAClickAndAfterAWheelEventCaptureInTheBackground() throws IOException {
+        MousemasterHarness harness = open(fixedPage, 29, 5);
+        int synchronousCaptureCount = harness.synchronousCaptureCount();
+        harness.keys("enter wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        harness.wheel();
+        harness.setBlocks(List.of(block(fixedPage.subList(6, 80))));
+        harness.keys("wait-300");
+        assertTrue(harness.detectionCount() >= 2);
+        assertEquals(synchronousCaptureCount, harness.synchronousCaptureCount());
     }
 
     /** One edited line is a small change. The keys do not wait for its scan. */

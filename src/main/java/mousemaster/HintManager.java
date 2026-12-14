@@ -2424,11 +2424,15 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void updateScreenChangeWait() {
-        if (screenChangeWait == null || !screenChangeWait.captureDue(clock.now()))
+        if (screenChangeWait == null)
             return;
-        if (screenChangeWait.add(captureThumbnail(screenChangeWaitArea), clock.now()) ==
-            ScreenChangeWait.State.UNCHANGED)
+        if (screenChangeWait.addDoneCapture() == ScreenChangeWait.State.UNCHANGED) {
             screenChangeWait = null;
+            return;
+        }
+        if (screenChangeWait.captureDue(clock.now()))
+            screenChangeWait.captureStarted(new WaitCapture(
+                    startThumbnailCapture(screenChangeWaitArea), clock.now()));
     }
 
     public boolean wheelNudging() {
@@ -2449,13 +2453,15 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void updateStillScreenWait() {
-        if (stillScreenWait == null || !stillScreenWait.captureDue(clock.now()))
+        if (stillScreenWait == null)
             return;
-        DesktopCapture band = captureBand(stillScreenWaitArea);
-        StillScreenWait.State state = band == null ? StillScreenWait.State.MOVED :
-                stillScreenWait.add(band, clock.now());
-        if (state == StillScreenWait.State.WAITING)
+        StillScreenWait.State state = stillScreenWait.addDoneCapture();
+        if (state == StillScreenWait.State.WAITING) {
+            if (stillScreenWait.captureDue(clock.now()))
+                stillScreenWait.captureStarted(new WaitCapture(
+                        startBandCapture(stillScreenWaitArea), clock.now()));
             return;
+        }
         stillScreenWait = null;
         if (wheelNudge != null && !readsText(currentMode.hintMesh()))
             advanceWheelNudge(state == StillScreenWait.State.UNCHANGED ? new Offset(0, 0) :
@@ -2477,12 +2483,6 @@ public class HintManager implements ModeListener, MousePositionListener {
         int downscale = textDownscale(area);
         return capture(bandRectangle, Math.ceilDiv(bandRectangle.width(), downscale),
                 Math.ceilDiv(bandRectangle.height(), downscale));
-    }
-
-    private DesktopCapture captureThumbnail(Rectangle area) {
-        int downscale = thumbnailDownscale(area);
-        return capture(area, Math.ceilDiv(area.width(), downscale),
-                Math.ceilDiv(area.height(), downscale));
     }
 
     private Future<DesktopCapture> startThumbnailCapture(Rectangle area) {
