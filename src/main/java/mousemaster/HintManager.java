@@ -14,7 +14,6 @@ import mousemaster.RecognizedText.TextObject;
 import mousemaster.WheelNudge.WheelRatio;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.DesktopCapture;
-import mousemaster.platform.DesktopChanges;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
@@ -22,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -130,14 +130,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
     private Area lastScannedArea;
-    private double desktopWatchTimer;
-    /** Null when the area of the last text scan depends on that scan or on a command. */
-    private HintMeshType backgroundScanType;
-    private List<Rectangle> lastBackgroundScanCheckRectangles;
-    private long lastBackgroundScanCheckFrameNumber;
-    private boolean backgroundScanAreaChanged;
-    private double backgroundScanSettleTimer;
-    private double backgroundScanCheckTimer;
+    private Instant desktopWatchEndTime;
+    /** Null when the area of the last text scan comes from the target text, or from a command. */
+    private BackgroundScanWait backgroundScanWait;
     private Future<DesktopCapture> lastScanBandCapture = CompletableFuture.completedFuture(null);
     private Future<DesktopCapture> lastScanThumbnailCapture =
             CompletableFuture.completedFuture(null);
@@ -238,8 +233,6 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static final double allowedWheelNudgeErrorLinePitchPercent = 0.5;
     private static final String clipboardRegister = "clipboard-register";
     private static final Duration desktopWatchDuration = Duration.ofMinutes(10);
-    private static final Duration backgroundScanSettleDuration = Duration.ofMillis(500);
-    private static final Duration backgroundScanCheckInterval = Duration.ofMillis(100);
 
     /** Builds and caches the meshes that are slow to build. */
     public void preWarmHintMeshes(ModeMap modeMap) {
@@ -1339,7 +1332,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (hotspotMove != null)
                 moveHotspots(hotspotMove.x(), hotspotMove.y());
         }
-        updateBackgroundScan(delta);
+        updateBackgroundScan();
         centerGridOnAreaCenterPoint();
         if (!overlayAreaMovingTracked)
             return;
@@ -3064,38 +3057,27 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     /** Scans the area of the last text scan again once it settles after a change. */
-    private void updateBackgroundScan(double delta) {
-        if (desktopWatchTimer <= 0)
+    private void updateBackgroundScan() {
+        if (desktopWatchEndTime == null)
             return;
-        desktopWatchTimer -= delta;
-        if (desktopWatchTimer <= 0) {
+        Instant now = clock.now();
+        if (!now.isBefore(desktopWatchEndTime)) {
+            desktopWatchEndTime = null;
+            backgroundScanWait = null;
             overlay.unwatchDesktop();
             return;
         }
-        backgroundScanSettleTimer -= delta;
-        backgroundScanCheckTimer -= delta;
-        if (backgroundScanType == null || pendingUiHintQuery != null ||
+        if (backgroundScanWait == null || !backgroundScanWait.checkDue(now) ||
+            pendingUiHintQuery != null ||
             hintMesh != null && currentMode.hintMesh().visible() || targetMoving() ||
-            mouseManager.moving() || mouseManager.jumping() || backgroundScanCheckTimer > 0 ||
-            overlay.capturedOverlayShowing())
+            mouseManager.moving() || mouseManager.jumping() || overlay.capturedOverlayShowing())
             return;
-        backgroundScanCheckTimer = backgroundScanCheckInterval.toNanos() / 1e9;
-        List<Rectangle> scanRectangles = scanRectangles(backgroundScanType.area());
-        DesktopChanges desktopChanges = overlay.desktopChanges();
-        long frameNumber = desktopChanges.lastFrameNumber();
-        if (!scanRectangles.equals(lastBackgroundScanCheckRectangles) ||
-            desktopChanges.changedAfter(lastBackgroundScanCheckFrameNumber, scanRectangles,
-                    screenManager.screens())) {
-            backgroundScanAreaChanged = true;
-            backgroundScanSettleTimer = backgroundScanSettleDuration.toNanos() / 1e9;
-        }
-        lastBackgroundScanCheckRectangles = scanRectangles;
-        lastBackgroundScanCheckFrameNumber = frameNumber;
-        if (backgroundScanAreaChanged && backgroundScanSettleTimer <= 0) {
-            backgroundScanAreaChanged = false;
-            vision.startBackgroundScan(screenManager.screens(), scanRectangles,
-                    backgroundScanType.language(), backgroundScanType.engine());
-        }
+        HintMeshType type = backgroundScanWait.type();
+        List<Rectangle> scanRectangles = scanRectangles(type.area());
+        if (backgroundScanWait.checkScanDue(scanRectangles, overlay.desktopChanges(),
+                screenManager.screens(), now))
+            vision.startBackgroundScan(screenManager.screens(), scanRectangles, type.language(),
+                    type.engine());
     }
 
     private static boolean capturesTheScreen(HintMeshType type) {
@@ -3111,10 +3093,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                     areaOverride != null ? List.of(areaOverride) : scanRectangles(area);
             uiElementQueryArea = Rectangle.union(scanRectangles);
             if (type.type() == HintMeshTypeType.UI_OCR) {
-                desktopWatchTimer = desktopWatchDuration.toNanos() / 1e9;
-                backgroundScanType = areaOverride != null || isTargetText(area.size().source()) ?
-                        null : type;
+                desktopWatchEndTime = clock.now().plus(desktopWatchDuration);
                 overlay.watchDesktop();
+                backgroundScanWait =
+                        areaOverride != null || isTargetText(area.size().source()) ? null :
+                                new BackgroundScanWait(type, scanRectangles,
+                                        overlay.desktopChanges().lastFrameNumber());
             }
             Future<List<UiElement>> elements = type.type() == HintMeshTypeType.UI_VISION ?
                     vision.startFindElements(screenManager.screens(), scanRectangles,

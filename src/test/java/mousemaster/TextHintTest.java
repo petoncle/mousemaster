@@ -829,6 +829,17 @@ class TextHintTest {
     }
 
     @Test
+    void anAreaThatDidNotChangeAfterTheScanGetsNoBackgroundScan() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.to.idle-mode=+esc"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, blocks);
+        harness.keys("t wait-1000 esc wait-1000");
+        assertEquals(1, harness.indicatorsAtTextScans().size());
+    }
+
+    @Test
     void aModeWithTheTargetLineAsItsAreaKeepsTheHintsOfTheLastScanOnThatLine()
             throws IOException {
         HintManager hintManager = hintManager(textHintMode("long-word") + """
