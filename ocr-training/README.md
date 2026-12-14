@@ -17,6 +17,8 @@ on Apple Silicon (MPS).
 - `text-recognition-latin-cyrillic-fast.onnx`, `text-recognition-korean-fast.onnx`: the smaller
   readers of the `fast` engine (`FastReader` of `fast_reader.py`), with the characters of the
   reader of their script. The `fast` engine reads the other scripts with their reader.
+- `text-context.bin`: the context model of `train_context.py`. Many fonts draw I, l and 1 the same.
+  The context model tells them apart from the characters around them.
 
 ## Inputs that are not in the repository
 
@@ -61,8 +63,10 @@ Run every step from one data directory: the scripts read and write paths relativ
 8. `train_script.py`: the script model. Its no-text lines come from the test class
    `NoTextLineCorpus`: run its `main` with an output directory and the capture directories.
    `SCRIPT_NO_TEXT_OUTPUT_ONLY` then trains only the no-text output.
-9. `train_detector.py`: fine-tunes the text detection model on the pages of the captures.
-10. `summarize_language_scores.py` and `summarize_screen_scores.py`: the scores of
+9. `train_context.py`: the context model. The source directories are the source code of a JDK
+   (`lib/src.zip`, extracted) and the packages of the Python environment.
+10. `train_detector.py`: fine-tunes the text detection model on the pages of the captures.
+11. `summarize_language_scores.py` and `summarize_screen_scores.py`: the scores of
     `RecognizeCorpus` outputs, side by side.
 
 Each script gives its arguments and options in its docstring, and `tiny_reader.py` and

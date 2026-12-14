@@ -73,6 +73,38 @@ class OnnxTextRecognizerTest {
                 "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
     }
 
+    private List<String> words(String page, OcrEngine engine) throws IOException {
+        return recognizer.recognize(List.of(capture(visionDirectory.resolve(page + ".png"), 1)),
+                                 null, engine)
+                         .blocks()
+                         .stream()
+                         .flatMap(block -> block.lines().stream())
+                         .flatMap(List::stream)
+                         .map(Word::text)
+                         .toList();
+    }
+
+    @Test
+    void aCodeNameKeepsItsCapitalI() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("code-light-150", engine).contains("lastIndex(List<String>"),
+                    engine.name());
+    }
+
+    /** The font of the page draws I and l the same. */
+    @Test
+    void theCharactersAroundAnIOrAnLTellThemApart() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("ui-light-200", engine).containsAll(List.of("All", "I've")),
+                    engine.name());
+    }
+
+    /** The text recognition model reads the first letter of Ім’я as the Latin I. */
+    @Test
+    void aCyrillicWordKeepsItsCyrillicI() throws IOException {
+        assertTrue(words("ukrainian", OcrEngine.ACCURATE).contains("Ім’я"));
+    }
+
     /** The data-block elements of blocks.html, in their order. */
     private static List<Rectangle> htmlBlocks() throws IOException {
         List<Rectangle> htmlBlocks = new ArrayList<>();

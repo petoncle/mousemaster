@@ -372,6 +372,7 @@
                                         <exclude>**/*.gz</exclude> <!-- Exclude compressed resources from filtering. -->
                                         <exclude>licenses/**</exclude> <!-- Exclude license texts from filtering. -->
                                         <exclude>**/*.onnx</exclude> <!-- Exclude models from filtering. -->
+                                        <exclude>**/*.bin</exclude> <!-- Exclude the context model from filtering. -->
                                     </excludes>
                                 </resource>
                             </resources>

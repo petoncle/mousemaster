@@ -89,10 +89,6 @@ public class OnnxTextRecognizer implements TextRecognizer {
             new OrthographyPair("ăĂșȘțȚ", "ğĞıİ", Map.of("ş", "ș", "Ş", "Ș", "ţ", "ț", "Ţ", "Ț"),
                     Map.of("ș", "ş", "Ș", "Ş")),
             new OrthographyPair("āēīķļņĀĒĪĶĻŅ", "ċħĊĦ", Map.of("ġ", "ģ"), Map.of("ģ", "ġ")));
-    /** The lowercase l and ĺ by the capital I and Í that look like them in many fonts, and the
-     *  reverse. */
-    private static final Map<String, String> lookAlikeLByI = Map.of("I", "l", "Í", "ĺ"),
-            lookAlikeIByL = Map.of("l", "I", "ĺ", "Í");
     /** The Latin and Cyrillic lowercase letters that look like their capital but for their
      *  size. */
     private static final String sizeCaseLetters = "cosuvwxzвгджзийклмнопстхцчшщъыьэюяєґї";
@@ -106,12 +102,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
             topMarginToInkHeightRatio = 0.16666667, rightMarginToInkHeightRatio = 0.10526316,
             bottomMarginToInkHeightRatio = 0.04347826;
     private static final String detectionResourcePath = "text-detection.onnx",
-            scriptResourcePath = "text-script.onnx";
+            scriptResourcePath = "text-script.onnx", contextResourcePath = "text-context.bin";
 
     private final Function<String, InputStream> openResource;
     private final Map<String, OnnxModel> modelByResourcePath = new ConcurrentHashMap<>();
     private final Map<ScriptGroup, List<String>> charactersByScriptGroup =
             new ConcurrentHashMap<>();
+    private TextContextModel contextModel;
     /** The line texts of the last scan: a scan does not read again a line with the same
      *  pixels. */
     private Map<LineKey, LineText> lastLineTextByKey = Map.of();
@@ -172,7 +169,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private record RecognitionModel(OnnxModel onnxModel, List<String> characters) {
     }
 
-    private record LineCharacter(String text, int step) {
+    /** lookAlikeLogits has the logit at the step of each of TextContextModel.lookAlikes(text). */
+    private record LineCharacter(String text, int step, float[] lookAlikeLogits) {
     }
 
     /** stepWidth is in the pixels of the line, and confidence is the average probability of the
@@ -219,6 +217,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
         resourcePaths.add(engine == OcrEngine.ACCURATE ? detectionResourcePath :
                 ScriptGroup.LATIN_CYRILLIC.modelResourcePath(OcrEngine.ACCURATE));
         resourcePaths.add(scriptResourcePath);
+        resourcePaths.add(contextResourcePath);
         for (ScriptGroup scriptGroup : ScriptGroup.values()) {
             resourcePaths.add(scriptGroup.modelResourcePath(engine));
             resourcePaths.add(scriptGroup.characterResourcePath());
@@ -248,6 +247,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     public List<TextBlock> blocks(List<DesktopCapture> captures, Locale language,
                                   OcrEngine engine) {
+        if (contextModel == null)
+            contextModel = new TextContextModel(bytes(openResource.apply(contextResourcePath)));
         List<TextBlock> blocks = new ArrayList<>();
         ScriptGroup languageScriptGroup = scriptGroup(language);
         Map<LineKey, LineText> lineTextByKey = new ConcurrentHashMap<>();
@@ -592,17 +593,17 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The words of the text of the line, in desktop coordinates. */
-    private static List<Word> words(DesktopCapture capture, Rectangle line, LineText lineText,
-                                    List<String> casedText,
-                                    Map<String, Map<Character.UnicodeScript, String>>
-                                            votingLookAlikeByScriptByLetter,
-                                    Character.UnicodeScript captureLetterScript,
-                                    Map<OrthographyPair, Integer> captureLeaningByOrthographyPair,
-                                    int capturePersianLeaning) {
+    private List<Word> words(DesktopCapture capture, Rectangle line, LineText lineText,
+                             List<String> casedText,
+                             Map<String, Map<Character.UnicodeScript, String>>
+                                     votingLookAlikeByScriptByLetter,
+                             Character.UnicodeScript captureLetterScript,
+                             Map<OrthographyPair, Integer> captureLeaningByOrthographyPair,
+                             int capturePersianLeaning) {
         List<String> text = lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC ?
-                oneLatinOrthography(tBeforeApostrophes(iOrLFromNeighbors(oneScriptPerRun(
-                        casedText, votingLookAlikeByScriptByLetter, captureLetterScript))),
-                        captureLeaningByOrthographyPair) :
+                oneLatinOrthography(tBeforeApostrophes(likeliestLookAlikes(oneScriptPerRun(
+                        casedText, votingLookAlikeByScriptByLetter, captureLetterScript),
+                        lineText.characters())), captureLeaningByOrthographyPair) :
                 lineText.scriptGroup() == ScriptGroup.ARABIC ?
                         oneArabicOrthography(casedText, capturePersianLeaning) : casedText;
         double[] centers = new double[text.size()];
@@ -671,8 +672,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
                         sum += Math.exp(difference);
                 }
                 probabilitySum += 1 / sum;
-                lineCharacters.add(new LineCharacter(
-                        classIndex == classCount - 1 ? " " : characters.get(classIndex - 1), step));
+                String character =
+                        classIndex == classCount - 1 ? " " : characters.get(classIndex - 1);
+                String lookAlikes = scriptGroup == ScriptGroup.LATIN_CYRILLIC ?
+                        TextContextModel.lookAlikes(character) : "";
+                float[] lookAlikeLogits = new float[lookAlikes.length()];
+                for (int index = 0; index < lookAlikeLogits.length; index++)
+                    lookAlikeLogits[index] = output.data()[step * classCount + 1 +
+                            characters.indexOf(lookAlikes.substring(index, index + 1))];
+                lineCharacters.add(new LineCharacter(character, step, lookAlikeLogits));
             }
             previousClassIndex = classIndex;
         }
@@ -694,7 +702,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                         bestClassIndex = classIndex;
                 }
                 lineCharacters.set(index,
-                        new LineCharacter(characters.get(bestClassIndex - 1), step));
+                        new LineCharacter(characters.get(bestClassIndex - 1), step, new float[0]));
             }
         }
         arrayPool.add(output.data());
@@ -748,34 +756,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return result;
     }
 
-    /**
-     * The characters with each I of lookAlikeLByI as its l when it stands between a letter and a
-     * lowercase letter. An I after a lowercase letter and not before a capital also becomes its l.
-     * Each l of a run of letters whose other letters are capitals, at least two, becomes its I.
-     */
-    private static List<String> iOrLFromNeighbors(List<String> text) {
+    private List<String> likeliestLookAlikes(List<String> text,
+                                             List<LineCharacter> lineCharacters) {
         List<String> result = new ArrayList<>(text);
-        for (int start = 0, end; start < text.size(); start = end + 1) {
-            int capitalCount = 0;
-            boolean lowercase = false;
-            for (end = start; end < text.size() && Character.isLetter(text.get(end).codePointAt(0));
-                 end++)
-                if (!lookAlikeIByL.containsKey(text.get(end))) {
-                    boolean capital = Character.isUpperCase(text.get(end).codePointAt(0));
-                    capitalCount += capital ? 1 : 0;
-                    lowercase |= !capital;
-                }
-            for (int index = start; index < end; index++) {
-                int next = index + 1 < end ? text.get(index + 1).codePointAt(0) : ' ';
-                if (lookAlikeLByI.containsKey(text.get(index)) && index > start &&
-                    (Character.isLowerCase(next) ||
-                     Character.isLowerCase(text.get(index - 1).codePointAt(0)) &&
-                     !Character.isUpperCase(next)))
-                    result.set(index, lookAlikeLByI.get(text.get(index)));
-                else if (lookAlikeIByL.containsKey(text.get(index)) && capitalCount >= 2 &&
-                         !lowercase)
-                    result.set(index, lookAlikeIByL.get(text.get(index)));
-            }
+        for (int index = 0; index < text.size(); index++) {
+            LineCharacter lineCharacter = lineCharacters.get(index);
+            if (lineCharacter.lookAlikeLogits().length > 0 &&
+                text.get(index).equals(lineCharacter.text()))
+                result.set(index, contextModel.likeliestLookAlike(text, index,
+                        lineCharacter.lookAlikeLogits()));
         }
         return result;
     }
