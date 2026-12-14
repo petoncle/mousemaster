@@ -9,6 +9,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MatchPatternTest {
 
@@ -232,6 +233,104 @@ class MatchPatternTest {
                 matchedTexts("x" + pattern + " b", wordStarts(pattern, MatchCase.LETTER)));
         assertEquals(List.of(),
                 matchedTexts("a-".repeat(101), wordStarts(pattern, MatchCase.LETTER)));
+    }
+
+    @Test
+    void aWordStartsMatchThatStartsAWordScoresMoreThanAMatchInsideAWord() {
+        assertTrue(score("fs", MatchCase.LETTER, "File System") >
+                   score("fs", MatchCase.LETTER, "offset"));
+    }
+
+    @Test
+    void aWordStartsMatchInOneFragmentScoresMoreThanAMatchInTwo() {
+        assertTrue(score("fS", MatchCase.IGNORE, "fSize") >
+                   score("fS", MatchCase.IGNORE, "fileSize"));
+    }
+
+    @Test
+    void eachWordThatAWordStartsMatchSkipsLowersItsScore() {
+        assertTrue(score("fs", MatchCase.LETTER, "file size") >
+                   score("fs", MatchCase.LETTER, "file new size"));
+    }
+
+    /** The user pressed Shift for the S: that counts more than one fragment less. */
+    @Test
+    void anUppercaseLetterOfTheTextOnAnUppercaseLetterRaisesTheScore() {
+        assertTrue(score("fS", MatchCase.IGNORE, "fileSize") >
+                   score("fS", MatchCase.IGNORE, "fsck"));
+    }
+
+    /** The f of the text is on the f of fileSize, and on the F of FSTAB. */
+    @Test
+    void aLetterInTheCaseOfTheTextCountsMoreThanOneFragmentLess() {
+        assertTrue(score("fS", MatchCase.IGNORE, "fileSize") >
+                   score("fS", MatchCase.IGNORE, "FSTAB"));
+    }
+
+    @Test
+    void aWordStartsMatchInsideANumberStartsNoWord() {
+        assertTrue(score("34", MatchCase.IGNORE, "1234") <
+                   score("34", MatchCase.IGNORE, "12 34"));
+    }
+
+    @Test
+    void eachDigitThatAWordStartsMatchSkipsIsOneWord() {
+        assertTrue(score("ab", MatchCase.IGNORE, "a 1 b") >
+                   score("ab", MatchCase.IGNORE, "a 12 b"));
+    }
+
+    /** The C of URLConnection starts a word, as the C of UrlConnection. */
+    @Test
+    void theLastUppercaseLetterBeforeALowercaseLetterStartsAWordOfTheScore() {
+        assertEquals(score("uc", MatchCase.IGNORE, "URLConnection"),
+                score("uc", MatchCase.IGNORE, "UrlConnection"));
+    }
+
+    /** The preference cases of NameUtilMatchingTest of IntelliJ IDEA, the name that scores less
+     *  first, without the cases for the start and the end of the name. */
+    @Test
+    void theScoreHasThePreferencesOfIntelliJIdea() {
+        List<List<String>> cases = List.of(
+                List.of("jscote", "JsfCompletionTest", "JSCompletionTest"),
+                List.of("boo", "Boolean", "boolean"),
+                List.of("Boo", "boolean", "Boolean"),
+                List.of("cL", "class", "coreLoader"),
+                List.of("cL", "class", "classLoader"),
+                List.of("inse", "InstrumentationError", "intSet"),
+                List.of("String", "STRING", "String"),
+                List.of("*String", "STRING", "String"),
+                List.of("*psfi", "PsiJavaFileBaseImpl", "PsiFileImpl"),
+                List.of(" fb", "FooBar", "_fooBar"),
+                List.of("*foo", "barFoo", "foobar"),
+                List.of("*fo", "barfoo", "barFoo"),
+                List.of("*fo", "barfoo", "foo"),
+                List.of("*fo", "asdfo", "Foo"),
+                List.of(" sto", "StackOverflowError", "ArrayStoreException"),
+                List.of(" boo", "Boolean", "boolean"),
+                List.of(" Boo", "boolean", "Boolean"),
+                List.of("ob", "oci_bind_array_by_name", "obj"),
+                List.of("*ap", "add_profile", "application"),
+                List.of("*les", "configureByFiles", "getLookupElementStrings"),
+                List.of("*ea", "LEADING", "NORTH_EAST"),
+                List.of("*Icon", "isControlKeyDown", "getErrorIcon"),
+                List.of("*icon", "isControlKeyDown", "getErrorIcon"),
+                List.of("*Icon", "getInitControl", "getErrorIcon"),
+                List.of("*icon", "getInitControl", "getErrorIcon"),
+                List.of("CBP", "CustomProcessBP", "ComputationBatchProcess"),
+                List.of("*mappablejs", "mappable-js.scope.js", "MappableJs.js"),
+                List.of("GEN", "GetName", "GetExtendedName"),
+                List.of("*GEN", "GetName", "GetExtendedName"));
+        for (List<String> preferenceCase : cases)
+            assertTrue(score(preferenceCase.get(0), MatchCase.IGNORE, preferenceCase.get(1)) <
+                       score(preferenceCase.get(0), MatchCase.IGNORE, preferenceCase.get(2)),
+                    preferenceCase.toString());
+        assertEquals(score("en", MatchCase.IGNORE, "ENABLED"), score("en", MatchCase.IGNORE, "Enum"));
+        assertEquals(score("PropComp", MatchCase.IGNORE, "PropertyComponent"),
+                score("PropComp", MatchCase.IGNORE, "PropertiesComponent"));
+    }
+
+    private static int score(String pattern, MatchCase matchCase, String text) {
+        return wordStarts(pattern, matchCase).matches(text).getFirst().score();
     }
 
 }

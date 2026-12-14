@@ -290,7 +290,7 @@ public class RecognizedText {
         return elements;
     }
 
-    public record TextMatch(Rectangle matchCell, List<Rectangle> fragmentCells) {
+    public record TextMatch(Rectangle matchCell, List<Rectangle> fragmentCells, int score) {
     }
 
     public List<TextMatch> textMatches(MatchPattern matchPattern) {
@@ -308,7 +308,7 @@ public class RecognizedText {
                                      fragment.endIndex()))
                              .filter(Objects::nonNull)
                              .toList();
-                textMatches.add(new TextMatch(matchCell, fragmentCells));
+                textMatches.add(new TextMatch(matchCell, fragmentCells, match.score()));
             }
         return textMatches;
     }

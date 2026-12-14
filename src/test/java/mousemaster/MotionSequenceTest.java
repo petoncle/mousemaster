@@ -1293,6 +1293,20 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 7), harness.target());
     }
 
+    /**
+     * The fs of offset is inside a word: the search goes first to File System, which starts a
+     * word. n then goes to the next match on the screen.
+     */
+    @Test
+    void aSearchGoesFirstToAMatchOfTheBestScore() throws IOException {
+        List<String> page = List.of("an offset", "the File System");
+        MousemasterHarness harness = open(page, 0, 0);
+        harness.keys("/ f s enter");
+        assertEquals(middle(page, 1, 4), harness.target());
+        harness.keys("n");
+        assertEquals(middle(page, 0, 5), harness.target());
+    }
+
     /** T and b start The and brown. In the second line, the t of It is inside the word. */
     @Test
     void slashSearchesByTheStartsOfTheWords() throws IOException {

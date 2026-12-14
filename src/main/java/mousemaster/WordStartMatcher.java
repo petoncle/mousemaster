@@ -6,12 +6,8 @@ import mousemaster.MatchPattern.Fragment;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The syntax word-starts: a match has the pattern in one fragment anywhere, or in fragments that
- * each start a word of the line, in order. fs finds File System, fileSize, font-size and offset,
- * not files. These are the rules of the speed search of the lists of IntelliJ IDEA, and of its
- * Go to Class and Go to File (MinusculeMatcherImpl, with a * before the pattern).
- */
+/** The rules of the speed search of IntelliJ IDEA (MinusculeMatcherImpl, with a * before the
+ *  pattern), and its score. */
 final class WordStartMatcher {
 
     private final char[] pattern;
@@ -77,20 +73,24 @@ final class WordStartMatcher {
         List<Match> matches = new ArrayList<>();
         int from = lineStart;
         while (line.hasMeaningfulCharacters(from)) {
-            Match lineMatch = null;
-            for (int index = from; index < lineEnd &&
-                                   (lineMatch == null || index < lineMatch.endIndex()); index++) {
-                Match indexMatch = line.matchAt(index);
-                if (indexMatch != null &&
-                    (lineMatch == null || indexMatch.endIndex() < lineMatch.endIndex() ||
-                     indexMatch.endIndex() == lineMatch.endIndex() &&
-                     (line.wordStart(index) || !line.wordStart(lineMatch.startIndex()))))
-                    lineMatch = indexMatch;
+            List<Fragment> lineFragments = null;
+            for (int index = from;
+                 index < lineEnd &&
+                 (lineFragments == null || index < lineFragments.getLast().endIndex());
+                 index++) {
+                List<Fragment> indexFragments = line.fragmentsAt(index);
+                if (indexFragments != null &&
+                    (lineFragments == null ||
+                     indexFragments.getLast().endIndex() < lineFragments.getLast().endIndex() ||
+                     indexFragments.getLast().endIndex() == lineFragments.getLast().endIndex() &&
+                     (line.wordStart(index) ||
+                      !line.wordStart(lineFragments.getFirst().startIndex()))))
+                    lineFragments = indexFragments;
             }
-            if (lineMatch == null)
+            if (lineFragments == null)
                 break;
-            matches.add(lineMatch);
-            from = lineMatch.endIndex();
+            matches.add(new Match(lineFragments, line.score(lineFragments)));
+            from = lineFragments.getLast().endIndex();
         }
         return matches;
     }
@@ -128,6 +128,28 @@ final class WordStartMatcher {
 
     private boolean upperCaseOrDigit(int patternIndex) {
         return upperCase[patternIndex] || Character.isDigit(pattern[patternIndex]);
+    }
+
+    private int patternIndexOf(char character, int from) {
+        for (int patternIndex = from; patternIndex < pattern.length; patternIndex++)
+            if (equalsIgnoreCase(pattern[patternIndex], character))
+                return patternIndex;
+        return -1;
+    }
+
+    /** evaluateCaseMatching of IntelliJ IDEA. */
+    private int characterScore(int patternIndex, char character, boolean afterGap,
+                               boolean wordStart, boolean wordStartMatchedUpperCase) {
+        // Nothing in the pattern asks for that word.
+        if (afterGap && wordStart && lowerCase[patternIndex])
+            return -10;
+        if (character == pattern[patternIndex]) {
+            // The user pressed Shift for that letter.
+            if (upperCase[patternIndex])
+                return 50;
+            return wordStart ? 1 : 0;
+        }
+        return wordStart || lowerCase[patternIndex] && wordStartMatchedUpperCase ? -1 : 0;
     }
 
     private boolean canStartAWord(int patternIndex) {
@@ -180,15 +202,83 @@ final class WordStartMatcher {
             return true;
         }
 
-        /** The match whose first fragment starts at index, or null. */
-        private Match matchAt(int index) {
+        private List<Fragment> fragmentsAt(int index) {
             int patternIndex = firstPatternIndex;
             int length = occursAt(patternIndex, index) && fragmentCanStart(patternIndex, index) ?
                     longestFragmentLength(patternIndex, index) : 0;
             List<Fragment> reversedFragments =
                     length == 0 ? null : fromLongestFragment(patternIndex, index, length);
-            return reversedFragments == null ? null :
-                    new Match(List.copyOf(reversedFragments.reversed()));
+            return reversedFragments == null ? null : List.copyOf(reversedFragments.reversed());
+        }
+
+        /** calculateHumpedMatchingScore of IntelliJ IDEA, with the line as the name. It leaves out
+         *  the start and the end of the name, hard separators and the case of the first letter. */
+        private int score(List<Fragment> fragments) {
+            int characterScore = 0;
+            int patternIndex = -1;
+            int skippedWordCount = 0;
+            int nextWordStart = start;
+            boolean wordStartMatchedUpperCase = false;
+            for (int fragmentIndex = 0; fragmentIndex < fragments.size(); fragmentIndex++) {
+                Fragment fragment = fragments.get(fragmentIndex);
+                for (int index = fragment.startIndex(); index < fragment.endIndex(); index++) {
+                    boolean afterGap = index == fragment.startIndex() && fragmentIndex > 0;
+                    boolean wordStart = false;
+                    while (nextWordStart <= index) {
+                        if (nextWordStart == index)
+                            wordStart = true;
+                        else if (afterGap)
+                            skippedWordCount++;
+                        // Each digit is a word.
+                        nextWordStart = Character.isDigit(text.charAt(nextWordStart)) ?
+                                nextWordStart + 1 : nextWord(nextWordStart);
+                    }
+                    char character = text.charAt(index);
+                    patternIndex = patternIndexOf(character, patternIndex + 1);
+                    if (patternIndex < 0)
+                        break;
+                    if (wordStart)
+                        wordStartMatchedUpperCase =
+                                character == pattern[patternIndex] && upperCase[patternIndex];
+                    characterScore += characterScore(patternIndex, character, afterGap,
+                            wordStart, wordStartMatchedUpperCase);
+                }
+            }
+            int startIndex = fragments.getFirst().startIndex();
+            boolean matchStartsAWord = startIndex == start ||
+                                       wordStart(startIndex) && !wordStart(startIndex - 1);
+            return (matchStartsAWord ? 1000 : 0) + characterScore - fragments.size() -
+                   skippedWordCount * 10;
+        }
+
+        /** nextWord of IntelliJ IDEA. */
+        private int nextWord(int index) {
+            int character = Character.codePointAt(text, index);
+            int characterLength = Character.charCount(character);
+            if (!Character.isLetterOrDigit(character))
+                return index + characterLength;
+            int next = index;
+            while (next < end && Character.isDigit(Character.codePointAt(text, next)))
+                next += Character.charCount(Character.codePointAt(text, next));
+            if (next > index)
+                return next;
+            while (next < end && Character.isUpperCase(Character.codePointAt(text, next)))
+                next += Character.charCount(Character.codePointAt(text, next));
+            if (next > index + characterLength) {
+                // The last uppercase letter before a lowercase letter starts the next word.
+                if (next == end || !Character.isLetter(Character.codePointAt(text, next)))
+                    return next;
+                return next - Character.charCount(Character.codePointBefore(text, next));
+            }
+            if (next == index)
+                next += characterLength;
+            while (next < end) {
+                int codePoint = Character.codePointAt(text, next);
+                if (!Character.isLetter(codePoint) || wordStart(next))
+                    break;
+                next += Character.charCount(codePoint);
+            }
+            return next;
         }
 
         private boolean occursAt(int patternIndex, int index) {

@@ -310,10 +310,11 @@ class RecognizedTextTest {
     void theCellOfAWordStartsMatchHasTheCharactersBetweenItsFragments() {
         RecognizedText text =
                 new RecognizedText(List.of(MousemasterHarness.block(0, 0, "File System")));
-        assertEquals(List.of(new RecognizedText.TextMatch(new Rectangle(0, 0, 60, 20),
-                        List.of(new Rectangle(0, 0, 10, 20), new Rectangle(50, 0, 10, 20)))),
-                text.textMatches(new MatchPattern("fs", MatchCase.LETTER,
-                        MatchSyntax.WORD_STARTS)));
+        RecognizedText.TextMatch match = text.textMatches(
+                new MatchPattern("fs", MatchCase.LETTER, MatchSyntax.WORD_STARTS)).getFirst();
+        assertEquals(new Rectangle(0, 0, 60, 20), match.matchCell());
+        assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(50, 0, 10, 20)),
+                match.fragmentCells());
     }
 
     @Test

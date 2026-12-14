@@ -17,12 +17,13 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
     public record Fragment(int startIndex, int endIndex) {
     }
 
-    /** A match of word-starts can have several fragments: fs in font-size has f and s. A match of
-     *  another syntax has one. */
-    public record Match(List<Fragment> fragments) {
+    public record Match(
+            /** A word-starts match can have several fragments: fs in font-size has f and s. */
+            List<Fragment> fragments,
+            int score) {
 
         public Match(int startIndex, int endIndex) {
-            this(List.of(new Fragment(startIndex, endIndex)));
+            this(List.of(new Fragment(startIndex, endIndex)), 0);
         }
 
         public int startIndex() {
@@ -164,7 +165,7 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
                                   .map(fragment -> new Fragment(
                                           textIndexes.get(fragment.startIndex()),
                                           textIndexes.get(fragment.endIndex())))
-                                  .toList());
+                                  .toList(), match.score());
         }
 
     }

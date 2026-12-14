@@ -4562,8 +4562,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveTargetToCycledMatch(int offset) {
-        Rectangle cycledCell = cycledMatchCell(overlayTextMatches(), overlayPattern,
-                matchCycleStartPoint, offset);
+        List<TextMatch> matches = overlayTextMatches();
+        int bestScore = matches.stream().mapToInt(TextMatch::score).max().orElse(0);
+        Rectangle cycledCell = cycledMatchCell(
+                matches.stream().filter(match -> match.score() == bestScore).toList(),
+                overlayPattern, matchCycleStartPoint, offset);
         moveTargetTo(cycledCell == null ? matchCycleStartPoint :
                 matchTarget(cycledCell, overlayPattern));
     }
