@@ -90,7 +90,9 @@ public class MacosPlatform implements Platform {
     private ZoomManager zoomManager;
     private IndicatorManager indicatorManager;
     private HintManager hintManager;
+    private static final long FOLLOWING_INDICATOR_ACTIVE_NANOS = 50_000_000L;
     private QPoint lastMousePosition;
+    private long lastMouseMoveNanos = System.nanoTime() - FOLLOWING_INDICATOR_ACTIVE_NANOS;
     private boolean wasPressingPhysicalButton;
     private Pointer autoreleasePool = objectiveC.objc_autoreleasePoolPush();
     private boolean grabPaused;
@@ -234,12 +236,14 @@ public class MacosPlatform implements Platform {
         QPoint mousePosition = mouse.findMousePosition();
         if (!mousePosition.equals(lastMousePosition)) {
             lastMousePosition = mousePosition;
+            lastMouseMoveNanos = System.nanoTime();
             for (MousePositionListener listener : mousePositionListeners)
                 listener.mouseMoved(mousePosition.x(), mousePosition.y());
         }
         // Every iteration, not only on a move: the cursor also changes shape where the mouse
         // stands, and an arrow becoming an I-beam moves the center the indicator sits on.
-        overlay.repositionIndicator(mousePosition);
+        if (overlay.repositionIndicator(mousePosition))
+            QtManager.processEvents();
         // So that a shift click works while shift is being eaten. The Windows mouse hook
         // does this on the button event; here the button state is polled with the position.
         boolean pressingPhysicalButton = mouse.pressingPhysicalButton();
@@ -250,11 +254,13 @@ public class MacosPlatform implements Platform {
             keyboardManager.regurgitatePressedKeys();
         }
         wasPressingPhysicalButton = pressingPhysicalButton;
+        boolean followingIndicatorMoving = overlay.hasFollowingIndicator() &&
+                (System.nanoTime() - lastMouseMoveNanos) < FOLLOWING_INDICATOR_ACTIVE_NANOS;
         long sleepMillis =
                 overlay.hintTransitionAnimating() || zoomManager.animating() ||
                 indicatorManager.animating() || hintManager.waitingForUiElements() ||
                 hintManager.hotspotsMoving() || overlay.hintMeshBuildPending() ||
-                macroPlayer.playingParallel() ? 1 : 10;
+                macroPlayer.playingParallel() || followingIndicatorMoving ? 1 : 10;
         KeyEvent keyEvent = keyEventQueue.poll(sleepMillis, TimeUnit.MILLISECONDS);
         if (keyEvent != null)
             keyEventQueue.addFirst(keyEvent);
