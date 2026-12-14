@@ -220,6 +220,7 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
 | `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
 | `virtual-key.vimwordstartssearch` | `pressed`                                         | `/` and `?` search by the starts of the words ([word-starts](#word-starts)). With `released`, they search a regular expression. `*` and `#` always search a regular expression. |
+| `virtual-key.vimscreenarea`       | `released`                                        | With `pressed`, the vim mode and its text hints read the text of the active screen, not only of the active window. The bar and the cards go to the screen too. |
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
 | `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
 | `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |
@@ -433,7 +434,8 @@ normal-mode.stop-wheel.down=-n
     text moved at the last scroll in the active window. It is made of the blocks of text that have a
     word that moved with the scroll, before and after the scroll. A title bar, a toolbar, a side
     panel or a status bar does not move, so it is not in the viewport. The viewport counts only
-    while the target is in it, and until the area or the active window changes. While it counts, a
+    while the target is in it, and until another window is active, or the active window moves or
+    changes its size. While it counts, a
     [point of the text](#points-of-the-text) and a nudge by `cell` move the target only to the text
     of the viewport. The [range](#the-range) has only that text. A pattern matches all the text of
     the area. A nudge by `cell` with `ocr-unit=block` can leave the viewport.

@@ -145,8 +145,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** The second nudge of a wheel-to starts from the offset of the first. */
     private Offset nudgeTextOffset;
     private Rectangle lastScrolledViewport;
-    private Rectangle lastScrolledViewportArea;
     private long lastScrolledViewportWindowId;
+    private Rectangle lastScrolledViewportWindowRectangle;
     private String copiedText = "";
     private List<Rectangle> lastCopyLineRectangles = List.of();
     private Point rangeOtherEnd;
@@ -2361,16 +2361,16 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (movedTextRectangle == null)
             return;
         lastScrolledViewport = movedTextRectangle.intersection(uiElementQueryArea);
-        lastScrolledViewportArea = uiElementQueryArea;
         lastScrolledViewportWindowId = overlay.activeWindowId();
+        lastScrolledViewportWindowRectangle = overlay.activeWindowRectangle();
     }
 
     /** Null when the target is not in it: a window can have more than one panel that scrolls. */
     private Rectangle viewport() {
         Point target = target();
         return lastScrolledViewport != null &&
-               lastScrolledViewportArea.equals(uiElementQueryArea) &&
                lastScrolledViewportWindowId == overlay.activeWindowId() &&
+               lastScrolledViewportWindowRectangle.equals(overlay.activeWindowRectangle()) &&
                lastScrolledViewport.contains(target.x(), target.y()) ? lastScrolledViewport : null;
     }
 

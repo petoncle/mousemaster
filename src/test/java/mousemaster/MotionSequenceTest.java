@@ -2168,6 +2168,52 @@ class MotionSequenceTest {
         assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").enabled());
     }
 
+    /** far is in the right half of the screen, outside the active window. */
+    @Test
+    void withVimscreenareaASearchFindsTheTextOfTheWholeScreen() throws IOException {
+        for (boolean screenArea : List.of(false, true)) {
+            MousemasterHarness harness = halfWindowHarness(screenArea, "v");
+            harness.keys("/ f a r enter");
+            assertEquals(screenArea ? new Point(1205, 10) : new Point(5, 10), harness.target(),
+                    "vimscreenarea " + screenArea);
+        }
+    }
+
+    @Test
+    void withVimscreenareaTheTextHintsAreOnTheTextOfTheWholeScreen() throws IOException {
+        for (boolean screenArea : List.of(false, true)) {
+            MousemasterHarness harness = halfWindowHarness(screenArea, "t");
+            assertEquals(screenArea, harness.hintMesh().hints().stream()
+                            .anyMatch(hint -> hint.elementRectangle().x() >= 1200),
+                    "vimscreenarea " + screenArea);
+        }
+    }
+
+    @Test
+    void withVimscreenareaTheBarIsAtTheBottomOfTheScreen() throws IOException {
+        for (boolean screenArea : List.of(false, true))
+            assertEquals(screenArea ?
+                            IndicatorPosition.PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT :
+                            IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT,
+                    halfWindowHarness(screenArea, "v").drawnIndicator().layerByName()
+                                                      .get("bar-indicator").position(),
+                    "vimscreenarea " + screenArea);
+    }
+
+    /** The active window is the left half of the screen. Ctrl+Shift and the key open the mode. */
+    private static MousemasterHarness halfWindowHarness(boolean screenArea, String modeKey)
+            throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) + "\n" +
+                (screenArea ? "virtual-key.vimscreenarea=pressed\n" : ""));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of(
+                MousemasterHarness.block(0, 0, "near"), MousemasterHarness.block(1200, 0, "far")));
+        harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift " + modeKey + " -leftshift -leftctrl wait-100");
+        return harness;
+    }
+
     /** The target after the keys, in a harness that opens on the character. */
     private static Point targetAfter(List<String> lines, int lineIndex, int characterIndex,
                                      String keys) throws IOException {

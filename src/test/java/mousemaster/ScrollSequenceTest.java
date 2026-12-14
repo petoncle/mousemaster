@@ -3,6 +3,7 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -649,6 +650,29 @@ class ScrollSequenceTest {
         assertEquals(new Point(5, 550), harness.target());
         harness.keys("L wait-100");
         assertEquals(new Point(5, 1050), harness.target());
+    }
+
+    /** L goes to the last line of the page, and without the viewport to the status bar. */
+    @Test
+    void theViewportEndsWhenItsWindowMovesOrChangesItsSize() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\nvirtual-key.vimscreenarea=pressed\n");
+        Rectangle windowRectangle = new Rectangle(0, 0, 1920, 1080);
+        for (Rectangle newWindowRectangle : List.of(windowRectangle,
+                new Rectangle(10, 0, 1920, 1080), new Rectangle(0, 0, 1900, 1080))) {
+            MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+            harness.activateWindow(windowRectangle, 7);
+            harness.showPage(List.of("tabs", "address"), page, List.of("status"),
+                    browserNotchPixelCount, false);
+            harness.moveMouse(5, 570);
+            harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100 " +
+                         "+leftctrl d -leftctrl wait-600");
+            harness.activateWindow(newWindowRectangle, 7);
+            harness.keys("L wait-100");
+            assertEquals(newWindowRectangle.equals(windowRectangle) ? 1050 : 1070,
+                    harness.target().y(), newWindowRectangle.toString());
+        }
     }
 
     @Test
