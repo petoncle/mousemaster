@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MotionSequenceTest {
 
+    private static final String regularExpressionSearch =
+            "virtual-key.vimwordstartssearch=released";
     private static final List<String> prose = List.of(
             "The quick brown fox jumps over the lazy dog.",
             "It was the best of times, it was the worst",
@@ -1153,9 +1155,10 @@ class MotionSequenceTest {
 
     @Test
     void aSearchOfASpaceGoesToTheGapInItsDirection() throws IOException {
-        assertEquals(blankMiddle(blanks, 0, 1), targetAfter(blanks, 0, 0, "/ space enter"));
-        assertEquals(blankMiddle(blanks, 0, 4),
-                targetAfter(blanks, 0, 8, "+leftshift / -leftshift space enter"));
+        assertEquals(blankMiddle(blanks, 0, 1),
+                targetAfter(regularExpressionSearch, blanks, 0, 0, "/ space enter"));
+        assertEquals(blankMiddle(blanks, 0, 4), targetAfter(regularExpressionSearch, blanks, 0, 8,
+                "+leftshift / -leftshift space enter"));
     }
 
     @Test
@@ -1232,21 +1235,21 @@ class MotionSequenceTest {
     /** A search is a regular expression: vim runs of the same patterns in the vim syntax. */
     @Test
     void aSearchIsARegularExpression() throws IOException {
-        assertEquals(middle(numberedLines, 9, 5),
-                targetAfter(numberedLines, 0, 0, "/ backslash d backslash d enter"));
+        assertEquals(middle(numberedLines, 9, 5), targetAfter(regularExpressionSearch,
+                numberedLines, 0, 0, "/ backslash d backslash d enter"));
     }
 
     /** Without (?i), the uppercase I and T would find no it. */
     @Test
     void anInlineFlagOfASearchIgnoresTheCase() throws IOException {
-        assertEquals(middle(prose, 1, 26), targetAfter(prose, 0, 0,
+        assertEquals(middle(prose, 1, 26), targetAfter(regularExpressionSearch, prose, 0, 0,
                 "/ +leftshift 9 / -leftshift i +leftshift 0 i t -leftshift enter n"));
     }
 
     /** As \zs of vim: the match starts after the lookbehind. */
     @Test
     void aSearchWithALookbehindPutsTheTargetAfterIt() throws IOException {
-        assertEquals(middle(prose, 1, 20), targetAfter(prose, 0, 0,
+        assertEquals(middle(prose, 1, 20), targetAfter(regularExpressionSearch, prose, 0, 0,
                 "/ +leftshift 9 / , -leftshift = t +leftshift 0 -leftshift i m e s enter"));
     }
 
@@ -1290,13 +1293,10 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 7), harness.target());
     }
 
-    /**
-     * With vimwordstartssearch, T and b start The and brown. In the second line, the t of It is
-     * inside the word.
-     */
+    /** T and b start The and brown. In the second line, the t of It is inside the word. */
     @Test
-    void slashSearchesByTheStartsOfTheWordsWithVimwordstartssearch() throws IOException {
-        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+    void slashSearchesByTheStartsOfTheWords() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t b enter");
         assertEquals(middle(prose, 1, 7), harness.target());
         harness.keys("n");
@@ -1306,15 +1306,16 @@ class MotionSequenceTest {
     /** th also matches as a regular expression: n of a regular expression does not also run. */
     @Test
     void nOfAWordStartsSearchGoesToTheNextMatchOnce() throws IOException {
-        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t h enter n");
         assertEquals(middle(prose, 1, 7), harness.target());
     }
 
-    /** With vimwordstartssearch released again, t.e finds the twe of between. */
+    /** With vimwordstartssearch released, t.e finds the twe of between. */
     @Test
     void aSearchAfterAReleaseOfVimwordstartssearchIsARegularExpression() throws IOException {
-        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        MousemasterHarness harness = open(
+                "vim-mode.macro.regularexpressionsearch=+f13 -> ~vimwordstartssearch", prose, 0, 0);
         harness.keys("/ t b enter f13 / t . e enter n");
         assertEquals(middle(prose, 3, 20), harness.target());
     }
@@ -1322,12 +1323,12 @@ class MotionSequenceTest {
     /** As a regular expression, tb has no match. Ctrl+G does not also go to the next match of
      *  th as a regular expression. */
     @Test
-    void ctrlGWithVimwordstartssearchGoesToTheNextMatchByTheStartsOfTheWords()
+    void ctrlGGoesToTheNextMatchByTheStartsOfTheWords()
             throws IOException {
         for (Map.Entry<String, Point> keysAndTarget : Map.of(
                 "/ t b +leftctrl g -leftctrl enter", middle(prose, 0, 0),
                 "/ t h +leftctrl g -leftctrl enter", middle(prose, 1, 7)).entrySet()) {
-            MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+            MousemasterHarness harness = open(prose, 0, 0);
             harness.keys(keysAndTarget.getKey());
             assertEquals(keysAndTarget.getValue(), harness.target(), keysAndTarget.getKey());
         }
@@ -1335,8 +1336,8 @@ class MotionSequenceTest {
 
     /** * searches \bthe\b: by the starts of the words, it has no match. */
     @Test
-    void starWithVimwordstartssearchMakesNUseARegularExpression() throws IOException {
-        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+    void starMakesNUseARegularExpression() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t b enter +leftshift 8 -leftshift n");
         assertEquals(middle(prose, 0, 0), harness.target());
     }
@@ -1347,7 +1348,7 @@ class MotionSequenceTest {
         for (Map.Entry<String, Point> keysAndTarget : Map.of(
                 "/ x esc n", middle(prose, 0, 0),
                 "/ enter n", middle(prose, 0, 31)).entrySet()) {
-            MousemasterHarness harness = openWithWordStartsSearch(prose, 1, 7);
+            MousemasterHarness harness = open(prose, 1, 7);
             harness.keys("+leftshift 8 -leftshift " + keysAndTarget.getKey());
             assertEquals(keysAndTarget.getValue(), harness.target(), keysAndTarget.getKey());
         }
@@ -1359,7 +1360,7 @@ class MotionSequenceTest {
         for (Map.Entry<String, Point> keysAndTarget : Map.of(
                 "/ t h enter / enter", middle(prose, 1, 7),
                 "/ t h enter +leftshift / -leftshift enter", middle(prose, 0, 0)).entrySet()) {
-            MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+            MousemasterHarness harness = open(prose, 0, 0);
             harness.keys(keysAndTarget.getKey());
             assertEquals(keysAndTarget.getValue(), harness.target(), keysAndTarget.getKey());
         }
@@ -1368,7 +1369,7 @@ class MotionSequenceTest {
     /** The marks are on T and b of The quick brown, and on t and b of the best. */
     @Test
     void theMarksOfAWordStartsSearchAreOnTheFragmentsOfEachMatch() throws IOException {
-        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t b enter");
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(100, 0, 10, 20),
                         new Rectangle(70, 20, 10, 20), new Rectangle(110, 20, 10, 20)),
@@ -1377,7 +1378,7 @@ class MotionSequenceTest {
 
     @Test
     void gThenAThenCClicksEachMatchOfAWordStartsSearch() throws IOException {
-        MousemasterHarness harness = openWithWordStartsSearch(prose, 0, 0);
+        MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t b enter g a c wait-500");
         assertEquals(List.of(middle(prose, 0, 5), middle(prose, 0, 5), middle(prose, 1, 9),
                 middle(prose, 1, 9)), harness.leftButtonPoints());
@@ -2094,9 +2095,9 @@ class MotionSequenceTest {
         assertEquals("<table cellpadding=3><tr><td>/<span class=field>"
                      + "t<span id=caret>&nbsp;</span></span></table>",
                 statusText(harness));
-        harness.keys("q");
+        harness.keys("x");
         assertEquals("<table cellpadding=3><tr><td>/<span class=field>"
-                     + "tq<span id=caret>&nbsp;</span></span> — not found</table>",
+                     + "tx<span id=caret>&nbsp;</span></span> — not found</table>",
                 statusText(harness));
     }
 
@@ -2156,7 +2157,12 @@ class MotionSequenceTest {
     /** The target after the keys, in a harness that opens on the character. */
     private static Point targetAfter(List<String> lines, int lineIndex, int characterIndex,
                                      String keys) throws IOException {
-        MousemasterHarness harness = open(lines, lineIndex, characterIndex);
+        return targetAfter("", lines, lineIndex, characterIndex, keys);
+    }
+
+    private static Point targetAfter(String properties, List<String> lines, int lineIndex,
+                                     int characterIndex, String keys) throws IOException {
+        MousemasterHarness harness = open(properties, lines, lineIndex, characterIndex);
         harness.keys(keys + " wait-100");
         return harness.target();
     }
@@ -2197,17 +2203,11 @@ class MotionSequenceTest {
         return openBlocks(List.of(block(lines)), (int) middle.x(), (int) middle.y());
     }
 
-    /**
-     * A harness after Ctrl+Shift+V, with / and ? that search by the starts of the words. F13
-     * releases vimwordstartssearch.
-     */
-    private static MousemasterHarness openWithWordStartsSearch(List<String> lines, int lineIndex,
-                                                               int characterIndex)
-            throws IOException {
+    private static MousemasterHarness open(String properties, List<String> lines, int lineIndex,
+                                           int characterIndex) throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(
-                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
-                "\nvirtual-key.vimwordstartssearch=pressed\n" +
-                "vim-mode.macro.regularexpressionsearch=+f13 -> ~vimwordstartssearch\n");
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) + "\n" +
+                properties + "\n");
         MousemasterHarness harness =
                 new MousemasterHarness(configurationPath, List.of(block(lines)));
         Point middle = middle(lines, lineIndex, characterIndex);
@@ -2219,15 +2219,7 @@ class MotionSequenceTest {
     /** A harness after Ctrl+Shift+V with the mouse on the first character of the page. */
     private static MousemasterHarness openOnLayout(String keyboardLayout, List<String> page)
             throws IOException {
-        Path configurationPath = MousemasterHarness.configurationFile(
-                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
-                "\nforced-active-keyboard-layout=" + keyboardLayout + "\n");
-        MousemasterHarness harness =
-                new MousemasterHarness(configurationPath, List.of(block(page)));
-        Point middle = middle(page, 0, 0);
-        harness.moveMouse((int) middle.x(), (int) middle.y());
-        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl");
-        return harness;
+        return open("forced-active-keyboard-layout=" + keyboardLayout, page, 0, 0);
     }
 
     private static TextBlock block(List<String> lines) {

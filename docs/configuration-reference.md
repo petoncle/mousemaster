@@ -219,7 +219,7 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimrecordingkey`    | `vimletter vimdigit`                                  | The keys that name a recording after `q` and `@`.                      |
 | `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
 | `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
-| `virtual-key.vimwordstartssearch` | `released`                                        | With `pressed`, `/` and `?` search by the starts of the words ([word-starts](#word-starts)). `*` and `#` still search a regular expression. |
+| `virtual-key.vimwordstartssearch` | `pressed`                                         | `/` and `?` search by the starts of the words ([word-starts](#word-starts)). With `released`, they search a regular expression. `*` and `#` always search a regular expression. |
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
 | `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
 | `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |

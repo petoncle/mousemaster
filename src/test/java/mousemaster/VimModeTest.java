@@ -70,9 +70,9 @@ class VimModeTest {
 
     @Test
     void aVirtualKeyOfTheConfigurationReplacesTheVirtualKeyOfTheVimMode() {
-        assertTrue(parse("idle-mode.to.vim-mode=+v", "virtual-key.vimwordstartssearch=pressed")
+        assertTrue(parse("idle-mode.to.vim-mode=+v", "virtual-key.vimwordstartssearch=released")
                 .initiallyPressedVirtualKeys().stream()
-                .anyMatch(key -> key.name().equals("vimwordstartssearch")));
+                .noneMatch(key -> key.name().equals("vimwordstartssearch")));
     }
 
     @Test
