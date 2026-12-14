@@ -18,7 +18,7 @@ class WheelNudgeTest {
     /** The correction scrolls 100 pixels of the 150 that are left, and no more. */
     @Test
     void aNudgeCorrectsItsDistanceOneTimeWithTheMeasuredRatio() {
-        WheelNudge nudge = new WheelNudge(750, proportionalRatio, 0, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, proportionalRatio, 0);
         assertEquals(300, nudge.start());
         assertEquals(75, nudge.advance(600d));
         assertEquals(0, nudge.advance(100d));
@@ -27,7 +27,7 @@ class WheelNudgeTest {
 
     @Test
     void aDistanceWithinTheAllowedErrorGetsNoCorrection() {
-        WheelNudge nudge = new WheelNudge(750, proportionalRatio, 0, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, proportionalRatio, 0);
         assertEquals(300, nudge.start());
         assertEquals(0, nudge.advance(745d));
     }
@@ -35,7 +35,7 @@ class WheelNudgeTest {
     /** 400 units scroll 800 pixels: the 200 pixels that are left are 100 units, not 75. */
     @Test
     void theUnitsOfAnAddedDistanceCountInTheMeasuredRatio() {
-        WheelNudge nudge = new WheelNudge(750, proportionalRatio, 0, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, proportionalRatio, 0);
         assertEquals(300, nudge.start());
         assertEquals(100, nudge.addDistance(250));
         assertEquals(100, nudge.advance(800d));
@@ -44,7 +44,7 @@ class WheelNudgeTest {
     /** The estimate is 1.4 pixels for a unit: 56 pixels are 40 units. */
     @Test
     void anUnmeasuredNudgeSendsAnAddedDistanceAtOnce() {
-        WheelNudge nudge = new WheelNudge(750, null, 1.4, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, null, 1.4);
         nudge.stopMeasuring();
         assertEquals(60, nudge.start());
         assertEquals(40, nudge.addDistance(56));
@@ -53,20 +53,20 @@ class WheelNudgeTest {
     /** The estimate is 1.4 pixels for a unit. */
     @Test
     void theFirstScrollOfAShortDistanceIsLessThanHalfANotch() {
-        assertEquals(40, new WheelNudge(56, null, 1.4, allowedErrorPixelCount).start());
+        assertEquals(40, nudge(56, null, 1.4).start());
     }
 
     /** Windows gives -1 lines for its setting of one screen at a time. */
     @Test
     void aNegativeEstimateGivesHalfANotch() {
         assertEquals(60,
-                new WheelNudge(56, null, -1 / 6d, allowedErrorPixelCount).start());
+                nudge(56, null, -1 / 6d).start());
     }
 
     /** The rest is 597 pixels: four notches, not 468 units. */
     @Test
     void theRestInAnAppOfWholeNotchesIsWholeNotches() {
-        WheelNudge nudge = new WheelNudge(750, null, 1.3, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, null, 1.3);
         assertEquals(60, nudge.start());
         assertEquals(60, nudge.advance(0d));
         assertEquals(480, nudge.advance(153d));
@@ -74,21 +74,21 @@ class WheelNudgeTest {
 
     @Test
     void aShortDistanceInAnAppOfWholeNotchesScrollsOneNotch() {
-        assertEquals(120, new WheelNudge(51, wholeNotchRatio, 0, allowedErrorPixelCount)
+        assertEquals(120, nudge(51, wholeNotchRatio, 0)
                 .start());
     }
 
     /** Five notches scroll 63 pixels too far: the nearest number of notches to correct is 0. */
     @Test
     void aCorrectionOfLessThanHalfANotchIsNone() {
-        WheelNudge nudge = new WheelNudge(750, wholeNotchRatio, 0, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, wholeNotchRatio, 0);
         assertEquals(600, nudge.start());
         assertEquals(0, nudge.advance(813d));
     }
 
     @Test
     void aFirstScrollAtTheEndOfTheTextLeavesTheRatioUnknown() {
-        WheelNudge nudge = new WheelNudge(750, null, 1.4, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, null, 1.4);
         assertEquals(60, nudge.start());
         assertEquals(60, nudge.advance(0d));
         assertEquals(0, nudge.advance(0d));
@@ -97,10 +97,17 @@ class WheelNudgeTest {
 
     @Test
     void aFailedMeasureIsNotAScrollOfNothing() {
-        WheelNudge nudge = new WheelNudge(750, null, 1.4, allowedErrorPixelCount);
+        WheelNudge nudge = nudge(750, null, 1.4);
         assertEquals(60, nudge.start());
         assertEquals(0, nudge.advance(null));
         assertFalse(nudge.scrolledNothing());
+    }
+
+
+    private static WheelNudge nudge(double askedPixelCount, WheelRatio ratio,
+                                    double estimatedUnitPixelCount) {
+        return new WheelNudge(false, true, null, null, TargetFollows.TEXT, askedPixelCount,
+                ratio, estimatedUnitPixelCount, allowedErrorPixelCount);
     }
 
 }

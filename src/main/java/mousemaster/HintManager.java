@@ -141,7 +141,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private ScreenChangeWait screenChangeWait;
     private Rectangle screenChangeWaitArea;
     private long lastSentButtonEventCount;
-    private TargetFollows scrollTargetFollows;
+    /** The second nudge of a wheel-to starts from the offset of the first. */
     private Offset nudgeTextOffset;
     private Rectangle lastScrolledViewport;
     private Rectangle lastScrolledViewportArea;
@@ -156,11 +156,6 @@ public class HintManager implements ModeListener, MousePositionListener {
     private boolean overlayScanFailed;
     private final Map<App, WheelRatio> wheelRatioByApp = new HashMap<>();
     private WheelNudge wheelNudge;
-    private boolean wheelNudgeHorizontal;
-    private boolean wheelNudgeForward;
-    private App wheelNudgeApp;
-    private Rectangle wheelWindowRectangle;
-    private DesktopCapture wheelWindowCapture;
 
     private record RemainingNudge(MovementConfiguration movement, boolean movesTarget,
                                   boolean horizontal, boolean forward, long cellCount) {
@@ -1996,8 +1991,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     advanceWheelNudge(offset);
                 }
                 else if (offset != null) {
-                    TargetFollows targetFollows = scannedAfterWheel ? scrollTargetFollows :
-                            hintMeshConfiguration.targetFollows();
+                    TargetFollows targetFollows = hintMeshConfiguration.targetFollows();
                     if (targetFollows == TargetFollows.TEXT)
                         moveTargetBy(offset);
                     else if (targetFollows == TargetFollows.PAGE && scannedAfterWheel)
@@ -2055,7 +2049,6 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void mouseWheeled() {
         textEndDirection = null;
-        scrollTargetFollows = currentMode.hintMesh().targetFollows();
         if (wheelNudge != null)
             wheelNudge.stopMeasuring();
         startStillScreenWait();
@@ -2145,7 +2138,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         wheelBy(horizontal,
                 wheelToPixelCount(textBefore, horizontal, viewportPart, overlayArea()) >= 0,
                 horizontal ? textBefore.columnPitch(target()) : textBefore.linePitch(target()));
-        scrollTargetFollows = TargetFollows.NONE;
+        wheelNudge.setTargetFollows(TargetFollows.NONE);
         pendingWheelTo = new PendingWheelTo(horizontal, viewportPart, multiplier, textBefore);
     }
 
@@ -2202,8 +2195,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void wheelBy(boolean horizontal, boolean forward, double askedPixelCount) {
         textEndDirection = null;
-        if (wheelNudge != null && wheelNudgeHorizontal == horizontal &&
-            wheelNudgeForward == forward) {
+        if (wheelNudge != null && wheelNudge.horizontal() == horizontal &&
+            wheelNudge.forward() == forward) {
             int unitCount = wheelNudge.addDistance(askedPixelCount);
             if (unitCount != 0)
                 sendScrollUnits(unitCount);
@@ -2223,19 +2216,15 @@ public class HintManager implements ModeListener, MousePositionListener {
                 mouseManager.scrollUnitIsPixel() ? new WheelRatio(1, false) : null);
         double linePitch = readsText(currentMode.hintMesh()) && !recognizedText.empty() ?
                 recognizedText.linePitch(target()) : 0;
-        wheelNudge = new WheelNudge(askedPixelCount, ratio,
+        wheelNudge = new WheelNudge(horizontal, forward, app, overlay.activeWindowRectangle(),
+                currentMode.hintMesh().targetFollows(), askedPixelCount, ratio,
                 mouseManager.wheelScrollLineCount() * linePitch / WheelNudge.notchUnitCount,
                 linePitch * allowedWheelNudgeErrorLinePitchPercent);
         if (!measured)
             wheelNudge.stopMeasuring();
-        wheelNudgeHorizontal = horizontal;
-        wheelNudgeForward = forward;
-        wheelNudgeApp = app;
-        scrollTargetFollows = currentMode.hintMesh().targetFollows();
         nudgeTextOffset = new Offset(0, 0);
         remainingNudge = null;
         pendingWheelTo = null;
-        wheelWindowRectangle = overlay.activeWindowRectangle();
         sendScrollUnits(wheelNudge.start());
     }
 
@@ -2272,18 +2261,18 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void sendScrollUnits(int unitCount) {
         boolean readsText = readsText(currentMode.hintMesh());
         DesktopCapture windowBand = null;
+        Rectangle window = wheelNudge.windowRectangle();
         if (!readsText) {
-            wheelWindowCapture = capture(wheelWindowRectangle, wheelWindowRectangle.width(),
-                    wheelWindowRectangle.height());
-            windowBand = captureBand(wheelWindowRectangle);
+            wheelNudge.setWindowCapture(capture(window, window.width(), window.height()));
+            windowBand = captureBand(window);
         }
-        mouseManager.wheelBy(wheelNudgeHorizontal, unitCount > 0 == wheelNudgeForward,
+        mouseManager.wheelBy(wheelNudge.horizontal(), unitCount > 0 == wheelNudge.forward(),
                 Math.abs(unitCount));
         if (readsText)
             startStillScreenWait();
         else {
             screenChangeWait = null;
-            stillScreenWaitArea = wheelWindowRectangle;
+            stillScreenWaitArea = window;
             stillScreenWait = new StillScreenWait(windowBand, clock.now());
         }
     }
@@ -2299,28 +2288,29 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private Offset windowTextOffset() {
-        DesktopCapture capture = capture(wheelWindowRectangle, wheelWindowRectangle.width(),
-                wheelWindowRectangle.height());
-        if (capture == null || wheelWindowCapture == null)
+        Rectangle window = wheelNudge.windowRectangle();
+        DesktopCapture capture = capture(window, window.width(), window.height());
+        if (capture == null || wheelNudge.windowCapture() == null)
             return null;
-        return StillScreenWait.offset(wheelWindowCapture, capture, wheelNudgeHorizontal);
+        return StillScreenWait.offset(wheelNudge.windowCapture(), capture,
+                wheelNudge.horizontal());
     }
 
     private void advanceWheelNudge(Offset textOffset) {
         Double scrolledPixelCount = null;
         if (textOffset != null) {
-            int textOffsetPixelCount = wheelNudgeHorizontal ? textOffset.x() : textOffset.y();
-            scrolledPixelCount = (double) (wheelNudgeForward ? -textOffsetPixelCount :
+            int textOffsetPixelCount = wheelNudge.horizontal() ? textOffset.x() : textOffset.y();
+            scrolledPixelCount = (double) (wheelNudge.forward() ? -textOffsetPixelCount :
                     textOffsetPixelCount);
         }
         int unitCount = wheelNudge.advance(scrolledPixelCount);
         if (wheelNudge.ratio() != null)
-            wheelRatioByApp.put(wheelNudgeApp, wheelNudge.ratio());
+            wheelRatioByApp.put(wheelNudge.app(), wheelNudge.ratio());
         if (unitCount != 0)
             sendScrollUnits(unitCount);
         else {
             if (remainingNudge != null && wheelNudge.scrolledNothing())
-                textEndDirection = Direction.of(wheelNudgeHorizontal, wheelNudgeForward);
+                textEndDirection = Direction.of(wheelNudge.horizontal(), wheelNudge.forward());
             if (readsText(currentMode.hintMesh()))
                 moveTargetAfterWheelNudge();
             wheelNudge = null;
@@ -2335,12 +2325,12 @@ public class HintManager implements ModeListener, MousePositionListener {
      */
     private void moveTargetAfterWheelNudge() {
         int unscrolledPixelCount = (int) Math.round(wheelNudge.unscrolledPixelCount());
-        int targetPixelCount = wheelNudgeForward ? unscrolledPixelCount : -unscrolledPixelCount;
-        switch (scrollTargetFollows) {
+        int targetPixelCount = wheelNudge.forward() ? unscrolledPixelCount : -unscrolledPixelCount;
+        switch (wheelNudge.targetFollows()) {
             case TEXT -> moveTargetBy(nudgeTextOffset);
-            case WHEEL -> moveTargetBy(wheelNudgeHorizontal ? new Offset(targetPixelCount, 0) :
+            case WHEEL -> moveTargetBy(wheelNudge.horizontal() ? new Offset(targetPixelCount, 0) :
                     new Offset(0, targetPixelCount));
-            case PAGE -> followPage(wheelNudgeHorizontal, wheelNudgeForward,
+            case PAGE -> followPage(wheelNudge.horizontal(), wheelNudge.forward(),
                     wheelNudge.scrolledNothing(), nudgeTextOffset);
             default -> {
             }

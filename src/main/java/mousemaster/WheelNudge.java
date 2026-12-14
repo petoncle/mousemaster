@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.platform.DesktopCapture;
+
 class WheelNudge {
 
     record WheelRatio(double unitPixelCount, boolean wholeNotches) {
@@ -22,6 +24,12 @@ class WheelNudge {
 
     private enum Scroll {FIRST, REST_OF_THE_NOTCH, REST, CORRECTION}
 
+    private final boolean horizontal;
+    private final boolean forward;
+    private final App app;
+    private final Rectangle windowRectangle;
+    private TargetFollows targetFollows;
+    private DesktopCapture windowCapture;
     private final double allowedErrorPixelCount;
     private final double estimatedUnitPixelCount;
     private double askedPixelCount;
@@ -31,8 +39,14 @@ class WheelNudge {
     private double scrolledPixelCount;
     private boolean measured = true;
 
-    WheelNudge(double askedPixelCount, WheelRatio ratio, double estimatedUnitPixelCount,
-               double allowedErrorPixelCount) {
+    WheelNudge(boolean horizontal, boolean forward, App app, Rectangle windowRectangle,
+               TargetFollows targetFollows, double askedPixelCount, WheelRatio ratio,
+               double estimatedUnitPixelCount, double allowedErrorPixelCount) {
+        this.horizontal = horizontal;
+        this.forward = forward;
+        this.app = app;
+        this.windowRectangle = windowRectangle;
+        this.targetFollows = targetFollows;
         this.askedPixelCount = askedPixelCount;
         this.ratio = ratio;
         this.estimatedUnitPixelCount = estimatedUnitPixelCount;
@@ -112,6 +126,38 @@ class WheelNudge {
 
     WheelRatio ratio() {
         return ratio;
+    }
+
+    boolean horizontal() {
+        return horizontal;
+    }
+
+    boolean forward() {
+        return forward;
+    }
+
+    App app() {
+        return app;
+    }
+
+    Rectangle windowRectangle() {
+        return windowRectangle;
+    }
+
+    TargetFollows targetFollows() {
+        return targetFollows;
+    }
+
+    void setTargetFollows(TargetFollows targetFollows) {
+        this.targetFollows = targetFollows;
+    }
+
+    DesktopCapture windowCapture() {
+        return windowCapture;
+    }
+
+    void setWindowCapture(DesktopCapture windowCapture) {
+        this.windowCapture = windowCapture;
     }
 
     double unscrolledPixelCount() {
