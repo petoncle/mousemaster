@@ -77,6 +77,7 @@ public class MacosPlatform implements Platform {
     /** wait_key blocks on its own thread, so events are handed to the loop thread. */
     private final LinkedBlockingDeque<KeyEvent> keyEventQueue = new LinkedBlockingDeque<>();
     private final ArrayDeque<KeyEvent> injectedKeyEventQueue = new ArrayDeque<>();
+    private final Set<Key> injectedPressedModifiers = new java.util.HashSet<>();
     /** An event no key maps to, a media key for instance, which is passed on as it is. */
     private final LinkedBlockingDeque<Driverkit.DKEvent> unmappedEventQueue =
             new LinkedBlockingDeque<>();
@@ -194,6 +195,7 @@ public class MacosPlatform implements Platform {
         if (regrabbed) {
             regrabbed = false;
             grabPaused = false;
+            injectedPressedModifiers.clear();
             keyboardManager.reset();
         }
         grabPausedCheckTimer -= delta;
@@ -208,6 +210,7 @@ public class MacosPlatform implements Platform {
         logger.info(
                 "Releasing the keyboard: the screen is locked or another user has the console");
         Driverkit.INSTANCE.release_input_only();
+        injectedPressedModifiers.clear();
         keyboardManager.reset();
     }
 
@@ -423,9 +426,29 @@ public class MacosPlatform implements Platform {
         if (type != CoreGraphics.flagsChanged &&
             charactersDifferFromKey(event, virtualKeyCode, flags))
             return event;
-        boolean press = type == CoreGraphics.flagsChanged ?
-                (flags & MacosHidUsage.flagMaskByModifierKey.get(key)) != 0 :
-                type == CoreGraphics.keyDown;
+        boolean press;
+        if (type == CoreGraphics.flagsChanged) {
+            boolean flagSet = MacosHidUsage.isModifierFlagSet(key, flags);
+            if (!flagSet) {
+                press = false;
+            }
+            else if (injectedPressedModifiers.contains(key) &&
+                     keyboard.isModifierPressedInSink(key)) {
+                // The virtual HID sink holds this modifier down, so macOS ORs its flag
+                // into the injected release event.
+                press = false;
+            }
+            else {
+                press = true;
+            }
+            if (press)
+                injectedPressedModifiers.add(key);
+            else
+                injectedPressedModifiers.remove(key);
+        }
+        else {
+            press = type == CoreGraphics.keyDown;
+        }
         Instant time = clock.now();
         injectedKeyEventQueue.add(press ? new PressKeyEvent(time, key) :
                 new ReleaseKeyEvent(time, key));

@@ -29,12 +29,18 @@ public class MacosKeyboardController implements KeyboardController {
 
     private final List<ResolvedMacroMove> sendInputQueue = new ArrayList<>();
     private final Set<Key> earlyReleasedQueuedKeys = new HashSet<>();
+    private final Set<Key> pressedModifiersInSink = new HashSet<>();
     private int hidSystemConnect;
 
     @Override
     public void reset() {
         sendInputQueue.clear();
         earlyReleasedQueuedKeys.clear();
+        pressedModifiersInSink.clear();
+    }
+
+    public boolean isModifierPressedInSink(Key key) {
+        return pressedModifiersInSink.contains(key);
     }
 
     /** The OS repeats a key that the virtual keyboard holds. */
@@ -173,6 +179,12 @@ public class MacosKeyboardController implements KeyboardController {
             logger.debug("Unable to send " + (press ? "+" : "-") +
                          keyRedactor.key(key) +
                          ", send_key returned " + result);
+        else if (MacosHidUsage.flagMaskByModifierKey.containsKey(key)) {
+            if (press)
+                pressedModifiersInSink.add(key);
+            else
+                pressedModifiersInSink.remove(key);
+        }
     }
 
 }
