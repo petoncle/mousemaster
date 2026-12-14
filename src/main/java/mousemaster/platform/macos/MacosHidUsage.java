@@ -181,6 +181,37 @@ public enum MacosHidUsage {
             Key.leftwin, 0x8L, Key.rightwin, 0x10L, Key.leftalt, 0x20L, Key.rightalt, 0x40L,
             Key.rightctrl, 0x2000L);
 
+    /**
+     * Device-independent CGEventFlags mask for each modifier, used as fallback when an
+     * injecting app sets only the public CGEventFlags bits (0x20000..0x100000) without
+     * the device-dependent left/right NX_DEVICE* bits.
+     */
+    private static final Map<Key, Long> publicFlagMaskByModifierKey = Map.of(
+            Key.leftctrl, CoreGraphics.eventFlagMaskControl,
+            Key.rightctrl, CoreGraphics.eventFlagMaskControl,
+            Key.leftshift, CoreGraphics.eventFlagMaskShift,
+            Key.rightshift, CoreGraphics.eventFlagMaskShift,
+            Key.leftwin, CoreGraphics.eventFlagMaskCommand,
+            Key.rightwin, CoreGraphics.eventFlagMaskCommand,
+            Key.leftalt, CoreGraphics.eventFlagMaskAlternate,
+            Key.rightalt, CoreGraphics.eventFlagMaskAlternate);
+
+    private static final Map<Key, Long> pairDeviceFlagMaskByModifierKey = Map.of(
+            Key.leftctrl, 0x1L | 0x2000L, Key.rightctrl, 0x1L | 0x2000L,
+            Key.leftshift, 0x2L | 0x4L, Key.rightshift, 0x2L | 0x4L,
+            Key.leftwin, 0x8L | 0x10L, Key.rightwin, 0x8L | 0x10L,
+            Key.leftalt, 0x20L | 0x40L, Key.rightalt, 0x20L | 0x40L);
+
+    public static boolean isModifierFlagSet(Key key, long flags) {
+        Long deviceMask = flagMaskByModifierKey.get(key);
+        if (deviceMask == null)
+            return false;
+        Long pairMask = pairDeviceFlagMaskByModifierKey.get(key);
+        if ((flags & pairMask) != 0)
+            return (flags & deviceMask) != 0;
+        return (flags & publicFlagMaskByModifierKey.get(key)) != 0;
+    }
+
     static {
         for (MacosHidUsage hidUsage : values()) {
             byUsage.put(hidUsage.usage, hidUsage);
