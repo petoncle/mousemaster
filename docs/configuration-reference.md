@@ -227,7 +227,8 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimnonzerodigit`     | `1 2 3 4 5 6 7 8 9 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9` | The keys that start a count. |
 | `key-alias.vimdigit`            | `vimzero vimnonzerodigit`                             | The keys that continue a count.                                        |
 | `key-alias.vimblockmovekey`     | `h j k l w`                                           | The keys after Ctrl+W that use the count. Another key removes it.      |
-| `color-alias.vimaccent`         | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | The target, the matches, the outlines, the mode chip, the labels of a jump, of the text hints and of `g a`, the border of the lens and the spinner. |
+| `color-alias.vimaccent`         | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | The target, the matches, the outlines, the labels of a jump, of the text hints and of `g a`, the border of the lens and the spinner. |
+| `color-alias.vimchip`           | `across-box left-to-right #B89CFF #FF9565`             | The outline of the mode chip, and the tint inside it. |
 | `color-alias.vimaccenttext`     | `#FFFFFF`                                             | The letters of the labels. |
 | `color-alias.vimlabelsurface`   | `#FFFFFF`                                             | The border of a text hint label and the box of a saved label of `g a`. |
 | `color-alias.vimsurface`        | `#FFFFFF`                                             | The status bar, the lens and the scan card, while the OS has its light theme. |
