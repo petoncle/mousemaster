@@ -45,6 +45,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Vision vision;
     private final Clock clock;
     private ModeController modeController;
+    private final AnimationPlayer animationPlayer;
     private HintMesh hintMesh;
     private CellCache cellCache;
     private Point drawnAreaCenterPoint;
@@ -199,7 +200,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
             UiAutomation uiAutomation, ActiveAppFinder activeAppFinder,
-            KeyRedactor keyRedactor, Vision vision, Clock clock) {
+            KeyRedactor keyRedactor, Vision vision, Clock clock,
+            AnimationPlayer animationPlayer) {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
         this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
         this.registerConfigurationByName = registerConfigurationByName;
@@ -214,6 +216,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         this.keyRedactor = keyRedactor;
         this.vision = vision;
         this.clock = clock;
+        this.animationPlayer = animationPlayer;
     }
 
     public void setModeController(ModeController modeController) {
@@ -2426,6 +2429,11 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void updateScreenChangeWait() {
         if (screenChangeWait == null)
             return;
+        // Captures cost frames of the animation, such as the click burst.
+        if (animationPlayer.finiteAnimationRunning()) {
+            screenChangeWait.restart(clock.now());
+            return;
+        }
         if (screenChangeWait.addDoneCapture() == ScreenChangeWait.State.UNCHANGED) {
             screenChangeWait = null;
             return;

@@ -1835,6 +1835,58 @@ class ScrollSequenceTest {
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
     }
 
+    @Test
+    void theWaitAfterAClickStartsOnceTheAnimationOfTheClickEnds() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(300);
+        int detectionCount = harness.detectionCount();
+        harness.keys("+c -c wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-200");
+        assertEquals(detectionCount, harness.detectionCount());
+        harness.keys("wait-300");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    @Test
+    void anAnimationThatRepeatsWithoutEndDoesNotHoldTheWait() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(300, "click-animation.repeat=loop");
+        int detectionCount = harness.detectionCount();
+        harness.keys("+c -c wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-200");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** The 500 ms of the wait start when the animation ends. */
+    @Test
+    void aChangeAfterALongAnimationOfTheClickIsScanned() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(600);
+        int detectionCount = harness.detectionCount();
+        harness.keys("+c -c wait-650");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** C clicks and starts the animation. */
+    private static MousemasterHarness clickAnimationHarness(int durationMillis,
+                                                            String... properties)
+            throws IOException {
+        List<String> lines = new ArrayList<>(List.of(
+                "idle-mode.to.text-mode=+f1",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.scan=+isoverlaysettled",
+                "text-mode.press.left=+c",
+                "text-mode.release.left=-c",
+                "click-animation.duration-millis=" + durationMillis,
+                "text-mode.start.click-animation=+isleftmousepressed"));
+        lines.addAll(List.of(properties));
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(lines), List.of(block(fixedPage)));
+        harness.keys("f1 wait-100");
+        return harness;
+    }
+
     /** The main loop, where the keyboard hook runs, does not wait for the captures of a wait. */
     @Test
     void theWaitsAfterAClickAndAfterAWheelEventCaptureInTheBackground() throws IOException {

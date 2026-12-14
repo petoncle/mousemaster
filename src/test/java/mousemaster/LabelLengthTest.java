@@ -97,7 +97,7 @@ public class LabelLengthTest {
                         return found;
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now);
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     @SuppressWarnings("unchecked")

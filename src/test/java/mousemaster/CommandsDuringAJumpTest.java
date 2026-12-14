@@ -76,11 +76,13 @@ class CommandsDuringAJumpTest {
                     return method.getReturnType() == boolean.class ? false : null;
                 }));
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
+        AnimationPlayer animationPlayer =
+                new AnimationPlayer(configuration.animationConfigurationByName());
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
-                () -> new App(activeApp), keyRedactor, null, Instant::now);
+                () -> new App(activeApp), keyRedactor, null, Instant::now, animationPlayer);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
@@ -116,8 +118,6 @@ class CommandsDuringAJumpTest {
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
-        AnimationPlayer animationPlayer =
-                new AnimationPlayer(configuration.animationConfigurationByName());
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager));
         modeController = new ModeController(modeMap, mouseManager, new MouseState(mouseManager),
                 new KeyboardState(keyboardManager), hintManager, comboWatcher, animationPlayer);

@@ -83,7 +83,7 @@ class GridCommandTest {
                         return CompletableFuture.completedFuture(uiElements);
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now);
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     private void switchMode(String modeName) {

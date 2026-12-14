@@ -233,6 +233,7 @@ public class Mousemaster {
         MouseState mouseState = new MouseState(mouseManager);
         KeyRedactor keyRedactor = new KeyRedactor(configuration.keyRedaction());
         platform.overlay().unwatchDesktop();
+        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
                         configuration.fieldHistoryConfigurationByName(),
@@ -240,7 +241,7 @@ public class Mousemaster {
                         configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
-                        keyRedactor, platform.vision(), platform.clock());
+                        keyRedactor, platform.vision(), platform.clock(), animationPlayer);
         commandRunner = new CommandRunner(mouseManager, hintManager, platform);
         Set<Key> unpressedComboPreconditionKeys = new HashSet<>();
         Set<Key> pressedComboPreconditionKeys = new HashSet<>();
@@ -277,7 +278,6 @@ public class Mousemaster {
         keyboardManager.setMacroOutputParser(configuration.macroOutputParser());
         hintManager.setMacroOutputParser(configuration.macroOutputParser());
         KeyboardState keyboardState = new KeyboardState(keyboardManager);
-        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(platform.overlay(), animationPlayer, hintManager,
                 comboWatcher::lastActiveApp, comboWatcher::multiplier,
                 keyboardManager::recordingKey, keyboardManager::registerPlayKey,

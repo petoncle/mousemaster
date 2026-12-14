@@ -78,6 +78,7 @@ class AnimationTest {
                 });
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
+        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
@@ -85,7 +86,7 @@ class AnimationTest {
                 screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
-                new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now, animationPlayer);
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
             @Override
             public boolean mouseJumping() {
@@ -110,7 +111,6 @@ class AnimationTest {
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
-        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         commandRunner.setAnimationPlayer(animationPlayer);
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
                 () -> new App("test.exe"), comboWatcher::multiplier, () -> null,

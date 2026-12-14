@@ -1319,6 +1319,9 @@ text-mode.scan=+isoverlaysettled
   waits 500 ms at most for the change, then 500 ms at most for the still area: an app can take that
   long to change its screen, and a spinner does not stop the wait.
 - Another click or key press during the wait starts its 500 ms again.
+- While an indicator animation that has an end plays, as a click burst, the wait takes no capture:
+  the captures would cost frames of the animation. The 500 ms start when the animation ends. An
+  animation that repeats without end does not hold the wait.
 - A change of a quarter or more of the chunks, as a new page, presses `isoverlaystale` until the
   next scan ends. A smaller change, as a blinking caret or one edited line, does not, and its scan
   does not either.

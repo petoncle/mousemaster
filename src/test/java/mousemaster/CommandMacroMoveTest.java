@@ -58,12 +58,14 @@ class CommandMacroMoveTest {
                     return method.getReturnType() == boolean.class ? false : null;
                 });
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
+        AnimationPlayer animationPlayer =
+                new AnimationPlayer(configuration.animationConfigurationByName());
         hintManager = new HintManager(
                 configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null, () -> new App("test.exe"),
-                keyRedactor, null, Instant::now);
+                keyRedactor, null, Instant::now, animationPlayer);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
@@ -92,8 +94,6 @@ class CommandMacroMoveTest {
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
-        AnimationPlayer animationPlayer =
-                new AnimationPlayer(configuration.animationConfigurationByName());
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
                 hintManager, comboWatcher::lastActiveApp, comboWatcher::multiplier, () -> null,
                 () -> null, () -> 0);

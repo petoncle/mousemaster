@@ -1023,7 +1023,7 @@ class TextHintTest {
                     readLanguages.add(language);
                     readEngines.add(engine);
                     return new RecognizedText(blocks);
-                }), Instant::now);
+                }), Instant::now, new AnimationPlayer(Map.of()));
         mouseManager.modeChanged(mode);
         hintManager.modeChanged(mode);
         while (hintManager.hintMesh() == null)
