@@ -128,11 +128,14 @@ public class KeyboardManager {
      *  that the combos and the first draw of the mode see what the switch changed. The
      *  +isleavingmode combos that the switch did not run come before that update. */
     public void runEntryCombos() {
-        if (!comboWatcher.entryCombosPending())
-            return;
-        comboWatcher.runLeavingModeCombos();
-        modeController.updateBuiltInVirtualKeys();
-        updateCombos(0);
+        // Two modes that switch to each other when they start would never end the loop.
+        Set<String> enteredModeNames = new HashSet<>();
+        while (comboWatcher.entryCombosPending() &&
+               enteredModeNames.add(comboWatcher.getMutatedMode().name())) {
+            comboWatcher.runLeavingModeCombos();
+            modeController.updateBuiltInVirtualKeys();
+            updateCombos(0);
+        }
     }
 
     /** The eaten keys of the combos that expired go to the OS before the commands of the update. */

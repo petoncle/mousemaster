@@ -155,6 +155,38 @@ class ModeSwitchKeyTest {
     }
 
     @Test
+    void theModeThatAnIsenteringmodeComboSwitchesToRunsItsOwn() {
+        load("idle-mode.to.other-mode=+f8", "other-mode.to.third-mode=+isenteringmode",
+                "other-mode.press.left=+isleavingmode",
+                "third-mode.press.right=+isenteringmode");
+        press("f8");
+        assertEquals(List.of(new Command.SwitchMode("other-mode"),
+                new Command.SwitchMode("third-mode"), new Command.PressLeft(),
+                new Command.PressRight()), ranCommands);
+    }
+
+    @Test
+    void aModeThatEndsWhenItStartsIsNotDrawn() {
+        load("idle-mode.to.other-mode=+f8", "other-mode.to.third-mode=+isenteringmode",
+                "virtual-key.started=released",
+                "other-mode.macro.start=+isenteringmode -> #started",
+                "other-mode.indicator.enabled=true", "third-mode.indicator.enabled=true",
+                "third-mode.indicator.size=20");
+        tap("f8");
+        assertEquals(List.of(true), drawnEnabled);
+    }
+
+    @Test
+    void twoModesThatSwitchToEachOtherWhenTheyStartDoNotBlockTheKeys() {
+        load("idle-mode.to.other-mode=+f8", "other-mode.to.third-mode=+isenteringmode",
+                "third-mode.to.other-mode=+isenteringmode",
+                "other-mode.press.left=+a", "third-mode.press.left=+a");
+        tap("f8");
+        tap("a");
+        assertTrue(ranCommands.contains(new Command.PressLeft()));
+    }
+
+    @Test
     void isleavingmodeRunsInTheModeThatEndsBeforeTheModeEntered() {
         load("idle-mode.to.other-mode=+f8", "other-mode.to.idle-mode=+f9",
                 "other-mode.press.left=+isleavingmode",

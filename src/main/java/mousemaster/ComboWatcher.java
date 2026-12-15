@@ -570,9 +570,13 @@ public class ComboWatcher {
     }
 
     public ComboWatcherUpdateResult update(double delta) {
-        if (entryCombosPending)
+        if (entryCombosPending) {
+            Mode enteredMode = baseMode;
             runModeSwitchCombos();
-        entryCombosPending = false;
+            entryCombosPending = baseMode != enteredMode;
+            if (entryCombosPending)
+                leavingMode = enteredMode;
+        }
         List<ComboAndCommands> completedComboAndCommands = new ArrayList<>();
         updateScreenFilterKeys();
         App activeApp = activeAppFinder.activeApp();
