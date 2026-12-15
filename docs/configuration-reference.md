@@ -2250,7 +2250,7 @@ position-hint-mode.overlay.selection-keys=selectionkey
 ```
 
 The name of a history ends with `-position-history`, or is `position-history`. The history exists
-when a mode has a command for it. Each command names its history.
+when a mode or a [macro](#macros) has a command for it. Each command names its history.
 
 | Property | Default | Description |
 |----------|---------|-------------|

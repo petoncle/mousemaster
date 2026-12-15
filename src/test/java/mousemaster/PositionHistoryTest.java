@@ -368,6 +368,16 @@ public class PositionHistoryTest {
     }
 
     @Test
+    void aCommandOfAMacroDefinesItsHistory() throws IOException {
+        Configuration configuration = parse("""
+                idle-mode.macro.mark=+f1 -> @save.mark-position-history
+                mark-position-history.max-size=1
+                """);
+        assertEquals(Set.of("mark-position-history"),
+                configuration.positionHistoryConfigurationByName().keySet());
+    }
+
+    @Test
     void theFormerNamesOfThePositionHistoryCommandsStillWork() throws IOException {
         Configuration configuration = parse("""
                 idle-mode.position-history.save-position=+f1

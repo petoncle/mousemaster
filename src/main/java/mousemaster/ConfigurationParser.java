@@ -2690,22 +2690,18 @@ public class ConfigurationParser {
             "cycle-next-completion", "cycle-previous-completion");
 
     /**
-     * First pass: a history exists as soon as a mode defines a command for it.
+     * First pass: a history exists as soon as a mode or a macro has a command for it.
      */
     static Set<String> parseHistoryNames(List<String> properties) {
-        Pattern commandPattern = Pattern.compile("[^.]+-mode\\.(?:" +
-                String.join("|", HISTORY_COMMAND_NAMES) + ")\\.([^.]+)");
+        Pattern commandPattern = Pattern.compile("(?:^[^.=]+-mode\\.|@)(?:" +
+                String.join("|", HISTORY_COMMAND_NAMES) + ")\\.([^.=\\s]+)(?=[=\\s]|$)");
         Set<String> historyNames = new HashSet<>();
         for (String line : properties) {
-            Matcher lineMatcher = propertyLinePattern.matcher(line);
-            if (!lineMatcher.matches())
-                continue;
-            Matcher commandMatcher =
-                    commandPattern.matcher(lineMatcher.group(1).strip());
-            if (commandMatcher.matches() &&
-                (isPositionHistoryName(commandMatcher.group(1)) ||
-                 isFieldHistoryName(commandMatcher.group(1))))
-                historyNames.add(commandMatcher.group(1));
+            Matcher commandMatcher = commandPattern.matcher(line);
+            while (commandMatcher.find())
+                if (isPositionHistoryName(commandMatcher.group(1)) ||
+                    isFieldHistoryName(commandMatcher.group(1)))
+                    historyNames.add(commandMatcher.group(1));
         }
         return historyNames;
     }
