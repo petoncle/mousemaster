@@ -243,6 +243,36 @@ class VisualSequenceTest {
         return harness;
     }
 
+    /** The selection has all the text between its ends. The rectangle has only the row. */
+    @Test
+    void aSelectionThatGoesToTheNextColumnCopiesTheTextBetweenAndARectangleItsRow()
+            throws IOException {
+        assertEquals("two\nthree\nred\ng", copiedFromTwo("v $ l y"));
+        assertEquals("two\ng", copiedFromTwo("+leftctrl v -leftctrl $ l y"));
+        assertEquals("two\nthree\ngree\nblue", copiedFromTwo("+leftctrl v -leftctrl $ l e j y"));
+    }
+
+    /** The o of two is in column 3, and green starts in column 1 of its block. */
+    @Test
+    void aRectangleOfTwoBlocksHasNoSpacesBeforeTheTextOfTheFirst() throws IOException {
+        assertEquals("o\ng", copiedFromTwo("l l +leftctrl v -leftctrl l y"));
+    }
+
+    @Test
+    void theLineEndsOfARectangleAreThoseOfItsBlock() throws IOException {
+        assertEquals("two\nthree", copiedFromTwo("+leftctrl v -leftctrl j $ y"));
+    }
+
+    private static String copiedFromTwo(String keys) throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of(
+                MousemasterHarness.block(0, 0, "one", "two", "three"),
+                MousemasterHarness.block(300, 0, "red", "green", "blue")));
+        harness.moveMouse(5, 30);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200 " + keys);
+        return harness.clipboardText();
+    }
+
     @Test
     void fInAVisualModeGoesBackToItAndGrowsTheRange() throws IOException {
         MousemasterHarness harness = open(0, 4);

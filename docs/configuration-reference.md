@@ -1602,7 +1602,7 @@ visual-mode.range-indicator.area=range
 | `range-enabled` | `false` | If `true`, the other end is where the target is when the value becomes `true`. If `false`, the range is the unit at the target. |
 | `range-unit` | `character` | The range grows at its two ends to full units: `character`, `word`, `long-word`, `line`, `sentence`, `paragraph`, `gap` or `block` (see [Points of the text](#points-of-the-text)). |
 | `range-end-included` | `true` | If `false`, the last unit of the range, in the order of the text, is not in the range, unless the two ends are on one character. A range that ends on the first character of a line thus ends at the end of the line before, without the line break. |
-| `range-rectangle-enabled` | `false` | If `true`, the range is a rectangle. On each of its lines, it has the characters between the left and the right edges of its two end characters. A rectangle does not take `range-unit`. |
+| `range-rectangle-enabled` | `false` | If `true`, the range is the rectangle around its two end characters. It has the characters of each block that have their center in it. A rectangle does not take `range-unit`. |
 
 - The range goes from the character nearest to the target to the character nearest to the
   other end.

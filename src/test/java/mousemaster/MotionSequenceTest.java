@@ -232,10 +232,17 @@ class MotionSequenceTest {
     }
 
     @Test
-    void lAtTheEndOfALineOfASelectionStaysInTheBlock() throws IOException {
-        MousemasterHarness harness = openBlocks(countriesAndCapitals, 55, 10);
-        harness.keys("v l");
-        assertEquals(new Point(55, 10), harness.target());
+    void hAndLOfASelectionGoToTheNextBlockUnlessHeld() throws IOException {
+        for (String visualModeKeys : List.of("v", "+leftshift v -leftshift",
+                "+leftctrl v -leftctrl")) {
+            MousemasterHarness harness = openBlocks(countriesAndCapitals, 45, 10);
+            harness.keys(visualModeKeys + " +l wait-1500 -l");
+            assertEquals(new Point(55, 10), harness.target(), visualModeKeys);
+            harness.keys("l");
+            assertEquals(new Point(305, 30), harness.target(), visualModeKeys);
+            harness.keys("h");
+            assertEquals(new Point(45, 30), harness.target(), visualModeKeys);
+        }
     }
 
     /** The footer is as wide as the two columns. */
