@@ -684,6 +684,19 @@ class RecognizedTextTest {
         assertFalse(before.unmovedWordIn(text(MousemasterHarness.block(0, 60, "tabs")), top, none));
     }
 
+    /** The area has two lines after the block, then three. */
+    @Test
+    void theViewportMayEndAfterABlockWithAtLeastAsManyLinesAsAfterIt() {
+        RecognizedText text = text(MousemasterHarness.block(0, 0, "alpha", "bravo"),
+                MousemasterHarness.block(0, 100, "charlie", "delta", "echo"));
+        Point bravo = new Point(5, 30);
+        Point charlie = new Point(5, 110);
+        assertTrue(text.viewportMayEndBetween(bravo, charlie, 5, new Rectangle(0, 0, 800, 145)));
+        assertFalse(text.viewportMayEndBetween(bravo, charlie, 5, screen));
+        assertTrue(text.viewportMayEndBetween(charlie, bravo, 5, screen));
+        assertFalse(text.viewportMayEndBetween(new Point(5, 10), bravo, 5, screen));
+    }
+
     @Test
     void aPageWithOtherWordsHasNoOffset() {
         RecognizedText before = text(MousemasterHarness.block(0, 0, "alpha one", "bravo two"));

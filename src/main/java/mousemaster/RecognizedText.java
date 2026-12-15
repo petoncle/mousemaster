@@ -503,6 +503,30 @@ public class RecognizedText {
                          .lineRectangle();
     }
 
+    /**
+     * True when the points are in two blocks, and the block of the first one has at least as many
+     * lines as the area has after it.
+     */
+    public boolean viewportMayEndBetween(Point point, Point nextPoint, double columnX,
+                                         Rectangle area) {
+        int blockIndex = blockIndex(nearestCharacterIndex(point));
+        if (blockIndex(nearestCharacterIndex(nextPoint)) == blockIndex)
+            return false;
+        long remainingLineCount = blocks.get(blockIndex).lines().stream()
+                                        .filter(line -> !line.isEmpty()).count();
+        Point linePoint = nextPoint;
+        while (area.contains(linePoint.x(), linePoint.y())) {
+            if (remainingLineCount-- == 0)
+                return false;
+            Rectangle nextLine =
+                    nudgedLineRectangle(linePoint, nextPoint.y() > point.y(), columnX);
+            if (nextLine == null)
+                return true;
+            linePoint = nextLine.center();
+        }
+        return true;
+    }
+
     public List<TextCharacter> objectCharacters(TextObject textObject, Point point) {
         if (characters.isEmpty())
             return List.of();

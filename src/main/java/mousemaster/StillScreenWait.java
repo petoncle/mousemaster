@@ -27,6 +27,7 @@ class StillScreenWait {
     private static final long fnvOffsetBasis = 1469598103934665603L;
     private static final long fnvPrime = 1099511628211L;
 
+    private final Duration maxWaitDurationBeforeMove;
     private DesktopCapture bandBeforeWheelEvent;
     private Instant waitStartTime;
     private Instant lastCaptureTime;
@@ -36,9 +37,11 @@ class StillScreenWait {
     private boolean moved;
     private int unchangedCaptureCount;
 
-    StillScreenWait(DesktopCapture bandBeforeWheelEvent, Instant now) {
+    StillScreenWait(DesktopCapture bandBeforeWheelEvent, Instant now,
+                    Duration maxWaitDurationBeforeMove) {
         this.bandBeforeWheelEvent = bandBeforeWheelEvent;
         waitStartTime = now;
+        this.maxWaitDurationBeforeMove = maxWaitDurationBeforeMove;
     }
 
     static Rectangle bandRectangle(Rectangle area) {
@@ -96,7 +99,7 @@ class StillScreenWait {
         lastBand = band;
         if (unchangedCaptureCount == stillCaptureCount)
             return State.MOVED;
-        if (now.isBefore(waitStartTime.plus(maxWaitDuration)))
+        if (now.isBefore(waitStartTime.plus(moved ? maxWaitDuration : maxWaitDurationBeforeMove)))
             return State.WAITING;
         return moved ? State.MOVED : State.UNCHANGED;
     }

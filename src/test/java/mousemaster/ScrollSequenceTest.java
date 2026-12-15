@@ -716,6 +716,114 @@ class ScrollSequenceTest {
         assertEquals(new Point(5, 387), harness.target());
     }
 
+    /** A notch is 300 pixels. The target stays on line 51, and then goes to line 52. */
+    @Test
+    void jOnTheLastLineAboveTheBarsFindsTheViewport() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 50, 5);
+        harness.keys("j wait-600");
+        assertEquals(List.of(120), harness.wheelUnitCounts());
+        assertEquals(new Point(55, 770), harness.target());
+        harness.keys("L wait-100");
+        assertEquals(1050, harness.target().y());
+    }
+
+    @Test
+    void kOnTheFirstLineUnderTheBarsFindsTheViewport() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 0, 5);
+        harness.keys("esc wait-100");
+        harness.scrollPageByTheUser(400);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100 k wait-600");
+        assertEquals(700, harness.pageOffset());
+        assertEquals(new Point(55, 330), harness.target());
+    }
+
+    @Test
+    void jLeavesAPageThatDoesNotScroll() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page.subList(0, 10), 9, 5);
+        harness.keys("j wait-600");
+        assertEquals(List.of(120), harness.wheelUnitCounts());
+        assertEquals(1070, harness.target().y());
+    }
+
+    /**
+     * Four lines are after the block of three lines. The first active window has the four, the
+     * second one has one of them, and the third one is beside the two blocks.
+     */
+    @Test
+    void jLeavesABlockWithMoreLinesAfterItInTheWindow() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\nvirtual-key.vimscreenarea=pressed\n");
+        for (Rectangle windowRectangle : List.of(new Rectangle(0, 0, 960, 1080),
+                new Rectangle(0, 0, 960, 130), new Rectangle(960, 0, 960, 1080))) {
+            MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of(
+                    MousemasterHarness.block(0, 0, "alpha", "bravo", "charlie"),
+                    MousemasterHarness.block(0, 100, "delta", "echo", "golf", "hotel")));
+            harness.activateWindow(windowRectangle, 7);
+            harness.moveMouse(5, 50);
+            harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100 j wait-600");
+            assertEquals(windowRectangle.height() == 130 ? List.of(120) : List.of(),
+                    harness.wheelUnitCounts(), windowRectangle.toString());
+            assertEquals(new Point(5, 110), harness.target());
+        }
+    }
+
+    @Test
+    void jLeavesABlockInTheViewport() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        int wheelUnitCount = harness.wheelUnitCounts().size();
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 100, "alpha", "bravo"),
+                MousemasterHarness.block(0, 200, "charlie")));
+        harness.keys("+leftctrl l -leftctrl wait-500 / b r a v o enter wait-100 j wait-600");
+        assertEquals(new Point(5, 210), harness.target());
+        assertEquals(wheelUnitCount, harness.wheelUnitCounts().size());
+    }
+
+    @Test
+    void jThatFindsTheViewportPutsTheMouseOnTheTargetFirst() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 50, 5);
+        harness.moveMouse(new Point(5, MousemasterHarness.lineHeight / 2));
+        harness.keys("j wait-600");
+        assertEquals(300, harness.pageOffset());
+    }
+
+    @Test
+    void aNudgeThatFindsTheViewportIsNoFailedMove() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.33",
+                "text-mode.overlay.target-follows=text", "text-mode.mouse.nudge-unit=cell",
+                "text-mode.mouse.nudge-scrolls-at-last-cell=true",
+                "text-mode.nudge-target.down=+j", "text-mode.to.idle-mode=+ismovefailed");
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "alpha", "bravo"),
+                MousemasterHarness.block(0, 100, "charlie")));
+        harness.moveMouse(5, 30);
+        harness.keys("t wait-100 +j wait-600 -j");
+        assertEquals("text-mode", harness.modeName());
+        assertEquals(110, harness.target().y());
+    }
+
+    @Test
+    void aNudgeLeavesABlockWithoutNudgeScrollsAtLastCell() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.33",
+                "text-mode.overlay.target-follows=text", "text-mode.mouse.nudge-unit=cell",
+                "text-mode.nudge-target.down=+j");
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "alpha", "bravo"),
+                MousemasterHarness.block(0, 100, "charlie")));
+        harness.moveMouse(5, 30);
+        harness.keys("t wait-100 j wait-600");
+        assertEquals(110, harness.target().y());
+        assertEquals(List.of(), harness.wheelUnitCounts());
+    }
+
+    /** The scroll on the status bar moves nothing, and the page can still scroll. */
+    @Test
+    void jOnTheLastLineOfTheViewportScrollsAfterAScrollOfNothingOutsideIt() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.keys("/ s t a t u s enter wait-100 j wait-3000");
+        int pageOffset = harness.pageOffset();
+        harness.keys("/ 5 1 enter wait-100 j wait-600");
+        assertEquals(pageOffset + 358, harness.pageOffset());
+    }
+
     @Test
     void wOnTheLastWordOfTheViewportGoesToItsEnd() throws IOException {
         MousemasterHarness harness = openPageWithViewport();

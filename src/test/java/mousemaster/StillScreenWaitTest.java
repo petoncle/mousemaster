@@ -4,6 +4,7 @@ import mousemaster.StillScreenWait.State;
 import mousemaster.platform.DesktopCapture;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntBinaryOperator;
@@ -120,14 +121,16 @@ class StillScreenWaitTest {
     /** A capture slower than the interval between captures still gives its band. */
     @Test
     void noCaptureIsDueWhileACaptureRuns() {
-        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(page, at(0), StillScreenWait.maxWaitDuration);
         stillScreenWait.captureStarted(new WaitCapture(new CompletableFuture<>(), at(0)));
         assertFalse(stillScreenWait.captureDue(at(100)));
     }
 
     @Test
     void aCaptureThatRunsAtAWheelEventGivesTheBandBeforeThatEvent() {
-        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(page, at(0), StillScreenWait.maxWaitDuration);
         stillScreenWait.captureStarted(
                 new WaitCapture(CompletableFuture.completedFuture(movedPage), at(40)));
         stillScreenWait.restart(at(50));
@@ -175,7 +178,8 @@ class StillScreenWaitTest {
 
     @Test
     void theScreenIsStillAfterAMoveAndTwoCapturesThatDoNotChange() {
-        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(page, at(0), StillScreenWait.maxWaitDuration);
         assertEquals(State.WAITING, stillScreenWait.add(page, at(0)));
         assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(40)));
         assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(80)));
@@ -183,15 +187,17 @@ class StillScreenWaitTest {
     }
 
     @Test
-    void withoutAMoveIn500MillisecondsTheScreenIsUnchanged() {
-        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
-        assertEquals(State.WAITING, stillScreenWait.add(page, at(480)));
-        assertEquals(State.UNCHANGED, stillScreenWait.add(page, at(500)));
+    void aScreenThatDoesNotMoveInTimeIsUnchanged() {
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(page, at(0), Duration.ofMillis(250));
+        assertEquals(State.WAITING, stillScreenWait.add(page, at(240)));
+        assertEquals(State.UNCHANGED, stillScreenWait.add(page, at(250)));
     }
 
     @Test
     void aMoveThatGoesOnEndsTheWait500MillisecondsAfterItStarts() {
-        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(page, at(0), Duration.ofMillis(250));
         assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(40)));
         for (int millis = 80; millis < 540; millis += 40)
             assertEquals(State.WAITING, stillScreenWait.add(
@@ -201,7 +207,8 @@ class StillScreenWaitTest {
 
     @Test
     void afterOneMoreWheelEventTheScreenMustMoveFromTheLastCapture() {
-        StillScreenWait stillScreenWait = new StillScreenWait(page, at(0));
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(page, at(0), StillScreenWait.maxWaitDuration);
         assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(40)));
         stillScreenWait.restart(at(60));
         assertEquals(State.WAITING, stillScreenWait.add(movedPage, at(80)));
@@ -213,7 +220,8 @@ class StillScreenWaitTest {
 
     @Test
     void withoutABandOfTheLastScanTheScreenMoved() {
-        StillScreenWait stillScreenWait = new StillScreenWait(null, at(0));
+        StillScreenWait stillScreenWait =
+                new StillScreenWait(null, at(0), StillScreenWait.maxWaitDuration);
         assertEquals(State.WAITING, stillScreenWait.add(page, at(0)));
         assertEquals(State.WAITING, stillScreenWait.add(page, at(40)));
         assertEquals(State.MOVED, stillScreenWait.add(page, at(80)));

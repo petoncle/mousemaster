@@ -367,8 +367,13 @@ normal-mode.wheel.max-velocity=2000
   `overlay.target-follows=text`. The nudge goes to the last cell, then the wheel scrolls by
   `wheel.nudge-distance`, and the target stays on its text. After the scan, the nudge continues
   with the cells that are left, and it can scroll again. If a scroll moves nothing, the text is at
-  its end on that side. Then a nudge to that side does not scroll until the next wheel event, or
-  the next scan that is not after a wheel event.
+  its end on that side. Then a nudge to that side in the same [viewport](#mouse-commands) does not
+  scroll until the next wheel event, or the next scan that is not after a wheel event.
+  - Without a viewport that has the target in it, the nudge can be at the edge of one when it
+    leaves a block of text. If the block has at least as many lines as the active window has after
+    it, the nudge first sends one notch of the wheel. When the text moves, the scan gives the
+    viewport, and the nudge continues in it. When nothing moves in 250 milliseconds, the nudge
+    leaves the block. With `ocr-unit=block`, the nudge sends no notch.
 - **`nudge-leaves-block-at-last-cell`**: For `mouse` and `target`: if `true`, a nudge left or right
   by `cell` in a [`ui-ocr`](#ocr-ui-hints) overlay with `ocr-unit=character` goes to the nearest
   block on that side when the line has no character left on that side. The block is the one of a
