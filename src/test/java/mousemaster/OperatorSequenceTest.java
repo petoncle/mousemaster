@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The operators of the vim mode, y and gs, from a character of fixed lines of text. The expected
@@ -162,6 +164,32 @@ class OperatorSequenceTest {
         assertCopiesNothing(prose, 0, 4, "y f +7 wait-50 -7");
         assertCopiesNothing(prose, 0, 4, "y / z z z enter");
         assertCopiesNothing(prose, 0, 4, "y / t esc");
+    }
+
+    @Test
+    void theOperatorWorksAgainAfterACanceledSubMode() throws IOException {
+        for (String keys : List.of("y / t esc", "y / backspace", "y / z z z enter", "y s t esc",
+                "y f esc")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys(keys + " wait-100 y w");
+            assertEquals("quick ", harness.clipboardText(), keys);
+        }
+    }
+
+    @Test
+    void theChipOfASubModeSaysThatTheOperatorWaits() throws IOException {
+        for (String keys : List.of("/", "s", "f")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys(keys);
+            assertFalse(chipText(harness).contains("PENDING"), keys);
+            harness = open(prose, 0, 4);
+            harness.keys("y " + keys);
+            assertTrue(chipText(harness).contains("PENDING"), keys);
+        }
+    }
+
+    private static String chipText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("mode-indicator").text();
     }
 
     /** From the first character of a line, the paragraph motions take full lines. */
