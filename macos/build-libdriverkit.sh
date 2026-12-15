@@ -1,12 +1,13 @@
 #!/bin/sh
 # Builds libdriverkit.dylib, the Karabiner-DriverKit-VirtualHIDDevice client that mousemaster
-# grabs the keyboard with on macOS, once for each processor. The sources are the unmodified karabiner-driverkit crate: driverkit.cpp
-# plus the Karabiner headers it vendors. Needs the xcode command line tools. The compile flags
-# follow the crate's own build.rs, dext branch (macOS 11 and later).
+# grabs the keyboard with on macOS, once for each processor. We patch the input callbacks of the
+# karabiner-driverkit crate to apply each keyboard's function key map. Needs the Xcode command
+# line tools. The compile flags follow the crate's build.rs.
 set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
 VERSION=0.4.0
 WORK=${1:-/tmp/driverkit-build}
-RESOURCES=$(cd "$(dirname "$0")/.." && pwd)/src/main/resources-macos
+RESOURCES=$HERE/../src/main/resources-macos
 mkdir -p "$WORK"
 cd "$WORK"
 # crates.io answers 403 without a user agent.
@@ -17,6 +18,8 @@ fi
 rm -rf "karabiner-driverkit-$VERSION"
 tar xzf dk.crate
 cd "karabiner-driverkit-$VERSION"
+patch -p0 < "$HERE/driverkit.patch"
+cp "$HERE/keyboard-input.hpp" c_src/
 # The client narrates its connection handshake on stdout, which lands in the middle of
 # mousemaster's own output. Those lines are sent to a discarded stream rather than deleted, since
 # some of them are the whole body of a braceless if. What list_keyboards prints is left alone.
@@ -30,6 +33,7 @@ build() { # $1=processor, $2=os.arch of Java, $3=the directory where JNA finds i
     mkdir -p "$out"
     # Without the version, the library calls functions of the macOS of this computer.
     clang++ -std=c++23 -w -shared -fPIC -O2 -arch "$1" -mmacosx-version-min=13.0 \
+        -install_name @rpath/libdriverkit.dylib \
         -I c_src/Karabiner-DriverKit-VirtualHIDDevice/include/pqrs/karabiner/driverkit \
         -I c_src/Karabiner-DriverKit-VirtualHIDDevice/vendor/vendor/include \
         -I c_src/Karabiner-DriverKit-VirtualHIDDevice/src/Daemon/vendor/include \

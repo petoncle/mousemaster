@@ -32,9 +32,9 @@ which `windows/qt/build.ps1` and `macos/qt/build.sh` build. Their source is avai
 https://code.qt.io/cgit/qt/qtbase.git and https://github.com/OmixVisualization/qtjambi.
 
 `macos/build-libdriverkit.sh` downloads the source of libdriverkit.dylib, changes it so that it
-prints no connection messages, and builds it. The library also has code of
-https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice, which is in the public domain, and
-of Asio and the pqrs libraries, which are licensed BSL-1.0.
+prints no connection messages and applies each keyboard's function key map, and builds it. The
+library also has code of https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice, which is
+in the public domain, and of Asio and the pqrs libraries, which are licensed BSL-1.0.
 
 `src/main/java/mousemaster/qt/ExpBlur.java` and `QtDropShadowFilter.java` are ports of Qt source,
 licensed LGPL-3.0-only.
