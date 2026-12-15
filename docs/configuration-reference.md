@@ -1657,7 +1657,16 @@ visual-mode.range-indicator.area=range
     its block: its indentation is spaces.
   - With a `range-unit` of `line`, `paragraph`, `gap` or `block`, the first line also starts at
     the left edge of its block, and the text ends with a line break.
-  - In a rectangle, each line starts at the column of the leftmost character of the rectangle.
+  - With `range-rectangle-enabled`, the range is a box on the screen, and the copy has one line for
+    each row of text in the box. A tab separates two columns of a table:
+
+    ```
+    a.mp3<tab>Monday
+    b.mp3<tab>Tuesday
+    ```
+
+    An empty cell keeps its tab, so the columns stay aligned. Lines that start farther to the right
+    than the other lines of their column keep that indentation as spaces.
   - Without text in the range, it does nothing.
 - **`copy.<unit>`**: Copies the unit at the target as `copy.range` does with that `range-unit`,
   and the range does not change. The units are the values of `range-unit`: `copy.word`, for

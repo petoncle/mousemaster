@@ -21,6 +21,7 @@ import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 public class RecognizedText {
@@ -31,7 +32,7 @@ public class RecognizedText {
      */
     public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
                                 boolean longWordStart, boolean keyword, boolean sentenceStart,
-                                int firstColumn, int lastColumn) {
+                                int blockLeft, int firstColumn, int lastColumn) {
 
         public boolean emptyLine() {
             return text.isEmpty();
@@ -83,6 +84,8 @@ public class RecognizedText {
     private static final double minExpectedOffsetWordPercent = 0.3;
     private static final double minUnexpectedOffsetWordPercent = 0.1;
     private static final double minAreaOffsetWordPercent = 0.5;
+    /** A line beside the middle of two others, as in the cell of a table, is a row of its own. */
+    private static final double maxRowOffsetLineHeightPercent = 0.33;
 
     private final List<TextBlock> blocks;
     private final List<List<Word>> lines;
@@ -150,7 +153,8 @@ public class RecognizedText {
                                 emptyTop + emptyHeight * (emptyLineIndex + 1) / emptyLineCount;
                         characters.add(new TextCharacter("", new Rectangle(blockLeft, top,
                                 line.getFirst().characterRectangles().getFirst().width(),
-                                bottom - top), lineCount++, true, false, true, 1, 1));
+                                bottom - top), lineCount++, true, false, true, blockLeft, 1,
+                                1));
                     }
                     if (emptyLineCount > 0) {
                         sentenceStart = true;
@@ -164,7 +168,8 @@ public class RecognizedText {
                                 blankRectangle(characters.getLast().rectangle(),
                                         new Rectangle(word.characterRectangles().getFirst().x(),
                                                 lineCell.y(), 1, lineCell.height())),
-                                lineCount, false, false, false, nextColumn, nextColumn));
+                                lineCount, false, false, false, blockLeft, nextColumn,
+                                nextColumn));
                     BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
                     characterBreaks.setText(word.text());
                     int characterStart = characterBreaks.first();
@@ -187,7 +192,8 @@ public class RecognizedText {
                                 word.text().substring(characterStart, characterEnd), rectangle,
                                 lineCount, characterIndex == 0,
                                 keyword(codePoint),
-                                characterIndex == 0 && sentenceStart, firstColumn, lastColumn));
+                                characterIndex == 0 && sentenceStart, blockLeft, firstColumn,
+                                lastColumn));
                         characterStart = characterEnd;
                     }
                     sentenceStart = sentenceEnd.matcher(word.text()).find();
@@ -1290,7 +1296,6 @@ public class RecognizedText {
                 Rectangle.union(List.of(characters.get(characterIndex).rectangle(),
                         characters.get(otherCharacterIndex).rectangle()));
         List<TextCharacter> rangeCharacters = new ArrayList<>();
-        int leftColumn = 0;
         for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
             Rectangle block = blockRectangles.get(blockIndex);
             if (gap(block.x(), block.width(), rangeRectangle.x(), rangeRectangle.width()) > 0)
@@ -1302,26 +1307,12 @@ public class RecognizedText {
                     right - rangeRectangle.x(), rangeRectangle.height());
             int blockEndIndex = blockIndex + 1 < blockStartCharacterIndexes.size() ?
                     blockStartCharacterIndexes.get(blockIndex + 1) : characters.size();
-            List<TextCharacter> blockRangeCharacters =
-                    characters.subList(blockStartCharacterIndexes.get(blockIndex), blockEndIndex)
-                              .stream()
-                              .filter(character -> blockRangeRectangle.contains(
-                                      character.rectangle().center().x(),
-                                      character.rectangle().center().y()))
-                              .toList();
-            int blockLeftColumn = blockRangeCharacters.stream()
-                                                      .mapToInt(TextCharacter::firstColumn)
-                                                      .min()
-                                                      .orElse(0);
-            if (rangeCharacters.isEmpty())
-                leftColumn = blockLeftColumn;
-            // The columns of a block count from its left edge: these align with the first block.
-            for (TextCharacter character : blockRangeCharacters)
-                rangeCharacters.add(new TextCharacter(character.text(), character.rectangle(),
-                        character.lineIndex(), character.longWordStart(), character.keyword(),
-                        character.sentenceStart(),
-                        character.firstColumn() - blockLeftColumn + leftColumn,
-                        character.lastColumn() - blockLeftColumn + leftColumn));
+            for (TextCharacter character : characters.subList(
+                    blockStartCharacterIndexes.get(blockIndex), blockEndIndex)) {
+                Point center = character.rectangle().center();
+                if (blockRangeRectangle.contains(center.x(), center.y()))
+                    rangeCharacters.add(character);
+            }
         }
         return rangeCharacters;
     }
@@ -1592,23 +1583,65 @@ public class RecognizedText {
 
     public static String rangeText(List<List<TextCharacter>> rangeLines, TextObject unit,
                                    boolean rangeRectangleEnabled) {
-        int leftColumn = rangeLines.stream()
-                                   .flatMap(List::stream)
-                                   .mapToInt(TextCharacter::firstColumn)
-                                   .min()
-                                   .orElseThrow();
+        if (rangeRectangleEnabled)
+            return rectangleText(rangeLines);
         StringBuilder text = new StringBuilder();
         for (int lineIndex = 0; lineIndex < rangeLines.size(); lineIndex++) {
             List<TextCharacter> line = rangeLines.get(lineIndex);
-            int startColumn = rangeRectangleEnabled ? leftColumn :
+            int startColumn =
                     lineIndex == 0 && !unit.linewise() ? line.getFirst().firstColumn() : 1;
             if (lineIndex > 0)
                 text.append('\n');
             text.append(columnText(line, startColumn, startColumn).text());
         }
-        if (!rangeRectangleEnabled && unit.linewise())
+        if (unit.linewise())
             text.append('\n');
         return text.toString();
+    }
+
+    /** Blocks above each other have the same blockColumnIndex. */
+    private record RectangleLine(List<TextCharacter> characters, int blockColumnIndex) {
+    }
+
+    /** A line of text for each row of the screen, with a tab between blocks side by side. */
+    private static String rectangleText(List<List<TextCharacter>> rangeLines) {
+        List<List<TextCharacter>> sortedRangeLines = new ArrayList<>(rangeLines);
+        sortedRangeLines.sort(Comparator.comparingInt(line -> line.getFirst().blockLeft()));
+        List<RectangleLine> rectangleLines = new ArrayList<>();
+        List<Integer> leftColumns = new ArrayList<>();
+        int right = Integer.MIN_VALUE;
+        for (List<TextCharacter> line : sortedRangeLines) {
+            if (line.getFirst().blockLeft() >= right)
+                leftColumns.add(Integer.MAX_VALUE);
+            int blockColumnIndex = leftColumns.size() - 1;
+            leftColumns.set(blockColumnIndex,
+                    Math.min(leftColumns.getLast(), line.getFirst().firstColumn()));
+            rectangleLines.add(new RectangleLine(line, blockColumnIndex));
+            Rectangle lastCharacter = line.getLast().rectangle();
+            right = Math.max(right, lastCharacter.x() + lastCharacter.width());
+        }
+        rectangleLines.sort(Comparator.comparingDouble(
+                line -> line.characters().getFirst().rectangle().center().y()));
+        List<TreeMap<Integer, String>> rows = new ArrayList<>();
+        double rowCenterY = 0;
+        for (RectangleLine line : rectangleLines) {
+            Rectangle character = line.characters().getFirst().rectangle();
+            int blockColumnIndex = line.blockColumnIndex();
+            if (rows.isEmpty() || rows.getLast().containsKey(blockColumnIndex) ||
+                character.center().y() - rowCenterY >
+                maxRowOffsetLineHeightPercent * character.height()) {
+                rows.add(new TreeMap<>());
+                rowCenterY = character.center().y();
+            }
+            int leftColumn = leftColumns.get(blockColumnIndex);
+            rows.getLast().put(blockColumnIndex,
+                    columnText(line.characters(), leftColumn, leftColumn).text());
+        }
+        return rows.stream()
+                   .map(row -> IntStream.rangeClosed(0, row.lastKey())
+                                        .mapToObj(index -> row.getOrDefault(index, ""))
+                                        .collect(Collectors.joining("\t")))
+                   .collect(Collectors.joining("\n"));
     }
 
     public RecognizedText textIn(Rectangle area) {

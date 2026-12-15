@@ -248,14 +248,46 @@ class VisualSequenceTest {
     void aSelectionThatGoesToTheNextColumnCopiesTheTextBetweenAndARectangleItsRow()
             throws IOException {
         assertEquals("two\nthree\nred\ng", copiedFromTwo("v $ l y"));
-        assertEquals("two\ng", copiedFromTwo("+leftctrl v -leftctrl $ l y"));
-        assertEquals("two\nthree\ngree\nblue", copiedFromTwo("+leftctrl v -leftctrl $ l e j y"));
+        assertEquals("two\tg", copiedFromTwo("+leftctrl v -leftctrl $ l y"));
+        assertEquals("two\tgree\nthree\tblue",
+                copiedFromTwo("+leftctrl v -leftctrl $ l e j y"));
     }
 
     /** The o of two is in column 3, and green starts in column 1 of its block. */
     @Test
     void aRectangleOfTwoBlocksHasNoSpacesBeforeTheTextOfTheFirst() throws IOException {
-        assertEquals("o\ng", copiedFromTwo("l l +leftctrl v -leftctrl l y"));
+        assertEquals("o\tg", copiedFromTwo("l l +leftctrl v -leftctrl l y"));
+    }
+
+    /**
+     * Rome has no second cell. Paris is beside the middle of the two lines big and old, and old
+     * is below the rectangle.
+     */
+    @Test
+    void aRectangleOfATableHasALineForEachRowAndKeepsTheColumns() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of(
+                MousemasterHarness.block(0, 0, "Rome"), MousemasterHarness.block(400, 2, "Italy"),
+                MousemasterHarness.block(0, 50, "Paris"),
+                MousemasterHarness.block(200, 40, "big", "old"),
+                MousemasterHarness.block(400, 50, "Franc")));
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200 " +
+                     "+leftctrl v -leftctrl / o l d enter wait-100 l l l $ y");
+        assertEquals("Rome\t\tItaly\n\tbig\nParis\t\tFranc", harness.clipboardText());
+    }
+
+    /** The o of two ends at 70 pixels, and three starts at 65. */
+    @Test
+    void aRectangleKeepsTheTextOfTwoBlocksThatOverlap() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of(
+                MousemasterHarness.block(0, 0, "one two"),
+                MousemasterHarness.block(65, 0, "three")));
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200 " +
+                     "+leftctrl v -leftctrl / h r e e enter wait-100 $ y");
+        assertEquals("one two\nthree", harness.clipboardText());
     }
 
     @Test

@@ -947,7 +947,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 new Rectangle(rectangle.x() + offset.x(), rectangle.y() + offset.y(),
                         rectangle.width(), rectangle.height()),
                 character.lineIndex(), character.longWordStart(), character.keyword(),
-                character.sentenceStart(), character.firstColumn(), character.lastColumn());
+                character.sentenceStart(), character.blockLeft() + offset.x(),
+                character.firstColumn(), character.lastColumn());
     }
 
     private void loseRange() {
