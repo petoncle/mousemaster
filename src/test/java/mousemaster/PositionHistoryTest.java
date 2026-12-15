@@ -214,14 +214,17 @@ public class PositionHistoryTest {
         Configuration configuration = parse("idle-mode.toggle-save.drag-position-history=+f1\n");
         assertTrue(commands(configuration, "idle-mode").contains(
                 new Command.ToggleSavePosition("drag-position-history")));
-        HintManager hintManager = hintManager(configuration, new App[] {new App("notepad.exe")});
+        App[] activeApp = {new App("notepad.exe")};
+        HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
         hintManager.toggleSaveCurrentPosition("drag-position-history");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("drag-position-history").positions());
+                hintManager.positionHistory("drag-position-history", () -> activeApp[0])
+                           .positions());
         hintManager.toggleSaveCurrentPosition("drag-position-history");
         assertEquals(List.of(),
-                hintManager.positionHistory("drag-position-history").positions());
+                hintManager.positionHistory("drag-position-history", () -> activeApp[0])
+                           .positions());
     }
 
     @Test
@@ -236,21 +239,25 @@ public class PositionHistoryTest {
         hintManager.mouseMoved(20, 20);
         hintManager.saveCurrentPosition("browser-position-history");
         assertEquals(List.of(new Point(20, 20)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                           .positions());
         activeApp[0] = new App("chrome.exe");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                           .positions());
     }
 
     @Test
     void anActiveAppIsolatedPositionHistorySavesWhileNoActiveAppIsFound() throws IOException {
         Configuration configuration = parse(twoHistories + browserHints +
                                             "browser-position-history.isolation=active-app\n");
-        HintManager hintManager = hintManager(configuration, new App[] {null});
+        App[] activeApp = {null};
+        HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
         hintManager.saveCurrentPosition("browser-position-history");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                           .positions());
     }
 
     @Test
@@ -263,10 +270,10 @@ public class PositionHistoryTest {
         hintManager.saveCurrentPosition("position-history");
         activeApp[0] = new App("firefox.exe");
         assertEquals(List.of(),
-                hintManager.positionHistory("position-history").positions());
+                hintManager.positionHistory("position-history", () -> activeApp[0]).positions());
         activeApp[0] = new App("chrome.exe");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("position-history").positions());
+                hintManager.positionHistory("position-history", () -> activeApp[0]).positions());
     }
 
     @Test
@@ -280,7 +287,8 @@ public class PositionHistoryTest {
         hintManager.mouseMoved(20, 20);
         hintManager.saveCurrentPosition("browser-position-history");
         assertEquals(List.of(new Point(10, 10), new Point(20, 20)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                           .positions());
     }
 
     @Test

@@ -1612,7 +1612,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
             currentPositionHistory =
-                    positionHistory(hintMeshConfiguration.type().positionHistoryName());
+                    positionHistory(hintMeshConfiguration.type().positionHistoryName(),
+                            activeAppFinder::activeApp);
             if (currentPositionHistory.positions().isEmpty())
                 savePosition(currentPositionHistory, target());
         }
@@ -3085,18 +3086,22 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void saveFieldText(String fieldHistoryName) {
         if (fieldText != null)
-            fieldHistory(fieldHistoryName).save(fieldText.text());
+            fieldHistory(fieldHistoryName, activeAppFinder::activeApp).save(fieldText.text());
     }
 
     public void unsaveFieldText(String fieldHistoryName) {
         if (fieldText != null)
-            fieldHistory(fieldHistoryName).unsave(fieldText.text());
+            fieldHistory(fieldHistoryName, activeAppFinder::activeApp).unsave(fieldText.text());
+    }
+
+    public void clearFieldHistory(String fieldHistoryName) {
+        fieldHistory(fieldHistoryName, activeAppFinder::activeApp).clear();
     }
 
     public void toggleSaveFieldText(String fieldHistoryName) {
         if (fieldText == null)
             return;
-        FieldHistory fieldHistory = fieldHistory(fieldHistoryName);
+        FieldHistory fieldHistory = fieldHistory(fieldHistoryName, activeAppFinder::activeApp);
         if (fieldHistory.texts().contains(fieldText.text()))
             fieldHistory.unsave(fieldText.text());
         else
@@ -3107,8 +3112,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                                boolean completions) {
         if (fieldText == null)
             return;
-        String text = fieldHistory(fieldHistoryName).cycle(
-                cycleOffset(forward, multiplier), fieldText.text(), completions);
+        String text = fieldHistory(fieldHistoryName, activeAppFinder::activeApp)
+                .cycle(cycleOffset(forward, multiplier), fieldText.text(), completions);
         setFieldText(new FieldText(text, text.length(), text.length()), true);
     }
 
@@ -3703,7 +3708,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private PositionHistory savedPositionHistory(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.savedPositionHistory() == null ? null :
-                positionHistory(hintMeshConfiguration.savedPositionHistory());
+                positionHistory(hintMeshConfiguration.savedPositionHistory(),
+                        activeAppFinder::activeApp);
     }
 
     /** The hints that the positions of the overlay's saved-hints history were saved at. */
@@ -4575,10 +4581,6 @@ public class HintManager implements ModeListener, MousePositionListener {
         return fieldHistoryConfigurationByName.keySet();
     }
 
-    FieldHistory fieldHistory(String fieldHistoryName) {
-        return fieldHistory(fieldHistoryName, activeAppFinder::activeApp);
-    }
-
     FieldHistory fieldHistory(String fieldHistoryName, Supplier<App> activeApp) {
         HistoryConfiguration configuration =
                 fieldHistoryConfigurationByName.get(fieldHistoryName);
@@ -4586,10 +4588,6 @@ public class HintManager implements ModeListener, MousePositionListener {
                 isolationKey(configuration.isolation(), activeApp));
         return fieldHistoryByKey.computeIfAbsent(key,
                 historyKey -> new FieldHistory(configuration.maxSize()));
-    }
-
-    PositionHistory positionHistory(String positionHistoryName) {
-        return positionHistory(positionHistoryName, activeAppFinder::activeApp);
     }
 
     PositionHistory positionHistory(String positionHistoryName, Supplier<App> activeApp) {
@@ -4612,7 +4610,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void saveCurrentPosition(String positionHistoryName) {
-        savePosition(positionHistory(positionHistoryName), target());
+        savePosition(positionHistory(positionHistoryName, activeAppFinder::activeApp), target());
         showSavedPositions(positionHistoryName);
     }
 
@@ -4621,7 +4619,8 @@ public class HintManager implements ModeListener, MousePositionListener {
      * hints. Of more hints than the history holds, it saves the first ones.
      */
     public void saveHints(String positionHistoryName) {
-        PositionHistory positionHistory = positionHistory(positionHistoryName);
+        PositionHistory positionHistory =
+                positionHistory(positionHistoryName, activeAppFinder::activeApp);
         if (hintMesh != null) {
             List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
             List<Rectangle> cells = hintMesh.hints().stream()
@@ -4637,12 +4636,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void unsaveCurrentPosition(String positionHistoryName) {
-        positionHistory(positionHistoryName).unsave(target());
+        positionHistory(positionHistoryName, activeAppFinder::activeApp).unsave(target());
         showSavedPositions(positionHistoryName);
     }
 
     public void toggleSaveCurrentPosition(String positionHistoryName) {
-        PositionHistory positionHistory = positionHistory(positionHistoryName);
+        PositionHistory positionHistory =
+                positionHistory(positionHistoryName, activeAppFinder::activeApp);
         Point position = target();
         if (positionHistory.positions().contains(position))
             positionHistory.unsave(position);
@@ -4652,7 +4652,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void clearPositionHistory(String positionHistoryName) {
-        positionHistory(positionHistoryName).clear();
+        positionHistory(positionHistoryName, activeAppFinder::activeApp).clear();
         showSavedPositions(positionHistoryName);
     }
 
@@ -4843,7 +4843,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void cyclePosition(String positionHistoryName, int offset) {
         Point position =
-                positionHistory(positionHistoryName).cycle(offset, target());
+                positionHistory(positionHistoryName, activeAppFinder::activeApp)
+                        .cycle(offset, target());
         if (position != null)
             moveTargetTo(position);
     }

@@ -373,7 +373,7 @@ public class CommandRunner {
             case ToggleSaveFieldText toggleSaveFieldText ->
                     hintManager.toggleSaveFieldText(toggleSaveFieldText.fieldHistoryName());
             case ClearFieldHistory clearFieldHistory ->
-                    hintManager.fieldHistory(clearFieldHistory.fieldHistoryName()).clear();
+                    hintManager.clearFieldHistory(clearFieldHistory.fieldHistoryName());
 
             case BreakMacro breakMacro -> macroPlayer.breakMacro();
             case StopCommands stopCommands -> {

@@ -744,7 +744,7 @@ class GridCommandTest {
         hintManager.moveTargetToCellRight();
         hintManager.saveCurrentPosition("position-history");
         assertEquals(List.of(new Point(959, 100), new Point(1919, 100)),
-                hintManager.positionHistory("position-history").positions());
+                hintManager.positionHistory("position-history", () -> null).positions());
         hintManager.cyclePosition("position-history", 1);
         assertEquals(new Point(959, 100), hintManager.target());
         assertEquals(List.of(), mousePositions);
