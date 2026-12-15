@@ -817,10 +817,9 @@ A layer also takes three areas of the text of a `ui-ocr` overlay. The overlay `a
 take them.
 
 - `target-match`: the [match](#the-match) that the target is in. With no target match, the
-  layer does not show. On a [`word-starts`](#word-starts) match, the layer shows on each
-  fragment.
-- `matches`: each match. The layer shows on each one, and on each fragment of a `word-starts`
-  match.
+  layer does not show. The layer shows on each line of the match. On a
+  [`word-starts`](#word-starts) match, it shows on each fragment.
+- `matches`: each match. The layer shows on each one as it does on the `target-match`.
 - `range`: each line of the [range](#the-range). The layer shows on each one.
 - `last-copy`: each line of the text of the last copy, where it was at the copy. The layer
   shows on each one. A copy of a field has no line on the screen.
@@ -1547,6 +1546,8 @@ search-mode.overlay.filter=matches
   with its indentation. An empty line has no text.
 - In a `regular-expression`, `^` and `$` match at the start and the end of each line. `\A` and `\z`
   match at the start and the end of the block.
+- In a `regular-expression`, `\s+` also matches a line break: `last\s+word` finds the two words
+  on one line or on two.
 - In a `regular-expression`, a letter after `\` is no uppercase letter for `case=letter`: `\S`
   is a class.
 - In a `regular-expression`, `\w`, `\d`, `\s` and `\b` take the letters and the digits of all
@@ -2699,16 +2700,21 @@ search-pattern.syntax=word-starts
   `case=ignore` and a text that has a lowercase letter, an uppercase letter that is not the first
   letter starts a fragment only at an uppercase letter or at a word start: `file*Size` finds
   `file_size`, but not `fileresize`.
-- A match is on one line. A match ends where the first match of the line ends. Of the matches
-  that end there, it is the one that starts last at a word start, else the one that starts last:
-  in `show status bar`, `sb` finds `status b`, and in `registerText`, `rt` finds `registerT`.
+- A space also matches the line break between the last word of a line and the first word of the
+  next line: `last word` finds `last` at the end of a line and `word` at the start of the next
+  one. The signs around the line break do not count, as the `*` of a comment. No match goes over
+  another line break, or over an empty line.
+- A match ends where the first match of the line ends. Of the matches that end there, it is the
+  one that starts last at a word start, else the one that starts last: in `show status bar`,
+  `sb` finds `status b`, and in `registerText`, `rt` finds `registerT`.
 - Each match has a score. A match that starts a word scores much more than a match inside a
   word. An uppercase letter of the text on an uppercase letter raises the score. Each fragment,
-  and each word that a match skips, lowers it. The place of the match on its line does not count.
+  and each word that a match skips, lowers it. A line break counts as a space. The place of the
+  match on its line does not count.
   With `target-follows=next-match`, the target goes first to a match with the best score: `fs`
   goes to `File System` before `offset`.
-- A text of more than 100 characters matches as with `literal`: the search of its fragments
-  would take too long.
+- A text of more than 100 characters matches as with `literal`, but a space also matches a line
+  break. The search of its fragments would take too long.
 
 ## Console window, exit and restart
 

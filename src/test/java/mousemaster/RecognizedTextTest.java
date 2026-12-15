@@ -291,7 +291,7 @@ class RecognizedTextTest {
                                                    MatchSyntax matchSyntax) {
         return text.textMatches(new MatchPattern(pattern, MatchCase.EXACT, matchSyntax))
                    .stream()
-                   .map(RecognizedText.TextMatch::matchCell)
+                   .map(textMatch -> textMatch.matchCells().getFirst())
                    .toList();
     }
 
@@ -312,9 +312,26 @@ class RecognizedTextTest {
                 new RecognizedText(List.of(MousemasterHarness.block(0, 0, "File System")));
         RecognizedText.TextMatch match = text.textMatches(
                 new MatchPattern("fs", MatchCase.LETTER, MatchSyntax.WORD_STARTS)).getFirst();
-        assertEquals(new Rectangle(0, 0, 60, 20), match.matchCell());
+        assertEquals(List.of(new Rectangle(0, 0, 60, 20)), match.matchCells());
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(50, 0, 10, 20)),
                 match.fragmentCells());
+    }
+
+    @Test
+    void aMatchOnTwoLinesHasACellOnEachLine() {
+        RecognizedText text = new RecognizedText(
+                List.of(MousemasterHarness.block(0, 0, "the last one", "  of two")));
+        List<Rectangle> matchCells = List.of(new Rectangle(40, 0, 80, 20),
+                new Rectangle(20, 20, 20, 20));
+        RecognizedText.TextMatch match = text.textMatches(new MatchPattern("last one\\s+of",
+                MatchCase.LETTER, MatchSyntax.REGULAR_EXPRESSION)).getFirst();
+        assertEquals(matchCells, match.matchCells());
+        assertEquals(matchCells, match.fragmentCells());
+        match = text.textMatches(new MatchPattern("la one of", MatchCase.LETTER,
+                MatchSyntax.WORD_STARTS)).getFirst();
+        assertEquals(matchCells, match.matchCells());
+        assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(90, 0, 30, 20),
+                new Rectangle(20, 20, 20, 20)), match.fragmentCells());
     }
 
     @Test

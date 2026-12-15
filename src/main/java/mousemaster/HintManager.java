@@ -741,11 +741,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         RecognizedText text = recognizedText;
         Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
-        List<Rectangle> matchRectangles = overlayTextMatches().stream()
-                                                      .map(TextMatch::matchCell)
-                                                      .toList();
-        moveRangeTo(matchRectangles.isEmpty() ? null :
-                text.matchRange(matchRectangles, forward, target(), otherEnd, multiplier,
+        List<TextMatch> matches = overlayTextMatches();
+        moveRangeTo(matches.isEmpty() ? null :
+                text.matchRange(matches, forward, target(), otherEnd, multiplier,
                         overlayPattern.cycleWrapEnabled()), otherEnd);
     }
 
@@ -791,11 +789,11 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;
         int targetMatchIndex = targetMatchIndex();
-        Rectangle targetMatch = targetMatchIndex < 0 ? null :
-                overlayTextMatches().get(targetMatchIndex).matchCell();
-        Point point = targetMatch == null ? target() : recognizedText.cellCharacterCenter(
-                targetMatch, new Point(cellCoordinate(targetMatch, 1, true),
-                        cellCoordinate(targetMatch, 0.5, false)));
+        Rectangle lastMatchCell = targetMatchIndex < 0 ? null :
+                overlayTextMatches().get(targetMatchIndex).matchCells().getLast();
+        Point point = lastMatchCell == null ? target() : recognizedText.cellCharacterCenter(
+                lastMatchCell, new Point(cellCoordinate(lastMatchCell, 1, true),
+                        cellCoordinate(lastMatchCell, 0.5, false)));
         List<List<TextCharacter>> lines = lines(viewportOrAreaText().rangeCharacters(point,
                 point, textObject, false, true, false));
         if (!lines.isEmpty())
@@ -2603,7 +2601,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             return lastUiElements;
         List<UiElement> elements = hintsOnMatches(hintMeshConfiguration) ?
                 textMatches(patternConfiguration(hintMeshConfiguration)).stream()
-                        .map(textMatch -> new UiElement(textMatch.matchCell()))
+                        .map(textMatch -> new UiElement(textMatch.matchCells().getFirst()))
                         .toList() :
                 recognizedText.elements(hintMeshConfiguration.type().unit());
         Area area = hintMeshConfiguration.type().area();
@@ -2671,8 +2669,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         Rectangle area = areaRectangle(pattern.area());
         return patternTextMatches.stream()
                                  .filter(textMatch -> area.contains(
-                                         textMatch.matchCell().center().x(),
-                                         textMatch.matchCell().center().y()))
+                                         textMatch.matchCells().getFirst().center().x(),
+                                         textMatch.matchCells().getFirst().center().y()))
                                  .toList();
     }
 
@@ -2712,14 +2710,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     public int targetMatchIndex() {
         Point target = target();
         List<TextMatch> matches = overlayTextMatches();
-        for (int matchIndex = 0; matchIndex < matches.size(); matchIndex++) {
-            Rectangle matchRectangle = matches.get(matchIndex).matchCell();
-            if (target.x() >= matchRectangle.x() &&
-                target.x() < matchRectangle.x() + matchRectangle.width() &&
-                target.y() >= matchRectangle.y() &&
-                target.y() < matchRectangle.y() + matchRectangle.height())
-                return matchIndex;
-        }
+        for (int matchIndex = 0; matchIndex < matches.size(); matchIndex++)
+            for (Rectangle matchCell : matches.get(matchIndex).matchCells())
+                if (target.x() >= matchCell.x() &&
+                    target.x() < matchCell.x() + matchCell.width() &&
+                    target.y() >= matchCell.y() &&
+                    target.y() < matchCell.y() + matchCell.height())
+                    return matchIndex;
         return -1;
     }
 
@@ -4531,7 +4528,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         List<TextMatch> matches = textMatches(patternConfigurationByName.get(patternName));
         int index = Math.min(Math.max(1, multiplier), matches.size()) - 1;
         moveTargetToMatch(patternName, first, matches.isEmpty() ? null :
-                matches.get(first ? index : matches.size() - 1 - index).matchCell());
+                matches.get(first ? index : matches.size() - 1 - index).matchCells().getFirst());
     }
 
     private void moveTargetToMatch(String patternName, boolean forward, Rectangle matchCell) {
@@ -4584,17 +4581,19 @@ public class HintManager implements ModeListener, MousePositionListener {
                                       Point point, int offset) {
         if (matches.isEmpty())
             return null;
-        List<Rectangle> matchCells = matches.stream().map(TextMatch::matchCell).toList();
+        List<Rectangle> firstMatchCells =
+                matches.stream().map(match -> match.matchCells().getFirst()).toList();
         Map<Rectangle, Point> startByCell = new HashMap<>();
-        for (Rectangle matchCell : matchCells)
-            startByCell.put(matchCell, new Point(matchCell.x(), matchCell.center().y()));
+        for (Rectangle firstMatchCell : firstMatchCells)
+            startByCell.put(firstMatchCell,
+                    new Point(firstMatchCell.x(), firstMatchCell.center().y()));
         Rectangle character = recognizedText.nearestCharacterRectangle(point);
         Point characterStart = new Point(character.x(), character.center().y());
         for (int triedOffset = offset; ; triedOffset += Integer.signum(offset)) {
-            Rectangle cycledCell = cycledCell(matchCells, startByCell, characterStart,
+            Rectangle cycledCell = cycledCell(firstMatchCells, startByCell, characterStart,
                     triedOffset, true, pattern.cycleWrapEnabled());
             if (cycledCell == null || !pattern.cycleMoveRequired() ||
-                Math.abs(triedOffset - offset) == matchCells.size() ||
+                Math.abs(triedOffset - offset) == firstMatchCells.size() ||
                 !recognizedText.nearestCharacterRectangle(
                         matchTarget(cycledCell, pattern)).equals(character))
                 return cycledCell;

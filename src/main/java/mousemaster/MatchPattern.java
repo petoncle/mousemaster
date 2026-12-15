@@ -81,7 +81,8 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
     }
 
     public List<Match> matches(String text) {
-        NormalizedText normalizedText = normalizedText(text, ignoresDiacritics());
+        NormalizedText normalizedText = normalizedText(text, ignoresDiacritics(),
+                matchSyntax == MatchSyntax.WORD_STARTS);
         try {
             return (matchSyntax == MatchSyntax.WORD_STARTS &&
                     pattern.length() <= maxWordStartsPatternLength ?
@@ -124,18 +125,8 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
     }
 
     private List<Match> wordStartMatches(String searchedText) {
-        WordStartMatcher matcher = new WordStartMatcher(
-                Normalizer.normalize(pattern, Normalizer.Form.NFC), ignoreCase());
-        TimedText timedText = new TimedText(searchedText);
-        List<Match> matches = new ArrayList<>();
-        for (int lineStart = 0; lineStart <= searchedText.length(); ) {
-            int lineEnd = searchedText.indexOf('\n', lineStart);
-            if (lineEnd == -1)
-                lineEnd = searchedText.length();
-            matches.addAll(matcher.lineMatches(timedText, lineStart, lineEnd));
-            lineStart = lineEnd + 1;
-        }
-        return matches;
+        return new WordStartMatcher(Normalizer.normalize(pattern, Normalizer.Form.NFC),
+                ignoreCase()).matches(new TimedText(searchedText));
     }
 
     public static String literalRegularExpression(String text, boolean wholeWord) {
@@ -154,8 +145,12 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
 
     private String regularExpression() {
         String composedPattern = Normalizer.normalize(pattern, Normalizer.Form.NFC);
-        return matchSyntax == MatchSyntax.REGULAR_EXPRESSION ? composedPattern :
-                Pattern.quote(composedPattern);
+        return switch (matchSyntax) {
+            case REGULAR_EXPRESSION -> composedPattern;
+            case LITERAL -> Pattern.quote(composedPattern);
+            case WORD_STARTS -> Pattern.quote(composedPattern)
+                                       .replaceAll(" +", "\\\\E(?: +|\\\\n)\\\\Q");
+        };
     }
 
     private record NormalizedText(String text, List<Integer> textIndexes) {
@@ -170,7 +165,8 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
 
     }
 
-    private static NormalizedText normalizedText(String text, boolean withoutDiacritics) {
+    private static NormalizedText normalizedText(String text, boolean withoutDiacritics,
+                                                 boolean withoutIndentation) {
         BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
         characterBreaks.setText(text);
         StringBuilder normalizedText = new StringBuilder(text.length());
@@ -178,6 +174,10 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         for (int characterStart = characterBreaks.first(), characterEnd = characterBreaks.next();
              characterEnd != BreakIterator.DONE;
              characterStart = characterEnd, characterEnd = characterBreaks.next()) {
+            if (withoutIndentation && text.charAt(characterStart) == ' ' &&
+                !normalizedText.isEmpty() &&
+                normalizedText.charAt(normalizedText.length() - 1) == '\n')
+                continue;
             // The normalizations keep an ASCII character, and none is a mark.
             if (characterEnd - characterStart == 1 && text.charAt(characterStart) < 0x80) {
                 textIndexes.add(characterStart);

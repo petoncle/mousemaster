@@ -1390,6 +1390,36 @@ class MotionSequenceTest {
                 drawnRectangles(harness, "matches-indicator"));
     }
 
+    /** worst ends the second line, and of starts the third line. */
+    @Test
+    void aSearchOfTwoWordsFindsThemOverALineBreak() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ w o r s t space o f enter");
+        assertEquals(middle(prose, 1, 37), harness.target());
+        List<Rectangle> cells =
+                List.of(new Rectangle(370, 20, 50, 20), new Rectangle(0, 40, 20, 20));
+        assertEquals(cells, drawnRectangles(harness, "matches-indicator"));
+        harness.keys("w");
+        assertEquals(middle(prose, 2, 0), harness.target());
+        assertEquals(cells, drawnRectangles(harness, "target-match-indicator"));
+    }
+
+    @Test
+    void gnSelectsAMatchOnTwoLines() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ w o r s t space o f enter g g 0 g n");
+        assertEquals(middle(prose, 2, 1), harness.target());
+        harness.keys("y");
+        assertEquals("worst\nof", harness.clipboardText());
+    }
+
+    @Test
+    void ctrlRThenCtrlWCompletesTheWordAtTheEndOfAMatchOnTwoLines() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ w o r s t space o f space t +leftctrl r w -leftctrl");
+        assertEquals("worst of times", harness.fieldText());
+    }
+
     @Test
     void gThenAThenCClicksEachMatchOfAWordStartsSearch() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);

@@ -15,8 +15,8 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Matcher;
@@ -290,31 +290,29 @@ public class RecognizedText {
         return elements;
     }
 
-    public record TextMatch(Rectangle matchCell, List<Rectangle> fragmentCells, int score) {
+    public record TextMatch(List<Rectangle> matchCells, List<Rectangle> fragmentCells, int score) {
     }
 
     public List<TextMatch> textMatches(MatchPattern matchPattern) {
         List<TextMatch> textMatches = new ArrayList<>();
         for (MatchText matchText : blockTexts())
             for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
-                Rectangle matchCell =
-                        matchRectangle(matchText, match.startIndex(), match.endIndex());
-                if (matchCell == null)
+                List<Rectangle> matchCells =
+                        matchCells(matchText, match.startIndex(), match.endIndex());
+                if (matchCells.isEmpty())
                     continue;
-                List<Rectangle> fragmentCells = match.fragments().size() == 1 ?
-                        List.of(matchCell) :
+                List<Rectangle> fragmentCells = match.fragments().size() == 1 ? matchCells :
                         match.fragments().stream()
-                             .map(fragment -> matchRectangle(matchText, fragment.startIndex(),
-                                     fragment.endIndex()))
-                             .filter(Objects::nonNull)
+                             .flatMap(fragment -> matchCells(matchText, fragment.startIndex(),
+                                     fragment.endIndex()).stream())
                              .toList();
-                textMatches.add(new TextMatch(matchCell, fragmentCells, match.score()));
+                textMatches.add(new TextMatch(matchCells, fragmentCells, match.score()));
             }
         return textMatches;
     }
 
-    private static Rectangle matchRectangle(MatchText matchText, int matchStartIndex,
-                                            int matchEndIndex) {
+    private static List<Rectangle> matchCells(MatchText matchText, int matchStartIndex,
+                                              int matchEndIndex) {
         List<TextCharacter> characters = matchText.characters();
         int[] characterTextIndexes = matchText.characterTextIndexes();
         int firstIndex = firstIndexFailing(characters.size(),
@@ -322,22 +320,21 @@ public class RecognizedText {
         int endIndex = firstIndexFailing(characters.size(),
                 index -> characterTextIndexes[index] < matchEndIndex);
         if (firstIndex < endIndex) {
-            int lineIndex = characters.get(firstIndex).lineIndex();
-            List<Rectangle> rectangles = new ArrayList<>();
-            for (int index = firstIndex; index < endIndex; index++)
-                if (characters.get(index).lineIndex() == lineIndex)
-                    rectangles.add(characters.get(index).rectangle());
-            return Rectangle.union(rectangles);
+            Map<Integer, List<Rectangle>> rectanglesByLineIndex = new TreeMap<>();
+            for (TextCharacter character : characters.subList(firstIndex, endIndex))
+                rectanglesByLineIndex.computeIfAbsent(character.lineIndex(),
+                        lineIndex -> new ArrayList<>()).add(character.rectangle());
+            return rectanglesByLineIndex.values().stream().map(Rectangle::union).toList();
         }
         String text = matchText.text();
         int lineEnd = text.indexOf('\n', matchStartIndex);
         if (firstIndex < characters.size() &&
             (lineEnd == -1 || characterTextIndexes[firstIndex] <= lineEnd))
-            return characters.get(firstIndex).rectangle();
+            return List.of(characters.get(firstIndex).rectangle());
         if (firstIndex > 0 &&
             text.lastIndexOf('\n', matchStartIndex - 1) < characterTextIndexes[firstIndex - 1])
-            return characters.get(firstIndex - 1).rectangle();
-        return null;
+            return List.of(characters.get(firstIndex - 1).rectangle());
+        return List.of();
     }
 
     public Set<String> charactersAfterMatches(MatchPattern matchPattern) {
@@ -1254,19 +1251,19 @@ public class RecognizedText {
     }
 
     /** Null if there is no such match. */
-    public Range matchRange(List<Rectangle> matchRectangles, boolean forward, Point target,
+    public Range matchRange(List<TextMatch> textMatches, boolean forward, Point target,
                             Point otherEnd, int multiplier, boolean wrapEnabled) {
         List<MatchCharacterIndexes> matches = new ArrayList<>();
-        for (Rectangle matchRectangle : matchRectangles) {
+        for (TextMatch textMatch : textMatches) {
             int first = -1;
             int last = -1;
             for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
                 Point center = characterCenter(characterIndex);
-                if (!matchRectangle.contains(center.x(), center.y()))
-                    continue;
-                if (first == -1)
+                if (first == -1 &&
+                    textMatch.matchCells().getFirst().contains(center.x(), center.y()))
                     first = characterIndex;
-                last = characterIndex;
+                if (textMatch.matchCells().getLast().contains(center.x(), center.y()))
+                    last = characterIndex;
             }
             if (first != -1)
                 matches.add(new MatchCharacterIndexes(first, last));
