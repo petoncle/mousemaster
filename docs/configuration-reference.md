@@ -494,8 +494,9 @@ normal-mode.nudge.down=+j
   while there is no multiplier.
 - `nudge`, `nudge-target`, `nudge-hotspots` and `nudge-wheel` take the multiplier: they move n
   times their distance.
-- `cycle-next` and `cycle-previous` of a hint and of a [pattern](#patterns) take the multiplier:
-  they go n hints or n matches further. If fewer than n are left, the target does not move. With
+- `cycle-next` and `cycle-previous` of a hint, of a [pattern](#patterns) and of a
+  [position history](#position-history) take the multiplier: they go n hints, n matches or n
+  positions further. If fewer than n are left, the target does not move. With
   `cycle-wrap-enabled=true`, the count continues at the other end.
 - The [points of the text](#points-of-the-text) take the multiplier, in `move-target-to`,
   `move-caret-to` and `delete-field-to`. `matching-bracket` does not take it.
@@ -2257,6 +2258,7 @@ when a mode or a [macro](#macros) has a command for it. Each command names its h
 | `<history>.max-size` | `16` | The maximum number of positions, from `1` to `100`. When the history is full, a save removes the oldest position. |
 | `<history>.isolation` | `none` | `active-app` keeps a separate list of positions for each app, by its executable name. `combo-completing-key` keeps a separate list for each key that completes the combo of a command. `none` keeps one list. |
 | `<history>.follows-text` | `false` | `true` keeps each position on its text: see [Positions that follow the text](#positions-that-follow-the-text). `false` keeps it at its point of the screen. |
+| `<history>.cycle-wrap-enabled` | `true` | `true` continues a cycle at the other end. `false` makes the history a list with an end: see the rules below. |
 
 The commands:
 
@@ -2271,8 +2273,9 @@ The commands:
   not on a saved position, saves the position.
 - **`clear.<history>`**: Removes all the positions.
 - **`cycle-next.<history>`** / **`cycle-previous.<history>`**: Move the target to the next or the
-  previous saved position. The mouse follows, unless `mouse-follows=none`. Without a
-  position to go to, the target does not move, and `ismovefailed` is pressed.
+  previous saved position. The mouse follows, unless `mouse-follows=none`. They take the
+  [multiplier](#multiplier). Without a position to go to, the target does not move, and
+  `ismovefailed` is pressed.
 
 Rules:
 
@@ -2282,6 +2285,12 @@ Rules:
 - With `isolation=combo-completing-key`, a command uses the list of the key that completes its
   combo. Only commands can use such a history: not `overlay.type`, `overlay.saved-hints`, the
   position of an indicator or the `is…empty` key below.
+- With `cycle-wrap-enabled=false`, a save puts the position at the end of the list. If the list
+  already has that position, the older one is removed. It is the same position when it is on the
+  same pixel. With `follows-text=true`, it is the same one up to half a line away in the same text,
+  because two scans can give the same character at points that are some pixels apart.
+- With `cycle-wrap-enabled=false`, `cycle-previous` after a save starts from the end: it first saves
+  the place that the target leaves, so that `cycle-next` can come back to it.
 - If the history has no position, a built-in virtual key is pressed: `is`, the name of the history
   without its hyphens, then `empty`. `_{isdragpositionhistoryempty}` is true while
   `drag-position-history` is empty. With `isolation=active-app`, it is the list of the active app.

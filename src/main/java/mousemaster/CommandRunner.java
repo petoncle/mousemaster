@@ -80,6 +80,8 @@ public class CommandRunner {
                command instanceof WheelToViewportBottom ||
                command instanceof MoveToFirstHint || command instanceof MoveTargetToFirstHint ||
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
+               command instanceof CycleNextPosition ||
+               command instanceof CyclePreviousPosition ||
                command instanceof CycleNextPattern || command instanceof CyclePreviousPattern ||
                command instanceof CycleFirstPattern || command instanceof CycleLastPattern ||
                command instanceof MoveCaretToNextObjectStart ||
@@ -260,8 +262,8 @@ public class CommandRunner {
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName, comboCompletingKey);
             case ToggleSavePosition(String positionHistoryName) -> hintManager.toggleSaveCurrentPosition(positionHistoryName, comboCompletingKey);
             case ClearPositionHistory(String positionHistoryName) -> hintManager.clearPositionHistory(positionHistoryName, comboCompletingKey);
-            case CycleNextPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, 1);
-            case CyclePreviousPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, -1);
+            case CycleNextPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, true, multiplier);
+            case CyclePreviousPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, false, multiplier);
             case CycleNextHint cycleNextHint -> hintManager.cycleHint(true, multiplier);
             case CyclePreviousHint cyclePreviousHint -> hintManager.cycleHint(false, multiplier);
             case CycleNextPattern(String patternName) -> hintManager.cyclePattern(patternName, true, multiplier);

@@ -121,9 +121,9 @@ public class PositionHistoryTest {
                 browser-position-history.isolation=active-app
                 """);
         assertEquals(Map.of("position-history",
-                        new HistoryConfiguration(16, Isolation.NONE, false),
+                        new HistoryConfiguration(16, Isolation.NONE, false, true),
                         "browser-position-history",
-                        new HistoryConfiguration(4, Isolation.ACTIVE_APP, false)),
+                        new HistoryConfiguration(4, Isolation.ACTIVE_APP, false, true)),
                 configuration.positionHistoryConfigurationByName());
     }
 
@@ -359,14 +359,14 @@ public class PositionHistoryTest {
         PositionHistory positionHistory = new PositionHistory(new HistoryKey(
                 "position-history",
                 new HistoryIsolationKey.NoneHistoryIsolationKey()),
-                new HistoryConfiguration(10, Isolation.NONE, false));
+                new HistoryConfiguration(10, Isolation.NONE, false, true));
         positionHistory.save(first);
         positionHistory.save(second);
         positionHistory.save(third);
         positionHistory.unsave(third.point());
-        assertEquals(second, positionHistory.cycle(-1, third.point()));
+        assertEquals(second, positionHistory.cycle(-1, third));
         positionHistory.unsave(second.point());
-        assertEquals(first, positionHistory.cycle(1, second.point()));
+        assertEquals(first, positionHistory.cycle(1, second));
     }
 
     @Test
@@ -386,6 +386,67 @@ public class PositionHistoryTest {
                 new Command.CyclePreviousPosition("browser-position-history"));
         assertTrue(commands(configuration, "idle-mode").containsAll(commands));
         assertTrue(commands(configuration, "_other-mode").containsAll(commands));
+    }
+
+    private static PositionHistory positionHistoryWithoutCycleWrap() {
+        return new PositionHistory(new HistoryKey("position-history",
+                new HistoryIsolationKey.NoneHistoryIsolationKey()),
+                new HistoryConfiguration(3, Isolation.NONE, false, false));
+    }
+
+    @Test
+    void withoutCycleWrapACycleBackFromTheEndSavesWhereItStartsAndComesBackToIt() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(first);
+        assertEquals(first, positionHistory.cycle(-1, second));
+        assertNull(positionHistory.cycle(-1, first));
+        assertEquals(second, positionHistory.cycle(1, first));
+        assertNull(positionHistory.cycle(1, second));
+        assertEquals(List.of(first.point(), second.point()), positionHistory.positions());
+    }
+
+    @Test
+    void withoutCycleWrapACycleBackInTheMiddleSavesNothing() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(first);
+        positionHistory.save(second);
+        assertEquals(second, positionHistory.cycle(-1, savedPosition(30, 30)));
+        assertEquals(first, positionHistory.cycle(-1, savedPosition(40, 40)));
+        assertEquals(List.of(first.point(), second.point(), new Point(30, 30)),
+                positionHistory.positions());
+    }
+
+    @Test
+    void withoutCycleWrapASaveOfAPositionMovesItToTheEnd() {
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(savedPosition(10, 10));
+        positionHistory.save(savedPosition(20, 20));
+        positionHistory.save(savedPosition(10.4, 10));
+        assertEquals(List.of(new Point(20, 20), new Point(10.4, 10)),
+                positionHistory.positions());
+    }
+
+    @Test
+    void withoutCycleWrapTwoPositionsAPixelApartAreBothKept() {
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(savedPosition(10, 10));
+        positionHistory.save(savedPosition(11, 10));
+        assertEquals(List.of(new Point(10, 10), new Point(11, 10)), positionHistory.positions());
+    }
+
+    @Test
+    void aCyclePastTheEndMovesNothing() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(first);
+        positionHistory.save(second);
+        assertNull(positionHistory.cycle(-3, second));
+        assertEquals(first, positionHistory.cycle(-1, second));
     }
 
     @Test

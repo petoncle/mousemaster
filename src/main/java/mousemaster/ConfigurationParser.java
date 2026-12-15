@@ -550,7 +550,7 @@ public class ConfigurationParser {
         for (String historyName : historyNames)
             (isFieldHistoryName(historyName) ? fieldHistoryConfigurationByName :
                     positionHistoryConfigurationByName).put(historyName,
-                    new HistoryConfiguration(16, Isolation.NONE, false));
+                    new HistoryConfiguration(16, Isolation.NONE, false, true));
         Set<String> initiallySetVariables = new HashSet<>();
         Map<String, ModeBuilder> modeByName = new HashMap<>();
         Map<PropertyKey, Property<?>> propertyByKey = new HashMap<>();
@@ -4872,6 +4872,7 @@ public class ConfigurationParser {
         int maxSize = history.maxSize();
         Isolation isolation = history.isolation();
         boolean followsText = history.followsText();
+        boolean cycleWrapEnabled = history.cycleWrapEnabled();
         if (propertyName.equals("max-size"))
             maxSize = parseUnsignedInteger(propertyValue, 1, 100);
         else if (propertyName.equals("isolation"))
@@ -4879,11 +4880,13 @@ public class ConfigurationParser {
                     List.of(Isolation.NONE, Isolation.ACTIVE_APP) : List.of(Isolation.values()));
         else if (propertyName.equals("follows-text") && !fieldHistory)
             followsText = Boolean.parseBoolean(propertyValue);
+        else if (propertyName.equals("cycle-wrap-enabled") && !fieldHistory)
+            cycleWrapEnabled = Boolean.parseBoolean(propertyValue);
         else
             throw new IllegalArgumentException(
                     "Invalid " + (fieldHistory ? "field" : "position") +
                     " history property key " + propertyKey);
-        return new HistoryConfiguration(maxSize, isolation, followsText);
+        return new HistoryConfiguration(maxSize, isolation, followsText, cycleWrapEnabled);
     }
 
     private static Isolation parseIsolation(String propertyKey, String propertyValue,

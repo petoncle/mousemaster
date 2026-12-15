@@ -4915,10 +4915,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                 Double.compare(point.x(), otherPoint.x());
     }
 
-    public void cyclePosition(String positionHistoryName, Key comboCompletingKey, int offset) {
+    public void cyclePosition(String positionHistoryName, Key comboCompletingKey, boolean forward,
+                              int multiplier) {
         PositionHistory positionHistory = positionHistory(positionHistoryName,
                 activeAppFinder::activeApp, comboCompletingKey);
-        SavedPosition savedPosition = positionHistory.cycle(offset, target());
+        SavedPosition savedPosition = positionHistory.cycle(
+                cycleOffset(forward, multiplier), targetPosition(positionHistory));
         if (savedPosition == null)
             moveFailed = true;
         else if (savedPosition.textFollowState() == null || !readsText(currentMode.hintMesh()))

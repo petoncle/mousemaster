@@ -21,6 +21,18 @@ public class PositionHistory {
      */
     public record SavedPosition(Point point, Rectangle hintCell, TextFollowState textFollowState) {
 
+        /**
+         * True when the two are one place: at most half of a line apart in the same text, or on the
+         * same pixel without a text.
+         */
+        boolean near(SavedPosition other) {
+            double maxPixelCount = textFollowState == null ? 0.5 :
+                    textFollowState.nearbyText.linePitch(textFollowState.nearbyTextPoint) / 2d;
+            return inSameText(other) &&
+                   Math.abs(point.x() - other.point.x()) <= maxPixelCount &&
+                   Math.abs(point.y() - other.point.y()) <= maxPixelCount;
+        }
+
         /** Two places can have the same point, as the same line of the window in two tabs. */
         boolean inSameText(SavedPosition other) {
             return textFollowState == null || other.textFollowState == null ?
@@ -81,6 +93,10 @@ public class PositionHistory {
     private final HistoryKey key;
     private final HistoryConfiguration configuration;
     private final List<SavedPosition> savedPositions = new ArrayList<>();
+    /**
+     * The index of the position of the last cycle. Without cycle-wrap-enabled, a save puts it after
+     * the last position.
+     */
     private int cycleIndex = 0;
     private boolean cycleBetweenLastAndFirst;
     /**
@@ -113,15 +129,22 @@ public class PositionHistory {
                              .toList();
     }
 
+    /**
+     * Without cycle-wrap-enabled, each place is in the history once: a new save of it puts it at
+     * the end.
+     */
     public void save(SavedPosition savedPosition) {
-        if (savedPositions.stream().anyMatch(
+        if (!configuration.cycleWrapEnabled())
+            savedPositions.removeIf(savedPosition::near);
+        else if (savedPositions.stream().anyMatch(
                 other -> other.point().equals(savedPosition.point()) &&
                          other.inSameText(savedPosition)))
             return;
         if (savedPositions.size() == configuration.maxSize())
             savedPositions.removeFirst();
         savedPositions.add(savedPosition);
-        cycleIndex = savedPositions.size() - 1;
+        cycleIndex = configuration.cycleWrapEnabled() ? savedPositions.size() - 1 :
+                savedPositions.size();
         cycleBetweenLastAndFirst = false;
         logger.debug("Saved position (" + savedPosition.point().x() + ", " +
                      savedPosition.point().y() + ") to " + key);
@@ -131,6 +154,7 @@ public class PositionHistory {
         if (!savedPositions.removeIf(
                 savedPosition -> savedPosition.point().equals(position)))
             return;
+        cycleIndex = Math.min(cycleIndex, savedPositions.size());
         cycleBetweenLastAndFirst = true;
     }
 
@@ -142,8 +166,22 @@ public class PositionHistory {
 
     /**
      * The position that the cycle goes to, null if there is none.
+     * Without cycle-wrap-enabled, a cycle back from the end also saves from, the place that it
+     * leaves: a cycle forward can then return to it.
      */
-    public SavedPosition cycle(int offset, Point from) {
+    public SavedPosition cycle(int offset, SavedPosition from) {
+        if (!configuration.cycleWrapEnabled()) {
+            if (offset < 0 && cycleIndex == savedPositions.size()) {
+                save(from);
+                cycleIndex = savedPositions.size() - 1;
+            }
+            int newCycleIndex = cycleIndex + offset;
+            if (newCycleIndex < 0 || newCycleIndex >= savedPositions.size())
+                return null;
+            cycleIndex = newCycleIndex;
+            lastCycledPosition = savedPositions.get(cycleIndex);
+            return lastCycledPosition;
+        }
         if (savedPositions.isEmpty())
             return null;
         if (cycleBetweenLastAndFirst)
@@ -151,13 +189,13 @@ public class PositionHistory {
         cycleBetweenLastAndFirst = false;
         for (int positionIndex = 0; positionIndex < savedPositions.size(); positionIndex++) {
             Point point = savedPositions.get(positionIndex).point();
-            if (Math.round(point.x()) == Math.round(from.x()) &&
-                Math.round(point.y()) == Math.round(from.y())) {
+            if (Math.round(point.x()) == Math.round(from.point().x()) &&
+                Math.round(point.y()) == Math.round(from.point().y())) {
                 cycleIndex = positionIndex;
                 break;
             }
         }
-        cycleIndex = (cycleIndex + offset + savedPositions.size()) % savedPositions.size();
+        cycleIndex = Math.floorMod(cycleIndex + offset, savedPositions.size());
         lastCycledPosition = savedPositions.get(cycleIndex);
         return lastCycledPosition;
     }
