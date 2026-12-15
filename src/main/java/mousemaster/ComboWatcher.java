@@ -360,9 +360,9 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_INVALID, hintManager.fieldError() != null);
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY, hintManager.matchTextEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_NO_MATCH, hintManager.noMatch());
-        for (String positionHistoryName : hintManager.positionHistoryNames())
+        for (String positionHistoryName : hintManager.positionHistoryNamesWithIsEmptyKey())
             setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(positionHistoryName),
-                    hintManager.positionHistory(positionHistoryName, () -> lastActiveApp)
+                    hintManager.positionHistory(positionHistoryName, () -> lastActiveApp, null)
                                 .positions().isEmpty());
         for (String fieldHistoryName : hintManager.fieldHistoryNames())
             setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(fieldHistoryName),

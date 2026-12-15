@@ -146,7 +146,7 @@ class HintSelectionCarryOverTest {
         HintManager hintManager = hintManager(configuration);
         hintManager.modeChanged(modeMap.get("grid-mode"));
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
-        hintManager.clearPositionHistory("position-history");
+        hintManager.clearPositionHistory("position-history", null);
         hintManager.completePendingUiHintQuery();
         assertEquals(3, hintManager.hintMesh().hints().size());
     }
@@ -176,7 +176,7 @@ class HintSelectionCarryOverTest {
                 hintManager.selectHintKey(key);
             // A mutation of the mode, such as one by an animation the selection starts.
             hintManager.modeChanged(modeMap.get("ui-hint-mode"));
-            hintManager.saveCurrentPosition("position-history");
+            hintManager.saveCurrentPosition("position-history", null);
             hintManager.modeChanged(modeMap.get("pick-mode"));
             hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         }

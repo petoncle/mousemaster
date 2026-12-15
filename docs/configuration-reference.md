@@ -2255,7 +2255,7 @@ when a mode or a [macro](#macros) has a command for it. Each command names its h
 | Property | Default | Description |
 |----------|---------|-------------|
 | `<history>.max-size` | `16` | The maximum number of positions, from `1` to `100`. When the history is full, a save removes the oldest position. |
-| `<history>.isolation` | `none` | `active-app` keeps a separate list of positions for each app, by its executable name. `none` keeps one list for all apps. |
+| `<history>.isolation` | `none` | `active-app` keeps a separate list of positions for each app, by its executable name. `combo-completing-key` keeps a separate list for each key that completes the combo of a command. `none` keeps one list. |
 
 The commands:
 
@@ -2277,6 +2277,9 @@ Rules:
 - Each history has its own positions and its own cycle position.
 - With `isolation=active-app`, the commands and the hints use the list of the active app.
   `max-size` applies to each list. `clear` removes only the positions of the active app.
+- With `isolation=combo-completing-key`, a command uses the list of the key that completes its
+  combo. Only commands can use such a history: not `overlay.type`, `overlay.saved-hints`, the
+  position of an indicator or the `is…empty` key below.
 - If the history has no position, a built-in virtual key is pressed: `is`, the name of the history
   without its hyphens, then `empty`. `_{isdragpositionhistoryempty}` is true while
   `drag-position-history` is empty. With `isolation=active-app`, it is the list of the active app.

@@ -333,12 +333,12 @@ class RecordingSequenceTest {
     }
 
     @Test
-    void aHistoryCannotHaveComboCompletingKeyIsolation() {
+    void aFieldHistoryCannotHaveComboCompletingKeyIsolation() {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> parse("idle-mode.save.position-history=+a",
-                        "position-history.isolation=combo-completing-key"));
+                () -> parse("idle-mode.save.field-history=+a",
+                        "field-history.isolation=combo-completing-key"));
         assertEquals("Invalid property value in " +
-                     "position-history.isolation=combo-completing-key: expected one of " +
+                     "field-history.isolation=combo-completing-key: expected one of " +
                      "[none, active-app]", exception.getMessage());
     }
 

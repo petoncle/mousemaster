@@ -5,6 +5,7 @@ import mousemaster.HintMeshType.HintMeshTypeType;
 import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.HintMeshType.BoxCenter;
 import mousemaster.HistoryIsolationKey.ActiveAppHistoryIsolationKey;
+import mousemaster.HistoryIsolationKey.ComboCompletingKeyHistoryIsolationKey;
 import mousemaster.HistoryIsolationKey.NoneHistoryIsolationKey;
 import mousemaster.RecognizedText.BracketPair;
 import mousemaster.RecognizedText.Range;
@@ -1613,7 +1614,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
             currentPositionHistory =
                     positionHistory(hintMeshConfiguration.type().positionHistoryName(),
-                            activeAppFinder::activeApp);
+                            activeAppFinder::activeApp, null);
             if (currentPositionHistory.positions().isEmpty())
                 savePosition(currentPositionHistory, target());
         }
@@ -3716,7 +3717,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PositionHistory savedPositionHistory(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.savedPositionHistory() == null ? null :
                 positionHistory(hintMeshConfiguration.savedPositionHistory(),
-                        activeAppFinder::activeApp);
+                        activeAppFinder::activeApp, null);
     }
 
     /** The hints that the positions of the overlay's saved-hints history were saved at. */
@@ -4580,8 +4581,12 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
-    Set<String> positionHistoryNames() {
-        return positionHistoryConfigurationByName.keySet();
+    /** The histories that have their is<history>empty key: the others have a list for each key. */
+    List<String> positionHistoryNamesWithIsEmptyKey() {
+        return positionHistoryConfigurationByName.entrySet().stream()
+                .filter(entry -> entry.getValue().isolation() != Isolation.COMBO_COMPLETING_KEY)
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     Set<String> fieldHistoryNames() {
@@ -4592,32 +4597,36 @@ public class HintManager implements ModeListener, MousePositionListener {
         HistoryConfiguration configuration =
                 fieldHistoryConfigurationByName.get(fieldHistoryName);
         HistoryKey key = new HistoryKey(fieldHistoryName,
-                isolationKey(configuration.isolation(), activeApp));
+                isolationKey(configuration.isolation(), activeApp, null));
         return fieldHistoryByKey.computeIfAbsent(key,
                 historyKey -> new FieldHistory(configuration.maxSize()));
     }
 
-    PositionHistory positionHistory(String positionHistoryName, Supplier<App> activeApp) {
+    /** comboCompletingKey is that of the command, null outside of a command. */
+    PositionHistory positionHistory(String positionHistoryName, Supplier<App> activeApp,
+                                    Key comboCompletingKey) {
         HistoryConfiguration configuration =
                 positionHistoryConfigurationByName.get(positionHistoryName);
         HistoryKey key = new HistoryKey(positionHistoryName,
-                isolationKey(configuration.isolation(), activeApp));
+                isolationKey(configuration.isolation(), activeApp, comboCompletingKey));
         return positionHistoryByKey.computeIfAbsent(key,
-                key1 -> new PositionHistory(key1, configuration.maxSize()));
+                historyKey -> new PositionHistory(historyKey, configuration.maxSize()));
     }
 
-    private static HistoryIsolationKey isolationKey(Isolation isolation,
-                                                    Supplier<App> activeApp) {
+    private static HistoryIsolationKey isolationKey(Isolation isolation, Supplier<App> activeApp,
+                                                    Key comboCompletingKey) {
         return switch (isolation) {
             case NONE -> new NoneHistoryIsolationKey();
             case ACTIVE_APP -> new ActiveAppHistoryIsolationKey(activeApp.get());
-            case COMBO_COMPLETING_KEY -> throw new IllegalStateException(
-                    "The parser gives no history isolation=combo-completing-key");
+            case COMBO_COMPLETING_KEY ->
+                    new ComboCompletingKeyHistoryIsolationKey(comboCompletingKey);
         };
     }
 
-    public void saveCurrentPosition(String positionHistoryName) {
-        savePosition(positionHistory(positionHistoryName, activeAppFinder::activeApp), target());
+    public void saveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        savePosition(positionHistory, target());
         showSavedPositions(positionHistoryName);
     }
 
@@ -4625,9 +4634,9 @@ public class HintManager implements ModeListener, MousePositionListener {
      * Saves the hotspot of each hint that the typed selection keys keep, in the order of the
      * hints. Of more hints than the history holds, it saves the first ones.
      */
-    public void saveHints(String positionHistoryName) {
-        PositionHistory positionHistory =
-                positionHistory(positionHistoryName, activeAppFinder::activeApp);
+    public void saveHints(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
         if (hintMesh != null) {
             List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
             List<Rectangle> cells = hintMesh.hints().stream()
@@ -4642,14 +4651,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         showSavedPositions(positionHistoryName);
     }
 
-    public void unsaveCurrentPosition(String positionHistoryName) {
-        positionHistory(positionHistoryName, activeAppFinder::activeApp).unsave(target());
+    public void unsaveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
+        positionHistory(positionHistoryName, activeAppFinder::activeApp, comboCompletingKey)
+                .unsave(target());
         showSavedPositions(positionHistoryName);
     }
 
-    public void toggleSaveCurrentPosition(String positionHistoryName) {
-        PositionHistory positionHistory =
-                positionHistory(positionHistoryName, activeAppFinder::activeApp);
+    public void toggleSaveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
         Point position = target();
         if (positionHistory.positions().contains(position))
             positionHistory.unsave(position);
@@ -4658,8 +4668,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         showSavedPositions(positionHistoryName);
     }
 
-    public void clearPositionHistory(String positionHistoryName) {
-        positionHistory(positionHistoryName, activeAppFinder::activeApp).clear();
+    public void clearPositionHistory(String positionHistoryName, Key comboCompletingKey) {
+        positionHistory(positionHistoryName, activeAppFinder::activeApp, comboCompletingKey)
+                .clear();
         showSavedPositions(positionHistoryName);
     }
 
@@ -4848,10 +4859,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                 Double.compare(point.x(), otherPoint.x());
     }
 
-    public void cyclePosition(String positionHistoryName, int offset) {
-        Point position =
-                positionHistory(positionHistoryName, activeAppFinder::activeApp)
-                        .cycle(offset, target());
+    public void cyclePosition(String positionHistoryName, Key comboCompletingKey, int offset) {
+        Point position = positionHistory(positionHistoryName, activeAppFinder::activeApp,
+                comboCompletingKey).cycle(offset, target());
         if (position != null)
             moveTargetTo(position);
     }

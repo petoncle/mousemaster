@@ -270,9 +270,9 @@ class GridCommandTest {
                 """);
         switchMode("idle-mode");
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         hintManager.mouseMoved(1500, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         switchMode("saved-mode");
         assertEquals(2, hintManager.hintMesh().hints().size());
         hintManager.shrinkOverlayLeft();
@@ -740,12 +740,12 @@ class GridCommandTest {
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
         hintManager.moveTargetToCellRight();
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         hintManager.moveTargetToCellRight();
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         assertEquals(List.of(new Point(959, 100), new Point(1919, 100)),
-                hintManager.positionHistory("position-history", () -> null).positions());
-        hintManager.cyclePosition("position-history", 1);
+                hintManager.positionHistory("position-history", () -> null, null).positions());
+        hintManager.cyclePosition("position-history", null, 1);
         assertEquals(new Point(959, 100), hintManager.target());
         assertEquals(List.of(), mousePositions);
     }
@@ -764,10 +764,10 @@ class GridCommandTest {
                 """);
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         assertEquals(List.of(), hintManager.hintMesh().savedHints());
         hintManager.selectHintKey(Key.ofName("a"));
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         switchMode("idle-mode");
         switchMode("grid-mode");
         assertEquals(List.of(List.of(Key.ofName("a"))), hintManager.hintMesh()
@@ -789,7 +789,7 @@ class GridCommandTest {
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
         hintManager.selectHintKey(Key.ofName("a"));
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         hintManager.deselectAllHintKeys();
         assertEquals(List.of(List.of(Key.ofName("a"))), hintManager.hintMesh()
                 .savedHints().stream().map(Hint::keySequence).toList());

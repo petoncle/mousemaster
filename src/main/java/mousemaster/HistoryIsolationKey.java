@@ -14,4 +14,12 @@ public sealed interface HistoryIsolationKey {
         }
     }
 
+    record ComboCompletingKeyHistoryIsolationKey(Key comboCompletingKey)
+            implements HistoryIsolationKey {
+        @Override
+        public String toString() {
+            return String.valueOf(comboCompletingKey);
+        }
+    }
+
 }

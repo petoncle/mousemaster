@@ -277,7 +277,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 if (position instanceof IndicatorPosition.PositionHistoryIndicatorPosition(
                         String positionHistoryName))
                     newPointsByPosition.put(position, List.copyOf(
-                            hintManager.positionHistory(positionHistoryName, activeApp)
+                            hintManager.positionHistory(positionHistoryName, activeApp, null)
                                        .positions()));
                 else if (position == IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_CENTER)
                     newPointsByPosition.put(position, List.of(
@@ -313,7 +313,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 else if (position instanceof IndicatorPosition.PositionHistoryIndicatorPosition(
                         String positionHistoryName)) {
                     PositionHistory positionHistory =
-                            hintManager.positionHistory(positionHistoryName, activeApp);
+                            hintManager.positionHistory(positionHistoryName, activeApp, null);
                     for (Point point : positionHistory.positions()) {
                         Rectangle hintCell = positionHistory.hintCell(point);
                         if (hintCell != null)

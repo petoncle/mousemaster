@@ -197,10 +197,10 @@ public class PositionHistoryTest {
         tick.run();
         assertEquals(20, size(comboWatcher));
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("drag-position-history");
+        hintManager.saveCurrentPosition("drag-position-history", null);
         tick.run();
         assertEquals(10, size(comboWatcher));
-        hintManager.unsaveCurrentPosition("drag-position-history");
+        hintManager.unsaveCurrentPosition("drag-position-history", null);
         tick.run();
         assertEquals(20, size(comboWatcher));
     }
@@ -217,13 +217,13 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("notepad.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.toggleSaveCurrentPosition("drag-position-history");
+        hintManager.toggleSaveCurrentPosition("drag-position-history", null);
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("drag-position-history", () -> activeApp[0])
+                hintManager.positionHistory("drag-position-history", () -> activeApp[0], null)
                            .positions());
-        hintManager.toggleSaveCurrentPosition("drag-position-history");
+        hintManager.toggleSaveCurrentPosition("drag-position-history", null);
         assertEquals(List.of(),
-                hintManager.positionHistory("drag-position-history", () -> activeApp[0])
+                hintManager.positionHistory("drag-position-history", () -> activeApp[0], null)
                            .positions());
     }
 
@@ -234,16 +234,16 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("chrome.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         activeApp[0] = new App("firefox.exe");
         hintManager.mouseMoved(20, 20);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         assertEquals(List.of(new Point(20, 20)),
-                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
                            .positions());
         activeApp[0] = new App("chrome.exe");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
                            .positions());
     }
 
@@ -254,9 +254,9 @@ public class PositionHistoryTest {
         App[] activeApp = {null};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
                            .positions());
     }
 
@@ -267,13 +267,15 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("chrome.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         activeApp[0] = new App("firefox.exe");
         assertEquals(List.of(),
-                hintManager.positionHistory("position-history", () -> activeApp[0]).positions());
+                hintManager.positionHistory("position-history", () -> activeApp[0], null)
+                           .positions());
         activeApp[0] = new App("chrome.exe");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("position-history", () -> activeApp[0]).positions());
+                hintManager.positionHistory("position-history", () -> activeApp[0], null)
+                           .positions());
     }
 
     @Test
@@ -282,12 +284,12 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("chrome.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         activeApp[0] = new App("firefox.exe");
         hintManager.mouseMoved(20, 20);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         assertEquals(List.of(new Point(10, 10), new Point(20, 20)),
-                hintManager.positionHistory("browser-position-history", () -> activeApp[0])
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
                            .positions());
     }
 
@@ -375,6 +377,38 @@ public class PositionHistoryTest {
                 """);
         assertEquals(Set.of("mark-position-history"),
                 configuration.positionHistoryConfigurationByName().keySet());
+    }
+
+    private static final String markHistory = """
+            idle-mode.save.mark-position-history=+f1
+            mark-position-history.isolation=combo-completing-key
+            """;
+
+    @Test
+    void theOverlayTheIndicatorAndTheIsEmptyKeyCannotUseAHistoryWithAListForEachKey() {
+        assertEquals("Invalid definition of hint-mode: its overlay or its indicator has the " +
+                     "positions of mark-position-history, which has " +
+                     "isolation=combo-completing-key",
+                parseError("""
+                        idle-mode.to.hint-mode=+f2
+                        hint-mode.overlay.type=mark-position-history
+                        hint-mode.overlay.selection-keys=a b c
+                        """));
+        assertEquals("Invalid definition of idle-mode: its overlay or its indicator has the " +
+                     "positions of mark-position-history, which has " +
+                     "isolation=combo-completing-key",
+                parseError("""
+                        idle-mode.indicator.enabled=true
+                        idle-mode.indicator.position=mark-position-history
+                        """));
+        assertEquals("Invalid key ismarkpositionhistoryempty: mark-position-history has " +
+                     "isolation=combo-completing-key",
+                parseError("idle-mode.press.left=_{ismarkpositionhistoryempty} +f2\n"));
+    }
+
+    private static String parseError(String properties) {
+        return assertThrows(IllegalArgumentException.class,
+                () -> parse(markHistory + properties)).getMessage();
     }
 
     @Test

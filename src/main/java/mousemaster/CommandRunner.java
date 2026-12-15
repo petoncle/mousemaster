@@ -109,6 +109,8 @@ public class CommandRunner {
     }
 
     public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
+        Key comboCompletingKey =
+                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key();
         switch (command) {
             // @formatter:off
             case SwitchMode switchMode -> modeController.switchMode(switchMode.modeName());
@@ -253,13 +255,13 @@ public class CommandRunner {
             case WheelToViewportLeft wheelToViewportLeft -> hintManager.wheelToViewportLeft();
             case WheelToViewportRight wheelToViewportRight -> hintManager.wheelToViewportRight();
 
-            case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName);
-            case SaveHints(String positionHistoryName) -> hintManager.saveHints(positionHistoryName);
-            case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName);
-            case ToggleSavePosition(String positionHistoryName) -> hintManager.toggleSaveCurrentPosition(positionHistoryName);
-            case ClearPositionHistory(String positionHistoryName) -> hintManager.clearPositionHistory(positionHistoryName);
-            case CycleNextPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, 1);
-            case CyclePreviousPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, -1);
+            case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName, comboCompletingKey);
+            case SaveHints(String positionHistoryName) -> hintManager.saveHints(positionHistoryName, comboCompletingKey);
+            case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName, comboCompletingKey);
+            case ToggleSavePosition(String positionHistoryName) -> hintManager.toggleSaveCurrentPosition(positionHistoryName, comboCompletingKey);
+            case ClearPositionHistory(String positionHistoryName) -> hintManager.clearPositionHistory(positionHistoryName, comboCompletingKey);
+            case CycleNextPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, 1);
+            case CyclePreviousPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, -1);
             case CycleNextHint cycleNextHint -> hintManager.cycleHint(true, multiplier);
             case CyclePreviousHint cyclePreviousHint -> hintManager.cycleHint(false, multiplier);
             case CycleNextPattern(String patternName) -> hintManager.cyclePattern(patternName, true, multiplier);
@@ -340,8 +342,7 @@ public class CommandRunner {
             case SetPasteSourceTo setPasteSourceTo ->
                     hintManager.setPasteSourceTo(setPasteSourceTo.registerName());
             case OpenRegister openRegister -> hintManager.openRegister(openRegister.registerName(),
-                    comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
-                    platform);
+                    comboCompletingKey, platform);
             case SaveRegister saveRegister ->
                     hintManager.saveRegister(saveRegister.registerName(), platform);
             case StartRecording startRecording ->
@@ -386,8 +387,7 @@ public class CommandRunner {
 
             case Noop noop -> {}
 
-            case SelectHintKey selectHintKey -> hintManager.selectHintKey(
-                    comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key());
+            case SelectHintKey selectHintKey -> hintManager.selectHintKey(comboCompletingKey);
             case DeselectHintKey deselectHintKey -> hintManager.deselectHintKey();
             case DeselectAllHintKeys deselectAllHintKeys -> hintManager.deselectAllHintKeys();
             // @formatter:on

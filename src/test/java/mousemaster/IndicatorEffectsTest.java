@@ -156,11 +156,11 @@ class IndicatorEffectsTest {
                 "idle-mode.indicator.position=position-history",
                 "idle-mode.indicator.end-position=position-history");
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertTrue(hidden);
         hintManager.mouseMoved(200, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertFalse(hidden);
     }
@@ -172,7 +172,7 @@ class IndicatorEffectsTest {
         tick(0);
         assertTrue(hidden);
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertFalse(hidden);
     }
@@ -184,7 +184,7 @@ class IndicatorEffectsTest {
                 "idle-mode.history-indicator.follow=false");
         tick(0);
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertEquals(List.of(new Point(100, 100)),
                 drawnLayerAnchorByLayerName.get("history-indicator").pointsByPosition().get(

@@ -620,8 +620,9 @@ public class ConfigurationParser {
                     case "isolation" -> historyConfigurationByName.put(
                             historyName, new HistoryConfiguration(
                                     history.maxSize(),
-                                    parseIsolation(propertyKey, propertyValue,
-                                            List.of(Isolation.NONE, Isolation.ACTIVE_APP))));
+                                    parseIsolation(propertyKey, propertyValue, fieldHistory ?
+                                            List.of(Isolation.NONE, Isolation.ACTIVE_APP) :
+                                            List.of(Isolation.values()))));
                     default -> throw new IllegalArgumentException(
                             "Invalid " + historyKind + " property key " + propertyKey);
                 }
@@ -922,6 +923,8 @@ public class ConfigurationParser {
                             .forEach(virtualKeys::add);
         checkComboCompletingKeyRegisters(registerConfigurationByName, patternConfigurationByName,
                 modes);
+        checkComboCompletingKeyPositionHistories(positionHistoryConfigurationByName, modes,
+                allComboAndMacroKeys);
         return new Configuration(positionHistoryConfigurationByName,
                 fieldHistoryConfigurationByName, registerConfigurationByName,
                 patternConfigurationByName, animationConfigurationByName,
@@ -997,6 +1000,35 @@ public class ConfigurationParser {
                     }
                 }
         }
+    }
+
+    /** A position history with isolation=combo-completing-key has a list of positions under each
+     *  key: the overlay, the indicator and the is<history>empty key read the list of a history with
+     *  key. */
+    private static void checkComboCompletingKeyPositionHistories(
+            Map<String, HistoryConfiguration> positionHistoryConfigurationByName, Set<Mode> modes,
+            Set<Key> comboAndMacroKeys) {
+        positionHistoryConfigurationByName.forEach((historyName, history) -> {
+            if (history.isolation() != Isolation.COMBO_COMPLETING_KEY)
+                return;
+            Key isEmptyKey = BuiltInVirtualKey.historyIsEmptyKey(historyName);
+            if (comboAndMacroKeys.contains(isEmptyKey))
+                throw new IllegalArgumentException("Invalid key " + isEmptyKey.name() + ": " +
+                        historyName + " has isolation=combo-completing-key");
+            for (Mode mode : modes) {
+                HintMeshConfiguration hintMesh = mode.hintMesh();
+                boolean shown = historyName.equals(hintMesh.type().positionHistoryName()) ||
+                        historyName.equals(hintMesh.savedPositionHistory()) ||
+                        mode.indicator().layerByName().values().stream()
+                            .flatMap(layer -> layer.positions().stream())
+                            .anyMatch(new IndicatorPosition.PositionHistoryIndicatorPosition(
+                                    historyName)::equals);
+                if (shown)
+                    throw new IllegalArgumentException("Invalid definition of " + mode.name() +
+                            ": its overlay or its indicator has the positions of " +
+                            historyName + ", which has isolation=combo-completing-key");
+            }
+        });
     }
 
     private static List<Combo> deriveSelectCombosFromHintSelectionKeys(ModeBuilder mode,

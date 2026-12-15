@@ -168,7 +168,7 @@ class CommandsDuringAJumpTest {
     }
 
     private List<Point> savedPositions() {
-        return hintManager.positionHistory("position-history", () -> null).positions();
+        return hintManager.positionHistory("position-history", () -> null, null).positions();
     }
 
     @Test

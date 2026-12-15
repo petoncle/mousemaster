@@ -282,7 +282,7 @@ class HotspotTest {
         switchMode("hint-mode");
         hintManager.nudgeHotspotsRight(1);
         select("a");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("pick-mode");
         switchMode("hint-mode");
         hintManager.nudgeHotspotsLeft(1);
@@ -290,7 +290,7 @@ class HotspotTest {
         assertEquals(new Point(299, 125), shownHotspot("a"));
         assertEquals(new Point(451, 550), shownHotspot("b"));
         assertEquals(List.of(shownHintMesh.hints().getFirst()), shownHintMesh.savedHints());
-        hintManager.unsaveCurrentPosition("pick-position-history");
+        hintManager.unsaveCurrentPosition("pick-position-history", null);
         assertEquals(new Point(101, 125), shownHotspot("a"));
     }
 
@@ -315,7 +315,7 @@ class HotspotTest {
                 """);
         switchMode("hint-mode");
         select("a");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("pick-mode");
         switchMode("hint-mode");
         assertEquals(List.of(shownHintMesh.hints().getFirst()), shownHintMesh.savedHints());
@@ -402,7 +402,7 @@ class HotspotTest {
                 """);
         hintManager.mouseMoved(300, 300);
         switchMode("idle-mode");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("history-mode");
         hintManager.nudgeHotspotsRight(1);
         assertEquals(Map.of(), shownHintMesh.hotspotByKeySequence());
@@ -433,7 +433,7 @@ class HotspotTest {
                 """);
         hintManager.mouseMoved(300, 300);
         switchMode("idle-mode");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("history-mode");
         select("a");
         int shownHintMeshCount = shownHintMeshes.size();
