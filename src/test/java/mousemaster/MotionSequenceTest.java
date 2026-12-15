@@ -1581,6 +1581,35 @@ class MotionSequenceTest {
         assertMarksOfTheMatchesShow(harness, true);
     }
 
+    @Test
+    void theMarksOfTheLastSearchHideWhenTheVimModeEnds() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ t i m e s enter esc wait-100");
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        assertMarksOfTheMatchesShow(harness, false);
+        harness.keys("n");
+        assertMarksOfTheMatchesShow(harness, true);
+    }
+
+    @Test
+    void aCanceledSearchDoesNotShowTheMarksOfTheLastOne() throws IOException {
+        for (String cancelKey : List.of("esc", "backspace")) {
+            MousemasterHarness harness = open(prose, 0, 0);
+            harness.keys("/ t i m e s enter +leftctrl l -leftctrl / " + cancelKey);
+            assertEquals("vim-mode", harness.modeName());
+            assertMarksOfTheMatchesShow(harness, false);
+        }
+    }
+
+    @Test
+    void aJumpAndGAShowTheirMarksWhileThoseOfTheLastSearchAreHidden() throws IOException {
+        for (String keys : List.of("s t", "g a")) {
+            MousemasterHarness harness = open(prose, 0, 0);
+            harness.keys("/ t i m e s enter +leftctrl l -leftctrl " + keys);
+            assertMarksOfTheMatchesShow(harness, true);
+        }
+    }
+
     /** vim 9.2: * on was goes to the other was, then back to the first one. */
     @Test
     void starGoesToTheNextMatchOfTheWordAndWraps() throws IOException {
