@@ -224,6 +224,7 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
 | `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
 | `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |
+| `key-alias.vimuppercaseletter`  | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | The letters with Shift that name a mark.                               |
 | `key-alias.vimzero`             | `0 numpad0`                                           | The 0 keys.                                                            |
 | `key-alias.vimnonzerodigit`     | `1 2 3 4 5 6 7 8 9 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9` | The keys that start a count. |
 | `key-alias.vimdigit`            | `vimzero vimnonzerodigit`                             | The keys that continue a count.                                        |

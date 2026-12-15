@@ -74,6 +74,7 @@ class MousemasterHarness {
     private double pageNotchPixelCount;
     private boolean pageWholeNotches;
     private int pageOffset;
+    private int pageLeftOffset;
     private int keptUnitCount;
     private final List<Integer> wheelUnitCounts = new ArrayList<>();
     private final List<Integer> horizontalWheelUnitCounts = new ArrayList<>();
@@ -277,6 +278,13 @@ class MousemasterHarness {
         pageNotchPixelCount = notchPixelCount;
         pageWholeNotches = wholeNotches;
         pageOffset = 0;
+        pageLeftOffset = 0;
+        showPageLines();
+    }
+
+    /** The app changes the lines of the page, which stays where it is. */
+    void setPageLines(List<String> lines) {
+        pageLines = lines;
         showPageLines();
     }
 
@@ -288,6 +296,10 @@ class MousemasterHarness {
 
     int pageOffset() {
         return pageOffset;
+    }
+
+    int pageLeftOffset() {
+        return pageLeftOffset;
     }
 
     List<Integer> wheelUnitCounts() {
@@ -307,6 +319,17 @@ class MousemasterHarness {
         wheelUnitCounts.add(unitCount);
         if (pageLines != null && pageRectangle().contains(mouseX, mouseY))
             scrollPage(unitCount);
+    }
+
+    private void wheelPageHorizontally(int unitCount) {
+        horizontalWheelUnitCounts.add(unitCount);
+        if (pageLines == null || !pageRectangle().contains(mouseX, mouseY))
+            return;
+        int maxLength = pageLines.stream().mapToInt(String::length).max().orElse(0);
+        pageLeftOffset = (int) Math.clamp(pageLeftOffset +
+                        Math.round(unitCount * pageNotchPixelCount / WheelNudge.notchUnitCount), 0,
+                Math.max(0, maxLength * columnWidth - pageRectangle().width()));
+        showPageLines();
     }
 
     private void scrollPage(int unitCount) {
@@ -337,7 +360,7 @@ class MousemasterHarness {
         List<TextBlock> pageBlocks = new ArrayList<>();
         if (!pageTopBarLines.isEmpty())
             pageBlocks.add(block(0, 0, pageTopBarLines.toArray(String[]::new)));
-        pageBlocks.add(block(0, page.y() + firstLineIndex * lineHeight - pageOffset,
+        pageBlocks.add(block(-pageLeftOffset, page.y() + firstLineIndex * lineHeight - pageOffset,
                 pageLines.subList(firstLineIndex, firstLineIndex + lineCount)
                          .toArray(String[]::new)));
         if (!pageBottomBarLines.isEmpty())
@@ -598,7 +621,7 @@ class MousemasterHarness {
                 }
                 case "wheelVerticallyBy" -> wheelPage(
                         (int) (double) args[1] * ((boolean) args[0] ? 1 : -1));
-                case "wheelHorizontallyBy" -> horizontalWheelUnitCounts.add(
+                case "wheelHorizontallyBy" -> wheelPageHorizontally(
                         (int) (double) args[1] * ((boolean) args[0] ? 1 : -1));
                 case "wheelScrollLineCount" -> {
                     return 3;
