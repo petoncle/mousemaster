@@ -46,6 +46,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -80,6 +81,7 @@ public class MacosPlatform implements Platform {
     /** wait_key blocks on its own thread, so events are handed to the loop thread. */
     private final LinkedBlockingDeque<KeyEvent> keyEventQueue = new LinkedBlockingDeque<>();
     private final ArrayDeque<KeyEvent> injectedKeyEventQueue = new ArrayDeque<>();
+    private final Set<Key> injectedPressedModifierKeys = new HashSet<>();
     /** An event no key maps to, a media key for instance, which is passed on as it is. */
     private final LinkedBlockingDeque<Driverkit.DKEvent> unmappedEventQueue =
             new LinkedBlockingDeque<>();
@@ -199,6 +201,7 @@ public class MacosPlatform implements Platform {
         if (regrabbed) {
             regrabbed = false;
             grabPaused = false;
+            injectedPressedModifierKeys.clear();
             keyboardManager.reset();
         }
         grabPausedCheckTimer -= delta;
@@ -262,6 +265,8 @@ public class MacosPlatform implements Platform {
         }
         wasPressingPhysicalButton = pressingPhysicalButton;
         clipboardWatcher.update(pasteboardChangeCount(), clock.now(), this::clipboardText);
+        // Qt draws what the iteration changed now, instead of after the wait.
+        QtManager.processEvents();
         long sleepMillis =
                 overlay.hintTransitionAnimating() || zoomManager.animating() ||
                 indicatorManager.animating() || hintManager.waitingForUiElements() ||
@@ -424,8 +429,7 @@ public class MacosPlatform implements Platform {
                 CoreGraphics.keyboardEventKeycode);
         Key key = MacosHidUsage.keyFromVirtualKeyCode(virtualKeyCode,
                 keyboard.activeKeyboardLayout);
-        // Only the flags of a modifier say whether it is down: caps lock sets its flag
-        // for the lock state in some apps.
+        // Caps lock sets its flag for the lock state in some apps: its event passes as it is.
         if (key == null || type == CoreGraphics.flagsChanged &&
                            !MacosHidUsage.flagMaskByModifierKey.containsKey(key))
             return event;
@@ -435,9 +439,19 @@ public class MacosPlatform implements Platform {
         if (type != CoreGraphics.flagsChanged &&
             charactersDifferFromKey(event, virtualKeyCode, flags))
             return event;
-        boolean press = type == CoreGraphics.flagsChanged ?
-                (flags & MacosHidUsage.flagMaskByModifierKey.get(key)) != 0 :
-                type == CoreGraphics.keyDown;
+        boolean press;
+        if (type == CoreGraphics.flagsChanged) {
+            // A modifier does not repeat: the event after its press is its release, whatever
+            // its flags say.
+            press = !injectedPressedModifierKeys.contains(key) &&
+                    MacosHidUsage.isModifierFlagSet(key, flags);
+            if (press)
+                injectedPressedModifierKeys.add(key);
+            else
+                injectedPressedModifierKeys.remove(key);
+        }
+        else
+            press = type == CoreGraphics.keyDown;
         Instant time = clock.now();
         injectedKeyEventQueue.add(press ? new PressKeyEvent(time, key) :
                 new ReleaseKeyEvent(time, key));
