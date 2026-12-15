@@ -876,6 +876,20 @@ class ScrollSequenceTest {
         return harness;
     }
 
+    /** The middle of the line is 2 pixels over the edge of the page: the line is half hidden. */
+    @Test
+    void aTargetOnALineCutByTheEdgeOfTheViewportScrolls() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 1, 5);
+        harness.setCutLinesRead(true);
+        harness.scrollPageByTheUser(5);
+        harness.keys("wait-600 esc");
+        harness.moveMouse(new Point(55, 38));
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        assertEquals(38, harness.target().y());
+        harness.keys("+leftctrl d -leftctrl wait-1500");
+        assertTrue(harness.pageOffset() > 400);
+    }
+
     /** The mouse is on the tabs, where a wheel event scrolls nothing. */
     @Test
     void aScrollPutsTheMouseOnTheTargetFirst() throws IOException {

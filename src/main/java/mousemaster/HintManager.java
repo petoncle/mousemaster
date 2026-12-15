@@ -2345,6 +2345,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         Point target = target();
         mouseX = (int) Math.round(target.x());
         mouseY = (int) Math.round(target.y());
+        Rectangle viewport = viewport();
+        if (viewport != null && !recognizedText.empty()) {
+            // The viewport can end in the middle of a line: the mouse stays one line inside.
+            int inset = Math.min(recognizedText.linePitch(target), viewport.height() / 2);
+            mouseY = Math.clamp(mouseY, viewport.y() + inset,
+                    viewport.y() + viewport.height() - inset);
+        }
         mouseManager.moveImmediatelyTo(mouseX, mouseY);
     }
 
