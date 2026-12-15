@@ -64,6 +64,7 @@ class MousemasterHarness {
     }
     private boolean scrollUnitIsPixel;
     private boolean cutLinesRead;
+    private boolean barsInPageBlock;
     private List<String> pageTopBarLines = List.of();
     private List<String> pageLines;
     private List<String> pageBottomBarLines = List.of();
@@ -249,6 +250,10 @@ class MousemasterHarness {
         this.cutLinesRead = cutLinesRead;
     }
 
+    void setBarsInPageBlock(boolean barsInPageBlock) {
+        this.barsInPageBlock = barsInPageBlock;
+    }
+
     void showPage(List<String> lines, double notchPixelCount, boolean wholeNotches) {
         showPage(List.of(), lines, List.of(), notchPixelCount, wholeNotches);
     }
@@ -331,7 +336,9 @@ class MousemasterHarness {
         if (!pageBottomBarLines.isEmpty())
             pageBlocks.add(block(0, page.y() + page.height(),
                     pageBottomBarLines.toArray(String[]::new)));
-        blocks = pageBlocks;
+        blocks = barsInPageBlock ? List.of(new TextBlock(
+                pageBlocks.stream().flatMap(block -> block.lines().stream()).toList())) :
+                pageBlocks;
         desktopChanges.add(List.of(screenRectangle));
     }
 

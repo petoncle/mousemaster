@@ -409,7 +409,8 @@ normal-mode.stop-wheel.down=-n
   immediately. The `overlay.target-follows` of the mode where the nudge starts says what the
   target does.
   - Each app scrolls its own number of pixels for a scroll unit. The pixels of a scroll unit are
-    kept for each app, from the measured scrolls.
+    kept for each app, from the measured scrolls. A scroll that went less far than expected
+    changes them only if the text then scrolls again. If not, the end of the text stopped it.
   - The scans of a `ui-ocr` overlay measure each scroll. Without a `ui-ocr` overlay, two captures
     of the active window measure it: one before the scroll, and one when the window is
     [still](#ui-hints). A `ui-vision` overlay scans again when the nudge ends.
@@ -422,7 +423,8 @@ normal-mode.stop-wheel.down=-n
     scrolls the difference. With a `ui-ocr` overlay, the rest and the correction do not scroll if
     they are half the pitch of the lines or less.
   - Any other scroll that moves nothing ends the nudge. A scroll that the nudge cannot measure
-    also ends it.
+    also ends it, and the next nudge in the app is a first one. With a `ui-ocr` overlay, the
+    target moves as if the text moved by the expected distance.
   - A nudge in the same direction, before the last one ends, adds its distance. A nudge in another
     direction replaces it. It cannot measure its scroll, so it sends only its first scroll.
   - With a `ui-ocr` overlay, a nudge cannot measure its scroll before the scan of a wheel event
@@ -431,11 +433,12 @@ normal-mode.stop-wheel.down=-n
     wheel does the same.
   - On macOS, the first nudge in an app also sends all its distance at once.
   - With a `ui-ocr` overlay, each scroll gives the viewport: the part of the overlay area where the
-    text moved at the last scroll in the active window. It is made of the blocks of text that have a
+    text moved at the last scroll in the active window. It is made of the lines of text that have a
     word that moved with the scroll, before and after the scroll. A title bar, a toolbar, a side
-    panel or a status bar does not move, so it is not in the viewport. The viewport counts only
-    while the target is in it, and until another window is active, or the active window moves or
-    changes its size. While it counts, a
+    panel or a status bar does not move, so it is not in the viewport. The next scrolls can make the
+    viewport larger, because a line at its edge can be empty. It gets smaller only when it has text
+    that did not move. The viewport counts only while the target is in it, and until another window
+    is active, or the active window moves or changes its size. While it counts, a
     [point of the text](#points-of-the-text) and a nudge by `cell` move the target only to the text
     of the viewport. The [range](#the-range) has only that text. A pattern matches all the text of
     the area. A nudge by `cell` with `ocr-unit=block` can leave the viewport.
@@ -447,6 +450,10 @@ normal-mode.stop-wheel.down=-n
   `nudge-wheel` does. When the line or the character is at the place already, within half the
   pitch of the lines, it does not scroll. With `overlay.target-follows=text`, the target stays
   on its text.
+  - In an app that scrolls only whole notches, the line stops less than a notch from the top or
+    the bottom, and stays in the viewport.
+  - With `overlay.target-follows=text`, the command looks at the place of the line again after
+    the scroll, and corrects it one time. The target moves after that.
   - Without a viewport, the command first scrolls one line toward the place, or one column for
     `viewport-left` and `viewport-right`. That scroll gives the viewport, and the command then
     scrolls the rest. If that scroll moves nothing, the command stops, and `ismovefailed` is

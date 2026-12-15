@@ -77,15 +77,20 @@ public class RecognizedText {
     private static final Pattern tagPattern =
             Pattern.compile("<(/?)([A-Za-z][\\w:.-]*)[^<>]*>");
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
-    private static final int allowedOffsetDifferencePixelCount = 2;
+    private static final int minAllowedOffsetDifferencePixelCount = 2;
+    private static final double allowedOffsetDifferenceWordHeightPercent = 0.15;
     private static final double minBestOffsetWordPercent = 0.25;
-    private static final int cellSize = 2 * allowedOffsetDifferencePixelCount + 1;
+    private static final double minExpectedOffsetWordPercent = 0.3;
+    private static final double minUnexpectedOffsetWordPercent = 0.1;
+    private static final double minAreaOffsetWordPercent = 0.5;
 
     private final List<TextBlock> blocks;
     private final List<List<Word>> lines;
     private final List<TextCharacter> characters = new ArrayList<>();
     private final List<Integer> characterIndexesInCenterYOrder;
     private final int tallestCharacterHeight;
+    private final int medianWordHeight;
+    private final int allowedOffsetDifferencePixelCount;
     private final List<Integer> paragraphStartCharacterIndexes = new ArrayList<>();
     private final List<Integer> blockStartCharacterIndexes = new ArrayList<>();
     private final List<Rectangle> blockRectangles = new ArrayList<>();
@@ -97,6 +102,11 @@ public class RecognizedText {
                           .flatMap(block -> block.lines().stream())
                           .filter(line -> !line.isEmpty())
                           .toList();
+        int[] wordHeights = lines.stream().flatMap(List::stream)
+                                 .mapToInt(word -> word.rectangle().height()).sorted().toArray();
+        medianWordHeight = wordHeights.length == 0 ? 0 : wordHeights[wordHeights.length / 2];
+        allowedOffsetDifferencePixelCount = Math.max(minAllowedOffsetDifferencePixelCount,
+                (int) Math.round(allowedOffsetDifferenceWordHeightPercent * medianWordHeight));
         for (TextBlock block : blocks) {
             List<List<Word>> blockLines =
                     block.lines().stream().filter(line -> !line.isEmpty()).toList();
@@ -922,84 +932,184 @@ public class RecognizedText {
                                       .flatMap(List::stream)
                                       .toList();
         Map<String, List<Rectangle>> newRectanglesByWordText = newText.rectanglesByWordText();
+        Offset offset = mostVotedOffset(voteByOffset(blockWords, newRectanglesByWordText));
+        return offset == null || offsetWordPercent(offset, blockWords, newRectanglesByWordText,
+                scannedArea) < minBestOffsetWordPercent ? null : offset;
+    }
+
+    /**
+     * Zero when most words of the area did not move. Null when less than half of the words that
+     * moved agree on an offset. expectedOffset can be null: an offset near it needs fewer words.
+     */
+    public Offset areaOffsetIn(RecognizedText newText, Rectangle area, Offset expectedOffset) {
+        Map<String, List<Rectangle>> newRectanglesByWordText = newText.rectanglesByWordText();
+        List<Word> areaWords = lines.stream().flatMap(List::stream)
+                                    .filter(word -> area.contains(word.rectangle().center().x(),
+                                            word.rectangle().center().y()))
+                                    .toList();
+        List<Word> movedWords = areaWords.stream()
+                                         .filter(word -> !unmoved(word, newRectanglesByWordText))
+                                         .toList();
+        // A few words can have a copy in the new text: those that a long scroll leaves, or those
+        // that the recognizer reads in another way.
+        Offset offset = agreedOffset(movedWords, newRectanglesByWordText, area, expectedOffset,
+                minAreaOffsetWordPercent, expectedOffset == null ? 0 :
+                        minUnexpectedOffsetWordPercent * areaWords.size());
+        if (offset != null)
+            return offset;
+        return wordWeight(movedWords, newRectanglesByWordText) <
+               minAreaOffsetWordPercent * wordWeight(areaWords, newRectanglesByWordText) ?
+                new Offset(0, 0) : null;
+    }
+
+    /**
+     * The offset with the most votes, if newText has enough of the words there, or the one near
+     * expectedOffset, which can be null, if newText has as many of them there. Null without one.
+     */
+    private Offset agreedOffset(List<Word> words,
+                                Map<String, List<Rectangle>> newRectanglesByWordText,
+                                Rectangle area, Offset expectedOffset, double minWordPercent,
+                                double minWordCount) {
+        Map<Offset, Double> voteByOffset = voteByOffset(words, newRectanglesByWordText);
+        Offset votedOffset = mostVotedOffset(voteByOffset);
+        double votedWordPercent = votedOffset == null ||
+                offsetWords(votedOffset, words, newRectanglesByWordText).size() < minWordCount ? 0 :
+                offsetWordPercent(votedOffset, words, newRectanglesByWordText, area);
+        if (votedWordPercent < minWordPercent)
+            votedOffset = null;
+        if (expectedOffset == null)
+            return votedOffset;
+        voteByOffset.keySet().removeIf(
+                otherOffset -> !otherOffset.near(expectedOffset, medianWordHeight));
+        Offset nearExpectedOffset = mostVotedOffset(voteByOffset);
+        double nearExpectedWordPercent = nearExpectedOffset == null ? 0 :
+                offsetWordPercent(nearExpectedOffset, words, newRectanglesByWordText, area);
+        return nearExpectedWordPercent >= minExpectedOffsetWordPercent &&
+               (votedOffset == null || nearExpectedWordPercent >= votedWordPercent) ?
+                nearExpectedOffset : votedOffset;
+    }
+
+    private static Map<Offset, Double> voteByOffset(
+            List<Word> words, Map<String, List<Rectangle>> newRectanglesByWordText) {
         Map<Offset, Double> voteByOffset = new HashMap<>();
-        for (Word word : blockWords) {
+        for (Word word : words) {
             List<Rectangle> newRectangles =
                     newRectanglesByWordText.getOrDefault(word.text(), List.of());
             for (Rectangle newRectangle : newRectangles)
                 voteByOffset.merge(Offset.between(word.rectangle(), newRectangle),
                         1d / newRectangles.size(), Double::sum);
         }
+        return voteByOffset;
+    }
+
+    private Offset mostVotedOffset(Map<Offset, Double> voteByOffset) {
         if (voteByOffset.isEmpty())
             return null;
         Map<Offset, Double> voteByCell = new HashMap<>();
         voteByOffset.forEach((offset, vote) -> voteByCell.merge(cell(offset), vote, Double::sum));
         Offset mostVotedOffset = Collections.max(voteByOffset.entrySet(),
                 Map.Entry.comparingByValue()).getKey();
-        double leastBestNearOffsetVote = nearOffsetVote(voteByOffset, mostVotedOffset);
-        Offset bestOffset = null;
-        double bestNearOffsetVote = 0;
-        for (Map.Entry<Offset, Double> entry : voteByOffset.entrySet()) {
+        double bestNearOffsetVote = nearOffsetVote(voteByOffset, mostVotedOffset);
+        for (Offset offset : voteByOffset.keySet()) {
             // The margin is for the sums in another order: an offset that ties is not skipped.
-            if (nearCellVote(voteByCell, entry.getKey()) * (1 + 1e-9) <
-                Math.max(leastBestNearOffsetVote, bestNearOffsetVote))
+            if (nearCellVote(voteByCell, offset) * (1 + 1e-9) < bestNearOffsetVote)
                 continue;
-            double nearOffsetVote = nearOffsetVote(voteByOffset, entry.getKey());
-            if (nearOffsetVote > bestNearOffsetVote ||
-                nearOffsetVote == bestNearOffsetVote &&
-                entry.getValue() > voteByOffset.get(bestOffset)) {
-                bestOffset = entry.getKey();
+            double nearOffsetVote = nearOffsetVote(voteByOffset, offset);
+            if (nearOffsetVote > bestNearOffsetVote) {
+                mostVotedOffset = offset;
                 bestNearOffsetVote = nearOffsetVote;
             }
         }
-        if (bestOffset == null)
-            return null;
-        int inAreaWordCount = 0;
-        int bestOffsetWordCount = 0;
-        for (Word word : blockWords) {
+        Offset bestNearOffset = mostVotedOffset;
+        return voteByOffset.keySet().stream()
+                           .filter(offset -> offset.near(bestNearOffset,
+                                   allowedOffsetDifferencePixelCount))
+                           .max(Comparator.comparingDouble(voteByOffset::get))
+                           .orElse(null);
+    }
+
+    /** Of the words that the offset leaves in the area, those that the new text has there. */
+    private double offsetWordPercent(Offset offset, List<Word> words,
+                                     Map<String, List<Rectangle>> newRectanglesByWordText,
+                                     Rectangle area) {
+        List<Word> areaWords = words.stream().filter(word -> {
             Point center = word.rectangle().center();
-            if (!scannedArea.contains(center.x() + bestOffset.x(), center.y() + bestOffset.y()))
-                continue;
-            inAreaWordCount++;
-            for (Rectangle newRectangle :
-                    newRectanglesByWordText.getOrDefault(word.text(), List.of()))
-                if (Offset.between(word.rectangle(), newRectangle).near(bestOffset,
-                        allowedOffsetDifferencePixelCount)) {
-                    bestOffsetWordCount++;
-                    break;
-                }
-        }
-        return bestOffsetWordCount < minBestOffsetWordPercent * inAreaWordCount ? null :
-                bestOffset;
+            return area.contains(center.x() + offset.x(), center.y() + offset.y());
+        }).toList();
+        return areaWords.isEmpty() ? 0 :
+                wordWeight(offsetWords(offset, areaWords, newRectanglesByWordText),
+                        newRectanglesByWordText) /
+                wordWeight(areaWords, newRectanglesByWordText);
+    }
+
+    /** The words that the new text has at the offset. */
+    private List<Word> offsetWords(Offset offset, List<Word> words,
+                                   Map<String, List<Rectangle>> newRectanglesByWordText) {
+        return words.stream().filter(
+                word -> newRectanglesByWordText.getOrDefault(word.text(), List.of()).stream()
+                        .anyMatch(newRectangle -> Offset.between(word.rectangle(), newRectangle)
+                                .near(offset, allowedOffsetDifferencePixelCount))).toList();
     }
 
     /**
-     * The box around the blocks that have a word that moved by the offset, in the two texts. A
+     * A word that the new text has n times counts 1/n: the lines of a log or of a table have many
+     * words in common.
+     */
+    private static double wordWeight(List<Word> words,
+                                     Map<String, List<Rectangle>> newRectanglesByWordText) {
+        return words.stream()
+                    .mapToDouble(word -> 1d / newRectanglesByWordText.getOrDefault(word.text(),
+                            List.of(word.rectangle())).size())
+                    .sum();
+    }
+
+    /**
+     * The box around the lines that have a word that moved by the offset, in the two texts. A
      * word moved if the other text has it at the offset and not at its place. Null without such
      * a word.
      */
     public Rectangle movedTextRectangle(RecognizedText newText, Offset offset) {
-        List<Rectangle> rectangles = new ArrayList<>(movedBlockRectangles(newText, offset));
-        rectangles.addAll(newText.movedBlockRectangles(this, new Offset(-offset.x(), -offset.y())));
+        List<Rectangle> rectangles = new ArrayList<>(movedLineRectangles(newText, offset));
+        rectangles.addAll(newText.movedLineRectangles(this, new Offset(-offset.x(), -offset.y())));
         return rectangles.isEmpty() ? null : Rectangle.union(rectangles);
     }
 
-    private List<Rectangle> movedBlockRectangles(RecognizedText otherText, Offset offset) {
+    private List<Rectangle> movedLineRectangles(RecognizedText otherText, Offset offset) {
         Map<String, List<Rectangle>> otherRectanglesByWordText = otherText.rectanglesByWordText();
-        List<Rectangle> rectangles = new ArrayList<>();
-        for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
-            boolean moved = blocks.get(blockIndex).lines().stream().flatMap(List::stream)
-                                  .anyMatch(word -> moved(word, otherRectanglesByWordText,
-                                          offset));
-            if (moved)
-                rectangles.add(blockRectangles.get(blockIndex));
-        }
-        return rectangles;
+        return lines.stream()
+                    .filter(line -> line.stream().anyMatch(
+                            word -> moved(word, otherRectanglesByWordText, offset)))
+                    .map(line -> Rectangle.union(line.stream().map(Word::rectangle).toList()))
+                    .toList();
     }
 
-    private static boolean moved(Word word,
-                                 Map<String, List<Rectangle>> otherRectanglesByWordText,
-                                 Offset offset) {
+    /** A } can move to where another } was: only a word that each text has once counts. */
+    public boolean unmovedWordIn(RecognizedText newText, Rectangle area,
+                                 Rectangle excludedArea) {
+        Map<String, List<Rectangle>> rectanglesByWordText = rectanglesByWordText();
+        Map<String, List<Rectangle>> newRectanglesByWordText = newText.rectanglesByWordText();
+        for (List<Word> line : lines)
+            for (Word word : line) {
+                Point center = word.rectangle().center();
+                if (area.contains(center.x(), center.y()) &&
+                    !excludedArea.contains(center.x(), center.y()) &&
+                    rectanglesByWordText.get(word.text()).size() == 1 &&
+                    newRectanglesByWordText.getOrDefault(word.text(), List.of()).size() == 1 &&
+                    unmoved(word, newRectanglesByWordText))
+                    return true;
+            }
+        return false;
+    }
+
+    private boolean unmoved(Word word, Map<String, List<Rectangle>> newRectanglesByWordText) {
+        return newRectanglesByWordText.getOrDefault(word.text(), List.of()).stream()
+                                      .anyMatch(newRectangle -> Offset.between(word.rectangle(),
+                                              newRectangle).near(new Offset(0, 0),
+                                              allowedOffsetDifferencePixelCount));
+    }
+
+    private boolean moved(Word word, Map<String, List<Rectangle>> otherRectanglesByWordText,
+                          Offset offset) {
         boolean atOffset = false;
         for (Rectangle otherRectangle :
                 otherRectanglesByWordText.getOrDefault(word.text(), List.of())) {
@@ -1045,30 +1155,31 @@ public class RecognizedText {
                 objectEndCharacterIndex(TextObject.LINE, startCharacterIndex)));
     }
 
-    public Point nearestCharacterCenter(Point point, Rectangle area) {
-        Point nearestCenter = null;
+    public Rectangle nearestCharacterRectangle(Point point, Rectangle area) {
+        Rectangle nearestRectangle = null;
         double nearestSquaredDistance = Double.MAX_VALUE;
         for (TextCharacter character : characters) {
-            Point center = character.rectangle().center();
-            if (!area.contains(center.x(), center.y()))
+            Rectangle rectangle = character.rectangle();
+            if (!area.contains(rectangle.center().x(), rectangle.center().y()))
                 continue;
-            double squaredDistance = character.rectangle().squaredDistanceTo(point.x(), point.y());
+            double squaredDistance = rectangle.squaredDistanceTo(point.x(), point.y());
             if (squaredDistance < nearestSquaredDistance) {
-                nearestCenter = center;
+                nearestRectangle = rectangle;
                 nearestSquaredDistance = squaredDistance;
             }
         }
-        return nearestCenter;
+        return nearestRectangle;
     }
 
     /** A cell is as wide as the near offsets of an offset, so they are in at most 4 cells. */
-    private static Offset cell(Offset offset) {
+    private Offset cell(Offset offset) {
+        int cellSize = 2 * allowedOffsetDifferencePixelCount + 1;
         return new Offset(Math.floorDiv(offset.x(), cellSize),
                 Math.floorDiv(offset.y(), cellSize));
     }
 
     /** At least the near offset vote: the votes of the cells of the near offsets. */
-    private static double nearCellVote(Map<Offset, Double> voteByCell, Offset offset) {
+    private double nearCellVote(Map<Offset, Double> voteByCell, Offset offset) {
         Offset firstCell = cell(new Offset(offset.x() - allowedOffsetDifferencePixelCount,
                 offset.y() - allowedOffsetDifferencePixelCount));
         Offset lastCell = cell(new Offset(offset.x() + allowedOffsetDifferencePixelCount,
@@ -1080,7 +1191,7 @@ public class RecognizedText {
         return nearCellVote;
     }
 
-    private static double nearOffsetVote(Map<Offset, Double> voteByOffset, Offset offset) {
+    private double nearOffsetVote(Map<Offset, Double> voteByOffset, Offset offset) {
         double nearOffsetVote = 0;
         for (int x = offset.x() - allowedOffsetDifferencePixelCount;
              x <= offset.x() + allowedOffsetDifferencePixelCount; x++)

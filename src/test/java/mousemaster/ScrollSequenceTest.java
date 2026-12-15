@@ -675,12 +675,45 @@ class ScrollSequenceTest {
         }
     }
 
+    /** The page then ends at 680 pixels, and the old viewport at 1060, with no text between them. */
+    @Test
+    void aScrollAfterItsWindowMovesForgetsTheOldViewport() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) +
+                "\nvirtual-key.vimscreenarea=pressed\n");
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 7);
+        harness.showPage(List.of("tabs", "address"), page, List.of("status"),
+                browserNotchPixelCount, false);
+        harness.moveMouse(5, 570);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100 " +
+                     "+leftctrl d -leftctrl wait-600");
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1070), 7);
+        List<String> emptyLinesAndStatus = new ArrayList<>(Collections.nCopies(19, ""));
+        emptyLinesAndStatus.add("status");
+        harness.showPage(List.of("tabs", "address"), page, emptyLinesAndStatus,
+                browserNotchPixelCount, false);
+        harness.keys("+leftctrl l -leftctrl wait-500 +leftctrl d -leftctrl wait-600 " +
+                     "+leftctrl d -leftctrl wait-600 H z b wait-1500");
+        assertEquals(670, harness.target().y());
+    }
+
     @Test
     void jOnTheLastLineOfTheViewportScrolls() throws IOException {
         MousemasterHarness harness = openPageWithViewport();
         harness.keys("L j wait-600");
         assertEquals(358, harness.pageOffset());
         assertEquals(new Point(5, 712), harness.target());
+    }
+
+    /** The scan finds one block, as in a popup with its title close to its text. */
+    @Test
+    void kOnTheFirstLineOfTheViewportScrollsWithTheBarsInItsBlock() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.setBarsInPageBlock(true);
+        harness.keys("+leftctrl d -leftctrl wait-600 H k wait-600");
+        assertEquals(183, harness.pageOffset());
+        assertEquals(new Point(5, 387), harness.target());
     }
 
     @Test
@@ -969,6 +1002,183 @@ class ScrollSequenceTest {
         harness.keys("+leftctrl d -leftctrl wait-600 z b wait-600");
         assertEquals(60, harness.pageOffset());
         assertEquals(new Point(55, 1050), harness.target());
+    }
+
+    /**
+     * The second Ctrl+U scrolls only the 40 pixels that are left. The last line of the page is
+     * then line 51, 1000 pixels from the first one.
+     */
+    @Test
+    void aScrollThatTheStartOfTheTextStopsDoesNotChangeTheNextOne() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
+        harness.keys("z t wait-600");
+        assertEquals(580, harness.pageOffset());
+        harness.keys("+leftctrl u -leftctrl wait-1500 +leftctrl u -leftctrl wait-1500");
+        assertEquals(0, harness.pageOffset());
+        harness.keys("L z t wait-600");
+        assertEquals(1000, harness.pageOffset());
+        assertEquals(new Point(5, 50), harness.target());
+    }
+
+    /**
+     * Each fourth line is empty, and the line at the top of the first scan of the viewport can
+     * be one of them.
+     */
+    @Test
+    void ztPutsTheLineAtTheTopOfAViewportThatStartsWithAnEmptyLine() throws IOException {
+        List<String> pageWithEmptyLines = IntStream.rangeClosed(1, 200)
+                .mapToObj(number -> number % 4 == 1 ? "" : "line " + number).toList();
+        for (int lineIndex = 21; lineIndex <= 27; lineIndex++) {
+            if (pageWithEmptyLines.get(lineIndex).isEmpty())
+                continue;
+            MousemasterHarness harness = openPageWithBars(pageWithEmptyLines, lineIndex, 5);
+            harness.keys("z t wait-1500");
+            assertEquals(lineIndex * 20, harness.pageOffset());
+            int wheelUnitCount = harness.wheelUnitCounts().size();
+            harness.keys("z t wait-1500");
+            assertEquals(wheelUnitCount, harness.wheelUnitCounts().size());
+        }
+    }
+
+    /**
+     * Each third line is empty, and the first viewport starts one line too low. The scroll of zt
+     * shows its real top, and zt then scrolls the line that is left.
+     */
+    @Test
+    void ztChecksTheLineOnceItsScrollShowsTheTopOfTheViewport() throws IOException {
+        List<String> pageWithEmptyLines = IntStream.rangeClosed(1, 200)
+                .mapToObj(number -> number % 3 == 0 ? "" : "line " + number).toList();
+        MousemasterHarness harness = openPageWithBars(pageWithEmptyLines, 10, 5);
+        harness.keys("z t wait-1500");
+        assertEquals(200, harness.pageOffset());
+        harness = openPageWithBars(pageWithEmptyLines, 10, 5);
+        harness.keys("+leftctrl e -leftctrl wait-1500 z t wait-1500");
+        assertEquals(200, harness.pageOffset());
+    }
+
+    /** The first scroll gives the viewport and 2.5 pixels for a unit: 480 pixels are left. */
+    @Test
+    void theScrollThatFindsTheViewportIsTheFirstOneOfZt() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
+        harness.keys("z t wait-1500");
+        assertEquals(List.of(40, 192), harness.wheelUnitCounts());
+    }
+
+    /** The page scrolls 180 pixels at most. The user then scrolls back 60 of them. */
+    @Test
+    void ztThatStopsAtTheEndOfTheTextDoesNotGoOnAfterAWheelEventOfTheUser() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page.subList(0, 60), 29, 5);
+        harness.keys("+leftctrl e -leftctrl wait-1500 z t wait-3000");
+        assertEquals(180, harness.pageOffset());
+        harness.scrollPageByTheUser(-24);
+        harness.keys("wait-3000");
+        assertEquals(120, harness.pageOffset());
+    }
+
+    /** The app shows one more bar: the viewport of before has a text that does not move. */
+    @Test
+    void aNewBarMakesTheViewportSmaller() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
+        harness.keys("z t wait-1500");
+        harness.showPage(List.of("tabs", "address", "bookmarks"), page, List.of("status"),
+                browserNotchPixelCount, false);
+        harness.keys("+leftctrl l -leftctrl wait-500 M z t wait-1500");
+        assertEquals(70, harness.target().y());
+    }
+
+    /**
+     * Lines 101 to 105 are empty and at the top of the viewport: the scan reads no line at the
+     * target. zb scrolls the height of the target, 80 pixels from the top of the window, to 1040.
+     */
+    @Test
+    void zbOfATargetWhoseLineTheScanDidNotReadScrollsItsHeight() throws IOException {
+        List<String> pageWithEmptyLines = IntStream.rangeClosed(1, 200)
+                .mapToObj(number -> number > 100 && number <= 105 ? "" : "line " + number).toList();
+        MousemasterHarness harness = openPageWithBars(pageWithEmptyLines, 29, 5);
+        harness.keys("z t wait-1500");
+        harness.scrollPageByTheUser((int) ((2000 - 580) / (browserNotchPixelCount / 120)));
+        harness.keys("wait-1500 esc wait-100");
+        assertEquals(2000, harness.pageOffset());
+        harness.moveMouse(5, 90);
+        int wheelUnitCount = harness.wheelUnitCounts().size();
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200 z b wait-1500");
+        assertEquals(1040, harness.pageOffset());
+        assertEquals(wheelUnitCount + 1, harness.wheelUnitCounts().size());
+    }
+
+    /** A notch is three lines. Nine notches scroll 540 of the 580 pixels, and ten 600. */
+    @Test
+    void ztInAnAppOfWholeNotchesKeepsTheLineInTheViewport() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
+        harness.showPage(List.of("tabs", "address"), page, List.of("status"),
+                wholeNotchPixelCount, true);
+        harness.keys("z t wait-3000");
+        assertEquals(540, harness.pageOffset());
+        assertEquals(new Point(55, 90), harness.target());
+        int wheelUnitCount = harness.wheelUnitCounts().size();
+        harness.keys("z t wait-1500");
+        assertEquals(wheelUnitCount, harness.wheelUnitCounts().size());
+    }
+
+    /**
+     * The center of line 29 is 60 pixels under the center of the viewport, and a notch is 40
+     * pixels: one notch and two are as near. A second zz keeps the two notches of the first.
+     */
+    @Test
+    void aSecondZzInAnAppOfWholeNotchesScrollsNothing() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 28, 5);
+        harness.showPage(List.of("tabs", "address"), page, List.of("status"), 40, true);
+        harness.keys("+leftctrl l -leftctrl wait-500 z z wait-3000");
+        assertEquals(80, harness.pageOffset());
+        int wheelUnitCount = harness.wheelUnitCounts().size();
+        harness.keys("z z wait-3000");
+        assertEquals(80, harness.pageOffset());
+        assertEquals(wheelUnitCount, harness.wheelUnitCounts().size());
+    }
+
+    /** The app shows an empty page, and the viewport of the page before counts. */
+    @Test
+    void ztInAViewportWithNoTextKeepsTheTarget() throws IOException {
+        MousemasterHarness harness = openPageWithViewport();
+        harness.showPage(List.of("tabs", "address"), List.of(), List.of("status"),
+                browserNotchPixelCount, false);
+        harness.keys("+leftctrl l -leftctrl wait-500");
+        Point target = harness.target();
+        harness.keys("z t wait-3000");
+        assertEquals(target, harness.target());
+    }
+
+    /** zb of the first line scrolls 1000 of the 1020 pixels: the two screens share one line. */
+    @Test
+    void zbOfTheFirstLineKeepsTheTargetOnIt() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
+        harness.keys("z t wait-600 L z t wait-600");
+        assertEquals(1580, harness.pageOffset());
+        assertEquals(new Point(5, 50), harness.target());
+        harness.keys("z b wait-1500");
+        assertEquals(580, harness.pageOffset());
+        assertEquals(new Point(5, 1050), harness.target());
+    }
+
+    /**
+     * The app scrolls three times as far as before: zt and zb go past the page that shows, and
+     * their scans cannot measure it. The next zt measures the app again, and stops 2 pixels from
+     * the top: a unit is 7.5 pixels.
+     */
+    @Test
+    void afterTwoScrollsTooLongToMeasureTheNextOneMeasuresTheApp() throws IOException {
+        MousemasterHarness harness = openPageWithBars(page, 29, 5);
+        harness.keys("z t wait-600");
+        harness.showPage(List.of("tabs", "address"), page, List.of("status"),
+                3 * browserNotchPixelCount, false);
+        harness.keys("+leftctrl l -leftctrl wait-500 L z t wait-1500");
+        assertEquals(2980, harness.pageOffset());
+        assertEquals(new Point(5, 50), harness.target());
+        harness.keys("H z b wait-3000");
+        assertEquals(0, harness.pageOffset());
+        harness.keys("L z t wait-3000");
+        assertEquals(998, harness.pageOffset());
+        assertEquals(new Point(5, 52), harness.target());
     }
 
     /** The lines of the bars are not lines of the viewport: line 5 is line 5 of the page. */
@@ -1513,6 +1723,27 @@ class ScrollSequenceTest {
         harness.keys("t wait-100 o wait-600");
         assertEquals(580, harness.pageOffset());
         assertEquals(center(0, 5), harness.target());
+    }
+
+    @Test
+    void wheelToWithoutTargetFollowsTextKeepsTheTarget() throws IOException {
+        MousemasterHarness harness =
+                nudgeHarness("area", "0.5", "text-mode.wheel-to.viewport-top=+o");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(29, 5));
+        harness.keys("t wait-100 o wait-600");
+        assertEquals(580, harness.pageOffset());
+        assertEquals(center(29, 5), harness.target());
+    }
+
+    /** Line 9 ends 5 pixels left of the target, and starts 3 pixels above it. */
+    @Test
+    void wheelToViewportTopScrollsTheLineBesideTheTargetToTheTop() throws IOException {
+        MousemasterHarness harness = wheelToHarness("viewport-top");
+        harness.moveMouse(new Point(65, 163));
+        harness.keys("t wait-100 o wait-600");
+        assertEquals(160, harness.pageOffset());
+        assertEquals(new Point(65, 3), harness.target());
     }
 
     /** The middle of line 40 is 790 pixels from the top, and the middle of the area 540. */

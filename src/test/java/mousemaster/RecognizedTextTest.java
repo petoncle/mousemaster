@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
+import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +21,9 @@ import static mousemaster.RecognizedText.TextObject.LINE;
 import static mousemaster.RecognizedText.TextObject.SENTENCE;
 import static mousemaster.RecognizedText.TextObject.WORD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The expected centers come from vim 9.2 on the same text.
@@ -517,14 +520,168 @@ class RecognizedTextTest {
                 before.movedTextRectangle(after, new Offset(0, -20)));
     }
 
-    /** After a page scroll, the line that the two texts share is in a block of each text. */
+    /** After a page scroll, the two texts share a line. The bar is in the block of the page. */
     @Test
-    void theTextThatMovedHasTheBlocksOfTheTwoTexts() {
-        RecognizedText before = text(MousemasterHarness.block(0, 200, "alpha one", "bravo two"));
-        RecognizedText after = text(MousemasterHarness.block(0, 60, "bravo two",
-                "charlie three", "delta four"));
-        assertEquals(new Rectangle(0, 60, 130, 180),
+    void theTextThatMovedHasTheLinesOfTheTwoTexts() {
+        RecognizedText before = text(MousemasterHarness.block(0, 40, "the bar of the app"),
+                MousemasterHarness.block(0, 200, "alpha one", "bravo two"));
+        RecognizedText after = text(MousemasterHarness.block(0, 40, "the bar of the app",
+                "bravo two", "charlie three", "delta four"));
+        assertEquals(new Rectangle(0, 60, 90, 180),
                 before.movedTextRectangle(after, new Offset(0, -160)));
+    }
+
+    /** Three lines have a }, and each } alone has three offsets. */
+    @Test
+    void theAreaOffsetIsTheOneOfAllTheWordsThatMoved() {
+        TextBlock sidebar = MousemasterHarness.block(400, 0, "home", "files", "settings", "more");
+        RecognizedText before = text(sidebar, MousemasterHarness.block(0, 60, "alpha one", "}",
+                "bravo two", "}", "charlie three", "}"));
+        RecognizedText after = text(sidebar, MousemasterHarness.block(0, 0, "alpha one", "}",
+                "bravo two", "}", "charlie three", "}"));
+        assertEquals(new Offset(0, -60), before.areaOffsetIn(after, screen, null));
+    }
+
+    @Test
+    void theAreaOffsetIsZeroWhenMostWordsOfTheAreaDidNotMove() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "alpha one", "bravo two 12"));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "alpha one", "bravo two 13"));
+        assertEquals(new Offset(0, 0), before.areaOffsetIn(after, screen, null));
+    }
+
+    /** One of the two words that stay in the area is in the new text, then one of the three. */
+    @Test
+    void theAreaOffsetNeedsHalfOfTheWordsThatStayInTheArea() {
+        RecognizedText before = text(MousemasterHarness.block(0, 100, "alpha bravo"));
+        assertEquals(new Offset(0, -100), before.areaOffsetIn(
+                text(MousemasterHarness.block(0, 0, "alpha delta")), screen, null));
+        assertNull(text(MousemasterHarness.block(0, 100, "alpha bravo charlie")).areaOffsetIn(
+                text(MousemasterHarness.block(0, 0, "alpha delta echo")), screen, null));
+    }
+
+    /**
+     * Of the lines that stay in the area, all seven fit 20 pixels up, all five fit 60 pixels up,
+     * and six of seven fit 20 pixels down.
+     */
+    @Test
+    void theAreaOffsetIsTheExpectedOneWhenSimilarLinesAllowIt() {
+        RecognizedText before = text(MousemasterHarness.block(0, 100, "alpha one", "bravo two",
+                "alpha one", "bravo two", "alpha one", "bravo two", "alpha one", "bravo two"));
+        RecognizedText after = text(MousemasterHarness.block(0, 100, "bravo two", "alpha one",
+                "bravo two", "alpha one", "bravo two", "alpha one", "bravo two", "charlie three"));
+        Rectangle area = new Rectangle(0, 100, 200, 160);
+        assertEquals(new Offset(0, -20), before.areaOffsetIn(after, area, null));
+        assertEquals(new Offset(0, -60),
+                before.areaOffsetIn(after, area, new Offset(0, -63)));
+        assertEquals(new Offset(0, -20), before.areaOffsetIn(after, area, new Offset(0, 20)));
+        assertEquals(new Offset(0, -20),
+                before.areaOffsetIn(after, area, new Offset(0, -300)));
+    }
+
+    /** The offsets can differ by 3 pixels with words of 20 pixels, and by 6 with 40. */
+    @Test
+    void theOffsetsOfTallWordsCanDifferMore() {
+        Offset expectedOffset = null;
+        for (int wordHeight : new int[]{20, 40}) {
+            RecognizedText before = textOfWordsAt(wordHeight, 200, 300, 400, 500, 600);
+            RecognizedText after = textOfWordsAt(wordHeight, 100, 200, 305, 395, 496);
+            assertEquals(expectedOffset, before.areaOffsetIn(after, screen, null));
+            expectedOffset = new Offset(0, -100);
+        }
+    }
+
+    private static RecognizedText textOfWordsAt(int wordHeight, int... ys) {
+        List<List<Word>> lines = new ArrayList<>();
+        for (int y : ys) {
+            Rectangle rectangle = new Rectangle(0, y, 10, wordHeight);
+            lines.add(List.of(new Word(String.valueOf((char) ('a' + lines.size())), rectangle,
+                    List.of(rectangle))));
+        }
+        return text(new TextBlock(lines));
+    }
+
+    /** The scan gave the tab a rectangle that covers the line under it. */
+    @Test
+    void theNearestCharacterOfAnAreaIsInItWhenAnotherOneCoversThePoint() {
+        Rectangle tab = new Rectangle(0, 34, 10, 44);
+        Word word = new Word("t", tab, List.of(tab));
+        RecognizedText text = text(new TextBlock(List.of(List.of(word))),
+                MousemasterHarness.block(0, 70, "line"));
+        assertEquals(new Rectangle(0, 70, 10, 20), text.nearestCharacterRectangle(
+                new Point(5, 77), new Rectangle(0, 69, 800, 900)));
+    }
+
+    /** The word copy is read in another way, and the new text has another copy 100 pixels lower. */
+    @Test
+    void aWordReadInAnotherWayIsNoScrollWhenNoneIsExpected() {
+        String[] lines = new String[12];
+        for (int lineIndex = 0; lineIndex < 12; lineIndex++)
+            lines[lineIndex] = (lineIndex % 5 == 2 ? "copy" : "line") + lineIndex / 10;
+        lines[7] = "copy0";
+        RecognizedText before = text(MousemasterHarness.block(0, 0, lines));
+        lines[2] = "cody0";
+        RecognizedText after = text(MousemasterHarness.block(0, 0, lines));
+        assertEquals(new Offset(0, 100), before.areaOffsetIn(after, screen, null));
+        assertEquals(new Offset(0, 0), before.areaOffsetIn(after, screen, new Offset(0, 0)));
+    }
+
+    /** Two of the five words. */
+    @Test
+    void anOffsetNearTheExpectedOneNeedsFewerWords() {
+        RecognizedText before = text(MousemasterHarness.block(0, 100,
+                "alpha bravo charlie delta echo"));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "alpha bravo one two three"));
+        assertNull(before.areaOffsetIn(after, screen, null));
+        assertEquals(new Offset(0, -100),
+                before.areaOffsetIn(after, screen, new Offset(0, -97)));
+    }
+
+    /** The only line that stays in the area is like another line of the new text. */
+    @Test
+    void anAreaOffsetThatIsNotTheExpectedOneNeedsEnoughOfTheWords() {
+        List<String> lines = new ArrayList<>();
+        for (int lineIndex = 0; lineIndex < 12; lineIndex++)
+            lines.add("before" + lineIndex);
+        RecognizedText before = text(MousemasterHarness.block(0, 0, lines.toArray(String[]::new)));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "before11", "after"));
+        assertEquals(new Offset(0, -220), before.areaOffsetIn(after, screen, null));
+        assertNull(before.areaOffsetIn(after, screen, new Offset(0, -900)));
+    }
+
+    /** Each line of the two texts has the word line, at the same places. */
+    @Test
+    void aWordOfEachLineGivesNoAreaOffset() {
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "line 1", "line 2", "line 3",
+                "line 4"));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "line 21", "line 22",
+                "line 23", "line 24"));
+        assertNull(before.areaOffsetIn(after, screen, null));
+        assertNull(before.areaOffsetIn(after, screen, new Offset(0, -400)));
+    }
+
+    @Test
+    void aWordOutsideTheAreaHasNoPartInTheAreaOffset() {
+        RecognizedText before = text(MousemasterHarness.block(0, 100, "alpha"),
+                MousemasterHarness.block(400, 500, "one two three four"));
+        RecognizedText after = text(MousemasterHarness.block(0, 0, "alpha"),
+                MousemasterHarness.block(400, 700, "one two three four"));
+        assertEquals(new Offset(0, -100),
+                before.areaOffsetIn(after, new Rectangle(0, 0, 200, 1080), null));
+    }
+
+    /** One of the two texts has two }, so a } at the place of another one shows nothing. */
+    @Test
+    void onlyAWordThatEachTextHasOnceShowsThatATextDidNotMove() {
+        Rectangle top = new Rectangle(0, 0, 200, 40);
+        Rectangle none = new Rectangle(0, 900, 10, 10);
+        RecognizedText before = text(MousemasterHarness.block(0, 0, "}", "tabs"));
+        assertTrue(before.unmovedWordIn(before, top, none));
+        assertFalse(before.unmovedWordIn(before, top, top));
+        assertFalse(before.unmovedWordIn(text(MousemasterHarness.block(0, 0, "}", "other", "}")),
+                top, none));
+        assertFalse(text(MousemasterHarness.block(0, 0, "}", "other", "}")).unmovedWordIn(
+                text(MousemasterHarness.block(0, 0, "}")), top, none));
+        assertFalse(before.unmovedWordIn(text(MousemasterHarness.block(0, 60, "tabs")), top, none));
     }
 
     @Test

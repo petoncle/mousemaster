@@ -4,22 +4,30 @@ import mousemaster.platform.DesktopCapture;
 
 class WheelNudge {
 
-    record WheelRatio(double unitPixelCount, boolean wholeNotches) {
+    /** A scroll of more units gives a more exact ratio: scrolledUnitCount are those of its scroll. */
+    record WheelRatio(double unitPixelCount, boolean wholeNotches, int scrolledUnitCount) {
 
-        int nearestUnitCount(double pixelCount) {
-            if (wholeNotches)
-                return (int) Math.round(pixelCount / (unitPixelCount * notchUnitCount)) *
-                       notchUnitCount;
-            return (int) Math.round(pixelCount / unitPixelCount);
-        }
-
-        int nearestUnitCountAtLeastOne(double pixelCount) {
-            return Math.max(wholeNotches ? notchUnitCount : 1, nearestUnitCount(pixelCount));
+        int unitCount(double pixelCount, NotchRounding notchRounding,
+                      double allowedErrorPixelCount) {
+            double notchPixelCount = unitPixelCount * notchUnitCount;
+            double unitCount = !wholeNotches ? Math.round(pixelCount / unitPixelCount) :
+                    notchUnitCount * switch (notchRounding) {
+                        case DOWN -> Math.floor(
+                                (pixelCount + allowedErrorPixelCount) / notchPixelCount);
+                        case NEAREST -> Math.round(pixelCount / notchPixelCount);
+                        case UP -> Math.ceil(
+                                (pixelCount - allowedErrorPixelCount) / notchPixelCount);
+                    };
+            return (int) Math.clamp(unitCount, -maxUnitCount, maxUnitCount);
         }
 
     }
 
+    enum NotchRounding {DOWN, NEAREST, UP}
+
     static final int notchUnitCount = 120;
+    /** A wheel event of Windows has 16 bits for its units. */
+    private static final int maxUnitCount = Short.MAX_VALUE / notchUnitCount * notchUnitCount;
     private static final int maxFirstUnitCount = notchUnitCount / 2;
 
     private enum Scroll {FIRST, REST_OF_THE_NOTCH, REST, CORRECTION}
@@ -31,38 +39,48 @@ class WheelNudge {
     private TargetFollows targetFollows;
     private DesktopCapture windowCapture;
     private final double allowedErrorPixelCount;
+    private final NotchRounding notchRounding;
     private final double estimatedUnitPixelCount;
     private double askedPixelCount;
     private WheelRatio ratio;
+    private WheelRatio confirmedRatio;
+    /** The end of the text can have stopped its scroll: it is right if the text scrolls again. */
+    private WheelRatio unconfirmedRatio;
     private Scroll lastScroll;
-    private int sentUnitCount;
+    private int lastScrollUnitCount;
+    private boolean wholeNotches;
     private double scrolledPixelCount;
     private boolean measured = true;
 
     WheelNudge(boolean horizontal, boolean forward, App app, Rectangle windowRectangle,
-               TargetFollows targetFollows, double askedPixelCount, WheelRatio ratio,
-               double estimatedUnitPixelCount, double allowedErrorPixelCount) {
+               TargetFollows targetFollows, double askedPixelCount, WheelRatio confirmedRatio,
+               WheelRatio unconfirmedRatio, double estimatedUnitPixelCount,
+               double allowedErrorPixelCount, NotchRounding notchRounding) {
         this.horizontal = horizontal;
         this.forward = forward;
         this.app = app;
         this.windowRectangle = windowRectangle;
         this.targetFollows = targetFollows;
         this.askedPixelCount = askedPixelCount;
-        this.ratio = ratio;
+        this.confirmedRatio = confirmedRatio;
+        this.unconfirmedRatio = unconfirmedRatio;
+        ratio = confirmedRatio == null ? unconfirmedRatio : confirmedRatio;
+        wholeNotches = ratio != null && ratio.wholeNotches();
         this.estimatedUnitPixelCount = estimatedUnitPixelCount;
         this.allowedErrorPixelCount = allowedErrorPixelCount;
+        this.notchRounding = notchRounding;
     }
 
     int start() {
         if (ratio != null) {
             lastScroll = Scroll.REST;
-            sentUnitCount = ratio.nearestUnitCountAtLeastOne(askedPixelCount);
+            lastScrollUnitCount = unitCountAtLeastOne(askedPixelCount);
         }
         else {
             lastScroll = Scroll.FIRST;
-            sentUnitCount = estimatedUnitCount(askedPixelCount);
+            lastScrollUnitCount = estimatedUnitCount(askedPixelCount);
         }
-        return sentUnitCount;
+        return lastScrollUnitCount;
     }
 
     int addDistance(double addedPixelCount) {
@@ -70,9 +88,18 @@ class WheelNudge {
         if (ratio == null && measured)
             return 0;
         int unitCount = ratio == null ? estimatedUnitCount(addedPixelCount) :
-                ratio.nearestUnitCountAtLeastOne(addedPixelCount);
-        sentUnitCount += unitCount;
+                unitCountAtLeastOne(addedPixelCount);
+        lastScrollUnitCount += unitCount;
         return unitCount;
+    }
+
+    /** Null without a known ratio. */
+    Offset expectedTextOffset() {
+        if (ratio == null || !measured)
+            return null;
+        int pixelCount = (int) Math.round(lastScrollUnitCount * ratio.unitPixelCount());
+        int textPixelCount = forward ? -pixelCount : pixelCount;
+        return horizontal ? new Offset(textPixelCount, 0) : new Offset(0, textPixelCount);
     }
 
     void stopMeasuring() {
@@ -85,47 +112,71 @@ class WheelNudge {
         if (!measured)
             return 0;
         scrolledPixelCount += lastScrollPixelCount;
-        int unitCount = switch (lastScroll) {
-            case FIRST -> {
-                if (lastScrollPixelCount != 0) {
-                    ratio = new WheelRatio(scrolledPixelCount / sentUnitCount, false);
-                    lastScroll = Scroll.REST;
-                    yield restUnitCount();
-                }
-                lastScroll = Scroll.REST_OF_THE_NOTCH;
-                yield notchUnitCount - sentUnitCount;
-            }
-            case REST_OF_THE_NOTCH -> {
-                if (scrolledPixelCount == 0)
-                    yield 0;
-                ratio = new WheelRatio(scrolledPixelCount / sentUnitCount, true);
-                lastScroll = Scroll.REST;
-                yield restUnitCount();
-            }
-            case REST -> {
-                if (lastScrollPixelCount == 0)
-                    yield 0;
-                ratio = new WheelRatio(scrolledPixelCount / sentUnitCount, ratio.wholeNotches());
-                lastScroll = Scroll.CORRECTION;
-                yield restUnitCount();
-            }
-            case CORRECTION -> {
-                if (lastScrollPixelCount != 0)
-                    ratio = new WheelRatio(scrolledPixelCount / sentUnitCount,
-                            ratio.wholeNotches());
-                yield 0;
-            }
-        };
-        sentUnitCount += unitCount;
-        return unitCount;
+        if (lastScrollPixelCount == 0) {
+            if (lastScroll != Scroll.FIRST)
+                return 0;
+            lastScroll = Scroll.REST_OF_THE_NOTCH;
+            lastScrollUnitCount = notchUnitCount - lastScrollUnitCount;
+            return lastScrollUnitCount;
+        }
+        if (lastScrollPixelCount > 0 == lastScrollUnitCount > 0)
+            updateRatio(lastScrollPixelCount);
+        if (lastScroll == Scroll.CORRECTION || ratio == null)
+            return 0;
+        lastScroll = lastScroll == Scroll.REST ? Scroll.CORRECTION : Scroll.REST;
+        lastScrollUnitCount = ratio.unitCount(unscrolledPixelCount(), notchRounding,
+                allowedErrorPixelCount);
+        return lastScrollUnitCount;
+    }
+
+    private int unitCountAtLeastOne(double pixelCount) {
+        return Math.max(ratio.wholeNotches() ? notchUnitCount : 1,
+                ratio.unitCount(pixelCount, notchRounding, allowedErrorPixelCount));
+    }
+
+    private void updateRatio(double lastScrollPixelCount) {
+        if (unconfirmedRatio != null && (lastScrollUnitCount > 0 ||
+                Math.abs(unexpectedPixelCount(lastScrollPixelCount)) <= allowedErrorPixelCount)) {
+            confirmedRatio = unconfirmedRatio;
+            ratio = confirmedRatio;
+        }
+        unconfirmedRatio = null;
+        wholeNotches |= lastScroll == Scroll.REST_OF_THE_NOTCH;
+        int scrolledUnitCount =
+                lastScroll == Scroll.REST_OF_THE_NOTCH ? notchUnitCount : lastScrollUnitCount;
+        WheelRatio lastScrollRatio = new WheelRatio(lastScrollPixelCount / scrolledUnitCount,
+                wholeNotches, Math.abs(scrolledUnitCount));
+        if (confirmedRatio == null) {
+            unconfirmedRatio = lastScrollRatio;
+            ratio = unconfirmedRatio;
+            return;
+        }
+        double unexpectedPixelCount = unexpectedPixelCount(lastScrollPixelCount);
+        if (unexpectedPixelCount < -allowedErrorPixelCount)
+            unconfirmedRatio = lastScrollRatio;
+        else if (unexpectedPixelCount > allowedErrorPixelCount ||
+                 lastScrollRatio.scrolledUnitCount() >= confirmedRatio.scrolledUnitCount()) {
+            confirmedRatio = lastScrollRatio;
+            ratio = confirmedRatio;
+        }
+    }
+
+    /** Negative when the last scroll went less far than its ratio says. */
+    private double unexpectedPixelCount(double lastScrollPixelCount) {
+        return Math.abs(lastScrollPixelCount) -
+               Math.abs(lastScrollUnitCount) * ratio.unitPixelCount();
     }
 
     boolean scrolledNothing() {
         return measured && scrolledPixelCount == 0;
     }
 
-    WheelRatio ratio() {
-        return ratio;
+    WheelRatio confirmedRatio() {
+        return confirmedRatio;
+    }
+
+    WheelRatio unconfirmedRatio() {
+        return unconfirmedRatio;
     }
 
     boolean horizontal() {
@@ -164,10 +215,6 @@ class WheelNudge {
         double restPixelCount = askedPixelCount - scrolledPixelCount;
         return !measured || Math.abs(restPixelCount) <= allowedErrorPixelCount ? 0 :
                 restPixelCount;
-    }
-
-    private int restUnitCount() {
-        return ratio.nearestUnitCount(unscrolledPixelCount());
     }
 
     private int estimatedUnitCount(double pixelCount) {
