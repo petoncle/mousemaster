@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,6 +49,8 @@ class MousemasterHarness {
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
     private int leftReleaseCount;
     private final List<Point> leftButtonPoints = new ArrayList<>();
+    private final Set<Key> appPressedKeys = new HashSet<>();
+    private final List<Set<Key>> leftButtonAppPressedKeys = new ArrayList<>();
     private final List<Point> mousePoints = new ArrayList<>();
     private int detectionCount;
     private int synchronousCaptureCount;
@@ -199,6 +202,10 @@ class MousemasterHarness {
     }
 
     private void keyReachedApp(Key key, boolean press) {
+        if (press)
+            appPressedKeys.add(key);
+        else
+            appPressedKeys.remove(key);
         if (app == null)
             return;
         app.key(key, press);
@@ -450,6 +457,15 @@ class MousemasterHarness {
         return leftButtonPoints;
     }
 
+    Set<Key> appPressedKeys() {
+        return appPressedKeys;
+    }
+
+    /** The keys that the app has pressed at each press and release of the left button. */
+    List<Set<Key>> leftButtonAppPressedKeys() {
+        return leftButtonAppPressedKeys;
+    }
+
     int leftReleaseCount() {
         return leftReleaseCount;
     }
@@ -592,12 +608,14 @@ class MousemasterHarness {
                 }
                 case "pressLeft" -> {
                     leftButtonPoints.add(new Point(mouseX, mouseY));
+                    leftButtonAppPressedKeys.add(Set.copyOf(appPressedKeys));
                     if (app != null)
                         app.click(mouseX, mouseY);
                 }
                 case "releaseLeft" -> {
                     leftReleaseCount++;
                     leftButtonPoints.add(new Point(mouseX, mouseY));
+                    leftButtonAppPressedKeys.add(Set.copyOf(appPressedKeys));
                 }
                 case "supportsRenderAsCursor" -> {
                     return true;

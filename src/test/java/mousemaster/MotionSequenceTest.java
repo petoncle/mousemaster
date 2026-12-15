@@ -6,9 +6,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static mousemaster.Command.*;
@@ -627,6 +630,37 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("w enter wait-64");
         assertEquals(List.of(middle(prose, 0, 4), middle(prose, 0, 4)), harness.leftButtonPoints());
+    }
+
+    @Test
+    void enterWithAModifierClicksWithThatModifier() throws IOException {
+        for (String presses : List.of("+leftctrl", "+leftshift", "+leftalt",
+                "+leftctrl +leftshift", "+leftshift +leftctrl", "+leftctrl +leftalt",
+                "+leftalt +leftctrl", "+leftshift +leftalt", "+leftalt +leftshift",
+                "+leftctrl +leftshift +leftalt", "+leftalt +leftshift +leftctrl")) {
+            MousemasterHarness harness = open(prose, 0, 0);
+            harness.keys("w " + presses + " enter wait-300");
+            assertEquals(List.of(middle(prose, 0, 4), middle(prose, 0, 4)),
+                    harness.leftButtonPoints(), presses);
+            Set<Key> modifierKeys = Arrays.stream(presses.split(" "))
+                                          .map(press -> Key.ofName(press.substring(1)))
+                                          .collect(Collectors.toSet());
+            assertEquals(List.of(modifierKeys, modifierKeys),
+                    harness.leftButtonAppPressedKeys(), presses);
+            harness.keys(presses.replace('+', '-') + " wait-100 w");
+            assertEquals(Set.of(), harness.appPressedKeys(), presses);
+            assertEquals(middle(prose, 0, 10), harness.target(), presses);
+        }
+    }
+
+    @Test
+    void twoClicksWithTheSameHeldCtrlAreBothCtrlClicks() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("+leftctrl enter wait-100 j enter wait-100 -leftctrl");
+        assertEquals(List.of(middle(prose, 0, 0), middle(prose, 0, 0), middle(prose, 1, 0),
+                middle(prose, 1, 0)), harness.leftButtonPoints());
+        assertEquals(Collections.nCopies(4, Set.of(Key.leftctrl)),
+                harness.leftButtonAppPressedKeys());
     }
 
     /** The middle of each match gets a press and a release, in reading order. */
