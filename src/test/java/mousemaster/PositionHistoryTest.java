@@ -2,6 +2,7 @@ package mousemaster;
 
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
+import mousemaster.PositionHistory.SavedPosition;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -120,11 +121,9 @@ public class PositionHistoryTest {
                 browser-position-history.isolation=active-app
                 """);
         assertEquals(Map.of("position-history",
-                        new HistoryConfiguration(16,
-                                Isolation.NONE),
+                        new HistoryConfiguration(16, Isolation.NONE, false),
                         "browser-position-history",
-                        new HistoryConfiguration(4,
-                                Isolation.ACTIVE_APP)),
+                        new HistoryConfiguration(4, Isolation.ACTIVE_APP, false)),
                 configuration.positionHistoryConfigurationByName());
     }
 
@@ -354,19 +353,39 @@ public class PositionHistoryTest {
 
     @Test
     void afterAnUnsaveTheNextPositionIsTheFirstAndThePreviousOneTheLast() {
-        Point first = new Point(10, 10);
-        Point second = new Point(20, 20);
-        Point third = new Point(30, 30);
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        SavedPosition third = savedPosition(30, 30);
         PositionHistory positionHistory = new PositionHistory(new HistoryKey(
                 "position-history",
-                new HistoryIsolationKey.NoneHistoryIsolationKey()), 10);
-        positionHistory.save(first, null);
-        positionHistory.save(second, null);
-        positionHistory.save(third, null);
-        positionHistory.unsave(third);
-        assertEquals(second, positionHistory.cycle(-1, third));
-        positionHistory.unsave(second);
-        assertEquals(first, positionHistory.cycle(1, second));
+                new HistoryIsolationKey.NoneHistoryIsolationKey()),
+                new HistoryConfiguration(10, Isolation.NONE, false));
+        positionHistory.save(first);
+        positionHistory.save(second);
+        positionHistory.save(third);
+        positionHistory.unsave(third.point());
+        assertEquals(second, positionHistory.cycle(-1, third.point()));
+        positionHistory.unsave(second.point());
+        assertEquals(first, positionHistory.cycle(1, second.point()));
+    }
+
+    @Test
+    void theFormerNamesOfThePositionHistoryCommandsStillWork() throws IOException {
+        Configuration configuration = parse("""
+                idle-mode.position-history.save-position=+f1
+                idle-mode.position-history.unsave-position=+f2
+                idle-mode.browser-position-history.clear=+f3
+                idle-mode.browser-position-history.cycle-next=+f4
+                idle-mode.browser-position-history.cycle-previous=+f5
+                _other-mode.position-history=idle-mode.position-history
+                """);
+        List<Command> commands = List.of(new Command.SavePosition("position-history"),
+                new Command.UnsavePosition("position-history"),
+                new Command.ClearPositionHistory("browser-position-history"),
+                new Command.CycleNextPosition("browser-position-history"),
+                new Command.CyclePreviousPosition("browser-position-history"));
+        assertTrue(commands(configuration, "idle-mode").containsAll(commands));
+        assertTrue(commands(configuration, "_other-mode").containsAll(commands));
     }
 
     @Test
@@ -411,23 +430,8 @@ public class PositionHistoryTest {
                 () -> parse(markHistory + properties)).getMessage();
     }
 
-    @Test
-    void theFormerNamesOfThePositionHistoryCommandsStillWork() throws IOException {
-        Configuration configuration = parse("""
-                idle-mode.position-history.save-position=+f1
-                idle-mode.position-history.unsave-position=+f2
-                idle-mode.browser-position-history.clear=+f3
-                idle-mode.browser-position-history.cycle-next=+f4
-                idle-mode.browser-position-history.cycle-previous=+f5
-                _other-mode.position-history=idle-mode.position-history
-                """);
-        List<Command> commands = List.of(new Command.SavePosition("position-history"),
-                new Command.UnsavePosition("position-history"),
-                new Command.ClearPositionHistory("browser-position-history"),
-                new Command.CycleNextPosition("browser-position-history"),
-                new Command.CyclePreviousPosition("browser-position-history"));
-        assertTrue(commands(configuration, "idle-mode").containsAll(commands));
-        assertTrue(commands(configuration, "_other-mode").containsAll(commands));
+    private static SavedPosition savedPosition(double x, double y) {
+        return new SavedPosition(new Point(x, y), null, null);
     }
 
 }

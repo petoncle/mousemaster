@@ -550,7 +550,7 @@ public class ConfigurationParser {
         for (String historyName : historyNames)
             (isFieldHistoryName(historyName) ? fieldHistoryConfigurationByName :
                     positionHistoryConfigurationByName).put(historyName,
-                    new HistoryConfiguration(16, Isolation.NONE));
+                    new HistoryConfiguration(16, Isolation.NONE, false));
         Set<String> initiallySetVariables = new HashSet<>();
         Map<String, ModeBuilder> modeByName = new HashMap<>();
         Map<PropertyKey, Property<?>> propertyByKey = new HashMap<>();
@@ -612,20 +612,9 @@ public class ConfigurationParser {
                     throw new IllegalArgumentException(
                             "Invalid property key " + propertyKey +
                             ": undefined " + historyKind + " " + historyName);
-                switch (propertyKey.substring(dotIndex + 1)) {
-                    case "max-size" -> historyConfigurationByName.put(
-                            historyName, new HistoryConfiguration(
-                                    parseUnsignedInteger(propertyValue, 1, 100),
-                                    history.isolation()));
-                    case "isolation" -> historyConfigurationByName.put(
-                            historyName, new HistoryConfiguration(
-                                    history.maxSize(),
-                                    parseIsolation(propertyKey, propertyValue, fieldHistory ?
-                                            List.of(Isolation.NONE, Isolation.ACTIVE_APP) :
-                                            List.of(Isolation.values()))));
-                    default -> throw new IllegalArgumentException(
-                            "Invalid " + historyKind + " property key " + propertyKey);
-                }
+                historyConfigurationByName.put(historyName, parseHistoryProperty(propertyKey,
+                        propertyValue, propertyKey.substring(dotIndex + 1), fieldHistory,
+                        history));
                 continue;
             }
             else if (propertyKey.equals("log-last-key-events-on-exit")) {
@@ -4873,6 +4862,28 @@ public class ConfigurationParser {
                             "last-selected-hint", "active-window-center",
                             "last-overlay-area-center"));
         };
+    }
+
+    private static HistoryConfiguration parseHistoryProperty(String propertyKey,
+                                                             String propertyValue,
+                                                             String propertyName,
+                                                             boolean fieldHistory,
+                                                             HistoryConfiguration history) {
+        int maxSize = history.maxSize();
+        Isolation isolation = history.isolation();
+        boolean followsText = history.followsText();
+        if (propertyName.equals("max-size"))
+            maxSize = parseUnsignedInteger(propertyValue, 1, 100);
+        else if (propertyName.equals("isolation"))
+            isolation = parseIsolation(propertyKey, propertyValue, fieldHistory ?
+                    List.of(Isolation.NONE, Isolation.ACTIVE_APP) : List.of(Isolation.values()));
+        else if (propertyName.equals("follows-text") && !fieldHistory)
+            followsText = Boolean.parseBoolean(propertyValue);
+        else
+            throw new IllegalArgumentException(
+                    "Invalid " + (fieldHistory ? "field" : "position") +
+                    " history property key " + propertyKey);
+        return new HistoryConfiguration(maxSize, isolation, followsText);
     }
 
     private static Isolation parseIsolation(String propertyKey, String propertyValue,

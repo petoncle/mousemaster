@@ -81,6 +81,8 @@ public class MacroPlayer {
          * Windows 11 can do the Backspace first.
          */
         private List<ResolvedMacroMove> waitingMoves = List.of();
+        /** A cycle to a saved position scrolls: the moves after it wait for its end. */
+        private boolean waitingForPositionCycle;
         private final Set<Key> mousemasterPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
@@ -411,16 +413,30 @@ public class MacroPlayer {
         comboWatcher.resumeMutatedModeNotification();
     }
 
-    /** Plays the moves that waited at a key of mousemaster for the end of a key event. */
-    public void playMovesAfterKeyEvent() {
+    /**
+     * Plays the moves that waited at a key of mousemaster for the end of a key event, and those
+     * that waited for the end of a position cycle. A failed cycle stops its macro.
+     */
+    public void playWaitingMoves(boolean moveFailed) {
         comboWatcher.suspendMutatedModeNotification();
         List<SubmittedMacro> startedMacros = new ArrayList<>(macrosSendingNothingToOs);
         if (macroSendingToOs != null)
             startedMacros.add(macroSendingToOs);
-        for (SubmittedMacro submittedMacro : startedMacros)
-            if (!submittedMacro.waitingMoves.isEmpty() &&
-                isMousemasterKeyMove(submittedMacro.waitingMoves.getFirst()))
-                playMoves(submittedMacro, submittedMacro.waitingMoves);
+        for (SubmittedMacro submittedMacro : startedMacros) {
+            if (submittedMacro.waitingForPositionCycle) {
+                if (keyboardManager.positionCyclePending())
+                    continue;
+                submittedMacro.waitingForPositionCycle = false;
+                if (moveFailed) {
+                    stop(submittedMacro);
+                    continue;
+                }
+            }
+            else if (submittedMacro.waitingMoves.isEmpty() ||
+                     !isMousemasterKeyMove(submittedMacro.waitingMoves.getFirst()))
+                continue;
+            playMoves(submittedMacro, submittedMacro.waitingMoves);
+        }
         comboWatcher.resumeMutatedModeNotification();
     }
 
@@ -432,7 +448,7 @@ public class MacroPlayer {
 
     private boolean advance(SubmittedMacro submittedMacro, double delta,
                             boolean playElapsedParallels) {
-        if (comboWatcher.waitingForJump())
+        if (comboWatcher.waitingForJump() || submittedMacro.waitingForPositionCycle)
             return true;
         if (!submittedMacro.waitingMoves.isEmpty()) {
             playMoves(submittedMacro, submittedMacro.waitingMoves);
@@ -472,7 +488,7 @@ public class MacroPlayer {
                 parallelLeft = false;
                 break;
             }
-            if (!submittedMacro.waitingMoves.isEmpty())
+            if (!submittedMacro.waitingMoves.isEmpty() || submittedMacro.waitingForPositionCycle)
                 break;
         } while (playElapsedParallels);
         playingMacroNames.remove(submittedMacro.macro.name());
@@ -557,6 +573,11 @@ public class MacroPlayer {
                     if (!comboWatcher.runMacroCommand(commandMove.command(),
                             submittedMacro.comboCompletingKeyEvent))
                         stop(submittedMacro);
+                    else if (keyboardManager.positionCyclePending()) {
+                        submittedMacro.waitingForPositionCycle = true;
+                        submittedMacro.waitingMoves = moves.subList(moveIndex + 1, moves.size());
+                        return;
+                    }
                 }
                 case ResolvedKeyMacroMove keyMove -> {
                     if (keyMove.destination() == MacroMoveDestination.OS) {

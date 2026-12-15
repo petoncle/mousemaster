@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.AnimationPlayer.RunningTimeline;
 import mousemaster.IndicatorPosition.PointIndicatorPosition;
 import mousemaster.IndicatorSnapshot.IndicatorLayerCopy;
+import mousemaster.PositionHistory.SavedPosition;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.Overlay;
@@ -314,11 +315,10 @@ public class IndicatorManager implements ModeListener, ComboListener {
                         String positionHistoryName)) {
                     PositionHistory positionHistory =
                             hintManager.positionHistory(positionHistoryName, activeApp, null);
-                    for (Point point : positionHistory.positions()) {
-                        Rectangle hintCell = positionHistory.hintCell(point);
-                        if (hintCell != null)
-                            newHintRectanglesByPoint.put(point, hintManager.hintRectangles(hintCell));
-                    }
+                    for (SavedPosition savedPosition : positionHistory.savedPositions())
+                        if (savedPosition.hintCell() != null)
+                            newHintRectanglesByPoint.put(savedPosition.point(),
+                                    hintManager.hintRectangles(savedPosition.hintCell()));
                 }
             }
         }

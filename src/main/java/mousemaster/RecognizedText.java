@@ -84,6 +84,7 @@ public class RecognizedText {
     private static final double minExpectedOffsetWordPercent = 0.3;
     private static final double minUnexpectedOffsetWordPercent = 0.1;
     private static final double minAreaOffsetWordPercent = 0.5;
+    private static final double minOtherTextOffsetWordPercent = 0.7;
     /** A line beside the middle of two others, as in the cell of a table, is a row of its own. */
     private static final double maxRowOffsetLineHeightPercent = 0.33;
 
@@ -990,6 +991,35 @@ public class RecognizedText {
         return wordWeight(movedWords, newRectanglesByWordText) <
                minAreaOffsetWordPercent * wordWeight(areaWords, newRectanglesByWordText) ?
                 new Offset(0, 0) : null;
+    }
+
+    /**
+     * The line nearest to the point, and lineCount lines above and below it in the columns of its
+     * block: that line can be the only one of its block.
+     */
+    public RecognizedText nearbyText(Point point, int lineCount) {
+        int characterIndex = nearestCharacterIndex(point);
+        Rectangle character = characters.get(characterIndex).rectangle();
+        Rectangle block = blockRectangles.get(blockIndex(characterIndex));
+        int distance = lineCount * character.height();
+        Rectangle area = new Rectangle(block.x(), character.y() - distance, block.width(),
+                character.height() + 2 * distance);
+        return new RecognizedText(List.of(new TextBlock(lines.stream().filter(
+                line -> !area.intersection(Rectangle.union(
+                        line.stream().map(Word::rectangle).toList())).isEmpty()).toList())));
+    }
+
+    /**
+     * The offset of all the words of this text in newText. Without an expectedOffset, which can be
+     * null, newText can be another text: the offset needs more of the words. Null without such an
+     * offset.
+     */
+    public Offset offsetOfAllWordsIn(RecognizedText newText, Rectangle area,
+                                     Offset expectedOffset) {
+        List<Word> words = lines.stream().flatMap(List::stream).toList();
+        return agreedOffset(words, newText.rectanglesByWordText(), area, expectedOffset,
+                expectedOffset == null ? minOtherTextOffsetWordPercent :
+                        minAreaOffsetWordPercent, words.size() / 2d);
     }
 
     /**

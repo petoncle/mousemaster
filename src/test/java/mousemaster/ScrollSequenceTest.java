@@ -876,6 +876,28 @@ class ScrollSequenceTest {
         return harness;
     }
 
+    /** The nudge scrolls two screens: the scans before and after it have no text in common. */
+    @Test
+    void aSavedPositionIsKeptAfterANudgeLongerThanTheScreen() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.to.text-mode=+t",
+                        "text-mode.overlay.type=ui-ocr",
+                        "text-mode.overlay.mouse-follows=none",
+                        "text-mode.wheel.nudge-unit=area",
+                        "text-mode.wheel.nudge-distance=2",
+                        "text-mode.nudge-wheel.down=+d",
+                        "text-mode.save.mark-position-history=+m",
+                        "text-mode.cycle-next.mark-position-history=+b",
+                        "mark-position-history.follows-text=true")), List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 m d wait-1500");
+        assertEquals(2 * 1080, harness.pageOffset());
+        harness.keys("b wait-3000");
+        assertEquals(27, (int) (harness.target().y() + harness.pageOffset()) /
+                         MousemasterHarness.lineHeight);
+    }
+
     /** The middle of the line is 2 pixels over the edge of the page: the line is half hidden. */
     @Test
     void aTargetOnALineCutByTheEdgeOfTheViewportScrolls() throws IOException {

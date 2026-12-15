@@ -2256,6 +2256,7 @@ when a mode or a [macro](#macros) has a command for it. Each command names its h
 |----------|---------|-------------|
 | `<history>.max-size` | `16` | The maximum number of positions, from `1` to `100`. When the history is full, a save removes the oldest position. |
 | `<history>.isolation` | `none` | `active-app` keeps a separate list of positions for each app, by its executable name. `combo-completing-key` keeps a separate list for each key that completes the combo of a command. `none` keeps one list. |
+| `<history>.follows-text` | `false` | `true` keeps each position on its text: see [Positions that follow the text](#positions-that-follow-the-text). `false` keeps it at its point of the screen. |
 
 The commands:
 
@@ -2270,7 +2271,8 @@ The commands:
   not on a saved position, saves the position.
 - **`clear.<history>`**: Removes all the positions.
 - **`cycle-next.<history>`** / **`cycle-previous.<history>`**: Move the target to the next or the
-  previous saved position. The mouse follows, unless `mouse-follows=none`.
+  previous saved position. The mouse follows, unless `mouse-follows=none`. Without a
+  position to go to, the target does not move, and `ismovefailed` is pressed.
 
 Rules:
 
@@ -2291,6 +2293,31 @@ browser-position-history.max-size=4
 normal-mode.save.browser-position-history=_{browserapp} +f3
 normal-mode.clear.browser-position-history=+f4
 ```
+
+### Positions that follow the text
+
+With `follows-text=true`, a position that is saved on a `ui-ocr` overlay belongs to its text.
+
+```properties
+# Alt+A saves a position under A. Right Alt+A goes back to its text, also after a scroll.
+mark-position-history.max-size=1
+mark-position-history.isolation=combo-completing-key
+mark-position-history.follows-text=true
+text-mode.save.mark-position-history=_{leftalt} +letter
+text-mode.cycle-next.mark-position-history=_{rightalt} +letter
+```
+
+- Each scan measures how far the text moved, and the position moves with it. It can go out of the
+  window.
+- A cycle to a position out of the window scrolls back to it. A macro waits for the end of that
+  scroll before its next move, and the keys that you type wait too, with
+  `buffer-key-events-during-scan=true`.
+- At the end of the scroll, the target goes to the text of the position: the text can be some
+  lines away, when the app added lines above it.
+- When no scan measured a scroll, as a scroll of several screens with the mouse, or when the
+  window shows another tab, the distance is not known. Then the target goes to the text only if it
+  is on the screen. If the window shows the same text again, the distance is known again.
+- If the text is not found, the cycle fails: the target stays, and `ismovefailed` is pressed.
 
 ### Position history hints
 

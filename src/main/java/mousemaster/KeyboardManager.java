@@ -115,6 +115,7 @@ public class KeyboardManager {
             reset();
         }
         else {
+            macroPlayer.playWaitingMoves(hintManager.moveFailed());
             submitPendingRegisterPlay();
             replayBufferedKeyEvents();
             keyRepeat.update();
@@ -281,6 +282,10 @@ public class KeyboardManager {
         return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
     }
 
+    public boolean positionCyclePending() {
+        return hintManager.positionCyclePending();
+    }
+
     private void recordKeyEvent(Recording recordingBeforeKeyEvent, KeyEvent keyEvent) {
         if (recordingBeforeKeyEvent != null && recordingBeforeKeyEvent == recording)
             recordingBeforeKeyEvent.add(keyEvent);
@@ -443,7 +448,7 @@ public class KeyboardManager {
                 lastKeyEvents.removeFirst();
         }
         runEntryCombos();
-        macroPlayer.playMovesAfterKeyEvent();
+        macroPlayer.playWaitingMoves(hintManager.moveFailed());
         return eaten;
     }
 
