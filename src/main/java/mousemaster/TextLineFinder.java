@@ -73,6 +73,10 @@ public final class TextLineFinder {
     private static final double maximumValleyInkPercent = 0.35;
     private static final double maximumMarkYDistanceToLineHeightRatio = 1.0 / 3;
     private static final double maximumMarkXDistanceToLineHeightRatio = 0.4;
+    private static final double maximumSignSizeToLineHeightRatio = 0.5;
+    /** An opening quote is close to its text, and a full-width colon has a gap on each side. */
+    private static final double maximumLeftSignGapToLineHeightRatio = 0.15,
+            maximumRightSignGapToLineHeightRatio = 0.6;
     private static final int minimumLineWidth = 4;
     private static final double maximumTrimmedShorterLineYOverlapPercent = 0.5;
 
@@ -143,8 +147,7 @@ public final class TextLineFinder {
         for (List<Glyph> row : joinedRows(rows))
             divideIntoLines(row, lines);
         lines = dividedNearLines(resolvedLines(dividedMultiRowLines(trimmedLines(lines))));
-        List<Rectangle> lineRectangles =
-                new ArrayList<>(lines.stream().map(Line::rectangle).toList());
+        List<Rectangle> lineRectangles = lineRectanglesWithSigns(lines);
         for (Rectangle mark : marks)
             joinMark(mark, lineRectangles);
         return trimmedLineRectangles(
@@ -915,6 +918,48 @@ public final class TextLineFinder {
         for (List<Rectangle> rowPieces : piecesByRowIndex)
             if (!rowPieces.isEmpty())
                 divideIntoLines(glyphs(rowPieces), lines);
+    }
+
+    /** The rectangles of the lines, with each line of one small glyph joined to the line beside it:
+     *  the glyph is a sign, such as the 。 at the end of a Chinese sentence. */
+    private static List<Rectangle> lineRectanglesWithSigns(List<Line> lines) {
+        List<Rectangle> lineRectangles =
+                new ArrayList<>(lines.stream().map(Line::rectangle).toList());
+        List<Rectangle> joinedSigns = new ArrayList<>();
+        for (Line line : lines) {
+            if (line.glyphs().size() > 1)
+                continue;
+            Rectangle sign = line.rectangle();
+            int nearestIndex = -1, nearestGap = Integer.MAX_VALUE;
+            for (int i = 0; i < lines.size(); i++) {
+                int gap = signGap(sign, lineRectangles.get(i));
+                if (lines.get(i).glyphs().size() > 1 && gap >= 0 && gap < nearestGap) {
+                    nearestGap = gap;
+                    nearestIndex = i;
+                }
+            }
+            if (nearestIndex >= 0) {
+                lineRectangles.set(nearestIndex,
+                        Rectangle.union(List.of(lineRectangles.get(nearestIndex), sign)));
+                joinedSigns.add(sign);
+            }
+        }
+        lineRectangles.removeAll(joinedSigns);
+        return lineRectangles;
+    }
+
+    /** The gap between the sign and the line beside it, or -1 when the sign is not of the line. */
+    private static int signGap(Rectangle sign, Rectangle line) {
+        double signCenterY = sign.y() + sign.height() / 2d;
+        if (Math.max(sign.width(), sign.height()) >
+            maximumSignSizeToLineHeightRatio * line.height() || signCenterY < line.y() ||
+            signCenterY > line.y() + line.height())
+            return -1;
+        boolean signOnLeft = sign.x() < line.x();
+        int gap = signOnLeft ? line.x() - (sign.x() + sign.width()) :
+                sign.x() - (line.x() + line.width());
+        return gap <= (signOnLeft ? maximumLeftSignGapToLineHeightRatio :
+                maximumRightSignGapToLineHeightRatio) * line.height() ? gap : -1;
     }
 
     private static void joinMark(Rectangle mark, List<Rectangle> lineRectangles) {

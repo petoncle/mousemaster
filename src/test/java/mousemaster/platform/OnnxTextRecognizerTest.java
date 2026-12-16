@@ -113,6 +113,14 @@ class OnnxTextRecognizerTest {
             assertTrue(words("playlist", 2, engine).contains("Blood"), engine.name());
     }
 
+    /** The 。 is small and has a gap before it. */
+    @Test
+    void aChineseSentenceKeepsItsFullStop() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("scripts-light-150", 1, engine).contains(
+                    "我们今天去公园散步，天气很好。"), engine.name());
+    }
+
     /** The data-block elements of blocks.html, in their order. */
     private static List<Rectangle> htmlBlocks() throws IOException {
         List<Rectangle> htmlBlocks = new ArrayList<>();
