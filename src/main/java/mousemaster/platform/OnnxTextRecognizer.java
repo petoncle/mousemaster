@@ -737,7 +737,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The Arabic or the Thai model can get a Latin line, such as a price in zloty, and read only
-     *  Latin letters. */
+     *  Latin letters. The CJK or the Korean model can get one too, and the surer text stays. */
     private LineText lineText(DesktopCapture capture, Rectangle line, ScriptGroup scriptGroup,
                               OcrEngine engine, ArrayPool arrayPool) {
         Tensor input = input(capture, line, model(scriptGroup != null ?
@@ -753,6 +753,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
             letterScripts.contains(Character.UnicodeScript.LATIN))
             return modelLineText(capture, line, input, ScriptGroup.LATIN_CYRILLIC, engine,
                     arrayPool);
+        if ((lineText.scriptGroup() == ScriptGroup.CJK ||
+             lineText.scriptGroup() == ScriptGroup.KOREAN) && !letterScripts.isEmpty() &&
+            ScriptGroup.LATIN_CYRILLIC.letterScripts.containsAll(letterScripts)) {
+            LineText latinLineText = modelLineText(capture, line, input,
+                    ScriptGroup.LATIN_CYRILLIC, engine, arrayPool);
+            return latinLineText.confidence() > lineText.confidence() ? latinLineText : lineText;
+        }
         return lineText;
     }
 

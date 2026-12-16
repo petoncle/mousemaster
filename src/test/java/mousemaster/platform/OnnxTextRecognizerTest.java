@@ -128,6 +128,12 @@ class OnnxTextRecognizerTest {
             assertTrue(words("sidebar", 1, engine).contains("下書き"), engine.name());
     }
 
+    /** The script model gives the line of Talk to another script than Latin. */
+    @Test
+    void aLatinLineOfAnotherScriptGroupIsReadByTheLatinModel() throws IOException {
+        assertTrue(words("article-dark-200", 1, OcrEngine.ACCURATE).contains("Talk"));
+    }
+
     /** The data-block elements of blocks.html, in their order. */
     private static List<Rectangle> htmlBlocks() throws IOException {
         List<Rectangle> htmlBlocks = new ArrayList<>();
