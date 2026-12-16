@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.platform.macos.CoreGraphics;
 import mousemaster.platform.macos.MacosHidUsage;
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MacosHidUsageTest {
 
@@ -44,6 +47,17 @@ class MacosHidUsageTest {
     void aVirtualKeyCodeFollowsTheLayout() {
         KeyboardLayout frAzerty = KeyboardLayout.keyboardLayout("0000040C", null);
         assertEquals(Key.ofName("a"), MacosHidUsage.keyFromVirtualKeyCode(0x0C, frAzerty));
+    }
+
+    /** 0x2 is the bit of the left shift, and 0x4 the bit of the right shift. */
+    @Test
+    void aModifierIsSetWithOnlyTheBitOfEitherSide() {
+        assertTrue(MacosHidUsage.isModifierFlagSet(Key.leftshift,
+                CoreGraphics.eventFlagMaskShift));
+        assertFalse(MacosHidUsage.isModifierFlagSet(Key.leftshift,
+                CoreGraphics.eventFlagMaskShift | 0x4L));
+        assertTrue(MacosHidUsage.isModifierFlagSet(Key.leftshift,
+                CoreGraphics.eventFlagMaskShift | 0x2L | 0x4L));
     }
 
 }

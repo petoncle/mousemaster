@@ -175,11 +175,19 @@ public enum MacosHidUsage {
             Map.entry(0x79, pagedown), Map.entry(0x7A, f1), Map.entry(0x7B, leftarrow),
             Map.entry(0x7C, rightarrow), Map.entry(0x7D, downarrow), Map.entry(0x7E, uparrow));
 
-    /** The bit of the CGEvent flags that each modifier sets while it is down. */
-    public static final Map<Key, Long> flagMaskByModifierKey = Map.of(
-            Key.leftctrl, 0x1L, Key.leftshift, 0x2L, Key.rightshift, 0x4L,
-            Key.leftwin, 0x8L, Key.rightwin, 0x10L, Key.leftalt, 0x20L, Key.rightalt, 0x40L,
-            Key.rightctrl, 0x2000L);
+    /** The bits of the CGEvent flags of each modifier. */
+    public static final Map<Key, ModifierFlagMask> flagMaskByModifierKey = Map.of(
+            Key.leftctrl, new ModifierFlagMask(0x1L, 0x2000L, CoreGraphics.eventFlagMaskControl),
+            Key.rightctrl, new ModifierFlagMask(0x2000L, 0x1L, CoreGraphics.eventFlagMaskControl),
+            Key.leftshift, new ModifierFlagMask(0x2L, 0x4L, CoreGraphics.eventFlagMaskShift),
+            Key.rightshift, new ModifierFlagMask(0x4L, 0x2L, CoreGraphics.eventFlagMaskShift),
+            Key.leftwin, new ModifierFlagMask(0x8L, 0x10L, CoreGraphics.eventFlagMaskCommand),
+            Key.rightwin, new ModifierFlagMask(0x10L, 0x8L, CoreGraphics.eventFlagMaskCommand),
+            Key.leftalt, new ModifierFlagMask(0x20L, 0x40L, CoreGraphics.eventFlagMaskAlternate),
+            Key.rightalt, new ModifierFlagMask(0x40L, 0x20L, CoreGraphics.eventFlagMaskAlternate));
+
+    public record ModifierFlagMask(long sideMask, long otherSideMask, long eitherSideMask) {
+    }
 
     static {
         for (MacosHidUsage hidUsage : values()) {
@@ -234,6 +242,14 @@ public enum MacosHidUsage {
         MacosHidUsage hidUsage = byKey.get(key);
         return hidUsage != null ? hidUsage :
                 byScanCode.get(keyboardLayout.scanCode(key));
+    }
+
+    public static boolean isModifierFlagSet(Key key, long flags) {
+        ModifierFlagMask flagMask = flagMaskByModifierKey.get(key);
+        // Some apps do not set the left or right bit.
+        return (flags & flagMask.sideMask()) != 0 ||
+               (flags & flagMask.eitherSideMask()) != 0 &&
+               (flags & flagMask.otherSideMask()) == 0;
     }
 
 }
