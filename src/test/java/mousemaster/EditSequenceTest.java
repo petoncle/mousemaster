@@ -272,6 +272,7 @@ class EditSequenceTest {
     @Test
     void ctrlRAndGPlusRedoAndGMinusUndoes() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
+        harness.sentMacroMoves().clear();
         harness.keys("+leftctrl r -leftctrl wait-200 g plus wait-200 g minus wait-200");
         assertEquals(osMoves("+leftctrl +y -y -leftctrl +leftctrl +y -y -leftctrl " +
                              "+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());

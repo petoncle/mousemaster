@@ -1179,6 +1179,55 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theAppGetsCtrlOrShiftWithAKeyThatTheVimModeDoesNotUse() throws IOException {
+        for (String presses : List.of("+leftctrl +tab", "+leftctrl +3", "+leftctrl +pagedown",
+                "+leftctrl +backspace", "+leftctrl +leftshift +tab", "+leftshift +leftctrl +tab",
+                "+leftshift +tab", "+rightshift +f4")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys(presses);
+            assertEquals(Arrays.stream(presses.split(" "))
+                               .map(press -> Key.ofName(press.substring(1)))
+                               .collect(Collectors.toSet()),
+                    harness.appPressedKeys(), presses);
+            harness.keys(presses.replace('+', '-'));
+            assertEquals(Set.of(), harness.appPressedKeys(), presses);
+        }
+    }
+
+    @Test
+    void theAppHasNoCtrlDuringTheScrollOfCtrlDAfterCtrlTab() throws IOException {
+        MousemasterHarness harness = open(numberedLines, 0, 2);
+        harness.keys("+leftctrl tab");
+        assertEquals(Set.of(Key.leftctrl), harness.appPressedKeys());
+        harness.keys("+d");
+        assertEquals(Set.of(), harness.appPressedKeys());
+        harness.keys("-d wait-1500 +tab");
+        assertEquals(Set.of(Key.leftctrl, Key.tab), harness.appPressedKeys());
+    }
+
+    @Test
+    void theNextLetterReleasesTheCtrlOrTheShiftInTheApp() throws IOException {
+        for (Key key : List.of(Key.leftctrl, Key.leftshift, Key.rightshift)) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys("+" + key.name() + " tab");
+            assertEquals(Set.of(key), harness.appPressedKeys());
+            harness.keys("b");
+            assertEquals(Set.of(), harness.appPressedKeys());
+        }
+    }
+
+    @Test
+    void theAppGetsNoCtrlWithAKeyThatTheVimModeUses() throws IOException {
+        for (String keys : List.of("home", "end", "leftarrow", "enter wait-300", "o", "w tab",
+                "-leftctrl f +leftctrl tab", "-leftctrl g +leftctrl tab",
+                "-leftctrl / q +leftctrl backspace")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys("+leftctrl " + keys);
+            assertEquals(Set.of(), harness.appPressedKeys(), keys);
+        }
+    }
+
+    @Test
     void theAppGetsNoLetterNoShiftNoCtrlAndNoAltGr() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("x +leftshift -leftshift +leftctrl -leftctrl +rightalt -rightalt tab");
