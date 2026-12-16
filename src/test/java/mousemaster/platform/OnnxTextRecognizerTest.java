@@ -121,6 +121,13 @@ class OnnxTextRecognizerTest {
                     "我们今天去公园散步，天气很好。"), engine.name());
     }
 
+    /** The script model gives 下書き to Korean. */
+    @Test
+    void aShortJapaneseLabelIsReadAmongJapaneseLines() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("sidebar", 1, engine).contains("下書き"), engine.name());
+    }
+
     /** The data-block elements of blocks.html, in their order. */
     private static List<Rectangle> htmlBlocks() throws IOException {
         List<Rectangle> htmlBlocks = new ArrayList<>();

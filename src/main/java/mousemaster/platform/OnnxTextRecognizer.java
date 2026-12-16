@@ -73,6 +73,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final int captureScriptSampleLineCount = 8;
     /** Another model reads again a line with a lower confidence. */
     private static final double minKeptConfidence = 0.9;
+    private static final double minLabelWidthToHeightRatio = 1.6, maxLabelWidthToHeightRatio = 6,
+            maxLabelCharacterCountToWidthRatio = 1.7;
     /** Letters that look alike in Latin, Cyrillic and Greek in every font, and the digit 3, which
      *  counts as Latin, with the Cyrillic З. */
     private static final List<String> exactLookAlikeGroups = List.of("AАΑ", "BВΒ", "CС", "EЕΕ",
@@ -266,10 +268,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
             List<Rectangle> lineRectangles = engine == OcrEngine.FAST ?
                     foundLineRectangles(capture) : detectedLineRectangles(capture, arrayPool);
             lineRectangles.sort(Comparator.comparingInt(Rectangle::width).reversed());
-            List<LineText> bestLineTexts = engine == OcrEngine.FAST ?
+            List<LineText> modelLineTexts = engine == OcrEngine.FAST ?
                     fastLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
                             lineTextByKey) :
                     accurateLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
+                            lineTextByKey);
+            List<LineText> bestLineTexts = languageScriptGroup != null ? modelLineTexts :
+                    cjkLabelLineTexts(capture, lineRectangles, modelLineTexts, engine, arrayPool,
                             lineTextByKey);
             Map<String, Map<Character.UnicodeScript, String>> votingLookAlikeByScriptByLetter =
                     bestLineTexts.stream()
@@ -353,6 +358,62 @@ public class OnnxTextRecognizer implements TextRecognizer {
         });
     }
 
+    /**
+     * The script model can give a short Chinese or Japanese label to another script group, and the
+     * FAST engine does not ask it about an empty line or a line read with a high confidence. So on
+     * a capture with a CJK line, the CJK model reads such lines again. Its text must have two
+     * letters or more, all CJK.
+     */
+    private List<LineText> cjkLabelLineTexts(DesktopCapture capture,
+                                             List<Rectangle> lineRectangles,
+                                             List<LineText> lineTexts, OcrEngine engine,
+                                             ArrayPool arrayPool,
+                                             Map<LineKey, LineText> lineTextByKey) {
+        if (lineTexts.stream().noneMatch(OnnxTextRecognizer::isSureCjk))
+            return lineTexts;
+        return lineTexts(lineRectangles.size(), index -> {
+            Rectangle line = lineRectangles.get(index);
+            LineText lineText = lineTexts.get(index);
+            if (lineText.scriptGroup() == ScriptGroup.CJK || !canBeCjkLabel(line, lineText) ||
+                engine == OcrEngine.FAST && (!isEmptyOrSure(lineText) ||
+                scriptGuess(input(capture, line, model(scriptResourcePath, false)), arrayPool)
+                        .scriptGroup() != ScriptGroup.CJK))
+                return lineText;
+            LineText cjkLineText = readLine(capture, line, pixels(capture, line), ScriptGroup.CJK,
+                    engine, arrayPool, lineTextByKey);
+            return isSureCjk(cjkLineText) ? cjkLineText : lineText;
+        });
+    }
+
+    private static boolean isEmptyOrSure(LineText lineText) {
+        return lineText.text().isEmpty() || lineText.confidence() >= minKeptConfidence;
+    }
+
+    /** A label has two CJK characters or more. The letters of the other scripts are narrower, so a
+     *  text with more characters for its width is of its own script. */
+    private static boolean canBeCjkLabel(Rectangle line, LineText lineText) {
+        double widthToHeightRatio = (double) line.width() / line.height();
+        long characterCount =
+                lineText.text().stream().filter(character -> !character.isBlank()).count();
+        return widthToHeightRatio >= minLabelWidthToHeightRatio &&
+               widthToHeightRatio <= maxLabelWidthToHeightRatio &&
+               characterCount <= maxLabelCharacterCountToWidthRatio * widthToHeightRatio;
+    }
+
+    /** The ー of カラー is of the common script. */
+    private static boolean isSureCjk(LineText lineText) {
+        List<Character.UnicodeScript> letterScripts =
+                lineText.text()
+                        .stream()
+                        .map(character -> character.codePointAt(0))
+                        .filter(Character::isLetter)
+                        .map(Character.UnicodeScript::of)
+                        .filter(script -> script != Character.UnicodeScript.COMMON)
+                        .toList();
+        return lineText.confidence() >= minKeptConfidence && letterScripts.size() >= 2 &&
+               ScriptGroup.CJK.letterScripts.containsAll(letterScripts);
+    }
+
     /** Without a language, the script model guesses the script group of the widest lines. When
      *  it gives one group to most of them, the model of that group reads every line. */
     private List<LineText> fastLineTexts(DesktopCapture capture, List<Rectangle> lineRectangles,
@@ -377,7 +438,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             byte[] pixels = pixels(capture, line);
             LineText lineText = readLine(capture, line, pixels, readScriptGroup, OcrEngine.FAST,
                     arrayPool, lineTextByKey);
-            if (lineText.text().isEmpty() || lineText.confidence() >= minKeptConfidence)
+            if (isEmptyOrSure(lineText))
                 return lineText;
             ScriptGuess scriptGuess = languageScriptGroup != null || readScriptGroup == null ?
                     new ScriptGuess(lineText.scriptGroup(), true) :
