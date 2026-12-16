@@ -691,6 +691,16 @@ class MotionSequenceTest {
         assertEquals(List.of(), harness.leftButtonPoints());
     }
 
+    @Test
+    void gThenADoesNothingWithoutAMatch() throws IOException {
+        for (String searchKeys : List.of("", "/ z z z enter ")) {
+            MousemasterHarness harness = open(prose, 0, 0);
+            harness.keys(searchKeys + "g a wait-100");
+            assertEquals("vim-mode", harness.modeName(), searchKeys);
+            assertEquals(middle(prose, 0, 0), harness.target(), searchKeys);
+        }
+    }
+
     /** The labels go in reading order: a is on the first match. */
     @Test
     void aLabelOfGThenALeavesItsMatchOutOfTheClicks() throws IOException {
