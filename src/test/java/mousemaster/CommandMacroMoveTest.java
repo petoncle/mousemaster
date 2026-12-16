@@ -473,6 +473,19 @@ class CommandMacroMoveTest {
     /** When the keys come all at once, Notepad on Windows 11 can do a Backspace before the
      *  Ctrl+V that comes before it. */
     @Test
+    void aMacroWaitsForTheWaitThatEndsTheMacroBeforeIt() {
+        load("idle-mode.macro.x=+f1 -> +a wait-200", "idle-mode.macro.y=+f2 -> +b");
+        press("f1");
+        press("f2");
+        update(0.1);
+        update(0.1);
+        assertEquals(osMoves("+a"), timeline);
+        update(0.1);
+        update(0.1);
+        assertEquals(osMoves("+a +b"), timeline);
+    }
+
+    @Test
     void aMacroSendsOneMoveToTheOsAtEachUpdate() {
         load("idle-mode.macro.paste=+a -> +leftctrl +v -v -leftctrl");
         press("a");

@@ -123,6 +123,7 @@ public class MacroPlayer {
                 if (macroSendingToOs != null &&
                     macroSendingToOs.currentIndex ==
                     macroSendingToOs.macro.output().parallels().size() - 1 &&
+                    macroSendingToOs.remainingWait <= 0 &&
                     macroSendingToOs.waitingMoves.isEmpty()) {
                     macroSendingToOs = null;
                     processDeferredReleases();
