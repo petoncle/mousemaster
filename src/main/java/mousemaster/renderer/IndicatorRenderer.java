@@ -1739,6 +1739,32 @@ public final class IndicatorRenderer {
             return edgesPath;
         }
 
+        /** Whole dashes of whole pixels, with a gap before the first one and after the last one.
+         *  The gaps have the same length, to a pixel. */
+        private void setEdgeDashes(QPen pen, RectangleEdge edge, double strokeThickness) {
+            ShapeBox box = shapeBox();
+            List<Double> radii = cornerRadii(box.width(), box.height());
+            double edgeLength = (edge.ordinal() % 2 == 0 ? box.width() : box.height()) -
+                                radii.get(edge.ordinal()) - radii.get((edge.ordinal() + 1) % 4);
+            IndicatorStroke stroke = layer.stroke();
+            long dashLength = Math.max(1, Math.round(stroke.dashLength() * scale));
+            double dashGap = stroke.dashGap() * scale;
+            long dashCount = Math.max(1,
+                    Math.round((edgeLength - dashGap) / (dashLength + dashGap)));
+            double gapLength = Math.max(0, edgeLength - dashCount * dashLength) / (dashCount + 1);
+            List<Double> dashPattern = new ArrayList<>();
+            for (int dashIndex = 1; dashIndex <= dashCount; dashIndex++) {
+                dashPattern.add(dashLength / strokeThickness);
+                // The pattern starts again with the first dash: the last gap has the first one too.
+                long gapEnd = Math.round((dashIndex + 1) * gapLength) +
+                              (dashIndex == dashCount ? Math.round(gapLength) : 0);
+                dashPattern.add((gapEnd - Math.round(dashIndex * gapLength)) / strokeThickness);
+            }
+            pen.setDashPattern(dashPattern);
+            pen.setDashOffset((stroke.dashOffset() * scale - Math.round(gapLength)) /
+                              strokeThickness);
+        }
+
         /** As QPainterPath.addRoundedRect, with the radius of each corner. */
         private void addRectangle(QPainterPath path, double left, double top, double right,
                                   double bottom) {
@@ -1805,7 +1831,10 @@ public final class IndicatorRenderer {
                     case SQUARE -> Qt.PenCapStyle.SquareCap;
                 });
                 // Qt measures dashes in pen widths.
-                if (stroke.dashLength() > 0 && stroke.dashGap() > 0) {
+                if (stroke.dashed() && layer.shape() == IndicatorShape.RECTANGLE &&
+                    stroke.edges().size() == 1)
+                    setEdgeDashes(pen, stroke.edges().iterator().next(), strokeThickness);
+                else if (stroke.dashed()) {
                     pen.setDashPattern(List.of(stroke.dashLength() * scale / strokeThickness,
                             stroke.dashGap() * scale / strokeThickness));
                     pen.setDashOffset(stroke.dashOffset() * scale / strokeThickness);

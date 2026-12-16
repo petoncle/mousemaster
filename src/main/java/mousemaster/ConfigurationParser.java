@@ -4709,7 +4709,10 @@ public class ConfigurationParser {
             case "target-paragraph" -> AreaSizeSource.TARGET_PARAGRAPH;
             case "target-block" -> AreaSizeSource.TARGET_BLOCK;
             case "target-match" -> AreaSizeSource.TARGET_MATCH;
+            case "target-match-fragments" -> AreaSizeSource.TARGET_MATCH_FRAGMENTS;
             case "matches" -> AreaSizeSource.MATCHES;
+            case "match-fragments" -> AreaSizeSource.MATCH_FRAGMENTS;
+            case "match-gaps" -> AreaSizeSource.MATCH_GAPS;
             case "range" -> AreaSizeSource.RANGE;
             case "last-copy" -> AreaSizeSource.LAST_COPY;
             default -> throw new IllegalArgumentException(
@@ -4719,15 +4722,19 @@ public class ConfigurationParser {
                             "last-selected-hint-cell", "last-overlay-area", "target-cell",
                             "target-character", "target-word", "target-line",
                             "target-paragraph", "target-block",
-                            "target-match", "matches", "range", "last-copy"));
+                            "target-match", "target-match-fragments", "matches",
+                            "match-fragments", "match-gaps", "range", "last-copy"));
         };
     }
 
     private static AreaSizeSource parseOverlayAreaSizeSource(String propertyKey,
                                                              String propertyValue) {
         AreaSizeSource source = parseAreaSizeSource(propertyKey, propertyValue);
-        if (source == AreaSizeSource.TARGET_MATCH || source == AreaSizeSource.MATCHES ||
-            source == AreaSizeSource.RANGE || source == AreaSizeSource.LAST_COPY)
+        if (source == AreaSizeSource.TARGET_MATCH ||
+            source == AreaSizeSource.TARGET_MATCH_FRAGMENTS ||
+            source == AreaSizeSource.MATCHES || source == AreaSizeSource.MATCH_FRAGMENTS ||
+            source == AreaSizeSource.MATCH_GAPS || source == AreaSizeSource.RANGE ||
+            source == AreaSizeSource.LAST_COPY)
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": only an indicator layer has this area");

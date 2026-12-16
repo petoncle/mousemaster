@@ -17,6 +17,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -468,13 +470,44 @@ class IndicatorWindowImageTest {
 
     /** At 300%, as at 100%, the line has no pixel in the match: it does not cover the letters. */
     @Test
-    void theLineBelowAMatchOfTheVimFileDoesNotCoverTheMatch() throws IOException {
+    void theLinesBelowAMatchOfTheVimFileDoNotCoverTheMatch() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        IndicatorLayerConfiguration layer = ConfigurationParser.parse(
+        Map<String, IndicatorLayerConfiguration> layerByName = ConfigurationParser.parse(
                 PropertiesReader.readPropertiesFile(
                         Files.newBufferedReader(Path.of("src/test/resources/vim-only.properties"))),
                 KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("vim-mode")
-                .indicator().layerByName().get("matches-indicator");
+                .indicator().layerByName();
+        assertLineBelowMatch(layerByName.get("match-gaps-indicator"));
+        assertLineBelowMatch(layerByName.get("match-fragments-indicator"));
+    }
+
+    /** At each width of the rectangle. */
+    @Test
+    void theDashesOfOneEdgeAreWholeAndAsFarFromItsEndsAsFromEachOther() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=0", "idle-mode.indicator.stroke-edges=bottom",
+                "idle-mode.indicator.stroke-thickness=2",
+                "idle-mode.indicator.stroke-dash-length=4",
+                "idle-mode.indicator.stroke-dash-gap=2", "idle-mode.indicator.area=matches");
+        for (int width = 4; width < 40; width++) {
+            Rectangle rectangle = new Rectangle(220, 320, width, 20);
+            WindowImage image = renderInWindow(indicator,
+                    Map.of(indicator.layerByName().get("indicator").area(), List.of(rectangle)));
+            String row = IntStream.range(rectangle.x(), rectangle.x() + width)
+                                  .mapToObj(x -> inked(image, x, 339) ? "#" : ".")
+                                  .collect(Collectors.joining());
+            int[] gapLengths = Arrays.stream(row.split("####", -1)).mapToInt(String::length)
+                                     .sorted().toArray();
+            assertEquals(0, row.replace("####", "").replace(".", "").length(), row);
+            assertTrue(gapLengths.length > 1, row);
+            assertTrue(gapLengths[gapLengths.length - 1] - gapLengths[0] <= 1, row);
+            if (width >= 14)
+                assertTrue(gapLengths[0] >= 1 && gapLengths[gapLengths.length - 1] <= 3, row);
+        }
+    }
+
+    private static void assertLineBelowMatch(IndicatorLayerConfiguration layer) {
         IndicatorConfiguration indicator = new IndicatorConfiguration(false, false,
                 Map.of("indicator", layer));
         for (int scale : new int[]{1, 3}) {
@@ -483,7 +516,8 @@ class IndicatorWindowImageTest {
                     Set.of(new Screen(new Rectangle(0, 0, 1920 * scale, 1080 * scale),
                             96 * scale, scale)));
             int matchBottom = match.y() + match.height();
-            assertTrue(inked(image, match.x() + match.width() / 2, matchBottom), "" + scale);
+            assertTrue(IntStream.range(match.x(), match.x() + match.width())
+                                .anyMatch(x -> inked(image, x, matchBottom)), "" + scale);
             for (int y = image.y(); y < matchBottom; y++)
                 for (int x = match.x(); x < match.x() + match.width(); x++)
                     assertFalse(image.rectangle().contains(x, y) && inked(image, x, y),

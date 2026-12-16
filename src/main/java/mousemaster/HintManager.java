@@ -36,6 +36,7 @@ import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class HintManager implements ModeListener, MousePositionListener {
 
@@ -819,9 +820,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void copyObject(TextObject textObject, Platform platform) {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;
-        int targetMatchIndex = targetMatchIndex();
-        Rectangle lastMatchCell = targetMatchIndex < 0 ? null :
-                overlayTextMatches().get(targetMatchIndex).matchCells().getLast();
+        Rectangle lastMatchCell =
+                targetMatch().map(match -> match.matchCells().getLast()).orElse(null);
         Point point = lastMatchCell == null ? target() : recognizedText.cellCharacterCenter(
                 lastMatchCell, new Point(cellCoordinate(lastMatchCell, 1, true),
                         cellCoordinate(lastMatchCell, 0.5, false)));
@@ -2766,8 +2766,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         return switch (area.size().source()) {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
                  TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
-                 TARGET_MATCH, MATCHES, RANGE, LAST_COPY ->
-                    ScreenFilter.of(screenManager.activeScreen());
+                 TARGET_MATCH, TARGET_MATCH_FRAGMENTS, MATCHES, MATCH_FRAGMENTS, MATCH_GAPS,
+                 RANGE, LAST_COPY -> ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
             case ACTIVE_WINDOW -> activeWindowScreenFilter();
@@ -3334,38 +3334,36 @@ public class HintManager implements ModeListener, MousePositionListener {
         AreaSize sizeWithoutInsets = new AreaSize(size.source(), size.widthPercent(),
                 size.heightPercent(), 0, 0, 0, 0);
         return switch (size.source()) {
-            case MATCHES -> overlayTextMatches().stream()
-                                                .flatMap(textMatch ->
-                                                        textMatch.fragmentCells().stream())
-                                                .map(fragmentCell -> cellGridArea(fragmentCell,
-                                                        sizeWithoutInsets,
-                                                        area.centerOrDefault()))
-                                                .toList();
-            case RANGE -> rangeLineRectangles().stream()
-                                               .map(line -> cellGridArea(line,
-                                                       sizeWithoutInsets,
-                                                       area.centerOrDefault()))
-                                               .toList();
-            case LAST_COPY -> lastCopyLineRectangles.stream()
-                                                    .map(line -> cellGridArea(line,
-                                                            sizeWithoutInsets,
-                                                            area.centerOrDefault()))
-                                                    .toList();
-            case TARGET_MATCH -> {
-                int targetMatchIndex = targetMatchIndex();
-                yield targetMatchIndex == -1 ? List.of() :
-                        overlayTextMatches().get(targetMatchIndex).fragmentCells().stream()
-                                            .map(fragmentCell -> cellGridArea(fragmentCell,
-                                                    sizeWithoutInsets,
-                                                    area.centerOrDefault()))
-                                            .toList();
-            }
+            case MATCHES -> cellGridAreas(overlayTextMatches().stream()
+                    .flatMap(match -> match.matchCells().stream()), sizeWithoutInsets, area);
+            case MATCH_FRAGMENTS -> cellGridAreas(overlayTextMatches().stream()
+                    .flatMap(match -> match.fragmentCells().stream()), sizeWithoutInsets, area);
+            case MATCH_GAPS -> cellGridAreas(overlayTextMatches().stream()
+                    .flatMap(match -> match.gapCells().stream()), sizeWithoutInsets, area);
+            case TARGET_MATCH -> cellGridAreas(targetMatch().stream()
+                    .flatMap(match -> match.matchCells().stream()), sizeWithoutInsets, area);
+            case TARGET_MATCH_FRAGMENTS -> cellGridAreas(targetMatch().stream()
+                    .flatMap(match -> match.fragmentCells().stream()), sizeWithoutInsets, area);
+            case RANGE ->
+                    cellGridAreas(rangeLineRectangles().stream(), sizeWithoutInsets, area);
+            case LAST_COPY ->
+                    cellGridAreas(lastCopyLineRectangles.stream(), sizeWithoutInsets, area);
             case TARGET_BLOCK ->
                     targetTextRectangle(size.source()).equals(recognizedText.textRectangle()) ?
                             List.of() :
                             List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
             default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
         };
+    }
+
+    private Optional<TextMatch> targetMatch() {
+        int targetMatchIndex = targetMatchIndex();
+        return targetMatchIndex == -1 ? Optional.empty() :
+                Optional.of(overlayTextMatches().get(targetMatchIndex));
+    }
+
+    private List<Rectangle> cellGridAreas(Stream<Rectangle> cells, AreaSize size, Area area) {
+        return cells.map(cell -> cellGridArea(cell, size, area.centerOrDefault())).toList();
     }
 
     /** The area the UI elements are looked for in, the one the background covers, and the one

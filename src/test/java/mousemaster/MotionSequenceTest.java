@@ -28,6 +28,9 @@ class MotionSequenceTest {
 
     private static final String regularExpressionSearch =
             "virtual-key.vimwordstartssearch=released";
+    private static final List<String> matchLayerNames =
+            List.of("match-gaps-indicator", "match-fragments-indicator", "target-match-indicator",
+                    "target-match-fragments-indicator");
     private static final List<String> prose = List.of(
             "The quick brown fox jumps over the lazy dog.",
             "It was the best of times, it was the worst",
@@ -1423,12 +1426,14 @@ class MotionSequenceTest {
 
     /** The marks are on T and b of The quick brown, and on t and b of the best. */
     @Test
-    void theMarksOfAWordStartsSearchAreOnTheFragmentsOfEachMatch() throws IOException {
+    void dashesJoinTheFragmentsOfEachMatchOfAWordStartsSearch() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t b enter");
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(100, 0, 10, 20),
                         new Rectangle(70, 20, 10, 20), new Rectangle(110, 20, 10, 20)),
-                drawnRectangles(harness, "matches-indicator"));
+                drawnRectangles(harness, "match-fragments-indicator"));
+        assertEquals(List.of(new Rectangle(10, 0, 90, 20), new Rectangle(80, 20, 30, 20)),
+                drawnRectangles(harness, "match-gaps-indicator"));
     }
 
     /** worst ends the second line, and of starts the third line. */
@@ -1439,7 +1444,8 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 37), harness.target());
         List<Rectangle> cells =
                 List.of(new Rectangle(370, 20, 50, 20), new Rectangle(0, 40, 20, 20));
-        assertEquals(cells, drawnRectangles(harness, "matches-indicator"));
+        assertEquals(cells, drawnRectangles(harness, "match-fragments-indicator"));
+        assertEquals(List.of(), drawnRectangles(harness, "match-gaps-indicator"));
         harness.keys("w");
         assertEquals(middle(prose, 2, 0), harness.target());
         assertEquals(cells, drawnRectangles(harness, "target-match-indicator"));
@@ -1452,7 +1458,9 @@ class MotionSequenceTest {
         harness.keys("/ m p enter");
         assertEquals(middle(lines, 1, 10), harness.target());
         assertEquals(List.of(new Rectangle(100, 20, 10, 20), new Rectangle(0, 40, 10, 20)),
-                drawnRectangles(harness, "matches-indicator"));
+                drawnRectangles(harness, "match-fragments-indicator"));
+        assertEquals(List.of(new Rectangle(110, 20, 80, 20)),
+                drawnRectangles(harness, "match-gaps-indicator"));
         harness.keys("g g / l p enter");
         assertEquals(middle(lines, 1, 17), harness.target());
         harness.keys("n");
@@ -1561,7 +1569,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         assertEquals(List.of(new Rectangle(190, 20, 50, 20), new Rectangle(30, 40, 50, 20)),
-                drawnRectangles(harness, "matches-indicator"));
+                drawnRectangles(harness, "match-fragments-indicator"));
         assertEquals(List.of(new Rectangle(190, 20, 50, 20)),
                 drawnRectangles(harness, "target-match-indicator"));
     }
@@ -1571,7 +1579,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         IndicatorConfiguration indicator = harness.drawnIndicator();
-        for (String layerName : List.of("matches-indicator", "target-match-indicator"))
+        for (String layerName : matchLayerNames)
             assertTrue(indicator.layerByName().get(layerName).z() <
                        indicator.layerByName().get("target-indicator").z(), layerName);
     }
@@ -1582,10 +1590,11 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         IndicatorConfiguration indicator = harness.drawnIndicator();
-        for (String layerName : List.of("matches-indicator", "target-match-indicator",
-                "target-indicator"))
+        for (String layerName : matchLayerNames)
             assertTrue(indicator.layerByName().get(layerName).z() <
                        indicator.layerByName().get("bar-indicator").z(), layerName);
+        assertTrue(indicator.layerByName().get("target-indicator").z() <
+                   indicator.layerByName().get("bar-indicator").z());
     }
 
     @Test
@@ -1593,7 +1602,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter");
         IndicatorConfiguration indicator = harness.drawnIndicator();
-        for (String layerName : List.of("matches-indicator", "target-match-indicator"))
+        for (String layerName : matchLayerNames)
             assertTrue(indicator.layerByName().get(layerName).z() <
                        indicator.layerByName().get("lens-indicator").z(), layerName);
     }
@@ -1616,7 +1625,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter f");
         assertEquals(List.of(new Rectangle(190, 20, 50, 20), new Rectangle(30, 40, 50, 20)),
-                drawnRectangles(harness, "matches-indicator"));
+                drawnRectangles(harness, "match-fragments-indicator"));
         assertEquals("<table cellpadding=3><tr><td>[1/2]</table>", countLayer(harness).text());
     }
 
@@ -1860,10 +1869,10 @@ class MotionSequenceTest {
     }
 
     private static void assertMarksOfTheMatchesShow(MousemasterHarness harness, boolean show) {
-        for (String layerName : List.of("matches-indicator", "target-match-indicator",
-                "count-indicator"))
+        for (String layerName : matchLayerNames)
             assertEquals(show,
                     harness.drawnIndicator().layerByName().get(layerName).enabled(), layerName);
+        assertEquals(show, countLayer(harness).enabled());
     }
 
     private static IndicatorLayerConfiguration countLayer(MousemasterHarness harness) {

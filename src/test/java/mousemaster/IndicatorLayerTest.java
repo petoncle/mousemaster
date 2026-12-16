@@ -264,7 +264,8 @@ class IndicatorLayerTest {
 
     @Test
     void onlyAnIndicatorLayerHasTheAreasOfTheMatches() {
-        for (String area : List.of("target-match", "matches"))
+        for (String area : List.of("target-match", "target-match-fragments", "matches",
+                "match-fragments", "match-gaps"))
             assertThrows(IllegalArgumentException.class,
                     () -> parse("idle-mode.overlay.area=" + area));
     }

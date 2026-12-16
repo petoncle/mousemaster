@@ -335,6 +335,18 @@ class RecognizedTextTest {
         assertEquals(matchCells, match.matchCells());
         assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(90, 0, 30, 20),
                 new Rectangle(20, 20, 20, 20)), match.fragmentCells());
+        assertEquals(List.of(new Rectangle(60, 0, 30, 20)), match.gapCells());
+    }
+
+    /** The o of one ends a gap that starts the second line. */
+    @Test
+    void theGapOfAMatchOnTwoLinesHasACellOnEachLine() {
+        RecognizedText text = new RecognizedText(
+                List.of(MousemasterHarness.block(0, 0, "the last", "in one")));
+        RecognizedText.TextMatch match = text.textMatches(new MatchPattern("lo",
+                MatchCase.LETTER, MatchSyntax.WORD_STARTS)).getFirst();
+        assertEquals(List.of(new Rectangle(50, 0, 30, 20), new Rectangle(0, 20, 30, 20)),
+                match.gapCells());
     }
 
     @Test

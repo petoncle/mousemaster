@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -431,17 +432,27 @@ class FieldTest {
 
     /** bb matches the b of bar and the b of baz, and not the B of Bar. */
     @Test
-    void aLayerOnTheMatchesShowsOnlyTheFragmentsOfAWordStartsMatch() throws IOException {
-        MousemasterHarness harness = open("search-pattern.syntax=word-starts",
-                "search-mode.matches-indicator.shape=rectangle",
-                "search-mode.matches-indicator.area=matches",
-                "search-mode.target-match-indicator.shape=rectangle",
-                "search-mode.target-match-indicator.area=target-match");
-        harness.keys("b b enter");
-        List<Rectangle> fragmentCells =
-                List.of(new Rectangle(40, 0, 10, 20), new Rectangle(130, 0, 10, 20));
-        assertEquals(fragmentCells, drawnRectangles(harness, "matches-indicator"));
-        assertEquals(fragmentCells, drawnRectangles(harness, "target-match-indicator"));
+    void aLayerShowsOnAWordStartsMatchOrOnItsFragmentsOrOnItsGaps() throws IOException {
+        Map<String, List<Rectangle>> cellsByArea = Map.of(
+                "matches", List.of(new Rectangle(40, 0, 100, 20)),
+                "target-match", List.of(new Rectangle(40, 0, 100, 20)),
+                "match-fragments",
+                List.of(new Rectangle(40, 0, 10, 20), new Rectangle(130, 0, 10, 20)),
+                "target-match-fragments",
+                List.of(new Rectangle(40, 0, 10, 20), new Rectangle(130, 0, 10, 20)),
+                "match-gaps", List.of(new Rectangle(50, 0, 80, 20)));
+        List<String> properties = new ArrayList<>(List.of("search-pattern.syntax=word-starts"));
+        for (String area : cellsByArea.keySet()) {
+            properties.add("search-mode." + area + "-indicator.shape=rectangle");
+            properties.add("search-mode." + area + "-indicator.area=" + area);
+        }
+        MousemasterHarness harness = open(properties.toArray(String[]::new));
+        harness.keys("b b");
+        assertEquals(List.of(), drawnRectangles(harness, "target-match-fragments-indicator"));
+        harness.keys("enter");
+        for (String area : cellsByArea.keySet())
+            assertEquals(cellsByArea.get(area), drawnRectangles(harness, area + "-indicator"),
+                    area);
     }
 
     @Test

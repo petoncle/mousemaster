@@ -7,6 +7,10 @@ public record IndicatorStroke(double thickness, Color color, double opacity,
                               double dashLength, double dashGap, double dashOffset,
                               StrokeCap cap, Set<RectangleEdge> edges) {
 
+    public boolean dashed() {
+        return dashLength > 0 && dashGap > 0;
+    }
+
     public static class IndicatorStrokeBuilder {
 
         private Double thickness;

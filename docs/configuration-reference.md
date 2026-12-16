@@ -633,7 +633,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `stroke-start-angle`    | `0`       | The start of a partial stroke, in degrees clockwise from 12 o'clock. |
 | `stroke-anchor`         | `start`   | `start` grows a partial stroke from its start angle. `middle` grows it in the two directions. |
 | `stroke-dash-length`    | `0`       | The length of a dash. |
-| `stroke-dash-gap`       | `0`       | The gap between two dashes. The dashes show only if the length and the gap are more than `0`. |
+| `stroke-dash-gap`       | `0`       | The gap between two dashes. The dashes show only if the length and the gap are more than `0`. With only one edge in `stroke-edges`, as `bottom`, each dash is whole, and the stroke starts and ends with a gap. The gaps then get a bit longer or shorter, so that they all have the same length. |
 | `stroke-dash-offset`    | `0`       | The offset of the dashes along the stroke. |
 | `stroke-cap`            | `flat`    | The ends of the stroke and of the dashes: `flat`, `round` or `square`. |
 | `stroke-edges`          | `top right bottom left` | The edges of a `rectangle` that have the stroke. With a `border-radius`, a corner has the stroke if its two edges have it. With fewer than four edges, `stroke-length-percent`, `stroke-start-angle` and `stroke-anchor` do not apply. |
@@ -827,13 +827,16 @@ grid-mode.element-indicator.area-right-inset=-0.5
 grid-mode.element-indicator.fill-opacity=0
 ```
 
-A layer also takes three areas of the text of a `ui-ocr` overlay. The overlay `area` does not
+A layer also takes these areas of the text of a `ui-ocr` overlay. The overlay `area` does not
 take them.
 
 - `target-match`: the [match](#the-match) that the target is in. With no target match, the
-  layer does not show. The layer shows on each line of the match. On a
-  [`word-starts`](#word-starts) match, it shows on each fragment.
-- `matches`: each match. The layer shows on each one as it does on the `target-match`.
+  layer does not show. The layer shows on each line of the match.
+- `target-match-fragments`: each fragment of the `target-match`. A
+  [`word-starts`](#word-starts) match can have many. Any other match is one fragment.
+- `matches`: each line of each match.
+- `match-fragments`: each fragment of each match.
+- `match-gaps`: the text of each match that is in no fragment.
 - `range`: each line of the [range](#the-range). The layer shows on each one.
 - `last-copy`: each line of the text of the last copy, where it was at the copy. The layer
   shows on each one. A copy of a field has no line on the screen.

@@ -19,8 +19,8 @@ public record Area(AreaSize size, AreaCenter center) {
             case LAST_SELECTED_HINT_CELL -> AreaCenter.LAST_SELECTED_HINT;
             case LAST_OVERLAY_AREA -> AreaCenter.LAST_OVERLAY_AREA_CENTER;
             case TARGET_CELL, TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH,
-                 TARGET_BLOCK, TARGET_MATCH, MATCHES, RANGE, LAST_COPY ->
-                    AreaCenter.TARGET;
+                 TARGET_BLOCK, TARGET_MATCH, TARGET_MATCH_FRAGMENTS, MATCHES, MATCH_FRAGMENTS,
+                 MATCH_GAPS, RANGE, LAST_COPY -> AreaCenter.TARGET;
         };
     }
 

@@ -308,6 +308,28 @@ public class RecognizedText {
     }
 
     public record TextMatch(List<Rectangle> matchCells, List<Rectangle> fragmentCells, int score) {
+
+        /** The text of the match that is in no fragment. */
+        public List<Rectangle> gapCells() {
+            List<Rectangle> gapCells = new ArrayList<>();
+            for (Rectangle matchCell : matchCells) {
+                int gapX = matchCell.x();
+                for (Rectangle fragmentCell : fragmentCells) {
+                    if (fragmentCell.y() != matchCell.y())
+                        continue;
+                    if (fragmentCell.x() > gapX)
+                        gapCells.add(new Rectangle(gapX, matchCell.y(), fragmentCell.x() - gapX,
+                                matchCell.height()));
+                    gapX = fragmentCell.x() + fragmentCell.width();
+                }
+                int matchRight = matchCell.x() + matchCell.width();
+                if (matchRight > gapX)
+                    gapCells.add(new Rectangle(gapX, matchCell.y(), matchRight - gapX,
+                            matchCell.height()));
+            }
+            return gapCells;
+        }
+
     }
 
     public List<TextMatch> textMatches(MatchPattern matchPattern) {
