@@ -223,8 +223,9 @@ color-alias.vimaccent=#FF8800
 | `virtual-key.vimscreenarea`       | `released`                                        | With `pressed`, the vim mode and its text hints read the text of the active screen, not only of the active window. The bar and the cards go to the screen too. |
 | `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
 | `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
+| `key-alias.vimenter`            | `enter numpadenter`                                   | The Enter keys.                                                        |
 | `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |
-| `key-alias.vimctrlkey`          | `vimletter vimmodifier enter esc home end leftarrow rightarrow` | The keys that the vim mode uses with Ctrl. The app gets each other key with its Ctrl, such as Ctrl+Tab. |
+| `key-alias.vimctrlkey`          | `vimletter vimmodifier vimenter esc home end leftarrow rightarrow` | The keys that the vim mode uses with Ctrl. The app gets each other key with its Ctrl, such as Ctrl+Tab. |
 | `key-alias.vimfieldctrlkey`     | `vimctrlkey backspace del`                             | The same for a field, such as the field of a search.                   |
 | `key-alias.vimappshiftkey`      | `tab insert del pageup pagedown f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12` | The keys that the app gets with their Shift, such as Shift+Tab. |
 | `key-alias.vimuppercaseletter`  | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | The letters with Shift that name a mark.                               |

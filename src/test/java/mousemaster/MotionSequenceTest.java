@@ -1075,6 +1075,25 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theNumpadEnterDoesWhatEnterDoes() throws IOException {
+        for (String keys : List.of("w enter", "2 enter", "+leftctrl enter -leftctrl",
+                "+leftshift enter -leftshift", "+leftctrl +leftshift enter -leftshift -leftctrl",
+                "+leftalt enter -leftalt", "/ o enter", "/ enter", "/ q q q enter",
+                "+leftshift / -leftshift o enter", "s enter", "v w enter", "z enter",
+                "q a j q +leftshift q -leftshift a enter")) {
+            MousemasterHarness enterHarness = open(prose, 0, 4);
+            enterHarness.keys(keys + " wait-500");
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys(keys.replace("enter", "numpadenter") + " wait-500");
+            assertEquals(enterHarness.ranCommands(), harness.ranCommands(), keys);
+            assertEquals(enterHarness.leftButtonPoints(), harness.leftButtonPoints(), keys);
+            assertEquals(enterHarness.passedKeyEvents().stream().map(KeyEvent::key).toList(),
+                    harness.passedKeyEvents().stream().map(KeyEvent::key).toList(), keys);
+            assertEquals(enterHarness.modeName(), harness.modeName(), keys);
+        }
+    }
+
+    @Test
     void aHeldEnterClicksOneTime() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("+enter wait-1000 -enter");
