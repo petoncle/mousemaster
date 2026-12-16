@@ -11,6 +11,7 @@ import java.io.StringReader;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -213,6 +214,27 @@ class CommandsDuringAJumpTest {
         tickUntilTheJumpEnds();
         tickUntilTheJumpEnds();
         assertEquals(List.of(new Point(1919, 100)), savedPositions());
+    }
+
+    @Test
+    void aMacroThatWaitsForTheJumpKeepsTheMultiplier() throws IOException {
+        start("""
+                idle-mode.to.grid-mode=+g
+                grid-mode.mouse.smooth-jump-velocity=1000
+                grid-mode.overlay.grid-cell-sizing=fit
+                grid-mode.overlay.grid-max-row-count=2
+                grid-mode.overlay.grid-max-column-count=2
+                grid-mode.write.multiplier=+3
+                grid-mode.move-to.cell-right=+r
+                grid-mode.macro.ctrlclick=+r -> +leftctrl @press.left @release.left -leftctrl
+                """);
+        tap("g");
+        tap("3");
+        tap("r");
+        assertTrue(mouseManager.jumping());
+        tickUntilTheJumpEnds();
+        tickUntilTheMacrosEnd();
+        assertEquals(3, Collections.frequency(osMoves, "pressLeft"));
     }
 
     @Test

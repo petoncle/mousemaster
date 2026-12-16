@@ -1654,7 +1654,7 @@ public class ComboWatcher {
             if (commandMs > 1)
                 logger.trace("Slow command: " + commandMs + "ms for " + command);
         }
-        if (takesMultiplier)
+        if (takesMultiplier && commands.stream().noneMatch(CommandRunner::takesMultiplier))
             multiplierNumbers.clear();
         commandsWaitingForJump.addAll(commands);
         return switchedMode;
