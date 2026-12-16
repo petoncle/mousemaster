@@ -10,7 +10,6 @@ import mousemaster.platform.TextRecognizer.Word;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
-import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -73,8 +72,9 @@ class OnnxTextRecognizerTest {
                 "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
     }
 
-    private List<String> words(String page, OcrEngine engine) throws IOException {
-        return recognizer.recognize(List.of(capture(visionDirectory.resolve(page + ".png"), 1)),
+    private List<String> words(String page, int downscale, OcrEngine engine) throws IOException {
+        return recognizer.recognize(
+                                 List.of(capture(visionDirectory.resolve(page + ".png"), downscale)),
                                  null, engine)
                          .blocks()
                          .stream()
@@ -87,7 +87,7 @@ class OnnxTextRecognizerTest {
     @Test
     void aCodeNameKeepsItsCapitalI() throws IOException {
         for (OcrEngine engine : OcrEngine.values())
-            assertTrue(words("code-light-150", engine).contains("lastIndex(List<String>"),
+            assertTrue(words("code-light-150", 1, engine).contains("lastIndex(List<String>"),
                     engine.name());
     }
 
@@ -95,14 +95,22 @@ class OnnxTextRecognizerTest {
     @Test
     void theCharactersAroundAnIOrAnLTellThemApart() throws IOException {
         for (OcrEngine engine : OcrEngine.values())
-            assertTrue(words("ui-light-200", engine).containsAll(List.of("All", "I've")),
+            assertTrue(words("ui-light-200", 1, engine).containsAll(List.of("All", "I've")),
                     engine.name());
     }
 
     /** The text recognition model reads the first letter of Ім’я as the Latin I. */
     @Test
     void aCyrillicWordKeepsItsCyrillicI() throws IOException {
-        assertTrue(words("ukrainian", OcrEngine.ACCURATE).contains("Ім’я"));
+        assertTrue(words("ukrainian", 1, OcrEngine.ACCURATE).contains("Ім’я"));
+    }
+
+    /** A list of files on a screen at 300%. The icon of a file is taller than its name, and the
+     *  text detection model puts both in one box. */
+    @Test
+    void aWordBesideATallIconKeepsItsThinLetters() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("playlist", 2, engine).contains("Blood"), engine.name());
     }
 
     /** The data-block elements of blocks.html, in their order. */
@@ -190,20 +198,22 @@ class OnnxTextRecognizerTest {
     /** Scaled down as Vision does: by 2 for a screen at 300%, not for a screen at 100%. */
     static DesktopCapture capture(Path file, int downscale) throws IOException {
         BufferedImage source = ImageIO.read(file.toFile());
-        int width = source.getWidth() / downscale, height = source.getHeight() / downscale;
-        BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        scaled.getGraphics().drawImage(
-                source.getScaledInstance(width, height, Image.SCALE_AREA_AVERAGING), 0, 0, null);
-        byte[] rgb = new byte[width * height * 3];
-        for (int y = 0, i = 0; y < height; y++)
-            for (int x = 0; x < width; x++) {
-                int pixel = scaled.getRGB(x, y);
-                rgb[i++] = (byte) (pixel >> 16);
-                rgb[i++] = (byte) (pixel >> 8);
-                rgb[i++] = (byte) pixel;
-            }
-        return new DesktopCapture(new Rectangle(0, 0, source.getWidth(), source.getHeight()),
-                rgb, width, height);
+        int width = source.getWidth(), height = source.getHeight();
+        int[] argb = source.getRGB(0, 0, width, height, null, 0, width);
+        Rectangle rectangle = new Rectangle(0, 0, width, height);
+        int scaledWidth = Math.ceilDiv(width, downscale);
+        int scaledHeight = Math.ceilDiv(height, downscale);
+        byte[] rgb = DesktopCapture.boxDownscaledRgb((x, bandWidth, fromY, toY, band) -> {
+            for (int y = fromY, i = 0; y < toY; y++)
+                for (int column = x; column < x + bandWidth; column++) {
+                    int pixel = argb[y * width + column];
+                    band[i++] = (byte) pixel;
+                    band[i++] = (byte) (pixel >> 8);
+                    band[i++] = (byte) (pixel >> 16);
+                    band[i++] = (byte) (pixel >> 24);
+                }
+        }, rectangle, scaledWidth, scaledHeight);
+        return new DesktopCapture(rectangle, rgb, scaledWidth, scaledHeight);
     }
 
 }

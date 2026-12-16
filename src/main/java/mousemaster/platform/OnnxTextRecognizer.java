@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -54,6 +55,14 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** PaddleOCR drops a box with a side shorter than this in the map, or than this plus 2 once
      *  grown. */
     private static final int minBoxSide = 3;
+    /** The limits of an icon at the start of a box of the text detection model, and of a
+     *  separator row in that box. A pixel is ink when its luminance is farther than
+     *  maxBackgroundLuminanceDistance from the most common one of the box. */
+    private static final int maxBackgroundLuminanceDistance = 48, minIconHeight = 10,
+            minIconToTextLuminanceDistance = 40;
+    private static final double minIconToTextHeightRatio = 1.15, minIconWidthToHeightRatio = 0.75,
+            maxIconWidthToHeightRatio = 1.35, minIconGapToIconHeightRatio = 0.4,
+            minSeparatorInkPercent = 0.9;
     private static final int maxReadWidth = 3200;
     /** A class with a logit this far below the best adds under 1e-7 to the probabilities of a
      *  step, so the confidence leaves it out. */
@@ -547,7 +556,123 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 lineRectangles.add(new Rectangle(lineLeft, top, lineWidth, bottom - top));
             }
         }
-        return lineRectangles;
+        return lineRectangles.parallelStream()
+                             .map(line -> withoutLeadingIcon(capture, line))
+                             .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    /**
+     * The text detection model takes an icon before a text into the box of the text, such as the
+     * icon of a file in a list. The box is then as tall as the icon, and the letters of the text
+     * too small for the reader. So the box leaves the icon out, and has the margins of the model
+     * around the rest of the ink. The icon is the first ink of the box, about as wide as tall,
+     * taller than the rest of the ink, set apart from it and of another color. A row of ink across
+     * the box is a separator, such as the edge of a table header, and no ink.
+     */
+    private static Rectangle withoutLeadingIcon(DesktopCapture capture, Rectangle line) {
+        int width = line.width(), height = line.height();
+        byte[] rgb = capture.scaledRgb();
+        int[] luminances = new int[width * height];
+        int[] luminanceCounts = new int[256];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) {
+                int index =
+                        bytesPerPixel * ((line.y() + y) * capture.scaledWidth() + line.x() + x);
+                int luminance = ((rgb[index] & 0xff) * 299 + (rgb[index + 1] & 0xff) * 587 +
+                                 (rgb[index + 2] & 0xff) * 114) / 1000;
+                luminances[y * width + x] = luminance;
+                luminanceCounts[luminance]++;
+            }
+        int backgroundLuminance = 0;
+        for (int luminance = 1; luminance < luminanceCounts.length; luminance++)
+            if (luminanceCounts[luminance] > luminanceCounts[backgroundLuminance])
+                backgroundLuminance = luminance;
+        boolean[] ink = new boolean[width * height];
+        for (int y = 0; y < height; y++) {
+            int inkCount = 0;
+            for (int x = 0; x < width; x++) {
+                ink[y * width + x] = Math.abs(luminances[y * width + x] - backgroundLuminance) >
+                                     maxBackgroundLuminanceDistance;
+                if (ink[y * width + x])
+                    inkCount++;
+            }
+            if (inkCount >= minSeparatorInkPercent * width)
+                Arrays.fill(ink, y * width, (y + 1) * width, false);
+        }
+        int[] columnTops = new int[width], columnBottoms = new int[width];
+        for (int x = 0; x < width; x++) {
+            columnTops[x] = height;
+            columnBottoms[x] = -1;
+            for (int y = 0; y < height; y++)
+                if (ink[y * width + x]) {
+                    columnTops[x] = Math.min(columnTops[x], y);
+                    columnBottoms[x] = y;
+                }
+        }
+        int iconLeft = 0;
+        while (iconLeft < width && columnBottoms[iconLeft] < 0)
+            iconLeft++;
+        int iconRight = iconLeft;
+        while (iconRight + 1 < width && columnBottoms[iconRight + 1] >= 0)
+            iconRight++;
+        int textLeft = iconRight + 1;
+        while (textLeft < width && columnBottoms[textLeft] < 0)
+            textLeft++;
+        if (textLeft >= width)
+            return line;
+        int textRight = width - 1;
+        while (columnBottoms[textRight] < 0)
+            textRight--;
+        Rectangle iconRectangle = inkRectangle(columnTops, columnBottoms, iconLeft, iconRight);
+        Rectangle textRectangle = inkRectangle(columnTops, columnBottoms, textLeft, textRight);
+        if (iconRectangle.height() < minIconHeight ||
+            iconRectangle.height() < minIconToTextHeightRatio * textRectangle.height() ||
+            iconRectangle.width() < minIconWidthToHeightRatio * iconRectangle.height() ||
+            iconRectangle.width() > maxIconWidthToHeightRatio * iconRectangle.height() ||
+            iconRectangle.width() > textRectangle.width() ||
+            textLeft - iconRight - 1 < minIconGapToIconHeightRatio * iconRectangle.height() ||
+            Math.abs(peakLuminance(luminances, width, iconRectangle) -
+                     peakLuminance(luminances, width, textRectangle)) <
+            minIconToTextLuminanceDistance)
+            return line;
+        int left = (int) Math.floor(line.x() + textRectangle.x() -
+                                    leftMarginToInkHeightRatio * textRectangle.height());
+        int top = Math.max(line.y(), (int) Math.floor(line.y() + textRectangle.y() -
+                                                      topMarginToInkHeightRatio *
+                                                      textRectangle.height()));
+        int bottom = Math.min(line.y() + height, (int) Math.ceil(
+                line.y() + textRectangle.y() + textRectangle.height() +
+                bottomMarginToInkHeightRatio * textRectangle.height()));
+        return new Rectangle(left, top, line.x() + width - left, bottom - top);
+    }
+
+    /** The rectangle of the ink of the columns from left to right, in the box of the columns. */
+    private static Rectangle inkRectangle(int[] columnTops, int[] columnBottoms, int left,
+                                          int right) {
+        int top = Integer.MAX_VALUE, bottom = -1;
+        for (int x = left; x <= right; x++) {
+            top = Math.min(top, columnTops[x]);
+            bottom = Math.max(bottom, columnBottoms[x]);
+        }
+        return new Rectangle(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    /** The luminance of the area farthest from its median: the color of its ink, when the median
+     *  is its background. */
+    private static int peakLuminance(int[] luminances, int width, Rectangle area) {
+        int[] luminanceCounts = new int[256];
+        for (int y = area.y(); y < area.y() + area.height(); y++)
+            for (int x = area.x(); x < area.x() + area.width(); x++)
+                luminanceCounts[luminances[y * width + x]]++;
+        int medianLuminance = 0, count = luminanceCounts[0];
+        while (count <= area.width() * area.height() / 2)
+            count += luminanceCounts[++medianLuminance];
+        int peakLuminance = medianLuminance;
+        for (int luminance = 0; luminance < luminanceCounts.length; luminance++)
+            if (luminanceCounts[luminance] > 0 &&
+                Math.abs(luminance - medianLuminance) > Math.abs(peakLuminance - medianLuminance))
+                peakLuminance = luminance;
+        return peakLuminance;
     }
 
     /** The Arabic or the Thai model can get a Latin line, such as a price in zloty, and read only
