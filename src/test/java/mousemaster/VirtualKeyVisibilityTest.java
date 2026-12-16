@@ -155,6 +155,16 @@ class VirtualKeyVisibilityTest {
     }
 
     @Test
+    void virtualKeyNamedElsewhereDoesNotMatchANegatedPress() {
+        load("virtual-keys=flag",
+                "idle-mode.indicator.render-as-cursor=false | +!a -> true | +flag +q -> false");
+        pressVirtual("flag");
+        assertFalse(fired());
+        press("b");
+        assertTrue(fired());
+    }
+
+    @Test
     void aVirtualKeyDeclaredWithPlusStartsPressed() {
         load("virtual-keys=+flag other",
                 "idle-mode.indicator.render-as-cursor=false | _{flag} -> true");

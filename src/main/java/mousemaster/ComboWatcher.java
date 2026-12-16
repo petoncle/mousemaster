@@ -1224,13 +1224,21 @@ public class ComboWatcher {
             totalPreMatchNanos += System.nanoTime() - comboIterationStartNanos;
             matchCallCount++;
             long matchBeforeNanos = System.nanoTime();
-            ComboSequenceMatch match = preparationVisibleTo(combo.sequence(),
-                    virtualKeysInPreparation).match(combo.sequence());
+            ComboPreparation visiblePreparation =
+                    preparationVisibleTo(combo.sequence(), virtualKeysInPreparation);
+            ComboSequenceMatch match = visiblePreparation.match(combo.sequence());
             long matchElapsedNanos = System.nanoTime() - matchBeforeNanos;
             totalMatchNanos += matchElapsedNanos;
             long postMatchStartNanos = System.nanoTime();
             ResolvedKeyComboMove currentKeyMove = match.hasMatch() ?
                     match.lastMatchedKeyMove() : null;
+            if (match.hasMatch()) {
+                KeyEvent lastMatchedEvent = visiblePreparation.events()
+                        .get(match.lastMatchedKeyMoveEventIndex());
+                // +!a matches each key except a. A virtual key counts only if the combo names it.
+                if (!isVisibleTo(combo.sequence(), lastMatchedEvent.key()))
+                    continue;
+            }
             if (!comboPreconditionSatisfied(combo, currentlyPressedKeys, match))
                 continue;
             // A modifier key event keeps the combo alive, without being part of it.
