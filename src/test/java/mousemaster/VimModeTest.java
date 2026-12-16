@@ -61,11 +61,12 @@ class VimModeTest {
     }
 
     @Test
-    void anAliasThatStartsWithVimAndThatTheVimModeDoesNotHaveIsAnError() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> parse("idle-mode.to.vim-mode=+v", "key-alias.vimjumpkeys=a s d"));
-        assertEquals("Invalid property key key-alias.vimjumpkeys: the vim mode has no alias " +
-                     "vimjumpkeys", exception.getMessage());
+    void aConfigurationCanHaveItsOwnNamesThatStartWithVim() {
+        Configuration configuration = parse("key-alias.vimkey=v", "virtual-key.vimready=pressed",
+                "idle-mode.to.vim-mode=_{vimready} +vimkey");
+        assertNotNull(configuration.modeMap().get("vim-mode"));
+        assertTrue(configuration.initiallyPressedVirtualKeys().stream()
+                                .anyMatch(key -> key.name().equals("vimready")));
     }
 
     @Test
@@ -76,20 +77,24 @@ class VimModeTest {
     }
 
     @Test
-    void aVirtualKeyThatStartsWithVimAndThatTheVimModeDoesNotHaveIsAnError() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> parse("idle-mode.to.vim-mode=+v", "virtual-key.vimwordstarts=pressed"));
-        assertEquals("Invalid property key virtual-key.vimwordstarts: the vim mode has no " +
-                     "virtual key vimwordstarts", exception.getMessage());
+    void aPropertyOfTheConfigurationReplacesThePropertyOfTheVimMode() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.to.vim-mode=+v",
+                "_vim-motion-mode.to.vim-jump-mode=^{vimmodifier vimprefix} +x"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath,
+                List.of(MousemasterHarness.block(0, 0, "some text")));
+        harness.keys("v wait-100 s");
+        assertEquals("vim-mode", harness.modeName());
+        harness.keys("x");
+        assertEquals("vim-jump-mode", harness.modeName());
     }
 
     @Test
-    void aPropertyOfTheVimModeCannotBeSetAgain() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> parse("idle-mode.to.vim-mode=+v", "vim-mode.to.idle-mode=+q"));
-        assertEquals("Property vim-mode.to.idle-mode is defined twice: the vim mode defines it," +
-                     " and only its aliases and virtual keys can be replaced",
-                exception.getMessage());
+    void anAliasForOneLayoutReplacesTheAliasOfTheVimMode() {
+        Mode mode = parse("idle-mode.to.vim-text-hint-mode=+t", "key-alias.vimjumpkey.us-qwerty=a s")
+                .modeMap().get("vim-text-hint-mode");
+        assertEquals(List.of("a", "s"), mode.hintMesh().keysByFilter().map().values().iterator()
+                                            .next().selectionKeys().stream().map(Key::name).toList());
     }
 
     /** From each vim mode, the leave key of the configuration goes back to idle-mode. */

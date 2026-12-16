@@ -82,15 +82,6 @@ public class ConfigurationParser {
             Pattern.compile("(?<=:)(\\s*)([a-zA-Z][\\w-]*)(?=\\s*[;}])");
     private static final Pattern vimModeNamePattern = Pattern.compile(
             "(?<![\\w-])(" + String.join("|", vimModeNames) + ")(?![\\w-])");
-    /** The keys of the vim mode that a configuration can replace. */
-    private static final Pattern vimSettingKeyPattern =
-            Pattern.compile("([a-z]+-alias\\.vim[^.=\\s]*|virtual-key\\.vim[^.=\\s]*)");
-    private static final Set<String> vimSettingKeys =
-            vimModeProperties.stream()
-                             .map(vimSettingKeyPattern::matcher)
-                             .filter(Matcher::lookingAt)
-                             .map(matcher -> matcher.group(1))
-                             .collect(Collectors.toSet());
 
     private static Map<String, Property<?>> defaultPropertyByName() {
         AtomicReference<Boolean> pushModeToHistoryStack = new AtomicReference<>(false);
@@ -437,42 +428,25 @@ public class ConfigurationParser {
         return property.split("=", 2)[0].strip();
     }
 
+    /** The layout of key-alias.up.us-qwerty is not part of the name of the alias. */
+    private static String propertyKeyWithoutLayout(String property) {
+        return propertyKey(property).replaceFirst("^(key-alias\\.[^.]+)\\..*", "$1");
+    }
+
     /**
-     * The properties, and the properties of the vim mode when they name one of its modes. An alias
-     * or a virtual key of the properties replaces the one of the vim mode that has its name.
+     * The properties, and the properties of the vim mode when they name one of its modes. A
+     * property replaces the property of the vim mode that has the same key.
      */
     private static List<String> withVimMode(List<String> properties) {
-        Set<String> settingKeys = new HashSet<>();
-        Set<String> propertyKeys = new HashSet<>();
-        boolean vimModeNamed = false;
-        for (String property : properties) {
-            Matcher settingMatcher = vimSettingKeyPattern.matcher(property);
-            if (settingMatcher.lookingAt()) {
-                String settingKey = settingMatcher.group(1);
-                if (!vimSettingKeys.contains(settingKey))
-                    throw new IllegalArgumentException(
-                            "Invalid property key " + settingKey + ": the vim mode has no " +
-                            (settingKey.startsWith("virtual-key.") ? "virtual key " : "alias ") +
-                            settingKey.substring(settingKey.indexOf('.') + 1));
-                settingKeys.add(settingKey);
-            }
-            propertyKeys.add(propertyKey(property));
-            vimModeNamed |= vimModeNamePattern.matcher(property).find();
-        }
-        if (!vimModeNamed)
+        if (properties.stream().noneMatch(property -> vimModeNamePattern.matcher(property).find()))
             return properties;
+        Set<String> propertyKeys = properties.stream()
+                                             .map(ConfigurationParser::propertyKeyWithoutLayout)
+                                             .collect(Collectors.toSet());
         List<String> propertiesAndVimMode = new ArrayList<>(properties);
-        for (String property : vimModeProperties) {
-            Matcher settingMatcher = vimSettingKeyPattern.matcher(property);
-            if (settingMatcher.lookingAt() && settingKeys.contains(settingMatcher.group(1)))
-                continue;
-            if (propertyKeys.contains(propertyKey(property)))
-                throw new IllegalArgumentException(
-                        "Property " + propertyKey(property) +
-                        " is defined twice: the vim mode defines it, and only its aliases and" +
-                        " virtual keys can be replaced");
-            propertiesAndVimMode.add(property);
-        }
+        for (String property : vimModeProperties)
+            if (!propertyKeys.contains(propertyKey(property)))
+                propertiesAndVimMode.add(property);
         return propertiesAndVimMode;
     }
 

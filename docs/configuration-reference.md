@@ -203,12 +203,7 @@ color-alias.vimaccent=#FF8800
   mode that `idle-mode` cannot reach.
 - `vim-mode` and `vim-text-hint-mode` go back to `idle-mode`, where a recording of the vim mode
   stops.
-- The names that start with `vim` belong to the vim mode: its modes, aliases, virtual keys,
-  patterns and registers.
-- A property of the vim mode cannot be set again, but its aliases and its virtual keys can. An
-  alias or a virtual key of the configuration replaces the one of the vim mode that has its name.
-  An alias or a virtual key of the configuration that starts with `vim` and that the vim mode does
-  not have is an error.
+- A property of the configuration replaces the property of the vim mode with the same name.
 - The keys of the vim mode use the keyboard layout of the configuration.
 - The vim mode is the file [vim.properties](../src/main/resources/vim.properties).
 
