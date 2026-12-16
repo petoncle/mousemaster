@@ -221,6 +221,17 @@ class TextBlockTest {
                          .getFirst().lines().getFirst().stream().map(Word::rectangle).toList());
     }
 
+    /** 149 pixels are 75 at half the resolution, and 149 * (75.0 / 149) is more than 75. */
+    @Test
+    void aWordCanEndAtTheLastPixelOfTheCapture() {
+        DesktopCapture capture = new DesktopCapture(new Rectangle(0, 0, 149, 149),
+                new byte[75 * 75 * DesktopCapture.bytesPerPixel], 75, 75);
+        Word word = new Word("a", capture.desktopRectangle(55, 55, 75, 75), List.of());
+        assertEquals(word.rectangle(), TextBlock.blocks(List.of(List.of(word)), capture)
+                                                .getFirst().lines().getFirst().getFirst()
+                                                .rectangle());
+    }
+
     private void fill(Color color, int x, int y, int width, int height) {
         graphics.setColor(color);
         graphics.fillRect(x, y, width, height);

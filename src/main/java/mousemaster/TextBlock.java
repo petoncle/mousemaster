@@ -470,16 +470,18 @@ public record TextBlock(List<List<Word>> lines) {
         groupIndexes.addFirst(topGroupIndex);
     }
 
+    /** The scaled pixels of the capture that the rectangle touches. A rounding error can put the
+     *  last edge of the capture just past it. */
     private static Rectangle scaledRectangle(Rectangle rectangle, DesktopCapture capture) {
         Rectangle captureRectangle = capture.rectangle();
         double xRatio = (double) capture.scaledWidth() / captureRectangle.width();
         double yRatio = (double) capture.scaledHeight() / captureRectangle.height();
         int x = (int) Math.floor((rectangle.x() - captureRectangle.x()) * xRatio);
         int y = (int) Math.floor((rectangle.y() - captureRectangle.y()) * yRatio);
-        int right = (int) Math.ceil(
-                (rectangle.x() + rectangle.width() - captureRectangle.x()) * xRatio);
-        int bottom = (int) Math.ceil(
-                (rectangle.y() + rectangle.height() - captureRectangle.y()) * yRatio);
+        int right = Math.min(capture.scaledWidth(), (int) Math.ceil(
+                (rectangle.x() + rectangle.width() - captureRectangle.x()) * xRatio));
+        int bottom = Math.min(capture.scaledHeight(), (int) Math.ceil(
+                (rectangle.y() + rectangle.height() - captureRectangle.y()) * yRatio));
         return new Rectangle(x, y, right - x, bottom - y);
     }
 
