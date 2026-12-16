@@ -216,6 +216,22 @@ public enum MacosHidUsage {
     }
 
     /**
+     * Apple internal ISO keyboards report swapped HID usages for grave (0x35) and
+     * non-US backslash (0x64) compared to the USB HID standard that the Karabiner
+     * virtual HID keyboard uses.
+     */
+    public static int normalizeAppleIsoUsage(int page, int usage,
+                                             boolean appleIsoKeyboard) {
+        if (!appleIsoKeyboard || page != keyboardPage)
+            return usage;
+        if (usage == grave.usage)
+            return nonusbackslash.usage;
+        if (usage == nonusbackslash.usage)
+            return grave.usage;
+        return usage;
+    }
+
+    /**
      * Returns null for a usage that is not a key: another usage page, a reserved usage
      * (error roll over), or a usage outside the table.
      */
