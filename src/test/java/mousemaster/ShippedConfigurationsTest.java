@@ -2,6 +2,7 @@ package mousemaster;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -9,8 +10,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShippedConfigurationsTest {
 
@@ -45,6 +48,126 @@ class ShippedConfigurationsTest {
             assertEquals(hintMeshWithoutStyle.type(), hintMesh.type(), fileName);
             assertEquals(hintMeshWithoutStyle.keysByFilter(), hintMesh.keysByFilter(), fileName);
         }
+    }
+
+    @Test
+    void theMouseStaysOnTheTextFoundInTheVimModeOfNeru() throws IOException {
+        String open = "+leftctrl +leftshift v -leftshift -leftctrl wait-500 ";
+        assertMouseOnFoundText("neru", open, "esc", "idle-mode");
+        assertMouseOnFoundText("neru", open, "+leftctrl +leftshift s -leftshift -leftctrl",
+                "scroll-mode");
+        assertMouseOnFoundText("neru", open, "+leftctrl +leftshift space -leftshift -leftctrl",
+                "ui-hint-mode");
+        assertMouseOnFoundText("neru", open, "+leftctrl +leftshift m -leftshift -leftctrl",
+                "monitor-mode");
+        // The hint grids put the mouse at the center of the screen.
+        assertEquals("hint1-mode", findText("neru", open,
+                "+leftctrl +leftshift g -leftshift -leftctrl").modeName());
+        assertEquals("recursive-hint1-mode", findText("neru", open,
+                "+leftctrl +leftshift c -leftshift -leftctrl").modeName());
+    }
+
+    @Test
+    void theMouseStaysOnTheTextFoundInTheVimModeOfWarpd() throws IOException {
+        for (String open : List.of("+leftalt v -leftalt wait-500 ",
+                "+leftalt c -leftalt wait-100 +leftalt v -leftalt wait-500 ")) {
+            assertMouseOnFoundText("warpd", open, "esc", "idle-mode");
+            assertMouseOnFoundText("warpd", open, "+leftalt c -leftalt", "normal-mode");
+        }
+    }
+
+    @Test
+    void theMouseStaysOnTheTextFoundInTheVimModeOfMouseable() throws IOException {
+        String tapCtrlTwice = "leftctrl leftctrl";
+        String open = tapCtrlTwice + " wait-100 v wait-500 ";
+        assertMouseOnFoundText("mouseable", open, "esc", "idle-mode");
+        assertMouseOnFoundText("mouseable", open, tapCtrlTwice, "normal-mode");
+    }
+
+    @Test
+    void aMoveOrAScrollStopsWhenItsKeyIsReleasedInAnotherMode() throws IOException {
+        for (String openKeys : List.of("+leftctrl +leftshift v -leftshift -leftctrl",
+                "+leftctrl +leftshift space -leftshift -leftctrl"))
+            assertStopsAtRelease("neru", "+leftctrl +leftshift s -leftshift -leftctrl",
+                    "rightarrow", "j", openKeys);
+        for (String openKeys : List.of("+leftalt v -leftalt", "x", "g", "s", ";"))
+            assertStopsAtRelease("warpd", "+leftalt c -leftalt", "l", "e", openKeys);
+        for (String openKeys : List.of("v", "leftalt leftalt", "leftshift leftshift"))
+            assertStopsAtRelease("mouseable", "leftctrl leftctrl", "l", "u", openKeys);
+        for (String openKeys : List.of("f", "g", "+leftalt ; -leftalt")) {
+            assertStopsAtRelease("neo-mousekeys-ijkl", "+leftalt e -leftalt", "l", "m", openKeys);
+            assertStopsAtRelease("neo-mousekeys-wasd", "+leftalt e -leftalt", "d", "m", openKeys);
+        }
+    }
+
+    @Test
+    void aMoveWithAHeldKeyGoesOnInTheDragModeOfWarpd() throws IOException {
+        MousemasterHarness harness = harness("warpd", List.of());
+        harness.keys("+leftalt c -leftalt wait-200 +l wait-50 v");
+        assertEquals("drag-mode", harness.modeName());
+        Point mouse = harness.mouse();
+        harness.keys("wait-100");
+        assertTrue(harness.mouse().x() > mouse.x());
+    }
+
+    @Test
+    void theAppGetsCtrlVInTheNormalModeOfMouseable() throws IOException {
+        assertAppGetsKeyWithCtrl("mouseable", "leftctrl leftctrl", "v");
+    }
+
+    /** No mouse button is pressed on the way. */
+    private static void assertMouseOnFoundText(String configurationName, String openKeys,
+                                               String leaveKeys, String modeNameAfterLeave)
+            throws IOException {
+        MousemasterHarness harness = findText(configurationName, openKeys, leaveKeys);
+        assertEquals(modeNameAfterLeave, harness.modeName(), leaveKeys);
+        assertEquals(new Point(105, 150), harness.mouse(), leaveKeys);
+        assertEquals(List.of(), harness.leftButtonPoints(), leaveKeys);
+    }
+
+    private static void assertAppGetsKeyWithCtrl(String configurationName,
+                                                 String normalModeKeys, String key)
+            throws IOException {
+        MousemasterHarness harness = harness(configurationName, List.of());
+        harness.keys(normalModeKeys + " wait-200");
+        harness.passedKeyEvents().clear();
+        harness.keys("+leftctrl " + key + " -leftctrl");
+        assertEquals("normal-mode", harness.modeName(), configurationName);
+        assertEquals(List.of("leftctrl", key, key, "leftctrl"),
+                harness.passedKeyEvents().stream().map(KeyEvent::key).map(Key::name).toList(),
+                configurationName);
+    }
+
+    private static void assertStopsAtRelease(String configurationName, String normalModeKeys,
+                                             String moveKey, String wheelKey, String openKeys)
+            throws IOException {
+        for (String heldKey : List.of(moveKey, wheelKey)) {
+            MousemasterHarness harness = harness(configurationName,
+                    List.of(MousemasterHarness.block(100, 100, "File Settings")));
+            harness.keys(normalModeKeys + " wait-200 +" + heldKey + " wait-50 " + openKeys +
+                         " wait-100 -" + heldKey + " wait-600");
+            Point mouse = harness.mouse();
+            harness.keys("wait-200");
+            String message = configurationName + " " + heldKey + " " + openKeys;
+            assertEquals(mouse, harness.mouse(), message);
+            assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_WHEELING), message);
+        }
+    }
+
+    private static MousemasterHarness findText(String configurationName, String openKeys,
+                                               String leaveKeys) throws IOException {
+        MousemasterHarness harness = harness(configurationName, List.of(
+                MousemasterHarness.block(100, 100, "File Settings", "Sound Settings", "Font Size")));
+        harness.keys(openKeys + "/ f o n t enter wait-100 " + leaveKeys + " wait-100");
+        return harness;
+    }
+
+    private static MousemasterHarness harness(String configurationName, List<TextBlock> blocks)
+            throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("configuration", configurationName + ".properties"), blocks);
+        harness.moveMouse(105, 110);
+        return harness;
     }
 
     private static HintMeshConfiguration hintMesh(List<String> styleProperties) {

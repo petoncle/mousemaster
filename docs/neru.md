@@ -19,6 +19,7 @@ From idle — or to switch between modes — hold **Ctrl+Shift** and press:
 | `G`     | Grid hints      |
 | `Space` | UI hints        |
 | `M`     | Monitor         |
+| `V`     | Vim mode        |
 
 `Esc` returns to idle, where all keys pass through to the operating system as normal.
 
@@ -87,6 +88,13 @@ Labels appear on what stands out in the active window (buttons, links, icons, te
 https://github.com/user-attachments/assets/e6032b9c-c674-461a-a559-2dc5afb9815f
 
 A big label (`a s d f g h j k l`) sits on each monitor — press one to warp the cursor to that screen, handy for crossing monitors before hinting. `Esc` or `Backspace` exits.
+
+## Vim mode — Ctrl+Shift+V
+
+Vim keys move a target over the text of the active window, and the mouse follows it. The [Vim mode guide](vim-mode.md) lists the keys.
+
+- `Enter` clicks the text. `Esc` exits, and the mouse stays there.
+- `Ctrl+Shift+<key>` opens another mode with the mouse on the text. For example, to drag from the word `settings`: `Ctrl+Shift+V`, `/settings`, `Enter`, `Ctrl+Shift+S`. Then hold `Shift+L` while you move with the arrow keys.
 
 ## After a jump
 

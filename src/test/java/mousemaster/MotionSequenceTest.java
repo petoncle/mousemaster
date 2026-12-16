@@ -17,6 +17,7 @@ import java.util.stream.IntStream;
 import static mousemaster.Command.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -1865,6 +1866,28 @@ class MotionSequenceTest {
         harness.keys("g +leftshift d -leftshift wait-100 w j");
         assertEquals(middle(prose, 1, 4), harness.target());
         assertEquals(List.of(), harness.mousePoints());
+    }
+
+    @Test
+    void withVimmousefollowstargetTheMouseFollowsTheTarget() throws IOException {
+        for (String keys : List.of("w j", "/ d o g enter", "s d o g enter", "v w", "v w esc")) {
+            MousemasterHarness harness =
+                    open("virtual-key.vimmousefollowstarget=pressed", prose, 0, 0);
+            harness.keys(keys + " wait-100");
+            assertNotEquals(middle(prose, 0, 0), harness.target(), keys);
+            assertEquals(harness.target(), harness.mouse(), keys);
+        }
+    }
+
+    /** A configuration can give these keys to its modes. */
+    @Test
+    void withShiftCtrlCAndCtrlMDoNotRun() throws IOException {
+        for (String key : List.of("c", "m")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys("+leftctrl +leftshift " + key + " -leftshift -leftctrl wait-100");
+            assertEquals("vim-mode", harness.modeName(), key);
+            assertEquals(middle(prose, 0, 4), harness.target(), key);
+        }
     }
 
     /** A count goes to the n-th match from the last one. */
