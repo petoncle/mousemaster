@@ -27,6 +27,9 @@ describes each property. For the combo syntax, see [combo-reference.md](combo-re
 - [Macros](#macros)
 - [Virtual keys](#virtual-keys)
 - [Registers](#registers)
+  - [Input fields](#input-fields)
+  - [Field history](#field-history)
+  - [Record and play](#record-and-play)
 - [Patterns](#patterns)
 - [Console window, exit and restart](#console-window-exit-and-restart)
 - [Logging](#logging)
@@ -189,57 +192,53 @@ normal-mode.mode-after-unhandled-key-press=idle-mode
 
 ## Vim mode
 
-The vim mode is part of mousemaster. It puts a cursor on the character nearest to the mouse, and the
-motion keys of vim move it. A configuration goes to it with a switch to `vim-mode`, and to its text
-hints with a switch to `vim-text-hint-mode`:
+[Vim mode](vim-mode.md) finds, selects, copies and clicks the text on the screen.
+Its [text hints](vim-mode.md#text-hints) click one word and exit. Add one or both shortcuts:
 
 ```properties
 idle-mode.to.vim-mode=_{leftctrl leftshift} +v
 idle-mode.to.vim-text-hint-mode=_{leftctrl leftshift} +t
+```
+
+### Customize Vim mode
+
+For example, exit with Right Ctrl, scan the whole screen and use an orange target:
+
+```properties
+key-alias.vimleavekey=rightctrl
+virtual-key.vimscreenarea=pressed
 color-alias.vimaccent=#FF8800
 ```
 
-- mousemaster adds the vim mode when the configuration names one of its modes. It drops each vim
-  mode that `idle-mode` cannot reach.
-- `vim-mode` and `vim-text-hint-mode` go back to `idle-mode`, where a recording of the vim mode
-  stops.
-- A property of the configuration replaces the property of the vim mode with the same name.
-- The keys of the vim mode use the keyboard layout of the configuration.
-- The vim mode is the file [vim.properties](../src/main/resources/vim.properties).
+| Property | Default | Use |
+|---|---|---|
+| `virtual-key.vimscreenarea` | `released` | Scan the active window. Set to `pressed` to use the active screen for scans, text hints, the bar and cards. |
+| `virtual-key.vimmousefollowstarget` | `released` | Keep the mouse still until a command needs it. Set to `pressed` to make it follow the target. |
+| `virtual-key.vimwordstartssearch` | `pressed` | Use [word starts](#word-starts) for `/` and `?`. Set to `released` for [regular expressions](vim-mode.md#search-with-a-regular-expression). `*` and `#` always use regular expressions. |
+| `key-alias.vimleavekey` | `none` | Exit to `idle-mode` from any Vim mode. |
+| `key-alias.vimjumpkey` | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | Labels for `s` and text hints. |
+| `key-alias.vimallmatcheskey` | `a s d f g h j k l q w e t y u i o p z x v b n` | Labels for `ga`. Keep `c`, `r` and `m` free for clicks. |
+| `key-alias.vimrecordingkey` | `vimletter vimdigit` | Recording names after `q`, `Q` and `@`. |
 
-| Property                        | Value                                                 | Use                                                                    |
-|---------------------------------|-------------------------------------------------------|------------------------------------------------------------------------|
-| `key-alias.vimjumpkey`          | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | The keys of the labels of a jump and of the text hints.                |
-| `key-alias.vimallmatcheskey`   | `a s d f g h j k l q w e t y u i o p z x v b n`       | The keys of the labels of `g a`. It has no c, r or m: these keys click. |
-| `key-alias.vimrecordingkey`    | `vimletter vimdigit`                                  | The keys that name a recording after `q` and `@`.                      |
-| `key-alias.vimmodifier`         | `leftshift rightshift leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers. Most vim keys need them released.       |
-| `key-alias.vimleavekey`         | `none`                                                | The key that goes back to `idle-mode` from each vim mode.             |
-| `virtual-key.vimwordstartssearch` | `pressed`                                         | `/` and `?` search by the starts of the words ([word-starts](#word-starts)). With `released`, they search a regular expression. `*` and `#` always search a regular expression. |
-| `virtual-key.vimscreenarea`       | `released`                                        | With `pressed`, the vim mode and its text hints read the text of the active screen, not only of the active window. The bar and the cards go to the screen too. |
-| `key-alias.vimnonshiftmodifier` | `leftctrl rightctrl leftalt rightalt leftwin rightwin` | The modifiers other than Shift. With Shift, an arrow of a field selects. |
-| `key-alias.vimshift`            | `leftshift rightshift`                                | The Shift keys.                                                        |
-| `key-alias.vimenter`            | `enter numpadenter`                                   | The Enter keys.                                                        |
-| `key-alias.vimletter`           | `a b c d e f g h i j k l m n o p q r s t u v w x y z` | The letters. The app does not get them.                                |
-| `key-alias.vimctrlkey`          | `vimletter vimmodifier vimenter esc home end leftarrow rightarrow` | The keys that the vim mode uses with Ctrl. The app gets each other key with its Ctrl, such as Ctrl+Tab. |
-| `key-alias.vimfieldctrlkey`     | `vimctrlkey backspace del`                             | The same for a field, such as the field of a search.                   |
-| `key-alias.vimappshiftkey`      | `tab insert del pageup pagedown f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12` | The keys that the app gets with their Shift, such as Shift+Tab. |
-| `key-alias.vimuppercaseletter`  | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | The letters with Shift that name a mark.                               |
-| `key-alias.vimzero`             | `0 numpad0`                                           | The 0 keys.                                                            |
-| `key-alias.vimnonzerodigit`     | `1 2 3 4 5 6 7 8 9 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9` | The keys that start a count. |
-| `key-alias.vimdigit`            | `vimzero vimnonzerodigit`                             | The keys that continue a count.                                        |
-| `key-alias.vimblockmovekey`     | `h j k l w`                                           | The keys after Ctrl+W that use the count. Another key removes it.      |
-| `color-alias.vimaccent`         | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | The target, the matches, the outlines, the labels of a jump, of the text hints and of `g a`, the border of the lens and the spinner. |
-| `color-alias.vimchip`           | `across-box left-to-right #B89CFF #FF9565`             | The outline of the mode chip, and the tint inside it. |
-| `color-alias.vimaccenttext`     | `#FFFFFF`                                             | The letters of the labels. |
-| `color-alias.vimlabelsurface`   | `#FFFFFF`                                             | The border of a text hint label and the box of a saved label of `g a`. |
-| `color-alias.vimsurface`        | `#FFFFFF`                                             | The status bar, the lens and the scan card, while the OS has its light theme. |
-| `color-alias.vimtext`           | `#262626`                                             | The text of the status bar, of the lens and of the scan card, while the OS has its light theme. The faint border of the status bar and of the scan card. |
-| `color-alias.vimtargetcharacter` | `#D4D4D4`                                            | The block behind the character at the target in the lens, while the OS has its light theme. |
-| `color-alias.vimdarksurface`    | `#111111`                                             | `vimsurface` while the OS has its dark theme. |
-| `color-alias.vimdarktext`       | `#E5E5E5`                                             | `vimtext` while the OS has its dark theme. |
-| `color-alias.vimdarktargetcharacter` | `#404040`                                        | `vimtargetcharacter` while the OS has its dark theme. |
-| `color-alias.vimrange`          | `#93C5FD`                                             | The background of the range of a field, while the OS has its light theme. |
-| `color-alias.vimdarkrange`      | `#1D4ED8`                                             | `vimrange` while the OS has its dark theme. |
+All keys are in [vim.properties](../src/main/resources/vim.properties). A line in your
+configuration replaces the one there.
+
+### Vim colors
+
+`vimaccent` and `vimchip` accept [gradients](#gradients). Use a single color for the others.
+While the OS has its dark theme, `vimdarksurface` (`#111111`), `vimdarktext` (`#E5E5E5`),
+`vimdarktargetcharacter` (`#404040`) and `vimdarkrange` (`#1D4ED8`) replace the colors without `dark`.
+
+| Property | Default | Use |
+|---|---|---|
+| `color-alias.vimaccent` | `across-screen per-pixel top-to-bottom #EF4444 #F97316 #EAB308 #84CC16 #22C55E #14B8A6 #06B6D4 #3B82F6 #8B5CF6 #D946EF` | Target, matches, outlines, labels, lens border and spinner. |
+| `color-alias.vimchip` | `across-box left-to-right #B89CFF #FF9565` | Mode badge border and tint. |
+| `color-alias.vimaccenttext` | `#FFFFFF` | Label text. |
+| `color-alias.vimlabelsurface` | `#FFFFFF` | Text hint borders and selected `ga` labels. |
+| `color-alias.vimsurface` | `#FFFFFF` | Bar, lens and scan card in the light theme. |
+| `color-alias.vimtext` | `#262626` | Text on these panels and borders on the bar and scan card. |
+| `color-alias.vimtargetcharacter` | `#D4D4D4` | Highlight behind the target character in the lens. |
+| `color-alias.vimrange` | `#93C5FD` | Background behind selected text in a field. |
 
 ## Mode property mutation
 
@@ -469,7 +468,8 @@ normal-mode.stop-wheel.down=-n
 
 ## Multiplier
 
-A multiplier is a number that you type before a command: `3` then `j` nudges three times.
+Type a number before a command to multiply it. In this example, `3` then `j`
+moves the mouse down three steps. `Esc` removes the number.
 
 ```properties
 key-alias.nonzerodigit=1 2 3 4 5 6 7 8 9
@@ -479,37 +479,31 @@ normal-mode.clear.multiplier=_{ismultiplying} +esc
 normal-mode.nudge.down=+j
 ```
 
-- **`write.multiplier`**: Writes the digit of the key at the end of the number. A keyboard key that
-  runs commands, but no `write.multiplier`, ends the number. The next digit then starts a new
-  number. The multiplier is the product of the numbers: `2`, a key that goes to another mode, then
-  `3`, give 6.
-- **`multiplier-keys`**: The keys of the digits from 0 to 9. The digit of a key is its index in the
-  list, from 0, modulo 10: the first key and the eleventh key write 0. Default: the keys `0` to
-  `9`, then `numpad0` to `numpad9`.
-- **`clear.multiplier`**: Removes the multiplier. If the same key runs other commands, they do not
-  take it.
-- `ismultiplying` is pressed while there is a multiplier. In the example, `0` is a digit only after
-  a digit.
-- `{multiplier}` in the [text](#text) of an indicator layer shows the multiplier. It shows nothing
-  while there is no multiplier.
-- `nudge`, `nudge-target`, `nudge-hotspots` and `nudge-wheel` take the multiplier: they move n
-  times their distance.
-- `cycle-next` and `cycle-previous` of a hint, of a [pattern](#patterns) and of a
-  [position history](#position-history) take the multiplier: they go n hints, n matches or n
-  positions further. If fewer than n are left, the target does not move. With
-  `cycle-wrap-enabled=true`, the count continues at the other end.
-- The [points of the text](#points-of-the-text) take the multiplier, in `move-target-to`,
-  `move-caret-to` and `delete-field-to`. `matching-bracket` does not take it.
-- `first-hint` of `move-to` and `move-target-to` takes the multiplier: it goes to the n-th hint.
-- `undo.field` and `redo.field` take the multiplier: they go n steps back or forward. The
-  `cycle-` commands of a [field history](#field-history) take it too: they go n texts further.
-- A [macro](#macros) takes the multiplier when nothing in it can take it: when all its keys go to
-  the OS, and none of its `@` commands takes the multiplier. It then plays n times, one play
-  after the other: a `wait` at its end is between two plays. Another macro plays one time, and the
-  commands of the keys that it presses and its `@` commands take the multiplier.
-- The multiplier is for the next command that takes it. That command removes it. If a key runs
-  more than one command that takes the multiplier, each one takes it. Only these commands and
-  `clear.multiplier` remove the multiplier.
+- `write.multiplier` adds a digit. `ismultiplying` is pressed while there is a multiplier.
+  Here, `0` is a digit only after another digit.
+- `multiplier-keys` lists the digit keys in groups of ten, from 0 to 9. By default the first
+  group is `0` to `9` and the second is `numpad0` to `numpad9`.
+- A key that runs another command ends the number. Numbers multiply: `2`, a switch to another mode,
+  then `3` give 6.
+- `{multiplier}` in an [indicator text](#text) shows the multiplier, or nothing without one.
+- The first command that uses the multiplier removes it. Commands on the same key share it.
+  `clear.multiplier` removes it before the other commands of its key run.
+
+| Command | With a multiplier of n |
+|---|---|
+| `nudge`, `nudge-target`, `nudge-hotspots`, `nudge-wheel` | Move n times the distance. |
+| [`wheel-to`](#mouse-commands) | Align line n of the viewport at the top, center or bottom. To the left and right, the multiplier has no effect. |
+| `move-to.first-hint`, `move-target-to.first-hint` | Go to hint n of the hints that match the typed keys, or to the last one. |
+| `cycle-next`, `cycle-previous` | Go n hints, matches or saved positions further. If too few are left, stay. With `cycle-wrap-enabled=true`, continue at the other end. |
+| `cycle-first`, `cycle-last` | Go to match n from the start or the end, or to the farthest one. |
+| `move-target-to`, `move-caret-to`, `delete-field-to` | Depends on the [point of the text](#points-of-the-text). No effect on `matching-bracket`. |
+| [`move-range-to`](#the-range) | Select n units or matches, or the pair n levels out. |
+| `undo.field`, `redo.field`, [field history](#field-history) cycles | Go n steps or entries back or forward. |
+| [`play` and `replay`](#record-and-play) | Play n times. |
+
+A [macro](#macros) runs n times if all its keys go to the OS and none of its `@` commands
+uses a multiplier. A `wait` at its end is then between two runs. Any other macro runs once,
+and the commands in it use the multiplier.
 
 ## Key repeat
 
@@ -694,10 +688,10 @@ included, and a space is a no-break space. The character of the target is in
 `<span class=target>`, which the style sheet can style:
 
 ```properties
-vim-mode.lens-indicator.shape=rectangle
-vim-mode.lens-indicator.position=target-cell-top
-vim-mode.lens-indicator.text-style-sheet=td { color: #C0CAF5; } .target { background-color: #7AA2F7; font-weight: bold; }
-vim-mode.lens-indicator.text=<table cellpadding=3><tr><td>{targetlongword}</table>
+normal-mode.lens-indicator.shape=rectangle
+normal-mode.lens-indicator.position=target-cell-top
+normal-mode.lens-indicator.text-style-sheet=td { color: #C0CAF5; } .target { background-color: #7AA2F7; font-weight: bold; }
+normal-mode.lens-indicator.text=<table cellpadding=3><tr><td>{targetlongword}</table>
 ```
 
 Keys in a text:
@@ -1461,10 +1455,12 @@ ui-hint-mode.overlay.vision-min-size=6
 
 ### OCR UI hints
 
-The OCR engine reads the text of a screen capture with models in the executable. The models read
-Latin, Cyrillic, Greek, Chinese, Japanese, Korean, Arabic, Hebrew and Thai text, and a scan reads
-again only the lines whose pixels changed since the last scan. Each hint is on a piece of the text.
-OCR UI hints also work in an app that gives no text to the accessibility API.
+For built-in navigation and word labels, see [Vim mode](#vim-mode).
+To make your own text hints, set `overlay.type=ui-ocr`.
+
+The built-in OCR models read text from a screen capture, even if the app supplies no
+accessibility text. They support Latin, Cyrillic, Greek, Chinese, Japanese, Korean, Arabic,
+Hebrew and Thai. A new scan reads only lines whose pixels changed.
 
 ```properties
 text-hint-mode.overlay.type=ui-ocr
@@ -1699,11 +1695,35 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | With `overlay-center`, the [target](#target) goes to the center of the overlay when the overlay shows, and when its hints or its area change. With `next-match`, it goes to the [match](#the-match) that `cycle-next` of the `match-pattern` goes to from a start point, when the overlay shows and when its matches change. Only the matches with the best score count: a [`word-starts`](#word-starts) match has a score, and a match of another syntax has the score 0. At the start of the mode, the start point is where the target is. `previous-match` uses `cycle-previous`. When the cycle finds no match, the target goes to the start point. A `cycle-next` of the `match-pattern` with `next-match`, or a `cycle-previous` with `previous-match`, puts the start point where the target was. The other command, or a `cycle-next` that wraps, puts it on the character before the match that the target goes to. With `previous-match`, it is the character after the first character of that match. With `text` and a [`ui-ocr`](#ocr-ui-hints) overlay, the target stays on its text after a scan. With `wheel` and a `ui-ocr` overlay, the target keeps its place on the screen after a scan, and when a `nudge-wheel` scrolls less than its distance, the target moves by the rest, in the direction of the scroll. With `page` and a `ui-ocr` overlay, after a scroll down, the target goes to the first character of the first line of the [viewport](#mouse-commands), and after a scroll up, to the first character of its last line. If a scroll down moves nothing, the target goes to the last line. A scroll up that moves nothing does not move the target. After a scroll left or right, the target stays on its text. A scroll, of `nudge-wheel` or of the user, uses the `target-follows` of the mode where it starts. |
+| `target-follows` | `none` | [Move the target](#how-the-target-follows-the-overlay) when the overlay, matches or text change. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 
-The commands:
+#### How the target follows the overlay
+
+Set `overlay.target-follows` to one of these values. A wheel action uses the mode in effect
+when the scroll starts, including for `nudge-wheel`.
+
+| Value | Where the target goes |
+|---|---|
+| `none` | No automatic move. |
+| `overlay-center` | Center of the overlay when it appears or its area or hints change. |
+| `next-match` / `previous-match` | Next / previous best [match](#the-match) when the overlay appears or matches change. |
+| `text` | Follow the same [scanned text](#ocr-ui-hints) as it moves. |
+| `wheel` | Keep the same screen position. If `nudge-wheel` falls short, move the remaining distance in the scroll direction. |
+| `page` | After scrolling down / up, go to the start of the first / last line in the [viewport](#mouse-commands). |
+
+`text`, `wheel` and `page` require `ui-ocr`. With `page`, a horizontal scroll follows the text.
+If the page cannot scroll down, the target goes to the last line. If it cannot scroll up, the target stays put.
+
+**`next-match` goes to the best match.** [Word starts](#word-starts) gives each match a score. With another
+syntax, all scores are 0. Of the best matches, the target goes to the first one after a start point.
+
+- The start point is where the target was when the mode opened. Without a match, the target goes back there.
+- A `cycle-next` or `cycle-previous` of the `match-pattern` moves the start point. So when you type more text,
+  the target stays on the match that you cycled to.
+
+#### Hint commands
 
 - **`select`**: The combo that selects a hint. To select while `leftshift` is pressed, use
   `hint-mode.select=_{none | leftshift} +selectionkey`.
@@ -2483,34 +2503,54 @@ For more, see [virtual keys](combo-reference.md#virtual-keys).
 
 ## Registers
 
-A register is a text with a name that ends with `-register`. Declare its text with `text`:
+A register holds text. Its name ends in `-register`. Use it as a [search pattern](#patterns),
+an input field, a copy destination, a paste source or a [recording](#record-and-play).
+Set its initial text with `text`.
 
 ```properties
 search-register.text=save as
 ```
 
-A [pattern](#patterns) matches the text of a register.
+### Input fields
 
-A mode can have a field: a register that you type into while the mode is on, as into a text
-field. In this example, each key that types a character writes it into `search-register`, and
-Backspace removes the text:
+A field lets you edit a register with the keyboard. In this example, press `F1` to search the
+active window. Type a word and press `Enter` to move the mouse to the next match. Press
+`Enter` again to continue, `↑` to recall a search with the same prefix, or `Esc` to exit.
 
 ```properties
+idle-mode.to.search-mode=+f1
+search-mode.to.idle-mode=+esc
+search-mode.overlay.type=ui-ocr
+search-mode.overlay.area=active-window
+search-mode.overlay.visible=false
+search-mode.overlay.mouse-follows=target
+search-mode.indicator.shape=rectangle
+search-mode.indicator.position=active-window-bottom-left
+search-mode.indicator.text=Find {fieldtext}
+search-pattern.register=search-register
+search-pattern.cell-x-percent=0
+search-pattern.cycle-wrap-enabled=true
 search-mode.field-register=search-register
+search-mode.clear.field=+isenteringmode
 search-mode.write.field=+characterkey
-search-mode.clear.field=+backspace
+search-mode.delete-field-to.previous-character=+backspace
+search-mode.cycle-next.search-pattern=+enter
+search-mode.save.search-field-history=+enter
+search-mode.cycle-previous-completion.search-field-history=+uparrow
 ```
 
-The field has a caret and a range. The caret is one end of the range. While `field-range-enabled`
-is `false`, the other end moves with the caret, so the range is empty. With Shift, this example
-keeps the other end where it is when the caret moves, as a text field does:
+The field and the pattern share `search-register`. Each [typing key](combo-reference.md#the-press-of-a-key-that-types-characterkey)
+edits the query. `{fieldtext}` shows it in the indicator. `Enter` saves it in the
+[field history](#field-history). Reopening the mode clears the field and keeps the history.
+
+To select text, hold Shift while moving the caret. These extra lines keep the other end
+of the selection in place while you hold Shift.
 
 ```properties
 key-alias.shift=leftshift rightshift
 search-mode.move-caret-to.previous-character=+leftarrow
 search-mode.move-caret-to.next-character=+rightarrow
 search-mode.field-range-enabled=false | _{shift} -> true
-search-mode.delete-field-to.previous-character=+backspace
 ```
 
 - **`field-register`**: The register that the field commands of the mode change. Default: none,
@@ -2625,87 +2665,86 @@ The labels never take a letter that you type for the word:
 
 ### Field history
 
-A field history keeps texts of a field, as a [position history](#position-history) keeps
-positions. In this example, Enter saves the text, and the arrows put a saved text back into the
-field:
+A field history stores previous entries. Use [the search example](#input-fields) to recall
+them with `↑`. Add this line to go forward through the same completions.
 
 ```properties
-search-mode.save.search-field-history=+enter
-search-mode.cycle-previous-completion.search-field-history=+uparrow
 search-mode.cycle-next-completion.search-field-history=+downarrow
 ```
 
-The name of a field history ends with `-field-history`, or is `field-history`. It has the
-`max-size` and `isolation` of a position history, and its empty key: `issearchfieldhistoryempty`
-is pressed while `search-field-history` has no text.
+Name the history `field-history` or end its name with `-field-history`.
+Set `max-size` as for a [position history](#position-history). Use `isolation=none` to share
+entries or `active-app` for separate lists per app. For `search-field-history`,
+`issearchfieldhistoryempty` is pressed while the list is empty.
 
-- **`save.<history>`**: Saves the text of the field. A text that is already in the history becomes
-  the newest saved text. An empty text is not saved.
-- **`unsave.<history>`**: Removes the saved text that is the text of the field.
-- **`toggle-save.<history>`**: Removes the saved text that is the text of the field. If the
-  history does not have it, saves it.
-- **`clear.<history>`**: Removes all the texts.
-- **`cycle-previous.<history>`** / **`cycle-next.<history>`**: Put the previous or the next text
-  of the cycle into the field, with the caret at the end. The cycle has the saved texts, from the
-  oldest to the newest, then the text that the field had before the cycle, and it wraps. So from
-  that text, `cycle-previous` gives the newest saved text.
-- **`cycle-previous-completion.<history>`** / **`cycle-next-completion.<history>`**: The same,
-  but only through the completions of that text: the saved texts that start with it.
+| Command | Effect |
+|---|---|
+| `save.<history>` | Save the field text as the newest entry. Move duplicates to the end. Ignore empty text. |
+| `unsave.<history>` | Remove the entry that matches the field text. |
+| `toggle-save.<history>` | Remove the entry if present, otherwise save it. |
+| `clear.<history>` | Remove all entries. |
+| `cycle-previous.<history>` / `cycle-next.<history>` | Recall an older / newer entry. Put the caret at the end. |
+| `cycle-previous-completion.<history>` / `cycle-next-completion.<history>` | Recall only entries that start with the original field text. |
 
-A text from the history is one step for `undo.field`. An edit of it starts a new cycle from the
-edited text: the saved text does not change.
+The cycle runs from oldest to newest, includes the original field text and wraps.
+From the original text, `cycle-previous` recalls the newest entry.
+`undo.field` reverses a recall in one step. Editing a recalled entry starts a new cycle
+and leaves the saved entry unchanged.
 
 ### Record and play
 
-A recording keeps the keys that you type as the text of a register. `play` plays the text of a
-register: the keys of a recording, or a text of the configuration.
+Record keystrokes and their timing in a register. Play them through your bindings, or
+[edit them in a field](#input-fields) as [macro output](combo-reference.md#macro-output-syntax).
 
 ```properties
-key-alias.letter=a b c d e f g h i j k l m n o p q r s t u v w x y z
+key-alias.slot=f6 f7
 macro-register.isolation=combo-completing-key
-normal-mode.start-recording.macro-register=_{leftalt} +letter
-normal-mode.stop-recording.macro-register=_{isrecording} +f12
-normal-mode.play.macro-register=_{rightalt} +letter
+idle-mode.start-recording.macro-register=_{leftctrl} +slot
+idle-mode.stop-recording.macro-register=_{isrecording} +f8
+idle-mode.play.macro-register=^{leftctrl} +slot
+idle-mode.replay.macro-register=+f9
 ```
 
-- **`<register>.isolation`**: `none`, the default, gives the register one text.
-  `combo-completing-key` gives it one text under each key: each command uses the text under the
-  key that completes its combo. Alt+A records under A. A register with `combo-completing-key` has
-  no `text`, and it is not the register of a field or of a pattern, a copy destination or a paste
-  source. A field edits a recording with `open.<register>` and `save.<register>`, and
-  `field-syntax=macro-output` shows what is wrong in the text.
-- **`start-recording.<register>`**: Starts a recording. A recording that runs stops first.
-- **`stop-recording.<register>`**: Stops the recording of the register and puts its keys into the
-  register. A recording with no key leaves the register as it is.
-- **`play.<register>`**: Plays the text of the register as the output of a [macro](#macros). With
-  a [multiplier](#multiplier) n, it plays it n times.
-- **`replay.<register>`**: If the last `play` was of the register, plays the register again: with
-  `combo-completing-key`, the text under the key of that play.
+1. Press **Left Ctrl+F6**, release both keys and type the keys to record. They still run.
+2. Press **F8** to stop. Press **F6** to play. Use **F7** the same way for a second recording.
+3. Press **F9** to repeat the last playback. **Press any key during playback to stop it.**
+   That key does nothing else.
 
-Rules:
+| Command | Effect |
+|---|---|
+| `start-recording.<register>` | Stop any current recording, then start a new one. |
+| `stop-recording.<register>` | Save this recording. An empty recording leaves the old one intact. |
+| `play.<register>` | Run the register’s current text as a macro. With a [multiplier](#multiplier) of 3, it plays three times. Empty or invalid text does nothing. |
+| `replay.<register>` | Play the current text for the same key again. Works only if the last `play` used this register. |
 
-- The key event that starts a recording and the one that stops it are not in it, and neither are
-  the keys of a macro or of a `play`. The release of a key pressed before the start is not in it,
-  and the text releases at its end each key that is pressed then.
-- The text is a macro output: `#key` for a press, `~key` for a release, `key` for a press that
-  its release follows at once, and `key-N` for a press that its release follows N milliseconds
-  later. Between two key events, it waits as long as you did: you waited for the app.
-- A text of the configuration can hold each move of a macro output, `@command` too:
-  `macro-register.text=@nudge-target.down`.
-- A `play` starts once no key is pressed: a pressed key would combine with its keys, as Shift does
-  with l. A key that you press during a `play` stops it, and does nothing else up to its release.
-- While a `play` runs, a key of a macro waits for a scan that runs: you typed it once the scan had
-  read the screen.
-- `isrecording` is pressed while a recording runs. `{recordingkey}` in the [text](#text) of an
-  indicator layer shows the key that the recording goes under, with `combo-completing-key`.
-- `isplaying` is pressed while a `play` runs. `{playkey}` in the [text](#text) of an indicator
-  layer shows the key of the text that it plays, with `combo-completing-key`. `{playpercent}`
-  shows the part of the time of its plays that is done, such as `40%`.
+By default, `<register>.isolation=none` gives the register one value.
+You can supply a macro in the configuration, for example `macro-register.text=@nudge-target.down`.
+
+With `isolation=combo-completing-key`, the final key of the combo selects a separate value.
+In the example, Left Ctrl+F6 writes to F6. This register cannot have a `text` property or
+serve as a field, pattern source, copy destination or paste source. To edit one recording,
+use `open.<register>` and `save.<register>` in a separate field. Set `field-syntax=macro-output`
+to show syntax errors with `{fielderror}`. Guard the save combo with `^{isfieldinvalid}`.
+
+**What gets recorded**
+
+- The keyboard events between start and stop, including pauses. The events that start and
+  stop recording and the keys generated by macros or playback stay out of the recording.
+- A release counts only if the recording includes the press. A key that
+  is still down at the end gets a release.
+- `#j` presses J, `~j` releases it, `j` taps it and `j-80` holds it for 80 ms.
+
+**Playback** waits for you to release all keys. It also waits for scans before sending
+the next key. A recorded shortcut runs the binding active at playback time.
+
+Use `isrecording` and `isplaying` in [conditions](combo-reference.md#built-in-virtual-keys).
+An [indicator](#text) can show `{recordingkey}` or `{playkey}` for per-key recordings,
+and `{playpercent}` for elapsed playback time as a percentage.
 
 ## Patterns
 
-A pattern says what to find in the text of the last scan of a `ui-ocr` overlay, and how a cycle
-goes through the matches. It has a name that ends with `-pattern`:
+A `-pattern` searches the last [OCR scan](#ocr-ui-hints) for text from a [register](#registers).
+This example binds `n` to the next lowercase `x` on the current line.
 
 ```properties
 character-register.text=x
@@ -2717,8 +2756,8 @@ line-mode.cycle-next.character-pattern=+n
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `register` | – | The register whose text the pattern matches. With no text, the pattern has no match. |
-| `syntax` | `literal` | How the pattern reads the text of the register. `literal`: as it is. `regular-expression`: as a pattern in the syntax of `java.util.regex`. `word-starts`: by the starts of the words ([word-starts](#word-starts)). |
+| `register` | – | Source of the search text. An empty register gives no matches. |
+| `syntax` | `literal` | Use plain text (`literal`), a Java `regular-expression` or [`word-starts`](#word-starts). |
 | `case` | `letter` | `letter`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
 | `area` | – | Where the matches are. The values of the overlay `area`: `target-line` keeps the matches whose center is on the line of the target. Without an area, the matches are in all the text of the last scan. |
 | `cell-x-percent` | `0.5` | Where a cycle puts the target across the cell of a match, from `0` to `1`. `0` is the start of the match. |
@@ -2727,58 +2766,56 @@ line-mode.cycle-next.character-pattern=+n
 | `cycle-move-required` | `true` | If `true`, a cycle must move the target to another character. When the match of the cycle would keep the target on its character, the cycle takes the next match. With `false` and `cell-character-offset=-1`, the target can stay on the character just before a match. |
 | `cycle-wrap-enabled` | `false` | If `true`, the match after the last one is the first one, and the match before the first one is the last one. |
 
-`<pattern>=<other pattern>` gives a pattern the properties of the other pattern, and its own
-properties replace them:
+Invalid regular expressions and searches that exceed the 50 ms time limit give no matches.
+In a regular expression, `^` and `$` match line boundaries. An escaped class such as `\S`
+does not force exact case.
+
+Use `<pattern>=<other pattern>` to inherit settings. Override only what changes.
 
 ```properties
 before-character-pattern=character-pattern
 before-character-pattern.cell-character-offset=-1
 ```
 
-In each mode, `cycle-next.<pattern>`, `cycle-previous.<pattern>`, `cycle-first.<pattern>` and
-`cycle-last.<pattern>` go through the matches of a pattern. `overlay.match-pattern` shows the matches of a pattern in the overlay
-([The match](#the-match)).
+Use `cycle-next.<pattern>`, `cycle-previous.<pattern>`, `cycle-first.<pattern>` or
+`cycle-last.<pattern>` to move between matches. Set [`overlay.match-pattern`](#the-match) to show them.
 
 ### word-starts
 
-With `syntax=word-starts`, a match has the text of the register in one fragment anywhere, or in
-fragments that each start a word, in order. `fs` finds `File System`, `fileSize`, `font-size`
-and `offset`. It does not find `files`: there the `s` is inside the word, and `fs` is not in it.
+[Vim mode](vim-mode.md#search) uses `syntax=word-starts` for `/` and `?` by default.
+For a custom pattern, set it explicitly.
 
 ```properties
 search-pattern.register=search-register
 search-pattern.syntax=word-starts
 ```
 
-- A word starts at a letter after a character that is not a letter or a digit, at an uppercase
-  letter that does not follow an uppercase letter (the `T` of `registerText`), at the last
-  uppercase letter before a lowercase letter (the `C` of `URLConnection`), at each digit and at
-  each ideograph.
-- A first fragment that is not the only one starts inside a word only with 3 characters or
-  more: `namef` finds `name f` in `username field`, and `naf` finds nothing there.
-- In the text of the register, a space means that the next character starts a later word, and a
-  `*` means that it can be anywhere: `user name` finds `user_name` and `UserName`, and
-  `user*name` also finds `username`.
-- With `case=letter`, an uppercase letter makes the case `exact`, as in the other syntaxes. With
-  `case=ignore` and a text that has a lowercase letter, an uppercase letter that is not the first
-  letter starts a fragment only at an uppercase letter or at a word start: `file*Size` finds
-  `file_size`, but not `fileresize`.
-- A line break is a space: `lw` and `last word` find `last` at the end of a line and `word` at the
-  start of the next one. At a line break, a match skips two words at most: `lw` also finds
-  `last of the` and `word`. A sign is not a word, as the `*` of a comment. No match goes over an
-  empty line.
-- A match on one line comes first: a match over a line break does not have any of its text.
-- A match ends where the first match of the line ends. Of the matches that end there, it is the
-  one that starts last at a word start, else the one that starts last: in `show status bar`,
-  `sb` finds `status b`, and in `registerText`, `rt` finds `registerT`.
-- Each match has a score. A match that starts a word scores much more than a match inside a
-  word. An uppercase letter of the text on an uppercase letter raises the score. Each fragment,
-  and each word that a match skips, lowers it. A line break counts as a space. The place of the
-  match on its line does not count.
-  With `target-follows=next-match`, the target goes first to a match with the best score: `fs`
-  goes to `File System` before `offset`.
-- A text of more than 100 characters matches as with `literal`, but a space also matches a line
-  break. The search of its fragments would take too long.
+| Query | Rule | Example |
+|---|---|---|
+| `fs` | Match consecutive letters anywhere or fragments at word starts, in order. | Finds `offset`, `File System`, `fileSize` and `font-size`. Skips `files`. |
+| `namef` | In a split match, the first fragment can start inside a word if it has at least three characters. | Finds `username field`. `naf` fails. |
+| `user name` | A space requires a later word start. | Finds `user_name` and `UserName`. |
+| `user*name` | `*` lets the next fragment start anywhere. | Also finds `username`. |
+
+**Word starts** include the first letter after a separator, a capital after a noncapital,
+the last capital before a lowercase letter (`C` in `URLConnection`), each digit and each ideograph.
+
+- With `case=letter`, one capital makes the whole query case-sensitive.
+  With `case=ignore` and a mixed-case query, a capital after the first letter can start a
+  fragment only at a capital or a word start. `file*Size` finds `file_size` but skips `fileresize`.
+- A line break acts like a space. A match can skip up to two words across it.
+  Both `lw` and `last word` find `last of the` followed by `word` on the next line.
+  Punctuation does not count as a skipped word. An empty line stops the match.
+- A query of only spaces finds nothing. Over 100 characters, the query matches literally,
+  except that spaces can still match line breaks.
+
+**Which match wins?** Single-line matches take priority over overlapping matches across lines.
+Use the earliest end. For ties, prefer the latest word start, then the latest other start.
+In `show status bar`, `sb` matches `status b`.
+
+**Score** determines the first target for `next-match` and `previous-match`.
+Matches at word starts score much higher. Matching capitals also help. Each fragment and skipped
+word reduces the score. Position on the line has no effect. For `fs`, `File System` beats `offset`.
 
 ## Console window, exit and restart
 

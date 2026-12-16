@@ -63,12 +63,13 @@ active layout, so switching between UK QWERTY and FR AZERTY keeps every combo un
 
 ## The mode map
 
-Only idle and normal mode are pushed onto the mode history stack, so every transient mode's
-`to.previous-mode-from-history-stack` lands on one of those two.
+Most temporary modes return to idle or normal mode. [Vim mode](#vim-mode) has its own
+navigation and selection modes. When you exit, you return to idle mode.
 
 | Mode | What it is |
 |---|---|
 | `idle-mode` | keys belong to the applications; `rightalt`, `space`, `;` and modifier taps are leaders |
+| `vim-mode` / `vim-text-hint-mode` | navigate screen text / click a labeled word |
 | `normal-mode` | the pointer mode: movement, buttons, wheel, hints |
 | `normal-timeout4..1-mode` | a visible 4-3-2-1 countdown out of normal mode |
 | `typing-mode` | idle mode with the `space` leader disabled |
@@ -115,6 +116,18 @@ whichever key goes down first.
 
 **A tapped modifier** (`leftshift`, `leftctrl`, `leftalt`, `rightshift`, `rightctrl`) enters one-shot mode.
 
+## Vim mode
+
+This configuration scans the whole active screen. From idle or normal mode, use these shortcuts.
+
+| Keys | Action |
+|---|---|
+| Hold `;` and tap `Space` | Start [Vim mode](vim-mode.md) when you release `Space`. In normal mode, press `Space` within 500 ms of `;`. |
+| Hold `;` and press `,` | Show [text hints](vim-mode.md#text-hints). Type a label to click once and exit. |
+| Tap `/` twice quickly | Open [search](vim-mode.md#search). Release the first press within 250 ms. Press again within 250 ms of release. |
+
+Press **Right Ctrl** to exit directly to idle mode.
+
 ## One-shot modifiers
 
 Tap a modifier — do not hold it — and it applies to the next key, for up to two seconds. Taps stack.
@@ -140,17 +153,19 @@ coming, then replay it. Replayed input is dropped inside VirtualBox, and typing 
 sentence would fire the task-view macro.
 
 ```properties
-idle-mode.to.typing-mode=_{none | modifierkey} ^{space middlebutton} #typingkeys
+idle-mode.to.typing-mode=_{none | modifierkey} ^{space middlebutton} #typingkeyswithoutslash
 typing-mode.to=idle-mode.to
 typing-mode.to.typing-mode=none
 typing-mode.to.idle-mode=#!typingkeysandspaceandoneshotkeys | ^{typingkeys} wait-500
 ```
 
-Typing mode is idle mode *without* the `space` macros. Any letter, digit, punctuation, arrow, function
-key or `backspace` enters it; `^{space middlebutton}` leaves a leader sequence already in progress
-alone. `typing-mode.to=idle-mode.to` copies idle mode's transitions but not its macros, so `space` is an
-ordinary character with no delay. 500 ms after the last typing key, or immediately on any non-typing
-key, the leaders come back.
+Typing mode lets you type `Space` without triggering its shortcuts. Letters, digits, arrow keys
+and other keys in `typingkeyswithoutslash` start it unless you already hold `Space` or a middle
+button key. It inherits idle transitions but skips idle macros.
+
+In idle mode, `/` waits for a second tap to open [Vim search](#vim-mode). A single tap types `/`
+after the wait. In typing mode, `/` types immediately. Pause for 500 ms after typing to return
+to idle mode. A key outside `typingkeysandspaceandoneshotkeys` also ends typing mode.
 
 ## Normal mode
 
@@ -675,12 +690,13 @@ the next frame.
 ```properties
 arrowbasekey-mode.macro.pressuparrow=^{leftbutton} _{none | arrowkeymodifier} +uparrowbasekey -> +uparrow
 arrowbasekey-mode.macro.releaseuparrow=-uparrowbasekey | _{uparrowbasekey} -middlebutton -> -uparrow
-arrowbasekey-mode.macro.pressenter=+leftbutton -leftbutton -> +enter
+arrowbasekey-mode.macro.pressenter=+leftbutton -leftbutton -> +enter -enter
 ```
 
-Hold `;` and `i j k l` become arrow keys, `space` becomes Enter. The arrows are pressed and held, not
-tapped, so OS auto-repeat works; the modifiers in `arrowkeymodifier` pass through, so Shift+arrow
-selects and Ctrl+arrow jumps by word.
+Hold `;` and press `i`, `j`, `k` or `l` to enter arrow mode. Keep holding `;`.
+Now `Space` sends Enter. Pressing `Space` first would open [Vim mode](#vim-mode).
+
+Hold an arrow key to repeat it. Shift selects text and Ctrl moves by word.
 
 The release macro's second branch, `_{uparrowbasekey} -middlebutton`, covers letting go of `;` *first* —
 without it, releasing the leader while a direction key was down would leave an arrow key stuck.

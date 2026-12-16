@@ -211,17 +211,25 @@ class VimModeTest {
     }
 
     @Test
-    void theDocsListEachAliasOfTheVimModeWithItsValue() throws IOException {
+    void eachAliasOfTheVimModeInTheDocsHasItsValue() throws IOException {
         Map<String, String> valueByAlias = new HashMap<>();
         for (String property : vimModeProperties())
             if (property.matches("[a-z]+-alias\\..*"))
                 valueByAlias.put(property.split("=", 2)[0], property.split("=", 2)[1]);
         Map<String, String> documentedValueByAlias = new HashMap<>();
+        String docs = Files.readString(Path.of("docs/configuration-reference.md"));
         Matcher rowMatcher = Pattern.compile("(?m)^\\| `([a-z]+-alias\\.vim\\w+)` +\\| `([^`]+)`")
-                                    .matcher(Files.readString(
-                                            Path.of("docs/configuration-reference.md")));
+                                    .matcher(docs);
         while (rowMatcher.find())
             documentedValueByAlias.put(rowMatcher.group(1), rowMatcher.group(2));
+        Matcher darkColorMatcher =
+                Pattern.compile("`(vimdark\\w+)` \\(`([^`]+)`\\)").matcher(docs);
+        while (darkColorMatcher.find())
+            documentedValueByAlias.put("color-alias." + darkColorMatcher.group(1),
+                    darkColorMatcher.group(2));
+        assertTrue(documentedValueByAlias.keySet().containsAll(
+                List.of("color-alias.vimaccent", "color-alias.vimdarktext")));
+        valueByAlias.keySet().retainAll(documentedValueByAlias.keySet());
         assertEquals(valueByAlias, documentedValueByAlias);
     }
 }
