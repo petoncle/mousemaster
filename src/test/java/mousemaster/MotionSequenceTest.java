@@ -778,6 +778,39 @@ class MotionSequenceTest {
                 harness.ranCommands());
     }
 
+    /** A browser needs time to close a tab before the next middle click. */
+    @Test
+    void theClicksOfACountWaitForEachOtherAndStayOnOnePoint() throws IOException {
+        Map<String, Command> pressByKeys = Map.of("enter", new PressLeft(), "g c", new PressLeft(),
+                "g r", new PressRight(), "g m", new PressMiddle());
+        for (String keys : pressByKeys.keySet()) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys("3 " + keys + " wait-50 j wait-20");
+            assertEquals(1, Collections.frequency(harness.ranCommands(), pressByKeys.get(keys)),
+                    keys);
+            harness.keys("wait-400");
+            assertEquals(3, Collections.frequency(harness.ranCommands(), pressByKeys.get(keys)),
+                    keys);
+            assertEquals(middle(prose, 0, 4), harness.mouse(), keys);
+            assertEquals(middle(prose, 1, 4), harness.target(), keys);
+        }
+    }
+
+    @Test
+    void eachClickOfACountHasTheModifierThatIsReleasedAfterEnter() throws IOException {
+        for (String presses : List.of("+leftctrl", "+leftshift", "+leftalt",
+                "+leftctrl +leftshift", "+leftctrl +leftalt", "+leftshift +leftalt")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys("2 " + presses + " enter " + presses.replace('+', '-') + " wait-400");
+            Set<Key> modifierKeys = Arrays.stream(presses.split(" "))
+                                          .map(press -> Key.ofName(press.substring(1)))
+                                          .collect(Collectors.toSet());
+            assertEquals(Collections.nCopies(4, modifierKeys), harness.leftButtonAppPressedKeys(),
+                    presses);
+            assertEquals(Set.of(), harness.appPressedKeys(), presses);
+        }
+    }
+
     @Test
     void escapeZzAndZqLeaveTheMode() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
@@ -1008,7 +1041,7 @@ class MotionSequenceTest {
     @Test
     void ctrlCIsEscapeWhileNothingRuns() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("enter +leftctrl c -leftctrl");
+        harness.keys("enter wait-200 +leftctrl c -leftctrl");
         assertEquals("idle-mode", harness.modeName());
     }
 

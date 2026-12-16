@@ -988,7 +988,7 @@ class ScrollSequenceTest {
     @Test
     void twoEnterClicksTwoTimes() throws IOException {
         MousemasterHarness harness = openPage(26, 5, browserNotchPixelCount);
-        harness.keys("2 enter wait-100");
+        harness.keys("2 enter wait-200");
         assertEquals(2, harness.leftReleaseCount());
     }
 
