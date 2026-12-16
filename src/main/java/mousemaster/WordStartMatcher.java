@@ -11,6 +11,8 @@ import java.util.List;
  *  pattern), and its score. */
 final class WordStartMatcher {
 
+    /** Enough for "of the": with more words, a match joins texts that are far from each other. */
+    private static final int maxSkippedWordCount = 2;
     private final char[] pattern;
     private final boolean ignoreCase;
     private final char[] upperCasePattern;
@@ -20,9 +22,8 @@ final class WordStartMatcher {
     private final boolean[] wordSeparator;
     private final boolean mixedCase;
     private final boolean hasDots;
-    private final boolean hasSpace;
     private final boolean trailingSpace;
-    private final char[] charactersBeforeFirstSpace;
+    private final char[] meaningfulCharacters;
     private final int firstPatternIndex;
 
     WordStartMatcher(String pattern, boolean ignoreCase) {
@@ -41,8 +42,7 @@ final class WordStartMatcher {
         boolean seenLowerCase = false;
         boolean seenUpperCaseAfterNonWildcard = false;
         boolean hasDots = false;
-        boolean hasSpace = false;
-        StringBuilder charactersBeforeFirstSpace = new StringBuilder();
+        StringBuilder meaningfulCharacters = new StringBuilder();
         int firstPatternIndex = length;
         for (int index = 0; index < length; index++) {
             char character = this.pattern[index];
@@ -53,44 +53,60 @@ final class WordStartMatcher {
             wordSeparator[index] = wordSeparator(character);
             seenLowerCase |= lowerCase[index];
             hasDots |= character == '.';
-            hasSpace |= seenNonWildcard && character == ' ';
             seenUpperCaseAfterNonWildcard |= seenNonWildcard && upperCase[index];
             if (!wildcard(character)) {
                 seenNonWildcard = true;
-                if (!hasSpace)
-                    charactersBeforeFirstSpace.append(character);
+                meaningfulCharacters.append(character);
                 firstPatternIndex = Math.min(firstPatternIndex, index);
             }
         }
         mixedCase = seenLowerCase && seenUpperCaseAfterNonWildcard;
         this.hasDots = hasDots;
-        this.hasSpace = hasSpace;
         trailingSpace = length > 0 && this.pattern[length - 1] == ' ';
-        this.charactersBeforeFirstSpace = charactersBeforeFirstSpace.toString().toCharArray();
+        this.meaningfulCharacters = meaningfulCharacters.toString().toCharArray();
         this.firstPatternIndex = firstPatternIndex;
     }
 
-    /** Of the matches that end first, the one that starts last at a word start, else the one that
-     *  starts last: sb finds status b in show status bar. */
+    /** A match on one line comes before the matches over a line break that overlap it. */
     List<Match> matches(CharSequence text) {
-        if (charactersBeforeFirstSpace.length == 0)
+        if (meaningfulCharacters.length == 0)
             return List.of();
+        List<Match> lineMatches = lineMatches(text);
         List<Match> matches = new ArrayList<>();
         BitSet failedSearches = new BitSet();
+        int lineMatchIndex = 0;
         int from = 0;
         for (int lineStart = 0; lineStart <= text.length(); ) {
-            Line line = new Line(text, lineStart, failedSearches);
+            Line line = new Line(text, lineStart, true, failedSearches);
             from = Math.max(from, lineStart);
-            while (line.hasCharactersBeforeFirstSpace(from)) {
-                List<Fragment> fragments = line.firstEndingFragments(from);
-                if (fragments == null)
-                    break;
-                matches.add(new Match(fragments, line.score(fragments)));
-                from = fragments.getLast().endIndex();
+            for (; lineMatchIndex < lineMatches.size() &&
+                   lineMatches.get(lineMatchIndex).startIndex() < line.end; lineMatchIndex++) {
+                matches.add(lineMatches.get(lineMatchIndex));
+                from = lineMatches.get(lineMatchIndex).endIndex();
+            }
+            Match match = line.firstEndingMatch(from);
+            if (match != null && (lineMatchIndex == lineMatches.size() ||
+                                  match.endIndex() <=
+                                  lineMatches.get(lineMatchIndex).startIndex())) {
+                matches.add(match);
+                from = match.endIndex();
             }
             lineStart = line.end + 1;
         }
         return matches;
+    }
+
+    private List<Match> lineMatches(CharSequence text) {
+        List<Match> lineMatches = new ArrayList<>();
+        BitSet failedSearches = new BitSet();
+        for (int lineStart = 0; lineStart <= text.length(); ) {
+            Line line = new Line(text, lineStart, false, failedSearches);
+            for (Match match = line.firstEndingMatch(lineStart); match != null;
+                 match = line.firstEndingMatch(match.endIndex()))
+                lineMatches.add(match);
+            lineStart = line.end + 1;
+        }
+        return lineMatches;
     }
 
     private static boolean wildcard(char character) {
@@ -181,33 +197,49 @@ final class WordStartMatcher {
         private final CharSequence text;
         private final int start;
         private final int end;
+        private final boolean lineBreaksAllowed;
         /** A search that failed does not run again: else the time doubles at each space of the
          *  pattern. */
         private final BitSet failedSearches;
 
-        private Line(CharSequence text, int start, BitSet failedSearches) {
+        private Line(CharSequence text, int start, boolean lineBreaksAllowed,
+                     BitSet failedSearches) {
             this.text = text;
             this.start = start;
+            this.lineBreaksAllowed = lineBreaksAllowed;
             this.failedSearches = failedSearches;
-            int end = start;
-            while (end < text.length() && text.charAt(end) != '\n')
-                end++;
-            this.end = end;
+            end = lineEnd(start);
         }
 
-        private boolean hasCharactersBeforeFirstSpace(int from) {
+        private int lineEnd(int from) {
+            int lineEnd = from;
+            while (lineEnd < text.length() && text.charAt(lineEnd) != '\n')
+                lineEnd++;
+            return lineEnd;
+        }
+
+        private boolean hasMeaningfulCharacters(int from) {
+            int charactersEnd = end;
+            // Each fragment has a character at least, and can be on the next line.
+            for (int fragmentCount = 1; fragmentCount < meaningfulCharacters.length &&
+                                        lineFollows(charactersEnd); fragmentCount++)
+                charactersEnd = lineEnd(charactersEnd + 1);
             int index = from;
-            for (char character : charactersBeforeFirstSpace) {
-                while (index < end && !equalsIgnoreCase(text.charAt(index), character))
+            for (char character : meaningfulCharacters) {
+                while (index < charactersEnd && !equalsIgnoreCase(text.charAt(index), character))
                     index++;
-                if (index >= end)
+                if (index >= charactersEnd)
                     return false;
                 index++;
             }
             return true;
         }
 
-        private List<Fragment> firstEndingFragments(int from) {
+        /** Of the matches that end first, the one that starts last at a word start, else the one
+         *  that starts last: sb finds status b in show status bar. Null without a match. */
+        private Match firstEndingMatch(int from) {
+            if (!hasMeaningfulCharacters(from))
+                return null;
             List<Fragment> fragments = null;
             for (int index = from;
                  index < end && (fragments == null || index < fragments.getLast().endIndex());
@@ -220,7 +252,7 @@ final class WordStartMatcher {
                      (wordStart(index) || !wordStart(fragments.getFirst().startIndex()))))
                     fragments = indexFragments;
             }
-            return fragments;
+            return fragments == null ? null : new Match(fragments, score(fragments));
         }
 
         private List<Fragment> fragmentsAt(int index) {
@@ -329,48 +361,63 @@ final class WordStartMatcher {
                     int space = indexOf(' ', index, end);
                     if (space >= 0)
                         return oneFragment(space, space + 1);
-                    return lineAfterLastWord(index) == null ? null : new ArrayList<>();
+                    return lineFollows(end) ? new ArrayList<>() : null;
                 }
                 return new ArrayList<>();
             }
             List<Fragment> reversedFragments =
                     atOccurrences(patternIndex, nextOccurrence(index, patternIndex), true);
-            return reversedFragments == null && patternCharacterIs(patternIndex - 1, ' ') ?
-                    atStartOfNextLine(patternIndex, index) : reversedFragments;
-        }
-
-        private List<Fragment> atStartOfNextLine(int patternIndex, int index) {
-            Line nextLine = lineAfterLastWord(index);
-            if (nextLine == null)
-                return null;
-            int occurrence = nextLine.nextOccurrence(nextLine.start, patternIndex);
-            if (occurrence < 0 || nextLine.hasLetterOrDigit(nextLine.start, occurrence) ||
-                !nextLine.fragmentCanStart(patternIndex, occurrence))
-                return null;
-            List<Fragment> reversedFragments = nextLine.atIndex(patternIndex, occurrence);
-            return reversedFragments != null && index == end ?
+            if (reversedFragments != null)
+                return reversedFragments;
+            reversedFragments = onNextLine(patternIndex, index, true);
+            return reversedFragments != null && index == end &&
+                   patternCharacterIs(patternIndex - 1, ' ') ?
                     withFragmentBefore(reversedFragments, end, 1) : reversedFragments;
         }
 
-        /** Null when another word follows on this line, or when the next line is empty or
-         *  missing. */
-        private Line lineAfterLastWord(int index) {
-            int nextLineStart = end + 1;
-            return wordAfter(index) || nextLineStart >= text.length() ||
-                   text.charAt(nextLineStart) == '\n' ? null :
-                    new Line(text, nextLineStart, failedSearches);
+        private List<Fragment> onNextLine(int patternIndex, int index,
+                                          boolean anyCharacterBetween) {
+            if (!lineFollows(end))
+                return null;
+            Line nextLine = new Line(text, end + 1, true, failedSearches);
+            int occurrence = nextLine.nextOccurrence(nextLine.start, patternIndex);
+            while (occurrence >= 0 && canSkipWords(index, occurrence) &&
+                   (anyCharacterBetween ||
+                    withoutSkippedDot(index, occurrence, patternIndex) >= 0)) {
+                List<Fragment> reversedFragments =
+                        nextLine.fragmentCanStart(patternIndex, occurrence) ?
+                                nextLine.atIndex(patternIndex, occurrence) : null;
+                if (reversedFragments != null)
+                    return reversedFragments;
+                occurrence = nextLine.nextOccurrence(occurrence + 1, patternIndex);
+            }
+            return null;
         }
 
-        private boolean wordAfter(int index) {
-            int space = indexOf(' ', index, end);
-            return space >= 0 && hasLetterOrDigit(space, end);
+        /** No match goes over an empty line. */
+        private boolean lineFollows(int lineEnd) {
+            return lineBreaksAllowed && lineEnd + 1 < text.length() &&
+                   text.charAt(lineEnd + 1) != '\n';
         }
 
-        private boolean hasLetterOrDigit(int from, int to) {
-            for (int index = from; index < to; index++)
-                if (Character.isLetterOrDigit(text.charAt(index)))
-                    return true;
-            return false;
+        /** The words that the fragment ends in and that to is in are not skipped. */
+        private boolean canSkipWords(int fragmentEnd, int to) {
+            int skippedWordCount = 0;
+            boolean inFragmentWord = true;
+            boolean letterOrDigit = false;
+            for (int index = fragmentEnd - 1;
+                 index < to && skippedWordCount <= maxSkippedWordCount; index++) {
+                char character = text.charAt(index);
+                if (character == ' ' || character == '\n') {
+                    if (!inFragmentWord && letterOrDigit)
+                        skippedWordCount++;
+                    inFragmentWord = false;
+                    letterOrDigit = false;
+                }
+                else
+                    letterOrDigit |= Character.isLetterOrDigit(character);
+            }
+            return skippedWordCount <= maxSkippedWordCount;
         }
 
         /** With anyCharacterBetween false, the occurrence skips no dot that the pattern lacks. */
@@ -381,8 +428,9 @@ final class WordStartMatcher {
                 int length = fragmentCanStart(patternIndex, index) ?
                         longestFragmentLength(patternIndex, index) : 0;
                 // A fragment no longer than one tried before cannot match the rest: the rest
-                // has fewer characters. After the last word, the rest can be on the next line.
-                if (length > longestTriedLength || hasSpace && !wordAfter(index + length)) {
+                // has fewer characters. Near the line break, the rest can be on the next line.
+                if (length > longestTriedLength ||
+                    lineFollows(end) && canSkipWords(index + length, end + 1)) {
                     if (!inWord(patternIndex, index))
                         longestTriedLength = length;
                     List<Fragment> reversedFragments =
@@ -478,6 +526,9 @@ final class WordStartMatcher {
                             restPatternIndex);
                     reversedFragments = next < 0 ? null :
                             atOccurrences(restPatternIndex, next, false);
+                    if (reversedFragments == null)
+                        reversedFragments = onNextLine(restPatternIndex, index + fragmentLength,
+                                false);
                 }
                 if (reversedFragments != null)
                     return withFragmentBefore(reversedFragments, index, fragmentLength);

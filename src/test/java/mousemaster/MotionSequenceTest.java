@@ -1446,6 +1446,20 @@ class MotionSequenceTest {
     }
 
     @Test
+    void aSearchOfTheFirstLettersOfWordsFindsThemOverALineBreak() throws IOException {
+        List<String> lines = List.of("Le Point", "Hommage : Marine Le", "Pen parle");
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("/ m p enter");
+        assertEquals(middle(lines, 1, 10), harness.target());
+        assertEquals(List.of(new Rectangle(100, 20, 10, 20), new Rectangle(0, 40, 10, 20)),
+                drawnRectangles(harness, "matches-indicator"));
+        harness.keys("g g / l p enter");
+        assertEquals(middle(lines, 1, 17), harness.target());
+        harness.keys("n");
+        assertEquals(middle(lines, 0, 0), harness.target());
+    }
+
+    @Test
     void gnSelectsAMatchOnTwoLines() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ w o r s t space o f enter g g 0 g n");

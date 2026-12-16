@@ -2761,10 +2761,11 @@ search-pattern.syntax=word-starts
   `case=ignore` and a text that has a lowercase letter, an uppercase letter that is not the first
   letter starts a fragment only at an uppercase letter or at a word start: `file*Size` finds
   `file_size`, but not `fileresize`.
-- A space also matches the line break between the last word of a line and the first word of the
-  next line: `last word` finds `last` at the end of a line and `word` at the start of the next
-  one. The signs around the line break do not count, as the `*` of a comment. No match goes over
-  another line break, or over an empty line.
+- A line break is a space: `lw` and `last word` find `last` at the end of a line and `word` at the
+  start of the next one. At a line break, a match skips two words at most: `lw` also finds
+  `last of the` and `word`. A sign is not a word, as the `*` of a comment. No match goes over an
+  empty line.
+- A match on one line comes first: a match over a line break does not have any of its text.
 - A match ends where the first match of the line ends. Of the matches that end there, it is the
   one that starts last at a word start, else the one that starts last: in `show status bar`,
   `sb` finds `status b`, and in `registerText`, `rt` finds `registerT`.
