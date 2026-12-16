@@ -140,6 +140,15 @@ class RecordingSequenceTest {
         assertEquals("Thex xquick brown fox", harness.appLines().getFirst());
     }
 
+    @Test
+    void eachPlayOfACountInsertsAtItsLineStart() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("q a +leftshift i -leftshift x esc wait-100 j q wait-100 2 " + atSign +
+                     " a wait-500");
+        assertEquals(List.of("xThe quick brown fox", "xjumps over the dog",
+                "xand runs to the woods"), harness.appLines());
+    }
+
     /** The combo of f7 needs 300 ms: the play holds f7 as long as the recording did. */
     @Test
     void aPlayWaitsWhereAComboNeedsTheTime() throws IOException {

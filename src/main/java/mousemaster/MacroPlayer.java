@@ -102,20 +102,22 @@ public class MacroPlayer {
      *  submits the macro. */
     public void submit(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent, int playCount) {
         // A macro that sends nothing to the OS does not wait for its turn and does not hold back
-        // the others, unless it plays more than one time. Pressing it again starts it over.
+        // the others. Its plays follow one another. Pressing it again starts it over.
         // A macro that restarts itself plays again at the next update.
         comboWatcher.suspendMutatedModeNotification();
-        if (!sendsToOs(macro) && playCount == 1) {
-            SubmittedMacro started = new SubmittedMacro(macro, comboCompletingKeyEvent);
+        List<SubmittedMacro> plays = new ArrayList<>();
+        for (int playIndex = 0; playIndex < playCount; playIndex++)
+            plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent));
+        if (!sendsToOs(macro)) {
             macrosSendingNothingToOs.removeIf(
                     submittedMacro -> submittedMacro.macro.name().equals(macro.name()));
-            macrosSendingNothingToOs.add(started);
+            macrosSendingNothingToOs.addAll(plays);
+            SubmittedMacro started = plays.getFirst();
             if (!playingMacroNames.contains(macro.name()) && !playDueParallels(started, true))
                 macrosSendingNothingToOs.remove(started);
         }
         else {
-            for (int playIndex = 0; playIndex < playCount; playIndex++)
-                macrosWaitingToSendToOs.add(new SubmittedMacro(macro, comboCompletingKeyEvent));
+            macrosWaitingToSendToOs.addAll(plays);
             if (macroSendingToOs == null) {
                 startNextMacro();
                 playDueParallels(macroSendingToOs, false);
@@ -139,6 +141,14 @@ public class MacroPlayer {
                     .stream()
                     .flatMap(parallel -> parallel.moves().stream())
                     .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
+    }
+
+    private List<SubmittedMacro> startedMacrosSendingNothingToOs() {
+        Set<String> macroNames = new HashSet<>();
+        return macrosSendingNothingToOs.stream()
+                                       .filter(submittedMacro -> macroNames.add(
+                                               submittedMacro.macro.name()))
+                                       .toList();
     }
 
     private void startNextMacro() {
@@ -403,7 +413,7 @@ public class MacroPlayer {
     public void update(double delta) {
         // A played move can complete a combo, which can submit a macro.
         comboWatcher.suspendMutatedModeNotification();
-        for (SubmittedMacro submittedMacro : List.copyOf(macrosSendingNothingToOs))
+        for (SubmittedMacro submittedMacro : startedMacrosSendingNothingToOs())
             if (!advance(submittedMacro, delta, true))
                 macrosSendingNothingToOs.remove(submittedMacro);
         startNextMacro();
@@ -420,7 +430,7 @@ public class MacroPlayer {
      */
     public void playWaitingMoves(boolean moveFailed) {
         comboWatcher.suspendMutatedModeNotification();
-        List<SubmittedMacro> startedMacros = new ArrayList<>(macrosSendingNothingToOs);
+        List<SubmittedMacro> startedMacros = new ArrayList<>(startedMacrosSendingNothingToOs());
         if (macroSendingToOs != null)
             startedMacros.add(macroSendingToOs);
         for (SubmittedMacro submittedMacro : startedMacros) {
