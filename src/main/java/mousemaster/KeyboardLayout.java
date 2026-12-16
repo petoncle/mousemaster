@@ -310,6 +310,8 @@ public final class KeyboardLayout {
             return null;
         if (key.equals(Key.space))
             return altgr ? null : new KeyText(" ", null);
+        if (Key.numpadDigitKeys.contains(key))
+            return altgr ? null : new KeyText(key.staticSingleCharacterName(), null);
         KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
         if (keyboardLayoutKey == null)
             return null;
@@ -347,6 +349,7 @@ public final class KeyboardLayout {
                             keyboardLayoutKey.key : Key.ofCharacter(keyText.text));
             }
         characterKeys.add(Key.space);
+        characterKeys.addAll(Key.numpadDigitKeys);
         return List.copyOf(characterKeys);
     }
 

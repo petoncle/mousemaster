@@ -166,6 +166,13 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
             // @formatter:on
     );
 
+    public static final Set<Key> numpadDigitKeys = Set.of(
+            // @formatter:off
+            numpad0, numpad1, numpad2, numpad3, numpad4,
+            numpad5, numpad6, numpad7, numpad8, numpad9
+            // @formatter:on
+    );
+
     private static final Set<Key> characterTypingNamedKeys = Set.of(
             // @formatter:off
             space, tab, enter,

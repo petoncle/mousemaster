@@ -310,7 +310,7 @@ With `*`, the alias expands into individual moves for **each key** in the alias.
 `characterkey` is a built-in alias: the press of a key that types a character, with the modifier
 keys that are pressed. The active keyboard layout gives the character of the key. Shift and AltGr
 change the character if they are pressed, and Caps Lock changes it if it is on. On macOS, AltGr
-is Option, on either side. Space types a space.
+is Option, on either side. Space types a space, and a digit key of the numpad types its digit.
 
 ```
 +characterkey        press a, 9, or 9 with Shift, but not 9 with Ctrl, enter or leftarrow

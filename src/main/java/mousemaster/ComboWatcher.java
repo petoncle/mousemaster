@@ -822,7 +822,7 @@ public class ComboWatcher {
 
     /** A dead key types an empty text and waits for the text after it. */
     private String pressTypedText(Key key) {
-        if (!activeKeyboardLayout.containsKey(key))
+        if (virtualKeys.contains(key))
             return null;
         String typedText =
                 activeKeyboardLayout.typedText(key, currentlyPressedComboKeys, capslockOn);

@@ -85,7 +85,7 @@ class KeyAliasCharacterTest {
     void characterkeyIsAPressThatTypesACharacter() {
         load("us-qwerty", "idle-mode.press.middle=+characterkey",
                 "idle-mode.press.left=_{leftctrl} +v");
-        for (String keyName : List.of("a", "9", "space", "enter")) {
+        for (String keyName : List.of("a", "9", "numpad9", "space", "enter")) {
             press(keyName);
             release(keyName);
         }
@@ -97,7 +97,7 @@ class KeyAliasCharacterTest {
         press("v");
         assertEquals(List.of(new Command.PressMiddle(), new Command.PressMiddle(),
                 new Command.PressMiddle(), new Command.PressMiddle(),
-                new Command.PressLeft()), ranCommands);
+                new Command.PressMiddle(), new Command.PressLeft()), ranCommands);
     }
 
     @Test
