@@ -2135,7 +2135,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void startStillScreenWait(Duration maxWaitDurationBeforeMove) {
-        if (!readsCapture(currentMode.hintMesh()))
+        if (!readsCapture(currentMode.hintMesh()) || uiElementQueryArea == null)
             return;
         screenChangeWait = null;
         if (stillScreenWait != null)

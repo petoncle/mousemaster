@@ -292,6 +292,19 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void hintsOpenWhileAWheelKeyIsHeldBeforeTheFirstScan() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.start-wheel.down=+d",
+                "idle-mode.to.text-mode=+t",
+                "text-mode.overlay.type=ui-ocr",
+                "text-mode.stop-wheel.down=-d"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath,
+                List.of(MousemasterHarness.block(0, 0, "text")));
+        harness.keys("+d wait-100 t wait-100 -d wait-1000");
+        assertEquals(1, harness.hintMesh().hints().size());
+    }
+
+    @Test
     void aNudgeByAreaWithoutAnOverlaySendsNoWheelEvent() throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.wheel.nudge-unit=area",
