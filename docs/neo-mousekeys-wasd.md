@@ -6,6 +6,7 @@
 - Press _w_, _a_, _s_, _d_ to move the mouse.
 - Press _q_ or _p_ to deactivate.
 - Press _leftalt + ;_ to show UI hints, whether mousemaster is activated or not.
+- Press _leftalt + t_ to find text, whether mousemaster is activated or not.
 
 ![neo-mousekeys-wasd layout](assets/neo-mousekeys-wasd-layout.png)
 
@@ -69,6 +70,14 @@ away from ordinary typing.
 - Undo an accidental key press with _backspace_.
 - Go back with _esc_ or _backspace_, to the mode the hints were opened from: opening them
 while mousemaster is disabled leaves it disabled.
+
+## Find Mode (_t_ in normal mode, or hold _leftalt_ then press _t_ from anywhere)
+
+- Type the text to find in the active window. Each match gets a label.
+- Type a label to move the mouse to the start of its match, and go to normal mode, where _k_ clicks it.
+- Press _enter_ for the match nearest to the mouse.
+- Delete a character with _backspace_.
+- Go back with _esc_, to the mode the search was opened from.
 
 ## Screen Selection Mode (_c_ in normal mode)
 

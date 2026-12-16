@@ -17,6 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShippedConfigurationsTest {
 
+    private static final List<String> neoMousekeysConfigurationNames =
+            List.of("neo-mousekeys-ijkl", "neo-mousekeys-wasd");
+
     @Test
     void everyShippedConfigurationParses() throws Exception {
         List<Path> files;
@@ -94,7 +97,7 @@ class ShippedConfigurationsTest {
             assertStopsAtRelease("warpd", "+leftalt c -leftalt", "l", "e", openKeys);
         for (String openKeys : List.of("v", "leftalt leftalt", "leftshift leftshift"))
             assertStopsAtRelease("mouseable", "leftctrl leftctrl", "l", "u", openKeys);
-        for (String openKeys : List.of("f", "g", "+leftalt ; -leftalt")) {
+        for (String openKeys : List.of("f", "g", "+leftalt ; -leftalt", "t")) {
             assertStopsAtRelease("neo-mousekeys-ijkl", "+leftalt e -leftalt", "l", "m", openKeys);
             assertStopsAtRelease("neo-mousekeys-wasd", "+leftalt e -leftalt", "d", "m", openKeys);
         }
@@ -123,6 +126,41 @@ class ShippedConfigurationsTest {
         assertEquals(modeNameAfterLeave, harness.modeName(), leaveKeys);
         assertEquals(new Point(105, 150), harness.mouse(), leaveKeys);
         assertEquals(List.of(), harness.leftButtonPoints(), leaveKeys);
+    }
+
+    /** The Settings of the second line starts at 165, 130. */
+    @Test
+    void theLabelOfATextFoundByNeoMousekeysPutsTheMouseOnIt() throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames)
+            for (String openKeys : List.of(
+                    "+leftalt t -leftalt", "+leftalt e -leftalt wait-200 t")) {
+                MousemasterHarness harness = harness(configurationName, List.of(
+                        MousemasterHarness.block(100, 100, "File Settings", "Sound Settings")));
+                harness.keys(openKeys + " s e t wait-500");
+                Hint hint = harness.hintMesh().hints().stream()
+                                   .filter(otherHint -> otherHint.centerY() == 130)
+                                   .findFirst().orElseThrow();
+                harness.keys(hint.keySequence().getFirst().name() + " wait-100");
+                assertEquals("normal-mode", harness.modeName(), openKeys);
+                assertEquals(new Point(165, 130), harness.mouse(), openKeys);
+            }
+    }
+
+    @Test
+    void withoutTextTheSearchOfNeoMousekeysGoesBackToTheModeBefore() throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames) {
+            MousemasterHarness harness = harness(configurationName, List.of());
+            harness.keys("+leftalt t -leftalt wait-500");
+            assertEquals("idle-mode", harness.modeName(), configurationName);
+            harness.keys("+leftalt e -leftalt wait-200 t wait-500");
+            assertEquals("normal-mode", harness.modeName(), configurationName);
+        }
+    }
+
+    @Test
+    void theAppGetsCtrlTInTheNormalModeOfNeoMousekeys() throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames)
+            assertAppGetsKeyWithCtrl(configurationName, "+leftalt e -leftalt", "t");
     }
 
     private static void assertAppGetsKeyWithCtrl(String configurationName,
