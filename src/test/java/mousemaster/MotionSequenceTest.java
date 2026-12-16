@@ -1179,6 +1179,20 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theAppGetsNoKeyThatTypesACharacter() throws IOException {
+        for (String modeKeys : List.of("", "v", "y", "/", "f")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            harness.keys(modeKeys + " . = +leftshift ; 1 = . -leftshift numpad3 numpadadd " +
+                         "numpaddecimal +rightalt 1 . -rightalt");
+            assertEquals(List.of(), harness.passedKeyEvents(), modeKeys);
+        }
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("+leftalt 1 -leftalt");
+        assertEquals(List.of("leftalt", "1", "1", "leftalt"),
+                harness.passedKeyEvents().stream().map(keyEvent -> keyEvent.key().name()).toList());
+    }
+
+    @Test
     void theAppGetsCtrlOrShiftWithAKeyThatTheVimModeDoesNotUse() throws IOException {
         for (String presses : List.of("+leftctrl +tab", "+leftctrl +3", "+leftctrl +pagedown",
                 "+leftctrl +backspace", "+leftctrl +leftshift +tab", "+leftshift +leftctrl +tab",
