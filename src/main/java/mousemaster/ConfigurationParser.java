@@ -528,6 +528,8 @@ public class ConfigurationParser {
         Set<String> initiallySetVariables = new HashSet<>();
         Map<String, ModeBuilder> modeByName = new HashMap<>();
         Map<PropertyKey, Property<?>> propertyByKey = new HashMap<>();
+        // mousemaster starts in idle-mode, also with an empty configuration.
+        modeByName.put(Mode.IDLE_MODE_NAME, new ModeBuilder(Mode.IDLE_MODE_NAME, propertyByKey));
         Set<PropertyKey> nonRootPropertyKeys = new HashSet<>();
         Set<String> modeReferences = new HashSet<>();
         Map<String, Set<String>> referencedModesByReferencerMode = new HashMap<>();

@@ -94,7 +94,9 @@ class MousemasterHarness {
     private int mouseY = screenRectangle.height() / 2;
     private int notifiedMouseX = mouseX;
     private int notifiedMouseY = mouseY;
+    private final Path configurationPath;
     private final Mousemaster mousemaster;
+    private boolean platformResetFails;
     private KeyboardManager keyboardManager;
     private HintManager hintManager;
     private MouseManager mouseManager;
@@ -111,6 +113,7 @@ class MousemasterHarness {
 
     MousemasterHarness(Path configurationPath, List<TextBlock> blocks) throws IOException {
         this.blocks = blocks;
+        this.configurationPath = configurationPath;
         MousemasterApplication.tempDirectory =
                 System.getProperty("java.io.tmpdir") + "/mousemaster-harness";
         mousemaster = new Mousemaster(configurationPath, platform(), false, true);
@@ -130,6 +133,25 @@ class MousemasterHarness {
 
     static Path configurationFile(String text) throws IOException {
         return configurationFile(List.of(text));
+    }
+
+    /** As a save of the configuration file, which the file watcher sees. */
+    void reloadConfiguration(String configuration) throws IOException {
+        Files.writeString(configurationPath, configuration);
+        try {
+            Method tryLoadConfiguration =
+                    Mousemaster.class.getDeclaredMethod("tryLoadConfiguration", boolean.class);
+            tryLoadConfiguration.setAccessible(true);
+            tryLoadConfiguration.invoke(mousemaster, true);
+        }
+        catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The next load of a configuration fails after its parse, as a bug would make it. */
+    void failNextPlatformReset() {
+        platformResetFails = true;
     }
 
     static TextBlock block(int x, int y, String... lines) {
@@ -762,6 +784,10 @@ class MousemasterHarness {
                 yield null;
             }
             case "reset" -> {
+                if (platformResetFails) {
+                    platformResetFails = false;
+                    throw new IllegalStateException("The platform reset fails");
+                }
                 reset(args);
                 yield null;
             }

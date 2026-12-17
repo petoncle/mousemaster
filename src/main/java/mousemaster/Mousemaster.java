@@ -174,28 +174,39 @@ public class Mousemaster {
     }
 
     private void tryLoadConfiguration(boolean reReadFile) {
+        Configuration previousConfiguration = configuration;
+        List<String> previousConfigurationProperties = configurationProperties;
         try {
             loadConfiguration(reReadFile);
         } catch (Exception e) {
-            logger.error(
-                    "Unable to load configuration file " + configurationPath, e);
+            logger.error("Unable to load configuration file " + configurationPath +
+                         ": the previous configuration keeps running", e);
+            if (configuration == previousConfiguration)
+                return;
+            // Past its parse, the new configuration replaced parts of the previous one.
+            configurationProperties = previousConfigurationProperties;
+            try {
+                loadConfiguration(false);
+            } catch (Exception previousConfigurationException) {
+                logger.error("Unable to load the previous configuration again",
+                        previousConfigurationException);
+            }
         }
     }
 
     private void loadConfiguration(boolean readFile) throws IOException {
         boolean reload = configuration != null;
+        List<String> properties = configurationProperties;
         if (readFile) {
-            List<String> properties;
             try (BufferedReader reader = Files.newBufferedReader(configurationPath,
                     StandardCharsets.UTF_8)) {
                 properties = PropertiesReader.readPropertiesFile(reader);
             }
             if (properties.equals(configurationProperties))
                 return;
-            configurationProperties = properties;
         }
-        configuration =
-                ConfigurationParser.parse(configurationProperties, activeKeyboardLayout);
+        configuration = ConfigurationParser.parse(properties, activeKeyboardLayout);
+        configurationProperties = properties;
         // User can override the layout. When active layout is dvorak, Windows HKL only
         // gives the language identifier, which is 0409. But it is missing the other part
         // of the layout identifier (00010409).
