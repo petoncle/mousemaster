@@ -6,8 +6,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -173,6 +175,28 @@ class ShippedConfigurationsTest {
             IndicatorLayerConfiguration layer = indicator.layerByName().get("indicator");
             return layer != null && layer.enabled();
         }));
+    }
+
+    @Test
+    void theUiHintsOfAPresetScanAgainAfterAWheelEventThatMovedTheScreen() throws IOException {
+        String[] lines = IntStream.rangeClosed(1, 80).mapToObj(number -> "line " + number)
+                                  .toArray(String[]::new);
+        for (List<String> configurationNameAndOpenKeys : List.of(
+                List.of("neru", "+leftctrl +leftshift space -leftshift -leftctrl"),
+                List.of("neo-mousekeys-ijkl", "+leftalt ; -leftalt"),
+                List.of("neo-mousekeys-wasd", "+leftalt ; -leftalt"),
+                List.of("neverclick", "+leftalt enter -leftalt"))) {
+            String configurationName = configurationNameAndOpenKeys.getFirst();
+            MousemasterHarness harness = harness(configurationName,
+                    List.of(MousemasterHarness.block(0, 0, lines)));
+            harness.keys(configurationNameAndOpenKeys.getLast() + " wait-300");
+            int detectionCount = harness.detectionCount();
+            harness.wheel();
+            harness.setBlocks(List.of(MousemasterHarness.block(0, 0,
+                    Arrays.copyOfRange(lines, 3, lines.length))));
+            harness.keys("wait-300");
+            assertEquals(detectionCount + 1, harness.detectionCount(), configurationName);
+        }
     }
 
     @Test

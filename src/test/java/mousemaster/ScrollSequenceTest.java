@@ -23,6 +23,7 @@ class ScrollSequenceTest {
             IntStream.rangeClosed(1, 15).mapToObj(number -> "line " + number).toList();
     private static final List<String> fixedPage =
             IntStream.rangeClosed(1, 80).mapToObj(number -> "line " + number).toList();
+    private static final String scanOnIsoverlaysettled = "ui-hint-mode.scan=+isoverlaysettled";
     private static final List<String> page =
             IntStream.rangeClosed(1, 200).mapToObj(number -> "line " + number).toList();
     private static final double browserNotchPixelCount = 300;
@@ -240,7 +241,8 @@ class ScrollSequenceTest {
                 "idle-mode.to.vision-mode=+t",
                 "vision-mode.overlay.type=ui-vision",
                 "vision-mode.wheel.nudge-distance=500",
-                "vision-mode.nudge-wheel.down=+d"));
+                "vision-mode.nudge-wheel.down=+d",
+                "vision-mode.scan=+isoverlaysettled"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-300");
@@ -1413,7 +1415,8 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
                 "text-mode.overlay.buffer-key-events-during-scan=true",
                 "text-mode.start-wheel.down=+n",
-                "text-mode.stop-wheel.down=-n");
+                "text-mode.stop-wheel.down=-n",
+                "text-mode.scan=+isoverlaysettled");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 +n wait-200 -n wait-600");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
@@ -1484,7 +1487,8 @@ class ScrollSequenceTest {
                 "text-mode.overlay.buffer-key-events-during-scan=true",
                 "text-mode.mouse.smooth-jump-velocity=1000",
                 "text-mode.macro.click=+c -> @move-to.overlay-center @press.left @release.left",
-                "text-mode.to.idle-mode=+m"));
+                "text-mode.to.idle-mode=+m",
+                "text-mode.scan=+isoverlaysettled"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(26, 5));
@@ -1726,7 +1730,8 @@ class ScrollSequenceTest {
     @Test
     void aScanThatFindsNothingRunsOnlyTheReleaseOfAKeyPressedBeforeTheWait() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true");
+                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.scan=+isoverlaysettled");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 +x");
         harness.setBlocks(List.of());
@@ -2430,7 +2435,7 @@ class ScrollSequenceTest {
 
     @Test
     void anAccessibilityOverlayScansAfterAWheelEventThatMovedTheScreen() throws IOException {
-        MousemasterHarness harness = accessibilityHarness();
+        MousemasterHarness harness = accessibilityHarness(scanOnIsoverlaysettled);
         int queryCount = harness.uiAutomationQueryCount();
         harness.wheel();
         harness.keys("wait-600");
@@ -2444,9 +2449,90 @@ class ScrollSequenceTest {
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
     }
 
+    /** The configuration does not scan on isoverlaysettled. */
+    @Test
+    void aWheelEventPressesIsoverlaysettledOnceTheMovedScreenIsStill() throws IOException {
+        MousemasterHarness harness = accessibilityHarness();
+        int queryCount = harness.uiAutomationQueryCount();
+        harness.wheel();
+        harness.keys("wait-16");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+        assertEquals(queryCount, harness.uiAutomationQueryCount());
+        harness.wheel();
+        harness.keys("wait-16");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+    }
+
+    /** The second nudge scrolls the page again. */
+    @Test
+    void aWheelNudgeInAnAccessibilityOverlayPressesIsoverlaysettled() throws IOException {
+        MousemasterHarness harness = accessibilityNudgeHarness(page);
+        harness.keys("f5 wait-1500");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+        harness.keys("f5 wait-16");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+        harness.keys("wait-1500");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+    }
+
+    /** The page of 20 lines does not scroll. */
+    @Test
+    void aWheelNudgeThatScrollsNothingPressesNoIsoverlaysettled() throws IOException {
+        MousemasterHarness harness = accessibilityNudgeHarness(page.subList(0, 20));
+        harness.keys("f5 wait-1500");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+    }
+
+    @Test
+    void aModeWithAnotherOverlayReleasesIsoverlaysettled() throws IOException {
+        MousemasterHarness harness = accessibilityHarness("ui-hint-mode.to.grid-mode=+f4",
+                "grid-mode.overlay.type=grid", "grid-mode.to.idle-mode=+esc");
+        harness.wheel();
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+        harness.keys("f4 wait-100");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+    }
+
+    @Test
+    void theTextHintsScanAgainAfterAWheelEventThatMovedTheScreen() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of(block(fixedPage)));
+        harness.keys("+leftctrl +leftshift t -leftshift -leftctrl wait-300");
+        assertEquals("vim-text-hint-mode", harness.modeName());
+        int detectionCount = harness.detectionCount();
+        harness.wheel();
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** The page shows before the first scan. */
+    private static MousemasterHarness accessibilityNudgeHarness(List<String> lines)
+            throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.to.ui-hint-mode=+f1",
+                "ui-hint-mode.overlay.type=ui-accessibility",
+                "ui-hint-mode.overlay.area=active-window",
+                "ui-hint-mode.overlay.selection-keys=a b",
+                "ui-hint-mode.wheel.nudge-unit=pixel",
+                "ui-hint-mode.wheel.nudge-distance=150",
+                "ui-hint-mode.nudge-wheel.down=+f5"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(lines, browserNotchPixelCount, false);
+        harness.moveMouse(center(5, 5));
+        harness.keys("f1 wait-100");
+        return harness;
+    }
+
     @Test
     void anAccessibilityOverlayScansAfterAWheelNudge() throws IOException {
-        MousemasterHarness harness = accessibilityHarness("ui-hint-mode.wheel.nudge-unit=pixel",
+        MousemasterHarness harness = accessibilityHarness(scanOnIsoverlaysettled,
+                "ui-hint-mode.wheel.nudge-unit=pixel",
                 "ui-hint-mode.wheel.nudge-distance=150", "ui-hint-mode.nudge-wheel.down=+f5");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(26, 5));
@@ -2458,7 +2544,8 @@ class ScrollSequenceTest {
     /** The wait of the wheel event in the window does not scan the screen. */
     @Test
     void anotherAccessibilityQueryDropsTheWaitOfAWheelEvent() throws IOException {
-        MousemasterHarness harness = accessibilityHarness("ui-hint-mode.to.screen-hint-mode=+f4",
+        MousemasterHarness harness = accessibilityHarness(scanOnIsoverlaysettled,
+                "ui-hint-mode.to.screen-hint-mode=+f4",
                 "screen-hint-mode.overlay.type=ui-accessibility",
                 "screen-hint-mode.overlay.area=active-screen",
                 "screen-hint-mode.overlay.selection-keys=a b",
@@ -2473,7 +2560,7 @@ class ScrollSequenceTest {
 
     @Test
     void anAccessibilityOverlayScansOnIsoverlaysettledAfterAMoveOfItsArea() throws IOException {
-        MousemasterHarness harness = accessibilityHarness();
+        MousemasterHarness harness = accessibilityHarness(scanOnIsoverlaysettled);
         int queryCount = harness.uiAutomationQueryCount();
         harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
@@ -2485,7 +2572,7 @@ class ScrollSequenceTest {
     @Test
     void anAccessibilityOverlayScansAfterAWheelEventThatChangedTheAreaOutsideTheBand()
             throws IOException {
-        MousemasterHarness harness = accessibilityHarness();
+        MousemasterHarness harness = accessibilityHarness(scanOnIsoverlaysettled);
         int queryCount = harness.uiAutomationQueryCount();
         List<String> editedPage = new ArrayList<>(fixedPage);
         editedPage.set(2, "line x");
@@ -2498,7 +2585,7 @@ class ScrollSequenceTest {
     /** The first click changes nothing. The scan finds no element: the hint before stays. */
     @Test
     void anAccessibilityOverlayScansOnIsoverlaysettledAfterAClick() throws IOException {
-        MousemasterHarness harness = accessibilityHarness();
+        MousemasterHarness harness = accessibilityHarness(scanOnIsoverlaysettled);
         int queryCount = harness.uiAutomationQueryCount();
         harness.setUiAutomationElements(List.of());
         harness.keys("f2 wait-600");
@@ -2519,8 +2606,7 @@ class ScrollSequenceTest {
                 "ui-hint-mode.overlay.area=active-window",
                 "ui-hint-mode.overlay.selection-keys=a b",
                 "ui-hint-mode.press.left=+f2",
-                "ui-hint-mode.release.left=-f2",
-                "ui-hint-mode.scan=+isoverlaysettled"));
+                "ui-hint-mode.release.left=-f2"));
         lines.addAll(List.of(properties));
         Path configurationPath = MousemasterHarness.configurationFile(lines);
         MousemasterHarness harness =
@@ -2563,7 +2649,8 @@ class ScrollSequenceTest {
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.start-wheel.down=+n",
                 "text-mode.stop-wheel.down=-n",
-                "text-mode.mouse.smooth-jump-enabled=false"));
+                "text-mode.mouse.smooth-jump-enabled=false",
+                "text-mode.scan=+isoverlaysettled"));
         MousemasterHarness harness =
                 new MousemasterHarness(configurationPath, List.of(block(fixedPage)));
         harness.keys("t wait-100");

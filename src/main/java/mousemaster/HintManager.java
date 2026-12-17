@@ -147,6 +147,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Future<DesktopCapture> lastAccessibilityScanCapture =
             CompletableFuture.completedFuture(null);
     private StillScreenWait stillScreenWait;
+    /** The next scan reads the text that the wheel event moved. */
+    private boolean areaSettledAfterWheel;
     private Rectangle stillScreenWaitArea;
     private ScreenChangeWait screenChangeWait;
     private Rectangle screenChangeWaitArea;
@@ -539,7 +541,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void scan() {
-        scan(false);
+        scan(areaSettledAfterWheel);
     }
 
     private void scan(boolean afterWheel) {
@@ -549,9 +551,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (pendingUiHintQuery != null && pendingUiHintQuery.future() != null)
             pendingUiHintQuery.future().cancel(false);
         pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter,
-                afterWheel,
-                afterWheel || screenChangeWait != null && screenChangeWait.moved());
+                afterWheel, afterWheel || screenChangeWait != null && screenChangeWait.moved());
         screenChangeWait = null;
+        areaSettledAfterWheel = false;
     }
 
     public void moveTargetToMouse() {
@@ -1632,6 +1634,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!sameUiElementQuery && currentMode != null && showsUiHints(currentMode.hintMesh())) {
             stillScreenWait = null;
             screenChangeWait = null;
+            areaSettledAfterWheel = false;
             overlayScanFailed = false;
             stopWheelNudge();
         }
@@ -2134,6 +2137,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!showsUiHints(currentMode.hintMesh()) || uiElementQueryArea == null)
             return;
         screenChangeWait = null;
+        areaSettledAfterWheel = false;
         if (stillScreenWait != null)
             stillScreenWait.restart(clock.now());
         else {
@@ -2427,6 +2431,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             startStillScreenWait(StillScreenWait.maxWaitDuration);
         else {
             screenChangeWait = null;
+            areaSettledAfterWheel = false;
             stillScreenWaitArea = window;
             stillScreenWait =
                     new StillScreenWait(windowBand, clock.now(), StillScreenWait.maxWaitDuration);
@@ -2490,8 +2495,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (viewportFound)
                 viewportNudge = wheelNudge;
             wheelNudge = null;
-            if (!readsText(currentMode.hintMesh()) && showsUiHints(currentMode.hintMesh()))
-                scanAfterWheel();
+            if (!readsText(currentMode.hintMesh()) && showsUiHints(currentMode.hintMesh()) &&
+                areaChangedSinceScan())
+                areaSettledAfterWheel = true;
         }
     }
 
@@ -2590,13 +2596,14 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean overlayStale() {
-        return (stillScreenWait != null || screenChangeWait != null && screenChangeWait.moved() ||
+        return (stillScreenWait != null || areaSettledAfterWheel ||
+                screenChangeWait != null && screenChangeWait.moved() ||
                 pendingUiHintQuery != null && pendingUiHintQuery.overlayStale()) &&
                showsUiHints(currentMode.hintMesh());
     }
 
     public boolean overlaySettled() {
-        return screenChangeWait != null && screenChangeWait.settled();
+        return areaSettledAfterWheel || screenChangeWait != null && screenChangeWait.settled();
     }
 
     public void inputSentToApp() {
@@ -2673,8 +2680,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (wheelNudge != null && !readsText(currentMode.hintMesh()))
             advanceWheelNudge(state == StillScreenWait.State.UNCHANGED ? new Offset(0, 0) :
                     windowTextOffset());
-        else if (state == StillScreenWait.State.MOVED || areaChangedSinceScan())
-            scanAfterWheel();
+        else if (state == StillScreenWait.State.MOVED || areaChangedSinceScan()) {
+            // These commands end with the new text.
+            boolean measuredScrollRunning = wheelNudge != null || remainingNudge != null;
+            if (measuredScrollRunning)
+                scanAfterWheel();
+            else
+                areaSettledAfterWheel = true;
+        }
         else if (wheelNudge != null)
             advanceWheelNudge(new Offset(0, 0));
         runRemainingNudge();

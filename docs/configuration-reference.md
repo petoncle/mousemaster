@@ -1306,9 +1306,11 @@ ui-hint-mode.to.normal-mode=_{isoverlayempty}
 If a later scan finds no element, or fails, the hints of the scan before stay. `isoverlayscanfailed`
 is pressed until the next scan ends, or until a mode with another overlay or no overlay starts.
 
-After a wheel event, the overlay scans again when the screen is still. A wheel event comes from a
-wheel command, or on Windows from the mouse wheel. The built-in virtual key `isoverlaystale` is
-pressed from the wheel event until the scan ends, or until the wait ends with no scan.
+After a wheel event, the overlay waits for the screen to be still. A wheel event comes from a wheel
+command, or on Windows from the mouse wheel. The overlay does not scan by itself: when the screen is
+still, and the area differs from the last scan, `isoverlaysettled` is pressed, as after a click
+(see below). The built-in virtual key `isoverlaystale` is pressed from the wheel event until the
+next scan ends, or until the wait ends with no change.
 
 - Each 40 ms, the overlay captures a band across the middle of its area. Each row of the band is
   divided into ten chunks.
@@ -1317,15 +1319,19 @@ pressed from the wheel event until the scan ends, or until the wait ends with no
 - The screen is still when it does not move in two captures in a row. The overlay waits 500 ms at
   most for the move, then 500 ms at most for the still screen.
 - After one more wheel event, the screen must move again from the last capture.
-- If the band does not move in 500 ms, the overlay compares all its area with the last scan. It
-  scans again only if the area changed. One character that changed is a change.
+- If the band does not move in 500 ms, the overlay compares all its area with the last scan. One
+  character that changed is a change.
+- In a `ui-ocr` overlay, the commands that scroll to reach a place scan by themselves when the
+  screen is still: they end with the new text. They are `nudge-wheel`, `wheel-to`, a nudge with
+  `nudge-scrolls-at-last-cell`, and a `cycle-next` or `cycle-previous` that scrolls to a saved
+  position.
 
 After a click, a key press that the app gets, or a move of the overlay area, the overlay waits for
 its area to change, then to be still. A click comes from a press or a release command, or on Windows
 from a mouse button. A key comes from the keyboard or from a macro. The overlay does not scan by
 itself: the built-in virtual key `isoverlaysettled` is pressed when the area settles: it is still,
-and it differs from the last scan. It stays pressed until the next scan starts. The configuration
-scans on it:
+and it differs from the last scan. It stays pressed until the next scan starts, the next wheel
+event, or a mode with another overlay or no overlay. The configuration scans on it:
 
 ```properties
 text-mode.scan=+isoverlaysettled
@@ -1345,14 +1351,15 @@ text-mode.scan=+isoverlaysettled
   next scan ends. A smaller change, as a blinking caret or one edited line, does not, and its scan
   does not either.
 - A click or a key press during the wait after a wheel event starts no other wait: the wait after
-  the wheel event scans if the area changed.
+  the wheel event presses `isoverlaysettled` if the area changed.
 - A scan that starts during the wait, such as the scan of a `scan` command, ends the wait: that
   scan reads the area as it is.
 
 **`buffer-key-events-during-scan`**: If `true`, the key events wait in a buffer during the first
 scan of a mode, and while `isoverlaystale` is pressed: after a wheel event, or after a big change of
-the area, until the scan ends or the wait ends with no scan. They then run in order, and the app
-gets each one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the
+the area, until the next scan ends or the wait ends with no change. Without a scan on
+`isoverlaysettled`, they wait until the next scan. They then run in order, and the app gets each
+one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the
 last scan found no element, or failed, the key presses in the buffer are dropped. The release of a
 key that was down before the wait still runs. Default: `false`.
 
