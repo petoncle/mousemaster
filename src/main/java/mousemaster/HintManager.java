@@ -148,7 +148,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             CompletableFuture.completedFuture(null);
     private StillScreenWait stillScreenWait;
     /** The next scan reads the text that the wheel event moved. */
-    private boolean areaSettledAfterWheel;
+    private boolean screenSettledAfterWheel;
     private Rectangle stillScreenWaitArea;
     private ScreenChangeWait screenChangeWait;
     private Rectangle screenChangeWaitArea;
@@ -541,7 +541,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void scan() {
-        scan(areaSettledAfterWheel);
+        scan(screenSettledAfterWheel);
     }
 
     private void scan(boolean afterWheel) {
@@ -553,7 +553,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter,
                 afterWheel, afterWheel || screenChangeWait != null && screenChangeWait.moved());
         screenChangeWait = null;
-        areaSettledAfterWheel = false;
+        screenSettledAfterWheel = false;
     }
 
     public void moveTargetToMouse() {
@@ -1634,7 +1634,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!sameUiElementQuery && currentMode != null && showsUiHints(currentMode.hintMesh())) {
             stillScreenWait = null;
             screenChangeWait = null;
-            areaSettledAfterWheel = false;
+            screenSettledAfterWheel = false;
             overlayScanFailed = false;
             stopWheelNudge();
         }
@@ -2137,7 +2137,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!showsUiHints(currentMode.hintMesh()) || uiElementQueryArea == null)
             return;
         screenChangeWait = null;
-        areaSettledAfterWheel = false;
+        screenSettledAfterWheel = false;
         if (stillScreenWait != null)
             stillScreenWait.restart(clock.now());
         else {
@@ -2431,7 +2431,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             startStillScreenWait(StillScreenWait.maxWaitDuration);
         else {
             screenChangeWait = null;
-            areaSettledAfterWheel = false;
+            screenSettledAfterWheel = false;
             stillScreenWaitArea = window;
             stillScreenWait =
                     new StillScreenWait(windowBand, clock.now(), StillScreenWait.maxWaitDuration);
@@ -2497,7 +2497,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             wheelNudge = null;
             if (!readsText(currentMode.hintMesh()) && showsUiHints(currentMode.hintMesh()) &&
                 areaChangedSinceScan())
-                areaSettledAfterWheel = true;
+                screenSettledAfterWheel = true;
         }
     }
 
@@ -2596,14 +2596,14 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean overlayStale() {
-        return (stillScreenWait != null || areaSettledAfterWheel ||
+        return (stillScreenWait != null || screenSettledAfterWheel ||
                 screenChangeWait != null && screenChangeWait.moved() ||
                 pendingUiHintQuery != null && pendingUiHintQuery.overlayStale()) &&
                showsUiHints(currentMode.hintMesh());
     }
 
-    public boolean overlaySettled() {
-        return areaSettledAfterWheel || screenChangeWait != null && screenChangeWait.settled();
+    public boolean screenSettled() {
+        return screenSettledAfterWheel || screenChangeWait != null && screenChangeWait.settled();
     }
 
     public void inputSentToApp() {
@@ -2686,7 +2686,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (measuredScrollRunning)
                 scanAfterWheel();
             else
-                areaSettledAfterWheel = true;
+                screenSettledAfterWheel = true;
         }
         else if (wheelNudge != null)
             advanceWheelNudge(new Offset(0, 0));

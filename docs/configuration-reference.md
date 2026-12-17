@@ -1308,7 +1308,7 @@ is pressed until the next scan ends, or until a mode with another overlay or no 
 
 After a wheel event, the overlay waits for the screen to be still. A wheel event comes from a wheel
 command, or on Windows from the mouse wheel. The overlay does not scan by itself: when the screen is
-still, and the area differs from the last scan, `isoverlaysettled` is pressed, as after a click
+still, and the area differs from the last scan, `isscreensettled` is pressed, as after a click
 (see below). The built-in virtual key `isoverlaystale` is pressed from the wheel event until the
 next scan ends, or until the wait ends with no change.
 
@@ -1329,12 +1329,12 @@ next scan ends, or until the wait ends with no change.
 After a click, a key press that the app gets, or a move of the overlay area, the overlay waits for
 its area to change, then to be still. A click comes from a press or a release command, or on Windows
 from a mouse button. A key comes from the keyboard or from a macro. The overlay does not scan by
-itself: the built-in virtual key `isoverlaysettled` is pressed when the area settles: it is still,
+itself: the built-in virtual key `isscreensettled` is pressed when the area settles: it is still,
 and it differs from the last scan. It stays pressed until the next scan starts, the next wheel
 event, or a mode with another overlay or no overlay. The configuration scans on it:
 
 ```properties
-text-mode.scan=+isoverlaysettled
+text-mode.scan=+isscreensettled
 ```
 
 - Each 40 ms, the overlay captures a thumbnail of its area, at an eighth of the size of the capture
@@ -1351,14 +1351,14 @@ text-mode.scan=+isoverlaysettled
   next scan ends. A smaller change, as a blinking caret or one edited line, does not, and its scan
   does not either.
 - A click or a key press during the wait after a wheel event starts no other wait: the wait after
-  the wheel event presses `isoverlaysettled` if the area changed.
+  the wheel event presses `isscreensettled` if the area changed.
 - A scan that starts during the wait, such as the scan of a `scan` command, ends the wait: that
   scan reads the area as it is.
 
 **`buffer-key-events-during-scan`**: If `true`, the key events wait in a buffer during the first
 scan of a mode, and while `isoverlaystale` is pressed: after a wheel event, or after a big change of
 the area, until the next scan ends or the wait ends with no change. Without a scan on
-`isoverlaysettled`, they wait until the next scan. They then run in order, and the app gets each
+`isscreensettled`, they wait until the next scan. They then run in order, and the app gets each
 one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the
 last scan found no element, or failed, the key presses in the buffer are dropped. The release of a
 key that was down before the wait still runs. Default: `false`.

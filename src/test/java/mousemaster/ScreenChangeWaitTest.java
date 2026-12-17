@@ -97,7 +97,7 @@ class ScreenChangeWaitTest {
         assertTrue(screenChangeWait.moved());
     }
 
-    /** isoverlaysettled stays pressed until a scan starts, even after another input. */
+    /** isscreensettled stays pressed until a scan starts, even after another input. */
     @Test
     void anotherInputDoesNotStartASettledWaitAgain() {
         ScreenChangeWait screenChangeWait = new ScreenChangeWait(page, at(0));
