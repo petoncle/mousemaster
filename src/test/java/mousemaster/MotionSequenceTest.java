@@ -1223,6 +1223,19 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theAppGetsALetterWithWinOrAlt() throws IOException {
+        for (String modifier : List.of("leftwin", "rightwin", "leftalt")) {
+            MousemasterHarness harness = open(prose, 0, 4);
+            Point target = harness.target();
+            harness.keys("+" + modifier + " h -" + modifier);
+            assertEquals(List.of(modifier, "h", "h", modifier),
+                    harness.passedKeyEvents().stream()
+                           .map(keyEvent -> keyEvent.key().name()).toList(), modifier);
+            assertEquals(target, harness.target(), modifier);
+        }
+    }
+
+    @Test
     void theAppGetsCtrlOrShiftWithAKeyThatTheVimModeDoesNotUse() throws IOException {
         for (String presses : List.of("+leftctrl +tab", "+leftctrl +3", "+leftctrl +pagedown",
                 "+leftctrl +backspace", "+leftctrl +leftshift +tab", "+leftshift +leftctrl +tab",

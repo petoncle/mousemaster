@@ -48,8 +48,9 @@ Use **left Ctrl** for Ctrl commands. Capitals mean Shift. Numpad digits and Ente
   In `NORMAL` with no pending command, `ZZ` and `ZQ` also exit.
 - **`Ctrl+C` stops a running command.** In normal or visual mode with no pending command,
   it acts like `Esc`. In a search field it copies text.
-- In normal and visual modes, the keys that type text control the target. Shortcuts such as `Ctrl+Tab`, `Ctrl+3`
-  and `Shift+Tab` reach the app. You can hold Ctrl through `Ctrl+Tab` and `Ctrl+D` to scroll the new tab.
+- In normal and visual modes, the keys that type text control the target. Shortcuts such as
+  `Ctrl+Tab`, `Shift+Tab`, `Alt+F` and `Win+D` reach the app, and `Cmd+W` on macOS. You can hold
+  Ctrl through `Ctrl+Tab` and `Ctrl+D` to scroll the new tab.
 
 ## Read the screen
 
