@@ -16,6 +16,9 @@ public interface ApplicationServices extends Library {
     int cgRectType = 3;
     int cfRangeType = 4;
 
+    /** Shows no prompt. */
+    boolean AXIsProcessTrusted();
+
     Pointer AXUIElementCreateApplication(int processId);
 
     Pointer AXUIElementCreateSystemWide();

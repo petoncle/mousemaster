@@ -105,6 +105,7 @@ public class MacosPlatform implements Platform {
     private Thread hidThread;
     private Pointer injectedKeyHook;
     private CoreGraphics.EventTapCallback injectedKeyHookCallback;
+    private double injectedKeyHookCheckTimer;
     private Thread simulationThread;
     private volatile boolean grabbed;
     /** Read by the hid thread, which regrabs a released library if it misses the write. */
@@ -186,6 +187,7 @@ public class MacosPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         updateGrabPaused(delta);
+        updateInjectedKeyHook(delta);
         updateCapslock();
         for (Driverkit.DKEvent unmapped; (unmapped = unmappedEventQueue.poll()) != null;)
             Driverkit.INSTANCE.send_key(unmapped);
@@ -217,6 +219,21 @@ public class MacosPlatform implements Platform {
                 "Releasing the keyboard: the screen is locked or another user has the console");
         Driverkit.INSTANCE.release_input_only();
         keyboardManager.reset();
+    }
+
+    /** The Accessibility permission can come after the start. */
+    private void updateInjectedKeyHook(double delta) {
+        if (ignoreInjectedEvents || injectedKeyHook != null)
+            return;
+        injectedKeyHookCheckTimer -= delta;
+        if (injectedKeyHookCheckTimer > 0)
+            return;
+        injectedKeyHookCheckTimer = 0.2d;
+        if (!ApplicationServices.INSTANCE.AXIsProcessTrusted())
+            return;
+        installInjectedKeyHook();
+        if (injectedKeyHook != null)
+            logger.info("Reading the keys that other apps send");
     }
 
     /** The press that toggles Caps Lock still reads the old state: the key reaches macOS after. */
@@ -329,8 +346,12 @@ public class MacosPlatform implements Platform {
         overlay.setMessagePump(QtManager::processEvents);
         if (hidThread == null)
             startHidThread();
-        if (injectedKeyHookCallback == null && !ignoreInjectedEvents)
+        if (injectedKeyHookCallback == null && !ignoreInjectedEvents) {
             installInjectedKeyHook();
+            if (injectedKeyHook == null)
+                logger.info("Unable to read the keys that other apps send, mousemaster needs " +
+                            "the Accessibility permission");
+        }
         if (simulationKeyEvents != null && simulationThread == null)
             simulationThread = startSimulationThread(simulationKeyEvents, keyEventQueue::add);
     }
@@ -403,11 +424,8 @@ public class MacosPlatform implements Platform {
                 CoreGraphics.headInsertEventTap, CoreGraphics.eventTapOptionDefault,
                 1L << CoreGraphics.keyDown | 1L << CoreGraphics.keyUp |
                 1L << CoreGraphics.flagsChanged, injectedKeyHookCallback, null);
-        if (injectedKeyHook == null) {
-            logger.info("Unable to read the keys that other apps send, mousemaster needs " +
-                        "the Accessibility permission");
+        if (injectedKeyHook == null)
             return;
-        }
         CoreFoundation coreFoundation = CoreFoundation.INSTANCE;
         coreFoundation.CFRunLoopAddSource(coreFoundation.CFRunLoopGetMain(),
                 coreFoundation.CFMachPortCreateRunLoopSource(null, injectedKeyHook, 0),
