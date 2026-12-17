@@ -231,6 +231,8 @@ public class MacosPlatform implements Platform {
             if (keyboardManager.keyEvent(keyEvent))
                 return;
         }
+        // First the keys that the macros of this event queued: the Ctrl of Ctrl+Tab before the Tab.
+        keyboard.sendQueuedMoves();
         keyboard.send(keyEvent.key(), keyEvent.isPress());
         // Released at once: macOS repeats a key that the sink holds, and the app that
         // posted this key already sends its own repeats.

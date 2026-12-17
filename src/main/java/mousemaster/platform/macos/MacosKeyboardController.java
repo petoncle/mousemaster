@@ -89,6 +89,10 @@ public class MacosKeyboardController implements KeyboardController {
 
     @Override
     public void update(double delta) {
+        sendQueuedMoves();
+    }
+
+    public void sendQueuedMoves() {
         for (ResolvedMacroMove move : sendInputQueue)
             send(move);
         sendInputQueue.clear();
