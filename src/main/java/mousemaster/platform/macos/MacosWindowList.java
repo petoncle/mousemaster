@@ -26,7 +26,7 @@ public final class MacosWindowList {
     private static final int menuBarExtraLayer =
             CoreGraphics.INSTANCE.CGWindowLevelForKey(CoreGraphics.statusWindowLevelKey);
 
-    public record OnScreenWindow(int processId, Rectangle bounds) {
+    public record OnScreenWindow(int processId, Rectangle rectangle) {
     }
 
     private MacosWindowList() {
@@ -84,10 +84,10 @@ public final class MacosWindowList {
                 Pointer window = coreFoundation.CFArrayGetValueAtIndex(list, index);
                 if (integer(window, layerKey) != 0)
                     continue;
-                Rectangle bounds = bounds(window);
-                if (bounds == null)
+                Rectangle rectangle = rectangle(window);
+                if (rectangle == null)
                     continue;
-                windows.add(new OnScreenWindow(integer(window, ownerProcessIdKey), bounds));
+                windows.add(new OnScreenWindow(integer(window, ownerProcessIdKey), rectangle));
             }
             return windows;
         }
@@ -112,7 +112,7 @@ public final class MacosWindowList {
                 if (integer(window, ownerProcessIdKey) != processId || layer == menuBarLayer ||
                     layer == menuBarExtraLayer)
                     continue;
-                Rectangle popupRectangle = bounds(window);
+                Rectangle popupRectangle = rectangle(window);
                 if (popupRectangle != null)
                     popupRectangles.add(popupRectangle);
             }
@@ -123,12 +123,13 @@ public final class MacosWindowList {
         }
     }
 
-    private static Rectangle bounds(Pointer window) {
+    /** The window server gives points, as the accessibility API does. */
+    private static Rectangle rectangle(Pointer window) {
         Pointer bounds = coreFoundation.CFDictionaryGetValue(window, boundsKey);
         if (bounds == null)
             return null;
-        return new Rectangle((int) real(bounds, xKey), (int) real(bounds, yKey),
-                (int) real(bounds, widthKey), (int) real(bounds, heightKey));
+        return MacosScreens.pixelRectangle(real(bounds, xKey), real(bounds, yKey),
+                real(bounds, widthKey), real(bounds, heightKey));
     }
 
     private static int integer(Pointer dictionary, Pointer key) {

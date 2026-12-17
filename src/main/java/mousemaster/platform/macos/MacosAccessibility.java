@@ -139,12 +139,7 @@ public final class MacosAccessibility {
             int[] windowId = new int[1];
             if (applicationServices._AXUIElementGetWindow(window, windowId) != 0)
                 return List.of();
-            return MacosWindowList.popupRectangles(windowId[0], frontmostProcessId())
-                                  .stream()
-                                  .map(popupRectangle -> MacosScreens.pixelRectangle(
-                                          popupRectangle.x(), popupRectangle.y(),
-                                          popupRectangle.width(), popupRectangle.height()))
-                                  .toList();
+            return MacosWindowList.popupRectangles(windowId[0], frontmostProcessId());
         }
         finally {
             coreFoundation.CFRelease(window);
