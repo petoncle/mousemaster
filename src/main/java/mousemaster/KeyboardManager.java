@@ -253,8 +253,8 @@ public class KeyboardManager {
 
     /** The platform ate these key events: the OS gets what they give it from mousemaster. */
     private void replayBufferedKeyEvents() {
-        boolean pressesDropped = keyEventsWaitingForScan &&
-                !hintManager.bufferingKeyEvents() && hintManager.overlayScanFailed();
+        boolean pressesDropped = keyEventsWaitingForScan && !hintManager.bufferingKeyEvents() &&
+                hintManager.lastScanFoundNoElement();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
                !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
                !registerPlayRunning()) {
@@ -276,8 +276,8 @@ public class KeyboardManager {
         return handlingKeyEvent;
     }
 
-    /** A key event waits for the hints that it acts on: those of a build, or those of the scan
-     *  after a wheel event. */
+    /** A key event waits for the hints that it acts on: those of a build, or those of a scan
+     *  that buffer-key-events-during-scan waits for. */
     public boolean waitingForHints() {
         return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
     }

@@ -2646,9 +2646,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         return overlayScanFailed;
     }
 
+    public boolean lastScanFoundNoElement() {
+        return overlayScanFailed || lastUiElements.isEmpty();
+    }
+
     public boolean bufferingKeyEvents() {
-        return overlayStale() && !mouseManager.wheeling() &&
-               currentMode.hintMesh().bufferKeyEventsDuringScan();
+        return (overlayStale() || firstScanOfMode && pendingUiHintQuery != null) &&
+               !mouseManager.wheeling() && currentMode.hintMesh().bufferKeyEventsDuringScan();
     }
 
     private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {

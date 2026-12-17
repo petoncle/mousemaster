@@ -1341,12 +1341,12 @@ text-mode.scan=+isoverlaysettled
 - A scan that starts during the wait, such as the scan of a `scan` command, ends the wait: that
   scan reads the area as it is.
 
-**`buffer-key-events-during-scan`**: If `true`, the key events wait in a buffer while
-`isoverlaystale` is pressed: after a wheel event, or after a big change of the area, until the scan
-ends or the wait ends with no scan. They then run in order, and the app gets each
-one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the last
-scan found no element, or failed, the key presses in the buffer are dropped. The release of a key
-that was down before the wait still runs. Default: `false`.
+**`buffer-key-events-during-scan`**: If `true`, the key events wait in a buffer during the first
+scan of a mode, and while `isoverlaystale` is pressed: after a wheel event, or after a big change of
+the area, until the scan ends or the wait ends with no scan. They then run in order, and the app
+gets each one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the
+last scan found no element, or failed, the key presses in the buffer are dropped. The release of a
+key that was down before the wait still runs. Default: `false`.
 
 **`ui-element-box-*`**: The box of each element, behind its hint box. These properties are the same
 as the `box-*` properties (see [Hint appearance](#hint-appearance)):

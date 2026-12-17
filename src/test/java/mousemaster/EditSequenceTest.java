@@ -64,6 +64,25 @@ class EditSequenceTest {
     }
 
     @Test
+    void aKeyRightAfterEscapeWaitsForTheScan() throws IOException {
+        MousemasterHarness fastHarness = open(lines, 0, 4);
+        fastHarness.keys("i x wait-100 esc j wait-200");
+        MousemasterHarness slowHarness = open(lines, 0, 4);
+        slowHarness.keys("i x wait-100 esc wait-200 j wait-200");
+        assertEquals(slowHarness.target(), fastHarness.target());
+    }
+
+    @Test
+    void aKeyRightAfterEscapeIsDroppedWhenTheScanFindsNoText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x wait-100");
+        harness.setBlocks(List.of());
+        harness.keys("esc j wait-200");
+        assertEquals("idle-mode", harness.modeName());
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
     void insertIsI() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("insert x wait-100");
