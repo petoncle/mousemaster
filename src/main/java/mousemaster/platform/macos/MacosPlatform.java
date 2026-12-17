@@ -75,13 +75,11 @@ public class MacosPlatform implements Platform {
     private final boolean ignoreInjectedEvents;
     private final String grabbedDeviceProduct;
     private final String simulationKeyEvents;
-    /** wait_key blocks on its own thread, so events are handed to the loop thread. */
-    private final LinkedBlockingDeque<KeyEvent> keyEventQueue = new LinkedBlockingDeque<>();
+    /** Separate queues can send the release of Fn before the key pressed with it. */
+    private final LinkedBlockingDeque<KeyboardInput> keyboardInputQueue =
+            new LinkedBlockingDeque<>();
     private final ArrayDeque<KeyEvent> injectedKeyEventQueue = new ArrayDeque<>();
     private final Set<Key> injectedPressedModifierKeys = new HashSet<>();
-    /** An event no key maps to, a media key for instance, which is passed on as it is. */
-    private final LinkedBlockingDeque<Driverkit.DKEvent> unmappedEventQueue =
-            new LinkedBlockingDeque<>();
     private MouseManager mouseManager;
     private KeyboardManager keyboardManager;
     private MacroPlayer macroPlayer;
@@ -182,10 +180,13 @@ public class MacosPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         updateGrabPaused(delta);
-        for (Driverkit.DKEvent unmapped; (unmapped = unmappedEventQueue.poll()) != null;)
-            Driverkit.INSTANCE.send_key(unmapped);
-        for (KeyEvent keyEvent; (keyEvent = keyEventQueue.poll()) != null;)
-            keyEvent(keyEvent, false);
+        for (KeyboardInput input; (input = keyboardInputQueue.poll()) != null;) {
+            switch (input) {
+                case MappedKeyboardInput(KeyEvent event) -> keyEvent(event, false);
+                case UnmappedKeyboardInput(Driverkit.DKEvent event) ->
+                        Driverkit.INSTANCE.send_key(event);
+            }
+        }
         for (KeyEvent keyEvent; (keyEvent = injectedKeyEventQueue.poll()) != null;)
             keyEvent(keyEvent, true);
         keyboard.update(delta);
@@ -260,9 +261,9 @@ public class MacosPlatform implements Platform {
                 indicatorManager.animating() || hintManager.waitingForUiElements() ||
                 hintManager.hotspotsMoving() || overlay.hintMeshBuildPending() ||
                 macroPlayer.playingParallel() ? 1 : 10;
-        KeyEvent keyEvent = keyEventQueue.poll(sleepMillis, TimeUnit.MILLISECONDS);
-        if (keyEvent != null)
-            keyEventQueue.addFirst(keyEvent);
+        KeyboardInput input = keyboardInputQueue.poll(sleepMillis, TimeUnit.MILLISECONDS);
+        if (input != null)
+            keyboardInputQueue.addFirst(input);
         objectiveC.objc_autoreleasePoolPop(autoreleasePool);
         autoreleasePool = objectiveC.objc_autoreleasePoolPush();
     }
@@ -316,7 +317,8 @@ public class MacosPlatform implements Platform {
         if (injectedKeyHookCallback == null && !ignoreInjectedEvents)
             installInjectedKeyHook();
         if (simulationKeyEvents != null && simulationThread == null)
-            simulationThread = startSimulationThread(simulationKeyEvents, keyEventQueue::add);
+            simulationThread = startSimulationThread(simulationKeyEvents,
+                    event -> keyboardInputQueue.add(new MappedKeyboardInput(event)));
     }
 
     private static void sleepMillis(long millis) {
@@ -356,6 +358,12 @@ public class MacosPlatform implements Platform {
         hidThread.start();
     }
 
+    private sealed interface KeyboardInput {}
+
+    private record MappedKeyboardInput(KeyEvent event) implements KeyboardInput {}
+
+    private record UnmappedKeyboardInput(Driverkit.DKEvent event) implements KeyboardInput {}
+
     /** Returns once the input is released. */
     private void readEvents() {
         Driverkit.DKEvent event = new Driverkit.DKEvent();
@@ -364,20 +372,16 @@ public class MacosPlatform implements Platform {
             Key key = MacosHidUsage.keyFromHidEvent(event.page, event.code,
                     keyboard.activeKeyboardLayout);
             if (key == null) {
-                // Dropping it would be swallowing it: a seized device reaches the os only
-                // through the sink.
-                Driverkit.DKEvent unmapped = new Driverkit.DKEvent();
-                unmapped.value = event.value;
-                unmapped.page = event.page;
-                unmapped.code = event.code;
-                unmappedEventQueue.add(unmapped);
+                keyboardInputQueue.add(new UnmappedKeyboardInput(event));
+                event = new Driverkit.DKEvent();
                 continue;
             }
             if (!(event.isPress() || event.isRelease()))
                 continue;
             Instant time = clock.now();
-            keyEventQueue.add(event.isPress() ? new PressKeyEvent(time, key) :
-                    new ReleaseKeyEvent(time, key));
+            KeyEvent keyEvent = event.isPress() ? new PressKeyEvent(time, key) :
+                    new ReleaseKeyEvent(time, key);
+            keyboardInputQueue.add(new MappedKeyboardInput(keyEvent));
         }
     }
 

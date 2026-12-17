@@ -1,0 +1,49 @@
+--- c_src/driverkit.cpp
++++ c_src/driverkit.cpp
+@@ -1,0 +2 @@
++#include "keyboard-input.hpp"
+@@ -190 +190,0 @@
+-    struct DKEvent e;
+@@ -192,5 +192,3 @@
+-    e.value = IOHIDValueGetIntegerValue(value);
+-    e.page = IOHIDElementGetUsagePage(element);
+-    e.code = IOHIDElementGetUsage(element);
+-    e.device_hash = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(context));
+-    write(fd[1], &e, sizeof(struct DKEvent));
++    auto& keyboard = *static_cast<GrabbedKeyboard*>(context);
++    keyboard.writeKey({IOHIDElementGetUsagePage(element), IOHIDElementGetUsage(element)},
++                      IOHIDValueGetIntegerValue(value));
+@@ -231 +229 @@
+-    for(auto& [hash, device_ref] : opened_device_refs) {
++    for (auto& [device_ref, keyboard] : keyboardByDevice) {
+@@ -236 +234 @@
+-    opened_device_refs.clear();
++    keyboardByDevice.clear();
+@@ -287,2 +285,4 @@
+-    void* ctx = reinterpret_cast<void*>(static_cast<uintptr_t>(device_hash));
+-    IOHIDDeviceRegisterInputValueCallback(device_ref, input_callback, ctx);
++    auto& keyboard =
++            keyboardByDevice.try_emplace(device_ref, device_ref, device_hash).first->second;
++    IOHIDDeviceRegisterInputValueCallback(device_ref, input_callback, &keyboard);
++    IOHIDDeviceRegisterRemovalCallback(device_ref, removeKeyboard, &keyboard);
+@@ -290 +289,0 @@
+-    opened_device_refs[device_hash] = device_ref;
+@@ -492 +491,3 @@
+-        close(fd[0]); close(fd[1]);
++        close(fd[0]);
++        if (fd[1] != -1)
++            close(fd[1]);
+@@ -576,0 +578,2 @@
++        for (auto& [device, input] : keyboardByDevice)
++            input.releaseKeys();
+@@ -579 +582,3 @@
+-        close(fd[0]); close(fd[1]);
++        // Leave the read end open until wait_key has read the releases.
++        close(fd[1]);
++        fd[1] = -1;
+@@ -592,0 +598 @@
++        close(fd[0]);
+--- c_src/driverkit.hpp
++++ c_src/driverkit.hpp
+@@ -59 +58,0 @@
+-std::unordered_map<uint64_t, IOHIDDeviceRef> opened_device_refs;
