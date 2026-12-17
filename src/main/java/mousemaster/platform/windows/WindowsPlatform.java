@@ -965,6 +965,8 @@ public class WindowsPlatform implements Platform {
 
     public void mousePositionSet(WinDef.POINT mousePosition) {
         mousePositionQueue.add(mousePosition);
+        // Now and not at the end of the iteration: the indicator of this iteration is drawn here.
+        overlay.setMousePosition(mousePosition);
     }
 
     /** The mouse hook reports a move past the screen edge before Windows clips the cursor. */
