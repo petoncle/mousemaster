@@ -87,6 +87,37 @@ class ShippedConfigurationsTest {
         assertMouseOnFoundText("mouseable", open, tapCtrlTwice, "normal-mode");
     }
 
+    /** The vim mode shows no dot. */
+    @Test
+    void aClickInTheVimModeOfAPresetBursts() throws IOException {
+        for (List<String> configurationNameAndOpenKeys : List.of(
+                List.of("neru", "+leftctrl +leftshift v -leftshift -leftctrl wait-500"),
+                List.of("warpd", "+leftalt v -leftalt wait-500"),
+                List.of("mouseable", "leftctrl leftctrl wait-100 v wait-500"))) {
+            String configurationName = configurationNameAndOpenKeys.getFirst();
+            MousemasterHarness harness = harness(configurationName,
+                    List.of(MousemasterHarness.block(100, 100, "File Settings")));
+            harness.keys(configurationNameAndOpenKeys.getLast());
+            IndicatorLayerConfiguration indicator =
+                    harness.drawnIndicator().layerByName().get("indicator");
+            assertTrue(indicator == null || !indicator.enabled(), configurationName);
+            harness.keys("enter wait-50");
+            indicator = harness.drawnIndicator().layerByName().get("indicator");
+            assertTrue(indicator != null && indicator.enabled(), configurationName);
+        }
+    }
+
+    @Test
+    void theHintModesOfNeruShowNoDot() throws IOException {
+        MousemasterHarness harness = harness("neru", List.of());
+        harness.keys("+leftctrl +leftshift g -leftshift -leftctrl wait-100");
+        assertEquals("hint1-mode", harness.modeName());
+        assertTrue(harness.drawnIndicators().stream().noneMatch(indicator -> {
+            IndicatorLayerConfiguration layer = indicator.layerByName().get("indicator");
+            return layer != null && layer.enabled();
+        }));
+    }
+
     @Test
     void aMoveOrAScrollStopsWhenItsKeyIsReleasedInAnotherMode() throws IOException {
         for (String openKeys : List.of("+leftctrl +leftshift v -leftshift -leftctrl",
