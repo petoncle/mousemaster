@@ -213,6 +213,7 @@ color-alias.vimaccent=#FF8800
 | Property | Default | Use |
 |---|---|---|
 | `virtual-key.vimscreenarea` | `released` | Scan the active window. Set to `pressed` to use the active screen for scans, text hints, the bar and cards. |
+| `virtual-key.vimfastocr` | `pressed` | Scan with the `fast` [OCR engine](#ocr-ui-hints). Set to `released` for the `accurate` engine. |
 | `virtual-key.vimmousefollowstarget` | `released` | Keep the mouse still until a command needs it. Set to `pressed` to make it follow the target. |
 | `virtual-key.vimwordstartssearch` | `pressed` | Use [word starts](#word-starts) for `/` and `?`. Set to `released` for [regular expressions](vim-mode.md#search-with-a-regular-expression). `*` and `#` always use regular expressions. |
 | `key-alias.vimleavekey` | `none` | Exit to `idle-mode` from any Vim mode. |

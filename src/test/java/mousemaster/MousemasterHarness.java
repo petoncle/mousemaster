@@ -103,6 +103,7 @@ class MousemasterHarness {
     private final List<HintMesh> shownHintMeshes = new ArrayList<>();
     private Map<Area, List<Rectangle>> drawnRectanglesByArea = Map.of();
     private final List<IndicatorConfiguration> indicatorsAtTextScans = new ArrayList<>();
+    private final List<HintMeshType.OcrEngine> ocrEngines = new ArrayList<>();
     private final DesktopChanges desktopChanges = new DesktopChanges();
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
@@ -441,6 +442,10 @@ class MousemasterHarness {
         return indicatorsAtTextScans;
     }
 
+    List<HintMeshType.OcrEngine> ocrEngines() {
+        return ocrEngines;
+    }
+
     IndicatorConfiguration drawnIndicator() {
         return drawnIndicators.getLast();
     }
@@ -672,6 +677,7 @@ class MousemasterHarness {
                         CompletableFuture.completedFuture(List.of()) : defaultValue(method));
         TextRecognizer textRecognizer = (captures, language, engine) -> {
             detectionCount++;
+            ocrEngines.add(engine);
             if (scansFail)
                 throw new IllegalStateException("the scan failed");
             return new RecognizedText(blocksShownIn(captures));

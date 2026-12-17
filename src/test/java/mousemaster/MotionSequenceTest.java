@@ -29,6 +29,8 @@ class MotionSequenceTest {
 
     private static final String regularExpressionSearch =
             "virtual-key.vimwordstartssearch=released";
+    private static final String screenScan = "virtual-key.vimscreenarea=pressed";
+    private static final String accurateOcr = "virtual-key.vimfastocr=released";
     private static final List<String> matchLayerNames =
             List.of("match-gaps-indicator", "match-fragments-indicator", "target-match-indicator",
                     "target-match-fragments-indicator");
@@ -2456,7 +2458,7 @@ class MotionSequenceTest {
     @Test
     void withVimscreenareaASearchFindsTheTextOfTheWholeScreen() throws IOException {
         for (boolean screenArea : List.of(false, true)) {
-            MousemasterHarness harness = halfWindowHarness(screenArea, "v");
+            MousemasterHarness harness = halfWindowHarness(screenArea ? screenScan : "", "v");
             harness.keys("/ f a r enter");
             assertEquals(screenArea ? new Point(1205, 10) : new Point(5, 10), harness.target(),
                     "vimscreenarea " + screenArea);
@@ -2466,7 +2468,7 @@ class MotionSequenceTest {
     @Test
     void withVimscreenareaTheTextHintsAreOnTheTextOfTheWholeScreen() throws IOException {
         for (boolean screenArea : List.of(false, true)) {
-            MousemasterHarness harness = halfWindowHarness(screenArea, "t");
+            MousemasterHarness harness = halfWindowHarness(screenArea ? screenScan : "", "t");
             assertEquals(screenArea, harness.hintMesh().hints().stream()
                             .anyMatch(hint -> hint.elementRectangle().x() >= 1200),
                     "vimscreenarea " + screenArea);
@@ -2479,17 +2481,29 @@ class MotionSequenceTest {
             assertEquals(screenArea ?
                             IndicatorPosition.PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT :
                             IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_BOTTOM_LEFT,
-                    halfWindowHarness(screenArea, "v").drawnIndicator().layerByName()
-                                                      .get("bar-indicator").position(),
+                    halfWindowHarness(screenArea ? screenScan : "", "v")
+                            .drawnIndicator().layerByName().get("bar-indicator").position(),
                     "vimscreenarea " + screenArea);
     }
 
+    @Test
+    void withVimfastocrReleasedTheVimModeAndItsTextHintsScanWithTheAccurateEngine()
+            throws IOException {
+        for (boolean fastOcr : List.of(true, false))
+            for (String modeKey : List.of("v", "t"))
+                assertEquals(Set.of(fastOcr ? HintMeshType.OcrEngine.FAST :
+                                HintMeshType.OcrEngine.ACCURATE),
+                        Set.copyOf(halfWindowHarness(fastOcr ? "" : accurateOcr, modeKey)
+                                .ocrEngines()),
+                        "vimfastocr " + fastOcr + ", " + modeKey);
+    }
+
     /** The active window is the left half of the screen. Ctrl+Shift and the key open the mode. */
-    private static MousemasterHarness halfWindowHarness(boolean screenArea, String modeKey)
+    private static MousemasterHarness halfWindowHarness(String configuration, String modeKey)
             throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(
                 Files.readString(Path.of("src/test/resources/vim-only.properties")) + "\n" +
-                (screenArea ? "virtual-key.vimscreenarea=pressed\n" : ""));
+                configuration);
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of(
                 MousemasterHarness.block(0, 0, "near"), MousemasterHarness.block(1200, 0, "far")));
         harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
