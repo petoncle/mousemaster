@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,6 +20,12 @@ class ShippedConfigurationsTest {
 
     private static final List<String> neoMousekeysConfigurationNames =
             List.of("neo-mousekeys-ijkl", "neo-mousekeys-wasd");
+    private static final Map<String, String> vimModeOpenKeysByConfigurationName = Map.of(
+            "neru", "+leftctrl +leftshift v -leftshift -leftctrl wait-500",
+            "warpd", "+leftalt v -leftalt wait-500",
+            "mouseable", "leftctrl leftctrl wait-100 v wait-500",
+            "neo-mousekeys-ijkl", "+leftalt v -leftalt wait-500",
+            "neo-mousekeys-wasd", "+leftalt v -leftalt wait-500");
 
     @Test
     void everyShippedConfigurationParses() throws Exception {
@@ -87,23 +94,73 @@ class ShippedConfigurationsTest {
         assertMouseOnFoundText("mouseable", open, tapCtrlTwice, "normal-mode");
     }
 
-    /** The vim mode shows no dot. */
     @Test
-    void aClickInTheVimModeOfAPresetBursts() throws IOException {
-        for (List<String> configurationNameAndOpenKeys : List.of(
-                List.of("neru", "+leftctrl +leftshift v -leftshift -leftctrl wait-500"),
-                List.of("warpd", "+leftalt v -leftalt wait-500"),
-                List.of("mouseable", "leftctrl leftctrl wait-100 v wait-500"))) {
-            String configurationName = configurationNameAndOpenKeys.getFirst();
+    void theMouseStaysOnTheTextFoundInTheVimModeOfNeoMousekeys() throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames)
+            for (String open : List.of("+leftalt v -leftalt wait-500 ",
+                    "+leftalt e -leftalt wait-100 +leftalt v -leftalt wait-500 ")) {
+                assertMouseOnFoundText(configurationName, open, "esc", "idle-mode");
+                assertMouseOnFoundText(configurationName, open, "+leftalt e -leftalt",
+                        "normal-mode");
+            }
+    }
+
+    /** The vim mode shows no dot. The burst is in the rainbow of the box of the target. */
+    @Test
+    void aClickInTheVimModeOfAPresetBurstsInTheRainbowOfTheTarget() throws IOException {
+        for (String configurationName : vimModeOpenKeysByConfigurationName.keySet()) {
             MousemasterHarness harness = harness(configurationName,
                     List.of(MousemasterHarness.block(100, 100, "File Settings")));
-            harness.keys(configurationNameAndOpenKeys.getLast());
+            harness.keys(vimModeOpenKeysByConfigurationName.get(configurationName));
             IndicatorLayerConfiguration indicator =
                     harness.drawnIndicator().layerByName().get("indicator");
             assertTrue(indicator == null || !indicator.enabled(), configurationName);
             harness.keys("enter wait-50");
-            indicator = harness.drawnIndicator().layerByName().get("indicator");
-            assertTrue(indicator != null && indicator.enabled(), configurationName);
+            Map<String, IndicatorLayerConfiguration> layerByName =
+                    harness.drawnIndicator().layerByName();
+            indicator = layerByName.get("indicator");
+            assertTrue(indicator.enabled(), configurationName);
+            Color targetIndicatorFillColor = layerByName.get("target-indicator").fillColor();
+            assertEquals(targetIndicatorFillColor, indicator.fillColor(), configurationName);
+            assertEquals(targetIndicatorFillColor, indicator.stroke().color(), configurationName);
+        }
+    }
+
+    /** The drag of the line takes 112 ms: the burst where it grabs still plays where it drops. */
+    @Test
+    void aDragInTheVimModeOfAPresetBurstsAtItsTwoEnds() throws IOException {
+        for (String configurationName : vimModeOpenKeysByConfigurationName.keySet()) {
+            MousemasterHarness harness = harness(configurationName,
+                    List.of(MousemasterHarness.block(100, 100, "File Settings Sound Settings")));
+            harness.keys(vimModeOpenKeysByConfigurationName.get(configurationName) + " v $");
+            harness.ranCommands().clear();
+            harness.keys("enter wait-50");
+            assertEquals("vim-visual-mode", harness.modeName(), configurationName);
+            IndicatorLayerConfiguration indicator =
+                    harness.drawnIndicator().layerByName().get("indicator");
+            assertFalse(indicator.follow(), configurationName);
+            assertEquals(0, indicator.z(), configurationName);
+            harness.keys("wait-500");
+            assertEquals("idle-mode", harness.modeName(), configurationName);
+            assertEquals(2, harness.ranCommands().stream()
+                                   .filter(new Command.StartAnimation("clickburstanimation")::equals)
+                                   .count(), configurationName);
+        }
+    }
+
+    /** The drag of the line takes 676 ms. While the button is held, the burst stops at 250 ms. */
+    @Test
+    void aLongDragInTheVimModeOfAPresetShowsTheColorOfTheLeftButton() throws IOException {
+        for (String configurationName : vimModeOpenKeysByConfigurationName.keySet()) {
+            MousemasterHarness harness = harness(configurationName,
+                    List.of(MousemasterHarness.block(100, 100, "word ".repeat(34).strip())));
+            harness.keys(vimModeOpenKeysByConfigurationName.get(configurationName) +
+                         " v $ enter wait-400");
+            assertEquals("vim-visual-mode", harness.modeName(), configurationName);
+            IndicatorLayerConfiguration indicator =
+                    harness.drawnIndicator().layerByName().get("indicator");
+            assertEquals(Color.parse("#00FF00"), indicator.fillColor(), configurationName);
+            assertEquals(Color.parse("#00FF00"), indicator.stroke().color(), configurationName);
         }
     }
 
@@ -128,7 +185,8 @@ class ShippedConfigurationsTest {
             assertStopsAtRelease("warpd", "+leftalt c -leftalt", "l", "e", openKeys);
         for (String openKeys : List.of("v", "leftalt leftalt", "leftshift leftshift"))
             assertStopsAtRelease("mouseable", "leftctrl leftctrl", "l", "u", openKeys);
-        for (String openKeys : List.of("f", "g", "+leftalt ; -leftalt", "t")) {
+        for (String openKeys : List.of("f", "g", "+leftalt ; -leftalt", "t",
+                "+leftalt v -leftalt")) {
             assertStopsAtRelease("neo-mousekeys-ijkl", "+leftalt e -leftalt", "l", "m", openKeys);
             assertStopsAtRelease("neo-mousekeys-wasd", "+leftalt e -leftalt", "d", "m", openKeys);
         }
@@ -186,6 +244,22 @@ class ShippedConfigurationsTest {
             harness.keys("+leftalt e -leftalt wait-200 t wait-500");
             assertEquals("normal-mode", harness.modeName(), configurationName);
         }
+    }
+
+    /** An Alt tap opens the menu of the app. */
+    @Test
+    void theAppGetsNoKeyOfALeftAltShortcutOfNeoMousekeys() throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames)
+            for (String modeKeys : List.of("wait-200", "+leftalt e -leftalt wait-200"))
+                for (String key : List.of(";", "t", "v")) {
+                    MousemasterHarness harness = harness(configurationName, List.of());
+                    harness.keys(modeKeys);
+                    harness.passedKeyEvents().clear();
+                    harness.sentMacroMoves().clear();
+                    harness.keys("+leftalt " + key + " -leftalt wait-500");
+                    assertEquals(List.of(), harness.passedKeyEvents(), modeKeys + " " + key);
+                    assertEquals(List.of(), harness.sentMacroMoves(), modeKeys + " " + key);
+                }
     }
 
     @Test

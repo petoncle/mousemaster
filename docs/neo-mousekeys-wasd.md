@@ -7,6 +7,7 @@
 - Press _q_ or _p_ to deactivate.
 - Press _leftalt + ;_ to show UI hints, whether mousemaster is activated or not.
 - Press _leftalt + t_ to find text, whether mousemaster is activated or not.
+- Press _leftalt + v_ for the vim mode, whether mousemaster is activated or not.
 
 ![neo-mousekeys-wasd layout](assets/neo-mousekeys-wasd-layout.png)
 
@@ -78,6 +79,13 @@ while mousemaster is disabled leaves it disabled.
 - Press _enter_ for the match nearest to the mouse.
 - Delete a character with _backspace_.
 - Go back with _esc_, to the mode the search was opened from.
+
+## Vim Mode (hold _leftalt_ then press _v_ from anywhere)
+
+- Move a target over the text of the active window with vim keys. The mouse follows it.
+- See the [Vim mode guide](vim-mode.md) for the keys.
+- Switch to normal mode with _leftalt + e_. The mouse stays on the text.
+- Exit (to idle mode) with _esc_.
 
 ## Screen Selection Mode (_c_ in normal mode)
 

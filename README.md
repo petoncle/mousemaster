@@ -69,7 +69,7 @@ https://github.com/user-attachments/assets/08dd3c6a-939f-4204-98a8-0f02233e4991
 
 1. Download **mousemaster.exe** (a portable executable) from the [Release page](https://github.com/petoncle/mousemaster/releases/latest), or build it from source.
 2. In the same Release page, choose and download one of the existing configuration files:
-   - **neo-mousekeys-ijkl.properties**: IJKL moves the mouse, with grids, hints, UI hints and text search ([see documentation](docs/neo-mousekeys-ijkl.md))
+   - **neo-mousekeys-ijkl.properties**: IJKL moves the mouse, with grids, hints, UI hints, text search and Vim mode ([see documentation](docs/neo-mousekeys-ijkl.md))
    - **neverclick.properties**: vision hints on every screen to click, select text and drag ([see documentation](docs/neverclick.md))
    - **neru.properties**: recursive hints, each key narrows the area to one cell, and Vim mode ([see documentation](docs/neru.md))
    - **neo-mousekeys-wasd.properties**: neo-mousekeys-ijkl with WASD ([see documentation](docs/neo-mousekeys-wasd.md))

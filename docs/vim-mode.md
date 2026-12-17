@@ -12,7 +12,9 @@ https://github.com/user-attachments/assets/9ada3293-81c6-4fa7-a695-21d06c7e83fb
 
 ## Quick start
 
-[neru](neru.md), [warpd](warpd.md), [mouseable](mouseable.md) and [author](author.md#vim-mode) already have a shortcut.
+[neru](neru.md), [warpd](warpd.md), [mouseable](mouseable.md),
+[neo-mousekeys-ijkl](neo-mousekeys-ijkl.md), [neo-mousekeys-wasd](neo-mousekeys-wasd.md) and
+[author](author.md#vim-mode) already have a shortcut.
 For another configuration, add this line to it and save.
 
 ```properties
