@@ -459,6 +459,30 @@ _{leftshift} _{leftctrl} +a      the same as _{leftshift leftctrl} +a
 _{a | b} _{c} +x                 the same as _{a c | b c} +x
 ```
 
+### A held Alt or Win key that the app gets alone
+
+A pressed precondition does not eat its key. With `_{leftalt} +enter`, the app gets the press and
+the release of `leftalt`, but not the `enter` that the combo eats. On Windows, an Alt press and
+release with no key between them puts the focus on the menu bar of the app. A Win press and release
+opens the Start menu. To prevent this, eat the key, give it back just before a key that the mode
+does not use, and give back a lone tap:
+
+```properties
+key-alias.alt=leftalt rightalt
+key-alias.altkey=enter alt
+idle-mode.to.hint-mode=_{alt} +enter
+idle-mode.noop.eatalt=+alt
+idle-mode.macro.pressleftalt=_{leftalt} #!altkey -> +leftalt
+idle-mode.macro.pressrightalt=_{rightalt} #!altkey -> +rightalt
+idle-mode.macro.tapleftalt=+leftalt -leftalt -> +leftalt -leftalt
+idle-mode.macro.taprightalt=+rightalt -rightalt -> +rightalt -rightalt
+```
+
+- `altkey` has the keys that the mode uses with Alt, and the Alt keys. Before any other key, the
+  app gets Alt: `Alt+Tab` still switches windows.
+- When you release Alt, the app gets the release of the Alt that a macro gave it.
+- A tap still puts the focus on the menu bar.
+
 ### App preconditions
 
 Match based on the active application's process name.
