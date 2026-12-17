@@ -101,48 +101,29 @@ public final class MacosAccessibility {
         }
     }
 
-    public static Rectangle focusedWindowFrame() {
-        Pointer window = focusedWindow();
-        if (window == null)
+    /** Null when the application has no focused window. */
+    static MacosFocusedWindow readFocusedWindow(int processId) {
+        Pointer axApplication =
+                applicationServices.AXUIElementCreateApplication(processId);
+        if (axApplication == null)
             return null;
         try {
-            return frame(window);
+            Pointer window = copy(axApplication, focusedWindowAttribute);
+            if (window == null)
+                return null;
+            try {
+                int[] windowId = new int[1];
+                if (applicationServices._AXUIElementGetWindow(window, windowId) != 0)
+                    windowId[0] = 0;
+                return new MacosFocusedWindow(processId, coreFoundation.CFHash(window),
+                        frame(window), windowId[0], fullScreen(window));
+            }
+            finally {
+                coreFoundation.CFRelease(window);
+            }
         }
         finally {
-            coreFoundation.CFRelease(window);
-        }
-    }
-
-    /** Before macOS 26, the window server knows no radius, and a standard window has 10
-     *  points. */
-    public static double focusedWindowCornerRadius() {
-        Pointer window = focusedWindow();
-        if (window == null)
-            return 0;
-        try {
-            if (!MacosWindowList.cornerRadiusKnown)
-                return fullScreen(window) ? 0 : 10;
-            int[] windowId = new int[1];
-            return applicationServices._AXUIElementGetWindow(window, windowId) == 0 ?
-                    MacosWindowList.cornerRadius(windowId[0]) : 0;
-        }
-        finally {
-            coreFoundation.CFRelease(window);
-        }
-    }
-
-    public static List<Rectangle> focusedWindowPopupFrames() {
-        Pointer window = focusedWindow();
-        if (window == null)
-            return List.of();
-        try {
-            int[] windowId = new int[1];
-            if (applicationServices._AXUIElementGetWindow(window, windowId) != 0)
-                return List.of();
-            return MacosWindowList.popupRectangles(windowId[0], frontmostProcessId());
-        }
-        finally {
-            coreFoundation.CFRelease(window);
+            coreFoundation.CFRelease(axApplication);
         }
     }
 
@@ -155,19 +136,6 @@ public final class MacosAccessibility {
         }
         finally {
             coreFoundation.CFRelease(fullScreen);
-        }
-    }
-
-    /** Two elements of one window are equal, so they have the same hash. */
-    public static long focusedWindowHash() {
-        Pointer window = focusedWindow();
-        if (window == null)
-            return 0;
-        try {
-            return coreFoundation.CFHash(window);
-        }
-        finally {
-            coreFoundation.CFRelease(window);
         }
     }
 

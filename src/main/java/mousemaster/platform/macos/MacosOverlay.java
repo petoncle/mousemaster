@@ -40,6 +40,8 @@ public class MacosOverlay implements Overlay {
     private static final Logger logger = LoggerFactory.getLogger(MacosOverlay.class);
 
     private final MacosMouseController mouse;
+    private final MacosFocusedWindowReader focusedWindowReader =
+            new MacosFocusedWindowReader();
     private final HintMeshRenderer hintMeshRenderer;
     private final List<MacosDesktopCapture> desktopCaptures = new ArrayList<>();
     private boolean desktopWatched;
@@ -216,25 +218,36 @@ public class MacosOverlay implements Overlay {
 
     @Override
     public Rectangle activeWindowRectangle() {
-        Rectangle windowRectangle = MacosAccessibility.focusedWindowFrame();
-        if (windowRectangle == null || windowRectangle.isEmpty())
+        MacosFocusedWindow window = focusedWindowReader.requestFocusedWindow();
+        if (window == null || window.frame() == null || window.frame().isEmpty())
             return MacosScreens.findActiveScreen(mouse.findMousePosition()).rectangle();
-        return windowRectangle;
+        return window.frame();
     }
 
     @Override
     public List<Rectangle> activeWindowPopupRectangles() {
-        return MacosAccessibility.focusedWindowPopupFrames();
+        MacosFocusedWindow window = focusedWindowReader.requestFocusedWindow();
+        if (window == null || window.windowId() == 0)
+            return List.of();
+        return MacosWindowList.popupRectangles(window.windowId(), window.processId());
     }
 
+    /** Before macOS 26, the window server knows no radius, and a standard window has 10
+     *  points. */
     @Override
     public double activeWindowCornerRadius() {
-        return MacosAccessibility.focusedWindowCornerRadius();
+        MacosFocusedWindow window = focusedWindowReader.requestFocusedWindow();
+        if (window == null)
+            return 0;
+        if (!MacosWindowList.cornerRadiusKnown)
+            return window.fullScreen() ? 0 : 10;
+        return window.windowId() == 0 ? 0 : MacosWindowList.cornerRadius(window.windowId());
     }
 
     @Override
     public long activeWindowId() {
-        return MacosAccessibility.focusedWindowHash();
+        MacosFocusedWindow window = focusedWindowReader.requestFocusedWindow();
+        return window == null ? 0 : window.hash();
     }
 
     @Override
