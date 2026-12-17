@@ -51,6 +51,19 @@ class TextBlockTest {
                 blockTexts(List.of(word("aaa", 0, 0), word("bbb", 50, 0))));
     }
 
+    /** Each pixel has its own color, as behind a blur. */
+    @Test
+    void wordsOnABlurAreOneBlockWhenTheInkOfOneTouchesItsEdges() {
+        for (int y = 0; y < 300; y++)
+            for (int x = 0; x < 300; x++)
+                image.setRGB(x, y, (0xE8 + x % 16) << 16 | (0xE8 + y % 16) << 8 |
+                                   0xE8 + (x / 16 + y / 16) % 16);
+        for (int letterIndex = 0; letterIndex < 3; letterIndex++)
+            fill(Color.BLACK, 52 + 10 * letterIndex, 9, 4, 22);
+        assertEquals(List.of("aaa bbb"),
+                blockTexts(List.of(word("aaa", 10, 10), word("bbb", 50, 10))));
+    }
+
     @Test
     void aBorderBetweenTwoLinesMakesTwoBlocks() {
         fill(Color.BLACK, 0, 25, 300, 1);

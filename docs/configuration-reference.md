@@ -1480,8 +1480,8 @@ text-hint-mode.overlay.ocr-unit=word
 - The capture rules of [vision UI hints](#vision-ui-hints) apply.
 - The words that are together on the screen, such as a column, a sidebar or a card, are in one
   block. Two words are in the same block if they are near, they have the same
-  background, and no line is between them. A highlighted item of a list stays in the block of
-  the list. Line numbers are a block of their own.
+  background, even a blurred one, and no line is between them. A highlighted item of a list
+  stays in the block of the list. Line numbers are a block of their own.
 - The reading order is block by block, then line by line. The gaps that go fully across
   the screen give the order of the blocks. The gaps from left to right give rows. Without
   them, the gaps from top to bottom give columns. Each row or column gets its order in the same

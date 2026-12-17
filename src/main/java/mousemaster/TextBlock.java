@@ -7,9 +7,7 @@ import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.IntStream;
 
 /** The words that are together on the screen, such as a column, a sidebar or a card. */
@@ -84,7 +82,7 @@ public record TextBlock(List<List<Word>> lines) {
             Rectangle wordRectangle = wordRectangles[wordIndex];
             int wordRight = wordRectangle.x() + wordRectangle.width();
             int wordCharacterWidth = averageCharacterWidthByWordIndex.get(wordIndex);
-            wordBackgroundColors[wordIndex] = mostFrequentColor(edgeColors(capture, wordRectangle));
+            wordBackgroundColors[wordIndex] = medianColor(edgeColors(capture, wordRectangle));
             words.set(wordIndex, inkReachingWord(words.get(wordIndex), wordRectangle,
                     wordBackgroundColors[wordIndex],
                     Math.min(wordRectangle.x(), Math.max(reachableLeftByWordIndex[wordIndex],
@@ -99,7 +97,7 @@ public record TextBlock(List<List<Word>> lines) {
                     .subList(firstWordIndex, firstWordIndex + ocrLines.get(ocrLineIndex).size()));
             sortedWordRectangles.sort(Comparator.comparingInt(Rectangle::x));
             Rectangle ocrLineRectangle = Rectangle.union(sortedWordRectangles);
-            int ocrLineBackgroundColor = mostFrequentColor(edgeColors(capture, ocrLineRectangle));
+            int ocrLineBackgroundColor = medianColor(edgeColors(capture, ocrLineRectangle));
             ocrLineRectangles[ocrLineIndex] = ocrLineRectangle;
             medianWordGapByOcrLineIndex[ocrLineIndex] = medianWordGap(sortedWordRectangles);
             topBorderYs[ocrLineIndex] =
@@ -565,19 +563,15 @@ public record TextBlock(List<List<Word>> lines) {
                rgb[pixelIndex + 2] & 0xFF;
     }
 
-    private static int mostFrequentColor(List<Integer> colors) {
-        Map<Integer, Integer> countByColor = new HashMap<>();
-        for (int color : colors)
-            countByColor.merge(color, 1, Integer::sum);
-        int mostFrequentColor = 0, maxCount = 0;
-        for (Map.Entry<Integer, Integer> entry : countByColor.entrySet()) {
-            if (entry.getValue() > maxCount ||
-                entry.getValue() == maxCount && entry.getKey() < mostFrequentColor) {
-                mostFrequentColor = entry.getKey();
-                maxCount = entry.getValue();
-            }
+    private static int medianColor(List<Integer> colors) {
+        int medianColor = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            List<Integer> channelValues = new ArrayList<>();
+            for (int color : colors)
+                channelValues.add(color >> shift & 0xFF);
+            medianColor |= median(channelValues) << shift;
         }
-        return mostFrequentColor;
+        return medianColor;
     }
 
     private static int borderY(DesktopCapture capture, Rectangle ocrLineRectangle,
