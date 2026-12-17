@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -439,6 +440,22 @@ class IndicatorWindowImageTest {
         int right = argb[(302 - image.y()) * image.image().width() + 237 - image.x()];
         assertTrue((left >> 16 & 0xFF) > (left & 0xFF), Integer.toHexString(left));
         assertTrue((right & 0xFF) > (right >> 16 & 0xFF), Integer.toHexString(right));
+    }
+
+    @Test
+    void aTextAtABottomCornerOfTheWindowKeepsItsTopAsItsWidthChanges() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Set<Integer> tops = new HashSet<>();
+        for (int width = 40; width <= 400; width += 2)
+            tops.add(inkBox(renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                            "idle-mode.indicator.fill-opacity=1",
+                            "idle-mode.indicator.stroke-thickness=0",
+                            "idle-mode.indicator.position=active-window-bottom-left",
+                            "idle-mode.indicator.font-size=6",
+                            "idle-mode.indicator.text=<table width=" + width +
+                            "><tr><td>o</table>"),
+                    Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400))))).y());
+        assertEquals(1, tops.size(), tops.toString());
     }
 
     /** A strip with a stroke on its top edge only reaches the bottom of the window. */

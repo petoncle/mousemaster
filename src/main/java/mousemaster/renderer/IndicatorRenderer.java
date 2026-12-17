@@ -627,10 +627,21 @@ public final class IndicatorRenderer {
      *  default miter limit. */
     private LayerSize layerSizeWithStroke(IndicatorLayerConfiguration layer,
                                           double screenScale) {
-        double layerSize = layerSize(layer, screenScale);
-        double aspectRatio = aspectRatio(layer, screenScale);
-        double boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
-        double boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
+        double boxWidth;
+        double boxHeight;
+        if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty() &&
+            layer.area().size().source() == null && layer.endPosition() == null) {
+            QRectF box = textBox(layer, screenScale);
+            boxWidth = box.width();
+            boxHeight = box.height();
+            box.dispose();
+        }
+        else {
+            double layerSize = layerSize(layer, screenScale);
+            double aspectRatio = aspectRatio(layer, screenScale);
+            boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
+            boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
+        }
         double cos = Math.abs(Math.cos(Math.toRadians(layer.rotation())));
         double sin = Math.abs(Math.sin(Math.toRadians(layer.rotation())));
         double stroke = 2 * layer.stroke().thickness() * screenScale;
