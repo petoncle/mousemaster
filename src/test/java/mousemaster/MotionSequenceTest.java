@@ -2498,6 +2498,29 @@ class MotionSequenceTest {
                         "vimfastocr " + fastOcr + ", " + modeKey);
     }
 
+    /** far is 1200 pixels from the mouse. A drag of the first line is a smooth jump of 176 ms. */
+    @Test
+    void aJumpIsSmoothOnlyWhileTheMouseDrags() throws IOException {
+        MousemasterHarness textHintHarness = halfWindowHarness(screenScan, "t");
+        Hint far = textHintHarness.hintMesh().hints().stream()
+                                  .filter(hint -> hint.elementRectangle().x() >= 1200)
+                                  .findFirst().orElseThrow();
+        textHintHarness.mousePoints().clear();
+        textHintHarness.keys(String.join(" ", far.keySequence().stream().map(Key::name).toList()) +
+                             " wait-500");
+        assertEquals(1, textHintHarness.mousePoints().size());
+        MousemasterHarness clickHarness = open(prose, 0, 0);
+        clickHarness.keys("j $");
+        clickHarness.mousePoints().clear();
+        clickHarness.keys("enter wait-500");
+        assertEquals(1, clickHarness.mousePoints().size());
+        MousemasterHarness dragHarness = open(prose, 0, 0);
+        dragHarness.keys("v $ enter wait-100");
+        assertEquals("vim-visual-mode", dragHarness.modeName());
+        dragHarness.keys("wait-200");
+        assertEquals("idle-mode", dragHarness.modeName());
+    }
+
     /** The active window is the left half of the screen. Ctrl+Shift and the key open the mode. */
     private static MousemasterHarness halfWindowHarness(String configuration, String modeKey)
             throws IOException {
