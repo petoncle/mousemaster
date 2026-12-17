@@ -643,8 +643,8 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `font-size`          | `8`      | The size of the font, in points. |
 | `font-weight`        | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
 | `text-style-sheet`   | –        | CSS for a rich text (see below). |
-| `text-max-width`     | –        | The largest width of a rich text, with the padding of its outer table. |
-| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width` is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |
+| `text-max-width`     | –        | The largest width of a rich text, with the padding and the margins of its outer table. |
+| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width`, or than its layer, is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |
 | `text-ellipsis-text` | `…`      | The rich text that replaces the cut characters. `<span></span>` cuts with no mark. |
 | `text-caret-width`   | `0`      | The width of a line at the caret of a [field](#registers), between two characters, in the color of the text there. It blinks at the rate of the system. `0`: no line. |
 
@@ -659,8 +659,10 @@ typing-mode.text-indicator.font-name=Consolas | _{ismacos} -> Menlo
 
 With another shape, the text is rich text: the HTML subset that Qt draws. The text shows over the
 shape. Without an `area` or an `end-position`, the shape takes the size of the text: `size` and
-`aspect-ratio` do not apply. The fill, the stroke and `border-radius` style the box around the text.
-`text-style-sheet` styles the text with CSS:
+`aspect-ratio` do not apply. With one, the text takes the width of the layer, as in a CSS box: the
+HTML places the text in that width, and `text-ellipsis` cuts it at the end of the layer. The fill,
+the stroke and `border-radius` style the box around the text. `text-style-sheet` styles the text
+with CSS:
 
 ```properties
 normal-mode.cheatsheet-indicator.shape=rectangle
@@ -669,6 +671,13 @@ normal-mode.cheatsheet-indicator.text-style-sheet=td { color: #A9B1D6; } .key { 
 normal-mode.cheatsheet-indicator.text=<table cellpadding=14><tr><td class=key>{exit}<td>exit</table>
 normal-mode.cheatsheet-indicator.border-radius=14
 normal-mode.cheatsheet-indicator.fill-color=#1A1B26
+# Along the bottom of the window, the text stops 280 pixels before the right corner.
+normal-mode.message-indicator.shape=rectangle
+normal-mode.message-indicator.position=active-window-bottom-left
+normal-mode.message-indicator.end-position=active-window-bottom-right
+normal-mode.message-indicator.text-style-sheet=table { margin-right: 280px; }
+normal-mode.message-indicator.text-ellipsis=end
+normal-mode.message-indicator.text=<table cellpadding=3><tr><td>Typing into the app</table>
 ```
 
 - The letters take their color from the style sheet. Without it, they take the text color of the
@@ -747,8 +756,8 @@ While the mouse follows the target, the target is at the cursor. mousemaster dra
 
 **`end-position`**: The layer starts at `position` and stops at `end-position`. `size` is its
 thickness, and the two points give its length. A layer with a text has the height of the text as
-its thickness. `rotation` turns it from the line between the two points. `aspect-ratio` cannot be
-set.
+its thickness, and the text takes its length. `rotation` turns it from the line between the two
+points. `aspect-ratio` cannot be set.
 
 - The layer runs from each point of `position` to each point of `end-position`.
 - From a position to the same position, the layer runs from each point to the next point.

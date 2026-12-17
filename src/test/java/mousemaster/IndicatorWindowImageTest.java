@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -452,6 +453,77 @@ class IndicatorWindowImageTest {
                         "idle-mode.indicator.stroke-edges=top"),
                 Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(0, 0, 1920, 1080))));
         assertTrue(inked(image, 960, 1079));
+    }
+
+    private static Rectangle stripTextInk(Rectangle window, String textStyleSheet,
+                                          String text) {
+        return inkBox(renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.fill-opacity=0",
+                        "idle-mode.indicator.stroke-opacity=0",
+                        "idle-mode.indicator.position=active-window-bottom-left",
+                        "idle-mode.indicator.end-position=active-window-bottom-right",
+                        "idle-mode.indicator.text-ellipsis=end",
+                        "idle-mode.indicator.text-style-sheet=" + textStyleSheet,
+                        "idle-mode.indicator.text=" + text),
+                Map.of(Area.ACTIVE_WINDOW, List.of(window))));
+    }
+
+    @Test
+    void aTextInAStripTakesTheLengthOfTheStripAsItsWidth() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle window = new Rectangle(200, 300, 800, 400);
+        String margins = "table { margin-left: 40px; margin-right: 300px; }";
+        Rectangle left = stripTextInk(window, margins, "<table><tr><td>oo</table>");
+        Rectangle right = stripTextInk(window, margins, "<table align=right><tr><td>oo</table>");
+        Rectangle cut = stripTextInk(window, margins,
+                "<table><tr><td>" + "oo ".repeat(100) + "</table>");
+        assertTrue(left.x() >= 240 && left.x() < 250, left.toString());
+        assertTrue(right.x() + right.width() > 680 && right.x() + right.width() <= 700,
+                right.toString());
+        assertTrue(cut.x() + cut.width() > 680 && cut.x() + cut.width() <= 700,
+                cut.toString());
+    }
+
+    /** Moved onto the screen, the strip would start at 0 and its text at 140. */
+    @Test
+    void aStripThatReachesOutOfTheScreenStaysOnItsPoints() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle text = stripTextInk(new Rectangle(-100, 300, 800, 400),
+                "table { margin-left: 140px; }", "<table><tr><td>oo</table>");
+        assertTrue(text.x() >= 40 && text.x() < 50, text.toString());
+    }
+
+    @Test
+    void aTextOnAnAreaStartsAtTheLeftOfTheAreaUpToItsMaxWidth() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle text = inkBox(renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.fill-opacity=0",
+                        "idle-mode.indicator.stroke-opacity=0",
+                        "idle-mode.indicator.area=active-window",
+                        "idle-mode.indicator.text-max-width=200",
+                        "idle-mode.indicator.text-style-sheet=table { margin-left: 40px; }",
+                        "idle-mode.indicator.text=<table><tr><td>oo</table>"),
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400)))));
+        assertTrue(text.x() >= 240 && text.x() < 250, text.toString());
+    }
+
+    /** The text is about 1500 wide: it takes two lines of the strip. */
+    @Test
+    void aTextThatGoesOnMoreLinesInAStripMakesItAsHighAsTheLines() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle window = new Rectangle(200, 300, 800, 400);
+        List<String> stripLines = List.of("idle-mode.indicator.shape=rectangle",
+                "idle-mode.indicator.fill-opacity=1", "idle-mode.indicator.stroke-opacity=0",
+                "idle-mode.indicator.position=active-window-bottom-left",
+                "idle-mode.indicator.end-position=active-window-bottom-right");
+        int oneLineHeight = inkedHeight(renderInWindow(indicator(Stream.concat(
+                stripLines.stream(), Stream.of("idle-mode.indicator.text=oo"))
+                .toArray(String[]::new)), Map.of(Area.ACTIVE_WINDOW, List.of(window))), 600);
+        int twoLineHeight = inkedHeight(renderInWindow(indicator(Stream.concat(
+                stripLines.stream(), Stream.of("idle-mode.indicator.text=" + "oo ".repeat(100)))
+                .toArray(String[]::new)), Map.of(Area.ACTIVE_WINDOW, List.of(window))), 600);
+        assertTrue(twoLineHeight > oneLineHeight && twoLineHeight < 3 * oneLineHeight,
+                oneLineHeight + " " + twoLineHeight);
     }
 
     @Test

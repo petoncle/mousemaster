@@ -372,9 +372,8 @@ public final class IndicatorRenderer {
     }
 
     private record TextKey(String text, String fontName, double fontSize, FontWeight fontWeight,
-                           String textStyleSheet, Double textMaxWidth, TextEllipsis textEllipsis,
-                           String textEllipsisText,
-                           double scale) {
+                           String textStyleSheet, Double maxWidth, Double layerWidth,
+                           TextEllipsis textEllipsis, String textEllipsisText, double scale) {
     }
 
     /** The layers are placed in the image, so that the image holds while they move together,
@@ -385,8 +384,13 @@ public final class IndicatorRenderer {
     }
 
     private static TextKey textKey(IndicatorLayerConfiguration layer, double scale) {
+        Double layerWidth = layer.endPosition() == null && layer.area().size().source() == null ?
+                null : layer.size() * Math.min(1, layer.aspectRatio());
+        Double maxWidth = layer.textMaxWidth() == null ||
+                          layerWidth != null && layerWidth < layer.textMaxWidth() ?
+                layerWidth : layer.textMaxWidth();
         return new TextKey(layer.text(), layer.fontName(), layer.fontSize(), layer.fontWeight(),
-                layer.textStyleSheet(), layer.textMaxWidth(), layer.textEllipsis(),
+                layer.textStyleSheet(), maxWidth, layerWidth, layer.textEllipsis(),
                 layer.textEllipsisText(), scale);
     }
 
@@ -435,9 +439,9 @@ public final class IndicatorRenderer {
             document.setDefaultStyleSheet(key.textStyleSheet());
             document.setHtml(key.text());
             document.setTextWidth(1 << 24);
-            if (key.textMaxWidth() != null && document.idealWidth() > key.textMaxWidth()) {
+            if (key.maxWidth() != null && document.idealWidth() > key.maxWidth()) {
                 if (key.textEllipsis() == TextEllipsis.NONE)
-                    document.setTextWidth(key.textMaxWidth());
+                    document.setTextWidth(key.maxWidth());
                 else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
                     cutFieldWithEllipsis(document, key);
                 else
@@ -445,7 +449,8 @@ public final class IndicatorRenderer {
             }
             else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
                 fieldKeptStart = 0;
-            document.setTextWidth(document.idealWidth());
+            document.setTextWidth(
+                    key.layerWidth() == null ? document.idealWidth() : key.maxWidth());
             return document;
         });
     }
@@ -458,7 +463,7 @@ public final class IndicatorRenderer {
         List<String> tagsAndCharacters = tagsAndCharacters(key.text());
         int characterCount = characterCount(tagsAndCharacters);
         int firstKeptCount =
-                (int) (characterCount * key.textMaxWidth() / document.idealWidth());
+                (int) (characterCount * key.maxWidth() / document.idealWidth());
         document.setHtml(textWithEllipsis(key, tagsAndCharacters, characterCount,
                 fewestCutCount(document, key, characterCount, firstKeptCount,
                         cutCount -> textWithEllipsis(key, tagsAndCharacters, characterCount,
@@ -540,7 +545,7 @@ public final class IndicatorRenderer {
 
     private static boolean fits(QTextDocument document, TextKey key, String text) {
         document.setHtml(text);
-        return document.idealWidth() <= key.textMaxWidth();
+        return document.idealWidth() <= key.maxWidth();
     }
 
     private static String field(String text) {
@@ -806,7 +811,7 @@ public final class IndicatorRenderer {
                 (1 - fromExit - toExit) * Math.hypot(deltaX, deltaY) / screen.scale();
         double thickness = layer.size();
         if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
-            QRectF box = textBox(layer, screen.scale());
+            QRectF box = textBox(layer.builder().size(length).build(), screen.scale());
             thickness = box.height() / screen.scale();
             box.dispose();
         }
@@ -872,7 +877,8 @@ public final class IndicatorRenderer {
         double scale = screen.scale();
         Point offset = offset(layer, scale);
         topLeft = new Point(topLeft.x() + offset.x(), topLeft.y() + offset.y());
-        if (!layer.text().isEmpty())
+        if (!layer.text().isEmpty() && layer.endPosition() == null &&
+            layer.area().size().source() == null)
             topLeft = keptOnScreen(topLeft, layerSizeWithStroke(layer, scale), layer, scale,
                     screen);
         // The stroke of an area goes on its edges, so the layer keeps its fraction of a pixel.
@@ -1870,8 +1876,10 @@ public final class IndicatorRenderer {
         private void drawDocument(QPainter painter) {
             QTextDocument document = textDocument(layer);
             QSizeF size = document.size();
+            Double layerWidth = textKey(layer, 1).layerWidth();
             painter.scale(scale, scale);
-            painter.translate(-size.width() / 2, -size.height() / 2);
+            painter.translate(-(layerWidth == null ? size.width() : layerWidth) / 2,
+                    -size.height() / 2);
             QAbstractTextDocumentLayout.PaintContext context =
                     new QAbstractTextDocumentLayout.PaintContext();
             document.documentLayout().draw(painter, context);
