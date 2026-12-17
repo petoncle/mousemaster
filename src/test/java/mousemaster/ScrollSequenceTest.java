@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -2425,6 +2426,108 @@ class ScrollSequenceTest {
         assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
         harness.keys("f3");
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SETTLED));
+    }
+
+    @Test
+    void anAccessibilityOverlayScansAfterAWheelEventThatMovedTheScreen() throws IOException {
+        MousemasterHarness harness = accessibilityHarness();
+        int queryCount = harness.uiAutomationQueryCount();
+        harness.wheel();
+        harness.keys("wait-600");
+        assertEquals(queryCount, harness.uiAutomationQueryCount());
+        harness.wheel();
+        harness.keys("wait-16");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(queryCount + 1, harness.uiAutomationQueryCount());
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_STALE));
+    }
+
+    @Test
+    void anAccessibilityOverlayScansAfterAWheelNudge() throws IOException {
+        MousemasterHarness harness = accessibilityHarness("ui-hint-mode.wheel.nudge-unit=pixel",
+                "ui-hint-mode.wheel.nudge-distance=150", "ui-hint-mode.nudge-wheel.down=+f5");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.moveMouse(center(26, 5));
+        int queryCount = harness.uiAutomationQueryCount();
+        harness.keys("f5 wait-1500");
+        assertEquals(queryCount + 1, harness.uiAutomationQueryCount());
+    }
+
+    /** The wait of the wheel event in the window does not scan the screen. */
+    @Test
+    void anotherAccessibilityQueryDropsTheWaitOfAWheelEvent() throws IOException {
+        MousemasterHarness harness = accessibilityHarness("ui-hint-mode.to.screen-hint-mode=+f4",
+                "screen-hint-mode.overlay.type=ui-accessibility",
+                "screen-hint-mode.overlay.area=active-screen",
+                "screen-hint-mode.overlay.selection-keys=a b",
+                "screen-hint-mode.to.idle-mode=+esc");
+        harness.wheel();
+        harness.keys("f4 wait-100");
+        int queryCount = harness.uiAutomationQueryCount();
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-600");
+        assertEquals(queryCount, harness.uiAutomationQueryCount());
+    }
+
+    @Test
+    void anAccessibilityOverlayScansOnIsoverlaysettledAfterAMoveOfItsArea() throws IOException {
+        MousemasterHarness harness = accessibilityHarness();
+        int queryCount = harness.uiAutomationQueryCount();
+        harness.activateWindow(new Rectangle(0, 0, 960, 1080), 2);
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(queryCount + 1, harness.uiAutomationQueryCount());
+    }
+
+    /** line 3 is far above the band. */
+    @Test
+    void anAccessibilityOverlayScansAfterAWheelEventThatChangedTheAreaOutsideTheBand()
+            throws IOException {
+        MousemasterHarness harness = accessibilityHarness();
+        int queryCount = harness.uiAutomationQueryCount();
+        List<String> editedPage = new ArrayList<>(fixedPage);
+        editedPage.set(2, "line x");
+        harness.setBlocks(List.of(block(editedPage)));
+        harness.wheel();
+        harness.keys("wait-700");
+        assertEquals(queryCount + 1, harness.uiAutomationQueryCount());
+    }
+
+    /** The first click changes nothing. The scan finds no element: the hint before stays. */
+    @Test
+    void anAccessibilityOverlayScansOnIsoverlaysettledAfterAClick() throws IOException {
+        MousemasterHarness harness = accessibilityHarness();
+        int queryCount = harness.uiAutomationQueryCount();
+        harness.setUiAutomationElements(List.of());
+        harness.keys("f2 wait-600");
+        assertEquals(queryCount, harness.uiAutomationQueryCount());
+        harness.keys("f2 wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(queryCount + 1, harness.uiAutomationQueryCount());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+        assertEquals(1, harness.hintMesh().hints().size());
+    }
+
+    private static MousemasterHarness accessibilityHarness(String... properties)
+            throws IOException {
+        List<String> lines = new ArrayList<>(List.of(
+                "idle-mode.to.ui-hint-mode=+f1",
+                "ui-hint-mode.overlay.type=ui-accessibility",
+                "ui-hint-mode.overlay.area=active-window",
+                "ui-hint-mode.overlay.selection-keys=a b",
+                "ui-hint-mode.press.left=+f2",
+                "ui-hint-mode.release.left=-f2",
+                "ui-hint-mode.scan=+isoverlaysettled"));
+        lines.addAll(List.of(properties));
+        Path configurationPath = MousemasterHarness.configurationFile(lines);
+        MousemasterHarness harness =
+                new MousemasterHarness(configurationPath, List.of(block(fixedPage)));
+        harness.setUiAutomationElements(List.of(new UiElement(new Rectangle(10, 10, 40, 20))));
+        harness.keys("f1 wait-100");
+        return harness;
     }
 
     @Test

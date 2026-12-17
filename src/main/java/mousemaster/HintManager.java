@@ -143,6 +143,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Future<DesktopCapture> lastScanBandCapture = CompletableFuture.completedFuture(null);
     private Future<DesktopCapture> lastScanThumbnailCapture =
             CompletableFuture.completedFuture(null);
+    /** A vision or OCR scan has its own captures of the area. */
+    private Future<DesktopCapture> lastAccessibilityScanCapture =
+            CompletableFuture.completedFuture(null);
     private StillScreenWait stillScreenWait;
     private Rectangle stillScreenWaitArea;
     private ScreenChangeWait screenChangeWait;
@@ -379,9 +382,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!configuration.enabled() || !configuration.visible())
             return false;
         HintMeshType type = configuration.type();
-        if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-            type.type() == HintMeshTypeType.UI_VISION ||
-            type.type() == HintMeshTypeType.UI_OCR)
+        if (type.type().isUiHint())
             return true;
         if (type.type() != HintMeshTypeType.GRID)
             return false;
@@ -543,10 +544,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void scan(boolean afterWheel) {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        HintMeshTypeType type = hintMeshConfiguration.type().type();
-        if (!hintMeshConfiguration.enabled() ||
-            type != HintMeshTypeType.UI_ACCESSIBILITY && type != HintMeshTypeType.UI_VISION &&
-            type != HintMeshTypeType.UI_OCR)
+        if (!showsUiHints(hintMeshConfiguration))
             return;
         if (pendingUiHintQuery != null && pendingUiHintQuery.future() != null)
             pendingUiHintQuery.future().cancel(false);
@@ -1581,7 +1579,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 currentMode != null && newMode.name().equals(currentMode.name());
         if (!sameMode) {
             lastOverlayArea = overlayArea();
-            overlayAreaMovingTracked = readsCapture(newMode.hintMesh()) || modeUsesKey(newMode,
+            overlayAreaMovingTracked = showsUiHints(newMode.hintMesh()) || modeUsesKey(newMode,
                     BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING);
             overlayAreaMoving = false;
             lastUpdateOverlayArea = null;
@@ -1631,7 +1629,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 pendingUiHintQuery.future().cancel(false);
             pendingUiHintQuery = null;
         }
-        if (!sameUiElementQuery && currentMode != null && readsCapture(currentMode.hintMesh())) {
+        if (!sameUiElementQuery && currentMode != null && showsUiHints(currentMode.hintMesh())) {
             stillScreenWait = null;
             screenChangeWait = null;
             overlayScanFailed = false;
@@ -1742,9 +1740,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         Zoom newZoom = zoom(newMode);
         HintMesh newHintMesh;
-        if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-            hintMeshConfiguration.type().type() == HintMeshTypeType.UI_VISION ||
-            hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
+        if (hintMeshConfiguration.type().type().isUiHint()) {
             // Do not recompute the elements when the new mode looks for the same ones, or comes
             // back to the hints it showed with them.
             HintMeshState hintMeshState = sameUiElementQuery ? null : hintMeshStates.get(
@@ -2016,7 +2012,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
         overlayScanFailed =
-                uiElements.isEmpty() && !firstScan && readsCapture(hintMeshConfiguration);
+                uiElements.isEmpty() && !firstScan && showsUiHints(hintMeshConfiguration);
         if (overlayScanFailed) {
             if (scannedAfterWheel)
                 stopWheelNudge();
@@ -2135,7 +2131,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void startStillScreenWait(Duration maxWaitDurationBeforeMove) {
-        if (!readsCapture(currentMode.hintMesh()) || uiElementQueryArea == null)
+        if (!showsUiHints(currentMode.hintMesh()) || uiElementQueryArea == null)
             return;
         screenChangeWait = null;
         if (stillScreenWait != null)
@@ -2494,7 +2490,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (viewportFound)
                 viewportNudge = wheelNudge;
             wheelNudge = null;
-            if (!readsText(currentMode.hintMesh()) && readsCapture(currentMode.hintMesh()))
+            if (!readsText(currentMode.hintMesh()) && showsUiHints(currentMode.hintMesh()))
                 scanAfterWheel();
         }
     }
@@ -2596,7 +2592,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     public boolean overlayStale() {
         return (stillScreenWait != null || screenChangeWait != null && screenChangeWait.moved() ||
                 pendingUiHintQuery != null && pendingUiHintQuery.overlayStale()) &&
-               readsCapture(currentMode.hintMesh());
+               showsUiHints(currentMode.hintMesh());
     }
 
     public boolean overlaySettled() {
@@ -2608,7 +2604,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void startScreenChangeWait() {
-        if (currentMode == null || !readsCapture(currentMode.hintMesh()) ||
+        if (currentMode == null || !showsUiHints(currentMode.hintMesh()) ||
             uiElementQueryArea == null || stillScreenWait != null)
             return;
         if (screenChangeWait != null)
@@ -2657,6 +2653,10 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.enabled() && capturesTheScreen(hintMeshConfiguration.type());
+    }
+
+    private static boolean showsUiHints(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.enabled() && hintMeshConfiguration.type().type().isUiHint();
     }
 
     private void updateStillScreenWait() {
@@ -2718,7 +2718,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private boolean areaChangedSinceScan() {
-        for (DesktopCapture capture : vision.lastCaptures()) {
+        List<DesktopCapture> scanCaptures = capturesTheScreen(currentMode.hintMesh().type()) ?
+                vision.lastCaptures() :
+                lastAccessibilityScanCapture.state() == Future.State.SUCCESS ?
+                        Stream.ofNullable(lastAccessibilityScanCapture.resultNow()).toList() :
+                        List.of();
+        for (DesktopCapture capture : scanCaptures) {
             DesktopCapture newCapture = capture(capture.rectangle(), capture.scaledWidth(),
                     capture.scaledHeight());
             if (newCapture == null || StillScreenWait.anyChunkChanged(capture, newCapture))
@@ -3212,9 +3217,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {
-        return (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-                type.type() == HintMeshTypeType.UI_VISION ||
-                type.type() == HintMeshTypeType.UI_OCR) &&
+        return type.type().isUiHint() &&
                type.area().size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL;
     }
 
@@ -3313,6 +3316,12 @@ public class HintManager implements ModeListener, MousePositionListener {
             return elements;
         }
         uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
+        lastScanBandCapture = startBandCapture(uiElementQueryArea);
+        lastScanThumbnailCapture = startThumbnailCapture(uiElementQueryArea);
+        int downscale = textDownscale(uiElementQueryArea);
+        lastAccessibilityScanCapture = overlay.startDesktopCapture(uiElementQueryArea,
+                Math.ceilDiv(uiElementQueryArea.width(), downscale),
+                Math.ceilDiv(uiElementQueryArea.height(), downscale));
         return area.size().source() == AreaSizeSource.ACTIVE_WINDOW &&
                uiElementQueryArea.equals(overlay.activeWindowRectangle()) ?
                 uiAutomation.startFindActiveWindowUiElements() :
@@ -3650,9 +3659,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         decorations.get(0), null));
             }
         }
-        else if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-                 type.type() == HintMeshTypeType.UI_VISION ||
-                 type.type() == HintMeshTypeType.UI_OCR) {
+        else if (type.type().isUiHint()) {
             int hintCount = uiElements.size();
             List<Hint> hints = new ArrayList<>(hintCount);
             AreaCenter orderCenter = type.order().center();

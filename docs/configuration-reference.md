@@ -1303,14 +1303,12 @@ virtual key `isoverlayempty` is pressed. A combo can then leave the mode:
 ui-hint-mode.to.normal-mode=_{isoverlayempty}
 ```
 
-If a later `ui-vision` or `ui-ocr` scan finds no element, or fails, the hints of the scan before
-stay. `isoverlayscanfailed` is pressed until the next scan ends, or until a mode with another
-overlay or no overlay starts.
+If a later scan finds no element, or fails, the hints of the scan before stay. `isoverlayscanfailed`
+is pressed until the next scan ends, or until a mode with another overlay or no overlay starts.
 
-After a wheel event, a `ui-vision` or `ui-ocr` overlay scans again when the screen is still. A
-wheel event comes from a wheel command, or on Windows from the mouse wheel. The built-in virtual
-key `isoverlaystale` is pressed from the wheel event until the scan ends, or until the wait ends
-with no scan.
+After a wheel event, the overlay scans again when the screen is still. A wheel event comes from a
+wheel command, or on Windows from the mouse wheel. The built-in virtual key `isoverlaystale` is
+pressed from the wheel event until the scan ends, or until the wait ends with no scan.
 
 - Each 40 ms, the overlay captures a band across the middle of its area. Each row of the band is
   divided into ten chunks.
@@ -1322,12 +1320,12 @@ with no scan.
 - If the band does not move in 500 ms, the overlay compares all its area with the last scan. It
   scans again only if the area changed. One character that changed is a change.
 
-After a click, a key press that the app gets, or a move of the overlay area, a `ui-vision` or
-`ui-ocr` overlay waits for its area to change, then to be still. A click comes from a press or a
-release command, or on Windows from a mouse button. A key comes from the keyboard or from a macro.
-The overlay does not scan by itself: the built-in virtual key `isoverlaysettled` is pressed when
-the area settles: it is still, and it differs from the last scan. It stays pressed until the next
-scan starts. The configuration scans on it:
+After a click, a key press that the app gets, or a move of the overlay area, the overlay waits for
+its area to change, then to be still. A click comes from a press or a release command, or on Windows
+from a mouse button. A key comes from the keyboard or from a macro. The overlay does not scan by
+itself: the built-in virtual key `isoverlaysettled` is pressed when the area settles: it is still,
+and it differs from the last scan. It stays pressed until the next scan starts. The configuration
+scans on it:
 
 ```properties
 text-mode.scan=+isoverlaysettled

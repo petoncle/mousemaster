@@ -22,7 +22,11 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
     public enum HintMeshTypeType {
 
-        GRID, POSITION_HISTORY, UI_ACCESSIBILITY, UI_VISION, UI_OCR
+        GRID, POSITION_HISTORY, UI_ACCESSIBILITY, UI_VISION, UI_OCR;
+
+        public boolean isUiHint() {
+            return this == UI_ACCESSIBILITY || this == UI_VISION || this == UI_OCR;
+        }
 
     }
 

@@ -53,6 +53,8 @@ class MousemasterHarness {
     private final List<Set<Key>> leftButtonAppPressedKeys = new ArrayList<>();
     private final List<Point> mousePoints = new ArrayList<>();
     private int detectionCount;
+    private List<UiElement> uiAutomationElements = List.of();
+    private int uiAutomationQueryCount;
     private int synchronousCaptureCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
@@ -251,6 +253,15 @@ class MousemasterHarness {
 
     int detectionCount() {
         return detectionCount;
+    }
+
+    /** The elements that the accessibility API finds. */
+    void setUiAutomationElements(List<UiElement> uiAutomationElements) {
+        this.uiAutomationElements = uiAutomationElements;
+    }
+
+    int uiAutomationQueryCount() {
+        return uiAutomationQueryCount;
     }
 
     void setCapturesFail(boolean capturesFail) {
@@ -694,9 +705,12 @@ class MousemasterHarness {
             }
             return defaultValue(method);
         });
-        UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) ->
-                method.getReturnType() == Future.class ?
-                        CompletableFuture.completedFuture(List.of()) : defaultValue(method));
+        UiAutomation uiAutomation = proxy(UiAutomation.class, (method, args) -> {
+            if (method.getReturnType() != Future.class)
+                return defaultValue(method);
+            uiAutomationQueryCount++;
+            return CompletableFuture.completedFuture(uiAutomationElements);
+        });
         TextRecognizer textRecognizer = (captures, language, engine) -> {
             detectionCount++;
             ocrEngines.add(engine);
