@@ -2873,23 +2873,23 @@ public class HintManager implements ModeListener, MousePositionListener {
                        .toList();
     }
 
-    /** No label starts with a key that types the character after a match: that key writes. */
+    /** No label starts with a key whose character continues a match: that key types into the
+     *  field of the current mode. Without a current mode, no field gets the keys. */
     private List<Key> labelStartKeys(HintMeshConfiguration hintMeshConfiguration,
                                      List<Key> selectionKeys) {
+        PatternConfiguration pattern = patternConfiguration(hintMeshConfiguration);
         if (hintMeshConfiguration.filter() != HintFilter.MATCHES ||
-            hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
+            hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR || pattern == null ||
+            currentMode == null || !pattern.register().equals(currentMode.fieldRegister()))
             return selectionKeys;
-        MatchPattern hintMatchPattern = matchPattern(hintMeshConfiguration);
+        MatchPattern hintMatchPattern = matchPattern(pattern);
         if (hintMatchPattern == null)
             return List.of();
-        Set<String> charactersAfterMatches =
-                recognizedText.charactersAfterMatches(hintMatchPattern);
         return selectionKeys.stream().filter(key -> {
             String typedCharacter = key.equals(Key.space) ? " " : key.character();
-            return typedCharacter == null || charactersAfterMatches.stream().allMatch(
-                    character -> new MatchPattern(typedCharacter,
-                            hintMatchPattern.matchCase(), MatchSyntax.LITERAL)
-                            .matches(character).isEmpty());
+            return typedCharacter == null || !recognizedText.hasMatch(new MatchPattern(
+                    hintMatchPattern.pattern() + typedCharacter, hintMatchPattern.matchCase(),
+                    hintMatchPattern.matchSyntax()));
         }).toList();
     }
 

@@ -2334,9 +2334,9 @@ class MotionSequenceTest {
     }
 
     /**
-     * 40 matches of li, from the last line. n is after each match, so no label starts with n,
-     * and 25 keys start a label: the 24 nearest matches get one key, and the 16 others get m
-     * then a key.
+     * 40 matches of li, from the last line. n is after each match, and l starts the next line, so
+     * no label starts with n or l. 24 keys start a label: the 23 nearest matches get one key, and
+     * the 17 others get m then a key.
      */
     @Test
     void theNearestMatchesGetALabelOfOneKey() throws IOException {
@@ -2346,7 +2346,7 @@ class MotionSequenceTest {
         harness.keys("s l i");
         List<Hint> hints = harness.hintMesh().hints();
         assertEquals(40, hints.size());
-        assertEquals(IntStream.rangeClosed(17, 40).boxed().toList(),
+        assertEquals(IntStream.rangeClosed(18, 40).boxed().toList(),
                 hints.stream()
                      .filter(hint -> hint.keySequence().size() == 1)
                      .map(hint -> hint.elementRectangle().y() /
@@ -2356,6 +2356,29 @@ class MotionSequenceTest {
         assertTrue(hints.stream().allMatch(hint -> hint.keySequence().size() == 1 ||
                                                    hint.keySequence().getFirst()
                                                        .equals(Key.ofName("m"))));
+    }
+
+    /** sad is only in the S of Save, the A of As and the D of Draft. */
+    @Test
+    void aJumpMatchesTheStartsOfTheWords() throws IOException {
+        List<String> lines = List.of("Save As Draft Sale");
+        MousemasterHarness harness = open(lines, 0, 8);
+        harness.keys("s s a d enter");
+        assertEquals(middle(lines, 0, 0), harness.target());
+    }
+
+    /**
+     * sa matches Save and Sale. v, l, the A and the s of As and the D of Draft continue a match, so
+     * the two labels are f and g.
+     */
+    @Test
+    void noLabelStartsWithTheLetterOfALaterWordStartOfAMatch() throws IOException {
+        MousemasterHarness harness = open(List.of("Save As Draft Sale"), 0, 8);
+        harness.keys("s s a");
+        assertEquals(Set.of(Key.ofName("f"), Key.ofName("g")),
+                harness.hintMesh().hints().stream()
+                       .map(hint -> hint.keySequence().getFirst())
+                       .collect(Collectors.toSet()));
     }
 
     /** The label of the q of quick is a. A capital letter makes the case exact. */

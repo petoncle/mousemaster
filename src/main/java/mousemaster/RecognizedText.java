@@ -11,7 +11,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -376,18 +375,11 @@ public class RecognizedText {
         return List.of();
     }
 
-    public Set<String> charactersAfterMatches(MatchPattern matchPattern) {
-        Set<String> charactersAfterMatches = new HashSet<>();
-        BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
-        for (MatchText matchText : blockTexts()) {
-            String text = matchText.text();
-            characterBreaks.setText(text);
-            for (MatchPattern.Match match : matchPattern.matches(text))
-                if (match.endIndex() < text.length())
-                    charactersAfterMatches.add(text.substring(match.endIndex(),
-                            characterBreaks.following(match.endIndex())));
-        }
-        return charactersAfterMatches;
+    public boolean hasMatch(MatchPattern matchPattern) {
+        for (MatchText matchText : blockTexts())
+            if (!matchPattern.matches(matchText.text()).isEmpty())
+                return true;
+        return false;
     }
 
     private record MatchText(String text, List<TextCharacter> characters,

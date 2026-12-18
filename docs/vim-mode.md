@@ -190,7 +190,8 @@ If Page Up cannot scroll, the target stays put.
 ## Jump to text
 
 1. Press `s`. The bar says `JUMP`.
-2. Type part of the text literally. A label appears just after each match.
+2. Type part of the text, or the starts of its words: `sas` finds `Save As`. A label appears
+   just after each match.
 3. Type the label to move to the **start** of that match. Or press `Enter` for the nearest match.
 
 Type `squ`. If `a` labels `quick`, press `a` to reach `q`.
