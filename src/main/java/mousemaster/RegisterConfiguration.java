@@ -1,4 +1,5 @@
 package mousemaster;
 
-public record RegisterConfiguration(String text, Isolation isolation) {
+public record RegisterConfiguration(String text, Isolation isolation,
+                                    boolean idleWaitsIncluded) {
 }

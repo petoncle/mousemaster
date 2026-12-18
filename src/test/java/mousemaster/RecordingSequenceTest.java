@@ -44,14 +44,26 @@ class RecordingSequenceTest {
         assertEquals(List.of(middle(2, 16), middle(2, 16)), harness.leftButtonPoints());
     }
 
-    /** You waited for the app before the second j: so does the play. */
+    /** l repeats while held: the recording keeps the whole hold. */
     @Test
-    void aPlayWaitsAsLongAsYouDidBetweenTwoKeys() throws IOException {
+    void aRecordingKeepsTheHoldOfARepeatedKey() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.keys("q a j wait-500 j q g g wait-100 " + atSign + " a wait-200");
-        assertEquals(middle(1, 0), harness.target());
-        harness.keys("wait-400");
-        assertEquals(middle(2, 0), harness.target());
+        harness.keys("q a +l wait-700 -l q");
+        assertTrue(harness.registerText("vim-recording-register", Key.ofName("a"))
+                          .matches("l-7\\d\\d"),
+                harness.registerText("vim-recording-register", Key.ofName("a")));
+    }
+
+    @Test
+    void aPlayKeepsTheTimeOfAScan() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.setScanDuration(Duration.ofMillis(200));
+        harness.keys("q a +leftctrl l -leftctrl wait-500 l q");
+        Matcher matcher = Pattern.compile("#leftctrl .*~leftctrl wait-(\\d+) l").matcher(
+                harness.registerText("vim-recording-register", Key.ofName("a")));
+        assertTrue(matcher.matches(),
+                harness.registerText("vim-recording-register", Key.ofName("a")));
+        assertTrue(Integer.parseInt(matcher.group(1)) >= 200);
     }
 
     /** You typed the search and clicked once the scan of Ctrl+L had read the screen. */
@@ -203,7 +215,8 @@ class RecordingSequenceTest {
     /** Each of the two plays is a half of the part done. */
     @Test
     void theVimBarShowsTheKeyOfAPlayAndThePartOfItsTimeThatIsDone() throws IOException {
-        MousemasterHarness harness = open(lines, 0, 0);
+        MousemasterHarness harness = open(lines, 0, 0,
+                "vim-recording-register.idle-waits-included=true");
         harness.keys("q a l wait-1000 l q 2 " + atSign + " a wait-300");
         assertEquals(15, playPercent(harness), 5);
         harness.keys("wait-1000");
@@ -215,7 +228,8 @@ class RecordingSequenceTest {
     /** The play of a shows in place of the recording of b. */
     @Test
     void aPlayDuringARecordingShowsInPlaceOfTheRecording() throws IOException {
-        MousemasterHarness harness = open(lines, 0, 0);
+        MousemasterHarness harness = open(lines, 0, 0,
+                "vim-recording-register.idle-waits-included=true");
         harness.keys("q a l wait-500 l q q b " + atSign + " a wait-100");
         assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
         assertEquals(10, playPercent(harness), 10);
@@ -294,7 +308,7 @@ class RecordingSequenceTest {
     void anEditOfARecordingChangesWhatItsPlayDoes() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
         harness.keys("q a j j q g g " + capitalQ + " a");
-        assertTrue(statusText(harness).startsWith("@a j wait-"), statusText(harness));
+        assertTrue(statusText(harness).startsWith("@a j j"), statusText(harness));
         harness.keys("+leftctrl u -leftctrl j enter g g " + atSign + " a wait-100");
         assertEquals(middle(1, 0), harness.target());
     }
@@ -307,7 +321,7 @@ class RecordingSequenceTest {
                      atSign + " a wait-100");
         assertEquals(middle(2, 0), harness.target());
         harness.keys(capitalQ + " a");
-        assertTrue(statusText(harness).startsWith("@a j wait-"), statusText(harness));
+        assertTrue(statusText(harness).startsWith("@a j j"), statusText(harness));
     }
 
     /** zz is no key name: the bar says so, and Enter does not save the text. */

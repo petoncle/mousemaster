@@ -47,6 +47,7 @@ class MousemasterHarness {
     private final List<Command> ranCommands = new ArrayList<>();
     private final List<KeyEvent> passedKeyEvents = new ArrayList<>();
     private final List<ResolvedMacroMove> sentMacroMoves = new ArrayList<>();
+    private final List<Key> appKeyPresses = new ArrayList<>();
     private int leftReleaseCount;
     private final List<Point> leftButtonPoints = new ArrayList<>();
     private final Set<Key> appPressedKeys = new HashSet<>();
@@ -62,10 +63,17 @@ class MousemasterHarness {
     private boolean scansFail;
     private Duration scanDuration = Duration.ZERO;
     private final List<SlowScan> slowScans = new ArrayList<>();
+    private Duration captureDuration = Duration.ZERO;
+    private final List<SlowCapture> slowCaptures = new ArrayList<>();
 
     /** A scan that the hint manager sees end once the harness reaches its end time. */
     private record SlowScan(Instant endTime, Future<List<UiElement>> elements,
                             CompletableFuture<List<UiElement>> endedElements) {
+    }
+
+    /** A capture in the background that the hint manager sees end at its end time. */
+    private record SlowCapture(Instant endTime, DesktopCapture desktopCapture,
+                               CompletableFuture<DesktopCapture> endedCapture) {
     }
     private boolean scrollUnitIsPixel;
     private boolean cutLinesRead;
@@ -228,8 +236,10 @@ class MousemasterHarness {
     }
 
     private void keyReachedApp(Key key, boolean press) {
-        if (press)
+        if (press) {
             appPressedKeys.add(key);
+            appKeyPresses.add(key);
+        }
         else
             appPressedKeys.remove(key);
         if (app == null)
@@ -278,6 +288,10 @@ class MousemasterHarness {
 
     void setScanDuration(Duration scanDuration) {
         this.scanDuration = scanDuration;
+    }
+
+    void setCaptureDuration(Duration captureDuration) {
+        this.captureDuration = captureDuration;
     }
 
     void setScansFail(boolean scansFail) {
@@ -463,6 +477,10 @@ class MousemasterHarness {
         return hintManager.fieldText().text();
     }
 
+    String registerText(String registerName, Key comboCompletingKey) {
+        return hintManager.registerText(registerName, comboCompletingKey);
+    }
+
     boolean clipboardTextNeeded() {
         return keyboardManager.clipboardTextNeeded();
     }
@@ -509,6 +527,10 @@ class MousemasterHarness {
         return sentMacroMoves;
     }
 
+    List<Key> appKeyPresses() {
+        return appKeyPresses;
+    }
+
     /** Each place where mousemaster moved the mouse. */
     List<Point> mousePoints() {
         return mousePoints;
@@ -546,6 +568,12 @@ class MousemasterHarness {
             else
                 slowScan.endedElements().completeExceptionally(
                         slowScan.elements().exceptionNow());
+        }
+        for (SlowCapture slowCapture : List.copyOf(slowCaptures)) {
+            if (now.isBefore(slowCapture.endTime()))
+                continue;
+            slowCaptures.remove(slowCapture);
+            slowCapture.endedCapture().complete(slowCapture.desktopCapture());
         }
         animationPlayer().update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         for (KeyEvent keyEvent : keyEvents)
@@ -635,7 +663,12 @@ class MousemasterHarness {
             }
             case "startDesktopCapture" -> {
                 try {
-                    yield CompletableFuture.completedFuture(desktopCapture(args));
+                    if (captureDuration.isZero())
+                        yield CompletableFuture.completedFuture(desktopCapture(args));
+                    SlowCapture slowCapture = new SlowCapture(now.plus(captureDuration),
+                            desktopCapture(args), new CompletableFuture<>());
+                    slowCaptures.add(slowCapture);
+                    yield slowCapture.endedCapture();
                 }
                 catch (IllegalStateException e) {
                     yield CompletableFuture.failedFuture(e);

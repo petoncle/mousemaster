@@ -88,6 +88,12 @@ public class MacroPlayer {
         private final Set<Key> mousemasterPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
+        private WaitCapture firstSettleCapture;
+        private ScreenSettle screenSettle;
+
+        private boolean waitingForFirstSettleCapture() {
+            return firstSettleCapture != null && !firstSettleCapture.done();
+        }
 
         private SubmittedMacro(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent) {
             this.macro = macro;
@@ -437,6 +443,8 @@ public class MacroPlayer {
         if (macroSendingToOs != null)
             startedMacros.add(macroSendingToOs);
         for (SubmittedMacro submittedMacro : startedMacros) {
+            if (submittedMacro.waitingForFirstSettleCapture())
+                continue;
             if (submittedMacro.waitingForPositionCycle) {
                 if (hintManager.positionCyclePending())
                     continue;
@@ -462,7 +470,8 @@ public class MacroPlayer {
 
     private boolean advance(SubmittedMacro submittedMacro, double delta,
                             boolean playElapsedParallels) {
-        if (comboWatcher.waitingForJump() || submittedMacro.waitingForPositionCycle)
+        if (comboWatcher.waitingForJump() || submittedMacro.waitingForPositionCycle ||
+            submittedMacro.waitingForFirstSettleCapture())
             return true;
         if (!submittedMacro.waitingMoves.isEmpty()) {
             playMoves(submittedMacro, submittedMacro.waitingMoves);
@@ -476,7 +485,33 @@ public class MacroPlayer {
             submittedMacro.remainingWait -= delta;
         else
             submittedMacro.advanced = true;
+        updateSettle(submittedMacro);
         return playDueParallels(submittedMacro, playElapsedParallels);
+    }
+
+    private void updateSettle(SubmittedMacro submittedMacro) {
+        if (submittedMacro.currentIndex < 0 || !submittedMacro.currentParallel().settles() ||
+            submittedMacro.remainingWait <= 0)
+            return;
+        if (submittedMacro.screenSettle == null)
+            submittedMacro.screenSettle =
+                    new ScreenSettle(submittedMacro.firstSettleCapture == null ? null :
+                                     submittedMacro.firstSettleCapture.desktopCapture(),
+                                     clock.now());
+        hintManager.updateScreenSettle(submittedMacro.screenSettle);
+        if (submittedMacro.screenSettle.stillTime() != null)
+            submittedMacro.remainingWait = 0;
+    }
+
+    private static boolean settlesBeforeNextMoves(SubmittedMacro submittedMacro) {
+        List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
+        for (int index = submittedMacro.currentIndex; index < parallels.size(); index++) {
+            if (parallels.get(index).settles())
+                return true;
+            if (index + 1 < parallels.size() && !parallels.get(index + 1).moves().isEmpty())
+                return false;
+        }
+        return false;
     }
 
     /** Plays the parallel the wait was for, and returns false once there is none left. */
@@ -493,11 +528,20 @@ public class MacroPlayer {
             }
             submittedMacro.currentIndex++;
             ResolvedMacroParallel parallel = submittedMacro.currentParallel();
+            submittedMacro.screenSettle = null;
             double wait = parallel.duration().toNanos() / 1e9;
             submittedMacro.remainingWait =
                     playElapsedParallels ? submittedMacro.remainingWait + wait : wait;
             logger.debug("Playing macro parallel: " + parallel);
-            playMoves(submittedMacro, expandTypedKeyMoves(parallel.moves()));
+            List<ResolvedMacroMove> moves = expandTypedKeyMoves(parallel.moves());
+            if (!moves.isEmpty() && settlesBeforeNextMoves(submittedMacro))
+                submittedMacro.firstSettleCapture =
+                        new WaitCapture(hintManager.startScreenSettleCapture(), clock.now());
+            if (submittedMacro.waitingForFirstSettleCapture()) {
+                submittedMacro.waitingMoves = moves;
+                break;
+            }
+            playMoves(submittedMacro, moves);
             if (stopped(submittedMacro)) {
                 parallelLeft = false;
                 break;

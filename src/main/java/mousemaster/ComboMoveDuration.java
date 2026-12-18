@@ -22,4 +22,9 @@ public record ComboMoveDuration(Duration min, Duration max) {
         return max != null && previousEventTime.plus(max).isBefore(currentEventTime);
     }
 
+    public boolean passed(Instant previousEventTime, Instant now) {
+        return !previousEventTime.plus(min).isAfter(now) &&
+               (max == null || tooMuchTimeHasPassed(previousEventTime, now));
+    }
+
 }

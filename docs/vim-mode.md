@@ -452,7 +452,8 @@ In an editor, `yyp` copies a line and pastes it below. A count repeats the actio
 
 ## Record and replay keys
 
-Recordings store your keys and pauses, including text you type in `INSERT`.
+Recordings store your keys, also the text you type in `INSERT`. A replay skips the waits in
+which nothing happened. It waits for the app where the screen changed.
 Use a letter or digit as the name.
 
 1. Type `qa` to start. The bar shows `recording @a`. A new recording replaces `a` when you stop it, unless it is empty.
@@ -471,7 +472,9 @@ The bar shows progress, such as `playing @a 40%`.
 `Esc` in `INSERT` keeps recording. Exiting Vim mode stops recording.
 
 In the editor, `j` taps a key, `#j` presses it and `~j` releases it.
-`j-80` holds it for 80 ms. `wait-450` pauses for 450 ms.
+`j-80` holds it for 80 ms. `wait-450` pauses for 450 ms. `settle-900` waits until the screen
+changes and is still again, at most 900 ms. To keep every wait, set
+`vim-recording-register.idle-waits-included=true`.
 Fix any errors in the bar before saving. See [macro syntax](combo-reference.md#macro-output-syntax) and [recording rules](configuration-reference.md#record-and-play).
 
 ## Text hints

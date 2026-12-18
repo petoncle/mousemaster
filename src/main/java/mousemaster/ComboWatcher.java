@@ -66,6 +66,8 @@ public class ComboWatcher {
     private final Set<String> initiallySetVariables;
     private final List<Integer> multiplierNumbers = new ArrayList<>();
     private boolean multiplierNumberEnded;
+    private Instant endedWaitBeginTime;
+    private boolean currentModeUsesARunningAnimation;
     private final Set<Key> virtualKeys;
     private final Map<Key, ScreenFilter> screenFilterByKey = new HashMap<>();
     private final Set<Key> builtInVirtualKeys;
@@ -371,9 +373,13 @@ public class ComboWatcher {
             setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(fieldHistoryName),
                     hintManager.fieldHistory(fieldHistoryName, () -> lastActiveApp)
                                 .texts().isEmpty());
-        for (String animationName : animationPlayer.animationNames())
-            setVirtualKeyPressed(new Key(animationName, null, null),
-                    animationPlayer.running(animationName));
+        currentModeUsesARunningAnimation = false;
+        for (String animationName : animationPlayer.animationNames()) {
+            Key animationKey = new Key(animationName, null, null);
+            boolean running = animationPlayer.running(animationName);
+            setVirtualKeyPressed(animationKey, running);
+            currentModeUsesARunningAnimation |= running && currentModeUses(animationKey);
+        }
         // Refreshed once all the keys are set, and before the tick moves the mouse, which
         // reads properties these keys can mutate.
         refreshPendingPreconditionOnlyMutations();
@@ -422,6 +428,68 @@ public class ComboWatcher {
     /** A combo of the current mode has the key in its precondition or in its sequence. */
     public boolean currentModeUses(Key key) {
         return currentModeComboKeys.contains(key);
+    }
+
+    private void addEndedWait(Instant waitBeginTime) {
+        if (endedWaitBeginTime == null || waitBeginTime.isBefore(endedWaitBeginTime))
+            endedWaitBeginTime = waitBeginTime;
+    }
+
+    /** Null when no wait ended. */
+    public Instant pollEndedWaitBeginTime() {
+        Instant waitBeginTime = endedWaitBeginTime;
+        endedWaitBeginTime = null;
+        return waitBeginTime;
+    }
+
+    public boolean currentModeUsesARunningAnimation() {
+        return currentModeUsesARunningAnimation;
+    }
+
+    public boolean waitingForAComboDuration(Instant now) {
+        for (Combo combo : baseMode.comboMap().commandsByCombo().keySet()) {
+            if (combo.sequence().allWaitMoveSets() ||
+                !(combo.sequence().moveSets().getFirst() instanceof WaitMoveSet leadingWait))
+                continue;
+            WaitComboMove waitMove = leadingWait.waitMove();
+            Instant waitBeginTime = leadingWaitBeginTimeByCombo.get(combo);
+            if (waitBeginTime == null)
+                waitBeginTime = lastNonIgnoredEventTime(waitMove, null);
+            if (waitBeginTime != null && !waitMove.duration().passed(waitBeginTime, now))
+                return true;
+        }
+        if (lastProcessingSet == null)
+            return false;
+        Set<Key> virtualKeysInPreparation = virtualKeysInPreparation();
+        for (var entry : lastProcessingSet.processingByCombo().entrySet()) {
+            if (!entry.getValue().isPartOfComboSequence())
+                continue;
+            Combo combo = entry.getKey();
+            ComboPreparation visiblePreparation =
+                    preparationVisibleTo(combo.sequence(), virtualKeysInPreparation);
+            ComboSequenceMatch match = visiblePreparation.match(combo.sequence());
+            if (match.hasMatch() && !durationAfterLastMatch(combo, match).passed(
+                    visiblePreparation.events().get(match.lastMatchedKeyMoveEventIndex()).time(),
+                    now))
+                return true;
+        }
+        return false;
+    }
+
+    private static ComboMoveDuration durationAfterLastMatch(Combo combo,
+                                                            ComboSequenceMatch match) {
+        // If the last matched MoveSet is an absorbing wait, use the wait's max duration instead
+        // of the move's.
+        ComboMoveDuration duration = match.lastMatchedKeyMove().duration();
+        if (match.matchedMoveSetCount() == 0)
+            return duration;
+        MoveSet lastMatchedMoveSet =
+                combo.sequence().moveSets().get(match.matchedMoveSetCount() - 1);
+        if (lastMatchedMoveSet instanceof WaitMoveSet waitMoveSet)
+            return new ComboMoveDuration(duration.min(), waitMoveSet.waitMove().duration().max());
+        if (lastMatchedMoveSet instanceof KeyMoveSet keyMoveSet && keyMoveSet.canAbsorbEvents())
+            return new ComboMoveDuration(duration.min(), keyMoveSet.waitMove().duration().max());
+        return duration;
     }
 
     public void setClipboardLinesVirtualKeyPressed(boolean pressed) {
@@ -529,29 +597,10 @@ public class ComboWatcher {
                             combo.sequence(), virtualKeysInPreparation);
                     ComboSequenceMatch match = visiblePreparation.match(combo.sequence());
                     if (match.hasMatch()) {
-                        ResolvedKeyComboMove currentKeyMove = match.lastMatchedKeyMove();
                         KeyEvent lastMatchedEvent = visiblePreparation.events()
                                 .get(match.lastMatchedKeyMoveEventIndex());
-                        // If the last matched MoveSet is an absorbing wait,
-                        // use the wait's max duration instead of the move's.
-                        ComboMoveDuration effectiveDuration = currentKeyMove.duration();
-                        if (match.matchedMoveSetCount() > 0) {
-                            MoveSet lastMatchedMoveSet = combo.sequence().moveSets()
-                                    .get(match.matchedMoveSetCount() - 1);
-                            if (lastMatchedMoveSet instanceof WaitMoveSet waitMoveSet) {
-                                WaitComboMove wm = waitMoveSet.waitMove();
-                                effectiveDuration = new ComboMoveDuration(
-                                        effectiveDuration.min(), wm.duration().max());
-                            }
-                            else if (lastMatchedMoveSet instanceof KeyMoveSet keyMoveSet
-                                     && keyMoveSet.canAbsorbEvents()) {
-                                effectiveDuration = new ComboMoveDuration(
-                                        effectiveDuration.min(),
-                                        keyMoveSet.waitMove().duration().max());
-                            }
-                        }
-                        boolean tooMuch = effectiveDuration.tooMuchTimeHasPassed(
-                                lastMatchedEvent.time(), currentTime);
+                        boolean tooMuch = durationAfterLastMatch(combo, match)
+                                .tooMuchTimeHasPassed(lastMatchedEvent.time(), currentTime);
                         if (!tooMuch) {
                             preparationIsStillPrefixOfAtLeastOneCombo = true;
                         }
@@ -640,6 +689,7 @@ public class ComboWatcher {
                 // and all the currently pressed keys are part of a completed combo,
                 // and they should not be regurgitated.
 
+                addEndedWait(comboWaitingForLastMoveToComplete.waitBeginTime);
                 completedComboAndCommands.add(comboWaitingForLastMoveToComplete.comboAndCommands);
                 combosBlockedFromRerunningCommand.add(combo);
             }
@@ -678,6 +728,7 @@ public class ComboWatcher {
                 continue;
             if (combosBlockedFromRerunningCommand.contains(combo))
                 continue;
+            addEndedWait(waitBeginTime);
             completedComboAndCommands.add(
                     new ComboAndCommands(combo, entry.getValue(), ComboSequenceMatch.noMatch()));
             combosBlockedFromRerunningCommand.add(combo);
@@ -1384,14 +1435,14 @@ public class ComboWatcher {
                 ComboAndCommands comboAndCommands = new ComboAndCommands(combo, commands, match);
                 combosWaitingForLastMoveToComplete.add(
                         new ComboWaitingForLastMoveToComplete(baseMode, comboAndCommands,
-                                clock.now().plus(waitMove.duration().min())));
+                                clock.now(), waitMove.duration().min()));
             }
             else if (lastMoveIsWaitingMove) {
                 List<Command> commands = comboCommands;
                 ComboAndCommands comboAndCommands = new ComboAndCommands(combo, commands, match);
                 combosWaitingForLastMoveToComplete.add(
                         new ComboWaitingForLastMoveToComplete(baseMode, comboAndCommands,
-                                clock.now().plus(comboLastMove.duration().min())));
+                                clock.now(), comboLastMove.duration().min()));
             }
             else {
                 List<Command> commands = comboCommands;
@@ -2187,6 +2238,7 @@ public class ComboWatcher {
     }
 
     public void modeTimedOut() {
+        addEndedWait(clock.now().minus(getMutatedMode().timeout().duration()));
         for (ModeListener listener : modeListeners)
             listener.modeTimedOut();
         modeJustTimedOut = true;
@@ -2491,16 +2543,19 @@ public class ComboWatcher {
      private static final class ComboWaitingForLastMoveToComplete {
          private final Mode comboMode;
          private final ComboAndCommands comboAndCommands;
+         private final Instant waitBeginTime;
          /** Wall-clock time the last move's wait elapses, so the countdown is unaffected by
           *  how long update() went without running (a delta could predate this combo). */
          private final Instant deadline;
 
          private ComboWaitingForLastMoveToComplete(Mode baseMode,
                                                    ComboAndCommands comboAndCommands,
-                                                   Instant deadline) {
+                                                   Instant waitBeginTime,
+                                                   Duration waitDuration) {
              comboMode = baseMode;
              this.comboAndCommands = comboAndCommands;
-             this.deadline = deadline;
+             this.waitBeginTime = waitBeginTime;
+             deadline = waitBeginTime.plus(waitDuration);
          }
 
          /** Returns the wait move if the last MoveSet is a wait, null otherwise. */

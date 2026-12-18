@@ -2626,6 +2626,26 @@ public class HintManager implements ModeListener, MousePositionListener {
         startScreenChangeWait();
     }
 
+    public Future<DesktopCapture> startScreenSettleCapture() {
+        return startThumbnailCapture(screenSettleArea());
+    }
+
+    public void updateScreenSettle(ScreenSettle screenSettle) {
+        screenSettle.addDoneCapture();
+        // Captures cost frames of the animation, such as the click burst.
+        if (animationPlayer.finiteAnimationRunning())
+            screenSettle.restart(clock.now());
+        else if (screenSettle.captureDue(clock.now()))
+            screenSettle.setRunningCapture(
+                    new WaitCapture(startScreenSettleCapture(), clock.now()));
+    }
+
+    private Rectangle screenSettleArea() {
+        return hintMesh != null && hintMesh.area() != null ?
+                currentZoom.unzoomedRectangle(hintMesh.area()) :
+                screenManager.activeScreen().rectangle();
+    }
+
     private void startScreenChangeWait() {
         if (currentMode == null || !showsUiHints(currentMode.hintMesh()) ||
             uiElementQueryArea == null || stillScreenWait != null)
@@ -2972,6 +2992,11 @@ public class HintManager implements ModeListener, MousePositionListener {
             return registerText(registerName);
         return textByKeyByRegisterName.getOrDefault(registerName, Map.of())
                                       .getOrDefault(comboCompletingKey, "");
+    }
+
+    public boolean idleWaitsIncluded(String registerName) {
+        RegisterConfiguration register = registerConfigurationByName.get(registerName);
+        return register != null && register.idleWaitsIncluded();
     }
 
     private boolean comboCompletingKeyIsolated(String registerName) {

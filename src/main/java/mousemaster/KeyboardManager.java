@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public class KeyboardManager {
@@ -46,9 +47,13 @@ public class KeyboardManager {
      */
     private final Map<Key, Eat> eatenKeys = new LinkedHashMap<>();
     private MacroPlayer macroPlayer;
+    private CommandRunner commandRunner;
     private ModeController modeController;
     private MacroOutputParser macroOutputParser;
     private Recording recording;
+    private ScreenSettle recordingScreenSettle;
+    private boolean recordingKeepsWait;
+    private Instant lastRecordingUpdateTime;
     private String replayRegisterName;
     private Key replayComboCompletingKey;
     private RegisterPlay pendingRegisterPlay;
@@ -89,6 +94,10 @@ public class KeyboardManager {
         this.macroPlayer = macroPlayer;
     }
 
+    public void setCommandRunner(CommandRunner commandRunner) {
+        this.commandRunner = commandRunner;
+    }
+
     public void setModeController(ModeController modeController) {
         this.modeController = modeController;
     }
@@ -121,7 +130,29 @@ public class KeyboardManager {
             keyRepeat.update();
             updateCombos(delta);
             runEntryCombos();
+            updateRecording();
         }
+    }
+
+    private void updateRecording() {
+        Instant endedWaitBeginTime = comboWatcher.pollEndedWaitBeginTime();
+        if (recording == null)
+            return;
+        Instant now = clock.now();
+        updateKeptWait(now);
+        if (endedWaitBeginTime != null)
+            recording.keepWait(endedWaitBeginTime, now);
+        hintManager.updateScreenSettle(recordingScreenSettle);
+    }
+
+    private void updateKeptWait(Instant now) {
+        if (recordingKeepsWait)
+            recording.keepWait(lastRecordingUpdateTime, now);
+        recordingKeepsWait = commandRunner.macroRunning() || commandRunner.movingOrWheeling() ||
+                             hintManager.waitingForUiElements() || keyRepeat.keyHeld() ||
+                             comboWatcher.currentModeUsesARunningAnimation() ||
+                             comboWatcher.waitingForAComboDuration(now);
+        lastRecordingUpdateTime = now;
     }
 
     /** The entry combos of a mode switched to run at once: before the mouse moves, the
@@ -283,8 +314,16 @@ public class KeyboardManager {
     }
 
     private void recordKeyEvent(Recording recordingBeforeKeyEvent, KeyEvent keyEvent) {
-        if (recordingBeforeKeyEvent != null && recordingBeforeKeyEvent == recording)
-            recordingBeforeKeyEvent.add(keyEvent);
+        if (recordingBeforeKeyEvent == null || recordingBeforeKeyEvent != recording)
+            return;
+        // A capture that started before the key event shows the screen before it.
+        recordingScreenSettle.addDoneCapture();
+        if (recordingScreenSettle.changed())
+            recording.screenChanged(Objects.requireNonNullElse(
+                    recordingScreenSettle.stillTime(), keyEvent.time()));
+        recording.add(keyEvent);
+        updateKeptWait(keyEvent.time());
+        recordingScreenSettle = new ScreenSettle(null, keyEvent.time());
     }
 
     public boolean recordingRunning() {
@@ -300,6 +339,9 @@ public class KeyboardManager {
             stopRecording(recording.registerName());
         recording = new Recording(registerName,
                 comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key());
+        recordingScreenSettle = new ScreenSettle(null, clock.now());
+        recordingKeepsWait = false;
+        lastRecordingUpdateTime = clock.now();
     }
 
     public void stopRecording(String registerName) {
@@ -307,8 +349,9 @@ public class KeyboardManager {
             return;
         if (!recording.empty())
             hintManager.setRegisterText(registerName, recording.comboCompletingKey(),
-                    recording.text());
+                    recording.text(hintManager.idleWaitsIncluded(registerName)));
         recording = null;
+        recordingScreenSettle = null;
     }
 
     public void playRegister(String registerName, KeyEvent comboCompletingKeyEvent,

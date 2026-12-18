@@ -17,7 +17,7 @@ class RecordingTest {
         press("j", 10);
         release("j", 10);
         release("leftshift", 30);
-        assertEquals("#leftshift wait-10 j wait-20 ~leftshift", recording.text());
+        assertEquals("#leftshift wait-10 j wait-20 ~leftshift", recording.text(true));
     }
 
     @Test
@@ -25,14 +25,14 @@ class RecordingTest {
         release("leftshift", 0);
         press("j", 10);
         release("j", 20);
-        assertEquals("j-10", recording.text());
+        assertEquals("j-10", recording.text(true));
     }
 
     @Test
     void aKeyPressedAtTheEndIsReleasedAtTheEnd() {
         press("j", 0);
         press("k", 10);
-        assertEquals("#j wait-10 k ~j", recording.text());
+        assertEquals("#j wait-10 k ~j", recording.text(true));
     }
 
     @Test
@@ -41,7 +41,7 @@ class RecordingTest {
         release("f7", 400);
         press("j", 900);
         release("j", 900);
-        assertEquals("f7-400 wait-500 j", recording.text());
+        assertEquals("f7-400 wait-500 j", recording.text(true));
     }
 
     @Test
@@ -50,7 +50,7 @@ class RecordingTest {
         press("k", 0);
         release("j", 0);
         release("k", 0);
-        assertEquals("#j #k ~j ~k", recording.text());
+        assertEquals("#j #k ~j ~k", recording.text(true));
     }
 
     /** A ' alone starts a string. */
@@ -58,7 +58,70 @@ class RecordingTest {
     void aTapOfTheQuoteKeyHasItsPressAndItsRelease() {
         press("'", 0);
         release("'", 0);
-        assertEquals("#' ~'", recording.text());
+        assertEquals("#' ~'", recording.text(true));
+    }
+
+    @Test
+    void aKeptWaitRoundsUpToTheMillisecond() {
+        press("j", 0);
+        release("j", 0);
+        recording.keepWait(at(100), at(250));
+        recording.keepWait(at(200), start.plusNanos(300_200_000));
+        recording.keepWait(at(50), at(120));
+        press("k", 900);
+        release("k", 900);
+        assertEquals("j wait-251 k", recording.text(false));
+    }
+
+    @Test
+    void keptWaitsThatOverlapCountTheirTimeOnce() {
+        press("j", 0);
+        release("j", 0);
+        recording.keepWait(at(500), at(700));
+        recording.keepWait(at(800), at(900));
+        recording.keepWait(at(0), at(2000));
+        recording.keepWait(at(2500), at(2600));
+        recording.keepWait(at(2100), at(2200));
+        press("k", 3000);
+        release("k", 3000);
+        assertEquals("j wait-2200 k", recording.text(false));
+    }
+
+    @Test
+    void aKeptWaitPastTheNextKeyEventCountsInTheWaitAfterIt() {
+        press("j", 0);
+        recording.keepWait(at(0), at(300));
+        release("j", 100);
+        press("k", 1000);
+        release("k", 1000);
+        assertEquals("j-100 wait-200 k", recording.text(false));
+    }
+
+    /** The time kept before the screen is still comes before the settle, the rest after it. */
+    @Test
+    void aWaitAfterAScreenChangeSettlesForTheRestOfTheRecordedWait() {
+        press("j", 0);
+        release("j", 0);
+        recording.keepWait(at(0), at(50));
+        recording.keepWait(at(300), at(400));
+        recording.screenChanged(at(200));
+        press("k", 1000);
+        release("k", 1000);
+        assertEquals("j wait-50 settle-850 wait-100 k", recording.text(false));
+    }
+
+    @Test
+    void withIdleWaitsIncludedAWaitAfterAScreenChangeDoesNotSettle() {
+        press("j", 0);
+        release("j", 0);
+        recording.screenChanged(at(200));
+        press("k", 1000);
+        release("k", 1000);
+        assertEquals("j wait-1000 k", recording.text(true));
+    }
+
+    private Instant at(int millis) {
+        return start.plusMillis(millis);
     }
 
     private void press(String keyName, int millis) {

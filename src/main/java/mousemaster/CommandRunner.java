@@ -42,9 +42,12 @@ public class CommandRunner {
     }
 
     public boolean commandRunning() {
-        return mouseManager.moving() || mouseManager.wheeling() ||
-               mouseManager.leftPressing() || mouseManager.middlePressing() ||
-               mouseManager.rightPressing() || hintManager.targetMoving() ||
+        return movingOrWheeling() || mouseManager.leftPressing() ||
+               mouseManager.middlePressing() || mouseManager.rightPressing();
+    }
+
+    public boolean movingOrWheeling() {
+        return mouseManager.moving() || mouseManager.wheeling() || hintManager.targetMoving() ||
                hintManager.hotspotsMoving();
     }
 

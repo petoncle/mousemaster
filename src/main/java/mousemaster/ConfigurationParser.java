@@ -623,14 +623,19 @@ public class ConfigurationParser {
                 int dotIndex = propertyKey.indexOf('.');
                 String registerName = propertyKey.substring(0, dotIndex);
                 RegisterConfiguration register = registerConfigurationByName.getOrDefault(
-                        registerName, new RegisterConfiguration("", Isolation.NONE));
+                        registerName, new RegisterConfiguration("", Isolation.NONE, false));
                 switch (propertyKey.substring(dotIndex + 1)) {
                     case "text" -> registerConfigurationByName.put(registerName,
-                            new RegisterConfiguration(propertyValue, register.isolation()));
+                            new RegisterConfiguration(propertyValue, register.isolation(),
+                                    register.idleWaitsIncluded()));
                     case "isolation" -> registerConfigurationByName.put(registerName,
                             new RegisterConfiguration(register.text(),
                                     parseIsolation(propertyKey, propertyValue, List.of(
-                                            Isolation.NONE, Isolation.COMBO_COMPLETING_KEY))));
+                                            Isolation.NONE, Isolation.COMBO_COMPLETING_KEY)),
+                                    register.idleWaitsIncluded()));
+                    case "idle-waits-included" -> registerConfigurationByName.put(registerName,
+                            new RegisterConfiguration(register.text(), register.isolation(),
+                                    Boolean.parseBoolean(propertyValue)));
                     default -> throw new IllegalArgumentException(
                             "Invalid register property key " + propertyKey);
                 }

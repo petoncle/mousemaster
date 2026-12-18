@@ -780,7 +780,13 @@ Single-quoted strings send literal text:
 ```
 wait-50           pause 50ms between output events
 wait-100          pause 100ms
+settle-1000       wait until the screen changes and is still again, at most 1000ms
 ```
+
+`settle-M` compares the screen with a capture from before the moves before it. The screen is
+the area of the overlay of the current mode, or the active screen. A change and a still screen
+are as for [`isscreensettled`](configuration-reference.md#ui-hints). Without a change in
+500 ms, the play waits M ms.
 
 ### Alias references in output
 
@@ -1062,4 +1068,5 @@ Breakdown:
 | `-> key-N` | Output: held tap to ComboWatcher (`#key wait-N ~key`) |
 | `-> 'text'` | Output: typed text |
 | `-> wait-N` | Output: pause N ms |
+| `-> settle-M` | Output: wait until the screen changes and is still again, at most M ms |
 | `combo -> remap -> output` | Macro with alias remap |

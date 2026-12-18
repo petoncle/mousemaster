@@ -9,12 +9,22 @@ import java.util.SequencedSet;
 
 final class Recording {
 
+    /** screenStillTime is null when the moves did not change the screen. */
+    private record RecordedParallel(List<MacroMove> moves, Instant time,
+                                    Instant screenStillTime) {
+    }
+
+    private record KeptWait(Instant start, Instant end) {
+    }
+
     private final String registerName;
     private final Key comboCompletingKey;
-    private final List<MacroParallel> parallels = new ArrayList<>();
+    private final List<RecordedParallel> parallels = new ArrayList<>();
     private List<MacroMove> moves = new ArrayList<>();
+    private Instant screenStillTime;
     private final SequencedSet<Key> pressedKeys = new LinkedHashSet<>();
     private Instant lastKeyEventTime;
+    private final List<KeptWait> keptWaits = new ArrayList<>();
 
     Recording(String registerName, Key comboCompletingKey) {
         this.registerName = registerName;
@@ -34,9 +44,9 @@ final class Recording {
         if (keyEvent.isRelease() && !pressedKeys.remove(key))
             return;
         if (lastKeyEventTime != null && keyEvent.time().isAfter(lastKeyEventTime)) {
-            parallels.add(new MacroParallel(moves,
-                    Duration.between(lastKeyEventTime, keyEvent.time())));
+            parallels.add(new RecordedParallel(moves, lastKeyEventTime, screenStillTime));
             moves = new ArrayList<>();
+            screenStillTime = null;
         }
         lastKeyEventTime = keyEvent.time();
         if (keyEvent.isPress())
@@ -44,17 +54,99 @@ final class Recording {
         moves.add(keyMove(key, keyEvent.isPress()));
     }
 
+    void screenChanged(Instant screenStillTime) {
+        if (lastKeyEventTime != null)
+            this.screenStillTime = screenStillTime;
+    }
+
+    /** The kept waits stay in order and never overlap: a new one merges with those it touches. */
+    void keepWait(Instant start, Instant end) {
+        if (!end.isAfter(start))
+            return;
+        int index = keptWaits.size();
+        while (index > 0 && keptWaits.get(index - 1).start().isAfter(end))
+            index--;
+        Instant mergedStart = start;
+        Instant mergedEnd = end;
+        while (index > 0 && !keptWaits.get(index - 1).end().isBefore(mergedStart)) {
+            index--;
+            KeptWait keptWait = keptWaits.remove(index);
+            if (keptWait.start().isBefore(mergedStart))
+                mergedStart = keptWait.start();
+            if (keptWait.end().isAfter(mergedEnd))
+                mergedEnd = keptWait.end();
+        }
+        keptWaits.add(index, new KeptWait(mergedStart, mergedEnd));
+    }
+
     boolean empty() {
         return lastKeyEventTime == null;
     }
 
-    String text() {
-        List<MacroMove> lastMoves = new ArrayList<>(moves);
+    String text(boolean idleWaitsIncluded) {
+        List<MacroMove> movesWithReleases = new ArrayList<>(moves);
         for (Key key : pressedKeys.reversed())
-            lastMoves.add(keyMove(key, false));
-        List<MacroParallel> allParallels = new ArrayList<>(parallels);
-        allParallels.add(new MacroParallel(lastMoves, Duration.ZERO));
-        return Macro.outputString(new MacroSequence(allParallels));
+            movesWithReleases.add(keyMove(key, false));
+        List<RecordedParallel> parallelsWithReleases = new ArrayList<>(parallels);
+        parallelsWithReleases.add(new RecordedParallel(movesWithReleases, lastKeyEventTime, null));
+        List<MacroParallel> macroParallels = new ArrayList<>();
+        for (int index = 0; index < parallelsWithReleases.size() - 1; index++) {
+            RecordedParallel recordedParallel = parallelsWithReleases.get(index);
+            Instant nextTime = parallelsWithReleases.get(index + 1).time();
+            Duration recordedWaitDuration = Duration.between(recordedParallel.time(), nextTime);
+            if (idleWaitsIncluded)
+                macroParallels.add(
+                        new MacroParallel(recordedParallel.moves(), recordedWaitDuration, false));
+            else if (recordedParallel.screenStillTime() == null)
+                macroParallels.add(new MacroParallel(recordedParallel.moves(),
+                        keptWaitDuration(recordedParallel.time(), nextTime), false));
+            else {
+                Duration keptWaitDurationBeforeStill = keptWaitDuration(recordedParallel.time(),
+                        recordedParallel.screenStillTime());
+                Duration keptWaitDurationAfterStill =
+                        keptWaitDuration(recordedParallel.screenStillTime(), nextTime);
+                Duration maxSettleDuration = Duration.ofMillis(recordedWaitDuration
+                        .minus(keptWaitDurationBeforeStill).minus(keptWaitDurationAfterStill)
+                        .toMillis());
+                macroParallels.add(new MacroParallel(recordedParallel.moves(),
+                        keptWaitDurationBeforeStill, false));
+                if (maxSettleDuration.isPositive())
+                    macroParallels.add(new MacroParallel(List.of(), maxSettleDuration, true));
+                macroParallels.add(
+                        new MacroParallel(List.of(), keptWaitDurationAfterStill, false));
+            }
+        }
+        macroParallels.add(
+                new MacroParallel(parallelsWithReleases.getLast().moves(), Duration.ZERO, false));
+        return Macro.outputString(new MacroSequence(joinParallelsWithoutWait(macroParallels)));
+    }
+
+    /** Rounded up to the millisecond: a wait of the text is never shorter than its kept waits. */
+    private Duration keptWaitDuration(Instant start, Instant end) {
+        Duration duration = Duration.ZERO;
+        for (KeptWait keptWait : keptWaits) {
+            Instant keptStart = keptWait.start().isAfter(start) ? keptWait.start() : start;
+            Instant keptEnd = keptWait.end().isBefore(end) ? keptWait.end() : end;
+            if (keptEnd.isAfter(keptStart))
+                duration = duration.plus(Duration.between(keptStart, keptEnd));
+        }
+        return Duration.ofMillis(Math.ceilDiv(duration.toNanos(), Duration.ofMillis(1).toNanos()));
+    }
+
+    private static List<MacroParallel> joinParallelsWithoutWait(List<MacroParallel> parallels) {
+        List<MacroParallel> joinedParallels = new ArrayList<>();
+        List<MacroMove> joinedMoves = new ArrayList<>();
+        for (MacroParallel parallel : parallels) {
+            joinedMoves.addAll(parallel.moves());
+            if (parallel.duration().isZero() && !parallel.settles())
+                continue;
+            joinedParallels.add(
+                    new MacroParallel(joinedMoves, parallel.duration(), parallel.settles()));
+            joinedMoves = new ArrayList<>();
+        }
+        if (!joinedMoves.isEmpty())
+            joinedParallels.add(new MacroParallel(joinedMoves, Duration.ZERO, false));
+        return joinedParallels;
     }
 
     private static KeyMacroMove keyMove(Key key, boolean press) {

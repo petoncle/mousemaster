@@ -314,6 +314,7 @@ public class Mousemaster {
         keyboardManager.setModeController(modeController);
         commandRunner.setMacroPlayer(macroPlayer);
         commandRunner.setKeyboardManager(keyboardManager);
+        keyboardManager.setCommandRunner(commandRunner);
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);
         modeController.switchMode(Mode.IDLE_MODE_NAME);

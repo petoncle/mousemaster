@@ -27,6 +27,7 @@ public record Macro(String name, MacroSequence output,
      * - key (no prefix) = shorthand for #key ~key (press+release to ComboWatcher)
      * - key-N = shorthand for #key wait-N ~key
      * - wait-N = wait N milliseconds
+     * - settle-M = wait until the screen area changes and is still again, at most M milliseconds
      * - 'text' = send string to OS
      * - @command = run the command, written as in a property after the mode name
      */
@@ -53,7 +54,14 @@ public record Macro(String name, MacroSequence output,
             if (waitMatcher.matches()) {
                 parallelDuration =
                         Duration.ofMillis(Integer.parseUnsignedInt(waitMatcher.group(1)));
-                parallels.add(new MacroParallel(moves, parallelDuration));
+                parallels.add(new MacroParallel(moves, parallelDuration, false));
+                moves = new ArrayList<>();
+                continue;
+            }
+            Matcher settleMatcher = Pattern.compile("settle-(\\d+)").matcher(token);
+            if (settleMatcher.matches()) {
+                parallels.add(new MacroParallel(moves,
+                        Duration.ofMillis(Integer.parseUnsignedInt(settleMatcher.group(1))), true));
                 moves = new ArrayList<>();
                 continue;
             }
@@ -63,7 +71,8 @@ public record Macro(String name, MacroSequence output,
                 moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false, true,
                         MacroMoveDestination.MOUSEMASTER));
                 parallels.add(new MacroParallel(moves,
-                        Duration.ofMillis(Integer.parseUnsignedInt(heldTapMatcher.group(2)))));
+                        Duration.ofMillis(Integer.parseUnsignedInt(heldTapMatcher.group(2))),
+                        false));
                 moves = new ArrayList<>();
                 moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false,
                         false, MacroMoveDestination.MOUSEMASTER));
@@ -78,7 +87,7 @@ public record Macro(String name, MacroSequence output,
             }
         }
         if (!moves.isEmpty())
-            parallels.add(new MacroParallel(moves, Duration.ZERO));
+            parallels.add(new MacroParallel(moves, Duration.ZERO, false));
         return new Macro(name, new MacroSequence(parallels), aliasRemapByAliasName,
                 outputAliasAllKeys);
     }
@@ -101,7 +110,7 @@ public record Macro(String name, MacroSequence output,
                     moveIndex++;
                 }
                 else if (move instanceof KeyMacroMove keyMove && nextMove == null &&
-                         !nextParallelMoves.isEmpty() &&
+                         !parallel.settles() && !nextParallelMoves.isEmpty() &&
                          isTap(keyMove, nextParallelMoves.getFirst())) {
                     tokens.add(keyMove.keyOrAlias() + "-" + parallel.duration().toMillis());
                     heldTapWritten = true;
@@ -116,8 +125,10 @@ public record Macro(String name, MacroSequence output,
             }
             releaseWritten = heldTapWritten;
             if (!heldTapWritten &&
-                (parallelIndex < parallels.size() - 1 || parallel.duration().isPositive()))
-                tokens.add("wait-" + parallel.duration().toMillis());
+                (parallelIndex < parallels.size() - 1 || parallel.duration().isPositive() ||
+                 parallel.settles()))
+                tokens.add((parallel.settles() ? "settle-" : "wait-") +
+                           parallel.duration().toMillis());
         }
         return String.join(" ", tokens);
     }
@@ -323,7 +334,8 @@ public record Macro(String name, MacroSequence output,
                 }
             }
             resolvedParallels.add(
-                    new ResolvedMacroParallel(resolvedMoves, parallel.duration()));
+                    new ResolvedMacroParallel(resolvedMoves, parallel.duration(),
+                            parallel.settles()));
         }
         return new ResolvedMacro(name, new ResolvedMacroSequence(resolvedParallels));
     }

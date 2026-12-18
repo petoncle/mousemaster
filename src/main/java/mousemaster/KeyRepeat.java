@@ -38,6 +38,10 @@ public class KeyRepeat {
         lastPressTime = clock.now();
     }
 
+    public boolean keyHeld() {
+        return key != null;
+    }
+
     public void stop(Key stoppedKey) {
         if (stoppedKey.equals(key))
             reset();

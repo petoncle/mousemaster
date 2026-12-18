@@ -27,7 +27,7 @@ class MacroTest {
     @Test
     void outputStringEscapesAQuoteAndABackslashBeforeU() {
         MacroSequence output = new MacroSequence(List.of(new MacroParallel(
-                List.of(new StringMacroMove("it's C:\\users")), Duration.ZERO)));
+                List.of(new StringMacroMove("it's C:\\users")), Duration.ZERO, false)));
         String outputString = Macro.outputString(output);
         assertEquals("'it\\u0027s C:\\u005cusers'", outputString);
         assertEquals(output, parse(outputString).output());
