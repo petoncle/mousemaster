@@ -40,13 +40,13 @@ class MatchPatternTest {
         String text = "Ab ab " + eAcute + " " + capitalEAcute;
         for (MatchSyntax matchSyntax : MatchSyntax.values()) {
             assertEquals(List.of("Ab", "ab"), matchedTexts(text,
-                    new MatchPattern("ab", MatchCase.SMART, matchSyntax)), matchSyntax.name());
+                    new MatchPattern("ab", MatchCase.EXACT_IF_UPPERCASE, matchSyntax)), matchSyntax.name());
             assertEquals(List.of("Ab"), matchedTexts(text,
-                    new MatchPattern("Ab", MatchCase.SMART, matchSyntax)), matchSyntax.name());
+                    new MatchPattern("Ab", MatchCase.EXACT_IF_UPPERCASE, matchSyntax)), matchSyntax.name());
             assertEquals(List.of(eAcute, capitalEAcute), matchedTexts(text,
-                    new MatchPattern(eAcute, MatchCase.SMART, matchSyntax)), matchSyntax.name());
+                    new MatchPattern(eAcute, MatchCase.EXACT_IF_UPPERCASE, matchSyntax)), matchSyntax.name());
             assertEquals(List.of(capitalEAcute), matchedTexts(text,
-                    new MatchPattern(capitalEAcute, MatchCase.SMART, matchSyntax)),
+                    new MatchPattern(capitalEAcute, MatchCase.EXACT_IF_UPPERCASE, matchSyntax)),
                     matchSyntax.name());
         }
     }
@@ -54,9 +54,9 @@ class MatchPatternTest {
     @Test
     void aLetterAfterABackslashIsAnUppercaseLetterOnlyInALiteralText() {
         assertEquals(List.of("xB", "xb"),
-                matchedTexts("xB xb", regularExpression("\\Sb", MatchCase.SMART)));
+                matchedTexts("xB xb", regularExpression("\\Sb", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("\\Sb"),
-                matchedTexts("\\Sb \\sb", literal("\\Sb", MatchCase.SMART)));
+                matchedTexts("\\Sb \\sb", literal("\\Sb", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
@@ -67,14 +67,14 @@ class MatchPatternTest {
         String text = fete + " " + capitalFete + " FETE " + decomposedFete;
         for (MatchSyntax matchSyntax : MatchSyntax.values()) {
             assertEquals(List.of(fete, capitalFete, "FETE", decomposedFete), matchedTexts(text,
-                    new MatchPattern("fete", MatchCase.SMART, matchSyntax)), matchSyntax.name());
+                    new MatchPattern("fete", MatchCase.EXACT_IF_UPPERCASE, matchSyntax)), matchSyntax.name());
             assertEquals(List.of(fete, capitalFete, decomposedFete), matchedTexts(text,
-                    new MatchPattern(fete, MatchCase.SMART, matchSyntax)), matchSyntax.name());
+                    new MatchPattern(fete, MatchCase.EXACT_IF_UPPERCASE, matchSyntax)), matchSyntax.name());
             assertEquals(List.of(capitalFete), matchedTexts(text,
-                    new MatchPattern(capitalFete, MatchCase.SMART, matchSyntax)),
+                    new MatchPattern(capitalFete, MatchCase.EXACT_IF_UPPERCASE, matchSyntax)),
                     matchSyntax.name());
             assertEquals(List.of(), matchedTexts(text,
-                    new MatchPattern("Fete", MatchCase.SMART, matchSyntax)), matchSyntax.name());
+                    new MatchPattern("Fete", MatchCase.EXACT_IF_UPPERCASE, matchSyntax)), matchSyntax.name());
         }
     }
 
@@ -89,16 +89,16 @@ class MatchPatternTest {
 
     @Test
     void aLetterWithItsCombiningMarkIsOneCharacterAndMatchesDoNotOverlap() {
-        assertEquals(List.of(new Match(0, 2)), literal("aa", MatchCase.SMART).matches("aaa"));
-        assertEquals(List.of(new Match(2, 5)), literal(eAcute + "b", MatchCase.SMART)
+        assertEquals(List.of(new Match(0, 2)), literal("aa", MatchCase.EXACT_IF_UPPERCASE).matches("aaa"));
+        assertEquals(List.of(new Match(2, 5)), literal(eAcute + "b", MatchCase.EXACT_IF_UPPERCASE)
                 .matches("a e" + combiningAcute + "b"));
-        assertEquals(List.of(new Match(2, 4)), literal("e" + combiningAcute + "b", MatchCase.SMART)
+        assertEquals(List.of(new Match(2, 4)), literal("e" + combiningAcute + "b", MatchCase.EXACT_IF_UPPERCASE)
                 .matches("a " + eAcute + "b"));
-        assertEquals(List.of(), literal("abc", MatchCase.SMART).matches("ab"));
+        assertEquals(List.of(), literal("abc", MatchCase.EXACT_IF_UPPERCASE).matches("ab"));
     }
     @Test
     void eachMatchCaseHasItsName() {
-        assertEquals(MatchCase.SMART, MatchCase.fromString("smart"));
+        assertEquals(MatchCase.EXACT_IF_UPPERCASE, MatchCase.fromString("exact-if-uppercase"));
         assertEquals(MatchCase.EXACT, MatchCase.fromString("exact"));
         assertEquals(MatchCase.IGNORE, MatchCase.fromString("ignore"));
     }
@@ -144,37 +144,37 @@ class MatchPatternTest {
      *  is inside the word too. */
     @Test
     void aWordStartsPatternIsOneFragmentAnywhereOrFragmentsThatEachStartAWord() {
-        MatchPattern fs = wordStarts("fs", MatchCase.SMART);
+        MatchPattern fs = wordStarts("fs", MatchCase.EXACT_IF_UPPERCASE);
         assertEquals(List.of("File S", "fileS", "font-s", "fs"), matchedTexts(
                 "File System\nfileSize\nfont-size\noffset\nfiles", fs));
         assertEquals(List.of(new Fragment(0, 1), new Fragment(5, 6)),
                 fs.matches("font-size").getFirst().fragments());
         assertEquals(List.of(), matchedTexts("(PatternConfiguration pattern)",
-                wordStarts("(a", MatchCase.SMART)));
+                wordStarts("(a", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aFirstFragmentInAWordHasThreeCharactersOrMore() {
         assertEquals(List.of("name f"),
-                matchedTexts("username field", wordStarts("namef", MatchCase.SMART)));
+                matchedTexts("username field", wordStarts("namef", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of(),
-                matchedTexts("username field", wordStarts("naf", MatchCase.SMART)));
+                matchedTexts("username field", wordStarts("naf", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     /** 061234 is one word of the text: 1 and 3 start the words 12 and 34. */
     @Test
     void aDigitStartsAWord() {
         assertEquals(List.of("06 12 34"),
-                matchedTexts("06 12 34", wordStarts("061234", MatchCase.SMART)));
+                matchedTexts("06 12 34", wordStarts("061234", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     /** The n of username is inside the word. */
     @Test
     void aSpaceOfAWordStartsPatternStartsALaterWordAndAStarGoesAnywhere() {
         assertEquals(List.of("user_name", "UserName"), matchedTexts(
-                "username\nuser_name\nUserName", wordStarts("user name", MatchCase.SMART)));
+                "username\nuser_name\nUserName", wordStarts("user name", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("username"),
-                matchedTexts("username", wordStarts("user*name", MatchCase.SMART)));
+                matchedTexts("username", wordStarts("user*name", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     /** The s of fileresize is inside the word. */
@@ -188,10 +188,10 @@ class MatchPatternTest {
     @Test
     void aWordStartsAtAnUppercaseLetterAfterALowercaseOneAndBeforeALowercaseOne() {
         assertEquals(List.of(new Fragment(0, 2), new Fragment(8, 9)),
-                wordStarts("ret", MatchCase.SMART).matches("registerText").getFirst().fragments());
+                wordStarts("ret", MatchCase.EXACT_IF_UPPERCASE).matches("registerText").getFirst().fragments());
         assertEquals(List.of("URLC"),
-                matchedTexts("URLConnection", wordStarts("uc", MatchCase.SMART)));
-        assertEquals(List.of(), matchedTexts("URLConnection", wordStarts("ul", MatchCase.SMART)));
+                matchedTexts("URLConnection", wordStarts("uc", MatchCase.EXACT_IF_UPPERCASE)));
+        assertEquals(List.of(), matchedTexts("URLConnection", wordStarts("ul", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     /** Cu of CurrentUser has the letters of CU, but the U starts a word. */
@@ -205,51 +205,51 @@ class MatchPatternTest {
     @Test
     void ofTheWordStartsMatchesThatEndAtTheSamePlaceTheMatchStartsAWordIfOneCan() {
         assertEquals(List.of("registerT"),
-                matchedTexts("registerText", wordStarts("rt", MatchCase.SMART)));
+                matchedTexts("registerText", wordStarts("rt", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     /** show and status start a match that ends at the b of bar. */
     @Test
     void ofTheWordStartsMatchesThatEndAtTheSamePlaceTheMatchIsTheOneThatStartsLast() {
         assertEquals(List.of("status b"),
-                matchedTexts("show status bar", wordStarts("sb", MatchCase.SMART)));
+                matchedTexts("show status bar", wordStarts("sb", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aSpaceOfAWordStartsPatternAlsoMatchesALineBreak() {
         assertEquals(List.of("last\n  wo"),
-                matchedTexts("the last\n  word", wordStarts("last wo", MatchCase.SMART)));
+                matchedTexts("the last\n  word", wordStarts("last wo", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("one\ntwo\nthree"),
-                matchedTexts("one\ntwo\nthree", wordStarts("one two three", MatchCase.SMART)));
+                matchedTexts("one\ntwo\nthree", wordStarts("one two three", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("last\nwo", "last wo"),
-                matchedTexts("last\nword last word", wordStarts("la wo", MatchCase.SMART)));
+                matchedTexts("last\nword last word", wordStarts("la wo", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aWordStartsMatchGoesOverALineBreakAsOverASpace() {
         String text = "Le Point\nHommage : Marine Le\nPen parle";
         assertEquals(List.of("Le P", "Le\nP"),
-                matchedTexts(text, wordStarts("LP", MatchCase.SMART)));
+                matchedTexts(text, wordStarts("LP", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("Marine Le\nP"),
-                matchedTexts(text, wordStarts("mlp", MatchCase.SMART)));
+                matchedTexts(text, wordStarts("mlp", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("one\ntwo\nth"),
-                matchedTexts("one\ntwo\nthree", wordStarts("otth", MatchCase.SMART)));
+                matchedTexts("one\ntwo\nthree", wordStarts("otth", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("file\nresys"),
-                matchedTexts("file\nresystem", wordStarts("file*sys", MatchCase.SMART)));
+                matchedTexts("file\nresystem", wordStarts("file*sys", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("registerText\nf"),
-                matchedTexts("registerText\nfile", wordStarts("rtf", MatchCase.SMART)));
+                matchedTexts("registerText\nfile", wordStarts("rtf", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("a\nb bc"),
-                matchedTexts("a\nb bc", wordStarts("abc", MatchCase.SMART)));
+                matchedTexts("a\nb bc", wordStarts("abc", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("one\no"),
-                matchedTexts("one\none\none", wordStarts("oo", MatchCase.SMART)));
+                matchedTexts("one\none\none", wordStarts("oo", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of(),
                 matchedTexts("file\nresize", wordStarts("file*Size", MatchCase.IGNORE)));
     }
 
     @Test
     void aWordStartsMatchSkipsTwoWordsAtMostAtALineBreak() {
-        for (MatchPattern pattern : List.of(wordStarts("last word", MatchCase.SMART),
-                wordStarts("lastword", MatchCase.SMART))) {
+        for (MatchPattern pattern : List.of(wordStarts("last word", MatchCase.EXACT_IF_UPPERCASE),
+                wordStarts("lastword", MatchCase.EXACT_IF_UPPERCASE))) {
             for (String text : List.of("last in my\nword", "last in\nmy word", "last\nin my word",
                     "last {\n * in - my word"))
                 assertEquals(List.of(text), matchedTexts(text, pattern));
@@ -264,31 +264,31 @@ class MatchPatternTest {
     @Test
     void aWordStartsMatchOnOneLineComesBeforeAMatchOverALineBreak() {
         assertEquals(List.of("one one"),
-                matchedTexts("one\none one", wordStarts("one one", MatchCase.SMART)));
+                matchedTexts("one\none one", wordStarts("one one", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("one o", "one\no"),
-                matchedTexts("one one one\none", wordStarts("oo", MatchCase.SMART)));
+                matchedTexts("one one one\none", wordStarts("oo", MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of("a\nb", "Ab"),
-                matchedTexts("a\nbAb", wordStarts("ab", MatchCase.SMART)));
+                matchedTexts("a\nbAb", wordStarts("ab", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aWordStartsMatchOverALineBreakSkipsNoDotThatThePatternLacks() {
-        MatchPattern pattern = wordStarts("a.bc", MatchCase.SMART);
+        MatchPattern pattern = wordStarts("a.bc", MatchCase.EXACT_IF_UPPERCASE);
         assertEquals(List.of("a.b\nc"), matchedTexts("a.b\nc", pattern));
         assertEquals(List.of(), matchedTexts("a.b.\nc", pattern));
         assertEquals(List.of("a.b.\nc"),
-                matchedTexts("a.b.\nc", wordStarts("a.b c", MatchCase.SMART)));
+                matchedTexts("a.b.\nc", wordStarts("a.b c", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aWordStartsMatchAtALineBreakTriesEachWordOfItsLine() {
         String text = "a one b one c one d one\ntwo";
-        assertEquals(List.of(text), matchedTexts(text, wordStarts("a one two", MatchCase.SMART)));
+        assertEquals(List.of(text), matchedTexts(text, wordStarts("a one two", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aSpaceAtTheEndOfAWordStartsPatternMatchesALineBreakBeforeALine() {
-        MatchPattern pattern = wordStarts("us ", MatchCase.SMART);
+        MatchPattern pattern = wordStarts("us ", MatchCase.EXACT_IF_UPPERCASE);
         assertEquals(List.of("us"), matchedTexts("the user\nname", pattern));
         assertEquals(List.of(), matchedTexts("the user\n\nname", pattern));
         assertEquals(List.of(), matchedTexts("the user", pattern));
@@ -296,30 +296,30 @@ class MatchPatternTest {
 
     @Test
     void aLineBreakScoresAsASpace() {
-        assertEquals(score("last word", MatchCase.SMART, "the last word"),
-                score("last word", MatchCase.SMART, "the last\n    word"));
-        assertEquals(score("la wo", MatchCase.SMART, "the last word"),
-                score("la wo", MatchCase.SMART, "the last\nword"));
-        assertEquals(score("last word", MatchCase.SMART, "the last * word"),
-                score("last word", MatchCase.SMART, "the last\n  * word"));
-        assertEquals(score("last URLs", MatchCase.SMART, "the last URLs"),
-                score("last URLs", MatchCase.SMART, "the last\nURLs"));
-        assertEquals(score("file*sys", MatchCase.SMART, "file sys"),
-                score("file*sys", MatchCase.SMART, "file\nsys"));
-        assertEquals(score("lw", MatchCase.SMART, "the last of words"),
-                score("lw", MatchCase.SMART, "the last\nof words"));
+        assertEquals(score("last word", MatchCase.EXACT_IF_UPPERCASE, "the last word"),
+                score("last word", MatchCase.EXACT_IF_UPPERCASE, "the last\n    word"));
+        assertEquals(score("la wo", MatchCase.EXACT_IF_UPPERCASE, "the last word"),
+                score("la wo", MatchCase.EXACT_IF_UPPERCASE, "the last\nword"));
+        assertEquals(score("last word", MatchCase.EXACT_IF_UPPERCASE, "the last * word"),
+                score("last word", MatchCase.EXACT_IF_UPPERCASE, "the last\n  * word"));
+        assertEquals(score("last URLs", MatchCase.EXACT_IF_UPPERCASE, "the last URLs"),
+                score("last URLs", MatchCase.EXACT_IF_UPPERCASE, "the last\nURLs"));
+        assertEquals(score("file*sys", MatchCase.EXACT_IF_UPPERCASE, "file sys"),
+                score("file*sys", MatchCase.EXACT_IF_UPPERCASE, "file\nsys"));
+        assertEquals(score("lw", MatchCase.EXACT_IF_UPPERCASE, "the last of words"),
+                score("lw", MatchCase.EXACT_IF_UPPERCASE, "the last\nof words"));
     }
 
     @Test
     void aWordStartsPatternOfManyWordsHasTimeToFindItsMatches() {
         String pattern = "a ".repeat(29) + "a";
         assertEquals(List.of(pattern), matchedTexts("a ".repeat(58) + "a",
-                wordStarts(pattern, MatchCase.SMART)));
+                wordStarts(pattern, MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aWordStartsPatternWithoutACharacterOtherThanASpaceMatchesNothing() {
-        assertEquals(List.of(), wordStarts(" ", MatchCase.SMART).matches("a b"));
+        assertEquals(List.of(), wordStarts(" ", MatchCase.EXACT_IF_UPPERCASE).matches("a b"));
     }
 
     /** In fragments, the a of the pattern would each start a word after a -. */
@@ -327,18 +327,18 @@ class MatchPatternTest {
     void aWordStartsPatternOfMoreThan100CharactersMatchesAsALiteralText() {
         String pattern = "a".repeat(101);
         assertEquals(List.of(pattern),
-                matchedTexts("x" + pattern + " b", wordStarts(pattern, MatchCase.SMART)));
+                matchedTexts("x" + pattern + " b", wordStarts(pattern, MatchCase.EXACT_IF_UPPERCASE)));
         assertEquals(List.of(),
-                matchedTexts("a-".repeat(101), wordStarts(pattern, MatchCase.SMART)));
+                matchedTexts("a-".repeat(101), wordStarts(pattern, MatchCase.EXACT_IF_UPPERCASE)));
         String twoLines = "a".repeat(60) + "\n  " + "b".repeat(60);
         assertEquals(List.of(twoLines), matchedTexts(twoLines,
-                wordStarts(twoLines.replace('\n', ' '), MatchCase.SMART)));
+                wordStarts(twoLines.replace('\n', ' '), MatchCase.EXACT_IF_UPPERCASE)));
     }
 
     @Test
     void aWordStartsMatchThatStartsAWordScoresMoreThanAMatchInsideAWord() {
-        assertTrue(score("fs", MatchCase.SMART, "File System") >
-                   score("fs", MatchCase.SMART, "offset"));
+        assertTrue(score("fs", MatchCase.EXACT_IF_UPPERCASE, "File System") >
+                   score("fs", MatchCase.EXACT_IF_UPPERCASE, "offset"));
     }
 
     @Test
@@ -349,8 +349,8 @@ class MatchPatternTest {
 
     @Test
     void eachWordThatAWordStartsMatchSkipsLowersItsScore() {
-        assertTrue(score("fs", MatchCase.SMART, "file size") >
-                   score("fs", MatchCase.SMART, "file new size"));
+        assertTrue(score("fs", MatchCase.EXACT_IF_UPPERCASE, "file size") >
+                   score("fs", MatchCase.EXACT_IF_UPPERCASE, "file new size"));
     }
 
     /** The user pressed Shift for the S: that counts more than one fragment less. */

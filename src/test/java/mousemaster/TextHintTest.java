@@ -367,7 +367,7 @@ class TextHintTest {
     void aPatternHasItsDefaultsAndReadsEachValue() throws IOException {
         hintManager(textHintMode("word") + "a-pattern.register=search-register\n");
         assertEquals(new PatternConfiguration("search-register", MatchSyntax.LITERAL,
-                        MatchCase.SMART, null, 0.5, 0.5, 0, true, false),
+                        MatchCase.EXACT_IF_UPPERCASE, null, 0.5, 0.5, 0, true, false),
                 patternConfigurationByName.get("a-pattern"));
         assertNull(mode.hintMesh().matchPattern());
         assertEquals(HintFilter.NONE, mode.hintMesh().filter());

@@ -1577,8 +1577,8 @@ search-mode.overlay.filter=matches
   match at the start and the end of the block.
 - In a `regular-expression`, `\s+` also matches a line break: `last\s+word` finds the two words
   on one line or on two.
-- In a `regular-expression`, a letter after `\` is no uppercase letter for `case=smart`: `\S`
-  is a class.
+- In a `regular-expression`, a letter after `\` is no uppercase letter for
+  `case=exact-if-uppercase`: `\S` is a class.
 - In a `regular-expression`, `\w`, `\d`, `\s` and `\b` take the letters and the digits of all
   languages: `\bcafé\b` finds `café`.
 - A pattern that is not valid matches nothing. A pattern match stops after 50 milliseconds with no
@@ -2779,7 +2779,7 @@ line-mode.cycle-next.character-pattern=+n
 |----------|---------|-------------|
 | `register` | – | Source of the search text. An empty register gives no matches. |
 | `syntax` | `literal` | Use plain text (`literal`), a Java `regular-expression` or [`word-starts`](#word-starts). |
-| `case` | `smart` | `smart`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
+| `case` | `exact-if-uppercase` | `exact-if-uppercase`: `exact` if the text has an uppercase letter, else `ignore`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
 | `area` | – | Where the matches are. The values of the overlay `area`: `target-line` keeps the matches whose center is on the line of the target. Without an area, the matches are in all the text of the last scan. |
 | `cell-x-percent` | `0.5` | Where a cycle puts the target across the cell of a match, from `0` to `1`. `0` is the start of the match. |
 | `cell-y-percent` | `0.5` | Where a cycle puts the target down the cell of a match, from `0` to `1`. The target then goes to the middle of a character, as a [hotspot](#hotspots) of a `ui-ocr` overlay does. |
@@ -2821,7 +2821,7 @@ search-pattern.syntax=word-starts
 **Word starts** include the first letter after a separator, a capital after a noncapital,
 the last capital before a lowercase letter (`C` in `URLConnection`), each digit and each ideograph.
 
-- With `case=smart`, one capital makes the whole query case-sensitive.
+- With `case=exact-if-uppercase`, one capital makes the whole query case-sensitive.
   With `case=ignore` and a mixed-case query, a capital after the first letter can start a
   fragment only at a capital or a word start. `file*Size` finds `file_size` but skips `fileresize`.
 - A line break acts like a space. A match can skip up to two words across it.

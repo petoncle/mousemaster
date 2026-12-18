@@ -2927,7 +2927,7 @@ public class ConfigurationParser {
             Map<String, String> propertyKeyBySetting, Map<String, String> propertyValueByKey) {
         String register = null;
         MatchSyntax syntax = MatchSyntax.LITERAL;
-        MatchCase matchCase = MatchCase.SMART;
+        MatchCase matchCase = MatchCase.EXACT_IF_UPPERCASE;
         Area area = null;
         double cellXPercent = 0.5;
         double cellYPercent = 0.5;

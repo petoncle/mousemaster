@@ -226,7 +226,7 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         return switch (matchCase) {
             case EXACT -> false;
             case IGNORE -> true;
-            case SMART -> !hasUppercaseLetter();
+            case EXACT_IF_UPPERCASE -> !hasUppercaseLetter();
         };
     }
 
@@ -238,7 +238,7 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
     }
 
     private boolean ignoresDiacritics() {
-        return matchCase == MatchCase.SMART && !hasUppercaseLetter() &&
+        return matchCase == MatchCase.EXACT_IF_UPPERCASE && !hasUppercaseLetter() &&
                Normalizer.normalize(pattern, Normalizer.Form.NFD).codePoints()
                          .noneMatch(MatchPattern::mark);
     }
