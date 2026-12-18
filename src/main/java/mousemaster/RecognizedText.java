@@ -74,6 +74,14 @@ public class RecognizedText {
     public record Range(Point otherEnd, Point target) {
     }
 
+    /**
+     * The first and the last new character of a change. A change that only removed text has no
+     * new character: its start is the character after the removed text, and its end the character
+     * before it.
+     */
+    public record TextChange(TextCharacter start, TextCharacter end) {
+    }
+
     private static final Pattern tagPattern =
             Pattern.compile("<(/?)([A-Za-z][\\w:.-]*)[^<>]*>");
     static final Pattern sentenceEnd = Pattern.compile("[.!?][)\\]\"']*$");
@@ -938,6 +946,123 @@ public class RecognizedText {
 
     public Rectangle nearestCharacterRectangle(Point point) {
         return characters.get(nearestCharacterIndex(point)).rectangle();
+    }
+
+    /**
+     * The change from this text to newText that is nearest to point, null without a change. A
+     * line that changed in place is a change, and so is a run of lines where lines came or went.
+     * A change leaves out the characters that stayed at its start and at its end.
+     */
+    public TextChange nearestChange(RecognizedText newText, Point point) {
+        List<List<TextCharacter>> oldLines = characterLines();
+        List<List<TextCharacter>> newLines = newText.characterLines();
+        // The longest common run of lines, not contiguous: the lines out of it changed.
+        int[][] commonLineCounts = new int[oldLines.size() + 1][newLines.size() + 1];
+        for (int oldLineIndex = oldLines.size() - 1; oldLineIndex >= 0; oldLineIndex--)
+            for (int newLineIndex = newLines.size() - 1; newLineIndex >= 0; newLineIndex--)
+                commonLineCounts[oldLineIndex][newLineIndex] =
+                        sameText(oldLines.get(oldLineIndex), newLines.get(newLineIndex)) ?
+                                commonLineCounts[oldLineIndex + 1][newLineIndex + 1] + 1 :
+                                Math.max(commonLineCounts[oldLineIndex + 1][newLineIndex],
+                                        commonLineCounts[oldLineIndex][newLineIndex + 1]);
+        TextChange nearestChange = null;
+        double nearestSquaredDistance = Double.MAX_VALUE;
+        int oldLineIndex = 0;
+        int newLineIndex = 0;
+        while (oldLineIndex < oldLines.size() || newLineIndex < newLines.size()) {
+            int changeOldLineIndex = oldLineIndex;
+            int changeNewLineIndex = newLineIndex;
+            while ((oldLineIndex < oldLines.size() || newLineIndex < newLines.size()) &&
+                   !(oldLineIndex < oldLines.size() && newLineIndex < newLines.size() &&
+                     sameText(oldLines.get(oldLineIndex), newLines.get(newLineIndex)))) {
+                if (newLineIndex == newLines.size() || oldLineIndex < oldLines.size() &&
+                    commonLineCounts[oldLineIndex + 1][newLineIndex] >=
+                    commonLineCounts[oldLineIndex][newLineIndex + 1])
+                    oldLineIndex++;
+                else
+                    newLineIndex++;
+            }
+            List<TextChange> changes = new ArrayList<>();
+            if (oldLineIndex - changeOldLineIndex == newLineIndex - changeNewLineIndex)
+                for (int offset = 0; offset < oldLineIndex - changeOldLineIndex; offset++)
+                    changes.add(characterChange(oldLines, changeOldLineIndex + offset,
+                            changeOldLineIndex + offset + 1, newLines,
+                            changeNewLineIndex + offset, changeNewLineIndex + offset + 1));
+            else
+                changes.add(characterChange(oldLines, changeOldLineIndex, oldLineIndex, newLines,
+                        changeNewLineIndex, newLineIndex));
+            for (TextChange change : changes) {
+                if (change == null)
+                    continue;
+                double squaredDistance = Math.min(
+                        change.start().rectangle().squaredDistanceTo(point.x(), point.y()),
+                        change.end().rectangle().squaredDistanceTo(point.x(), point.y()));
+                if (squaredDistance < nearestSquaredDistance) {
+                    nearestChange = change;
+                    nearestSquaredDistance = squaredDistance;
+                }
+            }
+            oldLineIndex++;
+            newLineIndex++;
+        }
+        return nearestChange;
+    }
+
+    /**
+     * The old lines from oldStartIndex to oldEndIndex became the new lines from newStartIndex to
+     * newEndIndex: the change is their characters that differ.
+     */
+    private static TextChange characterChange(List<List<TextCharacter>> oldLines,
+                                              int oldStartIndex, int oldEndIndex,
+                                              List<List<TextCharacter>> newLines,
+                                              int newStartIndex, int newEndIndex) {
+        List<TextCharacter> oldCharacters = oldLines.subList(oldStartIndex, oldEndIndex)
+                                                    .stream().flatMap(List::stream).toList();
+        List<TextCharacter> newCharacters = newLines.subList(newStartIndex, newEndIndex)
+                                                    .stream().flatMap(List::stream).toList();
+        int commonStartLength = 0;
+        while (commonStartLength < Math.min(oldCharacters.size(), newCharacters.size()) &&
+               oldCharacters.get(commonStartLength).text()
+                            .equals(newCharacters.get(commonStartLength).text()))
+            commonStartLength++;
+        int commonEndLength = 0;
+        while (commonEndLength <
+               Math.min(oldCharacters.size(), newCharacters.size()) - commonStartLength &&
+               oldCharacters.get(oldCharacters.size() - 1 - commonEndLength).text().equals(
+                       newCharacters.get(newCharacters.size() - 1 - commonEndLength).text()))
+            commonEndLength++;
+        int newCharacterEndIndex = newCharacters.size() - commonEndLength;
+        if (commonStartLength < newCharacterEndIndex)
+            return new TextChange(newCharacters.get(commonStartLength),
+                    newCharacters.get(newCharacterEndIndex - 1));
+        TextCharacter before = commonStartLength > 0 ? newCharacters.get(commonStartLength - 1) :
+                newStartIndex > 0 ? newLines.get(newStartIndex - 1).getLast() : null;
+        TextCharacter after = commonStartLength < newCharacters.size() ?
+                newCharacters.get(commonStartLength) :
+                newEndIndex < newLines.size() ? newLines.get(newEndIndex).getFirst() : null;
+        if (before == null && after == null)
+            return null;
+        return new TextChange(after == null ? before : after, before == null ? after : before);
+    }
+
+    private List<List<TextCharacter>> characterLines() {
+        List<List<TextCharacter>> characterLines = new ArrayList<>();
+        for (TextCharacter character : characters) {
+            if (characterLines.isEmpty() ||
+                characterLines.getLast().getLast().lineIndex() != character.lineIndex())
+                characterLines.add(new ArrayList<>());
+            characterLines.getLast().add(character);
+        }
+        return characterLines;
+    }
+
+    private static boolean sameText(List<TextCharacter> line, List<TextCharacter> otherLine) {
+        if (line.size() != otherLine.size())
+            return false;
+        for (int characterIndex = 0; characterIndex < line.size(); characterIndex++)
+            if (!line.get(characterIndex).text().equals(otherLine.get(characterIndex).text()))
+                return false;
+        return true;
     }
 
     public int nearestCharacterIndex(Point point) {

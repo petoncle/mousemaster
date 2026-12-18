@@ -144,14 +144,14 @@ class RecordingSequenceTest {
     }
 
     /** No combo of the insert mode eats x: the app gets it again, where the same keys typed
-     *  again put it. */
+     *  again put it. After Escape, the target is on the typed x, so the play types before it. */
     @Test
     void aPlayGivesTheAppTheKeysThatNoComboEats() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("q a i x esc q wait-100");
         assertEquals("The xquick brown fox", harness.appLines().getFirst());
         harness.keys(atSign + " a wait-100");
-        assertEquals("Thex xquick brown fox", harness.appLines().getFirst());
+        assertEquals("The xxquick brown fox", harness.appLines().getFirst());
     }
 
     @Test

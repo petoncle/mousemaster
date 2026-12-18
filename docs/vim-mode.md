@@ -440,7 +440,7 @@ the app’s own keys. The app decides where the click places its text cursor.
 In `INSERT`, type directly in the app.
 `Ctrl+H` deletes the previous character, `Ctrl+W` the previous word and `Ctrl+U` back to the line start.
 
-**Press `Esc` to return to `NORMAL`.** A new scan puts the target near the mouse.
+**Press `Esc` to return to `NORMAL`.** A new scan puts the target on the last character you typed.
 
 ### Paste, undo and redo
 

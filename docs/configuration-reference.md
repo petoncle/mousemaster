@@ -1776,6 +1776,13 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
     [range](#the-range), in the order of the text. The range stays the same: when the target
     goes to one of these characters, the other end goes to the other one.
   - The [points of the text](#points-of-the-text) (`move-target-to` only).
+  - `change-start` and `change-end` (`move-target-to` only): the first and the last new
+    character of the change. The change is the text that the last scan shows in place of the text
+    of the scan before it: a line that changed in place, or a run of lines where lines came or
+    went, without the characters at its start and its end that stayed the same. When the text
+    changed at more than one place, the change is the place nearest to the target. When the change
+    only removed text, `change-start` is the character after the removed text and `change-end`
+    the character before it. Without a change, the command fails.
 
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:

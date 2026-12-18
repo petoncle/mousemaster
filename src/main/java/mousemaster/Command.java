@@ -83,6 +83,8 @@ public sealed interface Command {
     record MoveToCellRight() implements Command {}
 
     record MoveTargetToMouse() implements Command {}
+    record MoveTargetToChangeStart() implements Command {}
+    record MoveTargetToChangeEnd() implements Command {}
     record MoveTargetToLastSelectedHint() implements Command {}
     record MoveTargetToOverlayCenter() implements Command {}
     record MoveTargetToFirstHint() implements Command {}

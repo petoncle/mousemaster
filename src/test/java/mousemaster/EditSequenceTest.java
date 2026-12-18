@@ -72,13 +72,77 @@ class EditSequenceTest {
         assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
     }
 
-    /** The target goes to the mouse, which is still at the click: on the x. */
     @Test
-    void escapeGoesBackToTheVimModeWithTheTargetAtTheClick() throws IOException {
+    void escapeGoesBackToTheVimModeWithTheTargetOnTheLastTypedCharacter() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("i x y wait-100 esc wait-200");
         assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(0, 5), harness.target());
+    }
+
+    @Test
+    void escapeWithNoTypedKeyLeavesTheTargetAtTheClick() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100 esc wait-200");
         assertEquals(new Point(40, 10), harness.target());
+    }
+
+    /** j waits for the scan of Escape, then goes down from the x. */
+    @Test
+    void jRightAfterEscapeGoesDownFromTheLastTypedCharacter() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100 x esc j wait-300");
+        assertEquals(middle(1, 4), harness.target());
+    }
+
+    /** The app shows another page: its whole text is the change. */
+    @Test
+    void escapeAfterTheAppReplacedTheTextPutsTheTargetOnTheEndOfTheNewText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100");
+        harness.showApp(List.of("Another page"));
+        harness.keys("esc wait-200");
+        assertEquals(middle(0, 11), harness.target());
+    }
+
+    /** a goes after the q: the x ends line 0, and the y starts line 1. */
+    @Test
+    void escapeAfterALineBreakPutsTheTargetOnTheLastTypedCharacter() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a wait-100 x enter y wait-100 esc wait-200");
+        assertEquals(List.of("The qx", "yuick brown fox"), harness.appLines().subList(0, 2));
+        assertEquals(middle(1, 0), harness.target());
+    }
+
+    /** Two scans of The quick show no change. Then the scan before shows The quick, and the last
+     *  one Thexyz quick. */
+    @Test
+    void changeStartAndChangeEndGoToTheFirstAndTheLastNewCharacter() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.to.text-mode=+t",
+                        "text-mode.overlay.type=ui-ocr",
+                        "text-mode.scan=+s",
+                        "text-mode.move-target-to.change-start=+a",
+                        "text-mode.move-target-to.change-end=+e")), List.of());
+        harness.showApp(List.of("The quick"));
+        harness.keys("t wait-100 s wait-100 +e wait-50");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
+        harness.keys("-e");
+        harness.showApp(List.of("Thexyz quick"));
+        harness.keys("s wait-100 a wait-50");
+        assertEquals(middle(0, 3), harness.target());
+        harness.keys("e wait-50");
+        assertEquals(middle(0, 5), harness.target());
+    }
+
+    /** The backspaces remove the x and the space before it: the e of The is before them. */
+    @Test
+    void afterABackspaceTheTargetGoesToTheCharacterBeforeTheRemovedText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x backspace backspace wait-100 esc wait-200");
+        assertEquals("Thequick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 2), harness.target());
     }
 
     @Test

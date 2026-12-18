@@ -204,6 +204,9 @@ public class CommandRunner {
             case MoveToCellRight moveToCellRight -> hintManager.moveToCellRight();
 
             case MoveTargetToMouse moveTargetToMouse -> hintManager.moveTargetToMouse();
+            case MoveTargetToChangeStart moveTargetToChangeStart ->
+                    hintManager.moveTargetToChangeStart();
+            case MoveTargetToChangeEnd moveTargetToChangeEnd -> hintManager.moveTargetToChangeEnd();
             case MoveTargetToLastSelectedHint moveTargetToLastSelectedHint -> hintManager.moveTargetToLastSelectedHint();
             case MoveTargetToOverlayCenter moveTargetToOverlayCenter -> hintManager.moveTargetToOverlayCenter();
             case MoveTargetToFirstHint moveTargetToFirstHint -> hintManager.moveTargetToFirstHint(multiplier);

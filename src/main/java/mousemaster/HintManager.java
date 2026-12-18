@@ -11,6 +11,7 @@ import mousemaster.PositionHistory.SavedPosition;
 import mousemaster.PositionHistory.TextFollowState;
 import mousemaster.RecognizedText.BracketPair;
 import mousemaster.RecognizedText.Range;
+import mousemaster.RecognizedText.TextChange;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextMatch;
 import mousemaster.WheelNudge.NotchRounding;
@@ -168,6 +169,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private boolean rangeLost;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
+    private RecognizedText previousRecognizedText = new RecognizedText(List.of());
     private boolean scanFailed;
     private final Map<App, WheelRatio> wheelRatioByApp = new HashMap<>();
     private WheelNudge wheelNudge;
@@ -559,6 +561,24 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void moveTargetToMouse() {
         moveTargetTo(new Point(mouseX, mouseY));
+    }
+
+    public void moveTargetToChangeStart() {
+        moveTargetToChange(true);
+    }
+
+    public void moveTargetToChangeEnd() {
+        moveTargetToChange(false);
+    }
+
+    /** The change is from the text of the scan before the last one to the text of the last one. */
+    private void moveTargetToChange(boolean start) {
+        TextChange change = previousRecognizedText.nearestChange(recognizedText, target());
+        if (change == null) {
+            commandFailed = true;
+            return;
+        }
+        moveTargetTo((start ? change.start() : change.end()).rectangle().center());
     }
 
     public void moveTargetToLastSelectedHint() {
@@ -2041,6 +2061,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
             RecognizedText previousText = recognizedText;
             recognizedText = vision.recognizedText();
+            previousRecognizedText = previousText;
             viewportText = null;
             if (!firstScan) {
                 boolean nudgeScan = wheelNudge != null && scannedAfterWheel;

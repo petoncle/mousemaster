@@ -5289,6 +5289,8 @@ public class ConfigurationParser {
             };
             case "move-target-to" -> switch (argument) {
                 case "mouse" -> new MoveTargetToMouse();
+                case "change-start" -> new MoveTargetToChangeStart();
+                case "change-end" -> new MoveTargetToChangeEnd();
                 case "last-selected-hint" -> new MoveTargetToLastSelectedHint();
                 case "overlay-center" -> new MoveTargetToOverlayCenter();
                 case "cell-center" -> new MoveTargetToCellCenter();

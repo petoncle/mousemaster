@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.RecognizedText.TextChange;
 import mousemaster.RecognizedText.TextCharacter;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.platform.TextRecognizer.Word;
@@ -35,6 +36,61 @@ class RecognizedTextTest {
                             TextHintTest.word("qux", new Rectangle(130, 0, 30, 20))),
                     List.of(TextHintTest.word("next", new Rectangle(0, 30, 40, 20)),
                             TextHintTest.word("line", new Rectangle(50, 30, 40, 20)))))));
+
+    private static RecognizedText text(String... lines) {
+        return new RecognizedText(List.of(MousemasterHarness.block(0, 0, lines)));
+    }
+
+    /** The column of each character, from its rectangle. */
+    private static List<Integer> columns(TextChange change) {
+        return List.of(change.start().rectangle().x() / MousemasterHarness.columnWidth,
+                change.end().rectangle().x() / MousemasterHarness.columnWidth);
+    }
+
+    @Test
+    void aChangeIsTheNewCharactersOfALine() {
+        TextChange change =
+                text("The quick fox").nearestChange(text("The quixyck fox"), new Point(0, 0));
+        assertEquals(List.of("x", "y"), List.of(change.start().text(), change.end().text()));
+        assertEquals(List.of(7, 8), columns(change));
+    }
+
+    /** The space between The and quick went away. */
+    @Test
+    void aChangeThatOnlyRemovedTextStartsAfterItAndEndsBeforeIt() {
+        TextChange change = text("The quick").nearestChange(text("Thequick"), new Point(0, 0));
+        assertEquals(List.of("q", "e"), List.of(change.start().text(), change.end().text()));
+    }
+
+    @Test
+    void ofTwoLinesThatChangedTheChangeIsTheLineNearestToThePoint() {
+        RecognizedText oldText = text("abc", "def");
+        RecognizedText newText = text("abXc", "deYf");
+        assertEquals("X", oldText.nearestChange(newText, new Point(0, 0)).start().text());
+        assertEquals("Y", oldText.nearestChange(newText, new Point(0, 30)).start().text());
+    }
+
+    /** x, a line break, then y: a line came, and the change goes from the x to the y. */
+    @Test
+    void aChangeWhereALineCameGoesOverTheLines() {
+        TextChange change = text("abcd").nearestChange(text("abx", "ycd"), new Point(0, 0));
+        assertEquals(List.of("x", "y"), List.of(change.start().text(), change.end().text()));
+        assertEquals(List.of(0, 1),
+                List.of(change.start().lineIndex(), change.end().lineIndex()));
+    }
+
+    /** b and c stay: x in place of a is one change, and the new line y is another. */
+    @Test
+    void theLinesThatStayedSeparateTwoChanges() {
+        TextChange change = text("a", "b", "c").nearestChange(text("x", "b", "c", "y"),
+                new Point(0, 0));
+        assertEquals(List.of("x", "x"), List.of(change.start().text(), change.end().text()));
+    }
+
+    @Test
+    void theSameTextHasNoChange() {
+        assertNull(text("abc", "def").nearestChange(text("abc", "def"), new Point(0, 0)));
+    }
 
     /** Two sentences, one empty line and a last line. vim has no key for these points. */
     private final RecognizedText paragraphText = new RecognizedText(List.of(new TextBlock(
