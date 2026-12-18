@@ -422,7 +422,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** Without a language, the script model guesses the script group of the widest lines. When
-     *  it gives one group to most of them, the model of that group reads every line. */
+     *  it gives one group to most of them, the model of that group reads every line. The FAST
+     *  model reads a lone character from its shape alone, so a line of one character is read
+     *  again, as a line read with a low confidence is. */
     private List<LineText> fastLineTexts(DesktopCapture capture, List<Rectangle> lineRectangles,
                                          ScriptGroup languageScriptGroup, ArrayPool arrayPool,
                                          Map<LineKey, LineText> lineTextByKey) {
@@ -445,7 +447,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             byte[] pixels = pixels(capture, line);
             LineText lineText = readLine(capture, line, pixels, readScriptGroup, OcrEngine.FAST,
                     arrayPool, lineTextByKey);
-            if (isEmptyOrSure(lineText))
+            if (isEmptyOrSure(lineText) && lineText.characters().size() != 1)
                 return lineText;
             ScriptGuess scriptGuess = languageScriptGroup != null || readScriptGroup == null ?
                     new ScriptGuess(lineText.scriptGroup(), true) :
@@ -460,7 +462,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
      * A line can be of another script group than the model that reads it with a low confidence,
      * such as the Korean labels of an app around an English text. When the script model finds
      * text of another group in the line, the model of that group reads the line, and its text
-     * must have letters of its group. The ACCURATE model reads a Latin or Cyrillic line again.
+     * must have letters of its group. A text without letters, such as a number, is of no group:
+     * the ACCURATE Latin model reads the line again, and its text must have no letters either.
+     * The ACCURATE model reads a Latin or Cyrillic line again.
      */
     private LineText surerLineText(DesktopCapture capture, Rectangle line, byte[] pixels,
                                    LineText lineText, ScriptGuess scriptGuess,
@@ -470,10 +474,22 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 return lineText;
             LineText guessedLineText = readLine(capture, line, pixels, scriptGuess.scriptGroup(),
                     OcrEngine.FAST, arrayPool, lineTextByKey);
-            return guessedLineText.confidence() > lineText.confidence() &&
-                   !Collections.disjoint(letterScripts(guessedLineText),
-                           guessedLineText.scriptGroup().letterScripts) ? guessedLineText :
-                    lineText;
+            if (guessedLineText.confidence() > lineText.confidence()) {
+                Set<Character.UnicodeScript> guessedLetterScripts =
+                        letterScripts(guessedLineText);
+                if (!Collections.disjoint(guessedLetterScripts,
+                        guessedLineText.scriptGroup().letterScripts))
+                    return guessedLineText;
+                if (guessedLetterScripts.isEmpty()) {
+                    LineText accurateLineText = readLine(capture, line, pixels,
+                            ScriptGroup.LATIN_CYRILLIC, OcrEngine.ACCURATE, arrayPool,
+                            lineTextByKey);
+                    return accurateLineText.confidence() > lineText.confidence() &&
+                           letterScripts(accurateLineText).isEmpty() ? accurateLineText :
+                            lineText;
+                }
+            }
+            return lineText;
         }
         if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC)
             return lineText;

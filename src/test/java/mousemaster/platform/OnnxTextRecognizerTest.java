@@ -142,6 +142,14 @@ class OnnxTextRecognizerTest {
                     engine.name());
     }
 
+    /** LibreOffice Calc at 200%. The FAST model reads the lone 3 of a row number as a
+     *  Cyrillic з. */
+    @Test
+    void aLoneDigitIsReadAsADigit() throws IOException {
+        assertTrue(words("calc", 1, OcrEngine.FAST).containsAll(
+                List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")));
+    }
+
     /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
     @Test
     void anUnderscoreBelowItsLineIsKept() throws IOException {
