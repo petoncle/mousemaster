@@ -138,6 +138,10 @@ public record TextBlock(List<List<Word>> lines) {
                     !borderBetween(wordRectangles[wordIndex], topBorderYs[ocrLineIndex],
                             bottomBorderYs[ocrLineIndex], wordRectangles[otherWordIndex],
                             topBorderYs[otherOcrLineIndex], bottomBorderYs[otherOcrLineIndex]) &&
+                    (ocrLineIndex == otherOcrLineIndex ||
+                     !columnBorderBetween(capture, ocrLineTallWordRectangles[wordIndex],
+                             ocrLineTallWordRectangles[otherWordIndex],
+                             wordBackgroundColors[wordIndex])) &&
                     !wordBetween(ocrLineTallWordRectangles, ocrLineTallWordRectangles[wordIndex],
                             ocrLineTallWordRectangles[otherWordIndex]))
                     joinGroups(groups, groupIndexByWordIndex, wordIndex, otherWordIndex);
@@ -618,6 +622,29 @@ public record TextBlock(List<List<Word>> lines) {
             return false;
         return (rectangleUpper ? bottomBorderY : otherBottomBorderY) < lower.y() ||
                (rectangleUpper ? otherTopBorderY : topBorderY) >= upperBottom;
+    }
+
+    /** A column of one color across the rows of the two rectangles, between them, is a border,
+     *  such as the one between two cells of a table. */
+    private static boolean columnBorderBetween(DesktopCapture capture, Rectangle rectangle,
+                                               Rectangle otherRectangle, int backgroundColor) {
+        Rectangle left = rectangle.x() < otherRectangle.x() ? rectangle : otherRectangle;
+        Rectangle right = left == rectangle ? otherRectangle : rectangle;
+        int top = Math.max(0, Math.max(left.y(), right.y()));
+        int bottom = Math.min(capture.scaledHeight(),
+                Math.min(left.y() + left.height(), right.y() + right.height()));
+        for (int x = Math.max(0, left.x() + left.width());
+             x < Math.min(capture.scaledWidth(), right.x()) && top < bottom; x++) {
+            int borderColor = color(capture, x, top);
+            if (colorDifference(borderColor, backgroundColor) <= borderContrast)
+                continue;
+            boolean border = true;
+            for (int y = top + 1; y < bottom && border; y++)
+                border = colorDifference(color(capture, x, y), borderColor) <= borderContrast;
+            if (border)
+                return true;
+        }
+        return false;
     }
 
     private static boolean wordBetween(Rectangle[] ocrLineTallWordRectangles,

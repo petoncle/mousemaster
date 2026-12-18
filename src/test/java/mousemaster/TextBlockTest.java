@@ -72,6 +72,13 @@ class TextBlockTest {
     }
 
     @Test
+    void aColumnBorderBetweenTwoLinesOfARowMakesTwoBlocks() {
+        fill(Color.BLACK, 45, 0, 1, 300);
+        assertEquals(List.of("aaa", "bbb"),
+                blockTexts(List.of(word("aaa", 0, 0)), List.of(word("bbb", 50, 0))));
+    }
+
+    @Test
     void aHighlightedListItemJoinsTheItemsAboveAndBelowIt() {
         fill(Color.LIGHT_GRAY, 0, 25, 300, 30);
         assertEquals(List.of("aaa / bbb / ccc"), blockTexts(List.of(word("aaa", 0, 0)),
