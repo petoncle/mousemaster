@@ -1181,16 +1181,21 @@ class IndicatorWindowImageTest {
     @Test
     void aTextKeepsItsBaselineWhateverItsLetters() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        int[] inkTops = new int[2];
-        String[] texts = {"x", "xg"};
-        for (int textIndex = 0; textIndex < 2; textIndex++) {
-            WindowImage image = render(new IndicatorRenderer(), indicator(
-                    "idle-mode.indicator.shape=text", "idle-mode.indicator.text=" + texts[textIndex],
-                    "idle-mode.indicator.font-size=16", "idle-mode.indicator.fill-opacity=1",
-                    "idle-mode.indicator.stroke-thickness=0"), Map.of(), 500);
-            inkTops[textIndex] = image.y() + ink(argb(image)).y();
+        for (String fontVerticalAlignment : new String[] {"cap-height", "baseline"}) {
+            int[] inkTops = new int[2];
+            String[] texts = {"x", "xg"};
+            for (int textIndex = 0; textIndex < 2; textIndex++) {
+                WindowImage image = render(new IndicatorRenderer(), indicator(
+                        "idle-mode.indicator.shape=text",
+                        "idle-mode.indicator.text=" + texts[textIndex],
+                        "idle-mode.indicator.font-size=16",
+                        "idle-mode.indicator.font-vertical-alignment=" + fontVerticalAlignment,
+                        "idle-mode.indicator.fill-opacity=1",
+                        "idle-mode.indicator.stroke-thickness=0"), Map.of(), 500);
+                inkTops[textIndex] = image.y() + ink(argb(image)).y();
+            }
+            assertEquals(inkTops[0], inkTops[1], fontVerticalAlignment);
         }
-        assertEquals(inkTops[0], inkTops[1]);
     }
 
     /** The spaces above and below the green letters in their red box differ by at most the pixel

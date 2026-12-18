@@ -187,7 +187,7 @@ public class ConfigurationParser {
              .fontName("Arial")
              .fontSize(8)
              .fontWeight(FontWeight.NORMAL)
-             .fontVerticalAlignment(FontVerticalAlignment.BASELINE)
+             .fontVerticalAlignment(FontVerticalAlignment.CAP_HEIGHT)
              .textStyleSheet("")
              .textEllipsis(TextEllipsis.NONE)
              .textEllipsisText("…")
