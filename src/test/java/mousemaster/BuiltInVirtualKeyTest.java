@@ -22,11 +22,13 @@ class BuiltInVirtualKeyTest {
                     BuiltInVirtualKey.IS_OVERLAY_EMPTY,
                     BuiltInVirtualKey.IS_SCANNING,
                     BuiltInVirtualKey.IS_COMMAND_FAILED,
+                    BuiltInVirtualKey.IS_CYCLE_WRAPPED,
                     BuiltInVirtualKey.IS_HOTSPOTS_CENTERED,
                     BuiltInVirtualKey.IS_HOTSPOTS_MOVING,
                     BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING,
                     BuiltInVirtualKey.IS_MULTIPLYING,
                     BuiltInVirtualKey.IS_COMMAND_RUNNING,
+                    BuiltInVirtualKey.IS_MACRO_RUNNING,
                     BuiltInVirtualKey.IS_KEY_REPEATING,
                     BuiltInVirtualKey.IS_DARK_THEME);
 
@@ -80,6 +82,25 @@ class BuiltInVirtualKeyTest {
                     () -> parse("idle-mode.macro.x=+a -> #" + key.name()));
             assertTrue(e.getMessage().contains("built-in"), e.getMessage());
         }
+    }
+
+    /** The mouse goes 100 pixels right between the two saves. */
+    @Test
+    void iscyclewrappedIsPressedFromACycleThatContinuesAtTheOtherEndToTheNextKeyEvent()
+            throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.mouse.smooth-jump-enabled=false",
+                "idle-mode.mouse.nudge-distance=100",
+                "idle-mode.nudge.right=+f22",
+                "idle-mode.save.position-history=+f20",
+                "idle-mode.cycle-next.position-history=+f21"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.keys("f20 f22 f20 +f21");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_CYCLE_WRAPPED));
+        harness.keys("-f21");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_CYCLE_WRAPPED));
+        harness.keys("+f21");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_CYCLE_WRAPPED));
     }
 
     @Test

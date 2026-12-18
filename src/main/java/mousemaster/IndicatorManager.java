@@ -403,6 +403,9 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (joinedText.contains(IndicatorLayerConfiguration.matchCountPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.matchCountPlaceholder,
                     String.valueOf(hintManager.matchCount()));
+        if (joinedText.contains(IndicatorLayerConfiguration.rangeSizePlaceholder))
+            textByPlaceholder.put(IndicatorLayerConfiguration.rangeSizePlaceholder,
+                    hintManager.rangeSize());
         if (joinedText.contains(IndicatorLayerConfiguration.savedHintCountPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.savedHintCountPlaceholder,
                     String.valueOf(hintManager.savedHintCount()));
@@ -465,6 +468,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
         if (fieldText == null)
             return "";
         String text = fieldText.text();
+        String caretText = htmlText(hintManager.fieldCaretText());
         int rangeStartIndex = Math.min(fieldText.caretIndex(), fieldText.rangeOtherEndIndex());
         int rangeEndIndex = Math.max(fieldText.caretIndex(), fieldText.rangeOtherEndIndex());
         BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
@@ -477,13 +481,14 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 markedText.append("<span class=range>");
             String characterText = htmlText(text.substring(startIndex, endIndex));
             markedText.append(startIndex == fieldText.caretIndex() ?
-                    IndicatorLayerConfiguration.caretStartTag + characterText + "</span>" :
-                    characterText);
+                    caretText + IndicatorLayerConfiguration.caretStartTag + characterText +
+                    "</span>" : characterText);
             if (endIndex == rangeEndIndex && rangeStartIndex != rangeEndIndex)
                 markedText.append("</span>");
         }
         if (fieldText.caretIndex() == text.length())
-            markedText.append(IndicatorLayerConfiguration.caretStartTag + "&nbsp;</span>");
+            markedText.append(caretText + IndicatorLayerConfiguration.caretStartTag +
+                              "&nbsp;</span>");
         return IndicatorLayerConfiguration.fieldStartTag + markedText + "</span>";
     }
 

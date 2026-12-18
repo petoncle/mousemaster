@@ -1082,6 +1082,59 @@ class MotionSequenceTest {
     }
 
     @Test
+    void theStatusTextShowsTheKeysOfTheAliases() throws IOException {
+        MousemasterHarness harness = open("key-alias.vimzprefixkey=f13", prose, 0, 4);
+        harness.keys("f13");
+        assertEquals("<table cellpadding=3><tr><td>f13</table>", statusText(harness));
+        harness.keys("esc +leftshift / -leftshift");
+        assertTrue(statusText(harness).startsWith("<table cellpadding=3><tr><td>?<span class=field>"),
+                statusText(harness));
+    }
+
+    @Test
+    void theStatusTextShowsTheScrollAndRecordingKeysOfACommandThatIsNotComplete()
+            throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("z");
+        assertEquals("<table cellpadding=3><tr><td>z</table>", statusText(harness));
+        harness.keys("esc q");
+        assertEquals("<table cellpadding=3><tr><td>q</table>", statusText(harness));
+        harness.keys("esc 2 +leftshift 2 -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>2@</table>", statusText(harness));
+        harness.keys("esc +leftshift q -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>Q</table>", statusText(harness));
+    }
+
+    /** The search goes first to File System. N and n then stay between offset and it. */
+    @Test
+    void aSearchThatContinuesAtTheOtherEndSaysSoUntilTheNextKey() throws IOException {
+        List<String> page = List.of("an offset", "the File System");
+        MousemasterHarness harness = open(page, 0, 0);
+        harness.keys("/ f s enter +leftshift +n wait-50 -n -leftshift");
+        assertEquals(middle(page, 0, 5), harness.target());
+        harness.keys("+n wait-50 -n");
+        assertEquals(middle(page, 1, 4), harness.target());
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+        harness.keys("+n wait-50 -n");
+        assertEquals(middle(page, 0, 5), harness.target());
+        assertEquals("<table cellpadding=3><tr><td>search hit BOTTOM, continuing at TOP</table>",
+                statusText(harness));
+        harness.keys("+leftshift +n wait-50 -n -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>search hit TOP, continuing at BOTTOM</table>",
+                statusText(harness));
+        harness.keys("l");
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+    }
+
+    @Test
+    void theSearchFieldShowsAQuoteAtTheCaretWhileCtrlRWaits() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("/ a b +leftctrl r");
+        assertEquals("<table cellpadding=3><tr><td>/<span class=field>"
+                     + "ab\"<span id=caret>&nbsp;</span></span></table>", statusText(harness));
+    }
+
+    @Test
     void aHeldMotionKeyMovesAtEachRepeatAndStopsAtTheRelease() throws IOException {
         assertEquals(middle(numberedLines, 3, 2),
                 targetAfter(numberedLines, 0, 2, "+j wait-650 -j wait-500"));
@@ -1121,8 +1174,10 @@ class MotionSequenceTest {
     }
 
     @Test
-    void anEmptyPageLeavesTheMode() throws IOException {
-        assertEquals("idle-mode", openBlocks(List.of(), 5, 10).modeName());
+    void anEmptyPageKeepsTheModeAndSaysSo() throws IOException {
+        MousemasterHarness harness = openBlocks(List.of(), 5, 10);
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("<table cellpadding=3><tr><td>found no text</table>", statusText(harness));
     }
 
     @Test

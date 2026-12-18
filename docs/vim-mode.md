@@ -65,12 +65,14 @@ an outline shows the current one.
 
 **Press `Ctrl+L` to scan again** if the target no longer fits the text. This also hides the search
 highlights. A scan also starts after a scroll, after a window move or switch, and when a click or a
-key changes the window. If the first scan finds no text, Vim mode and text hints close.
+key changes the window. If the first scan finds no text, text hints close, and the bar says
+`found no text`.
 
 ### The bar
 
 The **bar** at the bottom of the window shows the mode, such as `NORMAL`, and the keys of a command
-that is not finished, such as `3g`. The bar can also ask you to do something:
+that is not finished, such as `3g`. In a visual mode, it shows the size of the selection: `5`
+characters, `3` lines, or `3x4` lines and columns. The bar can also ask you to do something:
 
 | The bar shows | What to do |
 |---|---|
@@ -78,8 +80,10 @@ that is not finished, such as `3g`. The bar can also ask you to do something:
 | `PENDING` | Finish the move for `y` or `gs`. The target has an outline. |
 | `scanning…` | Wait for the target. A card appears after two seconds. |
 | `not found` | Press `Backspace` to shorten the text. |
-| `found no text` | The previous scan still applies. Press `Ctrl+L` when the text appears. |
+| `found no text` | The text of the previous scan stays, if there is one. Press `Ctrl+L` when the text appears. |
 | `the text changed: the selection is gone` | Select again. Only the target character remains selected. |
+| `search hit BOTTOM, continuing at TOP` | The search went past the last match to the first one. `TOP` and `BOTTOM` change places for a search back. |
+| `mark not set` | Set the mark first, with `m` and the letter. |
 
 ## Move the target
 
@@ -257,8 +261,8 @@ These editing keys also work in jump and recording fields.
 
 On macOS, the usual Cmd and Option shortcuts also work.
 
-Press `Ctrl+R`, then a key to insert text. In a search, the source is the end of the current match.
-Otherwise use the target.
+Press `Ctrl+R`, then a key to insert text. The field shows `"` while it waits for the key. In a
+search, the source is the end of the current match. Otherwise use the target.
 
 | Next key | Insert |
 |---|---|

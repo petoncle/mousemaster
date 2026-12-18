@@ -104,6 +104,7 @@ public class PositionHistory {
      * it from savedPositions.
      */
     private SavedPosition lastCycledPosition;
+    private boolean lastCycleWrapped;
 
     public PositionHistory(HistoryKey key, HistoryConfiguration configuration) {
         this.key = key;
@@ -170,6 +171,7 @@ public class PositionHistory {
      * leaves: a cycle forward can then return to it.
      */
     public SavedPosition cycle(int offset, SavedPosition from) {
+        lastCycleWrapped = false;
         if (!configuration.cycleWrapEnabled()) {
             if (offset < 0 && cycleIndex == savedPositions.size()) {
                 save(from);
@@ -195,13 +197,19 @@ public class PositionHistory {
                 break;
             }
         }
-        cycleIndex = Math.floorMod(cycleIndex + offset, savedPositions.size());
+        int newCycleIndex = cycleIndex + offset;
+        lastCycleWrapped = newCycleIndex < 0 || newCycleIndex >= savedPositions.size();
+        cycleIndex = Math.floorMod(newCycleIndex, savedPositions.size());
         lastCycledPosition = savedPositions.get(cycleIndex);
         return lastCycledPosition;
     }
 
     public SavedPosition lastCycledPosition() {
         return lastCycledPosition;
+    }
+
+    public boolean lastCycleWrapped() {
+        return lastCycleWrapped;
     }
 
     /** The last cycled position is at that point in newText. Its viewport is not known. */

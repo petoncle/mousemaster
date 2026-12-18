@@ -39,6 +39,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String matchIndexPlaceholder = "{matchindex}";
     public static final String matchCountPlaceholder = "{matchcount}";
     public static final String savedHintCountPlaceholder = "{savedhintcount}";
+    public static final String rangeSizePlaceholder = "{rangesize}";
     public static final String recordingKeyPlaceholder = "{recordingkey}";
     public static final String playKeyPlaceholder = "{playkey}";
     public static final String playPercentPlaceholder = "{playpercent}";
@@ -53,6 +54,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                placeholder.equals(matchIndexPlaceholder) ||
                placeholder.equals(matchCountPlaceholder) ||
                placeholder.equals(savedHintCountPlaceholder) ||
+               placeholder.equals(rangeSizePlaceholder) ||
                placeholder.equals(recordingKeyPlaceholder) ||
                placeholder.equals(playKeyPlaceholder) ||
                placeholder.equals(playPercentPlaceholder) ||

@@ -599,6 +599,11 @@ class TextHintTest {
         hintManager.mouseMoved(95, 10);
         hintManager.cycleHint(true, 1);
         assertEquals(new Point(55, 10), hintManager.target());
+        assertTrue(hintManager.cycleWrapped());
+        hintManager.cycleHint(true, 1);
+        assertEquals(new Point(95, 10), hintManager.target());
+        assertFalse(hintManager.cycleWrapped());
+        hintManager.cycleHint(true, 1);
         hintManager.cycleHint(false, 1);
         assertEquals(new Point(95, 10), hintManager.target());
         assertFalse(hintManager.commandFailed());
@@ -626,6 +631,10 @@ class TextHintTest {
         hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(55, 10), hintManager.target());
         assertFalse(hintManager.commandFailed());
+        assertTrue(hintManager.cycleWrapped());
+        hintManager.cyclePattern("search-pattern", true, 1);
+        assertEquals(new Point(95, 10), hintManager.target());
+        assertFalse(hintManager.cycleWrapped());
     }
 
     @Test

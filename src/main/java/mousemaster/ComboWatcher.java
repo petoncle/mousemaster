@@ -341,6 +341,7 @@ public class ComboWatcher {
                 hintManager.scanFailed());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_SCREEN_SETTLED, hintManager.screenSettled());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_FAILED, hintManager.commandFailed());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_CYCLE_WRAPPED, hintManager.cycleWrapped());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RANGE_LOST, hintManager.rangeLost());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_TARGET_AT_LINE_START,
                 hintManager.targetAtLineStart());

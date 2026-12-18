@@ -89,6 +89,7 @@ public class ConfigurationParser {
         AtomicReference<String> fieldRegister = new AtomicReference<>();
         AtomicReference<Boolean> fieldRangeEnabled = new AtomicReference<>(false);
         AtomicReference<FieldSyntax> fieldSyntax = new AtomicReference<>(FieldSyntax.TEXT);
+        AtomicReference<String> fieldCaretText = new AtomicReference<>("");
         AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
                 "0 1 2 3 4 5 6 7 8 9 numpad0 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9"
                         .split(" ")).map(Key::ofName).toList());
@@ -211,6 +212,7 @@ public class ConfigurationParser {
                 new Property<>("field-register", fieldRegister),
                 new Property<>("field-range-enabled", fieldRangeEnabled),
                 new Property<>("field-syntax", fieldSyntax),
+                new Property<>("field-caret-text", fieldCaretText),
                 new Property<>("multiplier-keys", multiplierKeys),
                 new Property<>("key-repeat", keyRepeat),
                 new Property<>("mouse", mouse),
@@ -788,6 +790,7 @@ public class ConfigurationParser {
                     mode.fieldRegister,
                     mode.fieldRangeEnabled,
                     mode.fieldSyntax,
+                    mode.fieldCaretText,
                     mode.multiplierKeys,
                     mode.keyRepeat,
                     mode.mouse, mode.target, mode.hotspots, mode.wheel,
@@ -2085,6 +2088,20 @@ public class ConfigurationParser {
                             },
                             childPropertiesByParentProperty,
                             nonRootPropertyKeys);
+            case "field-caret-text" ->
+                    mode.fieldCaretText.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("fieldCaretText")),
+                                        v -> v, v -> builder.set(v),
+                                        mode.fieldCaretText.mutateModeCommands,
+                                        mode.fieldCaretText.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(propertyValue);
+                            },
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
             case "multiplier-keys" ->
                     mode.multiplierKeys.parseReferenceOr(propertyKey,
                             propertyValue, builder -> {
@@ -3030,7 +3047,7 @@ public class ConfigurationParser {
         };
     }
 
-    /** Replaces each {alias} with the names of the alias's keys, except the unresolved
+    /** Replaces each {alias} with the keys of the alias, except the unresolved
      *  placeholders, which are replaced by the keys the combo matches, and the built-in
      *  placeholders, which the indicator fills in. */
     private static String parseText(String text, Map<String, KeyAlias> keyAliases,
@@ -3048,7 +3065,9 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException(
                         "Invalid text " + text + ": " + match.group(2) + " is not a key alias");
             return Matcher.quoteReplacement(
-                    keyAlias.keys().stream().map(Key::name).collect(Collectors.joining(" ")));
+                    keyAlias.keys().stream()
+                            .map(key -> key.character() != null ? key.character() : key.name())
+                            .collect(Collectors.joining(" ")));
         });
     }
 
@@ -5467,6 +5486,7 @@ public class ConfigurationParser {
         Property<AtomicReference<String>> fieldRegister;
         Property<AtomicReference<Boolean>> fieldRangeEnabled;
         Property<AtomicReference<FieldSyntax>> fieldSyntax;
+        Property<AtomicReference<String>> fieldCaretText;
         Property<AtomicReference<List<Key>>> multiplierKeys;
         Property<KeyRepeatConfigurationBuilder> keyRepeat;
         ComboMapConfigurationBuilder comboMap;
@@ -5548,6 +5568,15 @@ public class ConfigurationParser {
                 @Override
                 void extend(Object parent_) {
                     AtomicReference<FieldSyntax> parent = (AtomicReference<FieldSyntax>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
+            fieldCaretText = new Property<>("field-caret-text", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<String> parent = (AtomicReference<String>) parent_;
                     if (builder.get() == null)
                         builder.set(parent.get());
                 }
@@ -5648,7 +5677,7 @@ public class ConfigurationParser {
             return new Mode(modeName, pushModeToHistoryStack.builder.get(),
                     modeAfterUnhandledKeyPress.builder.get(), fieldRegister.builder.get(),
                     fieldRangeEnabled.builder.get(), fieldSyntax.builder.get(),
-                    multiplierKeys.builder.get(),
+                    fieldCaretText.builder.get(), multiplierKeys.builder.get(),
                     keyRepeat.builder.build(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),

@@ -29,6 +29,19 @@ class OperatorSequenceTest {
     private static final String shiftV = "+leftshift v -leftshift";
 
     @Test
+    void theStatusKeepsTheOperatorWhileACharacterSearchWaits() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 0);
+        harness.keys("y f");
+        assertEquals("<table cellpadding=3><tr><td>yf</table>", statusText(harness));
+        harness.keys("esc g s +leftshift t -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>gsT</table>", statusText(harness));
+    }
+
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text();
+    }
+
+    @Test
     void ywCopiesToTheNextWordWithoutItsFirstLetter() throws IOException {
         assertEquals("quick ", copied(prose, 0, 4, "y w"));
         assertEquals("ick ", copied(prose, 0, 6, "y w"));

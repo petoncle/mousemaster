@@ -707,7 +707,8 @@ normal-mode.lens-indicator.text=<table cellpadding=3><tr><td>{targetlongword}</t
 
 Keys in a text:
 
-- `{alias}` shows the names of the keys of a [key alias](#key-aliases): `{exit}` shows `q p`.
+- `{alias}` shows the keys of a [key alias](#key-aliases): the character that a key types, or else
+  its name. `{exit}` shows `q p`, and `{help}` shows `?` for `key-alias.help=questionmark`.
 - A key alias cannot have the name of a built-in value, such as `{multiplier}` or `{fieldtext}`:
   the configuration does not load.
 - If the value comes from a combo, `{alias}` shows the symbols of the alias keys that the combo
@@ -1697,6 +1698,9 @@ visual-mode.range-indicator.area=range
 - `{copiedtext}` in the [text](#text) of an indicator layer shows the text of the last
   copy: `copy.range`, `copy.<unit>`, `copy-pattern.range`, `copy-word-pattern.range`,
   `copy.field` or `cut.field`. A space separates its lines.
+- `{rangesize}` in the [text](#text) of an indicator layer shows the size of the range while
+  `range-enabled` is `true`: `3x4` for a rectangle of 3 lines and 4 columns, else the number of
+  lines, or the number of columns of a range in one line with a `range-unit` other than `line`.
 
 ### Hint selection
 
@@ -2589,6 +2593,8 @@ search-mode.field-range-enabled=false | _{shift} -> true
     object before it.
 - **`field-range-enabled`**: If `true`, the other end of the range stays where it is when the
   caret moves. Default: `false`.
+- **`field-caret-text`**: A text that shows at the caret, before the character after it, as
+  `"` while a key waits for its next key. It is not in the text of the field. Default: none.
 - **`field-syntax`**: What the text of the field has to be: `text`, the default, or
   `macro-output`, the output of a [macro](#macros). While the text is not empty and does not have
   that syntax, the built-in virtual key `isfieldinvalid` is pressed, and `{fielderror}` in the

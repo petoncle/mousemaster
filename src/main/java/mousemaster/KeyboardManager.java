@@ -473,6 +473,7 @@ public class KeyboardManager {
     private boolean singleKeyEvent(KeyEvent keyEvent) {
         macroPlayer.newKeyEvent();
         hintManager.resetCommandFailed();
+        hintManager.resetCycleWrapped();
         hintManager.resetRangeLost();
         Key key = keyEvent.key();
         PressKeyEventProcessingSet processingSet = currentlyPressedKeys.get(key);

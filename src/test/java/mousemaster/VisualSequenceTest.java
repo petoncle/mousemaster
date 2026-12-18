@@ -31,6 +31,25 @@ class VisualSequenceTest {
             "}");
 
     @Test
+    void theStatusShowsTheSizeOfTheSelection() throws IOException {
+        MousemasterHarness harness = open(0, 4);
+        harness.keys("+leftshift v -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>1</table>", statusText(harness));
+        harness.keys("+leftshift v -leftshift v l l");
+        assertEquals("<table cellpadding=3><tr><td>3</table>", statusText(harness));
+        harness.keys("j");
+        assertEquals("<table cellpadding=3><tr><td>2</table>", statusText(harness));
+        harness.keys("+leftctrl v -leftctrl");
+        assertEquals("<table cellpadding=3><tr><td>2x3</table>", statusText(harness));
+        harness.keys("+leftshift v -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>2</table>", statusText(harness));
+        harness.keys("5");
+        assertEquals("<table cellpadding=3><tr><td>5</table>", statusText(harness));
+        harness.keys("i");
+        assertEquals("<table cellpadding=3><tr><td>5i</table>", statusText(harness));
+    }
+
+    @Test
     void vAndTwoLsSelectThreeCharacters() throws IOException {
         MousemasterHarness harness = open(0, 4);
         harness.keys("v l l");

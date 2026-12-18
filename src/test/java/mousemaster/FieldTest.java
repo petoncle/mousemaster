@@ -64,6 +64,14 @@ class FieldTest {
     }
 
     @Test
+    void aModeTakesTheFieldCaretTextOfItsParentMode() {
+        Mode mode = ConfigurationParser.parse(List.of("idle-mode.to.search-mode=+f20",
+                        "_field-mode.field-caret-text=|", "search-mode=_field-mode"),
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("search-mode");
+        assertEquals("|", mode.fieldCaretText());
+    }
+
+    @Test
     void eachKeyThatTypesWritesItsCharacterAtTheEnd() throws IOException {
         MousemasterHarness harness = open();
         harness.keys("b a z enter");

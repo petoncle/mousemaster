@@ -24,6 +24,21 @@ class MarkSequenceTest {
     private static final String newer = " +leftctrl i -leftctrl wait-1500 ";
 
     @Test
+    void aJumpToAMarkThatIsNotSetSaysSoUntilTheNextKey() throws IOException {
+        MousemasterHarness harness = open(page, 10, 5);
+        harness.keys("m a j backtick +a wait-50 -a");
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+        harness.keys("backtick +b wait-50 -b");
+        assertEquals("<table cellpadding=3><tr><td>mark not set</table>", statusText(harness));
+        harness.keys("j");
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+    }
+
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text();
+    }
+
+    @Test
     void aMarkOnTheScreenIsOneMove() throws IOException {
         MousemasterHarness harness = open(page, 10, 5);
         harness.keys("m a j j j w backtick a wait-100");

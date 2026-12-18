@@ -375,6 +375,22 @@ public class PositionHistoryTest {
     }
 
     @Test
+    void aCycleFromTheLastPositionToTheFirstOneWraps() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = new PositionHistory(new HistoryKey(
+                "position-history",
+                new HistoryIsolationKey.NoneHistoryIsolationKey()),
+                new HistoryConfiguration(10, Isolation.NONE, false, true));
+        positionHistory.save(first);
+        positionHistory.save(second);
+        assertEquals(first, positionHistory.cycle(1, second));
+        assertTrue(positionHistory.lastCycleWrapped());
+        assertEquals(second, positionHistory.cycle(1, first));
+        assertFalse(positionHistory.lastCycleWrapped());
+    }
+
+    @Test
     void theFormerNamesOfThePositionHistoryCommandsStillWork() throws IOException {
         Configuration configuration = parse("""
                 idle-mode.position-history.save-position=+f1

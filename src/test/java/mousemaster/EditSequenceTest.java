@@ -78,8 +78,24 @@ class EditSequenceTest {
         harness.keys("i x wait-100");
         harness.setBlocks(List.of());
         harness.keys("esc j wait-200");
-        assertEquals("idle-mode", harness.modeName());
         assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aFirstScanWithNoTextKeepsTheModeAndSaysSoUntilAScanFindsText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x wait-100");
+        harness.setBlocks(List.of());
+        harness.keys("esc wait-200");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("<table cellpadding=3><tr><td>found no text</table>", statusText(harness));
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "The xquick brown fox")));
+        harness.keys("+leftctrl l -leftctrl wait-200");
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+    }
+
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text();
     }
 
     @Test

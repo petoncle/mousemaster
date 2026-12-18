@@ -62,6 +62,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point lastVerticalNudgePoint;
     private double verticalNudgeColumnX;
     private boolean commandFailed;
+    private boolean cycleWrapped;
     /** overlayAreaMoving asks the OS for the active window at each frame. */
     private boolean overlayAreaMovingTracked;
     private boolean overlayAreaMoving;
@@ -1933,6 +1934,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         commandFailed = false;
     }
 
+    public boolean cycleWrapped() {
+        return cycleWrapped;
+    }
+
+    public void resetCycleWrapped() {
+        cycleWrapped = false;
+    }
+
     /** A command of the key event that failed before these commands stays failed. */
     public boolean commandsFail(Runnable commands) {
         boolean earlierCommandFailed = commandFailed;
@@ -3095,6 +3104,26 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public FieldText fieldText() {
         return fieldText;
+    }
+
+    public String fieldCaretText() {
+        return currentMode.fieldCaretText();
+    }
+
+    public String rangeSize() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        List<TextCharacter> characters = hintMeshConfiguration.rangeEnabled() ?
+                rangeCharacters() : List.of();
+        if (characters.isEmpty())
+            return "";
+        long lineCount = characters.stream().mapToInt(TextCharacter::lineIndex).distinct().count();
+        int columnCount =
+                characters.stream().mapToInt(TextCharacter::lastColumn).max().getAsInt() -
+                characters.stream().mapToInt(TextCharacter::firstColumn).min().getAsInt() + 1;
+        if (hintMeshConfiguration.rangeRectangleEnabled())
+            return lineCount + "x" + columnCount;
+        return String.valueOf(lineCount > 1 || hintMeshConfiguration.rangeUnit() == TextObject.LINE ?
+                lineCount : columnCount);
     }
 
     public boolean fieldEmpty() {
@@ -4767,7 +4796,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         .toList();
         Map<Rectangle, Point> hotspotByCell = hotspotByCell(hintCells);
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        Rectangle cycledCell = cycledCell(hintCells, hotspotByCell, target(),
+        CycledCell cycledCell = cycledCell(hintCells, hotspotByCell, target(),
                 cycleOffset(forward, multiplier),
                 hintMeshConfiguration.type().order() == UiHintOrder.READING,
                 hintMeshConfiguration.cycleWrapEnabled());
@@ -4775,13 +4804,16 @@ public class HintManager implements ModeListener, MousePositionListener {
             commandFailed = true;
             return;
         }
-        moveTargetTo(hotspotByCell.get(cycledCell));
+        cycleWrapped = cycledCell.wrapped();
+        moveTargetTo(hotspotByCell.get(cycledCell.cell()));
     }
 
     public void cyclePattern(String patternName, boolean forward, int multiplier) {
         PatternConfiguration pattern = patternConfigurationByName.get(patternName);
-        moveTargetToMatch(patternName, forward, cycledMatchCell(textMatches(pattern),
-                pattern, target(), cycleOffset(forward, multiplier)));
+        CycledCell cycledCell = cycledMatchCell(textMatches(pattern), pattern, target(),
+                cycleOffset(forward, multiplier));
+        cycleWrapped = cycledCell != null && cycledCell.wrapped();
+        moveTargetToMatch(patternName, forward, cycledCell == null ? null : cycledCell.cell());
     }
 
     public void cycleFirstOrLastPattern(String patternName, boolean first, int multiplier) {
@@ -4829,16 +4861,16 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void moveTargetToCycledMatch(int offset) {
         List<TextMatch> matches = overlayTextMatches();
         int bestScore = matches.stream().mapToInt(TextMatch::score).max().orElse(0);
-        Rectangle cycledCell = cycledMatchCell(
+        CycledCell cycledCell = cycledMatchCell(
                 matches.stream().filter(match -> match.score() == bestScore).toList(),
                 overlayPattern, matchCycleStartPoint, offset);
         moveTargetTo(cycledCell == null ? matchCycleStartPoint :
-                matchTarget(cycledCell, overlayPattern));
+                matchTarget(cycledCell.cell(), overlayPattern));
     }
 
     /** Null when the cycle finds no match. */
-    private Rectangle cycledMatchCell(List<TextMatch> matches, PatternConfiguration pattern,
-                                      Point point, int offset) {
+    private CycledCell cycledMatchCell(List<TextMatch> matches, PatternConfiguration pattern,
+                                       Point point, int offset) {
         if (matches.isEmpty())
             return null;
         List<Rectangle> firstMatchCells =
@@ -4850,12 +4882,12 @@ public class HintManager implements ModeListener, MousePositionListener {
         Rectangle character = recognizedText.nearestCharacterRectangle(point);
         Point characterStart = new Point(character.x(), character.center().y());
         for (int triedOffset = offset; ; triedOffset += Integer.signum(offset)) {
-            Rectangle cycledCell = cycledCell(firstMatchCells, startByCell, characterStart,
+            CycledCell cycledCell = cycledCell(firstMatchCells, startByCell, characterStart,
                     triedOffset, true, pattern.cycleWrapEnabled());
             if (cycledCell == null || !pattern.cycleMoveRequired() ||
                 Math.abs(triedOffset - offset) == firstMatchCells.size() ||
                 !recognizedText.nearestCharacterRectangle(
-                        matchTarget(cycledCell, pattern)).equals(character))
+                        matchTarget(cycledCell.cell(), pattern)).equals(character))
                 return cycledCell;
         }
     }
@@ -4872,20 +4904,22 @@ public class HintManager implements ModeListener, MousePositionListener {
         return hotspotByCell;
     }
 
+    private record CycledCell(Rectangle cell, boolean wrapped) {
+    }
+
     /** Null when the cycle has no cell to go to. */
-    private Rectangle cycledCell(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
-                                 Point point, int offset, boolean readingOrder,
-                                 boolean wrapEnabled) {
+    private CycledCell cycledCell(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
+                                  Point point, int offset, boolean readingOrder,
+                                  boolean wrapEnabled) {
         if (cells.isEmpty())
             return null;
         int cycledHintIndex = readingOrder ?
                 cycledHintIndexInReadingOrder(cells, hotspotByCell, point, offset) :
                 cycledHintIndexInRows(cells, hotspotByCell, point, offset);
-        if (wrapEnabled)
-            cycledHintIndex = Math.floorMod(cycledHintIndex, cells.size());
-        else if (cycledHintIndex < 0 || cycledHintIndex >= cells.size())
+        boolean wrapped = cycledHintIndex < 0 || cycledHintIndex >= cells.size();
+        if (wrapped && !wrapEnabled)
             return null;
-        return cells.get(cycledHintIndex);
+        return new CycledCell(cells.get(Math.floorMod(cycledHintIndex, cells.size())), wrapped);
     }
 
     private int cycledHintIndexInRows(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
@@ -4950,6 +4984,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 activeAppFinder::activeApp, comboCompletingKey);
         SavedPosition savedPosition = positionHistory.cycle(
                 cycleOffset(forward, multiplier), targetPosition(positionHistory));
+        cycleWrapped = positionHistory.lastCycleWrapped();
         if (savedPosition == null)
             commandFailed = true;
         else if (savedPosition.textFollowState() == null || !readsText(currentMode.hintMesh()))

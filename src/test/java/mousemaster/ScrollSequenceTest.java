@@ -2122,12 +2122,13 @@ class ScrollSequenceTest {
 
     /** The text before is from the last time that the mode was open. */
     @Test
-    void theFirstScanOfAModeThatFindsNothingLeavesTheMode() throws IOException {
+    void theFirstScanOfAModeThatFindsNothingGivesAnEmptyOverlay() throws IOException {
         MousemasterHarness harness = open(fixedPage, 29, 5);
         harness.keys("esc wait-100");
         harness.setBlocks(List.of());
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
-        assertEquals("idle-mode", harness.modeName());
+        assertEquals("vim-mode", harness.modeName());
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
     }
 
     @Test
