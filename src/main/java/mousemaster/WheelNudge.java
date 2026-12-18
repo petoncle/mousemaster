@@ -83,12 +83,13 @@ class WheelNudge {
         return lastScrollUnitCount;
     }
 
+    /** The units go the whole distance not yet scrolled: small distances add up. */
     int addDistance(double addedPixelCount) {
         askedPixelCount += addedPixelCount;
         if (ratio == null && measured)
             return 0;
         int unitCount = ratio == null ? estimatedUnitCount(addedPixelCount) :
-                unitCountAtLeastOne(addedPixelCount);
+                unitCountAtLeastOne(askedPixelCount - scrolledPixelCount) - lastScrollUnitCount;
         lastScrollUnitCount += unitCount;
         return unitCount;
     }

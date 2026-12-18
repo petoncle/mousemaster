@@ -2454,11 +2454,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                Math.abs(horizontal ? nextCell.x() - cell.x() : nextCell.y() - cell.y());
     }
 
+    /** Units added to a scroll that the window capture still measures are measured with it. */
     private void sendScrollUnits(int unitCount) {
         boolean readsText = readsText(currentMode.hintMesh());
+        boolean scrollMeasured = !readsText && stillScreenWait != null;
         DesktopCapture windowBand = null;
         Rectangle window = wheelNudge.windowRectangle();
-        if (!readsText) {
+        if (!readsText && !scrollMeasured) {
             wheelNudge.setWindowCapture(capture(window, window.width(), window.height()));
             windowBand = captureBand(window);
         }
@@ -2466,6 +2468,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 Math.abs(unitCount));
         if (readsText)
             startStillScreenWait(StillScreenWait.maxWaitDuration);
+        else if (scrollMeasured)
+            stillScreenWait.restart(clock.now());
         else {
             screenChangeWait = null;
             screenSettledAfterWheel = false;

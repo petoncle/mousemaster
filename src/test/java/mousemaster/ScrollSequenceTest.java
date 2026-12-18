@@ -1818,6 +1818,23 @@ class ScrollSequenceTest {
         assertEquals(List.of(60, 60, 240), harness.wheelUnitCounts());
     }
 
+    /**
+     * The first nudge in an app of whole notches takes about 750 ms, and the three others add
+     * their distance to it: 600 pixels, 10 notches of 60 pixels with the half notches that measure
+     * the app.
+     */
+    @Test
+    void nudgesWithoutAnOverlayBeforeTheEndOfTheFirstOneAddTheirDistance() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.wheel.nudge-distance=150",
+                "idle-mode.nudge-wheel.down=+d"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.showPage(page, wholeNotchPixelCount, true);
+        harness.keys("d wait-500 d wait-100 d wait-100 d wait-1500");
+        assertEquals(List.of(60, 60, 840, 240), harness.wheelUnitCounts());
+        assertEquals(600, harness.pageOffset());
+    }
+
     /** The second nudge goes with the ratio of the first, and the third adds its units. */
     @Test
     void aNudgeInTheSameDirectionAddsItsUnitsAtOnce() throws IOException {
