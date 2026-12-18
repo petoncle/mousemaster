@@ -968,9 +968,8 @@ public final class TextLineFinder {
             Rectangle lineRectangle = lineRectangles.get(i);
             double maximumXDistance =
                     maximumMarkXDistanceToLineHeightRatio * lineRectangle.height();
-            if (mark.x() < lineRectangle.x() - maximumXDistance ||
-                mark.x() + mark.width() >
-                lineRectangle.x() + lineRectangle.width() + maximumXDistance)
+            if (mark.x() + mark.width() < lineRectangle.x() - maximumXDistance ||
+                mark.x() > lineRectangle.x() + lineRectangle.width() + maximumXDistance)
                 continue;
             int yDistance = Math.max(0,
                     Math.max(lineRectangle.y() - (mark.y() + mark.height()),
