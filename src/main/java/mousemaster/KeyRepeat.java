@@ -60,7 +60,7 @@ public class KeyRepeat {
                 Objects.requireNonNullElse(keyRepeat.delay(), keyboardDelay));
         Instant now = clock.now();
         if (now.isBefore(repeatTime) || commandRunner.commandRunning() ||
-            commandRunner.macroRunning() || hintManager.waitingForUiElements() ||
+            commandRunner.macroRunningWithoutHolding(key) || hintManager.waitingForUiElements() ||
             hintManager.overlayStale() || hintManager.wheelNudging())
             return;
         lastPressTime = now.isBefore(repeatTime.plus(interval)) ? repeatTime : now;

@@ -44,14 +44,16 @@ class RecordingSequenceTest {
         assertEquals(List.of(middle(2, 16), middle(2, 16)), harness.leftButtonPoints());
     }
 
-    /** l repeats while held: the recording keeps the whole hold. */
     @Test
-    void aRecordingKeepsTheHoldOfARepeatedKey() throws IOException {
+    void aPlayRepeatsAHeldKeyAsOftenAsTheRecording() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
         harness.keys("q a +l wait-700 -l q");
+        Point end = harness.target();
         assertTrue(harness.registerText("vim-recording-register", Key.ofName("a"))
                           .matches("l-7\\d\\d"),
                 harness.registerText("vim-recording-register", Key.ofName("a")));
+        harness.keys("g g " + atSign + " a wait-900");
+        assertEquals(end, harness.target());
     }
 
     @Test

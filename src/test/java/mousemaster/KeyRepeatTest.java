@@ -108,6 +108,14 @@ class KeyRepeatTest {
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_KEY_REPEATING));
     }
 
+    /** The macro holds l for 750 ms: l repeats at 500, 600 and 700 ms. */
+    @Test
+    void aKeyThatAMacroHoldsRepeatsAsAKeyThatYouHold() throws IOException {
+        MousemasterHarness harness = open("idle-mode.key-repeat.enabled=true",
+                "idle-mode.nudge.right=+l", "idle-mode.macro.hold=+f13 -> #l wait-750 ~l");
+        assertEquals(4, nudgedDistance(harness, "f13 wait-1000"));
+    }
+
     @Test
     void aTimedHoldDoesNotCompleteInAModeWithKeyRepeat() throws IOException {
         assertEquals(1, nudgedDistance(open("idle-mode.nudge.right=+l-600"), "+l wait-700"));

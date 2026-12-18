@@ -55,6 +55,10 @@ public class CommandRunner {
         return macroPlayer.playing();
     }
 
+    public boolean macroRunningWithoutHolding(Key key) {
+        return macroPlayer.playingWithoutHolding(key);
+    }
+
     /**
      * A macro plays n times when nothing in it takes the multiplier: its keys go to the OS, and
      * its commands do not take the multiplier.

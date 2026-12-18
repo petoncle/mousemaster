@@ -524,13 +524,18 @@ normal-mode.nudge.right=^{iskeyrepeating} +l
   rate of the OS, read at each press.
 - The key that repeats is the last key that you press, if its press does not go to the app. It
   repeats until you release it or press another key. The OS repeats a key that goes to the app. A
-  `#key` of a macro does not repeat.
+  `#key` that a macro holds repeats as a key that you hold: a play repeats it as often as the
+  recording did.
 - Each repeat goes to the current mode, and the settings of that mode give the time to the next
   repeat. A mode without key repeat stops the repeat, and so does a repeat that no combo of the
   mode uses.
-- A repeat waits while a command of `iscommandrunning` or a macro runs, a scan runs, the overlay
-  waits for a still screen, or a `nudge-wheel` runs. The repeats that the wait misses do not come
-  later: nothing repeats after you release the key.
+- A repeat waits while:
+  - a command of `iscommandrunning` runs.
+  - a macro that does not hold the key runs.
+  - a scan or a `nudge-wheel` runs.
+  - the overlay waits for a still screen.
+
+  The repeats that the wait misses do not come later: nothing repeats after you release the key.
 - `iskeyrepeating` is pressed from the first repeat until the repeat stops. A combo with
   `^{iskeyrepeating}` runs only at the first press: in the example, a held l nudges one time.
 - A combo that needs the key held for a time (`+j-500`) does not complete if a repeat comes first:

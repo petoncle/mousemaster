@@ -173,9 +173,7 @@ public class MacroPlayer {
     }
 
     public boolean playing(ResolvedMacro macro) {
-        return macroSendingToOs != null && macroSendingToOs.macro == macro ||
-               Stream.concat(macrosWaitingToSendToOs.stream(), macrosSendingNothingToOs.stream())
-                     .anyMatch(submittedMacro -> submittedMacro.macro == macro);
+        return submittedMacros().anyMatch(submittedMacro -> submittedMacro.macro == macro);
     }
 
     public boolean playing() {
@@ -183,13 +181,20 @@ public class MacroPlayer {
                !macrosSendingNothingToOs.isEmpty();
     }
 
+    public boolean playingWithoutHolding(Key key) {
+        return submittedMacros().anyMatch(
+                submittedMacro -> !submittedMacro.mousemasterPressedKeys.contains(key));
+    }
+
     /** The plays of the macro that did not end, in the order that they play. */
     private List<SubmittedMacro> remainingPlays(ResolvedMacro macro) {
+        return submittedMacros().filter(submittedMacro -> submittedMacro.macro == macro).toList();
+    }
+
+    private Stream<SubmittedMacro> submittedMacros() {
         return Stream.of(Stream.ofNullable(macroSendingToOs), macrosSendingNothingToOs.stream(),
-                             macrosWaitingToSendToOs.stream())
-                     .flatMap(submittedMacros -> submittedMacros)
-                     .filter(submittedMacro -> submittedMacro.macro == macro)
-                     .toList();
+                         macrosWaitingToSendToOs.stream())
+                     .flatMap(submittedMacros -> submittedMacros);
     }
 
     /** The part of the playCount plays of the macro that is done: the part of their waits. */
