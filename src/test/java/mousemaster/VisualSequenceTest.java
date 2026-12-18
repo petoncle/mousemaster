@@ -350,7 +350,7 @@ class VisualSequenceTest {
     void enterDragsAcrossTheRangeAndGoesToIdleMode() throws IOException {
         MousemasterHarness harness = open(0, 5);
         harness.passedKeyEvents().clear();
-        harness.keys("v l l enter wait-100");
+        harness.keys("v l l enter wait-300");
         assertEquals(List.of(new Point(50, 10), new Point(79, 10)), harness.leftButtonPoints());
         assertEquals("idle-mode", harness.modeName());
         assertEquals(List.of(), harness.passedKeyEvents());
@@ -361,7 +361,7 @@ class VisualSequenceTest {
     void theReleaseOfADragArrivesInTheVimModeBeforeItCloses() throws IOException {
         MousemasterHarness harness = open(prose, 0, 5, "drop-animation.duration-millis=500",
                 "_vim-base-mode.start.drop-animation=_{vimdragging} -isleftmousepressed");
-        harness.keys("v l l enter wait-100");
+        harness.keys("v l l enter wait-300");
         assertEquals("idle-mode", harness.modeName());
         assertTrue(harness.pressedKeys().stream()
                           .anyMatch(key -> key.name().equals("dropanimation")));

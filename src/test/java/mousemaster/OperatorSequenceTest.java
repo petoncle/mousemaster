@@ -249,9 +249,22 @@ class OperatorSequenceTest {
     @Test
     void gsDragsTheMouseAcrossTheTextOfTheMotion() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("g s e wait-100");
+        harness.keys("g s e wait-300");
         assertEquals(List.of(new Point(40, 10), new Point(89, 10)), harness.leftButtonPoints());
         assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
+    void gsWaitsBetweenThePressTheMoveAndTheRelease() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("g s e wait-30");
+        assertEquals(List.of(new Point(40, 10)), harness.leftButtonPoints());
+        assertEquals(new Point(40, 10), harness.mouse());
+        harness.keys("wait-100");
+        assertEquals(new Point(89, 10), harness.mouse());
+        assertEquals(List.of(new Point(40, 10)), harness.leftButtonPoints());
+        harness.keys("wait-100");
+        assertEquals(List.of(new Point(40, 10), new Point(89, 10)), harness.leftButtonPoints());
     }
 
     private static void assertCopiesNothing(List<String> lines, int lineIndex, int characterIndex,
