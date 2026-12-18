@@ -19,6 +19,7 @@ final class Recording {
 
     private final String registerName;
     private final Key comboCompletingKey;
+    private final boolean idleWaitsKept;
     private final List<RecordedParallel> parallels = new ArrayList<>();
     private List<MacroMove> moves = new ArrayList<>();
     private Instant screenStillTime;
@@ -27,9 +28,10 @@ final class Recording {
     private Instant lastKeyEventTime;
     private final List<KeptWait> keptWaits = new ArrayList<>();
 
-    Recording(String registerName, Key comboCompletingKey) {
+    Recording(String registerName, Key comboCompletingKey, boolean idleWaitsKept) {
         this.registerName = registerName;
         this.comboCompletingKey = comboCompletingKey;
+        this.idleWaitsKept = idleWaitsKept;
     }
 
     String registerName() {
@@ -88,7 +90,7 @@ final class Recording {
         return lastKeyEventTime == null;
     }
 
-    String text(boolean idleWaitsIncluded) {
+    String text() {
         List<MacroMove> movesWithReleases = new ArrayList<>(moves);
         for (Key key : pressedKeys.reversed())
             movesWithReleases.add(keyMove(key, false));
@@ -100,7 +102,7 @@ final class Recording {
             RecordedParallel recordedParallel = parallelsWithReleases.get(index);
             Instant nextTime = parallelsWithReleases.get(index + 1).time();
             Duration recordedWaitDuration = Duration.between(recordedParallel.time(), nextTime);
-            if (idleWaitsIncluded)
+            if (idleWaitsKept)
                 macroParallels.add(
                         new MacroParallel(recordedParallel.moves(), null, recordedWaitDuration));
             else if (recordedParallel.screenStillTime() == null)

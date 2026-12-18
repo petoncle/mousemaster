@@ -88,6 +88,7 @@ public class ConfigurationParser {
         AtomicReference<String> modeAfterPressingUnhandledKeysOnly = new AtomicReference<>();
         AtomicReference<String> fieldRegister = new AtomicReference<>();
         AtomicReference<Boolean> fieldRangeEnabled = new AtomicReference<>(false);
+        AtomicReference<Boolean> keepIdleWaitsInRecording = new AtomicReference<>(false);
         AtomicReference<FieldSyntax> fieldSyntax = new AtomicReference<>(FieldSyntax.TEXT);
         AtomicReference<String> fieldCaretText = new AtomicReference<>("");
         AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
@@ -212,6 +213,7 @@ public class ConfigurationParser {
                 new Property<>("mode-after-unhandled-key-press", modeAfterPressingUnhandledKeysOnly),
                 new Property<>("field-register", fieldRegister),
                 new Property<>("field-range-enabled", fieldRangeEnabled),
+                new Property<>("keep-idle-waits-in-recording", keepIdleWaitsInRecording),
                 new Property<>("field-syntax", fieldSyntax),
                 new Property<>("field-caret-text", fieldCaretText),
                 new Property<>("multiplier-keys", multiplierKeys),
@@ -623,19 +625,14 @@ public class ConfigurationParser {
                 int dotIndex = propertyKey.indexOf('.');
                 String registerName = propertyKey.substring(0, dotIndex);
                 RegisterConfiguration register = registerConfigurationByName.getOrDefault(
-                        registerName, new RegisterConfiguration("", Isolation.NONE, false));
+                        registerName, new RegisterConfiguration("", Isolation.NONE));
                 switch (propertyKey.substring(dotIndex + 1)) {
                     case "text" -> registerConfigurationByName.put(registerName,
-                            new RegisterConfiguration(propertyValue, register.isolation(),
-                                    register.idleWaitsIncluded()));
+                            new RegisterConfiguration(propertyValue, register.isolation()));
                     case "isolation" -> registerConfigurationByName.put(registerName,
                             new RegisterConfiguration(register.text(),
                                     parseIsolation(propertyKey, propertyValue, List.of(
-                                            Isolation.NONE, Isolation.COMBO_COMPLETING_KEY)),
-                                    register.idleWaitsIncluded()));
-                    case "idle-waits-included" -> registerConfigurationByName.put(registerName,
-                            new RegisterConfiguration(register.text(), register.isolation(),
-                                    Boolean.parseBoolean(propertyValue)));
+                                            Isolation.NONE, Isolation.COMBO_COMPLETING_KEY))));
                     default -> throw new IllegalArgumentException(
                             "Invalid register property key " + propertyKey);
                 }
@@ -795,6 +792,7 @@ public class ConfigurationParser {
                     mode.modeAfterUnhandledKeyPress,
                     mode.fieldRegister,
                     mode.fieldRangeEnabled,
+                    mode.keepIdleWaitsInRecording,
                     mode.fieldSyntax,
                     mode.fieldCaretText,
                     mode.multiplierKeys,
@@ -2058,6 +2056,21 @@ public class ConfigurationParser {
                                         v -> builder.set(Boolean.parseBoolean(v)),
                                         mode.pushModeToHistoryStack.mutateModeCommands,
                                         mode.pushModeToHistoryStack.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(Boolean.parseBoolean(propertyValue));
+                            },
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
+            case "keep-idle-waits-in-recording" ->
+                    mode.keepIdleWaitsInRecording.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("keepIdleWaitsInRecording")),
+                                        v -> Boolean.parseBoolean(v),
+                                        v -> builder.set(Boolean.parseBoolean(v)),
+                                        mode.keepIdleWaitsInRecording.mutateModeCommands,
+                                        mode.keepIdleWaitsInRecording.setPropertyPaths,
                                         defaultComboMoveDuration, keyAliases, appAliases,
                                         keyResolver, allVariableNames, null))
                                     builder.set(Boolean.parseBoolean(propertyValue));
@@ -5492,6 +5505,7 @@ public class ConfigurationParser {
         Property<AtomicReference<String>> modeAfterUnhandledKeyPress;
         Property<AtomicReference<String>> fieldRegister;
         Property<AtomicReference<Boolean>> fieldRangeEnabled;
+        Property<AtomicReference<Boolean>> keepIdleWaitsInRecording;
         Property<AtomicReference<FieldSyntax>> fieldSyntax;
         Property<AtomicReference<String>> fieldCaretText;
         Property<AtomicReference<List<Key>>> multiplierKeys;
@@ -5562,6 +5576,15 @@ public class ConfigurationParser {
                 }
             };
             fieldRangeEnabled = new Property<>("field-range-enabled", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<Boolean> parent = (AtomicReference<Boolean>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
+            keepIdleWaitsInRecording = new Property<>("keep-idle-waits-in-recording", modeName,
                     propertyByKey, new AtomicReference<>()) {
                 @Override
                 void extend(Object parent_) {
@@ -5685,7 +5708,7 @@ public class ConfigurationParser {
                     modeAfterUnhandledKeyPress.builder.get(), fieldRegister.builder.get(),
                     fieldRangeEnabled.builder.get(), fieldSyntax.builder.get(),
                     fieldCaretText.builder.get(), multiplierKeys.builder.get(),
-                    keyRepeat.builder.build(),
+                    keepIdleWaitsInRecording.builder.get(), keyRepeat.builder.build(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),
                     hotspots.builder.build(), wheel.builder.build(),

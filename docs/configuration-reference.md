@@ -2790,8 +2790,8 @@ next key. When the screen changed again after a still screen, it writes `settle-
 While the recording watches, the indicator and the overlay do not show in screenshots and
 screen recordings.
 
-By default, `<register>.idle-waits-included=false`. With `true`, a recording keeps each wait
-as you made it.
+With `<mode>.keep-idle-waits-in-recording=true`, a recording that starts in that mode keeps each
+wait as you made it. The default is `false`.
 
 **Playback** waits for you to release all keys. It also waits for scans before sending
 the next key. A recorded shortcut runs the binding active at playback time.

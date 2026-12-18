@@ -24,8 +24,8 @@ class RecordingWaitTest {
 
     /** 528 ms: the harness turn of a (16 ms), then wait-500 in whole turns of 16 ms (512 ms). */
     @Test
-    void withIdleWaitsIncludedAWaitIsAsLongAsRecorded() throws IOException {
-        MousemasterHarness harness = open("macro-register.idle-waits-included=true");
+    void withIdleWaitsKeptAWaitIsAsLongAsRecorded() throws IOException {
+        MousemasterHarness harness = open("test-mode.keep-idle-waits-in-recording=true");
         harness.keys("f20 f21 a wait-500 b f22");
         assertEquals(528, waitMillis(harness, "a wait-(\\d+) b"));
     }

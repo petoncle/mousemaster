@@ -7692,6 +7692,7 @@
             "mousemaster.FieldSyntax",
             "java.lang.String",
             "java.util.List",
+            "boolean",
             "mousemaster.KeyRepeatConfiguration",
             "mousemaster.ComboMap",
             "mousemaster.MovementConfiguration",
@@ -7740,6 +7741,10 @@
         },
         {
           "name": "indicator",
+          "parameterTypes": []
+        },
+        {
+          "name": "keepIdleWaitsInRecording",
           "parameterTypes": []
         },
         {

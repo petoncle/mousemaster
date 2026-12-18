@@ -337,7 +337,8 @@ public class KeyboardManager {
         if (recording != null)
             stopRecording(recording.registerName());
         recording = new Recording(registerName,
-                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key());
+                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
+                comboWatcher.getMutatedMode().keepIdleWaitsInRecording());
         recordingScreenSettle = new ScreenSettle(null, clock.now(), Duration.ZERO);
         recordingKeepsWait = false;
         lastRecordingUpdateTime = clock.now();
@@ -348,7 +349,7 @@ public class KeyboardManager {
             return;
         if (!recording.empty())
             hintManager.setRegisterText(registerName, recording.comboCompletingKey(),
-                    recording.text(hintManager.idleWaitsIncluded(registerName)));
+                    recording.text());
         recording = null;
         recordingScreenSettle = null;
     }

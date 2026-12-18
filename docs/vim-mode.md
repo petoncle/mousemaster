@@ -474,7 +474,7 @@ The bar shows progress, such as `playing @a 40%`.
 In the editor, `j` taps a key, `#j` presses it and `~j` releases it.
 `j-80` holds it for 80 ms. `wait-450` pauses for 450 ms. `settle-900` waits until the screen
 changes and is still again, at most 900 ms. To keep every wait, set
-`vim-recording-register.idle-waits-included=true`.
+`virtual-key.vimkeepidlewaits=pressed`.
 Fix any errors in the bar before saving. See [macro syntax](combo-reference.md#macro-output-syntax) and [recording rules](configuration-reference.md#record-and-play).
 
 ## Text hints

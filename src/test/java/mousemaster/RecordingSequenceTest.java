@@ -218,7 +218,7 @@ class RecordingSequenceTest {
     @Test
     void theVimBarShowsTheKeyOfAPlayAndThePartOfItsTimeThatIsDone() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0,
-                "vim-recording-register.idle-waits-included=true");
+                "virtual-key.vimkeepidlewaits=pressed");
         harness.keys("q a l wait-1000 l q 2 " + atSign + " a wait-300");
         assertEquals(15, playPercent(harness), 5);
         harness.keys("wait-1000");
@@ -231,7 +231,7 @@ class RecordingSequenceTest {
     @Test
     void aPlayDuringARecordingShowsInPlaceOfTheRecording() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0,
-                "vim-recording-register.idle-waits-included=true");
+                "virtual-key.vimkeepidlewaits=pressed");
         harness.keys("q a l wait-500 l q q b " + atSign + " a wait-100");
         assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
         assertEquals(10, playPercent(harness), 10);

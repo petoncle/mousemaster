@@ -2994,11 +2994,6 @@ public class HintManager implements ModeListener, MousePositionListener {
                                       .getOrDefault(comboCompletingKey, "");
     }
 
-    public boolean idleWaitsIncluded(String registerName) {
-        RegisterConfiguration register = registerConfigurationByName.get(registerName);
-        return register != null && register.idleWaitsIncluded();
-    }
-
     private boolean comboCompletingKeyIsolated(String registerName) {
         RegisterConfiguration register = registerConfigurationByName.get(registerName);
         return register != null && register.isolation() == Isolation.COMBO_COMPLETING_KEY;
