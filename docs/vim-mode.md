@@ -433,6 +433,7 @@ the app’s own keys. The app decides where the click places its text cursor.
 | `i` or `Insert` | Before the target character. Use `a` to type after it. |
 | `I` | At the line start. Use `A` for the line end. |
 | `o` / `O` | On a new line below / above this line. |
+| `gi` | Where the text cursor of the app is, with no click. |
 
 In `INSERT`, type directly in the app.
 `Ctrl+H` deletes the previous character, `Ctrl+W` the previous word and `Ctrl+U` back to the line start.

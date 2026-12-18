@@ -54,6 +54,15 @@ class EditSequenceTest {
         assertEquals(List.of(new Point(0, 30), new Point(0, 30)), harness.leftButtonPoints());
     }
 
+    /** j moves only the target: the caret of the app stays after the y. */
+    @Test
+    void giTypesWhereTheCaretOfTheAppIs() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x y wait-100 esc wait-200 j g i z wait-100");
+        assertEquals("The xyzquick brown fox", harness.appLines().getFirst());
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
+    }
+
     /** The target goes to the mouse, which is still at the click: on the x. */
     @Test
     void escapeGoesBackToTheVimModeWithTheTargetAtTheClick() throws IOException {
