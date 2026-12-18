@@ -79,6 +79,12 @@
             <artifactId>jsoup</artifactId>
             <version>1.24.1</version>
         </dependency>
+        <!-- anyascii turns the text of any script into ASCII letters for the searches. -->
+        <dependency>
+            <groupId>com.anyascii</groupId>
+            <artifactId>anyascii</artifactId>
+            <version>0.3.3</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

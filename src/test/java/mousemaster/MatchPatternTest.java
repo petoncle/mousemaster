@@ -59,6 +59,40 @@ class MatchPatternTest {
                 matchedTexts("\\Sb \\sb", literal("\\Sb", MatchCase.EXACT_IF_UPPERCASE)));
     }
 
+    /** In ASCII letters, the Russian Boris is Boris, the sharp s of Strasse is ss, the slashed o
+     *  is o, and the Chinese Shenzhen is ShenZhen. */
+    @Test
+    void anAsciiPatternFindsTheTextOfOtherScriptsInAsciiLetters() {
+        String boris = "\u0411\u043e\u0440\u0438\u0441";
+        String strasse = "Stra\u00dfe";
+        String so = "s\u00f8";
+        String shenzhen = "\u6df1\u5733";
+        String text = boris + " " + strasse + " " + so + " " + shenzhen;
+        assertEquals(List.of(boris),
+                matchedTexts(text, literal("boris", MatchCase.EXACT_IF_UPPERCASE)));
+        assertEquals(List.of(strasse),
+                matchedTexts(text, literal("strasse", MatchCase.EXACT_IF_UPPERCASE)));
+        assertEquals(List.of(so), matchedTexts(text, literal("so", MatchCase.EXACT_IF_UPPERCASE)));
+        assertEquals(List.of(shenzhen),
+                matchedTexts(text, literal("shenzhen", MatchCase.EXACT_IF_UPPERCASE)));
+    }
+
+    /** sh ends inside the spelling of the first character, and the initials s and z take both. */
+    @Test
+    void aMatchThatEndsInsideTheSpellingOfACharacterTakesTheWholeCharacter() {
+        String shenzhen = "\u6df1\u5733";
+        assertEquals(List.of("\u6df1"),
+                matchedTexts(shenzhen, literal("sh", MatchCase.EXACT_IF_UPPERCASE)));
+        assertEquals(List.of(shenzhen), matchedTexts(shenzhen,
+                new MatchPattern("sz", MatchCase.EXACT_IF_UPPERCASE, MatchSyntax.WORD_STARTS)));
+    }
+
+    @Test
+    void aPatternWithALetterThatIsNotAsciiFindsOnlyThatLetter() {
+        assertEquals(List.of("s\u00f8"),
+                matchedTexts("so s\u00f8", literal("s\u00f8", MatchCase.EXACT_IF_UPPERCASE)));
+    }
+
     @Test
     void withLetterAPatternOfEachSyntaxWithoutADiacriticIgnoresTheDiacritics() {
         String fete = "f" + eCircumflex + "te";

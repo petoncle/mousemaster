@@ -235,7 +235,8 @@ It wraps at either end.
 See [word starts](configuration-reference.md#word-starts) for the full rules.
 
 For searches and jumps, `e` also finds `E` and `é`. An uppercase letter makes the whole query
-case-sensitive. An accent in the query makes accents count.
+case-sensitive. An accent in the query makes accents count. Plain letters also find letters of
+other alphabets by their spelling: `strasse` finds `Straße`, and `oresund` finds `Øresund`.
 
 ### Search from the target
 

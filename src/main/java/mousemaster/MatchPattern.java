@@ -1,5 +1,7 @@
 package mousemaster;
 
+import com.anyascii.AnyAscii;
+
 import java.text.BreakIterator;
 import java.text.Normalizer;
 import java.time.Duration;
@@ -82,7 +84,7 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
 
     public List<Match> matches(String text) {
         NormalizedText normalizedText = normalizedText(text, ignoresDiacritics(),
-                matchSyntax == MatchSyntax.WORD_STARTS);
+                romanizesText(), matchSyntax == MatchSyntax.WORD_STARTS);
         try {
             return (matchSyntax == MatchSyntax.WORD_STARTS &&
                     pattern.length() <= maxWordStartsPatternLength ?
@@ -153,24 +155,29 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         };
     }
 
-    private record NormalizedText(String text, List<Integer> textIndexes) {
+    /** A fragment that ends inside the spelling of a character takes the whole character. */
+    private record NormalizedText(String text, List<Integer> textIndexes,
+                                  List<Integer> textEndIndexes) {
 
         private Match textMatch(Match match) {
             return new Match(match.fragments().stream()
                                   .map(fragment -> new Fragment(
                                           textIndexes.get(fragment.startIndex()),
-                                          textIndexes.get(fragment.endIndex())))
+                                          fragment.endIndex() == fragment.startIndex() ?
+                                                  textIndexes.get(fragment.startIndex()) :
+                                                  textEndIndexes.get(fragment.endIndex() - 1)))
                                   .toList(), match.score());
         }
 
     }
 
     private static NormalizedText normalizedText(String text, boolean withoutDiacritics,
-                                                 boolean withoutIndentation) {
+                                                 boolean romanized, boolean withoutIndentation) {
         BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
         characterBreaks.setText(text);
         StringBuilder normalizedText = new StringBuilder(text.length());
         List<Integer> textIndexes = new ArrayList<>(text.length() + 1);
+        List<Integer> textEndIndexes = new ArrayList<>(text.length());
         for (int characterStart = characterBreaks.first(), characterEnd = characterBreaks.next();
              characterEnd != BreakIterator.DONE;
              characterStart = characterEnd, characterEnd = characterBreaks.next()) {
@@ -181,18 +188,22 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
             // The normalizations keep an ASCII character, and none is a mark.
             if (characterEnd - characterStart == 1 && text.charAt(characterStart) < 0x80) {
                 textIndexes.add(characterStart);
+                textEndIndexes.add(characterEnd);
                 normalizedText.append(text.charAt(characterStart));
                 continue;
             }
             String character = text.substring(characterStart, characterEnd);
-            String normalizedCharacter = Normalizer.normalize(
-                    withoutDiacritics ? withoutMarks(character) : character, Normalizer.Form.NFC);
-            for (int index = 0; index < normalizedCharacter.length(); index++)
+            String normalizedCharacter = romanized ? AnyAscii.transliterate(character) :
+                    Normalizer.normalize(withoutDiacritics ? withoutMarks(character) : character,
+                            Normalizer.Form.NFC);
+            for (int index = 0; index < normalizedCharacter.length(); index++) {
                 textIndexes.add(characterStart);
+                textEndIndexes.add(characterEnd);
+            }
             normalizedText.append(normalizedCharacter);
         }
         textIndexes.add(text.length());
-        return new NormalizedText(normalizedText.toString(), textIndexes);
+        return new NormalizedText(normalizedText.toString(), textIndexes, textEndIndexes);
     }
 
     private static String withoutMarks(String character) {
@@ -235,6 +246,11 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
         return Pattern.compile(matchSyntax == MatchSyntax.REGULAR_EXPRESSION ?
                                        "(?<!\\\\)\\p{Lu}" : "\\p{Lu}")
                       .matcher(pattern).find();
+    }
+
+    /** An ASCII text also finds the text of other letters and scripts in ASCII letters. */
+    private boolean romanizesText() {
+        return ignoresDiacritics() && AnyAscii.isAscii(pattern);
     }
 
     private boolean ignoresDiacritics() {
