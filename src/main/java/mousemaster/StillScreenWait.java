@@ -12,11 +12,11 @@ import java.util.Map;
 
 import static mousemaster.platform.DesktopCapture.bytesPerPixel;
 
-class StillScreenWait {
+public class StillScreenWait {
 
     enum State {WAITING, MOVED, UNCHANGED}
 
-    static final Duration captureInterval = Duration.ofMillis(40);
+    public static final Duration captureInterval = Duration.ofMillis(40);
     static final Duration maxWaitDuration = Duration.ofMillis(500);
     private static final double bandAreaHeightPercent = 0.125;
     private static final int minBandHeightPixelCount = 32;

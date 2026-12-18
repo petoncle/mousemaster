@@ -781,12 +781,13 @@ Single-quoted strings send literal text:
 wait-50           pause 50ms between output events
 wait-100          pause 100ms
 settle-1000       wait until the screen changes and is still again, at most 1000ms
+settle-1800-4000  the same, at least 1800ms and at most 4000ms
 ```
 
 `settle-M` compares the screen with a capture from before the moves before it. The screen is
 the area of the overlay of the current mode, or the active screen. A change and a still screen
 are as for [`isscreensettled`](configuration-reference.md#ui-hints). Without a change in
-500 ms, the play waits M ms.
+500 ms, the play waits M ms. `settle-N-M` waits at least N ms.
 
 ### Alias references in output
 
@@ -1069,4 +1070,5 @@ Breakdown:
 | `-> 'text'` | Output: typed text |
 | `-> wait-N` | Output: pause N ms |
 | `-> settle-M` | Output: wait until the screen changes and is still again, at most M ms |
+| `-> settle-N-M` | Output: as `settle-M`, but wait at least N ms |
 | `combo -> remap -> output` | Macro with alias remap |

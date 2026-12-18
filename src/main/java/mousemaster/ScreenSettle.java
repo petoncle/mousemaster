@@ -2,11 +2,13 @@ package mousemaster;
 
 import mousemaster.platform.DesktopCapture;
 
+import java.time.Duration;
 import java.time.Instant;
 
 final class ScreenSettle {
 
     private Instant startTime;
+    private final Duration minDuration;
     private DesktopCapture firstCapture;
     private Instant lastCaptureTime;
     private WaitCapture runningCapture;
@@ -14,17 +16,22 @@ final class ScreenSettle {
     private boolean changed;
     private int unchangedCaptureCount;
     private Instant stillTime;
+    private Instant lastChangeTime;
+    private boolean changedAfterStill;
 
-    ScreenSettle(DesktopCapture firstCapture, Instant startTime) {
+    ScreenSettle(DesktopCapture firstCapture, Instant startTime, Duration minDuration) {
         this.firstCapture = firstCapture;
         lastCapture = firstCapture;
         this.startTime = startTime;
+        this.minDuration = minDuration;
     }
 
-    /** Each capture makes our windows flicker on Windows: they stop when the settle can end. */
+    boolean watching(Instant now) {
+        return changed || now.isBefore(startTime.plus(StillScreenWait.maxWaitDuration));
+    }
+
     boolean captureDue(Instant now) {
-        return runningCapture == null && stillTime == null &&
-               (changed || now.isBefore(startTime.plus(StillScreenWait.maxWaitDuration))) &&
+        return runningCapture == null && watching(now) &&
                (lastCaptureTime == null ||
                 !now.isBefore(lastCaptureTime.plus(StillScreenWait.captureInterval)));
     }
@@ -50,15 +57,23 @@ final class ScreenSettle {
         if (capture == null) {
             changed = true;
             unchangedCaptureCount = 0;
+            lastChangeTime = time;
             return;
         }
         if (firstCapture == null)
             firstCapture = capture;
-        else if (!changed)
+        else if (!changed) {
             changed = StillScreenWait.anyChunkChanged(firstCapture, capture);
-        else if (StillScreenWait.anyChunkChanged(lastCapture, capture))
+            if (changed)
+                lastChangeTime = time;
+        }
+        else if (StillScreenWait.anyChunkChanged(lastCapture, capture)) {
+            changedAfterStill |= unchangedCaptureCount >= StillScreenWait.stillCaptureCount;
             unchangedCaptureCount = 0;
-        else if (++unchangedCaptureCount == StillScreenWait.stillCaptureCount)
+            lastChangeTime = time;
+        }
+        else if (++unchangedCaptureCount >= StillScreenWait.stillCaptureCount &&
+                 !time.isBefore(startTime.plus(minDuration)) && stillTime == null)
             stillTime = time;
         lastCapture = capture;
     }
@@ -70,6 +85,15 @@ final class ScreenSettle {
     /** Null until the area is still after its change. */
     Instant stillTime() {
         return stillTime;
+    }
+
+    Instant lastChangeTime() {
+        return lastChangeTime;
+    }
+
+    /** The area changed again after it was still. */
+    boolean changedAfterStill() {
+        return changedAfterStill;
     }
 
 }

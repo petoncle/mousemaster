@@ -2779,6 +2779,17 @@ After a key changes the screen, the part of the wait that the recording does not
 [`settle-M`](combo-reference.md#wait-in-output). M is the length of that part in ms. The play
 waits until the screen is still again, at most M ms.
 
+After your key, the screen can change more than once. Example: a page goes blank at once,
+stays blank for 1 s, and then loads for 800 ms. The recording watches the screen until your
+next key. When the screen changed again after a still screen, it writes `settle-N-M`:
+
+- N is the time in ms from your key to the last change: here 1800.
+- The play waits at least N ms, and then until the screen is still. So it does not stop at the
+  blank page.
+
+While the recording watches, the indicator and the overlay do not show in screenshots and
+screen recordings.
+
 By default, `<register>.idle-waits-included=false`. With `true`, a recording keeps each wait
 as you made it.
 

@@ -25,9 +25,15 @@ class MacroTest {
     }
 
     @Test
+    void outputStringWritesTheTimesOfASettle() {
+        String output = "j settle-500 k settle-1800-4000 l";
+        assertEquals(output, Macro.outputString(parse(output).output()));
+    }
+
+    @Test
     void outputStringEscapesAQuoteAndABackslashBeforeU() {
         MacroSequence output = new MacroSequence(List.of(new MacroParallel(
-                List.of(new StringMacroMove("it's C:\\users")), Duration.ZERO, false)));
+                List.of(new StringMacroMove("it's C:\\users")), null, Duration.ZERO)));
         String outputString = Macro.outputString(output);
         assertEquals("'it\\u0027s C:\\u005cusers'", outputString);
         assertEquals(output, parse(outputString).output());

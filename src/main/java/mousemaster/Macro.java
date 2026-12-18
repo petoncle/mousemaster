@@ -28,6 +28,7 @@ public record Macro(String name, MacroSequence output,
      * - key-N = shorthand for #key wait-N ~key
      * - wait-N = wait N milliseconds
      * - settle-M = wait until the screen area changes and is still again, at most M milliseconds
+     * - settle-N-M = settle-M, but wait at least N milliseconds
      * - 'text' = send string to OS
      * - @command = run the command, written as in a property after the mode name
      */
@@ -54,14 +55,18 @@ public record Macro(String name, MacroSequence output,
             if (waitMatcher.matches()) {
                 parallelDuration =
                         Duration.ofMillis(Integer.parseUnsignedInt(waitMatcher.group(1)));
-                parallels.add(new MacroParallel(moves, parallelDuration, false));
+                parallels.add(new MacroParallel(moves, null, parallelDuration));
                 moves = new ArrayList<>();
                 continue;
             }
-            Matcher settleMatcher = Pattern.compile("settle-(\\d+)").matcher(token);
+            Matcher settleMatcher = Pattern.compile("settle-(\\d+)(?:-(\\d+))?").matcher(token);
             if (settleMatcher.matches()) {
-                parallels.add(new MacroParallel(moves,
-                        Duration.ofMillis(Integer.parseUnsignedInt(settleMatcher.group(1))), true));
+                Duration firstDuration =
+                        Duration.ofMillis(Integer.parseUnsignedInt(settleMatcher.group(1)));
+                parallels.add(settleMatcher.group(2) == null ?
+                        new MacroParallel(moves, Duration.ZERO, firstDuration) :
+                        new MacroParallel(moves, firstDuration, Duration.ofMillis(
+                                Integer.parseUnsignedInt(settleMatcher.group(2)))));
                 moves = new ArrayList<>();
                 continue;
             }
@@ -70,9 +75,8 @@ public record Macro(String name, MacroSequence output,
                 String keyOrAliasName = heldTapMatcher.group(1);
                 moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false, true,
                         MacroMoveDestination.MOUSEMASTER));
-                parallels.add(new MacroParallel(moves,
-                        Duration.ofMillis(Integer.parseUnsignedInt(heldTapMatcher.group(2))),
-                        false));
+                parallels.add(new MacroParallel(moves, null,
+                        Duration.ofMillis(Integer.parseUnsignedInt(heldTapMatcher.group(2)))));
                 moves = new ArrayList<>();
                 moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false,
                         false, MacroMoveDestination.MOUSEMASTER));
@@ -87,7 +91,7 @@ public record Macro(String name, MacroSequence output,
             }
         }
         if (!moves.isEmpty())
-            parallels.add(new MacroParallel(moves, Duration.ZERO, false));
+            parallels.add(new MacroParallel(moves, null, Duration.ZERO));
         return new Macro(name, new MacroSequence(parallels), aliasRemapByAliasName,
                 outputAliasAllKeys);
     }
@@ -112,7 +116,7 @@ public record Macro(String name, MacroSequence output,
                 else if (move instanceof KeyMacroMove keyMove && nextMove == null &&
                          !parallel.settles() && !nextParallelMoves.isEmpty() &&
                          isTap(keyMove, nextParallelMoves.getFirst())) {
-                    tokens.add(keyMove.keyOrAlias() + "-" + parallel.duration().toMillis());
+                    tokens.add(keyMove.keyOrAlias() + "-" + parallel.maxDuration().toMillis());
                     heldTapWritten = true;
                 }
                 else
@@ -125,10 +129,12 @@ public record Macro(String name, MacroSequence output,
             }
             releaseWritten = heldTapWritten;
             if (!heldTapWritten &&
-                (parallelIndex < parallels.size() - 1 || parallel.duration().isPositive() ||
+                (parallelIndex < parallels.size() - 1 || parallel.maxDuration().isPositive() ||
                  parallel.settles()))
-                tokens.add((parallel.settles() ? "settle-" : "wait-") +
-                           parallel.duration().toMillis());
+                tokens.add(!parallel.settles() ? "wait-" + parallel.maxDuration().toMillis() :
+                           "settle-" + (parallel.minDuration().isPositive() ?
+                                   parallel.minDuration().toMillis() + "-" : "") +
+                           parallel.maxDuration().toMillis());
         }
         return String.join(" ", tokens);
     }
@@ -334,8 +340,8 @@ public record Macro(String name, MacroSequence output,
                 }
             }
             resolvedParallels.add(
-                    new ResolvedMacroParallel(resolvedMoves, parallel.duration(),
-                            parallel.settles()));
+                    new ResolvedMacroParallel(resolvedMoves, parallel.minDuration(),
+                            parallel.maxDuration()));
         }
         return new ResolvedMacro(name, new ResolvedMacroSequence(resolvedParallels));
     }

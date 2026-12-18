@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 public class KeyboardManager {
@@ -319,11 +318,11 @@ public class KeyboardManager {
         // A capture that started before the key event shows the screen before it.
         recordingScreenSettle.addDoneCapture();
         if (recordingScreenSettle.changed())
-            recording.screenChanged(Objects.requireNonNullElse(
-                    recordingScreenSettle.stillTime(), keyEvent.time()));
+            recording.screenChanged(recordingScreenSettle.lastChangeTime(),
+                    recordingScreenSettle.changedAfterStill());
         recording.add(keyEvent);
         updateKeptWait(keyEvent.time());
-        recordingScreenSettle = new ScreenSettle(null, keyEvent.time());
+        recordingScreenSettle = new ScreenSettle(null, keyEvent.time(), Duration.ZERO);
     }
 
     public boolean recordingRunning() {
@@ -339,7 +338,7 @@ public class KeyboardManager {
             stopRecording(recording.registerName());
         recording = new Recording(registerName,
                 comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key());
-        recordingScreenSettle = new ScreenSettle(null, clock.now());
+        recordingScreenSettle = new ScreenSettle(null, clock.now(), Duration.ZERO);
         recordingKeepsWait = false;
         lastRecordingUpdateTime = clock.now();
     }

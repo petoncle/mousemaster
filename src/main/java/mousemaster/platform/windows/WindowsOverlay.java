@@ -57,6 +57,12 @@ public class WindowsOverlay implements Overlay {
     /** Reused across vision captures; created on first use. */
     private final List<WindowsDesktopFrameCapture> desktopCaptures = new ArrayList<>();
     private final List<PendingCapture> pendingCaptures = new ArrayList<>();
+    /** Two capture intervals of the screen waits: their captures keep capturing true, since each
+     *  change of the capture exclusion makes the windows flicker. */
+    private static final Duration capturingEndDelay =
+            StillScreenWait.captureInterval.multipliedBy(2);
+    private long lastCaptureStartNanos;
+    private boolean capturing;
     private boolean desktopWatched;
     private final DesktopChanges desktopChanges = new DesktopChanges();
     private WindowsDesktopDuplication zoomDuplication;
@@ -100,6 +106,12 @@ public class WindowsOverlay implements Overlay {
     @Override
     public void update(double delta) {
         completeDoneCaptures();
+        if (capturing && pendingCaptures.isEmpty() &&
+            System.nanoTime() - lastCaptureStartNanos >= capturingEndDelay.toNanos()) {
+            capturing = false;
+            if (currentZoom == null)
+                updateCaptureExclusions();
+        }
         hintMeshRenderer.update(delta);
         indicatorDrawPending = false;
         runPendingHintMeshWork();
@@ -609,7 +621,7 @@ public class WindowsOverlay implements Overlay {
     }
 
     private boolean captureExclusion(boolean excludedFromCapture) {
-        return currentZoom != null || excludedFromCapture || !pendingCaptures.isEmpty();
+        return currentZoom != null || excludedFromCapture || capturing;
     }
 
     /**
@@ -702,8 +714,12 @@ public class WindowsOverlay implements Overlay {
                 scaledHeight, captureCovering(captureRectangle), new CompletableFuture<>(),
                 new CompletableFuture<>());
         pendingCaptures.add(pendingCapture);
-        if (pendingCaptures.size() == 1 && currentZoom == null)
-            updateCaptureExclusions();
+        lastCaptureStartNanos = System.nanoTime();
+        if (!capturing) {
+            capturing = true;
+            if (currentZoom == null)
+                updateCaptureExclusions();
+        }
         pendingCapture.frameCapture().startCapture(captureRectangle, scaledWidth, scaledHeight,
                 pendingCapture.capturedRgb());
         return pendingCapture;
@@ -735,8 +751,6 @@ public class WindowsOverlay implements Overlay {
             }
         }
         pendingCaptures.removeAll(doneCaptures);
-        if (pendingCaptures.isEmpty() && currentZoom == null)
-            updateCaptureExclusions();
     }
 
     @Override

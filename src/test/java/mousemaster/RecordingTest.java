@@ -104,17 +104,28 @@ class RecordingTest {
         release("j", 0);
         recording.keepWait(at(0), at(50));
         recording.keepWait(at(300), at(400));
-        recording.screenChanged(at(200));
+        recording.screenChanged(at(200), false);
         press("k", 1000);
         release("k", 1000);
         assertEquals("j wait-50 settle-850 wait-100 k", recording.text(false));
     }
 
     @Test
+    void theMinimumTimeOfASettleLeavesOutTheKeptWait() {
+        press("j", 0);
+        release("j", 0);
+        recording.keepWait(at(0), at(300));
+        recording.screenChanged(at(1000), true);
+        press("k", 2000);
+        release("k", 2000);
+        assertEquals("j wait-300 settle-700-1700 k", recording.text(false));
+    }
+
+    @Test
     void withIdleWaitsIncludedAWaitAfterAScreenChangeDoesNotSettle() {
         press("j", 0);
         release("j", 0);
-        recording.screenChanged(at(200));
+        recording.screenChanged(at(200), false);
         press("k", 1000);
         release("k", 1000);
         assertEquals("j wait-1000 k", recording.text(true));

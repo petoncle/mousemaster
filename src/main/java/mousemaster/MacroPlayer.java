@@ -165,7 +165,7 @@ public class MacroPlayer {
         macroSendingToOs = macrosWaitingToSendToOs.removeFirst();
         ResolvedMacroParallel firstParallel = macroSendingToOs.macro.output().parallels().getFirst();
         if (firstParallel.moves().isEmpty())
-            macroSendingToOs.remainingWait = firstParallel.duration().toNanos() / 1e9;
+            macroSendingToOs.remainingWait = firstParallel.maxDuration().toNanos() / 1e9;
     }
 
     public boolean macroSendingToOs() {
@@ -212,7 +212,7 @@ public class MacroPlayer {
         double duration = 0;
         double playedDuration = 0;
         for (int parallelIndex = 0; parallelIndex < parallels.size(); parallelIndex++) {
-            double wait = parallels.get(parallelIndex).duration().toNanos() / 1e9;
+            double wait = parallels.get(parallelIndex).maxDuration().toNanos() / 1e9;
             duration += wait;
             if (parallelIndex < submittedMacro.currentIndex)
                 playedDuration += wait;
@@ -502,7 +502,8 @@ public class MacroPlayer {
             submittedMacro.screenSettle =
                     new ScreenSettle(submittedMacro.firstSettleCapture == null ? null :
                                      submittedMacro.firstSettleCapture.desktopCapture(),
-                                     clock.now());
+                                     clock.now(),
+                                     submittedMacro.currentParallel().minDuration());
         hintManager.updateScreenSettle(submittedMacro.screenSettle);
         if (submittedMacro.screenSettle.stillTime() != null)
             submittedMacro.remainingWait = 0;
@@ -534,7 +535,7 @@ public class MacroPlayer {
             submittedMacro.currentIndex++;
             ResolvedMacroParallel parallel = submittedMacro.currentParallel();
             submittedMacro.screenSettle = null;
-            double wait = parallel.duration().toNanos() / 1e9;
+            double wait = parallel.maxDuration().toNanos() / 1e9;
             submittedMacro.remainingWait =
                     playElapsedParallels ? submittedMacro.remainingWait + wait : wait;
             logger.debug("Playing macro parallel: " + parallel);

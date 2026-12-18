@@ -159,6 +159,30 @@ class RecordingWaitTest {
         assertTrue(recordingText(harness).matches("a settle-\\d+ b"), recordingText(harness));
     }
 
+    /** As a page that is blank for 600 ms before it loads. */
+    @Test
+    void aSettleKeepsTheTimeToTheLastChangeOfTheScreen() throws IOException {
+        MousemasterHarness harness = open();
+        harness.keys("f20 f21 a wait-100");
+        harness.showApp(List.of("blank"));
+        harness.keys("wait-600");
+        harness.showApp(List.of("page"));
+        harness.keys("wait-1000 b f22");
+        int minMillis = waitMillis(harness, "a settle-(\\d+)-\\d+ b");
+        assertTrue(minMillis >= 700 && minMillis < 820, recordingText(harness));
+    }
+
+    @Test
+    void changesWithoutAStillScreenBetweenThemKeepNoMinimumTime() throws IOException {
+        MousemasterHarness harness = open();
+        harness.keys("f20 f21 a wait-100");
+        harness.showApp(List.of("blank"));
+        harness.keys("wait-40");
+        harness.showApp(List.of("page"));
+        harness.keys("wait-1000 b f22");
+        assertTrue(recordingText(harness).matches("a settle-\\d+ b"), recordingText(harness));
+    }
+
     @Test
     void aChangeWhileYouWaitDoesNotSettleTheNextKey() throws IOException {
         MousemasterHarness harness = open();
@@ -226,6 +250,20 @@ class RecordingWaitTest {
         harness.keys("f20 f15 wait-650");
         harness.showApp(List.of("text"));
         harness.keys("wait-300");
+        assertTrue(harness.appKeyPresses().contains(Key.ofName("b")));
+    }
+
+    @Test
+    void aSettleWaitsAtLeastItsMinimumTime() throws IOException {
+        MousemasterHarness harness = open("test-mode.macro.ab=+f15 -> a settle-1000-3000 b");
+        harness.keys("f20 f15 wait-100");
+        harness.showApp(List.of("blank"));
+        harness.keys("wait-500");
+        assertFalse(harness.appKeyPresses().contains(Key.ofName("b")));
+        harness.showApp(List.of("page"));
+        harness.keys("wait-300");
+        assertFalse(harness.appKeyPresses().contains(Key.ofName("b")));
+        harness.keys("wait-200");
         assertTrue(harness.appKeyPresses().contains(Key.ofName("b")));
     }
 
