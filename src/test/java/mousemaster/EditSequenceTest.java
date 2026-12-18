@@ -54,6 +54,15 @@ class EditSequenceTest {
         assertEquals(List.of(new Point(0, 30), new Point(0, 30)), harness.leftButtonPoints());
     }
 
+    @Test
+    void theKeysOfAComeFiftyMillisecondsAfterItsClick() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a wait-30");
+        assertFalse(harness.appKeyPresses().contains(Key.ofName("rightarrow")));
+        harness.keys("wait-40");
+        assertTrue(harness.appKeyPresses().contains(Key.ofName("rightarrow")));
+    }
+
     /** j moves only the target: the caret of the app stays after the y. */
     @Test
     void giTypesWhereTheCaretOfTheAppIs() throws IOException {
@@ -204,7 +213,7 @@ class EditSequenceTest {
     void aCountPutsTheClipboardThatManyTimesThenScansOnce() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.setClipboardText("xy");
-        harness.keys("3 p wait-300");
+        harness.keys("3 p wait-450");
         assertEquals("The qxyxyxyuick brown fox", harness.appLines().getFirst());
         assertEquals(1, scanCount(harness));
     }
@@ -308,7 +317,7 @@ class EditSequenceTest {
     private static MousemasterHarness openAfterThreePuts() throws IOException {
         MousemasterHarness harness = open(page, 0, 4);
         harness.setClipboardText("xy");
-        harness.keys("3 p wait-300");
+        harness.keys("3 p wait-450");
         harness.sentMacroMoves().clear();
         return harness;
     }

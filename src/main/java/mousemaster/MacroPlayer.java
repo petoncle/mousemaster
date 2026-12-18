@@ -608,10 +608,12 @@ public class MacroPlayer {
         boolean osMovesSent = false;
         for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
             ResolvedMacroMove move = moves.get(moveIndex);
+            // As a key of the keyboard, a key waits for the moves to the OS of another macro.
             if (isMousemasterKeyMove(move) &&
                 (keyboardManager.waitingForHints() || keyboardManager.handlingKeyEvent() ||
                  comboWatcher.waitingForJump() ||
-                 keyboardManager.registerPlayWaitingForScan())) {
+                 keyboardManager.registerPlayWaitingForScan() ||
+                 submittedMacro != macroSendingToOs && osMovesWaiting())) {
                 if (!osMoves.isEmpty())
                     sendPlayedMovesToOs(osMoves);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
