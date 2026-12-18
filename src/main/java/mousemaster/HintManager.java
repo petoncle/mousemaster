@@ -2653,7 +2653,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         if (screenChangeWait.captureDue(clock.now()))
-            screenChangeWait.captureStarted(new WaitCapture(
+            screenChangeWait.setRunningCapture(new WaitCapture(
                     startThumbnailCapture(screenChangeWaitArea), clock.now()));
     }
 
@@ -2688,7 +2688,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         StillScreenWait.State state = stillScreenWait.addDoneCapture();
         if (state == StillScreenWait.State.WAITING) {
             if (stillScreenWait.captureDue(clock.now()))
-                stillScreenWait.captureStarted(new WaitCapture(
+                stillScreenWait.setRunningCapture(new WaitCapture(
                         startBandCapture(stillScreenWaitArea), clock.now()));
             return;
         }

@@ -106,7 +106,7 @@ class ModeSwitchMutationTest {
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
                         configuration.initiallyPressedVirtualKeys(),
                         configuration.activeKeyboardLayout());
-        macroPlayer = new MacroPlayer(() -> now, comboWatcher, null, null,
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, null, null, null,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         comboWatcher.setModeListeners(List.of(new ModeListener() {
             @Override

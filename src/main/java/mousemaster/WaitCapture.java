@@ -13,7 +13,7 @@ record WaitCapture(Future<DesktopCapture> capture, Instant startTime) {
     }
 
     /** Null when the capture failed. */
-    DesktopCapture result() {
+    DesktopCapture desktopCapture() {
         return capture.state() == Future.State.SUCCESS ? capture.resultNow() : null;
     }
 

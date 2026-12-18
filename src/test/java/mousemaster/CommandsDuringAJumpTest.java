@@ -116,7 +116,8 @@ class CommandsDuringAJumpTest {
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
                 () -> now);
-        macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
+                keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager));

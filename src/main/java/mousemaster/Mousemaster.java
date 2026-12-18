@@ -283,7 +283,7 @@ public class Mousemaster {
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, platform.keyboard(),
                         platform.clock()),
                 platform.clock());
-        macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, keyboardManager,
+        macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, hintManager, keyboardManager,
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         keyboardManager.setMacroOutputParser(configuration.macroOutputParser());

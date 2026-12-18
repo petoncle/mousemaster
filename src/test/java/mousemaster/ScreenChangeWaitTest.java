@@ -113,7 +113,7 @@ class ScreenChangeWaitTest {
     @Test
     void noCaptureIsDueWhileACaptureRuns() {
         ScreenChangeWait screenChangeWait = new ScreenChangeWait(page, at(0));
-        screenChangeWait.captureStarted(new WaitCapture(new CompletableFuture<>(), at(0)));
+        screenChangeWait.setRunningCapture(new WaitCapture(new CompletableFuture<>(), at(0)));
         assertFalse(screenChangeWait.captureDue(at(100)));
     }
 
@@ -121,7 +121,7 @@ class ScreenChangeWaitTest {
     void anotherInputDropsTheCaptureThatStartedBeforeIt() {
         ScreenChangeWait screenChangeWait = new ScreenChangeWait(page, at(0));
         assertEquals(State.WAITING, screenChangeWait.add(editedPage, at(40)));
-        screenChangeWait.captureStarted(
+        screenChangeWait.setRunningCapture(
                 new WaitCapture(CompletableFuture.completedFuture(editedPage), at(80)));
         screenChangeWait.restart(at(90));
         assertEquals(State.WAITING, screenChangeWait.addDoneCapture());

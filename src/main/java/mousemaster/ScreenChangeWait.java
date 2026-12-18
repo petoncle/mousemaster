@@ -38,7 +38,7 @@ class ScreenChangeWait {
                 !now.isBefore(lastCaptureTime.plus(StillScreenWait.captureInterval)));
     }
 
-    void captureStarted(WaitCapture capture) {
+    void setRunningCapture(WaitCapture capture) {
         runningCapture = capture;
     }
 
@@ -47,7 +47,7 @@ class ScreenChangeWait {
             return State.WAITING;
         WaitCapture doneCapture = runningCapture;
         runningCapture = null;
-        return add(doneCapture.result(), doneCapture.startTime());
+        return add(doneCapture.desktopCapture(), doneCapture.startTime());
     }
 
     boolean moved() {

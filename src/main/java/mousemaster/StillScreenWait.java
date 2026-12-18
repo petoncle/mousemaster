@@ -66,7 +66,7 @@ class StillScreenWait {
                 !now.isBefore(lastCaptureTime.plus(captureInterval)));
     }
 
-    void captureStarted(WaitCapture capture) {
+    void setRunningCapture(WaitCapture capture) {
         runningCapture = capture;
     }
 
@@ -78,11 +78,11 @@ class StillScreenWait {
         if (runningCaptureBeforeWheelEvent) {
             runningCaptureBeforeWheelEvent = false;
             lastCaptureTime = doneCapture.startTime();
-            if (doneCapture.result() != null)
-                bandBeforeWheelEvent = lastBand = doneCapture.result();
+            if (doneCapture.desktopCapture() != null)
+                bandBeforeWheelEvent = lastBand = doneCapture.desktopCapture();
             return State.WAITING;
         }
-        return add(doneCapture.result(), doneCapture.startTime());
+        return add(doneCapture.desktopCapture(), doneCapture.startTime());
     }
 
     State add(DesktopCapture band, Instant now) {

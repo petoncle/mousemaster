@@ -19,6 +19,7 @@ public class MacroPlayer {
 
     private final Clock clock;
     private final ComboWatcher comboWatcher;
+    private final HintManager hintManager;
     private final KeyboardManager keyboardManager;
     private final KeyboardController keyboard;
     private final KeyRedactor keyRedactor;
@@ -58,11 +59,12 @@ public class MacroPlayer {
      */
     private final Set<Key> deferredUserReleases = new HashSet<>();
 
-    public MacroPlayer(Clock clock, ComboWatcher comboWatcher,
+    public MacroPlayer(Clock clock, ComboWatcher comboWatcher, HintManager hintManager,
                        KeyboardManager keyboardManager, KeyboardController keyboard,
                        KeyRedactor keyRedactor, KeyboardLayout activeKeyboardLayout) {
         this.clock = clock;
         this.comboWatcher = comboWatcher;
+        this.hintManager = hintManager;
         this.keyboardManager = keyboardManager;
         this.keyboard = keyboard;
         this.keyRedactor = keyRedactor;
@@ -176,7 +178,7 @@ public class MacroPlayer {
     }
 
     /** The plays of the macro that did not end, in the order that they play. */
-    private List<SubmittedMacro> playsLeft(ResolvedMacro macro) {
+    private List<SubmittedMacro> remainingPlays(ResolvedMacro macro) {
         return Stream.of(Stream.ofNullable(macroSendingToOs), macrosSendingNothingToOs.stream(),
                              macrosWaitingToSendToOs.stream())
                      .flatMap(submittedMacros -> submittedMacros)
@@ -186,10 +188,11 @@ public class MacroPlayer {
 
     /** The part of the playCount plays of the macro that is done: the part of their waits. */
     public double playPercent(ResolvedMacro macro, int playCount) {
-        List<SubmittedMacro> playsLeft = playsLeft(macro);
-        if (playsLeft.isEmpty())
+        List<SubmittedMacro> remainingPlays = remainingPlays(macro);
+        if (remainingPlays.isEmpty())
             return 1;
-        return (playCount - playsLeft.size() + playedPercent(playsLeft.getFirst())) / playCount;
+        return (playCount - remainingPlays.size() + playedPercent(remainingPlays.getFirst())) /
+               playCount;
     }
 
     /** The part of the waits of the macro that is done, or of its parallels if it has no wait. */
@@ -211,7 +214,7 @@ public class MacroPlayer {
     }
 
     public void stop(ResolvedMacro macro) {
-        for (SubmittedMacro submittedMacro : playsLeft(macro))
+        for (SubmittedMacro submittedMacro : remainingPlays(macro))
             stop(submittedMacro);
     }
 
@@ -435,7 +438,7 @@ public class MacroPlayer {
             startedMacros.add(macroSendingToOs);
         for (SubmittedMacro submittedMacro : startedMacros) {
             if (submittedMacro.waitingForPositionCycle) {
-                if (keyboardManager.positionCyclePending())
+                if (hintManager.positionCyclePending())
                     continue;
                 submittedMacro.waitingForPositionCycle = false;
                 if (commandFailed) {
@@ -584,7 +587,7 @@ public class MacroPlayer {
                     if (!comboWatcher.runMacroCommand(commandMove.command(),
                             submittedMacro.comboCompletingKeyEvent))
                         stop(submittedMacro);
-                    else if (keyboardManager.positionCyclePending()) {
+                    else if (hintManager.positionCyclePending()) {
                         submittedMacro.waitingForPositionCycle = true;
                         submittedMacro.waitingMoves = moves.subList(moveIndex + 1, moves.size());
                         return;

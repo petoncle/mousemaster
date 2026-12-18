@@ -282,10 +282,6 @@ public class KeyboardManager {
         return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
     }
 
-    public boolean positionCyclePending() {
-        return hintManager.positionCyclePending();
-    }
-
     private void recordKeyEvent(Recording recordingBeforeKeyEvent, KeyEvent keyEvent) {
         if (recordingBeforeKeyEvent != null && recordingBeforeKeyEvent == recording)
             recordingBeforeKeyEvent.add(keyEvent);

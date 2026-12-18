@@ -56,17 +56,19 @@ class UnhandledKeyTest {
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);
-        keyboardManager = new KeyboardManager(comboWatcher,
-                new HintManager(configuration.positionHistoryConfigurationByName(),
-                        configuration.fieldHistoryConfigurationByName(),
-                        configuration.registerConfigurationByName(),
-                        configuration.patternConfigurationByName(),
-                        null, null, overlay, null, null,
-                        null, null, Instant::now, new AnimationPlayer(Map.of())),
+        HintManager hintManager = new HintManager(
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(),
+                configuration.patternConfigurationByName(),
+                null, null, overlay, null, null,
+                null, null, Instant::now, new AnimationPlayer(Map.of()));
+        keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
                 () -> now);
-        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager,
+        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
+                keyboardManager,
                 keyboard, new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);

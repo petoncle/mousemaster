@@ -123,7 +123,7 @@ class StillScreenWaitTest {
     void noCaptureIsDueWhileACaptureRuns() {
         StillScreenWait stillScreenWait =
                 new StillScreenWait(page, at(0), StillScreenWait.maxWaitDuration);
-        stillScreenWait.captureStarted(new WaitCapture(new CompletableFuture<>(), at(0)));
+        stillScreenWait.setRunningCapture(new WaitCapture(new CompletableFuture<>(), at(0)));
         assertFalse(stillScreenWait.captureDue(at(100)));
     }
 
@@ -131,7 +131,7 @@ class StillScreenWaitTest {
     void aCaptureThatRunsAtAWheelEventGivesTheBandBeforeThatEvent() {
         StillScreenWait stillScreenWait =
                 new StillScreenWait(page, at(0), StillScreenWait.maxWaitDuration);
-        stillScreenWait.captureStarted(
+        stillScreenWait.setRunningCapture(
                 new WaitCapture(CompletableFuture.completedFuture(movedPage), at(40)));
         stillScreenWait.restart(at(50));
         assertEquals(State.WAITING, stillScreenWait.addDoneCapture());
