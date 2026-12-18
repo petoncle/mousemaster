@@ -1959,6 +1959,17 @@ class MotionSequenceTest {
         }
     }
 
+    @Test
+    void zmMakesTheMouseFollowTheTargetAndZmAgainKeepsItStill() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("z m wait-100");
+        assertEquals(harness.target(), harness.mouse());
+        harness.keys("w wait-100");
+        assertEquals(harness.target(), harness.mouse());
+        harness.keys("z m w wait-100");
+        assertNotEquals(harness.target(), harness.mouse());
+    }
+
     /** A configuration can give these keys to its modes. */
     @Test
     void withShiftCtrlCAndCtrlMDoNotRun() throws IOException {

@@ -335,8 +335,9 @@ In `NORMAL`, these commands move the mouse to the target and keep Vim mode open.
 
 ### Make the mouse follow the target
 
-Set `virtual-key.vimmousefollowstarget=pressed` in your configuration.
-The mouse is then on the target when you exit.
+Press `zm`: the mouse goes to the target and follows it. Press `zm` again to keep the mouse
+still. To make it follow at each start, set `virtual-key.vimmousefollowstarget=pressed` in your
+configuration. The mouse is then on the target when you exit.
 
 ### Click several matches
 
