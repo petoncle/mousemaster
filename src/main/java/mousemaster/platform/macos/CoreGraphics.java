@@ -14,6 +14,7 @@ public interface CoreGraphics extends Library {
     int sessionEventTap = 1;
     int headInsertEventTap = 0;
     int eventTapOptionDefault = 0;
+    int eventTapOptionListenOnly = 1;
 
     int leftMouseDown = 1;
     int leftMouseUp = 2;
