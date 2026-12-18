@@ -1,6 +1,6 @@
 package mousemaster;
 
-public record HistoryConfiguration(int maxSize, Isolation isolation, boolean followsText,
+public record HistoryConfiguration(int maxCount, Isolation isolation, boolean followsText,
                                    boolean cycleWrapEnabled) {
 
 }

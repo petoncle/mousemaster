@@ -45,7 +45,11 @@ public class CommandRunner {
         return mouseManager.moving() || mouseManager.wheeling() ||
                mouseManager.leftPressing() || mouseManager.middlePressing() ||
                mouseManager.rightPressing() || hintManager.targetMoving() ||
-               hintManager.hotspotsMoving() || macroPlayer.playing();
+               hintManager.hotspotsMoving();
+    }
+
+    public boolean macroRunning() {
+        return macroPlayer.playing();
     }
 
     /**
@@ -279,7 +283,7 @@ public class CommandRunner {
                             takesMultiplier(command) ? Math.max(1, multiplier) : 1);
 
             // Complex command that is manually handled by ComboWatcher and KeyManager.
-            case BreakComboPreparation breakComboPreparation -> {}
+            case StopCombos stopCombos -> {}
 
             // Handled by ComboWatcher directly (it holds the mode state for mutations).
             case MutateMode mutateMode -> {}
@@ -378,7 +382,7 @@ public class CommandRunner {
             case ClearFieldHistory clearFieldHistory ->
                     hintManager.clearFieldHistory(clearFieldHistory.fieldHistoryName());
 
-            case BreakMacro breakMacro -> macroPlayer.breakMacro();
+            case StopMacros stopMacros -> macroPlayer.stopMacros();
             case StopCommands stopCommands -> {
                 mouseManager.stopCommands();
                 hintManager.stopCommands();

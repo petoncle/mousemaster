@@ -652,7 +652,7 @@ class IndicatorWindowImageTest {
     void aLayerSweptAcrossTheScreenIsDrawnAgainOnlyWhenItMoves() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         IndicatorConfiguration indicator = indicator("idle-mode.indicator.enabled=true",
-                "idle-mode.indicator.follow=false",
+                "idle-mode.indicator.follows=false",
                 "idle-mode.indicator.fill-color=across-screen per-pixel center-to-edge" +
                 " #FF0000 #0000FF");
         IndicatorRenderer renderer = new IndicatorRenderer();
@@ -1332,7 +1332,7 @@ class IndicatorWindowImageTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         IndicatorConfiguration indicator = indicator("idle-mode.indicator.enabled=true",
                 "idle-mode.ripple-indicator.size=40",
-                "idle-mode.ripple-indicator.follow=false");
+                "idle-mode.ripple-indicator.follows=false");
         IndicatorRenderer renderer = new IndicatorRenderer();
         Map<String, LayerAnchor> layerAnchorByLayerName = Map.of("ripple-indicator",
                 layerAnchor(new Rectangle(500, 500, 32, 32), Set.of(SCREEN)));

@@ -149,10 +149,10 @@ click-mode.release.left=+a -a
 A press of `a` presses the left button and switches to `click-mode`. In `click-mode`, the release of
 `a` releases the left button.
 
-`break-combo-preparation` stops the combos that started before its own combo completed:
+`stop.combos` stops the combos that started before its own combo completed:
 
 ```properties
-normal-mode.break-combo-preparation=+a
+normal-mode.stop.combos=+a
 ```
 
 With this property, the `+a` of `normal-mode` does not continue in `click-mode`. `click-mode`
@@ -176,17 +176,17 @@ hint2-mode.to.previous-mode-from-history-stack=+rightalt -rightalt
 ```properties
 idle-mode.stop.commands=+isenteringmode
 normal-mode.stop.commands=_{leftctrl iscommandrunning} +c
-normal-mode.break-macro=_{leftctrl iscommandrunning} +c
+normal-mode.stop.macros=_{leftctrl ismacrorunning} +c
 normal-mode.mode-after-unhandled-key-press=idle-mode
 ```
 
 - **`stop.commands`**: Stops the moves of the mouse, the target and the hotspots and the wheel
-  scrolls, and releases the mouse buttons. A macro plays on.
+  scrolls, and releases the mouse buttons. A macro runs on.
   `idle-mode.stop.commands=+isenteringmode` runs it at each switch to `idle-mode`. Without it, a move
   that a held key started in another mode goes on, because the release of that key comes in
   `idle-mode`, where no combo stops the move. `iscommandrunning` is pressed while one of these
-  commands or a macro runs. In the example, Ctrl+C stops them all: [`break-macro`](#macros) stops
-  the macros.
+  commands runs, and `ismacrorunning` while a macro runs. In the example, Ctrl+C stops them all:
+  [`stop.macros`](#macros) stops the macros.
 - **`mode-after-unhandled-key-press`**: The mode to switch to when you press a key that no combo of
   the mode can use at that time.
 
@@ -282,9 +282,9 @@ hint-mode.zoom.percent=1 | _{iszoom} -> 30
 
 The target is the point where the mouse goes. These move the target: a hint selection,
 `move-target-to`, `nudge-target`, `start-move-target`, `cycle-next`, `cycle-previous`,
-`swap.range` and `overlay.target-follows`.
+`swap.range` and `target.follows`.
 
-- **`overlay.mouse-follows`**: With `target`, the target is at the cursor, and a command that moves
+- **`mouse.follows`**: With `target`, the target is at the cursor, and a command that moves
   the target moves the mouse. With `none`, the target is a separate point, and the mouse stays where
   it is, until a scroll puts it on the target. A change from `target` to `none` puts the target at
   the cursor. `move-to.target` moves the
@@ -317,6 +317,7 @@ normal-mode.wheel.max-velocity=2000
 | `nudge-distance`       | `1`                                    | `1`              |
 | `nudge-unit`           | `pixel`                                | `pixel`          |
 | `nudge-scrolls-at-last-cell` | `false` (`mouse` and `target` only) | Does not apply   |
+| `follows`              | `target` (`mouse`), `none` (`target`)  | Does not apply   |
 | `smooth-jump-enabled`  | `true` (`mouse` only)                  | Does not apply   |
 | `smooth-jump-velocity` | `30000` (`mouse` only)                 | Does not apply   |
 
@@ -364,7 +365,7 @@ normal-mode.wheel.max-velocity=2000
       that side, it does not move.
 - **`nudge-scrolls-at-last-cell`**: For `mouse` and `target`: if `true`, a nudge up or down by
   `cell` scrolls the wheel when no cell is on that side. It needs a `ui-ocr` overlay and
-  `overlay.target-follows=text`. The nudge goes to the last cell, then the wheel scrolls by
+  `target.follows=text`. The nudge goes to the last cell, then the wheel scrolls by
   `wheel.nudge-distance`, and the target stays on its text. After the scan, the nudge continues
   with the cells that are left, and it can scroll again. If a scroll moves nothing, the text is at
   its end on that side. Then a nudge to that side in the same [viewport](#mouse-commands) does not
@@ -410,8 +411,8 @@ normal-mode.stop-wheel.down=-n
 - **`start-wheel.<direction>`** / **`stop-wheel.<direction>`**: Start and stop a wheel scroll, with
   the `wheel` speed. The directions are `up`, `down`, `left` and `right`.
 - **`nudge-wheel.<direction>`**: Scrolls by `wheel.nudge-distance`. The wheel event goes to the
-  window under the mouse. With `overlay.mouse-follows=none`, the mouse first goes to the target,
-  immediately. The `overlay.target-follows` of the mode where the nudge starts says what the
+  window under the mouse. With `mouse.follows=none`, the mouse first goes to the target,
+  immediately. The `target.follows` of the mode where the nudge starts says what the
   target does.
   - Each app scrolls its own number of pixels for a scroll unit. The pixels of a scroll unit are
     kept for each app, from the measured scrolls. A scroll that went less far than expected
@@ -453,15 +454,15 @@ normal-mode.stop-wheel.down=-n
   goes to the left or the right edge of the viewport. It needs a [`ui-ocr`](#ocr-ui-hints)
   overlay, and it takes the line and the character from the last scan. It scrolls as
   `nudge-wheel` does. When the line or the character is at the place already, within half the
-  pitch of the lines, it does not scroll. With `overlay.target-follows=text`, the target stays
+  pitch of the lines, it does not scroll. With `target.follows=text`, the target stays
   on its text.
   - In an app that scrolls only whole notches, the line stops less than a notch from the top or
     the bottom, and stays in the viewport.
-  - With `overlay.target-follows=text`, the command looks at the place of the line again after
+  - With `target.follows=text`, the command looks at the place of the line again after
     the scroll, and corrects it one time. The target moves after that.
   - Without a viewport, the command first scrolls one line toward the place, or one column for
     `viewport-left` and `viewport-right`. That scroll gives the viewport, and the command then
-    scrolls the rest. If that scroll moves nothing, the command stops, and `ismovefailed` is
+    scrolls the rest. If that scroll moves nothing, the command stops, and `iscommandfailed` is
     pressed.
   - With a [multiplier](#multiplier) n, the target first goes to line n of the viewport, to the
     character that has the same number in its line. `viewport-left` and `viewport-right` do
@@ -527,9 +528,9 @@ normal-mode.nudge.right=^{iskeyrepeating} +l
 - Each repeat goes to the current mode, and the settings of that mode give the time to the next
   repeat. A mode without key repeat stops the repeat, and so does a repeat that no combo of the
   mode uses.
-- A repeat waits while a command of `iscommandrunning` runs, a scan runs, the overlay waits for a
-  still screen, or a `nudge-wheel` runs. The repeats that the wait misses do not come later: nothing
-  repeats after you release the key.
+- A repeat waits while a command of `iscommandrunning` or a macro runs, a scan runs, the overlay
+  waits for a still screen, or a `nudge-wheel` runs. The repeats that the wait misses do not come
+  later: nothing repeats after you release the key.
 - `iskeyrepeating` is pressed from the first repeat until the repeat stops. A combo with
   `^{iskeyrepeating}` runs only at the first press: in the example, a held l nudges one time.
 - A combo that needs the key held for a time (`+j-500`) does not complete if a repeat comes first:
@@ -735,7 +736,7 @@ Keys in a text:
 | `end-position`        | –       | Where a layer that runs between two points stops. It takes the values of `position`. |
 | `position-anchor`     | `point` | Where the layer starts on a hint (see below). |
 | `end-position-anchor` | `point` | Where the layer stops on a hint (see below). |
-| `follow`              | `true`  | If `false`, the layer stays where it was (see below). |
+| `follows`             | `true`  | If `false`, the layer stays where it was (see below). |
 | `area`                | –       | The area that the layer covers (see below). |
 
 | `position`      | Position |
@@ -804,7 +805,7 @@ ui-hint-mode.line-indicator.position-anchor=hint-box-edge
 ui-hint-mode.line-indicator.end-position-anchor=hint-box-edge
 ```
 
-**`follow`**: With `follow=true`, a layer moves with what it is on. This is the cursor, the screen
+**`follows`**: With `follows=true`, a layer moves with what it is on. This is the cursor, the screen
 with the cursor, the target, the last selected hint, the saved positions or the area. A layer with an
 `end-position` follows its two positions. With `false`, the layer stays where it was at the last of
 these events:
@@ -951,7 +952,7 @@ _indicator-mode.indicator.stroke-opacity=1 | _{clickburstanimation} -> 0% 1; 250
 - A color follows the easing to the color of the next keyframe. A [gradient](#gradients) follows it
   to a gradient with the same number of colors: each color goes to the color at the same place. A
   keyframe value is one word, so a gradient needs a color alias.
-- Other values change at their keyframe: a shape, a text, `follow`, or a color and a gradient with
+- Other values change at their keyframe: a shape, a text, `follows`, or a color and a gradient with
   different numbers of colors.
 - Keyframes need a branch with exactly one animation. Only indicator properties and `hide-cursor`
   properties take keyframes. The overlay and the zoom change with [transitions](#transitions).
@@ -1303,7 +1304,7 @@ virtual key `isoverlayempty` is pressed. A combo can then leave the mode:
 ui-hint-mode.to.normal-mode=_{isoverlayempty}
 ```
 
-If a later scan finds no element, or fails, the hints of the scan before stay. `isoverlayscanfailed`
+If a later scan finds no element, or fails, the hints of the scan before stay. `isscanfailed`
 is pressed until the next scan ends, or until a mode with another overlay or no overlay starts.
 
 After a wheel event, the overlay waits for the screen to be still. A wheel event comes from a wheel
@@ -1355,9 +1356,9 @@ text-mode.scan=+isscreensettled
 - A scan that starts during the wait, such as the scan of a `scan` command, ends the wait: that
   scan reads the area as it is.
 
-**`buffer-key-events-during-scan`**: If `true`, the key events wait in a buffer during the first
-scan of a mode, and while `isoverlaystale` is pressed: after a wheel event, or after a big change of
-the area, until the next scan ends or the wait ends with no change. Without a scan on
+**`buffer-key-events-until-scan`**: If `true`, the key events wait in a buffer until a scan ends:
+during the first scan of a mode, and while `isoverlaystale` is pressed, after a wheel event or a big
+change of the area. They also stop waiting when the wait ends with no change. Without a scan on
 `isscreensettled`, they wait until the next scan. They then run in order, and the app gets each
 one that no combo eats. While a `start-wheel` scrolls, the key events run at once. If the
 last scan found no element, or failed, the key presses in the buffer are dropped. The release of a
@@ -1517,7 +1518,7 @@ text-hint-mode.overlay.ocr-unit=word
 A switch between two modes that differ only by `ocr-unit`, `ui-order` or `box-center` builds the
 hints from the text of the last scan: it does not scan again.
 
-With `overlay.target-follows=text`, after a new scan, the target stays on its text if that text
+With `target.follows=text`, after a new scan, the target stays on its text if that text
 moved. The move of the text is the offset by which the most words of the block of the target
 moved. The move counts only if a quarter or more of the words that are still in the area moved by
 it. If the text of the target left the [viewport](#mouse-commands), the target goes to the
@@ -1575,7 +1576,7 @@ search-mode.overlay.filter=matches
   match at the start and the end of the block.
 - In a `regular-expression`, `\s+` also matches a line break: `last\s+word` finds the two words
   on one line or on two.
-- In a `regular-expression`, a letter after `\` is no uppercase letter for `case=letter`: `\S`
+- In a `regular-expression`, a letter after `\` is no uppercase letter for `case=smart`: `\S`
   is a class.
 - In a `regular-expression`, `\w`, `\d`, `\s` and `\b` take the letters and the digits of all
   languages: `\bcafé\b` finds `café`.
@@ -1591,7 +1592,7 @@ search-mode.overlay.filter=matches
 - While the hints are on the matches, `isoverlayempty` is pressed only if the scan found no text:
   no match leaves it released.
 - `isnomatch` is pressed while the text of the register is not empty and has no match in the text
-  of the last scan. `ismatchtextempty` is pressed while the mode has no text to match: no
+  of the last scan. `ismatchpatternempty` is pressed while the mode has no text to match: no
   `match-pattern`, or a pattern with no text.
 - `{matchcount}` in the [text](#text) of an indicator layer shows the number of matches in the
   text of the last scan, whatever the `filter`. `{matchindex}` shows the index of the match that
@@ -1710,13 +1711,12 @@ hint-mode.to.normal-mode=+selectionkey
 | Property | Default | Description |
 |----------|---------|-------------|
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
-| `target-follows` | `none` | [Move the target](#how-the-target-follows-the-overlay) when the overlay, matches or text change. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 
 #### How the target follows the overlay
 
-Set `overlay.target-follows` to one of these values. A wheel action uses the mode in effect
+Set `target.follows` to one of these values. Default: `none`. A wheel action uses the mode in effect
 when the scroll starts, including for `nudge-wheel`.
 
 | Value | Where the target goes |
@@ -1752,7 +1752,7 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
   - `target` (`move-to` only) and `mouse` (`move-target-to` only).
   - `last-selected-hint`: the [hotspot](#hotspots) of the last selected hint.
   - `overlay-center`: the center of the hints that the typed selection keys keep. It is the point of
-    `target-follows=overlay-center`.
+    `target.follows=overlay-center`.
   - `first-hint`: the hotspot of the first hint that the typed selection keys keep, in the order of
     the hints. With a [multiplier](#multiplier) n, the n-th one, or the last one if there are fewer.
   - `cell-center`: the center of the cell that the mouse or the target is in, or of the nearest cell.
@@ -1775,7 +1775,7 @@ virtual-key.labels=released
 grid-mode.overlay.selection-keys=none | _{labels} -> selectionkey
 ```
 
-`target-follows=overlay-center` does nothing for a grid that follows the target: a grid with
+`target.follows=overlay-center` does nothing for a grid that follows the target: a grid with
 `area-center=target`, or with `area-center=mouse` while the mouse follows the target.
 
 ### Points of the text
@@ -2154,7 +2154,7 @@ key-alias.selectionkey=a b c d e f g h i j k l m n o p q r s t u v w x y z
 hint1-mode.overlay.selection-keys=selectionkey
 hint1-mode.to.hint2-mode=+selectionkey
 # The mouse does not move after the first selection.
-hint1-mode.overlay.mouse-follows=none
+hint1-mode.mouse.follows=none
 
 hint2-mode.overlay.area-center=last-selected-hint
 hint2-mode.overlay.grid-max-row-count=3
@@ -2176,7 +2176,7 @@ no labels and selects nothing: it is a grid to shrink and to move.
 grid-mode.overlay.grid-cell-sizing=fit
 grid-mode.overlay.grid-max-row-count=2
 grid-mode.overlay.grid-max-column-count=2
-grid-mode.overlay.target-follows=overlay-center
+grid-mode.target.follows=overlay-center
 # Keep the half of the grid in that direction.
 grid-mode.shrink-overlay.up=+uparrow
 # Move the grid to the area of the same size above it.
@@ -2207,7 +2207,7 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   - With no cell at the height of the target, the next hint is the first hint below the target.
   - With `ui-order=reading`, the cycle counts from the character nearest to the target, in the
     reading order.
-  - After the last hint, or before the first one, the target does not move, and `ismovefailed` is
+  - After the last hint, or before the first one, the target does not move, and `iscommandfailed` is
     pressed.
   - **`overlay.cycle-wrap-enabled`**: If `true`, the hint after the last one is the first one, and
     the hint before the first one is the last one. Default: `false`.
@@ -2217,13 +2217,13 @@ grid-mode.nudge-target.up=_{leftalt leftshift} +uparrow
   - The next match is the first match that starts after the character of the target. For
     `cycle-previous`, it is the last match that starts before it. The character of the target is
     the character nearest to the target.
-  - After the last match, or before the first one, the target does not move, and `ismovefailed`
+  - After the last match, or before the first one, the target does not move, and `iscommandfailed`
     is pressed. A pattern with no text has no match.
-  - A cycle of the `overlay.match-pattern` moves the start point of `target-follows`.
+  - A cycle of the `overlay.match-pattern` moves the start point of `target.follows`.
 - **`cycle-first.<pattern>`** / **`cycle-last.<pattern>`**: Move the target to the first or the
   last match of a [pattern](#patterns), in the text of the last scan. With a
   [multiplier](#multiplier) n, the target goes to the n-th match from the first one, or from the
-  last one. Without a match, the target does not move, and `ismovefailed` is pressed.
+  last one. Without a match, the target does not move, and `iscommandfailed` is pressed.
 - **`start-move-target.<direction>`** / **`stop-move-target.<direction>`**: Start and stop a move of
   the target, with the `target` speed. While the mouse follows the target, they move the mouse, with
   the `mouse` speed. A switch to a mode where the mouse follows the target stops a move of the
@@ -2280,7 +2280,7 @@ these are mouse positions. A hint mode can show the saved
 positions as hints.
 
 ```properties
-position-history.max-size=16
+position-history.max-count=16
 normal-mode.save.position-history=+f1
 normal-mode.clear.position-history=+f2
 normal-mode.to.position-hint-mode=+p
@@ -2293,9 +2293,9 @@ when a mode or a [macro](#macros) has a command for it. Each command names its h
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `<history>.max-size` | `16` | The maximum number of positions, from `1` to `100`. When the history is full, a save removes the oldest position. |
+| `<history>.max-count` | `16` | The maximum number of positions, from `1` to `100`. When the history is full, a save removes the oldest position. |
 | `<history>.isolation` | `none` | `active-app` keeps a separate list of positions for each app, by its executable name. `combo-completing-key` keeps a separate list for each key that completes the combo of a command. `none` keeps one list. |
-| `<history>.follows-text` | `false` | `true` keeps each position on its text: see [Positions that follow the text](#positions-that-follow-the-text). `false` keeps it at its point of the screen. |
+| `<history>.follows` | `none` | `text` keeps each position on its text: see [Positions that follow the text](#positions-that-follow-the-text). `none` keeps it at its point of the screen. |
 | `<history>.cycle-wrap-enabled` | `true` | `true` continues a cycle at the other end. `false` makes the history a list with an end: see the rules below. |
 
 The commands:
@@ -2305,27 +2305,27 @@ The commands:
   indicator [`position-anchor`](#position)).
 - **`save-hints.<history>`**: Saves the hotspot of each hint that the mode shows, in the order
   of the hints. A hint that the typed selection keys hide is not saved. Of more hints than
-  `max-size`, it saves the first ones.
+  `max-count`, it saves the first ones.
 - **`unsave.<history>`**: Removes the saved position that the target is on.
 - **`toggle-save.<history>`**: Removes the saved position that the target is on. If the target is
   not on a saved position, saves the position.
 - **`clear.<history>`**: Removes all the positions.
 - **`cycle-next.<history>`** / **`cycle-previous.<history>`**: Move the target to the next or the
-  previous saved position. The mouse follows, unless `mouse-follows=none`. They take the
+  previous saved position. The mouse follows, unless `mouse.follows=none`. They take the
   [multiplier](#multiplier). Without a position to go to, the target does not move, and
-  `ismovefailed` is pressed.
+  `iscommandfailed` is pressed.
 
 Rules:
 
 - Each history has its own positions and its own cycle position.
 - With `isolation=active-app`, the commands and the hints use the list of the active app.
-  `max-size` applies to each list. `clear` removes only the positions of the active app.
+  `max-count` applies to each list. `clear` removes only the positions of the active app.
 - With `isolation=combo-completing-key`, a command uses the list of the key that completes its
   combo. Only commands can use such a history: not `overlay.type`, `overlay.saved-hints`, the
   position of an indicator or the `is…empty` key below.
 - With `cycle-wrap-enabled=false`, a save puts the position at the end of the list. If the list
   already has that position, the older one is removed. It is the same position when it is on the
-  same pixel. With `follows-text=true`, it is the same one up to half a line away in the same text,
+  same pixel. With `follows=text`, it is the same one up to half a line away in the same text,
   because two scans can give the same character at points that are some pixels apart.
 - With `cycle-wrap-enabled=false`, `cycle-previous` after a save starts from the end: it first saves
   the place that the target leaves, so that `cycle-next` can come back to it.
@@ -2336,20 +2336,20 @@ Rules:
 ```properties
 # Firefox, Chrome and Edge each keep their own 4 positions. F4 clears only those of the active app.
 browser-position-history.isolation=active-app
-browser-position-history.max-size=4
+browser-position-history.max-count=4
 normal-mode.save.browser-position-history=_{browserapp} +f3
 normal-mode.clear.browser-position-history=+f4
 ```
 
 ### Positions that follow the text
 
-With `follows-text=true`, a position that is saved on a `ui-ocr` overlay belongs to its text.
+With `follows=text`, a position that is saved on a `ui-ocr` overlay belongs to its text.
 
 ```properties
 # Alt+A saves a position under A. Right Alt+A goes back to its text, also after a scroll.
-mark-position-history.max-size=1
+mark-position-history.max-count=1
 mark-position-history.isolation=combo-completing-key
-mark-position-history.follows-text=true
+mark-position-history.follows=text
 text-mode.save.mark-position-history=_{leftalt} +letter
 text-mode.cycle-next.mark-position-history=_{rightalt} +letter
 ```
@@ -2358,13 +2358,13 @@ text-mode.cycle-next.mark-position-history=_{rightalt} +letter
   window.
 - A cycle to a position out of the window scrolls back to it. A macro waits for the end of that
   scroll before its next move, and the keys that you type wait too, with
-  `buffer-key-events-during-scan=true`.
+  `buffer-key-events-until-scan=true`.
 - At the end of the scroll, the target goes to the text of the position: the text can be some
   lines away, when the app added lines above it.
 - When no scan measured a scroll, as a scroll of several screens with the mouse, or when the
   window shows another tab, the distance is not known. Then the target goes to the text only if it
   is on the screen. If the window shows the same text again, the distance is known again.
-- If the text is not found, the cycle fails: the target stays, and `ismovefailed` is pressed.
+- If the text is not found, the cycle fails: the target stays, and `iscommandfailed` is pressed.
 
 ### Position history hints
 
@@ -2435,17 +2435,17 @@ repeat rate of the OS.
 
 The combos get a `#key` or `~key` move as a key of the keyboard, and the OS gets it when no combo
 eats it. It waits as a key of the keyboard does: while the hints build, while
-`buffer-key-events-during-scan` holds the keys and while a command waits for a smooth jump. A
+`buffer-key-events-until-scan` holds the keys and while a command waits for a smooth jump. A
 virtual key does not wait, and the OS never gets it.
 
 A command of the output runs as the same command of a combo runs, in the mode that is current when
-it plays. A command that reads the key, as `select` does, gets the key that completed the combo of
-the macro. `@` alone is a tap of the key that types `@`.
+the macro reaches it. A command that reads the key, as `select` does, gets the key that completed
+the combo of the macro. `@` alone is a tap of the key that types `@`.
 
-A macro plays its moves up to its first `wait` as soon as its combo completes. If the same combo
-also switches the mode, the macro plays first, then the mode switches.
+A macro runs its moves up to its first `wait` as soon as its combo completes. If the same combo
+also switches the mode, the macro runs first, then the mode switches.
 
-The mode you are in when a `#` or `~` move plays sees it:
+The mode you are in when a `#` or `~` move runs sees it:
 
 ```properties
 virtual-key.isdual=released
@@ -2460,7 +2460,7 @@ the wrong order: Notepad on Windows 11 can do a Backspace before the Ctrl+V that
 
 A key that you press while such a macro sends its keys waits for the keys and the other moves up
 to the next `wait` of the macro. The OS gets a key that you press during a `wait` after the keys
-that the macro sends after the wait. The combos of that key run at once: `break-macro` can stop
+that the macro sends after the wait. The combos of that key run at once: `stop.macros` can stop
 the macro.
 
 For the full output syntax, see [combo-reference.md](combo-reference.md#macro-output-syntax).
@@ -2476,18 +2476,18 @@ normal-mode.macro.selectsecondscreen=+f12 -> c k
 normal-mode.macro.clickpaste=+f9 -> @press.left @release.left +leftctrl +v -v -leftctrl
 ```
 
-`break-macro` stops the macros that play and the macros that wait for their turn, also a macro
-whose own key runs it: none of them plays another move. mousemaster releases the keys that macros
+`stop.macros` stops the macros that run and the macros that wait for their turn, also a macro
+whose own key runs it: none of them runs another move. mousemaster releases the keys that macros
 pressed with `+`, also a key that a macro which ended holds, and the keys that the stopped macros
 pressed with `#`.
 
 ```properties
-normal-mode.break-macro=+esc
+normal-mode.stop.macros=+esc
 ```
 
-When a move of a macro fails, the macro stops: it plays no more move. It releases the keys that it
-pressed, as `break-macro` does, and the other macros continue.
-[`ismovefailed`](combo-reference.md#built-in-virtual-keys) lists the moves that can fail.
+When a command of a macro fails, the macro stops: it runs no more move. It releases the keys that
+it pressed, as `stop.macros` does, and the other macros continue.
+[`iscommandfailed`](combo-reference.md#built-in-virtual-keys) lists the commands that can fail.
 
 ## Virtual keys
 
@@ -2538,7 +2538,7 @@ search-mode.to.idle-mode=+esc
 search-mode.overlay.type=ui-ocr
 search-mode.overlay.area=active-window
 search-mode.overlay.visible=false
-search-mode.overlay.mouse-follows=target
+search-mode.mouse.follows=target
 search-mode.indicator.shape=rectangle
 search-mode.indicator.position=active-window-bottom-left
 search-mode.indicator.text=Find {fieldtext}
@@ -2688,7 +2688,7 @@ search-mode.cycle-next-completion.search-field-history=+downarrow
 ```
 
 Name the history `field-history` or end its name with `-field-history`.
-Set `max-size` as for a [position history](#position-history). Use `isolation=none` to share
+Set `max-count` as for a [position history](#position-history). Use `isolation=none` to share
 entries or `active-app` for separate lists per app. For `search-field-history`,
 `issearchfieldhistoryempty` is pressed while the list is empty.
 
@@ -2773,7 +2773,7 @@ line-mode.cycle-next.character-pattern=+n
 |----------|---------|-------------|
 | `register` | – | Source of the search text. An empty register gives no matches. |
 | `syntax` | `literal` | Use plain text (`literal`), a Java `regular-expression` or [`word-starts`](#word-starts). |
-| `case` | `letter` | `letter`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
+| `case` | `smart` | `smart`: `ignore` if the text has no uppercase letter, else `exact`. A text without an uppercase letter and without a diacritic also finds the letters with diacritics: `e` finds `E` and `é`, `é` finds `É`, and `É` finds only `É`. `exact`: each character matches only itself. `ignore`: each character matches itself in each case (`É` finds `é`). |
 | `area` | – | Where the matches are. The values of the overlay `area`: `target-line` keeps the matches whose center is on the line of the target. Without an area, the matches are in all the text of the last scan. |
 | `cell-x-percent` | `0.5` | Where a cycle puts the target across the cell of a match, from `0` to `1`. `0` is the start of the match. |
 | `cell-y-percent` | `0.5` | Where a cycle puts the target down the cell of a match, from `0` to `1`. The target then goes to the middle of a character, as a [hotspot](#hotspots) of a `ui-ocr` overlay does. |
@@ -2815,7 +2815,7 @@ search-pattern.syntax=word-starts
 **Word starts** include the first letter after a separator, a capital after a noncapital,
 the last capital before a lowercase letter (`C` in `URLConnection`), each digit and each ideograph.
 
-- With `case=letter`, one capital makes the whole query case-sensitive.
+- With `case=smart`, one capital makes the whole query case-sensitive.
   With `case=ignore` and a mixed-case query, a capital after the first letter can start a
   fragment only at a capital or a word start. `file*Size` finds `file_size` but skips `fileresize`.
 - A line break acts like a space. A match can skip up to two words across it.

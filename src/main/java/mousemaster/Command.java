@@ -169,9 +169,9 @@ public sealed interface Command {
         }
     }
 
-    record BreakComboPreparation() implements Command {}
+    record StopCombos() implements Command {}
 
-    record BreakMacro() implements Command {}
+    record StopMacros() implements Command {}
 
     record StopCommands() implements Command {}
 

@@ -35,13 +35,19 @@ class LastSelectedHintCellZoomTest {
             zoom-hint-mode.to.deeper-zoom-hint-mode=+a
             zoom-hint-mode.to.click-mode=+leftalt
             zoom-hint-mode.hint=screen-hint-mode.hint
+            zoom-hint-mode.mouse=screen-hint-mode.mouse
+            zoom-hint-mode.target=screen-hint-mode.target
             zoom-hint-mode.hint.area-center=last-selected-hint
             zoom-hint-mode.zoom.center=last-selected-hint
             zoom-hint-mode.zoom.area-size-source=last-selected-hint-cell
             click-mode.hint=zoom-hint-mode.hint
+            click-mode.mouse=zoom-hint-mode.mouse
+            click-mode.target=zoom-hint-mode.target
             click-mode.zoom=zoom-hint-mode.zoom
             deeper-zoom-hint-mode.to.zoom-hint-mode=+backspace
             deeper-zoom-hint-mode.hint=zoom-hint-mode.hint
+            deeper-zoom-hint-mode.mouse=zoom-hint-mode.mouse
+            deeper-zoom-hint-mode.target=zoom-hint-mode.target
             deeper-zoom-hint-mode.hint.selection-keys=e f g h
             deeper-zoom-hint-mode.zoom=zoom-hint-mode.zoom
             """;

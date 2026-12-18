@@ -115,7 +115,7 @@ public class KeyboardManager {
             reset();
         }
         else {
-            macroPlayer.playWaitingMoves(hintManager.moveFailed());
+            macroPlayer.playWaitingMoves(hintManager.commandFailed());
             submitPendingRegisterPlay();
             replayBufferedKeyEvents();
             keyRepeat.update();
@@ -160,7 +160,7 @@ public class KeyboardManager {
                 if (watcherUpdateResult.comboPreparationBreakerKey() != null)
                     comboWatcher.reset(watcherUpdateResult.comboPreparationBreakerKey());
                 else
-                    comboWatcher.breakComboPreparation();
+                    comboWatcher.stopCombos();
             }
         }
     }
@@ -204,7 +204,7 @@ public class KeyboardManager {
     }
 
     /**
-     * The combos of a key run at once, so that break-macro can stop a macro during its wait.
+     * The combos of a key run at once, so that stop.macros can stop a macro during its wait.
      * What the key sends to the OS goes after the keys that a macro sends after its wait: else
      * the OS would get it between them. The keys that the key regurgitates go to the OS before
      * its commands run. While a macro waits, they go after the keys of the macro, and the
@@ -277,7 +277,7 @@ public class KeyboardManager {
     }
 
     /** A key event waits for the hints that it acts on: those of a build, or those of a scan
-     *  that buffer-key-events-during-scan waits for. */
+     *  that buffer-key-events-until-scan waits for. */
     public boolean waitingForHints() {
         return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
     }
@@ -448,7 +448,7 @@ public class KeyboardManager {
                 lastKeyEvents.removeFirst();
         }
         runEntryCombos();
-        macroPlayer.playWaitingMoves(hintManager.moveFailed());
+        macroPlayer.playWaitingMoves(hintManager.commandFailed());
         return eaten;
     }
 
@@ -472,7 +472,7 @@ public class KeyboardManager {
     /** Returns whether the key event is eaten. */
     private boolean singleKeyEvent(KeyEvent keyEvent) {
         macroPlayer.newKeyEvent();
-        hintManager.resetMoveFailed();
+        hintManager.resetCommandFailed();
         hintManager.resetRangeLost();
         Key key = keyEvent.key();
         PressKeyEventProcessingSet processingSet = currentlyPressedKeys.get(key);

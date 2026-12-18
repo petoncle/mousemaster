@@ -1,17 +1,17 @@
 package mousemaster;
 
 public enum MatchCase {
-    LETTER,
+    SMART,
     EXACT,
     IGNORE;
 
     public static MatchCase fromString(String value) {
         return switch (value) {
-            case "letter" -> LETTER;
+            case "smart" -> SMART;
             case "exact" -> EXACT;
             case "ignore" -> IGNORE;
             default -> throw new IllegalArgumentException(
-                    "Invalid match case: " + value + ", must be 'letter', 'exact' or 'ignore'");
+                    "Invalid match case: " + value + ", must be 'smart', 'exact' or 'ignore'");
         };
     }
 }

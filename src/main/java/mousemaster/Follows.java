@@ -1,8 +1,9 @@
 package mousemaster;
 
-public enum TargetFollows {
+public enum Follows {
 
     NONE,
+    TARGET,
     OVERLAY_CENTER,
     NEXT_MATCH,
     PREVIOUS_MATCH,

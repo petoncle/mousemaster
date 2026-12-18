@@ -30,12 +30,12 @@ public final class BuiltInVirtualKey {
             new Key("isscanning", null, null);
     public static final Key IS_OVERLAY_STALE =
             new Key("isoverlaystale", null, null);
-    public static final Key IS_OVERLAY_SCAN_FAILED =
-            new Key("isoverlayscanfailed", null, null);
+    public static final Key IS_SCAN_FAILED =
+            new Key("isscanfailed", null, null);
     public static final Key IS_SCREEN_SETTLED =
             new Key("isscreensettled", null, null);
-    public static final Key IS_MOVE_FAILED =
-            new Key("ismovefailed", null, null);
+    public static final Key IS_COMMAND_FAILED =
+            new Key("iscommandfailed", null, null);
     public static final Key IS_RANGE_LOST =
             new Key("israngelost", null, null);
     public static final Key IS_TARGET_AT_LINE_START =
@@ -50,6 +50,8 @@ public final class BuiltInVirtualKey {
             new Key("ismultiplying", null, null);
     public static final Key IS_COMMAND_RUNNING =
             new Key("iscommandrunning", null, null);
+    public static final Key IS_MACRO_RUNNING =
+            new Key("ismacrorunning", null, null);
     public static final Key IS_RECORDING = new Key("isrecording", null, null);
     public static final Key IS_PLAYING = new Key("isplaying", null, null);
     public static final Key IS_KEY_REPEATING =
@@ -64,8 +66,8 @@ public final class BuiltInVirtualKey {
             new Key("isfieldempty", null, null);
     public static final Key IS_FIELD_INVALID =
             new Key("isfieldinvalid", null, null);
-    public static final Key IS_MATCH_TEXT_EMPTY =
-            new Key("ismatchtextempty", null, null);
+    public static final Key IS_MATCH_PATTERN_EMPTY =
+            new Key("ismatchpatternempty", null, null);
     public static final Key IS_NO_MATCH =
             new Key("isnomatch", null, null);
     public static final Key IS_CLIPBOARD_LINES =
@@ -81,12 +83,12 @@ public final class BuiltInVirtualKey {
             Set.of(IS_IDLING, IS_MOVING, IS_TARGET_MOVING, IS_WHEELING, IS_MOUSE_PRESSED,
                     IS_LEFT_MOUSE_PRESSED, IS_MIDDLE_MOUSE_PRESSED, IS_RIGHT_MOUSE_PRESSED,
                     IS_UNHANDLED_KEY_PRESSED, IS_OVERLAY_EMPTY, IS_SCANNING, IS_OVERLAY_STALE,
-                    IS_OVERLAY_SCAN_FAILED, IS_SCREEN_SETTLED, IS_MOVE_FAILED, IS_RANGE_LOST,
+                    IS_SCAN_FAILED, IS_SCREEN_SETTLED, IS_COMMAND_FAILED, IS_RANGE_LOST,
                     IS_TARGET_AT_LINE_START, IS_OVERLAY_AREA_MOVING, IS_HOTSPOTS_CENTERED,
-                    IS_HOTSPOTS_MOVING, IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_RECORDING,
-                    IS_PLAYING, IS_KEY_REPEATING,
+                    IS_HOTSPOTS_MOVING, IS_MULTIPLYING, IS_COMMAND_RUNNING, IS_MACRO_RUNNING,
+                    IS_RECORDING, IS_PLAYING, IS_KEY_REPEATING,
                     IS_DARK_THEME, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY, IS_FIELD_INVALID,
-                    IS_MATCH_TEXT_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES, IS_ENTERING_MODE,
+                    IS_MATCH_PATTERN_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES, IS_ENTERING_MODE,
                     IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
 
     public static final Set<String> STATIC_KEY_NAMES =

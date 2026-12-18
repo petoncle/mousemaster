@@ -335,7 +335,7 @@ class HotspotTest {
         screenScale = 2;
         start("""
                 hint-mode.mouse.nudge-distance=3
-                pick-mode.overlay.mouse-follows=none
+                pick-mode.mouse.follows=none
                 pick-mode.target.nudge-distance=5
                 """);
         hintManager.mouseMoved(100, 100);
@@ -602,7 +602,7 @@ class HotspotTest {
     @Test
     void anArrowPressedWhileTheTargetMovesJoinsTheMove() throws IOException {
         start("""
-                hint-mode.overlay.mouse-follows=none
+                hint-mode.mouse.follows=none
                 hint-mode.target.initial-velocity=100
                 hint-mode.target.max-velocity=100
                 hint-mode.target.deceleration=0
@@ -699,6 +699,11 @@ class HotspotTest {
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
             public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
+            public boolean macroRunning() {
                 return false;
             }
 

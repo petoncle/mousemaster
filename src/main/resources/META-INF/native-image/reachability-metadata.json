@@ -6758,8 +6758,6 @@
             "boolean",
             "boolean",
             "boolean",
-            "boolean",
-            "mousemaster.TargetFollows",
             "mousemaster.HintMeshType",
             "mousemaster.ScreenFilterMap",
             "mousemaster.ScreenFilterMap",
@@ -6782,7 +6780,7 @@
           "parameterTypes": []
         },
         {
-          "name": "bufferKeyEventsDuringScan",
+          "name": "bufferKeyEventsUntilScan",
           "parameterTypes": []
         },
         {
@@ -6815,14 +6813,6 @@
         },
         {
           "name": "modeAfterSelection",
-          "parameterTypes": []
-        },
-        {
-          "name": "mouseFollowsTarget",
-          "parameterTypes": []
-        },
-        {
-          "name": "targetFollows",
           "parameterTypes": []
         },
         {
@@ -7449,7 +7439,7 @@
           "parameterTypes": []
         },
         {
-          "name": "follow",
+          "name": "follows",
           "parameterTypes": []
         },
         {
@@ -7830,8 +7820,13 @@
             "double",
             "mousemaster.NudgeUnit",
             "boolean",
-            "boolean"
+            "boolean",
+            "mousemaster.Follows"
           ]
+        },
+        {
+          "name": "follows",
+          "parameterTypes": []
         },
         {
           "name": "nudgeScrollsAtLastCell",

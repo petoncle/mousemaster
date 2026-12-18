@@ -117,7 +117,7 @@ public class PositionHistoryTest {
     void maxSizeAndIsolationArePerPositionHistory() throws IOException {
         Configuration configuration = parse(twoHistories + browserHints + """
                 position-history.isolation=none
-                browser-position-history.max-size=4
+                browser-position-history.max-count=4
                 browser-position-history.isolation=active-app
                 """);
         assertEquals(Map.of("position-history",
@@ -158,6 +158,11 @@ public class PositionHistoryTest {
                 new ComboWatcher(new CommandRunner(null, null, null) {
                     @Override
                     public boolean commandRunning() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean macroRunning() {
                         return false;
                     }
                 }, hintManager, () -> activeApp[0], null,
@@ -328,7 +333,7 @@ public class PositionHistoryTest {
         IllegalArgumentException exception =
                 assertThrows(IllegalArgumentException.class, () -> parse(
                         twoHistories + browserHints +
-                        "browsre-position-history.max-size=4\n"));
+                        "browsre-position-history.max-count=4\n"));
         assertTrue(exception.getMessage().contains("undefined position history"),
                 exception.getMessage());
     }
@@ -339,7 +344,7 @@ public class PositionHistoryTest {
                 assertThrows(IllegalArgumentException.class, () -> parse(
                         twoHistories + browserHints +
                         "max-position-history-size=4\n"));
-        assertTrue(exception.getMessage().contains("position-history.max-size"),
+        assertTrue(exception.getMessage().contains("position-history.max-count"),
                 exception.getMessage());
     }
 
@@ -453,7 +458,7 @@ public class PositionHistoryTest {
     void aCommandOfAMacroDefinesItsHistory() throws IOException {
         Configuration configuration = parse("""
                 idle-mode.macro.mark=+f1 -> @save.mark-position-history
-                mark-position-history.max-size=1
+                mark-position-history.max-count=1
                 """);
         assertEquals(Set.of("mark-position-history"),
                 configuration.positionHistoryConfigurationByName().keySet());

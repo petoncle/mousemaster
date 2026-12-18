@@ -108,8 +108,8 @@ class OperatorSequenceTest {
     }
 
     /**
-     * vim 9.2 copies nothing: the motion fails, and the operator ends while ismovefailed is pressed,
-     * from the move to the release of its key.
+     * vim 9.2 copies nothing: the motion fails, and the operator ends while iscommandfailed is
+     * pressed, from the command to the release of its key.
      */
     @Test
     void aMotionThatFailsCopiesNothingAndEndsTheOperator() throws IOException {

@@ -226,21 +226,21 @@ class CommandMacroMoveTest {
     }
 
     @Test
-    void breakMacroGivesTheOsTheReleaseOfAKeyThatTheOutputGaveIt() {
+    void stopMacrosGivesTheOsTheReleaseOfAKeyThatTheOutputGaveIt() {
         load("idle-mode.macro.x=+f1 -> #a wait-1000 ~a");
         press("f1");
-        macroPlayer.breakMacro();
+        macroPlayer.stopMacros();
         assertEquals(osMoves("+a -a"), timeline);
     }
 
     @Test
-    void aMacroWhoseOwnKeyRunsBreakMacroPlaysNoMoreMove() {
+    void aMacroWhoseOwnKeyRunsStopMacrosPlaysNoMoreMove() {
         load("idle-mode.macro.x=+f6 -> f7 +leftshift wait-100 -leftshift",
-                "idle-mode.break-macro=+f7");
+                "idle-mode.stop.macros=+f7");
         press("f6");
         update(0.01);
         update(0.2);
-        assertEquals(List.of(new RanCommand(new Command.BreakMacro(), Key.ofName("f7"))),
+        assertEquals(List.of(new RanCommand(new Command.StopMacros(), Key.ofName("f7"))),
                 timeline);
     }
 
@@ -276,11 +276,11 @@ class CommandMacroMoveTest {
     /** f8 needs f7 released. */
     @Test
     void aKeyOfTheOutputThatStopsItsMacroIsReleased() {
-        load("idle-mode.macro.x=+f1 -> f7 wait-100", "idle-mode.break-macro=+f7",
+        load("idle-mode.macro.x=+f1 -> f7 wait-100", "idle-mode.stop.macros=+f7",
                 "idle-mode.to.other-mode=^{f7} +f8", "other-mode.to.idle-mode=+esc");
         press("f1");
         press("f8");
-        assertEquals(List.of(new RanCommand(new Command.BreakMacro(), Key.ofName("f7")),
+        assertEquals(List.of(new RanCommand(new Command.StopMacros(), Key.ofName("f7")),
                 new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("f8"))),
                 timeline);
     }
@@ -328,7 +328,7 @@ class CommandMacroMoveTest {
 
     /** idle-mode reads no text, so the wheel fails. */
     @Test
-    void aMacroStopsAtAMoveThatFailsAndReleasesTheKeysThatItPressed() {
+    void aMacroStopsAtACommandThatFailsAndReleasesTheKeysThatItPressed() {
         load("idle-mode.macro.x=+a -> +b @wheel-to.viewport-top +c -c -b");
         press("a");
         macroPlayer.update(0.01);
@@ -374,7 +374,7 @@ class CommandMacroMoveTest {
 
     /** The wheel of the combo fails 50 ms before the macro moves the mouse. */
     @Test
-    void aMoveThatFailedBeforeTheMoveOfAMacroDoesNotStopTheMacro() {
+    void aCommandThatFailedBeforeTheCommandOfAMacroDoesNotStopTheMacro() {
         load("idle-mode.wheel-to.viewport-top=+a",
                 "idle-mode.macro.x=+a -> wait-50 @move-to.target +b");
         press("a");
@@ -382,7 +382,7 @@ class CommandMacroMoveTest {
             macroPlayer.update(0.06);
         assertEquals(new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
                 timeline.getLast(), timeline.toString());
-        assertTrue(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
     }
 
     /** The macro of a still waits for 100 ms when the macro of x runs. */
@@ -415,15 +415,15 @@ class CommandMacroMoveTest {
 
     /** The combo of s runs during the wait: cd never comes. */
     @Test
-    void breakMacroDuringTheWaitOfAMacroStopsIt() {
-        load("idle-mode.macro.typing=+a -> 'ab' wait-100 'cd'", "idle-mode.break-macro=+s");
+    void stopMacrosDuringTheWaitOfAMacroStopsIt() {
+        load("idle-mode.macro.typing=+a -> 'ab' wait-100 'cd'", "idle-mode.stop.macros=+s");
         press("a");
         update(0.02);
         press("s");
         for (int updateIndex = 0; updateIndex < 10; updateIndex++)
             update(0.02);
         assertEquals(List.of(new StringMacroMove("ab"),
-                new RanCommand(new Command.BreakMacro(), Key.ofName("s"))), timeline);
+                new RanCommand(new Command.StopMacros(), Key.ofName("s"))), timeline);
     }
 
     /** The macro still runs during its wait, but only presses a key of mousemaster after it. */
@@ -584,12 +584,12 @@ class CommandMacroMoveTest {
 
     /** The part after wait-0 plays in the same update. */
     @Test
-    void aMacroThatBreakMacroStopsPlaysNoMoveAfterItsNextWait() {
-        load("idle-mode.macro.x=+a -> @break-macro wait-0 @to.other-mode",
+    void aMacroThatStopMacrosStopsPlaysNoMoveAfterItsNextWait() {
+        load("idle-mode.macro.x=+a -> @stop.macros wait-0 @to.other-mode",
                 "other-mode.to.idle-mode=+esc");
         press("a");
         macroPlayer.update(0.01);
-        assertEquals(List.of(new RanCommand(new Command.BreakMacro(), Key.ofName("a"))),
+        assertEquals(List.of(new RanCommand(new Command.StopMacros(), Key.ofName("a"))),
                 timeline);
     }
 

@@ -49,8 +49,8 @@ class VirtualKeyMacroTest {
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
-                else if (command instanceof Command.BreakMacro)
-                    macroPlayer.breakMacro();
+                else if (command instanceof Command.StopMacros)
+                    macroPlayer.stopMacros();
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null,
@@ -229,14 +229,14 @@ class VirtualKeyMacroTest {
     }
 
     @Test
-    void breakMacroReleasesTheKeysThatTheMacroInProgressPressedInMousemaster() {
+    void stopMacrosReleasesTheKeysThatTheMacroInProgressPressedInMousemaster() {
         load("virtual-keys=flag",
                 "idle-mode.macro.x=+f1 -> +leftshift #flag wait-1000 ~flag -leftshift",
                 "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
         submit("x");
         macroPlayer.update(0.01);
         assertEquals(Color.parse("#00FF00"), color());
-        macroPlayer.breakMacro();
+        macroPlayer.stopMacros();
         assertEquals(Color.parse("#FF0000"), color());
         assertEquals(List.of(osMove(Key.leftshift, true), osMove(Key.leftshift, false)),
                 sentMoves);

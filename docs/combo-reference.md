@@ -522,7 +522,7 @@ A virtual key has no OS side, so `+name` and `-name` mean the same thing here �
 
 Together those two lines are the toggle pattern: pressing z while it is released presses it, pressing z while it is pressed releases it.
 
-When a combo runs a macro and also switches the mode, the macro plays first, up to its first `wait`. Then the mode switches. So a virtual key that the macro presses is already pressed when the mode switches:
+When a combo runs a macro and also switches the mode, the macro runs first, up to its first `wait`. Then the mode switches. So a virtual key that the macro presses is already pressed when the mode switches:
 
 ```properties
 virtual-key.isheld=released
@@ -570,18 +570,19 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isidling`                 | The mouse is neither moving, wheeling, nor pressing a button.                                                     |
 | `isunhandledkeypressed`    | A key that is not part of any combo of the current mode is held.                                                  |
 | `isoverlayempty`           | The current mode's overlay has been computed and holds no hint. While the hints are on the [matches](configuration-reference.md#the-match), it is pressed only if the scan found no text. Only [accessibility UI hints](configuration-reference.md#accessibility-ui-hints), [vision UI hints](configuration-reference.md#vision-ui-hints) and [OCR UI hints](configuration-reference.md#ocr-ui-hints) can be empty. |
-| `isoverlayscanfailed`      | A [UI hint](configuration-reference.md#ui-hints) scan after the first one of the mode found no element, or failed. It is pressed until the next scan ends, or until a mode with another overlay or no overlay starts. |
+| `isscanfailed`             | A [UI hint](configuration-reference.md#ui-hints) scan after the first one of the mode found no element, or failed. It is pressed until the next scan ends, or until a mode with another overlay or no overlay starts. |
 | `isoverlaystale`           | A [UI hint](configuration-reference.md#ui-hints) overlay waits for the screen to be still after a wheel event, then until the next scan ends if the area changed. Also from a change of a quarter or more of the area after a click or a key, until the next scan ends. |
 | `isscreensettled`          | After a wheel event, a click, a key press that the app gets, or a move of the overlay area, the area of a [UI hint](configuration-reference.md#ui-hints) overlay settles: it is still, and it differs from the last scan. It is pressed until the next scan starts, the next wheel event, or a mode with another overlay or no overlay. |
 | `isscanning`               | A scan for the UI hints of the current mode's overlay runs: from the start of the scan until its hints show. A `ui-vision` or `ui-ocr` scan draws the layers that `isscanning` shows, then starts its capture. |
 | `israngelost`              | A scan of a `ui-ocr` overlay did not find the text of the target, and the other end of the [range](configuration-reference.md#the-range) went to the target. It stays pressed until the next press or release of a key of the keyboard. |
 | `istargetatlinestart`      | The target is on the first character of its line, in the text of a [`ui-ocr`](configuration-reference.md#ui-hints) overlay. An empty line is its first character. |
-| `ismovefailed`             | A move found no point to go to. A nudge by `cell` or `area` and a `nudge-wheel` can fail. So can a move of the target to a point of the text, and a cycle of the hints, the matches or the saved positions. It stays pressed until the next press or release of a key of the keyboard: usually the release of the key of the move. |
+| `iscommandfailed`          | A command found no point to go to: a nudge by `cell` or `area`, a `nudge-wheel`, a `wheel-to`, a move of the target to a point of the text, or a cycle of the hints, the matches or the saved positions. It stays pressed until the next press or release of a key of the keyboard: usually the release of the key of the command. |
 | `isoverlayareamoving`      | The overlay area of the current mode moves: an edge of the area moves or, with `area=active-window`, another window becomes active. A change of the content of the area does not press it. |
 | `ishotspotscentered`       | The [hotspots](configuration-reference.md#hotspots) are at the centers of their cells: both cell percents are 0.5, and no nudge or move took them away. The cell character offset is also 0. |
 | `ishotspotsmoving`         | mousemaster is moving the [hotspots](configuration-reference.md#hotspots) (`start-move-hotspots`). |
 | `ismultiplying`            | There is a [multiplier](configuration-reference.md#multiplier). |
-| `iscommandrunning`         | One of these runs: a move of the mouse, the target or the hotspots, a wheel scroll, a pressed mouse button, or a macro. [`stop.commands`](configuration-reference.md#other-mode-properties) and [`break-macro`](configuration-reference.md#macros) stop them. |
+| `iscommandrunning`         | One of these runs: a move of the mouse, the target or the hotspots, a wheel scroll, or a pressed mouse button. [`stop.commands`](configuration-reference.md#other-mode-properties) stops them. |
+| `ismacrorunning`           | A [macro](configuration-reference.md#macros) runs, or waits for its turn. [`stop.macros`](configuration-reference.md#macros) stops it. |
 | `isrecording`              | A [recording](configuration-reference.md#record-and-play) runs. |
 | `isplaying`                | A [`play`](configuration-reference.md#record-and-play) runs. |
 | `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
@@ -590,7 +591,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `iscomposing`              | A dead key waits for the key after it: from the press of the dead key to the press that ends it. |
 | `isfieldempty`             | The current mode has a [field](configuration-reference.md#registers), and the text of the field is empty. |
 | `isfieldinvalid`           | The text of the [field](configuration-reference.md#registers) is not empty and does not have its `field-syntax`. |
-| `ismatchtextempty`         | The current mode has no text to match: no [`match-pattern`](configuration-reference.md#the-match), or a pattern with no text. |
+| `ismatchpatternempty`      | The current mode has no text to match: no [`match-pattern`](configuration-reference.md#the-match), or a pattern with no text. |
 | `isnomatch`                | The [`match-pattern`](configuration-reference.md#the-match) has a text and no match in the text of the last scan. |
 | `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
@@ -619,11 +620,11 @@ that starts.
 ```properties
 idle-mode.stop.commands=+isenteringmode
 _indicator-mode.macro.releaseindicating=_{indicating} +isleavingmode -> ~indicating
-search-mode.break-combo-preparation=+isleavingmode
+search-mode.stop.combos=+isleavingmode
 ```
 
 The mode that starts sees the key event of the switch, so a combo can start in one mode and
-continue in the next. `break-combo-preparation` on `+isleavingmode` stops this at each switch out
+continue in the next. `stop.combos` on `+isleavingmode` stops this at each switch out
 of the mode: the key of the switch runs no combo of the next mode, and the next mode does not see
 its release. When a macro switches the mode with `@to.<mode>`, the mode that starts does not see
 the key that started the macro.
@@ -713,18 +714,18 @@ In this example:
 - Any key press that is part of a previous combo doesn't need to be specified again in subsequent combos.
 - As long as those keys remain pressed, they don't need to be specified in combos that don't care whether they are pressed.
 
-### Breaking combo preparation
+### Stopping the combos that started
 
-The `break-combo-preparation` property resets the combo preparation when a specified combo is matched. This forces subsequent combos to start fresh rather than continuing from the previous preparation.
+`stop.combos` stops the combos that started before its own combo completed: it clears the combo preparation. The next combos start from the next key.
 
 ```properties
 normal-mode.press.left=+a
 normal-mode.to.click-mode=+a
-normal-mode.break-combo-preparation=+a
+normal-mode.stop.combos=+a
 click-mode.release.left=+a -a
 ```
 
-With `break-combo-preparation=+a`, the preparation is reset after `+a` matches in normal-mode. In click-mode, the `+a -a` combo now requires the user to press `a` again then release it, because the previous `+a` was cleared from the preparation.
+With `stop.combos=+a`, the `+a` of normal-mode does not continue in click-mode. The `+a -a` combo of click-mode needs a new press and release of `a`.
 
 ---
 
@@ -881,14 +882,14 @@ Single tap F1 → b, double tap → c, triple tap → d. Each tap must happen wi
 idle-mode.macro.singletapf1=#!{f1}-200 +f1 -f1-200 -> +b -b
 idle-mode.macro.doubletapf1=#!{f1}-200 +f1 -f1-0-200 +f1 -f1-200 -> +c -c
 idle-mode.macro.tripletapf1=+f1 -f1-0-200 +f1 -f1-0-200 +f1 -f1 -> +d -d
-idle-mode.break-combo-preparation=+f1 -f1-0-200 +f1 -f1-0-200 +f1 -f1
+idle-mode.stop.combos=+f1 -f1-0-200 +f1 -f1-0-200 +f1 -f1
 ```
 
 Breakdown:
 - `#!{f1}-200`: leading wait, requires 200ms since the last F1 event. Prevents rapid re-triggering.
 - `-f1-0-200`: release F1 within 200ms (quick tap).
 - `-f1-200`: release F1, then wait at least 200ms. This is what makes the single and double tap combos wait before firing, giving the longer combos a chance to match.
-- `break-combo-preparation` on the triple tap resets the preparation so subsequent taps start fresh.
+- `stop.combos` on the triple tap stops the combos that started, so the next taps start fresh.
 
 ### Tap-dance (eager)
 
@@ -897,7 +898,7 @@ Fires on each tap immediately without waiting. Double tap deletes the output of 
 ```properties
 idle-mode.macro.eagersingletapf1=#!{f1}-200 +f1 -f1 -> +b -b
 idle-mode.macro.eagerdoubletapf1=#!{f1}-200 +f1 -f1-0-200 +f1 -f1 -> +backspace -backspace +c -c
-idle-mode.break-combo-preparation=+f1 -f1-0-200 +f1 -f1
+idle-mode.stop.combos=+f1 -f1-0-200 +f1 -f1
 ```
 
 The single tap fires immediately on release. If a second tap follows within 200ms, the double tap fires and sends backspace to delete the single tap's output before sending `c`.

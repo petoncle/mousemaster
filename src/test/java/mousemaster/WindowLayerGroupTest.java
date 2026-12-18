@@ -65,16 +65,16 @@ class WindowLayerGroupTest {
     @Test
     void aLayerBelowTheZOfTheOverlayIsDrawnBelowTheOverlay() {
         IndicatorConfiguration indicator = indicator(
-                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-1",
-                "idle-mode.b-indicator.follow=false");
+                "idle-mode.a-indicator.follows=false", "idle-mode.a-indicator.z=-1",
+                "idle-mode.b-indicator.follows=false");
         assertEquals("a-indicator | b-indicator", windowLayerGroups(indicator, Map.of(), 0));
     }
 
     @Test
     void theZOfTheOverlayMovesTheOverlay() {
         IndicatorConfiguration indicator = indicator(
-                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-1",
-                "idle-mode.b-indicator.follow=false");
+                "idle-mode.a-indicator.follows=false", "idle-mode.a-indicator.z=-1",
+                "idle-mode.b-indicator.follows=false");
         assertEquals("a-indicator+b-indicator | ", windowLayerGroups(indicator, Map.of(), 1));
         assertEquals(" | a-indicator+b-indicator", windowLayerGroups(indicator, Map.of(), -1));
     }
@@ -83,7 +83,7 @@ class WindowLayerGroupTest {
     void aLayerThatFollowsTheMouseIsOrderedByItsZLikeTheOthers() {
         IndicatorConfiguration indicator = indicator(
                 "idle-mode.mouse-indicator.z=1",
-                "idle-mode.a-indicator.follow=false",
+                "idle-mode.a-indicator.follows=false",
                 "idle-mode.below-indicator.z=-1");
         assertEquals("*below-indicator | a-indicator *mouse-indicator",
                 windowLayerGroups(indicator, Map.of(), 0));
@@ -92,15 +92,15 @@ class WindowLayerGroupTest {
     @Test
     void atEqualZALayerThatDoesNotFollowTheMouseIsAboveOneThatDoes() {
         IndicatorConfiguration indicator = indicator(
-                "idle-mode.a-indicator.follow=false", "idle-mode.mouse-indicator.z=0");
+                "idle-mode.a-indicator.follows=false", "idle-mode.mouse-indicator.z=0");
         assertEquals(" | *mouse-indicator a-indicator", windowLayerGroups(indicator, Map.of(), 0));
     }
 
     @Test
     void aCopyIsDrawnBelowTheLayersOfItsWindow() {
         IndicatorConfiguration indicator = indicator(
-                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-1",
-                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-1");
+                "idle-mode.a-indicator.follows=false", "idle-mode.a-indicator.z=-1",
+                "idle-mode.b-indicator.follows=false", "idle-mode.b-indicator.z=-1");
         assertEquals("copy of a-indicator,a-indicator+b-indicator | ",
                 windowLayerGroups(indicator, indicatorByCopyKey(indicator, "a-indicator"), 0));
     }
@@ -115,8 +115,8 @@ class WindowLayerGroupTest {
     @Test
     void aCopyWithAHigherZIsDrawnAboveALayer() {
         IndicatorConfiguration indicator = indicator(
-                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-1",
-                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-2");
+                "idle-mode.a-indicator.follows=false", "idle-mode.a-indicator.z=-1",
+                "idle-mode.b-indicator.follows=false", "idle-mode.b-indicator.z=-2");
         assertEquals("b-indicator copy of a-indicator,a-indicator | ",
                 windowLayerGroups(indicator, indicatorByCopyKey(indicator, "a-indicator"), 0));
     }
@@ -124,12 +124,12 @@ class WindowLayerGroupTest {
     private static List<WindowLayerGroup> burstWindowLayerGroups(
             boolean burstFollowsMouse, List<WindowLayerGroup> drawnWindowLayerGroups) {
         return IndicatorRenderer.windowLayerGroups(indicator(
-                "idle-mode.burst-indicator.follow=" + burstFollowsMouse,
+                "idle-mode.burst-indicator.follows=" + burstFollowsMouse,
                 "idle-mode.burst-indicator.z=" + (burstFollowsMouse ? -1 : 0),
-                "idle-mode.a-indicator.follow=false", "idle-mode.a-indicator.z=-2",
-                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=-1",
-                "idle-mode.c-indicator.follow=false", "idle-mode.c-indicator.z=-1",
-                "idle-mode.d-indicator.follow=false"),
+                "idle-mode.a-indicator.follows=false", "idle-mode.a-indicator.z=-2",
+                "idle-mode.b-indicator.follows=false", "idle-mode.b-indicator.z=-1",
+                "idle-mode.c-indicator.follows=false", "idle-mode.c-indicator.z=-1",
+                "idle-mode.d-indicator.follows=false"),
                 Map.of(), drawnWindowLayerGroups, Map.of(), Map.of(), 0);
     }
 

@@ -103,10 +103,12 @@ public class ConfigurationParser {
              .nudgeDistance(1d)
              .nudgeUnit(NudgeUnit.PIXEL)
              .nudgeScrollsAtLastCell(false)
-             .nudgeLeavesBlockAtLastCell(false);
+             .nudgeLeavesBlockAtLastCell(false)
+             .follows(Follows.TARGET);
         MovementConfigurationBuilder target = new MovementConfigurationBuilder();
         target.smoothJumpEnabled(false)
-              .smoothJumpVelocity(0d);
+              .smoothJumpVelocity(0d)
+              .follows(Follows.NONE);
         extendMovement(target, mouse);
         HotspotConfigurationBuilder hotspots = new HotspotConfigurationBuilder();
         hotspots.cellXPercent(0.5)
@@ -122,9 +124,7 @@ public class ConfigurationParser {
         HintMeshConfigurationBuilder hintMesh = defaultHintMesh();
         // The deprecated grid's defaults.
         HintMeshConfigurationBuilder gridHintMesh = defaultHintMesh();
-        gridHintMesh.visible(false)
-                    .mouseFollowsTarget(false)
-                    .targetFollows(TargetFollows.NONE);
+        gridHintMesh.visible(false);
         gridHintMesh.type().gridShape(AnyScreenFilter.ANY_SCREEN_FILTER)
                     .cellSizingType(HintCellSizing.HintCellSizingType.FIT)
                     .maxRowCount(2)
@@ -155,7 +155,7 @@ public class ConfigurationParser {
              .position(IndicatorPosition.PointIndicatorPosition.MOUSE)
              .positionAnchor(PositionAnchor.POINT)
              .endPositionAnchor(PositionAnchor.POINT)
-             .follow(true);
+             .follows(true);
         layer.area()
              .widthPercent(1d)
              .heightPercent(1d)
@@ -236,9 +236,7 @@ public class ConfigurationParser {
                 new HintMeshConfigurationBuilder();
         hintMesh.enabled(false)
                 .visible(true)
-                .excludeFromCapture(false)
-                .mouseFollowsTarget(true)
-                .targetFollows(TargetFollows.NONE);
+                .excludeFromCapture(false);
         hintMesh.keys(AnyScreenFilter.ANY_SCREEN_FILTER)
                 .selectionKeys(List.of())
                 .rowKeyOffset(0);
@@ -357,7 +355,7 @@ public class ConfigurationParser {
         hintMesh.eatUnusedSelectionKeys(true);
         hintMesh.filter(HintFilter.NONE);
         hintMesh.cycleWrapEnabled(false);
-        hintMesh.bufferKeyEventsDuringScan(false);
+        hintMesh.bufferKeyEventsUntilScan(false);
         hintMesh.rangeEnabled(false);
         hintMesh.rangeUnit(TextObject.CHARACTER);
         hintMesh.rangeRectangleEnabled(false);
@@ -460,10 +458,12 @@ public class ConfigurationParser {
         properties = desugarIndicatorStates(properties);
         properties = desugarIndicatorAndZoomKeys(properties);
         properties = desugarMouseMovement(desugarGrid(properties));
-        properties = desugarFollowsBooleans(properties);
+        properties = desugarOverlayFollows(properties);
         properties = desugarPositionHistoryAndAnimationCommands(properties);
         properties = desugarOverlaySelect(properties);
         properties = desugarStopCommandsFromPreviousMode(properties);
+        properties = desugarBreakCommands(properties);
+        properties = desugarHistoryMaxSize(properties);
         ForcedActiveAndConfigurationKeyboardLayouts
                 forcedActiveAndConfigurationKeyboardLayouts = parseForcedAndConfigurationLayouts(properties);
         KeyboardLayout activeKeyboardLayout =
@@ -574,7 +574,7 @@ public class ConfigurationParser {
             }
             else if (propertyKey.equals("max-position-history-size")) {
                 throw new IllegalArgumentException(
-                        "max-position-history-size has been deprecated and removed: use position-history.max-size instead");
+                        "max-position-history-size has been deprecated and removed: use position-history.max-count instead");
             }
             else if (isHistoryProperty(propertyKey)) {
                 int dotIndex = propertyKey.indexOf('.');
@@ -739,13 +739,17 @@ public class ConfigurationParser {
         for (Map.Entry<PropertyKey, Property<?>> entry : propertyByKey.entrySet())
             extendProperty(defaultPropertyByName.get(entry.getKey().propertyName()),
                     entry.getValue());
-        // A mode that uses the deprecated grid, and has no hint, shows the grid as its hint.
+        // A mode that uses the deprecated grid, and has no hint, shows the grid as its hint. Its
+        // mouse does not follow the target.
         for (ModeBuilder mode : modeByName.values()) {
             if (mode.hintMesh.builder.enabled() ||
                 !mode.grid.builder.enabled() && !usesGridCommands(mode))
                 continue;
             mode.grid.builder.enabled(true);
             mode.hintMesh = mode.grid;
+            if (!mode.mouse.setPropertyPaths.contains(
+                    new ModePropertyPath(List.of("mouse", "follows"))))
+                mode.mouse.builder.follows(Follows.NONE);
         }
         IndicatorLayerConfigurationBuilder defaultLayer =
                 ((IndicatorConfigurationBuilder) defaultPropertyByName.get("indicator").builder)
@@ -1159,12 +1163,12 @@ public class ConfigurationParser {
             Map.entry("fade-animation-enabled", "fade-enabled"),
             Map.entry("fade-animation-duration-millis", "fade-duration-millis"));
 
-    private static final Map<String, List<String>> HINT_PROPERTIES_BY_SYNCHRONIZATION = Map.of(
+    private static final Map<String, List<String>> MODE_PROPERTIES_BY_SYNCHRONIZATION = Map.of(
             "mouse-follows-grid-center",
-            List.of("mouse-follows=target", "target-follows=overlay-center"),
+            List.of("mouse.follows=target", "target.follows=overlay-center"),
             "mouse-and-grid-center-unsynchronized",
-            List.of("mouse-follows=none", "target-follows=none"),
-            "grid-center-follows-mouse", List.of("area-center=mouse"));
+            List.of("mouse.follows=none", "target.follows=none"),
+            "grid-center-follows-mouse", List.of("overlay.area-center=mouse"));
 
     private static boolean usesGridCommands(ModeBuilder mode) {
         Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
@@ -1347,6 +1351,82 @@ public class ConfigurationParser {
         return desugared;
     }
 
+    private static final Map<String, String> STOP_COMMAND_BY_DEPRECATED_COMMAND = Map.of(
+            "break-macro", "stop.macros",
+            "break-combo-preparation", "stop.combos");
+    private static final Pattern deprecatedMacroBreakCommandPattern =
+            Pattern.compile("(?<![\\w-])@(break-macro|break-combo-preparation)(?![\\w-])");
+
+    /**
+     * Rewrites the deprecated break commands as stop commands, in the key and the output of a
+     * macro: a-mode.break-macro=+x becomes a-mode.stop.macros=+x. A reference to a break command
+     * takes the combo of the line that it references: a reference copies all the stop commands.
+     */
+    private static List<String> desugarBreakCommands(List<String> properties) {
+        Map<String, String> valueByKey = new HashMap<>();
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            if (lineMatcher.matches())
+                valueByKey.put(lineMatcher.group(1).strip(), lineMatcher.group(2).strip());
+        }
+        List<String> desugared = new ArrayList<>(properties.size());
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            if (!lineMatcher.matches() || !property.contains("break-")) {
+                desugared.add(property);
+                continue;
+            }
+            String propertyKey = lineMatcher.group(1).strip();
+            String key = propertyKey;
+            String value = lineMatcher.group(2).strip();
+            Matcher keyMatcher = modeKeyPattern.matcher(propertyKey);
+            if (keyMatcher.matches() && keyMatcher.group(5) == null &&
+                STOP_COMMAND_BY_DEPRECATED_COMMAND.containsKey(keyMatcher.group(3))) {
+                String stopCommand = STOP_COMMAND_BY_DEPRECATED_COMMAND.get(keyMatcher.group(3));
+                key = keyMatcher.group(1) + "." + stopCommand;
+                logger.warn(propertyKey + " has been deprecated: use " + key + " instead");
+                Set<String> referencedKeys = new HashSet<>();
+                while (isReference(value, keyMatcher.group(3)) && referencedKeys.add(value)) {
+                    if (!valueByKey.containsKey(value))
+                        throw new IllegalArgumentException(
+                                propertyKey + "=" + value + ": " + value + " is not set");
+                    value = valueByKey.get(value);
+                }
+            }
+            value = deprecatedMacroBreakCommandPattern.matcher(value).replaceAll(match -> {
+                String stopCommand = "@" + STOP_COMMAND_BY_DEPRECATED_COMMAND.get(match.group(1));
+                logger.warn(match.group() + " in " + propertyKey +
+                            " has been deprecated: use " + stopCommand + " instead");
+                return stopCommand;
+            });
+            desugared.add(key + "=" + value);
+        }
+        return desugared;
+    }
+
+    private static boolean isReference(String value, String commandName) {
+        Matcher valueMatcher = modeKeyPattern.matcher(value);
+        return valueMatcher.matches() && valueMatcher.group(5) == null &&
+               commandName.equals(valueMatcher.group(3));
+    }
+
+    /** Rewrites the deprecated max-size: a-position-history.max-size=4 becomes max-count=4. */
+    private static List<String> desugarHistoryMaxSize(List<String> properties) {
+        List<String> desugared = new ArrayList<>(properties.size());
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            String propertyKey = lineMatcher.matches() ? lineMatcher.group(1).strip() : "";
+            if (!propertyKey.endsWith(".max-size") || !isHistoryProperty(propertyKey)) {
+                desugared.add(property);
+                continue;
+            }
+            String key = propertyKey.replaceFirst("\\.max-size$", ".max-count");
+            logger.warn(propertyKey + " has been deprecated: use " + key + " instead");
+            desugared.add(key + "=" + lineMatcher.group(2).strip());
+        }
+        return desugared;
+    }
+
     private static final Pattern screenCenterKeyPattern =
             Pattern.compile("[^.]+-mode\\.(.+\\.area-center|zoom\\.center|[^.]+\\.(end-)?position)");
     private static final Pattern screenCenterPattern =
@@ -1452,7 +1532,7 @@ public class ConfigurationParser {
     }
 
     private static final Map<String, String> INDICATOR_KEY_BY_DEPRECATED_KEY =
-            Map.of("follow-mouse", "follow");
+            Map.of("follow-mouse", "follows", "follow", "follows");
 
     private static final Map<String, String> ZOOM_KEY_BY_DEPRECATED_KEY = Map.of(
             "animation-enabled", "transition-enabled",
@@ -1460,8 +1540,8 @@ public class ConfigurationParser {
             "animation-duration-millis", "transition-duration-millis");
 
     /**
-     * Rewrites the deprecated indicator and zoom keys: a-mode.indicator.follow-mouse=false
-     * becomes a-mode.indicator.follow=false, and a-mode.zoom.animation-enabled=true becomes
+     * Rewrites the deprecated indicator and zoom keys: a-mode.indicator.follow=false becomes
+     * a-mode.indicator.follows=false, and a-mode.zoom.animation-enabled=true becomes
      * a-mode.zoom.transition-enabled=true.
      */
     private static List<String> desugarIndicatorAndZoomKeys(List<String> properties) {
@@ -1513,14 +1593,17 @@ public class ConfigurationParser {
                 desugared.add(property);
             }
             else if (key.equals("synchronization") &&
-                     HINT_PROPERTIES_BY_SYNCHRONIZATION.containsKey(value)) {
-                List<String> hintProperties = HINT_PROPERTIES_BY_SYNCHRONIZATION.get(value);
+                     MODE_PROPERTIES_BY_SYNCHRONIZATION.containsKey(value)) {
+                List<String> modeProperties = MODE_PROPERTIES_BY_SYNCHRONIZATION.get(value);
                 logger.warn(propertyKey + " has been deprecated: use " +
-                            hintProperties.stream()
-                                          .map(hintProperty -> overlayKey + "." + hintProperty)
+                            modeProperties.stream()
+                                          .map(modeProperty -> keyMatcher.group(1) + "." +
+                                                               modeProperty)
                                           .collect(Collectors.joining(" and ")) + " instead");
-                for (String hintProperty : hintProperties)
-                    desugared.add(gridKey + "." + hintProperty);
+                for (String modeProperty : modeProperties)
+                    desugared.add(modeProperty.startsWith("overlay.") ?
+                            gridKey + modeProperty.substring("overlay".length()) :
+                            keyMatcher.group(1) + "." + modeProperty);
             }
             else if (HINT_KEY_BY_GRID_KEY.containsKey(key)) {
                 logger.warn(propertyKey + " has been deprecated: use " + overlayKey + "." +
@@ -1540,9 +1623,9 @@ public class ConfigurationParser {
             "mouse-follows-hint-grid-center)(?![\\w-])");
 
     /**
-     * Rewrites the deprecated mouse-movement as mouse-follows and target-follows, in each branch
-     * of a mutation: a-mode.overlay.mouse-movement=no-movement becomes
-     * a-mode.overlay.mouse-follows=none and a-mode.overlay.target-follows=none.
+     * Rewrites the deprecated mouse-movement as mouse.follows and target.follows, in each branch
+     * of a mutation: a-mode.overlay.mouse-movement=no-movement becomes a-mode.mouse.follows=none
+     * and a-mode.target.follows=none.
      */
     private static List<String> desugarMouseMovement(List<String> properties) {
         List<String> desugared = new ArrayList<>(properties.size());
@@ -1555,16 +1638,16 @@ public class ConfigurationParser {
                 desugared.add(property);
                 continue;
             }
-            String overlayKey = keyMatcher.group(1) + ".overlay";
+            String modeName = keyMatcher.group(1);
             logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " +
-                        overlayKey + ".mouse-follows and " + overlayKey +
-                        ".target-follows instead");
+                        modeName + ".mouse.follows and " + modeName +
+                        ".target.follows instead");
             String value = lineMatcher.group(2).strip();
-            desugared.add(overlayKey + ".mouse-follows=" +
+            desugared.add(modeName + ".mouse.follows=" +
                           mouseMovementPattern.matcher(value).replaceAll(
                                   movement -> movement.group().equals("no-movement") ? "none" :
                                           "target"));
-            desugared.add(overlayKey + ".target-follows=" +
+            desugared.add(modeName + ".target.follows=" +
                           mouseMovementPattern.matcher(value).replaceAll(
                                   movement -> movement.group().endsWith("-center") ?
                                           "overlay-center" : "none"));
@@ -1573,28 +1656,38 @@ public class ConfigurationParser {
     }
 
     private static final Map<String, String> FOLLOWS_KEY_BY_DEPRECATED_KEY = Map.of(
-            "mouse-follows-target", "mouse-follows",
-            "target-follows-overlay-center", "target-follows");
+            "mouse-follows", "mouse.follows",
+            "target-follows", "target.follows",
+            "mouse-follows-target", "mouse.follows",
+            "target-follows-overlay-center", "target.follows");
 
     /**
-     * Rewrites the deprecated follows booleans, in each branch of a mutation:
-     * a-mode.overlay.mouse-follows-target=false becomes a-mode.overlay.mouse-follows=none.
+     * Rewrites the deprecated follows of the overlay, in each branch of a mutation:
+     * a-mode.overlay.mouse-follows=none becomes a-mode.mouse.follows=none, and
+     * a-mode.overlay.mouse-follows-target=false becomes a-mode.mouse.follows=none.
      */
-    private static List<String> desugarFollowsBooleans(List<String> properties) {
+    private static List<String> desugarOverlayFollows(List<String> properties) {
         List<String> desugared = new ArrayList<>(properties.size());
         for (String property : properties) {
             Matcher lineMatcher = propertyLinePattern.matcher(property);
             Matcher keyMatcher = modeKeyPattern.matcher(
                     lineMatcher.matches() ? lineMatcher.group(1).strip() : "");
             if (!keyMatcher.matches() || keyMatcher.group(7) != null ||
-                !"overlay".equals(keyMatcher.group(3)) || keyMatcher.group(5) == null ||
+                !"overlay".equals(keyMatcher.group(3)) && !"grid".equals(keyMatcher.group(3)) ||
+                keyMatcher.group(5) == null ||
                 !FOLLOWS_KEY_BY_DEPRECATED_KEY.containsKey(keyMatcher.group(5))) {
                 desugared.add(property);
                 continue;
             }
             String deprecatedKey = keyMatcher.group(5);
-            String key = keyMatcher.group(1) + ".overlay." +
+            String key = keyMatcher.group(1) + "." +
                          FOLLOWS_KEY_BY_DEPRECATED_KEY.get(deprecatedKey);
+            if (List.of("mouse-follows", "target-follows").contains(deprecatedKey)) {
+                logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " + key +
+                            " instead");
+                desugared.add(key + "=" + lineMatcher.group(2).strip());
+                continue;
+            }
             String followed = deprecatedKey.equals("mouse-follows-target") ? "target" :
                     "overlay-center";
             logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " + key + "=" +
@@ -2072,7 +2165,7 @@ public class ConfigurationParser {
                     throw new IllegalArgumentException(
                             "Invalid target property key");
                 else {
-                    ModePropertyHandler handler = movementHandler(
+                    ModePropertyHandler handler = targetHandler(
                             new ModePropertyPath(List.of("target")),
                             mode.target.builder, keyMatcher.group(group4));
                     if (handler == null)
@@ -2191,10 +2284,11 @@ public class ConfigurationParser {
                             boolean moveMouse = Boolean.parseBoolean(propertyValue);
                             logger.warn(
                                     propertyKey + " has been deprecated: use " +
-                                    modeName + ".overlay.mouse-follows=" +
+                                    modeName + ".mouse.follows=" +
                                     (moveMouse ? "target" : "none") + " instead");
-                            if (hintMesh.builder.mouseFollowsTarget() == null)
-                                hintMesh.builder.mouseFollowsTarget(moveMouse);
+                            if (mode.mouse.builder.follows() == null)
+                                mode.mouse.builder.follows(
+                                        moveMouse ? Follows.TARGET : Follows.NONE);
                         }
                         case "mode-after-selection" -> {
                             String modeAfterSelection = propertyValue;
@@ -2205,11 +2299,11 @@ public class ConfigurationParser {
                                     propertyKey + " has been deprecated: use " +
                                     modeName + ".to." + modeAfterSelection +
                                     "=<combo> instead, along with " + modeName +
-                                    ".break-combo-preparation=<combo>");
+                                    ".stop.combos=<combo>");
                         }
                         case "swallow-hint-end-key-press" -> {
                             throw new IllegalArgumentException(
-                                    "hint.swallow-hint-end-key-press has been deprecated and removed: use break-combo-preparation instead");
+                                    "hint.swallow-hint-end-key-press has been deprecated and removed: use stop.combos instead");
                         }
                         case "save-position-after-selection" -> {
                             throw new IllegalArgumentException(
@@ -2816,7 +2910,7 @@ public class ConfigurationParser {
             Map<String, String> propertyKeyBySetting, Map<String, String> propertyValueByKey) {
         String register = null;
         MatchSyntax syntax = MatchSyntax.LITERAL;
-        MatchCase matchCase = MatchCase.LETTER;
+        MatchCase matchCase = MatchCase.SMART;
         Area area = null;
         double cellXPercent = 0.5;
         double cellYPercent = 0.5;
@@ -3078,7 +3172,7 @@ public class ConfigurationParser {
     }
 
     /**
-     * Matches a root history property, e.g. browser-position-history.max-size.
+     * Matches a root history property, e.g. browser-position-history.max-count.
      */
     private static boolean isHistoryProperty(String propertyKey) {
         int dotIndex = propertyKey.indexOf('.');
@@ -3546,7 +3640,16 @@ public class ConfigurationParser {
         return switch (key) {
             case "smooth-jump-enabled" -> ModePropertyHandler.of(prefix.append("smoothJumpEnabled"), v -> Boolean.parseBoolean(v), v -> mouse.smoothJumpEnabled(v));
             case "smooth-jump-velocity" -> ModePropertyHandler.of(prefix.append("smoothJumpVelocity"), v -> parseDouble(v, false, 0, Double.MAX_VALUE), v -> mouse.smoothJumpVelocity(v));
+            case "follows" -> ModePropertyHandler.of(prefix.append("follows"), v -> parseMouseFollows("mouse.follows", v), v -> mouse.follows(v));
             default -> movementHandler(prefix, mouse, key);
+        };
+    }
+
+    private static ModePropertyHandler targetHandler(
+            ModePropertyPath prefix, MovementConfigurationBuilder target, String key) {
+        return switch (key) {
+            case "follows" -> ModePropertyHandler.of(prefix.append("follows"), v -> parseTargetFollows("target.follows", v), v -> target.follows(v));
+            default -> movementHandler(prefix, target, key);
         };
     }
 
@@ -3743,7 +3846,7 @@ public class ConfigurationParser {
             case "area-left-inset" -> ModePropertyHandler.of(prefix.append("area", "size", "leftInset"), v -> parseDouble(v, true, -10_000, 10_000), v -> layer.area().leftInset(v));
             case "area-right-inset" -> ModePropertyHandler.of(prefix.append("area", "size", "rightInset"), v -> parseDouble(v, true, -10_000, 10_000), v -> layer.area().rightInset(v));
             case "area-center" -> ModePropertyHandler.of(prefix.append("area", "center"), v -> parseAreaCenter(layerName + ".area-center", v), v -> layer.area().center(v));
-            case "follow" -> ModePropertyHandler.of(prefix.append("follow"), v -> Boolean.parseBoolean(v), v -> layer.follow(v));
+            case "follows" -> ModePropertyHandler.of(prefix.append("follows"), v -> Boolean.parseBoolean(v), v -> layer.follows(v));
             // @formatter:on
             default -> null;
         };
@@ -3829,14 +3932,12 @@ public class ConfigurationParser {
             case "enabled" -> ModePropertyHandler.of(prefix.append("enabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.enabled(v));
             case "visible" -> ModePropertyHandler.of(prefix.append("visible"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.visible(v));
             case "exclude-from-capture" -> ModePropertyHandler.of(prefix.append("excludeFromCapture"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.excludeFromCapture(v));
-            case "mouse-follows" -> ModePropertyHandler.of(prefix.append("mouseFollowsTarget"), v -> parseMouseFollows("overlay.mouse-follows", v), v -> hintMeshBuilder.mouseFollowsTarget(v));
-            case "target-follows" -> ModePropertyHandler.of(prefix.append("targetFollows"), v -> parseTargetFollows("overlay.target-follows", v), v -> hintMeshBuilder.targetFollows(v));
             case "saved-hints" -> ModePropertyHandler.of(prefix.append("savedPositionHistory"), v -> positionHistoryName("overlay.saved-hints", v, positionHistoryNames), v -> hintMeshBuilder.savedPositionHistory(v));
             case "eat-unused-selection-keys" -> ModePropertyHandler.of(prefix.append("eatUnusedSelectionKeys"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.eatUnusedSelectionKeys(v));
             case "match-pattern" -> ModePropertyHandler.of(prefix.append("matchPattern"), v -> patternName("overlay.match-pattern", v, patternNames), v -> hintMeshBuilder.matchPattern(v));
             case "filter" -> ModePropertyHandler.of(prefix.append("filter"), v -> HintFilter.fromString(v), v -> hintMeshBuilder.filter(v));
             case "cycle-wrap-enabled" -> ModePropertyHandler.of(prefix.append("cycleWrapEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.cycleWrapEnabled(v));
-            case "buffer-key-events-during-scan" -> ModePropertyHandler.of(prefix.append("bufferKeyEventsDuringScan"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.bufferKeyEventsDuringScan(v));
+            case "buffer-key-events-until-scan" -> ModePropertyHandler.of(prefix.append("bufferKeyEventsUntilScan"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.bufferKeyEventsUntilScan(v));
             case "range-enabled" -> ModePropertyHandler.of(prefix.append("rangeEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeEnabled(v));
             case "range-unit" -> ModePropertyHandler.of(prefix.append("rangeUnit"), v -> parseRangeUnit("overlay.range-unit", v), v -> hintMeshBuilder.rangeUnit(v));
             case "range-rectangle-enabled" -> ModePropertyHandler.of(prefix.append("rangeRectangleEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeRectangleEnabled(v));
@@ -4717,25 +4818,25 @@ public class ConfigurationParser {
         return source;
     }
 
-    private static boolean parseMouseFollows(String propertyKey, String propertyValue) {
+    private static Follows parseMouseFollows(String propertyKey, String propertyValue) {
         return switch (propertyValue) {
-            case "target" -> true;
-            case "none" -> false;
+            case "target" -> Follows.TARGET;
+            case "none" -> Follows.NONE;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " + List.of("target", "none"));
         };
     }
 
-    private static TargetFollows parseTargetFollows(String propertyKey, String propertyValue) {
+    private static Follows parseTargetFollows(String propertyKey, String propertyValue) {
         return switch (propertyValue) {
-            case "none" -> TargetFollows.NONE;
-            case "overlay-center" -> TargetFollows.OVERLAY_CENTER;
-            case "next-match" -> TargetFollows.NEXT_MATCH;
-            case "previous-match" -> TargetFollows.PREVIOUS_MATCH;
-            case "text" -> TargetFollows.TEXT;
-            case "wheel" -> TargetFollows.WHEEL;
-            case "page" -> TargetFollows.PAGE;
+            case "none" -> Follows.NONE;
+            case "overlay-center" -> Follows.OVERLAY_CENTER;
+            case "next-match" -> Follows.NEXT_MATCH;
+            case "previous-match" -> Follows.PREVIOUS_MATCH;
+            case "text" -> Follows.TEXT;
+            case "wheel" -> Follows.WHEEL;
+            case "page" -> Follows.PAGE;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " + List.of("none", "overlay-center", "next-match",
@@ -4852,24 +4953,30 @@ public class ConfigurationParser {
                                                              String propertyName,
                                                              boolean fieldHistory,
                                                              HistoryConfiguration history) {
-        int maxSize = history.maxSize();
+        int maxCount = history.maxCount();
         Isolation isolation = history.isolation();
         boolean followsText = history.followsText();
         boolean cycleWrapEnabled = history.cycleWrapEnabled();
-        if (propertyName.equals("max-size"))
-            maxSize = parseUnsignedInteger(propertyValue, 1, 100);
+        if (propertyName.equals("max-count"))
+            maxCount = parseUnsignedInteger(propertyValue, 1, 100);
         else if (propertyName.equals("isolation"))
             isolation = parseIsolation(propertyKey, propertyValue, fieldHistory ?
                     List.of(Isolation.NONE, Isolation.ACTIVE_APP) : List.of(Isolation.values()));
-        else if (propertyName.equals("follows-text") && !fieldHistory)
-            followsText = Boolean.parseBoolean(propertyValue);
+        else if (propertyName.equals("follows") && !fieldHistory)
+            followsText = switch (propertyValue) {
+                case "text" -> true;
+                case "none" -> false;
+                default -> throw new IllegalArgumentException(
+                        "Invalid property value in " + propertyKey + "=" + propertyValue +
+                        ": should be one of [text, none]");
+            };
         else if (propertyName.equals("cycle-wrap-enabled") && !fieldHistory)
             cycleWrapEnabled = Boolean.parseBoolean(propertyValue);
         else
             throw new IllegalArgumentException(
                     "Invalid " + (fieldHistory ? "field" : "position") +
                     " history property key " + propertyKey);
-        return new HistoryConfiguration(maxSize, isolation, followsText, cycleWrapEnabled);
+        return new HistoryConfiguration(maxCount, isolation, followsText, cycleWrapEnabled);
     }
 
     private static Isolation parseIsolation(String propertyKey, String propertyValue,
@@ -4924,6 +5031,8 @@ public class ConfigurationParser {
             builder.nudgeScrollsAtLastCell(parent.nudgeScrollsAtLastCell());
         if (builder.nudgeLeavesBlockAtLastCell() == null)
             builder.nudgeLeavesBlockAtLastCell(parent.nudgeLeavesBlockAtLastCell());
+        if (builder.follows() == null)
+            builder.follows(parent.follows());
     }
 
     private static void extendVelocity(
@@ -5230,12 +5339,16 @@ public class ConfigurationParser {
                     new CyclePreviousCompletion(checkedFieldHistoryName(propertyName, argument));
             case "start" -> new StartAnimation(
                     checkedAnimationName(propertyName, argument, animationConfigurationByName));
-            case "stop" -> "commands".equals(argument) ? new StopCommands() : new StopAnimation(
-                    checkedAnimationName(propertyName, argument, animationConfigurationByName));
+            case "stop" -> switch (argument) {
+                case "commands" -> new StopCommands();
+                case "macros" -> new StopMacros();
+                case "combos" -> new StopCombos();
+                case null, default -> new StopAnimation(
+                        checkedAnimationName(propertyName, argument, animationConfigurationByName));
+            };
             case "select" -> new SelectHintKey();
             case "deselect" -> new DeselectHintKey();
             case "deselect-all" -> new DeselectAllHintKeys();
-            case "break-combo-preparation" -> new BreakComboPreparation();
             case "scan" -> new Scan();
             case "write" -> switch (argument) {
                 case "multiplier" -> new WriteMultiplier();
@@ -5243,7 +5356,6 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid write property key");
             };
-            case "break-macro" -> new BreakMacro();
             case "move-caret-to" ->
                     namedCommand(caretPointCommandByName, propertyName, argument);
             case "move-range-to" ->
@@ -5565,10 +5677,6 @@ public class ConfigurationParser {
                     builder.visible(parent.visible());
                 if (builder.excludeFromCapture() == null)
                     builder.excludeFromCapture(parent.excludeFromCapture());
-                if (builder.mouseFollowsTarget() == null)
-                    builder.mouseFollowsTarget(parent.mouseFollowsTarget());
-                if (builder.targetFollows() == null)
-                    builder.targetFollows(parent.targetFollows());
                 if (builder.type().type() == null)
                     builder.type().type(parent.type().type());
                 builder.type().area().extend(parent.type().area());
@@ -5989,8 +6097,8 @@ public class ConfigurationParser {
                     builder.filter(parent.filter());
                 if (builder.cycleWrapEnabled() == null)
                     builder.cycleWrapEnabled(parent.cycleWrapEnabled());
-                if (builder.bufferKeyEventsDuringScan() == null)
-                    builder.bufferKeyEventsDuringScan(parent.bufferKeyEventsDuringScan());
+                if (builder.bufferKeyEventsUntilScan() == null)
+                    builder.bufferKeyEventsUntilScan(parent.bufferKeyEventsUntilScan());
                 if (builder.rangeEnabled() == null)
                     builder.rangeEnabled(parent.rangeEnabled());
                 if (builder.rangeUnit() == null)
@@ -6208,8 +6316,8 @@ public class ConfigurationParser {
                 "toggle-save", "clear",
                 "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
                 "cycle-next-completion",
-                "cycle-previous-completion", "start", "stop", "break-combo-preparation", "scan",
-                "write", "break-macro", "move-caret-to", "move-field-range-to", "delete-field-to",
+                "cycle-previous-completion", "start", "stop", "scan",
+                "write", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
                 "complete", "open", "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording", "play",

@@ -70,6 +70,11 @@ class OverlayEmptyVirtualKeyTest {
             }
 
             @Override
+            public boolean macroRunning() {
+                return false;
+            }
+
+            @Override
             public boolean mouseJumping() {
                 return false;
             }

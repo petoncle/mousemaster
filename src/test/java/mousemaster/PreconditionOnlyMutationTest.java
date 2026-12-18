@@ -58,13 +58,18 @@ class PreconditionOnlyMutationTest {
                     }
 
                     @Override
-                    public boolean matchTextEmpty() {
+                    public boolean matchPatternEmpty() {
                         return false;
                     }
                 };
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
             @Override
             public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
+            public boolean macroRunning() {
                 return false;
             }
         };

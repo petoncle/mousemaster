@@ -102,7 +102,7 @@ class MarkSequenceTest {
     void aSaveOrAClearDuringTheScrollOfAJumpDoesNotStopIt() throws IOException {
         for (String key : List.of("f8", "f9")) {
             MousemasterHarness harness = open(page, 10, 5, """
-                    vim-mode.overlay.buffer-key-events-during-scan=false
+                    vim-mode.overlay.buffer-key-events-until-scan=false
                     vim-mode.save.vim-jump-position-history=+f8
                     vim-mode.clear.vim-jump-position-history=+f9
                     """);

@@ -5,13 +5,13 @@ import java.util.List;
 
 public class FieldHistory {
 
-    private final int maxSize;
+    private final int maxCount;
     private final List<String> texts = new ArrayList<>();
     private String cycleStartText;
     private String cycledText;
 
-    public FieldHistory(int maxSize) {
-        this.maxSize = maxSize;
+    public FieldHistory(int maxCount) {
+        this.maxCount = maxCount;
     }
 
     public List<String> texts() {
@@ -23,7 +23,7 @@ public class FieldHistory {
             return;
         texts.remove(text);
         texts.add(text);
-        if (texts.size() > maxSize)
+        if (texts.size() > maxCount)
             texts.removeFirst();
         cycleStartText = null;
     }

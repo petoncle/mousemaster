@@ -36,7 +36,7 @@ class WheelNudge {
     private final boolean forward;
     private final App app;
     private final Rectangle windowRectangle;
-    private TargetFollows targetFollows;
+    private Follows targetFollows;
     private DesktopCapture windowCapture;
     private final double allowedErrorPixelCount;
     private final NotchRounding notchRounding;
@@ -53,7 +53,7 @@ class WheelNudge {
     private boolean measured = true;
 
     WheelNudge(boolean horizontal, boolean forward, App app, Rectangle windowRectangle,
-               TargetFollows targetFollows, double askedPixelCount, WheelRatio confirmedRatio,
+               Follows targetFollows, double askedPixelCount, WheelRatio confirmedRatio,
                WheelRatio unconfirmedRatio, double estimatedUnitPixelCount,
                double allowedErrorPixelCount, NotchRounding notchRounding) {
         this.horizontal = horizontal;
@@ -195,11 +195,11 @@ class WheelNudge {
         return windowRectangle;
     }
 
-    TargetFollows targetFollows() {
+    Follows targetFollows() {
         return targetFollows;
     }
 
-    void setTargetFollows(TargetFollows targetFollows) {
+    void setTargetFollows(Follows targetFollows) {
         this.targetFollows = targetFollows;
     }
 

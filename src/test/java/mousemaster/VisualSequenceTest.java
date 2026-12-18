@@ -441,7 +441,7 @@ class VisualSequenceTest {
 
     @Test
     void moveToRangeEndMovesOnlyAMouseThatDoesNotFollowTheTarget() throws IOException {
-        MousemasterHarness harness = openWithLine("vim-visual-mode.overlay.mouse-follows=none\n" +
+        MousemasterHarness harness = openWithLine("vim-visual-mode.mouse.follows=none\n" +
                                                   "vim-visual-mode.move-to.range-end=+f12");
         harness.keys("v l l o f12");
         assertEquals(new Point(75, 10), harness.mouse());

@@ -96,7 +96,7 @@ class WheelNudgeTest {
 
     @Test
     void anUnconfirmedRatioGivesTheUnitsOfTheStart() {
-        WheelNudge nudge = new WheelNudge(false, true, null, null, TargetFollows.TEXT, 750, null,
+        WheelNudge nudge = new WheelNudge(false, true, null, null, Follows.TEXT, 750, null,
                 proportionalRatio, 1.4, allowedErrorPixelCount, WheelNudge.NotchRounding.NEAREST);
         assertEquals(300, nudge.start());
         assertNull(nudge.confirmedRatio());
@@ -208,7 +208,7 @@ class WheelNudgeTest {
 
     private static WheelNudge nudge(double askedPixelCount, WheelRatio ratio,
                                     double estimatedUnitPixelCount) {
-        return new WheelNudge(false, true, null, null, TargetFollows.TEXT, askedPixelCount,
+        return new WheelNudge(false, true, null, null, Follows.TEXT, askedPixelCount,
                 ratio, null, estimatedUnitPixelCount, allowedErrorPixelCount,
                 WheelNudge.NotchRounding.NEAREST);
     }

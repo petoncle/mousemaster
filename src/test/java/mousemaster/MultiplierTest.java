@@ -184,18 +184,19 @@ class MultiplierTest {
     }
 
     @Test
-    void breakMacroStopsTheMacrosThatPlay() throws IOException {
+    void stopMacrosStopsTheMacrosThatRun() throws IOException {
         MousemasterHarness harness =
                 open("idle-mode.macro.undo=+u -> +leftctrl +z -z -leftctrl",
-                        "idle-mode.break-macro=+s");
+                        "idle-mode.stop.macros=+s");
         harness.keys("9 9 u wait-48");
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MACRO_RUNNING));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
         harness.keys("s");
         int zPressCount = zPressCount(harness);
         harness.keys("wait-48");
         assertTrue(zPressCount < 99);
         assertEquals(zPressCount, zPressCount(harness));
-        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_RUNNING));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MACRO_RUNNING));
     }
 
     @Test

@@ -101,6 +101,14 @@ class KeyRepeatTest {
     }
 
     @Test
+    void aRepeatWaitsWhileAMacroRuns() throws IOException {
+        MousemasterHarness harness = open("idle-mode.key-repeat.enabled=true",
+                "idle-mode.macro.slow=+l -> wait-2000");
+        harness.keys("+l wait-1000");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_KEY_REPEATING));
+    }
+
+    @Test
     void aTimedHoldDoesNotCompleteInAModeWithKeyRepeat() throws IOException {
         assertEquals(1, nudgedDistance(open("idle-mode.nudge.right=+l-600"), "+l wait-700"));
         assertEquals(0, nudgedDistance(open("idle-mode.key-repeat.delay-millis=200",

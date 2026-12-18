@@ -113,7 +113,7 @@ class ScrollSequenceTest {
     @Test
     void aNudgeKeepsTheTargetOnItsTextWithTargetFollowsText() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.target-follows=text");
+                "text-mode.target.follows=text");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 d wait-600");
@@ -128,7 +128,7 @@ class ScrollSequenceTest {
     void aNudgeNearTheEndOfTheTextMovesTheTargetTheRestWithTargetFollowsWheel()
             throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.target-follows=wheel");
+                "text-mode.target.follows=wheel");
         harness.showPage(page.subList(0, 62), browserNotchPixelCount, false);
         harness.moveMouse(center(5, 5));
         harness.keys("t wait-100 d wait-1500");
@@ -140,7 +140,7 @@ class ScrollSequenceTest {
     void aNudgeUpAtTheTopOfTheTextMovesTheTargetUpWithTargetFollowsWheel()
             throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.target-follows=wheel");
+                "text-mode.target.follows=wheel");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(39, 5));
         harness.keys("t wait-100 u wait-1500");
@@ -155,7 +155,7 @@ class ScrollSequenceTest {
     @Test
     void aFirstScrollThatGoesTooFarKeepsTheTargetOnItsText() throws IOException {
         MousemasterHarness harness = nudgeHarness("cell", "1",
-                "text-mode.overlay.target-follows=text");
+                "text-mode.target.follows=text");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(1, 5));
         harness.keys("t wait-100 d wait-1500");
@@ -168,7 +168,7 @@ class ScrollSequenceTest {
     void aWheelEventOfTheUserLeavesNoRestToTheTargetWithTargetFollowsWheel()
             throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.target-follows=wheel");
+                "text-mode.target.follows=wheel");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100");
         Point target = harness.target();
@@ -315,7 +315,7 @@ class ScrollSequenceTest {
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.keys("+d wait-100");
         assertEquals(List.of(), harness.wheelUnitCounts());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
     }
 
     @Test
@@ -335,7 +335,7 @@ class ScrollSequenceTest {
     @Test
     void aKeyDuringTheScrollRunsOnTheTextOfItsScan() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.nudge-target.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
@@ -347,7 +347,7 @@ class ScrollSequenceTest {
     @Test
     void aMacroKeyAfterTheScrollRunsOnTheTextOfItsScan() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.nudge-target.down=+j",
                 "text-mode.macro.scrolldown=+f5 -> d j");
@@ -357,7 +357,7 @@ class ScrollSequenceTest {
     }
 
     @Test
-    void withoutBufferKeyEventsDuringScanAKeyRunsAtOnceOnTheOldText() throws IOException {
+    void withoutBufferKeyEventsUntilScanAKeyRunsAtOnceOnTheOldText() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
                 "text-mode.mouse.nudge-unit=cell", "text-mode.nudge-target.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
@@ -368,7 +368,7 @@ class ScrollSequenceTest {
     @Test
     void aKeyForTheOsDuringTheScrollGoesToItAfterTheScan() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true");
+                "text-mode.overlay.buffer-key-events-until-scan=true");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 d x");
         assertEquals(List.of(), harness.sentMacroMoves());
@@ -436,7 +436,7 @@ class ScrollSequenceTest {
     }
 
     private static MousemasterHarness lastCellHarness() throws IOException {
-        return nudgeHarness("area", "0.33", "text-mode.overlay.target-follows=text",
+        return nudgeHarness("area", "0.33", "text-mode.target.follows=text",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.mouse.nudge-scrolls-at-last-cell=true", "text-mode.nudge-target.down=+j",
                 "text-mode.nudge-target.up=+k", "text-mode.scan=+s");
@@ -451,7 +451,7 @@ class ScrollSequenceTest {
                 "vision-mode.wheel.nudge-distance=0.33",
                 "vision-mode.mouse.nudge-unit=cell",
                 "vision-mode.mouse.nudge-scrolls-at-last-cell=true",
-                "vision-mode.overlay.target-follows=text",
+                "vision-mode.target.follows=text",
                 "vision-mode.mouse.smooth-jump-enabled=false",
                 "vision-mode.nudge-target.down=+j"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
@@ -494,7 +494,7 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.33",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.mouse.nudge-scrolls-at-last-cell=true",
-                "text-mode.overlay.target-follows=text", "text-mode.nudge-target.right=+l");
+                "text-mode.target.follows=text", "text-mode.nudge-target.right=+l");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 l wait-1500");
         assertEquals(List.of(), harness.horizontalWheelUnitCounts());
@@ -806,9 +806,9 @@ class ScrollSequenceTest {
     @Test
     void aNudgeThatFindsTheViewportIsNoFailedMove() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.33",
-                "text-mode.overlay.target-follows=text", "text-mode.mouse.nudge-unit=cell",
+                "text-mode.target.follows=text", "text-mode.mouse.nudge-unit=cell",
                 "text-mode.mouse.nudge-scrolls-at-last-cell=true",
-                "text-mode.nudge-target.down=+j", "text-mode.to.idle-mode=+ismovefailed");
+                "text-mode.nudge-target.down=+j", "text-mode.to.idle-mode=+iscommandfailed");
         harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "alpha", "bravo"),
                 MousemasterHarness.block(0, 100, "charlie")));
         harness.moveMouse(5, 30);
@@ -820,7 +820,7 @@ class ScrollSequenceTest {
     @Test
     void aNudgeLeavesABlockWithoutNudgeScrollsAtLastCell() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.33",
-                "text-mode.overlay.target-follows=text", "text-mode.mouse.nudge-unit=cell",
+                "text-mode.target.follows=text", "text-mode.mouse.nudge-unit=cell",
                 "text-mode.nudge-target.down=+j");
         harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "alpha", "bravo"),
                 MousemasterHarness.block(0, 100, "charlie")));
@@ -899,13 +899,13 @@ class ScrollSequenceTest {
                 MousemasterHarness.configurationFile(List.of(
                         "idle-mode.to.text-mode=+t",
                         "text-mode.overlay.type=ui-ocr",
-                        "text-mode.overlay.mouse-follows=none",
+                        "text-mode.mouse.follows=none",
                         "text-mode.wheel.nudge-unit=area",
                         "text-mode.wheel.nudge-distance=2",
                         "text-mode.nudge-wheel.down=+d",
                         "text-mode.save.mark-position-history=+m",
                         "text-mode.cycle-next.mark-position-history=+b",
-                        "mark-position-history.follows-text=true")), List.of());
+                        "mark-position-history.follows=text")), List.of());
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 m d wait-1500");
         assertEquals(2 * 1080, harness.pageOffset());
@@ -1413,7 +1413,7 @@ class ScrollSequenceTest {
     @Test
     void theStopOfStartWheelIsNotBuffered() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.start-wheel.down=+n",
                 "text-mode.stop-wheel.down=-n",
                 "text-mode.scan=+isscreensettled");
@@ -1426,7 +1426,7 @@ class ScrollSequenceTest {
     @Test
     void aKeyHeldDuringTheScanKeepsItsPressAndReleaseTimes() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.to.idle-mode=+n-250 -n");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100");
@@ -1441,7 +1441,7 @@ class ScrollSequenceTest {
     @Test
     void aKeyThatTheOsStoppedRepeatingInTheBufferIsReleasedOneTime() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.buffer-key-events-during-scan=true");
+                "text-mode.overlay.buffer-key-events-until-scan=true");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 +x +x");
         for (int wheelEvent = 0; wheelEvent < 5; wheelEvent++) {
@@ -1484,7 +1484,7 @@ class ScrollSequenceTest {
         Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.mouse.smooth-jump-velocity=1000",
                 "text-mode.macro.click=+c -> @move-to.overlay-center @press.left @release.left",
                 "text-mode.to.idle-mode=+m",
@@ -1507,7 +1507,7 @@ class ScrollSequenceTest {
     @Test
     void aKeyAfterAScrollThatMovesNothingIsDroppedIfTheLastScanFoundNothing() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.nudge-target.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
@@ -1543,7 +1543,7 @@ class ScrollSequenceTest {
         MousemasterHarness harness = nudgeHarness("area", "0.33",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.mouse.nudge-scrolls-at-last-cell=true",
-                "text-mode.overlay.target-follows=text", "text-mode.nudge.down=+j");
+                "text-mode.target.follows=text", "text-mode.nudge.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-600");
@@ -1665,7 +1665,7 @@ class ScrollSequenceTest {
         harness.moveMouse(center(53, 5));
         harness.keys("t wait-100 j wait-1500 +j wait-100");
         assertEquals(List.of(60, 60), harness.wheelUnitCounts());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
     }
 
     @Test
@@ -1716,9 +1716,9 @@ class ScrollSequenceTest {
     @Test
     void aNudgeOfTheTargetAtTheLastCellScrollsWithoutTheMouse() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.33",
-                "text-mode.overlay.mouse-follows=none", "text-mode.target.nudge-unit=cell",
+                "text-mode.mouse.follows=none", "text-mode.target.nudge-unit=cell",
                 "text-mode.target.nudge-scrolls-at-last-cell=true",
-                "text-mode.overlay.target-follows=text", "text-mode.nudge-target.down=+j");
+                "text-mode.target.follows=text", "text-mode.nudge-target.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(53, 5));
         harness.keys("wait-100 t wait-100 j wait-600");
@@ -1730,7 +1730,7 @@ class ScrollSequenceTest {
     @Test
     void aScanThatFindsNothingRunsOnlyTheReleaseOfAKeyPressedBeforeTheWait() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.scan=+isscreensettled");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100 +x");
@@ -1848,13 +1848,13 @@ class ScrollSequenceTest {
     }
 
     @Test
-    void aModeWithoutTheOverlayReleasesIsOverlayScanFailed() throws IOException {
+    void aModeWithoutTheOverlayReleasesIsScanFailed() throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5", "text-mode.to.idle-mode=+esc");
         harness.showPage(page, browserNotchPixelCount, false);
         harness.keys("t wait-100");
         harness.setScansFail(true);
         harness.keys("d wait-300 esc wait-100");
-        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCAN_FAILED));
     }
 
     /**
@@ -1873,7 +1873,7 @@ class ScrollSequenceTest {
 
     private static MousemasterHarness wheelToHarness(String place) throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.target-follows=text", "text-mode.wheel-to." + place + "=+o");
+                "text-mode.target.follows=text", "text-mode.wheel-to." + place + "=+o");
         harness.showPage(page, browserNotchPixelCount, false);
         return harness;
     }
@@ -1982,7 +1982,7 @@ class ScrollSequenceTest {
         harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 o wait-1500");
         assertEquals(0, harness.pageOffset());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
     }
 
     /** The grid has an area, and the text of the scan of text-mode is still there. */
@@ -1994,7 +1994,7 @@ class ScrollSequenceTest {
         harness.showPage(page, browserNotchPixelCount, false);
         harness.moveMouse(center(29, 5));
         harness.keys("t wait-100 g +o");
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
         assertEquals(List.of(), harness.wheelUnitCounts());
     }
 
@@ -2005,7 +2005,7 @@ class ScrollSequenceTest {
     private static MousemasterHarness pageWithBarsHarness(List<String> lines, String targetFollows)
             throws IOException {
         MousemasterHarness harness = nudgeHarness("area", "0.5",
-                "text-mode.overlay.target-follows=" + targetFollows);
+                "text-mode.target.follows=" + targetFollows);
         harness.showPage(List.of("tabs", "address"), lines, List.of("status"),
                 browserNotchPixelCount, false);
         return harness;
@@ -2015,7 +2015,7 @@ class ScrollSequenceTest {
     @Test
     void aTargetWhoseTextGoesUnderABarGoesToTheNearestLineOfTheViewport() throws IOException {
         MousemasterHarness harness = nudgeHarness("cell", "1",
-                "text-mode.overlay.target-follows=text");
+                "text-mode.target.follows=text");
         harness.showPage(List.of("tabs", "address"), page, List.of("status"),
                 browserNotchPixelCount, false);
         harness.moveMouse(new Point(55, 50));
@@ -2109,7 +2109,7 @@ class ScrollSequenceTest {
         harness.setBlocks(List.of());
         harness.keys("+leftctrl l -leftctrl wait-100");
         assertEquals("vim-mode", harness.modeName());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCAN_FAILED));
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_EMPTY));
         assertTrue(harness.drawnIndicator().layerByName().get("status-indicator").text()
                           .contains("found no text"));
@@ -2117,7 +2117,7 @@ class ScrollSequenceTest {
         assertEquals(center(30, 5), harness.target());
         harness.setBlocks(List.of(block(fixedPage)));
         harness.keys("+leftctrl l -leftctrl wait-100");
-        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCAN_FAILED));
     }
 
     /** The text before is from the last time that the mode was open. */
@@ -2133,7 +2133,7 @@ class ScrollSequenceTest {
     @Test
     void aKeyAfterAScrollWhoseScanFindsNothingIsDropped() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
-                "text-mode.overlay.buffer-key-events-during-scan=true",
+                "text-mode.overlay.buffer-key-events-until-scan=true",
                 "text-mode.mouse.nudge-unit=cell",
                 "text-mode.nudge-target.down=+j");
         harness.showPage(page, browserNotchPixelCount, false);
@@ -2594,7 +2594,7 @@ class ScrollSequenceTest {
         harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
         harness.keys("wait-300");
         assertEquals(queryCount + 1, harness.uiAutomationQueryCount());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCAN_FAILED));
         assertEquals(1, harness.hintMesh().hints().size());
     }
 
@@ -2685,7 +2685,7 @@ class ScrollSequenceTest {
                 "idle-mode.to.text-mode=+t",
                 "text-mode.overlay.type=ui-ocr",
                 "text-mode.overlay.area=active-window",
-                "text-mode.overlay.target-follows=text",
+                "text-mode.target.follows=text",
                 "text-mode.scan=+s",
                 "text-mode.mouse.smooth-jump-enabled=false"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath,

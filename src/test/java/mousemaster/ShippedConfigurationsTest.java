@@ -140,7 +140,7 @@ class ShippedConfigurationsTest {
             assertEquals("vim-visual-mode", harness.modeName(), configurationName);
             IndicatorLayerConfiguration indicator =
                     harness.drawnIndicator().layerByName().get("indicator");
-            assertFalse(indicator.follow(), configurationName);
+            assertFalse(indicator.follows(), configurationName);
             assertEquals(0, indicator.z(), configurationName);
             harness.keys("wait-500");
             assertEquals("idle-mode", harness.modeName(), configurationName);

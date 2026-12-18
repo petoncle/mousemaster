@@ -95,7 +95,7 @@ class MacroModeSwitchTest {
             @Override
             public void modeChanged(Mode newMode) {
                 timeline.add(newMode.name() + " mouse-follows " +
-                             (newMode.hintMesh().mouseFollowsTarget() ? "target" : "none"));
+                             (newMode.mouse().follows() == Follows.TARGET ? "target" : "none"));
             }
 
             @Override
@@ -145,7 +145,7 @@ class MacroModeSwitchTest {
         List<String> lines = new ArrayList<>(List.of(openingLines));
         lines.addAll(List.of("virtual-key.isdual=released",
                 "hint-mode.overlay.selection-keys=a b",
-                "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
+                "hint-mode.mouse.follows=target | _{isdual} -> none",
                 "toast-animation.duration-millis=3000",
                 "hint-mode.start.toast-animation=+isdual",
                 "hint-mode.to.idle-mode=+esc"));
@@ -198,7 +198,7 @@ class MacroModeSwitchTest {
         load("virtual-key.isdual=released",
                 "idle-mode.macro.opendual=+d -> @to.hint-mode #isdual",
                 "hint-mode.overlay.selection-keys=a b",
-                "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
+                "hint-mode.mouse.follows=target | _{isdual} -> none",
                 "hint-mode.move-to.overlay-center=+isdual",
                 "hint-mode.to.idle-mode=+esc");
         press("d");
@@ -236,7 +236,7 @@ class MacroModeSwitchTest {
         load("virtual-key.isdual=released",
                 "idle-mode.macro.opendual=+d -> +b -b wait-20 @to.hint-mode #isdual",
                 "hint-mode.overlay.selection-keys=a b",
-                "hint-mode.overlay.mouse-follows=target | _{isdual} -> none",
+                "hint-mode.mouse.follows=target | _{isdual} -> none",
                 "hint-mode.to.idle-mode=+esc");
         press("d");
         assertEquals(List.of("hint-mode mouse-follows none"),
@@ -250,7 +250,7 @@ class MacroModeSwitchTest {
                 "idle-mode.macro.open=+d -> @to.hint-mode",
                 "hint-mode.macro.armdouble=+d -> #isdouble",
                 "hint-mode.overlay.selection-keys=a b",
-                "hint-mode.overlay.mouse-follows=target | _{isdouble} -> none",
+                "hint-mode.mouse.follows=target | _{isdouble} -> none",
                 "hint-mode.to.idle-mode=+esc");
         press("d");
         assertEquals(List.of("hint-mode mouse-follows target"),
@@ -267,7 +267,7 @@ class MacroModeSwitchTest {
                 "idle-mode.macro.leave=+isleavingmode -> #left",
                 "other-mode.macro.see=_{left} +tap -> #seen",
                 "other-mode.overlay.selection-keys=a b",
-                "other-mode.overlay.mouse-follows=target | _{seen} -> none",
+                "other-mode.mouse.follows=target | _{seen} -> none",
                 "other-mode.to.idle-mode=+esc");
         press("d");
         assertEquals("other-mode mouse-follows none", modesGot("other-mode").getLast(),
@@ -282,7 +282,7 @@ class MacroModeSwitchTest {
                 "idle-mode.to.other-mode=+d",
                 "idle-mode.macro.setflag=+d -> #flag",
                 "other-mode.overlay.selection-keys=a b",
-                "other-mode.overlay.mouse-follows=target | _{flag} -> none",
+                "other-mode.mouse.follows=target | _{flag} -> none",
                 "other-mode.to.idle-mode=+esc");
         press("d");
         assertEquals(List.of("other-mode mouse-follows none"),

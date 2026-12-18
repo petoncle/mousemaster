@@ -123,13 +123,13 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 43);
         harness.keys("+l");
         assertEquals(middle(prose, 0, 43), harness.target());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
         harness.keys("-l");
-        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
         harness = open(prose, 1, 0);
         harness.keys("+h");
         assertEquals(middle(prose, 1, 0), harness.target());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
     }
 
     @Test
@@ -2094,7 +2094,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("+n");
         assertEquals(middle(prose, 0, 0), harness.target());
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MOVE_FAILED));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
     }
 
     @Test

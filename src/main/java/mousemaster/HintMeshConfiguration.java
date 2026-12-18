@@ -9,8 +9,6 @@ import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
 public record HintMeshConfiguration(boolean enabled,
                                     boolean visible,
                                     boolean excludeFromCapture,
-                                    boolean mouseFollowsTarget,
-                                    TargetFollows targetFollows,
                                     HintMeshType type,
                                     ScreenFilterMap<HintMeshKeys> keysByFilter,
                                     ScreenFilterMap<HintMeshStyle> styleByFilter,
@@ -20,7 +18,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     String matchPattern,
                                     HintFilter filter,
                                     boolean cycleWrapEnabled,
-                                    boolean bufferKeyEventsDuringScan,
+                                    boolean bufferKeyEventsUntilScan,
                                     boolean rangeEnabled,
                                     TextObject rangeUnit,
                                     boolean rangeRectangleEnabled,
@@ -31,8 +29,6 @@ public record HintMeshConfiguration(boolean enabled,
         private Boolean enabled;
         private Boolean visible;
         private Boolean excludeFromCapture;
-        private Boolean mouseFollowsTarget;
-        private TargetFollows targetFollows;
         private final HintMeshTypeBuilder type = new HintMeshTypeBuilder();
         private final ScreenFilterMapBuilder<HintMeshKeysBuilder, HintMeshKeys>
                 keysByFilter = new ScreenFilterMapBuilder<>();
@@ -44,7 +40,7 @@ public record HintMeshConfiguration(boolean enabled,
         private String matchPattern;
         private HintFilter filter;
         private Boolean cycleWrapEnabled;
-        private Boolean bufferKeyEventsDuringScan;
+        private Boolean bufferKeyEventsUntilScan;
         private Boolean rangeEnabled;
         private TextObject rangeUnit;
         private Boolean rangeRectangleEnabled;
@@ -63,16 +59,6 @@ public record HintMeshConfiguration(boolean enabled,
 
         public HintMeshConfigurationBuilder excludeFromCapture(Boolean excludeFromCapture) {
             this.excludeFromCapture = excludeFromCapture;
-            return this;
-        }
-
-        public HintMeshConfigurationBuilder mouseFollowsTarget(Boolean mouseFollowsTarget) {
-            this.mouseFollowsTarget = mouseFollowsTarget;
-            return this;
-        }
-
-        public HintMeshConfigurationBuilder targetFollows(TargetFollows targetFollows) {
-            this.targetFollows = targetFollows;
             return this;
         }
 
@@ -123,9 +109,9 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
-        public HintMeshConfigurationBuilder bufferKeyEventsDuringScan(
-                Boolean bufferKeyEventsDuringScan) {
-            this.bufferKeyEventsDuringScan = bufferKeyEventsDuringScan;
+        public HintMeshConfigurationBuilder bufferKeyEventsUntilScan(
+                Boolean bufferKeyEventsUntilScan) {
+            this.bufferKeyEventsUntilScan = bufferKeyEventsUntilScan;
             return this;
         }
 
@@ -171,14 +157,6 @@ public record HintMeshConfiguration(boolean enabled,
             return excludeFromCapture;
         }
 
-        public Boolean mouseFollowsTarget() {
-            return mouseFollowsTarget;
-        }
-
-        public TargetFollows targetFollows() {
-            return targetFollows;
-        }
-
         public ScreenFilterMapBuilder<HintMeshKeysBuilder, HintMeshKeys> keysByFilter() {
             return keysByFilter;
         }
@@ -207,8 +185,8 @@ public record HintMeshConfiguration(boolean enabled,
             return cycleWrapEnabled;
         }
 
-        public Boolean bufferKeyEventsDuringScan() {
-            return bufferKeyEventsDuringScan;
+        public Boolean bufferKeyEventsUntilScan() {
+            return bufferKeyEventsUntilScan;
         }
 
         public Boolean rangeEnabled() {
@@ -233,14 +211,13 @@ public record HintMeshConfiguration(boolean enabled,
 
         public HintMeshConfiguration build() {
             return new HintMeshConfiguration(enabled, visible, excludeFromCapture,
-                    mouseFollowsTarget, targetFollows,
                     type.build(),
                     keysByFilter.build(HintMeshKeysBuilder::build),
                     styleByFilter.build(HintMeshStyleBuilder::build),
                     modeAfterSelection,
                     savedPositionHistory,
                     eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled,
-                    bufferKeyEventsDuringScan, rangeEnabled, rangeUnit,
+                    bufferKeyEventsUntilScan, rangeEnabled, rangeUnit,
                     rangeRectangleEnabled, rangeEndIncluded, z);
         }
 

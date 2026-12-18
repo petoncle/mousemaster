@@ -6,7 +6,7 @@ public record MovementConfiguration(VelocityConfiguration velocity,
                                     boolean smoothJumpEnabled, double smoothJumpVelocity,
                                     double nudgeDistance, NudgeUnit nudgeUnit,
                                     boolean nudgeScrollsAtLastCell,
-                                    boolean nudgeLeavesBlockAtLastCell) {
+                                    boolean nudgeLeavesBlockAtLastCell, Follows follows) {
 
     public static class MovementConfigurationBuilder {
 
@@ -17,6 +17,7 @@ public record MovementConfiguration(VelocityConfiguration velocity,
         private NudgeUnit nudgeUnit;
         private Boolean nudgeScrollsAtLastCell;
         private Boolean nudgeLeavesBlockAtLastCell;
+        private Follows follows;
 
         public VelocityConfigurationBuilder velocity() {
             return velocity;
@@ -61,6 +62,15 @@ public record MovementConfiguration(VelocityConfiguration velocity,
             return nudgeLeavesBlockAtLastCell;
         }
 
+        public MovementConfigurationBuilder follows(Follows follows) {
+            this.follows = follows;
+            return this;
+        }
+
+        public Follows follows() {
+            return follows;
+        }
+
         public Double smoothJumpVelocity() {
             return smoothJumpVelocity;
         }
@@ -80,7 +90,7 @@ public record MovementConfiguration(VelocityConfiguration velocity,
         public MovementConfiguration build() {
             return new MovementConfiguration(velocity.build(), smoothJumpEnabled,
                     smoothJumpVelocity, nudgeDistance, nudgeUnit, nudgeScrollsAtLastCell,
-                    nudgeLeavesBlockAtLastCell);
+                    nudgeLeavesBlockAtLastCell, follows);
         }
     }
 }

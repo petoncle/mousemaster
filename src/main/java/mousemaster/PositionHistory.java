@@ -140,7 +140,7 @@ public class PositionHistory {
                 other -> other.point().equals(savedPosition.point()) &&
                          other.inSameText(savedPosition)))
             return;
-        if (savedPositions.size() == configuration.maxSize())
+        if (savedPositions.size() == configuration.maxCount())
             savedPositions.removeFirst();
         savedPositions.add(savedPosition);
         cycleIndex = configuration.cycleWrapEnabled() ? savedPositions.size() - 1 :

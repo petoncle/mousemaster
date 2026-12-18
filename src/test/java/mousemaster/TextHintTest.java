@@ -127,7 +127,7 @@ class TextHintTest {
         hintManager.nudgeTargetDown(1);
         assertEquals(new Point(15, 70), hintManager.target());
         hintManager.nudgeTargetDown(1);
-        assertTrue(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
         assertEquals(new Point(15, 70), hintManager.target());
         hintManager.nudgeTargetUp(1);
         assertEquals(new Point(45, 40), hintManager.target());
@@ -176,18 +176,18 @@ class TextHintTest {
     }
 
     @Test
-    void aMoveThatFindsNoPointFailsUntilTheNextKeyEvent() throws IOException {
+    void aCommandThatFindsNoPointFailsUntilTheNextKeyEvent() throws IOException {
         HintManager hintManager = hintManager(characterNudgeMode());
         hintManager.mouseMoved(35, 40);
         hintManager.nudgeTargetLeft(1);
-        assertFalse(hintManager.moveFailed());
+        assertFalse(hintManager.commandFailed());
         hintManager.nudgeTargetRight(1);
         hintManager.nudgeTargetRight(1);
-        assertTrue(hintManager.moveFailed());
-        hintManager.resetMoveFailed();
-        assertFalse(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
+        hintManager.resetCommandFailed();
+        assertFalse(hintManager.commandFailed());
         hintManager.moveTargetToNextObjectStart(RecognizedText.TextObject.CHARACTER, 1);
-        assertTrue(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
     }
 
     @Test
@@ -367,7 +367,7 @@ class TextHintTest {
     void aPatternHasItsDefaultsAndReadsEachValue() throws IOException {
         hintManager(textHintMode("word") + "a-pattern.register=search-register\n");
         assertEquals(new PatternConfiguration("search-register", MatchSyntax.LITERAL,
-                        MatchCase.LETTER, null, 0.5, 0.5, 0, true, false),
+                        MatchCase.SMART, null, 0.5, 0.5, 0, true, false),
                 patternConfigurationByName.get("a-pattern"));
         assertNull(mode.hintMesh().matchPattern());
         assertEquals(HintFilter.NONE, mode.hintMesh().filter());
@@ -592,7 +592,7 @@ class TextHintTest {
         hintManager.mouseMoved(95, 10);
         hintManager.cycleHint(true, 1);
         assertEquals(new Point(95, 10), hintManager.target());
-        assertTrue(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
         hintManager = hintManager(
                 filterMode("ba") + "text-hint-mode.overlay.cycle-wrap-enabled=true\n");
         assertTrue(mode.hintMesh().cycleWrapEnabled());
@@ -601,7 +601,7 @@ class TextHintTest {
         assertEquals(new Point(55, 10), hintManager.target());
         hintManager.cycleHint(false, 1);
         assertEquals(new Point(95, 10), hintManager.target());
-        assertFalse(hintManager.moveFailed());
+        assertFalse(hintManager.commandFailed());
     }
 
     @Test
@@ -620,12 +620,12 @@ class TextHintTest {
         assertEquals(new Point(95, 10), hintManager.target());
         hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(95, 10), hintManager.target());
-        assertTrue(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
         hintManager = hintManager(patternMode("ba") + "search-pattern.cycle-wrap-enabled=true\n");
         hintManager.mouseMoved(95, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(55, 10), hintManager.target());
-        assertFalse(hintManager.moveFailed());
+        assertFalse(hintManager.commandFailed());
     }
 
     @Test
@@ -634,7 +634,7 @@ class TextHintTest {
                                               "search-pattern.area=target-line\n");
         hintManager.mouseMoved(5, 40);
         hintManager.cyclePattern("search-pattern", false, 1);
-        assertTrue(hintManager.moveFailed());
+        assertTrue(hintManager.commandFailed());
         hintManager.mouseMoved(5, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(155, 10), hintManager.target());
@@ -710,7 +710,7 @@ class TextHintTest {
         hintManager.mouseMoved(45, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(45, 10), hintManager.target());
-        assertFalse(hintManager.moveFailed());
+        assertFalse(hintManager.commandFailed());
         hintManager = hintManager(tillPattern);
         hintManager.mouseMoved(45, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
@@ -734,7 +734,7 @@ class TextHintTest {
         hintManager.mouseMoved(135, 10);
         hintManager.cyclePattern("search-pattern", true, 1);
         assertEquals(new Point(135, 10), hintManager.target());
-        assertFalse(hintManager.moveFailed());
+        assertFalse(hintManager.commandFailed());
     }
 
     @Test

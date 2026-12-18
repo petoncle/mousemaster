@@ -34,7 +34,7 @@ class CommandsDuringAJumpTest {
             hint-mode.overlay.grid-cell-sizing=fit
             hint-mode.overlay.grid-max-row-count=2
             hint-mode.overlay.grid-max-column-count=2
-            hint-mode.overlay.target-follows=overlay-center
+            hint-mode.target.follows=overlay-center
             hint-mode.toggle-save.position-history=+a
             hint-mode.to.save-after-hint-mode=+a
             save-after-hint-mode.overlay=hint-mode.overlay
@@ -246,7 +246,7 @@ class CommandsDuringAJumpTest {
                 hint-mode.overlay.grid-cell-sizing=fit
                 hint-mode.overlay.grid-max-row-count=2
                 hint-mode.overlay.grid-max-column-count=2
-                hint-mode.overlay.target-follows=overlay-center
+                hint-mode.target.follows=overlay-center
                 hint-mode.press.left=+x
                 hint-mode.release.left=-x
                 hint-mode.press.middle=+a
@@ -274,7 +274,7 @@ class CommandsDuringAJumpTest {
             hint-mode.overlay.grid-cell-sizing=fit
             hint-mode.overlay.grid-max-row-count=3
             hint-mode.overlay.grid-max-column-count=3
-            hint-mode.overlay.target-follows=overlay-center
+            hint-mode.target.follows=overlay-center
             hint-mode.macro.drag=+x -> @move-to.cell-right @press.left @move-to.cell-left \
                 @release.left @to.idle-mode
             """;
@@ -307,7 +307,7 @@ class CommandsDuringAJumpTest {
                 hint-mode.overlay.grid-cell-sizing=fit
                 hint-mode.overlay.grid-max-row-count=3
                 hint-mode.overlay.grid-max-column-count=3
-                hint-mode.overlay.target-follows=overlay-center
+                hint-mode.target.follows=overlay-center
                 hint-mode.macro.back=+z -> @move-to.cell-right @move-to.overlay-center
                 """);
         tap("h");

@@ -489,7 +489,7 @@ class FieldTest {
     /** Counted from the current target, the second key would skip the ba of bar. */
     @Test
     void targetFollowsNextMatchCountsFromTheTargetAtTheModeStart() throws IOException {
-        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
+        MousemasterHarness harness = open("search-mode.target.follows=next-match",
                 "search-pattern.cell-x-percent=0");
         harness.keys("b");
         assertEquals(new Point(45, 10), harness.target());
@@ -500,7 +500,7 @@ class FieldTest {
     /** The hints stay those of the text: only the matches change. */
     @Test
     void targetFollowsNextMatchWithoutHintsOnTheMatches() throws IOException {
-        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
+        MousemasterHarness harness = open("search-mode.target.follows=next-match",
                 "search-mode.overlay.filter=none");
         harness.keys("b");
         assertEquals(new Point(45, 10), harness.target());
@@ -509,7 +509,7 @@ class FieldTest {
     /** The cycle of z does not move the start point: ba then counts from the mode start. */
     @Test
     void aCycleOfAnotherPatternKeepsTheStartPointOfTargetFollows() throws IOException {
-        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match",
+        MousemasterHarness harness = open("search-mode.target.follows=next-match",
                 "other-register.text=z", "other-pattern.cycle-wrap-enabled=true",
                 "search-mode.cycle-previous.other-pattern=+f8");
         harness.keys("b f8");
@@ -520,14 +520,14 @@ class FieldTest {
 
     @Test
     void targetFollowsNextMatchPutsTheTargetBackWithoutAMatch() throws IOException {
-        MousemasterHarness harness = open("search-mode.overlay.target-follows=next-match");
+        MousemasterHarness harness = open("search-mode.target.follows=next-match");
         harness.keys("b a q");
         assertEquals(new Point(5, 10), harness.target());
     }
 
     @Test
     void targetFollowsPreviousMatchGoesToTheMatchBeforeTheTarget() throws IOException {
-        MousemasterHarness harness = open("search-mode.overlay.target-follows=previous-match",
+        MousemasterHarness harness = open("search-mode.target.follows=previous-match",
                 "search-pattern.cycle-wrap-enabled=true");
         harness.keys("b a");
         assertEquals(new Point(145, 10), harness.target());
@@ -551,17 +551,17 @@ class FieldTest {
     }
 
     @Test
-    void ismatchtextemptyIsPressedWhileTheModeHasNoTextToMatch() throws IOException {
+    void ismatchpatternemptyIsPressedWhileTheModeHasNoTextToMatch() throws IOException {
         MousemasterHarness harness = open("search-mode.clear.field=+f2",
                 "search-mode.to.idle-mode=+esc");
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_PATTERN_EMPTY));
         assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_NO_MATCH));
         harness.keys("b");
-        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_PATTERN_EMPTY));
         harness.keys("f2");
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_PATTERN_EMPTY));
         harness.keys("esc");
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_MATCH_PATTERN_EMPTY));
     }
 
     @Test
@@ -751,7 +751,7 @@ class FieldTest {
     void moveToFirstHintMovesTheMouseToTheNthHint() throws IOException {
         MousemasterHarness harness = open("key-alias.digit=0 1 2 3 4 5 6 7 8 9",
                 "search-mode.write.multiplier=_{leftctrl} +digit",
-                "search-mode.overlay.mouse-follows=none",
+                "search-mode.mouse.follows=none",
                 "search-mode.move-to.first-hint=+f2");
         harness.keys("b a +leftctrl 2 -leftctrl f2");
         assertEquals(new Point(145, 10), harness.mouse());

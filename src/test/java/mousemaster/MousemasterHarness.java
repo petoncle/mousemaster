@@ -908,6 +908,11 @@ class MousemasterHarness {
             }
 
             @Override
+            public boolean macroRunning() {
+                return commandRunner.macroRunning();
+            }
+
+            @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (!(command instanceof Command.Noop) && !(command instanceof Command.MacroCommand))
                     ranCommands.add(command);

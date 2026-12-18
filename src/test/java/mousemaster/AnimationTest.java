@@ -99,6 +99,11 @@ class AnimationTest {
             }
 
             @Override
+            public boolean macroRunning() {
+                return false;
+            }
+
+            @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
@@ -273,7 +278,7 @@ class AnimationTest {
         load("ripple-animation.duration-millis=100",
                 "ripple-animation.overlap=nowhere",
                 "idle-mode.start.ripple-animation=+a",
-                "idle-mode.indicator.follow=false",
+                "idle-mode.indicator.follows=false",
                 "idle-mode.indicator.enabled=false | _{rippleanimation} -> 0% false; 50% true");
         tick(0);
         tap("a");
@@ -360,7 +365,7 @@ class AnimationTest {
         load("ripple-animation.duration-millis=100",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true",
-                "idle-mode.ripple-indicator.follow=false",
+                "idle-mode.ripple-indicator.follows=false",
                 "idle-mode.ripple-indicator.size=10 | _{rippleanimation} -> 0% 10; 100% 40");
         tick(0);
         assertEquals(Set.of("ripple-indicator"), newlyAnchored());
@@ -379,7 +384,7 @@ class AnimationTest {
     @Test
     void aLayerIsAnchoredWhenItStopsFollowingTheMouse() {
         load("idle-mode.indicator.enabled=true",
-                "idle-mode.indicator.follow=true | _{a} -> false");
+                "idle-mode.indicator.follows=true | _{a} -> false");
         tick(0);
         assertEquals(Set.of(), newlyAnchored());
         comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("a")));
@@ -395,7 +400,7 @@ class AnimationTest {
                 "idle-mode.start.burst-animation=+a",
                 "idle-mode.indicator.enabled=false | _{a | burstanimation} -> true",
                 "idle-mode.indicator.size=26 | _{burstanimation} -> 0% 30; 100% 180",
-                "idle-mode.indicator.follow=true | _{burstanimation} -> false " +
+                "idle-mode.indicator.follows=true | _{burstanimation} -> false " +
                 "| _{burstanimation a} -> true");
         tick(0);
         comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("a")));
@@ -415,7 +420,7 @@ class AnimationTest {
                 "idle-mode.start.pulse-animation=+b",
                 "idle-mode.indicator.enabled=true",
                 "idle-mode.indicator.size=26 | _{pulseanimation} -> 0% 10; 100% 50",
-                "idle-mode.indicator.follow=true | _{a} -> false");
+                "idle-mode.indicator.follows=true | _{a} -> false");
         tap("b");
         tick(0);
         for (int stop = 0; stop < 2; stop++) {
@@ -433,7 +438,7 @@ class AnimationTest {
         load("ripple-animation.duration-millis=200",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true",
-                "idle-mode.indicator.follow=true " +
+                "idle-mode.indicator.follows=true " +
                 "| _{rippleanimation} -> 0% true; 15% false; 25% true; 45% false");
         tick(0);
         tap("a");
@@ -602,7 +607,7 @@ class AnimationTest {
     void aCopyOfALayerThatNoFrameShowedIsAnchoredAtTheLastDrawBeforeItShows() {
         load("ripple-animation.duration-millis=100",
                 "ripple-animation.overlap=anywhere",
-                "idle-mode.start.ripple-animation=+a", "idle-mode.indicator.follow=false",
+                "idle-mode.start.ripple-animation=+a", "idle-mode.indicator.follows=false",
                 "idle-mode.indicator.enabled=false | _{rippleanimation} -> 0% false; 50% true");
         IndicatorLayerCopyKey copyKey = new IndicatorLayerCopyKey("indicator", 0);
         tick(0);
@@ -626,7 +631,7 @@ class AnimationTest {
                 "ripple-animation.overlap=anywhere",
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true",
-                "idle-mode.indicator.follow=true " +
+                "idle-mode.indicator.follows=true " +
                 "| _{rippleanimation} -> 0% false; 30% true; 70% false");
         IndicatorLayerCopyKey copyKey = new IndicatorLayerCopyKey("indicator", 0);
         tick(0);
@@ -651,7 +656,8 @@ class AnimationTest {
                 "idle-mode.start.ripple-animation=+a",
                 "idle-mode.indicator.enabled=true " +
                 "| _{rippleanimation} -> 0% true; 50% false; 70% true",
-                "idle-mode.indicator.follow=true | _{rippleanimation} -> 0% true; 30% false");
+                "idle-mode.indicator.follows=true " +
+                "| _{rippleanimation} -> 0% true; 30% false");
         IndicatorLayerCopyKey copyKey = new IndicatorLayerCopyKey("indicator", 0);
         tick(0);
         tap("a");
@@ -672,7 +678,7 @@ class AnimationTest {
         load("ripple-animation.duration-millis=100",
                 "ripple-animation.overlap=elsewhere",
                 "idle-mode.start.ripple-animation=+a",
-                "idle-mode.indicator.enabled=true", "idle-mode.indicator.follow=false",
+                "idle-mode.indicator.enabled=true", "idle-mode.indicator.follows=false",
                 "idle-mode.indicator.size=26 | _{rippleanimation} -> 0% 10; 100% 30");
         tick(0);
         tap("a");

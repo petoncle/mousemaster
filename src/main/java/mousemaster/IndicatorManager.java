@@ -325,7 +325,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
         for (Map.Entry<String, IndicatorLayerConfiguration> entry : enabledOrAnimatedLayerByName
                 .entrySet()) {
             IndicatorLayerConfiguration layer = entry.getValue();
-            if (layer.follow() && !layer.followMouse() &&
+            if (layer.follows() && !layer.followMouse() &&
                 (layer.area().size().source() == null && layer.positions().stream().anyMatch(
                         position -> !newPointsByPosition.containsKey(position)) ||
                  layer.positions().stream().anyMatch(

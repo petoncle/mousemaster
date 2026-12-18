@@ -121,7 +121,7 @@ public class MacroPlayer {
             if (macroSendingToOs == null) {
                 startNextMacro();
                 playDueParallels(macroSendingToOs, false);
-                // Its moves can stop it with break-macro.
+                // Its moves can stop it with stop.macros.
                 if (macroSendingToOs != null &&
                     macroSendingToOs.currentIndex ==
                     macroSendingToOs.macro.output().parallels().size() - 1 &&
@@ -255,7 +255,7 @@ public class MacroPlayer {
         submittedMacro.deferredKeyEventsForOs.clear();
     }
 
-    public void breakMacro() {
+    public void stopMacros() {
         releaseKeysPressedByMacro();
         reset();
     }
@@ -280,8 +280,8 @@ public class MacroPlayer {
             playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
     }
 
-    /** A macro stops as break-macro stops it, and the other macros continue: when its move fails,
-     *  or when a key of the keyboard stops a register play. */
+    /** A macro stops as stop.macros stops it, and the other macros continue: when its command
+     *  fails, or when a key of the keyboard stops a register play. */
     private void stop(SubmittedMacro submittedMacro) {
         if (submittedMacro == macroSendingToOs) {
             releaseKeysPressedByMacro();
@@ -428,7 +428,7 @@ public class MacroPlayer {
      * Plays the moves that waited at a key of mousemaster for the end of a key event, and those
      * that waited for the end of a position cycle. A failed cycle stops its macro.
      */
-    public void playWaitingMoves(boolean moveFailed) {
+    public void playWaitingMoves(boolean commandFailed) {
         comboWatcher.suspendMutatedModeNotification();
         List<SubmittedMacro> startedMacros = new ArrayList<>(startedMacrosSendingNothingToOs());
         if (macroSendingToOs != null)
@@ -438,7 +438,7 @@ public class MacroPlayer {
                 if (keyboardManager.positionCyclePending())
                     continue;
                 submittedMacro.waitingForPositionCycle = false;
-                if (moveFailed) {
+                if (commandFailed) {
                     stop(submittedMacro);
                     continue;
                 }

@@ -65,14 +65,14 @@ class IndicatorLayerTest {
     @Test
     void aLayerFollowsTheMouseUnlessItIsAnchored() {
         Mode mode = parse("idle-mode.indicator.size=40",
-                "idle-mode.ripple-indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME);
+                "idle-mode.ripple-indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME);
         assertTrue(layer(mode, "indicator").followMouse());
         assertFalse(layer(mode, "ripple-indicator").followMouse());
     }
 
     @Test
     void followMouseIsFollow() {
-        assertEquals(parse("idle-mode.indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME),
+        assertEquals(parse("idle-mode.indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME),
                 parse("idle-mode.indicator.follow-mouse=false").modeMap()
                                                                .get(Mode.IDLE_MODE_NAME));
     }
@@ -339,7 +339,7 @@ class IndicatorLayerTest {
     @Test
     void anIndicatorSplitsIntoTheLayersThatFollowTheMouseAndTheOthers() {
         IndicatorConfiguration indicator = parse("idle-mode.indicator.enabled=true",
-                "idle-mode.sheet-indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME)
+                "idle-mode.sheet-indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME)
                                                               .indicator();
         assertTrue(indicator.layerByName().get("indicator").followMouse());
         assertEquals(List.of(Set.of("sheet-indicator")),
@@ -354,7 +354,7 @@ class IndicatorLayerTest {
                 "idle-mode.screen-indicator.position=active-screen-center",
                 "idle-mode.text-indicator.text=a",
                 "idle-mode.line-indicator.end-position=mouse-top-left",
-                "idle-mode.still-indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME)
+                "idle-mode.still-indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME)
                                                          .indicator();
         assertEquals(Set.of("indicator"),
                 IndicatorRenderer.cursorLayers(indicator).layerByName().keySet());
@@ -362,9 +362,9 @@ class IndicatorLayerTest {
 
     @Test
     void theLayersThatChangedAreDrawnApartFromTheOthersInZOrder() {
-        List<String> lines = List.of("idle-mode.a-indicator.follow=false",
-                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=1",
-                "idle-mode.c-indicator.follow=false", "idle-mode.c-indicator.z=2");
+        List<String> lines = List.of("idle-mode.a-indicator.follows=false",
+                "idle-mode.b-indicator.follows=false", "idle-mode.b-indicator.z=1",
+                "idle-mode.c-indicator.follows=false", "idle-mode.c-indicator.z=2");
         IndicatorConfiguration indicator = parse(lines.toArray(String[]::new)).modeMap()
                 .get(Mode.IDLE_MODE_NAME).indicator();
         List<IndicatorConfiguration> current =

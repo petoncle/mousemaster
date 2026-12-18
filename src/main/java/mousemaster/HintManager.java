@@ -61,7 +61,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private int mouseX, mouseY;
     private Point lastVerticalNudgePoint;
     private double verticalNudgeColumnX;
-    private boolean moveFailed;
+    private boolean commandFailed;
     /** overlayAreaMoving asks the OS for the active window at each frame. */
     private boolean overlayAreaMovingTracked;
     private boolean overlayAreaMoving;
@@ -167,7 +167,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private boolean rangeLost;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
-    private boolean overlayScanFailed;
+    private boolean scanFailed;
     private final Map<App, WheelRatio> wheelRatioByApp = new HashMap<>();
     private WheelNudge wheelNudge;
     private boolean lastScrollUnmeasured;
@@ -498,7 +498,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void shrinkOverlay(boolean horizontal, boolean forward) {
         Rectangle area = overlayArea();
         if (area == null || pendingUiHintQuery != null ||
-            currentMode.hintMesh().targetFollows() == TargetFollows.OVERLAY_CENTER &&
+            currentMode.target().follows() == Follows.OVERLAY_CENTER &&
             mouseManager.jumping(horizontal, forward))
             return;
         areaOverride = new Rectangle(
@@ -528,7 +528,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void moveOverlayToArea(boolean horizontal, boolean forward) {
         Rectangle area = overlayArea();
         if (area == null || pendingUiHintQuery != null ||
-            currentMode.hintMesh().targetFollows() == TargetFollows.OVERLAY_CENTER &&
+            currentMode.target().follows() == Follows.OVERLAY_CENTER &&
             mouseManager.jumping(horizontal, forward))
             return;
         int direction = forward ? 1 : -1;
@@ -576,7 +576,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void moveTargetToFirstHint(int multiplier) {
         Point firstHintHotspot = firstHintHotspot(multiplier);
         if (firstHintHotspot == null)
-            moveFailed = true;
+            commandFailed = true;
         else
             moveTargetTo(firstHintHotspot);
     }
@@ -711,7 +711,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveToRangeCharacter(boolean first) {
-        if (currentMode.hintMesh().mouseFollowsTarget()) {
+        if (mouseFollowsTarget(currentMode)) {
             moveTargetToRangeCharacter(first);
             return;
         }
@@ -1000,7 +1000,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
             return;
         if (characterCenter == null)
-            moveFailed = true;
+            commandFailed = true;
         else
             moveTargetTo(characterCenter);
     }
@@ -1022,7 +1022,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void nudgeTarget(boolean horizontal, boolean forward, int multiplier) {
-        MovementConfiguration movement = currentMode.hintMesh().mouseFollowsTarget() ?
+        MovementConfiguration movement = mouseFollowsTarget(currentMode) ?
                 currentMode.mouse() : currentMode.target();
         NudgedPoint nudged = nudgedPoint(target(), movement, horizontal, forward, multiplier);
         moveTargetTo(nudged.point());
@@ -1044,7 +1044,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (movement.nudgeUnit() == NudgeUnit.AREA) {
             Rectangle area = overlayArea();
             if (area == null) {
-                moveFailed = true;
+                commandFailed = true;
                 return new NudgedPoint(point, 0, false);
             }
             distance = movement.nudgeDistance() * (horizontal ? area.width() : area.height());
@@ -1062,7 +1062,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                                         boolean stopsWhereViewportMayEnd) {
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty()) {
-            moveFailed = true;
+            commandFailed = true;
             return new NudgedPoint(point, 0, false);
         }
         Rectangle cell = nearestCell(cells, point);
@@ -1074,7 +1074,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 lineCharacterCenter =
                         viewportOrAreaText().nudgedBlockLineCharacterCenter(point, forward);
             if (lineCharacterCenter == null) {
-                moveFailed = true;
+                commandFailed = true;
                 return new NudgedPoint(cell.center(), 0, false);
             }
             return new NudgedPoint(lineCharacterCenter, 0, false);
@@ -1093,7 +1093,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             movedCellCount++;
         }
         if (movedCellCount == 0) {
-            moveFailed = true;
+            commandFailed = true;
             return new NudgedPoint(point, cellCount, viewportMayEnd);
         }
         Point nudgedPoint = cellHotspot(cell, cell.center(), screenManager.screens(),
@@ -1298,28 +1298,28 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveTargetUp() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveUp();
         else
             targetMover.startMoveUp();
     }
 
     public void startMoveTargetDown() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveDown();
         else
             targetMover.startMoveDown();
     }
 
     public void startMoveTargetLeft() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveLeft();
         else
             targetMover.startMoveLeft();
     }
 
     public void startMoveTargetRight() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveRight();
         else
             targetMover.startMoveRight();
@@ -1354,7 +1354,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean targetMoving() {
-        return currentMode.hintMesh().mouseFollowsTarget() ? mouseManager.moving() :
+        return mouseFollowsTarget(currentMode) ? mouseManager.moving() :
                 targetMover.moving();
     }
 
@@ -1403,7 +1403,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveTargetToNearestCellEdge(boolean horizontal, boolean forward) {
-        if (currentMode.hintMesh().mouseFollowsTarget() &&
+        if (mouseFollowsTarget(currentMode) &&
             mouseManager.jumping(horizontal, forward))
             return;
         moveTargetToNearestCell(nearestCellEdge(target(), horizontal, forward));
@@ -1586,7 +1586,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             overlayAreaMoving = false;
             lastUpdateOverlayArea = null;
         }
-        if (newMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(newMode))
             detachedTarget = null;
         else if (detachedTarget == null)
             detachedTarget = new Point(mouseX, mouseY);
@@ -1599,7 +1599,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         else if (rangeOtherEnd == null)
             rangeOtherEnd = target();
         targetMover.modeChanged(newMode.target());
-        if (newMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(newMode))
             targetMover.stopMoves();
         HintMeshConfiguration hintMeshConfiguration = newMode.hintMesh();
         boolean sameHintMeshType = currentMode != null &&
@@ -1635,7 +1635,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             stillScreenWait = null;
             screenChangeWait = null;
             screenSettledAfterWheel = false;
-            overlayScanFailed = false;
+            scanFailed = false;
             stopWheelNudge();
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
@@ -1761,7 +1761,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, newZoom,
                         newScreenFilter, false, false);
                 firstScanOfMode = true;
-                overlayScanFailed = false;
+                scanFailed = false;
                 currentMode = newMode;
                 currentZoom = newZoom;
                 screenFilter = newScreenFilter;
@@ -1810,14 +1810,21 @@ public class HintManager implements ModeListener, MousePositionListener {
                 newHintMesh.equals(hintMesh) && newZoom.equals(currentZoom);
         boolean hintMeshConfigurationUnchanged = currentMode != null &&
                 newMode.hintMesh().equals(currentMode.hintMesh());
+        boolean followsUnchanged = currentMode != null &&
+                newMode.mouse().follows() == currentMode.mouse().follows() &&
+                newMode.target().follows() == currentMode.target().follows();
         currentMode = newMode;
         currentZoom = newZoom;
         screenFilter = newScreenFilter;
-        if (hintMeshUnchanged && hintMeshConfigurationUnchanged)
+        if (hintMeshUnchanged && hintMeshConfigurationUnchanged && followsUnchanged)
             return false;
         activateHintMesh(newMode, newHintMesh, newMode.hintMesh(), newScreenFilter, newZoom,
                 hintMeshUnchanged, animate);
         return true;
+    }
+
+    private static boolean mouseFollowsTarget(Mode mode) {
+        return mode.mouse().follows() == Follows.TARGET;
     }
 
     private void activateHintMesh(Mode newMode, HintMesh newHintMesh,
@@ -1841,11 +1848,11 @@ public class HintManager implements ModeListener, MousePositionListener {
         boolean gridFollowsTarget =
                 hintMeshConfiguration.type().type() == HintMeshTypeType.GRID &&
                 (center == AreaCenter.TARGET ||
-                 center == AreaCenter.MOUSE && hintMeshConfiguration.mouseFollowsTarget());
-        if (hintMeshConfiguration.targetFollows() == TargetFollows.OVERLAY_CENTER &&
+                 center == AreaCenter.MOUSE && mouseFollowsTarget(newMode));
+        if (newMode.target().follows() == Follows.OVERLAY_CENTER &&
             !gridFollowsTarget)
             moveTargetToOverlayCenter();
-        moveTargetToFollowedMatch(hintMeshConfiguration.targetFollows());
+        moveTargetToFollowedMatch(newMode.target().follows());
     }
 
     private static Rectangle hintCenterBounds(List<Hint> hints, Zoom zoom) {
@@ -1918,22 +1925,22 @@ public class HintManager implements ModeListener, MousePositionListener {
         rangeLost = false;
     }
 
-    public boolean moveFailed() {
-        return moveFailed;
+    public boolean commandFailed() {
+        return commandFailed;
     }
 
-    public void resetMoveFailed() {
-        moveFailed = false;
+    public void resetCommandFailed() {
+        commandFailed = false;
     }
 
-    /** A move of the key event that failed before the commands stays failed. */
-    public boolean moveFails(Runnable commands) {
-        boolean earlierMoveFailed = moveFailed;
-        moveFailed = false;
+    /** A command of the key event that failed before these commands stays failed. */
+    public boolean commandsFail(Runnable commands) {
+        boolean earlierCommandFailed = commandFailed;
+        commandFailed = false;
         commands.run();
-        boolean commandMoveFailed = moveFailed;
-        moveFailed |= earlierMoveFailed;
-        return commandMoveFailed;
+        boolean failed = commandFailed;
+        commandFailed |= earlierCommandFailed;
+        return failed;
     }
 
     public boolean darkTheme() {
@@ -2014,9 +2021,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
-        overlayScanFailed =
+        scanFailed =
                 uiElements.isEmpty() && !firstScan && showsUiHints(hintMeshConfiguration);
-        if (overlayScanFailed) {
+        if (scanFailed) {
             if (scannedAfterWheel)
                 stopWheelNudge();
             return;
@@ -2045,10 +2052,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                     advanceWheelNudge(offset);
                 }
                 else if (offset != null) {
-                    TargetFollows targetFollows = hintMeshConfiguration.targetFollows();
-                    if (targetFollows == TargetFollows.TEXT)
+                    Follows targetFollows = currentMode.target().follows();
+                    if (targetFollows == Follows.TEXT)
                         moveTargetBy(offset);
-                    else if (targetFollows == TargetFollows.PAGE && scannedAfterWheel)
+                    else if (targetFollows == Follows.PAGE && scannedAfterWheel)
                         followPage(offset.y() == 0, offset.y() < 0, false, offset);
                 }
             }
@@ -2094,7 +2101,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private boolean nudgeScrolls(MovementConfiguration movement, boolean horizontal) {
         return !horizontal && readsText(currentMode.hintMesh()) &&
-               currentMode.hintMesh().targetFollows() == TargetFollows.TEXT &&
+               currentMode.target().follows() == Follows.TEXT &&
                movement.nudgeScrollsAtLastCell();
     }
 
@@ -2111,7 +2118,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (wheelNudge == null)
                 return;
         }
-        moveFailed = false;
+        commandFailed = false;
         remainingNudge = nudge;
     }
 
@@ -2192,7 +2199,7 @@ public class HintManager implements ModeListener, MousePositionListener {
      */
     private void wheelTo(boolean horizontal, double viewportPart, int multiplier) {
         if (!readsText(currentMode.hintMesh()) || recognizedText.empty()) {
-            moveFailed = true;
+            commandFailed = true;
             return;
         }
         Rectangle viewport = viewport();
@@ -2214,9 +2221,9 @@ public class HintManager implements ModeListener, MousePositionListener {
      * event does not scroll it back.
      */
     private void checkWheelToAfterNudge(boolean horizontal, double viewportPart) {
-        if (wheelNudge.targetFollows() != TargetFollows.TEXT)
+        if (wheelNudge.targetFollows() != Follows.TEXT)
             return;
-        wheelNudge.setTargetFollows(TargetFollows.NONE);
+        wheelNudge.setTargetFollows(Follows.NONE);
         pendingWheelToCheck = new PendingWheelToCheck(horizontal, viewportPart);
     }
 
@@ -2250,7 +2257,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         overlayArea()) >= 0,
                 horizontal ? textBefore.columnPitch(target()) : textBefore.linePitch(target()),
                 NotchRounding.NEAREST);
-        wheelNudge.setTargetFollows(TargetFollows.NONE);
+        wheelNudge.setTargetFollows(Follows.NONE);
         pendingWheelTo = new PendingWheelTo(horizontal, viewportPart, multiplier, textBefore);
     }
 
@@ -2281,7 +2288,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         Rectangle viewport = viewport();
         if (viewport == null) {
             viewportNudge = null;
-            moveFailed = true;
+            commandFailed = true;
             return;
         }
         RecognizedText textBefore = pending.textBefore();
@@ -2299,7 +2306,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             nudgeTextOffset = scrolledTextOffset;
             checkWheelToAfterNudge(pending.horizontal(), pending.viewportPart());
         }
-        else if (currentMode.hintMesh().targetFollows() == TargetFollows.TEXT)
+        else if (currentMode.target().follows() == Follows.TEXT)
             moveTargetBy(scrolledTextOffset);
     }
 
@@ -2327,7 +2334,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void nudgeWheel(boolean horizontal, boolean forward, int multiplier) {
         Double pixelCount = wheelNudgePixelCount(horizontal, forward);
         if (pixelCount == null) {
-            moveFailed = true;
+            commandFailed = true;
             return;
         }
         wheelBy(horizontal, forward, Math.max(1, multiplier) * pixelCount,
@@ -2346,7 +2353,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         moveMouseToDetachedTarget();
         boolean textStale = readsText(currentMode.hintMesh()) &&
-                            (overlayStale() || overlayScanFailed);
+                            (overlayStale() || scanFailed);
         boolean measured = wheelNudge == null && !textStale;
         App app = activeAppFinder.activeApp();
         WheelRatio ratio = wheelRatioByApp.getOrDefault(app,
@@ -2358,7 +2365,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 viewportNudge != null && viewportNudge.forward() == forward ?
                         viewportNudge.unconfirmedRatio() : null;
         wheelNudge = new WheelNudge(horizontal, forward, app, overlay.activeWindowRectangle(),
-                currentMode.hintMesh().targetFollows(), askedPixelCount, ratio, unconfirmedRatio,
+                currentMode.target().follows(), askedPixelCount, ratio, unconfirmedRatio,
                 mouseManager.wheelScrollLineCount() * linePitch / WheelNudge.notchUnitCount,
                 linePitch * allowedWheelNudgeErrorLinePitchPercent, notchRounding);
         if (!measured)
@@ -2372,7 +2379,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveMouseToDetachedTarget() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             return;
         Point target = target();
         mouseX = (int) Math.round(target.x());
@@ -2586,7 +2593,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         remainingNudge = null;
         pendingWheelTo = null;
         pendingWheelToCheck = null;
-        moveFailed |= pendingPositionCycle != null;
+        commandFailed |= pendingPositionCycle != null;
         pendingPositionCycle = null;
     }
 
@@ -2645,17 +2652,17 @@ public class HintManager implements ModeListener, MousePositionListener {
         return wheelNudge != null;
     }
 
-    public boolean overlayScanFailed() {
-        return overlayScanFailed;
+    public boolean scanFailed() {
+        return scanFailed;
     }
 
     public boolean lastScanFoundNoElement() {
-        return overlayScanFailed || lastUiElements.isEmpty();
+        return scanFailed || lastUiElements.isEmpty();
     }
 
     public boolean bufferingKeyEvents() {
         return (overlayStale() || firstScanOfMode && pendingUiHintQuery != null) &&
-               !mouseManager.wheeling() && currentMode.hintMesh().bufferKeyEventsDuringScan();
+               !mouseManager.wheeling() && currentMode.hintMesh().bufferKeyEventsUntilScan();
     }
 
     private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
@@ -2906,7 +2913,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 recognizedText.textMatches(newOverlayMatchPattern);
     }
 
-    public boolean matchTextEmpty() {
+    public boolean matchPatternEmpty() {
         return matchRegisterText(currentMode.hintMesh()).isEmpty();
     }
 
@@ -3226,7 +3233,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                                 screenManager.activeScreen()),
                         screenFilter, currentZoom, true);
         if (!hintMeshShown)
-            moveTargetToFollowedMatch(hintMeshConfiguration.targetFollows());
+            moveTargetToFollowedMatch(currentMode.target().follows());
     }
 
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {
@@ -4623,7 +4630,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveTargetTo(Point point) {
-        if (!currentMode.hintMesh().mouseFollowsTarget()) {
+        if (!mouseFollowsTarget(currentMode)) {
             detachedTarget = new Point(Math.round(point.x()), Math.round(point.y()));
             return;
         }
@@ -4653,7 +4660,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     "use " + currentMode.name() + ".to." +
                     hintMeshConfiguration.modeAfterSelection() +
                     "=<combo> instead, along with " + currentMode.name() +
-                    ".break-combo-preparation=<combo>");
+                    ".stop.combos=<combo>");
             modeController.switchMode(hintMeshConfiguration.modeAfterSelection());
         }
     }
@@ -4676,7 +4683,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         HistoryKey key = new HistoryKey(fieldHistoryName,
                 isolationKey(configuration.isolation(), activeApp, null));
         return fieldHistoryByKey.computeIfAbsent(key,
-                historyKey -> new FieldHistory(configuration.maxSize()));
+                historyKey -> new FieldHistory(configuration.maxCount()));
     }
 
     /** comboCompletingKey is that of the command, null outside of a command. */
@@ -4719,7 +4726,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             List<Rectangle> cells = hintMesh.hints().stream()
                     .filter(hint -> hasCell(hint) && hint.startsWith(selectedKeySequence))
                     .map(hint -> unzoomedHintCell(hint, currentZoom))
-                    .limit(positionHistory.configuration().maxSize())
+                    .limit(positionHistory.configuration().maxCount())
                     .toList();
             Map<Rectangle, Point> hotspotByCell = hotspotByCell(cells);
             for (Rectangle cell : cells)
@@ -4765,7 +4772,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 hintMeshConfiguration.type().order() == UiHintOrder.READING,
                 hintMeshConfiguration.cycleWrapEnabled());
         if (cycledCell == null) {
-            moveFailed = true;
+            commandFailed = true;
             return;
         }
         moveTargetTo(hotspotByCell.get(cycledCell));
@@ -4786,7 +4793,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void moveTargetToMatch(String patternName, boolean forward, Rectangle matchCell) {
         if (matchCell == null) {
-            moveFailed = true;
+            commandFailed = true;
             return;
         }
         Point target = target();
@@ -4803,19 +4810,19 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** The match cycle then gives the match of cycledCell, while it matches the text. */
     private void moveMatchCycleStartPoint(Point target, Point hotspot, Rectangle cycledCell,
                                           boolean forward) {
-        TargetFollows targetFollows = currentMode.hintMesh().targetFollows();
-        boolean nextMatch = targetFollows == TargetFollows.NEXT_MATCH;
-        if (!nextMatch && targetFollows != TargetFollows.PREVIOUS_MATCH)
+        Follows targetFollows = currentMode.target().follows();
+        boolean nextMatch = targetFollows == Follows.NEXT_MATCH;
+        if (!nextMatch && targetFollows != Follows.PREVIOUS_MATCH)
             return;
         boolean wrapped = forward && compareInReadingOrder(hotspot, target) < 0;
         matchCycleStartPoint = forward == nextMatch && !wrapped ? target :
                 recognizedText.movedCharacterRectangle(cycledCell, nextMatch ? -1 : 1).center();
     }
 
-    private void moveTargetToFollowedMatch(TargetFollows targetFollows) {
-        if (targetFollows == TargetFollows.NEXT_MATCH)
+    private void moveTargetToFollowedMatch(Follows targetFollows) {
+        if (targetFollows == Follows.NEXT_MATCH)
             moveTargetToCycledMatch(1);
-        else if (targetFollows == TargetFollows.PREVIOUS_MATCH)
+        else if (targetFollows == Follows.PREVIOUS_MATCH)
             moveTargetToCycledMatch(-1);
     }
 
@@ -4944,7 +4951,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         SavedPosition savedPosition = positionHistory.cycle(
                 cycleOffset(forward, multiplier), targetPosition(positionHistory));
         if (savedPosition == null)
-            moveFailed = true;
+            commandFailed = true;
         else if (savedPosition.textFollowState() == null || !readsText(currentMode.hintMesh()))
             moveTargetTo(savedPosition.point());
         else
@@ -4987,7 +4994,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             moveTargetTo(point);
         else if (viewport == null || distanceAfterScroll >= distanceBeforeScroll) {
             moveTargetTo(from);
-            moveFailed = true;
+            commandFailed = true;
         }
         else {
             scrollTo(point, viewport);
@@ -5010,7 +5017,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                 (horizontal ? viewport.width() : viewport.height());
         wheelBy(horizontal, pixelCount > 0, Math.min(Math.abs(pixelCount), maxPixelCount),
                 NotchRounding.NEAREST);
-        wheelNudge.setTargetFollows(TargetFollows.NONE);
+        wheelNudge.setTargetFollows(Follows.NONE);
     }
 
     private void runPendingPositionCycle() {

@@ -97,6 +97,11 @@ class IndicatorEffectsTest {
             public boolean commandRunning() {
                 return false;
             }
+
+            @Override
+            public boolean macroRunning() {
+                return false;
+            }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,
                 () -> now, Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
@@ -181,7 +186,7 @@ class IndicatorEffectsTest {
     void aLayerThatDoesNotFollowIsAnchoredAtTheFirstPositionOfItsPositionHistory() {
         load("idle-mode.save.position-history=+f1", "idle-mode.indicator.enabled=true",
                 "idle-mode.history-indicator.position=position-history",
-                "idle-mode.history-indicator.follow=false");
+                "idle-mode.history-indicator.follows=false");
         tick(0);
         hintManager.mouseMoved(100, 100);
         hintManager.saveCurrentPosition("position-history", null);
@@ -224,10 +229,10 @@ class IndicatorEffectsTest {
     @Test
     void aLayerThatDoesNotFollowStaysWhereWhatItsPositionsNameWasWhenItWasEnabled() {
         load("idle-mode.target-indicator.position=target",
-                "idle-mode.target-indicator.follow=false",
+                "idle-mode.target-indicator.follows=false",
                 "idle-mode.line-indicator.position=mouse",
                 "idle-mode.line-indicator.end-position=target",
-                "idle-mode.line-indicator.follow=false");
+                "idle-mode.line-indicator.follows=false");
         tick(0);
         assertEquals(Set.of("target-indicator", "line-indicator"), newlyAnchored());
         hintManager.mouseMoved(300, 300);

@@ -337,10 +337,10 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_SCANNING,
                 hintManager.waitingForUiElements());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_STALE, hintManager.overlayStale());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_SCAN_FAILED,
-                hintManager.overlayScanFailed());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_SCAN_FAILED,
+                hintManager.scanFailed());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_SCREEN_SETTLED, hintManager.screenSettled());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_MOVE_FAILED, hintManager.moveFailed());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_FAILED, hintManager.commandFailed());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RANGE_LOST, hintManager.rangeLost());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_TARGET_AT_LINE_START,
                 hintManager.targetAtLineStart());
@@ -353,12 +353,14 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MULTIPLYING, !multiplierNumbers.isEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_RUNNING,
                 commandRunner.commandRunning());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MACRO_RUNNING, commandRunner.macroRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RECORDING, keyboardState.recordingRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_INVALID, hintManager.fieldError() != null);
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_TEXT_EMPTY, hintManager.matchTextEmpty());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_PATTERN_EMPTY,
+                hintManager.matchPatternEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_NO_MATCH, hintManager.noMatch());
         for (String positionHistoryName : hintManager.positionHistoryNamesWithIsEmptyKey())
             setVirtualKeyPressed(BuiltInVirtualKey.historyIsEmptyKey(positionHistoryName),
@@ -459,7 +461,7 @@ public class ComboWatcher {
      *  unhandled key: before the built-in keys of the mode entered are set. */
     public void runLeavingModeCombos() {
         if (runLeavingModeCombos(activeAppFinder.activeApp()))
-            breakComboPreparation();
+            stopCombos();
     }
 
     /**
@@ -490,7 +492,7 @@ public class ComboWatcher {
                                 .distinct()
                                 .sorted(Comparator.comparing(ComboWatcher::commandOrder))
                                 .toList(), false, lastKeyEvent);
-        return commands.stream().anyMatch(Command.BreakComboPreparation.class::isInstance);
+        return commands.stream().anyMatch(Command.StopCombos.class::isInstance);
     }
 
     public record ComboWatcherUpdateResult(List<ComboAndMatch> completedCombos,
@@ -629,7 +631,7 @@ public class ComboWatcher {
                 if (waitingMatch.hasMatch() &&
                     comboWaitingForLastMoveToComplete.comboAndCommands.commands.stream()
                                                                                .anyMatch(
-                                                                                       Command.BreakComboPreparation.class::isInstance))
+                                                                                       Command.StopCombos.class::isInstance))
                     comboPreparationBreakerKey = waitingMatch.lastMatchedKeyMove().key();
                 addCurrentlyPressedCompletedComboKeys(combo, currentlyPressedComboKeys,
                         comboWaitingForLastMoveToComplete.comboAndCommands.match);
@@ -699,7 +701,7 @@ public class ComboWatcher {
         boolean hasComboPreparationBreaker =
                 // Can be from a combo finishing with a wait move.
                 commandsToRun.stream()
-                             .anyMatch(Command.BreakComboPreparation.class::isInstance);
+                             .anyMatch(Command.StopCombos.class::isInstance);
         boolean hasAsyncSelfSwitch =
                 commandsToRun.stream()
                              .anyMatch(command -> command instanceof Command.SwitchMode switchMode &&
@@ -710,13 +712,13 @@ public class ComboWatcher {
         combosWaitingForLastMoveToComplete.removeAll(completedCombosWaitingForLastMoveToComplete);
         boolean comboPreparationAlreadyBroken = false;
         if (hasAsyncSelfSwitch) {
-            breakComboPreparation();
+            stopCombos();
             comboPreparationAlreadyBroken = true;
             processKeyEventForCurrentMode(null, false, LogTrigger.MODE_SWITCHED, activeApp);
         }
         else if (switchedMode) {
             if (hasComboPreparationBreaker) {
-                breakComboPreparation();
+                stopCombos();
                 comboPreparationAlreadyBroken = true;
             }
             PressKeyEventProcessingSet processingSet =
@@ -1350,7 +1352,7 @@ public class ComboWatcher {
                     boolean comboPreparationBreaker = entry.getValue()
                                                            .stream()
                                                            .anyMatch(
-                                                                   Command.BreakComboPreparation.class::isInstance);
+                                                                   Command.StopCombos.class::isInstance);
                     PressKeyEventProcessing processing =
                             PressKeyEventProcessing.partOfComboSequence(mustBeEaten,
                                     preparationComplete && !lastMoveIsWaitingMove && !lastMoveSetIsWait,
@@ -1507,9 +1509,9 @@ public class ComboWatcher {
     }
 
 
-    /** Returns false when the command is a move that fails. */
+    /** Returns false when the command fails. */
     boolean runMacroCommand(Command command, KeyEvent comboCompletingKeyEvent) {
-        return !hintManager.moveFails(() -> {
+        return !hintManager.commandsFail(() -> {
             if (runCommands(List.of(command), false, comboCompletingKeyEvent))
                 runLeavingModeCombos();
         });
@@ -1700,7 +1702,7 @@ public class ComboWatcher {
             return macroCommand.macro().sendsToOs();
         return !(command instanceof Command.Noop ||
                  command instanceof Command.SwitchMode ||
-                 command instanceof Command.BreakComboPreparation ||
+                 command instanceof Command.StopCombos ||
                  command instanceof Command.SavePosition ||
                  command instanceof Command.SaveHints ||
                  command instanceof Command.UnsavePosition ||
@@ -1952,8 +1954,8 @@ public class ComboWatcher {
     /** A mode switch, and a command of the overlay or the mouse, need the latest mode. */
     private static boolean needsPendingMode(Command command) {
         return !(command instanceof Command.MacroCommand ||
-                 command instanceof Command.BreakComboPreparation ||
-                 command instanceof Command.BreakMacro ||
+                 command instanceof Command.StopCombos ||
+                 command instanceof Command.StopMacros ||
                  command instanceof Command.StopCommands ||
                  command instanceof Command.Noop ||
                  command instanceof Command.Exit ||
@@ -1961,10 +1963,10 @@ public class ComboWatcher {
     }
 
     private static CommandOrder commandOrder(Command command) {
-        // Run BreakComboPreparation and SwitchMode last so the while loop
+        // Run StopCombos and SwitchMode last so the while loop
         // in runCommands processes other commands first.
         return switch (command) {
-            case Command.BreakComboPreparation c -> CommandOrder.RUN_LAST;
+            case Command.StopCombos c -> CommandOrder.RUN_LAST;
             case Command.SwitchMode c -> CommandOrder.RUN_LAST;
             default -> CommandOrder.RUN_FIRST;
         };
@@ -2073,7 +2075,7 @@ public class ComboWatcher {
         });
     }
 
-    public void breakComboPreparation() {
+    public void stopCombos() {
         if (logger.isDebugEnabled()) {
             StringBuilder message = new StringBuilder("Breaking combos, buffered ");
             message.append(logger.isTraceEnabled() ?
@@ -2097,7 +2099,7 @@ public class ComboWatcher {
     }
 
     public void reset() {
-        breakComboPreparation();
+        stopCombos();
         // When a mode times out to a new mode, the currentlyPressedComboKeys should not be reset.
         currentlyPressedCompletedComboKeys.clear();
         // Virtual keys are kept: these resets reconcile with the physical keyboard, and a
@@ -2110,7 +2112,7 @@ public class ComboWatcher {
     }
 
     public void reset(Key comboPreparationBreakerKey) {
-        breakComboPreparation();
+        stopCombos();
         // KeyManager won't notify ComboWatcher of the release of the comboPreparationBreakerKey.
         currentlyPressedCompletedComboKeys.remove(comboPreparationBreakerKey);
         currentlyPressedComboKeys.remove(comboPreparationBreakerKey);
@@ -2187,7 +2189,7 @@ public class ComboWatcher {
         for (ModeListener listener : modeListeners)
             listener.modeTimedOut();
         modeJustTimedOut = true;
-        breakComboPreparation();
+        stopCombos();
     }
 
     /**

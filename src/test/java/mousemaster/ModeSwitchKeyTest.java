@@ -206,10 +206,10 @@ class ModeSwitchKeyTest {
         tap("f8");
         assertEquals(List.of(new Command.SwitchMode("other-mode"), new Command.PressLeft(),
                 new Command.PressLeft()), ranCommands);
-        load(toOtherMode, otherModeCombos, "idle-mode.break-combo-preparation=+isleavingmode");
+        load(toOtherMode, otherModeCombos, "idle-mode.stop.combos=+isleavingmode");
         tap("f8");
         assertEquals(List.of(new Command.SwitchMode("other-mode"),
-                new Command.BreakComboPreparation()), ranCommands);
+                new Command.StopCombos()), ranCommands);
     }
 
     @Test

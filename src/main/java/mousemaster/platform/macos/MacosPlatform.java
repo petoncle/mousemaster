@@ -524,7 +524,7 @@ public class MacosPlatform implements Platform {
         shutdown = true;
         // Null when the configuration failed to load.
         if (macroPlayer != null) {
-            macroPlayer.breakMacro();
+            macroPlayer.stopMacros();
             mouseManager.releaseAll();
         }
         if (grabbed) {

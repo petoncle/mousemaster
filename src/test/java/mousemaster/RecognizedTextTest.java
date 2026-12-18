@@ -314,7 +314,7 @@ class RecognizedTextTest {
         RecognizedText text =
                 new RecognizedText(List.of(MousemasterHarness.block(0, 0, "File System")));
         RecognizedText.TextMatch match = text.textMatches(
-                new MatchPattern("fs", MatchCase.LETTER, MatchSyntax.WORD_STARTS)).getFirst();
+                new MatchPattern("fs", MatchCase.SMART, MatchSyntax.WORD_STARTS)).getFirst();
         assertEquals(List.of(new Rectangle(0, 0, 60, 20)), match.matchCells());
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(50, 0, 10, 20)),
                 match.fragmentCells());
@@ -327,10 +327,10 @@ class RecognizedTextTest {
         List<Rectangle> matchCells = List.of(new Rectangle(40, 0, 80, 20),
                 new Rectangle(20, 20, 20, 20));
         RecognizedText.TextMatch match = text.textMatches(new MatchPattern("last one\\s+of",
-                MatchCase.LETTER, MatchSyntax.REGULAR_EXPRESSION)).getFirst();
+                MatchCase.SMART, MatchSyntax.REGULAR_EXPRESSION)).getFirst();
         assertEquals(matchCells, match.matchCells());
         assertEquals(matchCells, match.fragmentCells());
-        match = text.textMatches(new MatchPattern("la one of", MatchCase.LETTER,
+        match = text.textMatches(new MatchPattern("la one of", MatchCase.SMART,
                 MatchSyntax.WORD_STARTS)).getFirst();
         assertEquals(matchCells, match.matchCells());
         assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(90, 0, 30, 20),
@@ -344,7 +344,7 @@ class RecognizedTextTest {
         RecognizedText text = new RecognizedText(
                 List.of(MousemasterHarness.block(0, 0, "the last", "in one")));
         RecognizedText.TextMatch match = text.textMatches(new MatchPattern("lo",
-                MatchCase.LETTER, MatchSyntax.WORD_STARTS)).getFirst();
+                MatchCase.SMART, MatchSyntax.WORD_STARTS)).getFirst();
         assertEquals(List.of(new Rectangle(50, 0, 30, 20), new Rectangle(0, 20, 30, 20)),
                 match.gapCells());
     }

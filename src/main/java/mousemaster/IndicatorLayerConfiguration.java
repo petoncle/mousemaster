@@ -24,7 +24,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           PositionAnchor positionAnchor,
                                           IndicatorPosition endPosition,
                                           PositionAnchor endPositionAnchor,
-                                          Area area, boolean follow) {
+                                          Area area, boolean follows) {
 
     public static final Map<String, TextObject> textObjectByPlaceholder = Map.of(
             "{targetcharacter}", TextObject.CHARACTER, "{targetword}", TextObject.WORD,
@@ -66,7 +66,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
 
     public boolean followMouse() {
         List<IndicatorPosition> positions = positions();
-        return follow && area.size().source() == null &&
+        return follows && area.size().source() == null &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.TARGET) &&
                positions.stream().noneMatch(IndicatorPosition.targetCellPositions::contains) &&
                positions.stream().noneMatch(IndicatorPosition.activeWindowCornerPositions::contains) &&
@@ -80,7 +80,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     /** Whether followMouse() reads the field at the path. */
     public static boolean followMouseReads(List<String> fieldNames) {
         return List.of(List.of("position"), List.of("endPosition"),
-                List.of("area", "size", "source"), List.of("follow")).contains(fieldNames);
+                List.of("area", "size", "source"), List.of("follows")).contains(fieldNames);
     }
 
     public IndicatorLayerConfigurationBuilder builder() {
@@ -119,7 +119,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private IndicatorPosition endPosition;
         private PositionAnchor endPositionAnchor;
         private AreaBuilder area = new AreaBuilder();
-        private Boolean follow;
+        private Boolean follows;
 
         public IndicatorLayerConfigurationBuilder() {
         }
@@ -155,7 +155,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             this.endPosition = layer.endPosition;
             this.endPositionAnchor = layer.endPositionAnchor;
             this.area = layer.area.builder();
-            this.follow = layer.follow;
+            this.follows = layer.follows;
         }
 
         public IndicatorLayerConfigurationBuilder enabled(boolean enabled) {
@@ -414,13 +414,13 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return area;
         }
 
-        public IndicatorLayerConfigurationBuilder follow(boolean follow) {
-            this.follow = follow;
+        public IndicatorLayerConfigurationBuilder follows(boolean follows) {
+            this.follows = follows;
             return this;
         }
 
-        public Boolean follow() {
-            return follow;
+        public Boolean follows() {
+            return follows;
         }
 
         public void extend(IndicatorLayerConfigurationBuilder parent) {
@@ -454,7 +454,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             if (endPosition == null) endPosition = parent.endPosition;
             if (endPositionAnchor == null) endPositionAnchor = parent.endPositionAnchor;
             area.extend(parent.area);
-            if (follow == null) follow = parent.follow;
+            if (follows == null) follows = parent.follows;
         }
 
         public IndicatorLayerConfiguration build() {
@@ -464,7 +464,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                     text, fontName, fontSize, fontWeight, textStyleSheet, textMaxWidth, textEllipsis,
                     textEllipsisText, textCaretWidth,
                     position,
-                    positionAnchor, endPosition, endPositionAnchor, area.build(), follow);
+                    positionAnchor, endPosition, endPositionAnchor, area.build(), follows);
         }
     }
 }

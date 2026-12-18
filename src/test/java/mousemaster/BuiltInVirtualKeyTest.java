@@ -21,7 +21,7 @@ class BuiltInVirtualKeyTest {
                     BuiltInVirtualKey.IS_UNHANDLED_KEY_PRESSED,
                     BuiltInVirtualKey.IS_OVERLAY_EMPTY,
                     BuiltInVirtualKey.IS_SCANNING,
-                    BuiltInVirtualKey.IS_MOVE_FAILED,
+                    BuiltInVirtualKey.IS_COMMAND_FAILED,
                     BuiltInVirtualKey.IS_HOTSPOTS_CENTERED,
                     BuiltInVirtualKey.IS_HOTSPOTS_MOVING,
                     BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING,
