@@ -652,7 +652,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `font-vertical-alignment` | `cap-height` | What goes at the middle of the layer: `cap-height`, the capitals; `middle`, the letters; `baseline`, the box of the text. With `cap-height` and `baseline`, the letters do not move the baseline. |
 | `text-style-sheet`   | –        | CSS for a rich text (see below). |
 | `text-max-width`     | –        | The largest width of a rich text, with the padding and the margins of its outer table. |
-| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width`, or than its layer, is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |
+| `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width`, or than its layer, is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap, even when its shortest cut is still wider. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |
 | `text-ellipsis-text` | `…`      | The rich text that replaces the cut characters. `<span></span>` cuts with no mark. |
 | `text-caret-width`   | `0`      | The width of a line at the caret of a [field](#registers), between two characters, in the color of the text there. It blinks at the rate of the system. `0`: no line. |
 

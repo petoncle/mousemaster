@@ -540,8 +540,10 @@ public final class IndicatorRenderer {
             }
             else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
                 fieldKeptStart = 0;
-            document.setTextWidth(
-                    key.layerWidth() == null ? document.idealWidth() : key.maxWidth());
+            // The shortest cut can be wider than the max width: it stays on one line.
+            document.setTextWidth(key.layerWidth() == null ? document.idealWidth() :
+                    key.textEllipsis() == TextEllipsis.NONE ? key.maxWidth() :
+                    Math.max(key.maxWidth(), document.idealWidth()));
             return document;
         });
     }

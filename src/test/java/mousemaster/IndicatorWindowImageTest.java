@@ -501,6 +501,19 @@ class IndicatorWindowImageTest {
                 cut.toString());
     }
 
+    /** The margins leave no room for the field. A / is higher than an e and a …. */
+    @Test
+    void aTextWhoseShortestCutIsWiderThanItsMaxWidthDoesNotWrap() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle window = new Rectangle(200, 300, 800, 400);
+        String text = "<table><tr><td>/" + markedFieldText("err", 3) + "</table>";
+        Rectangle wide = stripTextInk(window, "table { margin-left: 40px; }", text);
+        Rectangle cut = stripTextInk(window,
+                "table { margin-left: 40px; margin-right: 760px; }", text);
+        assertEquals(wide.height(), cut.height(), cut.toString());
+        assertEquals(wide.x(), cut.x(), cut.toString());
+    }
+
     /** Moved onto the screen, the strip would start at 0 and its text at 140. */
     @Test
     void aStripThatReachesOutOfTheScreenStaysOnItsPoints() {
