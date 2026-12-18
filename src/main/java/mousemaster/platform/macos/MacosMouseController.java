@@ -32,7 +32,8 @@ public class MacosMouseController implements MouseController {
      *  where mousemaster put it, it is on the pixel it was put on. */
     public QPoint findMousePosition() {
         QPoint position = QCursor.pos();
-        return position.equals(movedToPoint) ? movedTo : MacosScreens.pixelPoint(position);
+        return movedToPoint != null && position.equals(movedToPoint) ? movedTo :
+                MacosScreens.pixelPoint(position);
     }
 
     /**
@@ -157,7 +158,8 @@ public class MacosMouseController implements MouseController {
             long pressMillis = System.currentTimeMillis();
             double doubleClickSeconds = ObjectiveC.ReturningDouble.INSTANCE.objc_msgSend(
                     objectiveC.objc_getClass("NSEvent"), doubleClickInterval);
-            if (button == lastPressedButton && position.equals(lastPressPosition) &&
+            if (button == lastPressedButton && lastPressPosition != null &&
+                position.equals(lastPressPosition) &&
                 pressMillis - lastPressMillis <= doubleClickSeconds * 1000)
                 clickState++;
             else
