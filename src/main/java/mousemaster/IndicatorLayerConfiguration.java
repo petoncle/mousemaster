@@ -17,7 +17,9 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           double fillOpacity,
                                           IndicatorStroke stroke, Shadow shadow,
                                           String text, String fontName, double fontSize,
-                                          FontWeight fontWeight, String textStyleSheet,
+                                          FontWeight fontWeight,
+                                          FontVerticalAlignment fontVerticalAlignment,
+                                          String textStyleSheet,
                                           Double textMaxWidth, TextEllipsis textEllipsis,
                                           String textEllipsisText, int textCaretWidth,
                                           IndicatorPosition position,
@@ -111,6 +113,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private String fontName;
         private Double fontSize;
         private FontWeight fontWeight;
+        private FontVerticalAlignment fontVerticalAlignment;
         private String textStyleSheet;
         private Double textMaxWidth;
         private TextEllipsis textEllipsis;
@@ -147,6 +150,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             this.fontName = layer.fontName;
             this.fontSize = layer.fontSize;
             this.fontWeight = layer.fontWeight;
+            this.fontVerticalAlignment = layer.fontVerticalAlignment;
             this.textStyleSheet = layer.textStyleSheet;
             this.textMaxWidth = layer.textMaxWidth;
             this.textEllipsis = layer.textEllipsis;
@@ -330,6 +334,16 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return fontWeight;
         }
 
+        public IndicatorLayerConfigurationBuilder fontVerticalAlignment(
+                FontVerticalAlignment fontVerticalAlignment) {
+            this.fontVerticalAlignment = fontVerticalAlignment;
+            return this;
+        }
+
+        public FontVerticalAlignment fontVerticalAlignment() {
+            return fontVerticalAlignment;
+        }
+
         public IndicatorLayerConfigurationBuilder textStyleSheet(String textStyleSheet) {
             this.textStyleSheet = textStyleSheet;
             return this;
@@ -446,6 +460,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             if (fontName == null) fontName = parent.fontName;
             if (fontSize == null) fontSize = parent.fontSize;
             if (fontWeight == null) fontWeight = parent.fontWeight;
+            if (fontVerticalAlignment == null) fontVerticalAlignment = parent.fontVerticalAlignment;
             if (textStyleSheet == null) textStyleSheet = parent.textStyleSheet;
             if (textMaxWidth == null) textMaxWidth = parent.textMaxWidth;
             if (textEllipsis == null) textEllipsis = parent.textEllipsis;
@@ -463,7 +478,8 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return new IndicatorLayerConfiguration(enabled, z, shape, size, aspectRatio,
                     borderRadius, points, x, y, distance, angle, rotation, fillColor, fillOpacity,
                     stroke.build(), shadow.build(),
-                    text, fontName, fontSize, fontWeight, textStyleSheet, textMaxWidth, textEllipsis,
+                    text, fontName, fontSize, fontWeight, fontVerticalAlignment, textStyleSheet,
+                    textMaxWidth, textEllipsis,
                     textEllipsisText, textCaretWidth,
                     position,
                     positionAnchor, endPosition, endPositionAnchor, area.build(), follows);

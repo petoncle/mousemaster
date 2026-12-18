@@ -7397,6 +7397,7 @@
             "java.lang.String",
             "double",
             "mousemaster.FontWeight",
+            "mousemaster.FontVerticalAlignment",
             "java.lang.String",
             "java.lang.Double",
             "mousemaster.TextEllipsis",
@@ -7452,6 +7453,10 @@
         },
         {
           "name": "fontWeight",
+          "parameterTypes": []
+        },
+        {
+          "name": "fontVerticalAlignment",
           "parameterTypes": []
         },
         {

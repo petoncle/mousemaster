@@ -187,6 +187,7 @@ public class ConfigurationParser {
              .fontName("Arial")
              .fontSize(8)
              .fontWeight(FontWeight.NORMAL)
+             .fontVerticalAlignment(FontVerticalAlignment.BASELINE)
              .textStyleSheet("")
              .textEllipsis(TextEllipsis.NONE)
              .textEllipsisText("…")
@@ -3848,6 +3849,7 @@ public class ConfigurationParser {
             case "font-name" -> ModePropertyHandler.of(prefix.append("fontName"), v -> v, v -> layer.fontName(v));
             case "font-size" -> ModePropertyHandler.of(prefix.append("fontSize"), v -> parseDouble(v, false, 0, 1000), v -> layer.fontSize(v));
             case "font-weight" -> ModePropertyHandler.of(prefix.append("fontWeight"), v -> FontWeight.of(v), v -> layer.fontWeight(v));
+            case "font-vertical-alignment" -> ModePropertyHandler.of(prefix.append("fontVerticalAlignment"), v -> FontVerticalAlignment.of(v), v -> layer.fontVerticalAlignment(v));
             case "text-style-sheet" -> ModePropertyHandler.of(prefix.append("textStyleSheet"), v -> styleSheetWithColors(v, colorAliases), v -> layer.textStyleSheet(v));
             case "text-max-width" -> ModePropertyHandler.of(prefix.append("textMaxWidth"), v -> parseDouble(v, false, 0, 100_000), v -> layer.textMaxWidth(v));
             case "text-ellipsis" -> ModePropertyHandler.of(prefix.append("textEllipsis"), v -> TextEllipsis.fromString(v), v -> layer.textEllipsis(v));

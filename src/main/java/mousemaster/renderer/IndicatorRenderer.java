@@ -45,6 +45,8 @@ public final class IndicatorRenderer {
     private Rectangle gradientArea;
     private final Map<TextKey, QPainterPath> outlineByText = new HashMap<>();
     private final Map<TextKey, QTextDocument> documentByText = new HashMap<>();
+    private final Map<TextKey, Double> documentTopByText = new HashMap<>();
+    private final Map<FontKey, Double> capHeightByFont = new HashMap<>();
     private int fieldKeptStart;
     private QImage windowImage;
     private WindowImageKey windowImageKey;
@@ -372,8 +374,13 @@ public final class IndicatorRenderer {
     }
 
     private record TextKey(String text, String fontName, double fontSize, FontWeight fontWeight,
+                           FontVerticalAlignment fontVerticalAlignment,
                            String textStyleSheet, Double maxWidth, Double layerWidth,
                            TextEllipsis textEllipsis, String textEllipsisText, double scale) {
+    }
+
+    private record FontKey(String fontName, double fontSize, FontWeight fontWeight,
+                           double scale) {
     }
 
     /** The layers are placed in the image, so that the image holds while they move together,
@@ -390,8 +397,8 @@ public final class IndicatorRenderer {
                           layerWidth != null && layerWidth < layer.textMaxWidth() ?
                 layerWidth : layer.textMaxWidth();
         return new TextKey(layer.text(), layer.fontName(), layer.fontSize(), layer.fontWeight(),
-                layer.textStyleSheet(), maxWidth, layerWidth, layer.textEllipsis(),
-                layer.textEllipsisText(), scale);
+                layer.fontVerticalAlignment(), layer.textStyleSheet(), maxWidth, layerWidth,
+                layer.textEllipsis(), layer.textEllipsisText(), scale);
     }
 
     private boolean drawn(TextKey key) {
@@ -412,19 +419,103 @@ public final class IndicatorRenderer {
         return new QRectF(-width / 2, -height / 2, width, height);
     }
 
-    /** The text's outline, centered on its line box so that the baseline stays put whatever
-     *  the letters are. Laying text out costs about 100us, and the layout is asked for on
-     *  every mouse move. */
+    /** Laying text out costs about 100us, and the layout is asked for on every mouse move. */
     private QPainterPath textOutline(IndicatorLayerConfiguration layer, double scale) {
         return outlineByText.computeIfAbsent(textKey(layer, scale), key -> {
             QFont font = textFont(layer, scale);
             QFontMetricsF metrics = new QFontMetricsF(font);
+            double baseline = switch (key.fontVerticalAlignment()) {
+                case BASELINE -> (metrics.ascent() - metrics.descent()) / 2;
+                case CAP_HEIGHT -> metrics.capHeight() / 2;
+                case MIDDLE -> {
+                    QRectF ink = metrics.tightBoundingRect(key.text());
+                    double middleBaseline = -(ink.top() + ink.bottom()) / 2;
+                    ink.dispose();
+                    yield middleBaseline;
+                }
+            };
             QPainterPath outline = new QPainterPath();
-            outline.addText(-metrics.horizontalAdvance(key.text()) / 2,
-                    (metrics.ascent() - metrics.descent()) / 2, font, key.text());
+            outline.addText(-metrics.horizontalAdvance(key.text()) / 2, baseline, font,
+                    key.text());
             metrics.dispose();
             font.dispose();
             return outline;
+        });
+    }
+
+    /** From the center of the layer. Qt rounds the height of a line up, under the text, and draws
+     *  a baseline on a whole pixel. Font smoothing grows the letters: we measure them as drawn at
+     *  the scale. */
+    private double documentTop(IndicatorLayerConfiguration layer, double scale) {
+        return documentTopByText.computeIfAbsent(textKey(layer, scale), key -> {
+            QTextDocument document = textDocument(layer);
+            QSizeF size = document.size();
+            double centeredTop = -size.height() / 2;
+            double documentTop = switch (key.fontVerticalAlignment()) {
+                case BASELINE -> centeredTop;
+                case CAP_HEIGHT -> {
+                    QTextLine line = document.begin().layout().lineAt(0);
+                    double capHeight = capHeightByFont.computeIfAbsent(new FontKey(
+                            layer.fontName(), layer.fontSize(), layer.fontWeight(), scale),
+                            fontKey -> {
+                                QFont font = textFont(layer, 1);
+                                double rasterizedCapHeight =
+                                        QtHintFont.rasterizedCapHeight(font, scale);
+                                font.dispose();
+                                return rasterizedCapHeight;
+                            });
+                    yield centeredTop + line.height() / 2 - line.ascent() + capHeight / 2;
+                }
+                case MIDDLE -> {
+                    // We draw the glyphs without the backgrounds of the text, with the first
+                    // baseline on a whole pixel.
+                    QImage image = new QImage((int) Math.ceil(size.width() * scale) + 4,
+                            (int) Math.ceil(size.height() * scale) + 4,
+                            QImage.Format.Format_ARGB32_Premultiplied);
+                    image.fill(0);
+                    QPainter painter = new QPainter(image);
+                    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, true);
+                    painter.setPen(new QColor(255, 255, 255));
+                    painter.scale(scale, scale);
+                    Double firstBaseline = null;
+                    int baselineRow = 0;
+                    double topInImage = 0;
+                    for (QTextBlock block = document.begin(); block.isValid();
+                         block = block.next()) {
+                        QRectF blockRect = document.documentLayout().blockBoundingRect(block);
+                        QTextLayout layout = block.layout();
+                        for (int lineIndex = 0; lineIndex < layout.lineCount(); lineIndex++)
+                            for (QGlyphRun glyphRun : layout.lineAt(lineIndex).glyphRuns()) {
+                                if (firstBaseline == null) {
+                                    firstBaseline = blockRect.top() +
+                                                    glyphRun.positions().getFirst().y();
+                                    baselineRow = (int) Math.ceil(firstBaseline * scale) + 2;
+                                    topInImage = baselineRow / scale - firstBaseline;
+                                }
+                                painter.drawGlyphRun(new QPointF(blockRect.left(),
+                                        topInImage + blockRect.top()), glyphRun);
+                            }
+                        blockRect.dispose();
+                    }
+                    painter.end();
+                    double inkTop = Double.MAX_VALUE, inkBottom = -Double.MAX_VALUE;
+                    for (int y = 0; y < image.height(); y++) {
+                        int alpha = 0;
+                        for (int x = 0; x < image.width(); x++)
+                            alpha = Math.max(alpha, image.pixel(x, y) >>> 24);
+                        if (alpha == 0)
+                            continue;
+                        inkTop = Math.min(inkTop, y + 1 - alpha / 255d);
+                        inkBottom = Math.max(inkBottom, y + alpha / 255d);
+                    }
+                    painter.dispose();
+                    image.dispose();
+                    yield inkTop > inkBottom ? centeredTop :
+                            -((inkTop + inkBottom) / 2 - baselineRow) / scale - firstBaseline;
+                }
+            };
+            size.dispose();
+            return documentTop;
         });
     }
 
@@ -1289,6 +1380,7 @@ public final class IndicatorRenderer {
             entry.getValue().dispose();
             return true;
         });
+        documentTopByText.keySet().removeIf(key -> !drawn(key));
         applyShadows(lastSelectedHintColors);
         for (int i = 0; i < currentLayers.size(); i++)
             applyLayer(currentLayers.get(i).layer(), drawnLayers.get(i),
@@ -1890,7 +1982,7 @@ public final class IndicatorRenderer {
             Double layerWidth = textKey(layer, 1).layerWidth();
             painter.scale(scale, scale);
             painter.translate(-(layerWidth == null ? size.width() : layerWidth) / 2,
-                    -size.height() / 2);
+                    documentTop(layer, scale));
             QAbstractTextDocumentLayout.PaintContext context =
                     new QAbstractTextDocumentLayout.PaintContext();
             document.documentLayout().draw(painter, context);
@@ -1915,11 +2007,11 @@ public final class IndicatorRenderer {
                     if (format.anchorNames().contains(IndicatorLayerConfiguration.caretId)) {
                         int position = fragment.position() - block.position();
                         QTextLine line = block.layout().lineForTextPosition(position);
-                        QRectF blockBox = document.documentLayout().blockBoundingRect(block);
+                        QRectF blockRect = document.documentLayout().blockBoundingRect(block);
                         QPointF glyph = line.glyphRuns(position, 1).getFirst().positions()
                                             .getFirst();
-                        QRectF caret = new QRectF(blockBox.left() + glyph.x(),
-                                blockBox.top() + line.y(), layer.textCaretWidth(),
+                        QRectF caret = new QRectF(blockRect.left() + glyph.x(),
+                                blockRect.top() + line.y(), layer.textCaretWidth(),
                                 line.ascent() + line.descent());
                         QTransform transform = painter.worldTransform();
                         QRectF pixelCaret = transform.mapRect(caret);
@@ -1940,7 +2032,7 @@ public final class IndicatorRenderer {
                         transform.dispose();
                         caret.dispose();
                         glyph.dispose();
-                        blockBox.dispose();
+                        blockRect.dispose();
                         format.dispose();
                         return;
                     }

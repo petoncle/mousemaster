@@ -3,7 +3,7 @@ package mousemaster;
 import java.util.List;
 
 /**
- * How a label is positioned vertically within its box.
+ * How a label, or the text of an indicator layer, is positioned vertically within its box.
  * baseline: the glyph rests on the baseline like normal text (a dot/comma sits low).
  * middle: the glyph's tight bounding box is centered in the box.
  * cap-height: a capital's height is centered in the box, so every label keeps the baseline its

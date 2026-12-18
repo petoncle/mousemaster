@@ -644,6 +644,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `font-name`          | `Arial`  | The font. |
 | `font-size`          | `8`      | The size of the font, in points. |
 | `font-weight`        | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
+| `font-vertical-alignment` | `baseline` | What goes at the middle of the layer: `baseline`, the box of the text; `cap-height`, the capitals; `middle`, the letters. With `baseline` and `cap-height`, the letters do not move the baseline. |
 | `text-style-sheet`   | –        | CSS for a rich text (see below). |
 | `text-max-width`     | –        | The largest width of a rich text, with the padding and the margins of its outer table. |
 | `text-ellipsis`      | `none`   | Where a rich text wider than `text-max-width`, or than its layer, is cut: `start`, `middle` or `end` of the whole text, not of each line. The text does not wrap. `none`: the text wraps. With a [field](#registers) in the text, only the field is cut, as in a text field that scrolls: the kept characters stay until the caret goes out of them, and then move by the fewest characters that keep the caret. |

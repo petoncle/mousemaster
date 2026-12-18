@@ -124,30 +124,36 @@ public final class QtHintFont {
      * moves the rasterized cap line off the outline's by a fraction of a pixel.
      */
     public static double capHeight(QFontMetrics metrics, double devicePixelRatio) {
-        return capHeightByMetrics.computeIfAbsent(metrics, m -> {
-            int baseline = (int) Math.ceil(m.ascent() * devicePixelRatio);
-            QImage image = new QImage((int) Math.ceil(m.maxWidth() * devicePixelRatio), baseline,
-                    QImage.Format.Format_ARGB32_Premultiplied);
-            image.setDevicePixelRatio(devicePixelRatio);
-            image.fill(0);
-            QPainter painter = new QPainter(image);
-            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, true);
-            painter.setFont(fontByMetrics.get(m));
-            painter.setPen(new QColor(255, 255, 255));
-            painter.drawText(new QPointF(0, baseline / devicePixelRatio), "H");
-            painter.end();
-            double capHeight = 0;
-            for (int y = 0; y < baseline && capHeight == 0; y++) {
-                int alpha = 0;
-                for (int x = 0; x < image.width(); x++)
-                    alpha = Math.max(alpha, image.pixel(x, y) >>> 24);
-                if (alpha != 0)
-                    capHeight = (baseline - y - 1 + alpha / 255d) / devicePixelRatio;
-            }
-            painter.dispose();
-            image.dispose();
-            return capHeight;
-        });
+        return capHeightByMetrics.computeIfAbsent(metrics,
+                m -> rasterizedCapHeight(fontByMetrics.get(m), devicePixelRatio));
+    }
+
+    /** The {@link #capHeight} of any font, measured at each call. */
+    public static double rasterizedCapHeight(QFont font, double devicePixelRatio) {
+        QFontMetrics metrics = new QFontMetrics(font);
+        int baseline = (int) Math.ceil(metrics.ascent() * devicePixelRatio);
+        QImage image = new QImage((int) Math.ceil(metrics.maxWidth() * devicePixelRatio), baseline,
+                QImage.Format.Format_ARGB32_Premultiplied);
+        metrics.dispose();
+        image.setDevicePixelRatio(devicePixelRatio);
+        image.fill(0);
+        QPainter painter = new QPainter(image);
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, true);
+        painter.setFont(font);
+        painter.setPen(new QColor(255, 255, 255));
+        painter.drawText(new QPointF(0, baseline / devicePixelRatio), "H");
+        painter.end();
+        double capHeight = 0;
+        for (int y = 0; y < baseline && capHeight == 0; y++) {
+            int alpha = 0;
+            for (int x = 0; x < image.width(); x++)
+                alpha = Math.max(alpha, image.pixel(x, y) >>> 24);
+            if (alpha != 0)
+                capHeight = (baseline - y - 1 + alpha / 255d) / devicePixelRatio;
+        }
+        painter.dispose();
+        image.dispose();
+        return capHeight;
     }
 
     private static final Map<QFontMetrics, Integer> glyphPositionsPerPixelByMetrics =

@@ -1193,6 +1193,78 @@ class IndicatorWindowImageTest {
         assertEquals(inkTops[0], inkTops[1]);
     }
 
+    /** The spaces above and below the green letters in their red box differ by at most the pixel
+     *  that Qt rounds the baseline to. */
+    @Test
+    void theCapitalsOrTheLettersOfATextAreAtTheMiddleOfItsLayer() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Map<String, String> textByFontVerticalAlignment =
+                Map.of("cap-height", "EF", "middle", "ace");
+        List<String> offCenter = new ArrayList<>();
+        for (String shape : new String[] {"rectangle", "text"})
+            for (String fontName : new String[] {FontStyle.defaultName,
+                    Os.macos ? "Helvetica Neue" : "Segoe UI"})
+                for (int fontSize : new int[] {10, 30})
+                    for (double scale : new double[] {1, 2})
+                        for (String fontVerticalAlignment : textByFontVerticalAlignment.keySet()) {
+                            String text = textByFontVerticalAlignment.get(fontVerticalAlignment);
+                            List<String> lines = new ArrayList<>(List.of(
+                                    "idle-mode.indicator.shape=" + shape,
+                                    "idle-mode.indicator.font-name=" + fontName,
+                                    "idle-mode.indicator.font-size=" + fontSize,
+                                    "idle-mode.indicator.font-vertical-alignment=" +
+                                    fontVerticalAlignment,
+                                    "idle-mode.indicator.fill-opacity=1",
+                                    "idle-mode.indicator.stroke-thickness=0"));
+                            if (shape.equals("rectangle"))
+                                lines.addAll(List.of(
+                                        "idle-mode.indicator.text-style-sheet=" +
+                                        "td { color: #00FF00 }",
+                                        "idle-mode.indicator.text=<table cellpadding=3><tr><td>" +
+                                        text + "</table>"));
+                            else
+                                lines.addAll(List.of(
+                                        "idle-mode.indicator.text=" + text,
+                                        "idle-mode.indicator.fill-color=#00FF00",
+                                        "idle-mode.indicator.z=1",
+                                        "idle-mode.box-indicator.enabled=true",
+                                        "idle-mode.box-indicator.shape=rectangle",
+                                        "idle-mode.box-indicator.size=" + fontSize * 4,
+                                        "idle-mode.box-indicator.fill-opacity=1",
+                                        "idle-mode.box-indicator.stroke-thickness=0"));
+                            IndicatorRenderer.IndicatorImage image = argb(
+                                    new IndicatorRenderer().renderWindowImage(
+                                            indicator(lines.toArray(String[]::new)), Map.of(),
+                                            layerAnchor(new Rectangle(500, 500, 32, 32),
+                                                    Set.of(new Screen(
+                                                            new Rectangle(0, 0, 3840, 2160),
+                                                            (int) (96 * scale), scale))),
+                                            null, lastSelectedHintColors("#000000")));
+                            Rectangle boxRectangle = ink(image, 128);
+                            double letterTop = -1, letterBottom = -1;
+                            for (int y = 0; y < image.height(); y++) {
+                                int green = 0;
+                                for (int x = 0; x < image.width(); x++)
+                                    green = Math.max(green,
+                                            image.argb()[y * image.width() + x] >> 8 & 255);
+                                if (green == 0)
+                                    continue;
+                                if (letterTop == -1)
+                                    letterTop = y + 1 - green / 255d;
+                                letterBottom = y + green / 255d;
+                            }
+                            double topGap = letterTop - boxRectangle.y();
+                            double bottomGap =
+                                    boxRectangle.y() + boxRectangle.height() - letterBottom;
+                            if (Math.abs(topGap - bottomGap) > 1)
+                                offCenter.add(String.format(
+                                        "%s %s %d at %.0fx, %s: top gap %.2f, bottom gap %.2f",
+                                        shape, fontName, fontSize, scale, fontVerticalAlignment,
+                                        topGap, bottomGap));
+                        }
+        assertTrue(offCenter.isEmpty(), String.join("\n", offCenter));
+    }
+
     @Test
     void aTextWrapsAtTheWidthOfItsTable() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
