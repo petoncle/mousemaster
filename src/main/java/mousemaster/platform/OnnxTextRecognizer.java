@@ -67,6 +67,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** A class with a logit this far below the best adds under 1e-7 to the probabilities of a
      *  step, so the confidence leaves it out. */
     private static final float maxLogitDistance = 27;
+    /** An underscore can be this far below the line of the text detection model. */
+    private static final double maxUnderscoreDistanceToLineHeightRatio = 0.15;
     /** The fewest lines that the script model gives to the Arabic or the Thai model on a capture
      *  of that script. */
     private static final int minScriptGroupLineCount = 10;
@@ -273,9 +275,14 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             lineTextByKey) :
                     accurateLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
                             lineTextByKey);
-            List<LineText> bestLineTexts = languageScriptGroup != null ? modelLineTexts :
+            List<LineText> readLineTexts = languageScriptGroup != null ? modelLineTexts :
                     cjkLabelLineTexts(capture, lineRectangles, modelLineTexts, engine, arrayPool,
                             lineTextByKey);
+            List<LineText> bestLineTexts = IntStream.range(0, lineRectangles.size())
+                                                    .mapToObj(index -> withoutGapUnderscores(
+                                                            capture, lineRectangles.get(index),
+                                                            readLineTexts.get(index)))
+                                                    .toList();
             Map<String, Map<Character.UnicodeScript, String>> votingLookAlikeByScriptByLetter =
                     bestLineTexts.stream()
                                  .filter(lineText -> lineText.scriptGroup() ==
@@ -827,6 +834,27 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 start = index;
         }
         return words;
+    }
+
+    /** The model reads "_" in some wide gaps between words. A gap has only the background color
+     *  in the column of the step, down to where an underscore can be. */
+    private static LineText withoutGapUnderscores(DesktopCapture capture, Rectangle line,
+                                                  LineText lineText) {
+        if (!lineText.text().contains("_"))
+            return lineText;
+        Rectangle underscoreArea = new Rectangle(line.x(), line.y(), line.width(),
+                Math.min(capture.scaledHeight() - line.y(), (int) Math.ceil(
+                        (1 + maxUnderscoreDistanceToLineHeightRatio) * line.height())));
+        List<LineCharacter> characters = new ArrayList<>();
+        for (LineCharacter character : lineText.characters()) {
+            boolean gap = character.text().equals("_") && TextBlock.blankColumn(capture,
+                    underscoreArea, (int) Math.min(line.x() + line.width() - 1,
+                            line.x() + (character.step() + 0.5) * lineText.stepWidth()));
+            characters.add(gap ? new LineCharacter(" ", character.step(), new float[0]) :
+                    character);
+        }
+        return new LineText(lineText.scriptGroup(), characters, lineText.stepWidth(),
+                lineText.confidence());
     }
 
     /** The steps of the line where the model read the characters of a word. */

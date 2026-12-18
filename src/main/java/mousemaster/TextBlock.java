@@ -546,6 +546,15 @@ public record TextBlock(List<List<Word>> lines) {
         return colorDifference;
     }
 
+    /** Whether the column x of the rectangle has only its background color. */
+    public static boolean blankColumn(DesktopCapture capture, Rectangle rectangle, int x) {
+        int backgroundColor = medianColor(edgeColors(capture, rectangle));
+        for (int y = rectangle.y(); y < rectangle.y() + rectangle.height(); y++)
+            if (colorDifference(color(capture, x, y), backgroundColor) > backgroundColorTolerance)
+                return false;
+        return true;
+    }
+
     private static List<Integer> edgeColors(DesktopCapture capture, Rectangle rectangle) {
         int left = Math.max(0, rectangle.x() - 1), top = Math.max(0, rectangle.y() - 1);
         int right = Math.min(capture.scaledWidth(), rectangle.x() + rectangle.width() + 1);

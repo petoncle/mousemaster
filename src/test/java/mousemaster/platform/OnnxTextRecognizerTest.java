@@ -134,6 +134,22 @@ class OnnxTextRecognizerTest {
         assertTrue(words("article-dark-200", 1, OcrEngine.ACCURATE).contains("Talk"));
     }
 
+    /** A PDF of justified text at 200%. The model reads _ in some of its wide gaps. */
+    @Test
+    void aWideGapBetweenWordsIsASpace() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("justified", 1, engine).stream().noneMatch(word -> word.contains("_")),
+                    engine.name());
+    }
+
+    /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
+    @Test
+    void anUnderscoreBelowItsLineIsKept() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("underscores", 1, engine).containsAll(
+                    List.of("user_id", "order_items")), engine.name());
+    }
+
     /** The data-block elements of blocks.html, in their order. */
     private static List<Rectangle> htmlBlocks() throws IOException {
         List<Rectangle> htmlBlocks = new ArrayList<>();
