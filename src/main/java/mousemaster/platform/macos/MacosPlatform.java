@@ -235,7 +235,7 @@ public class MacosPlatform implements Platform {
     @Override
     public void sleep() throws InterruptedException {
         QPoint mousePosition = mouse.findMousePosition();
-        if (!mousePosition.equals(lastMousePosition)) {
+        if (lastMousePosition == null || !mousePosition.equals(lastMousePosition)) {
             lastMousePosition = mousePosition;
             for (MousePositionListener listener : mousePositionListeners)
                 listener.mouseMoved(mousePosition.x(), mousePosition.y());
