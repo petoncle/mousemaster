@@ -5084,10 +5084,6 @@ public class HintManager implements ModeListener, MousePositionListener {
                 pending.distanceBeforeScroll());
     }
 
-    public boolean positionCyclePending() {
-        return pendingPositionCycle != null;
-    }
-
     /**
      * After a scan, moves each saved position as far as its text moved. If the scan is one after a
      * scroll of a wheel nudge, nudgeOffset is how far the text moved, null if the scan could not

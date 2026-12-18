@@ -83,8 +83,8 @@ public class MacroPlayer {
          * Windows 11 can do the Backspace first.
          */
         private List<ResolvedMacroMove> waitingMoves = List.of();
-        /** A cycle to a saved position scrolls: the moves after it wait for its end. */
-        private boolean waitingForPositionCycle;
+        /** The moves after a command wait for its scrolls and its scans to end. */
+        private boolean waitingForCommands;
         private final Set<Key> mousemasterPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
@@ -440,7 +440,7 @@ public class MacroPlayer {
 
     /**
      * Plays the moves that waited at a key of mousemaster for the end of a key event, and those
-     * that waited for the end of a position cycle. A failed cycle stops its macro.
+     * that waited for the commands before them to end. A failed command stops its macro.
      */
     public void playWaitingMoves(boolean commandFailed) {
         comboWatcher.suspendMutatedModeNotification();
@@ -450,10 +450,10 @@ public class MacroPlayer {
         for (SubmittedMacro submittedMacro : startedMacros) {
             if (submittedMacro.waitingForFirstSettleCapture())
                 continue;
-            if (submittedMacro.waitingForPositionCycle) {
-                if (hintManager.positionCyclePending())
+            if (submittedMacro.waitingForCommands) {
+                if (commandsRunning())
                     continue;
-                submittedMacro.waitingForPositionCycle = false;
+                submittedMacro.waitingForCommands = false;
                 if (commandFailed) {
                     stop(submittedMacro);
                     continue;
@@ -467,6 +467,15 @@ public class MacroPlayer {
         comboWatcher.resumeMutatedModeNotification();
     }
 
+    /**
+     * A nudge of the wheel and a scan end on their own, and a position cycle or a wheel-to that
+     * waits for them goes on at their end. A move, a press and a wheel run until a stop: a macro
+     * does not wait for them.
+     */
+    private boolean commandsRunning() {
+        return hintManager.wheelNudging() || hintManager.waitingForUiElements();
+    }
+
     private boolean isMousemasterKeyMove(ResolvedMacroMove move) {
         return move instanceof ResolvedKeyMacroMove keyMove &&
                keyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
@@ -475,7 +484,7 @@ public class MacroPlayer {
 
     private boolean advance(SubmittedMacro submittedMacro, double delta,
                             boolean playElapsedParallels) {
-        if (comboWatcher.waitingForJump() || submittedMacro.waitingForPositionCycle ||
+        if (comboWatcher.waitingForJump() || submittedMacro.waitingForCommands ||
             submittedMacro.waitingForFirstSettleCapture())
             return true;
         if (!submittedMacro.waitingMoves.isEmpty()) {
@@ -552,7 +561,7 @@ public class MacroPlayer {
                 parallelLeft = false;
                 break;
             }
-            if (!submittedMacro.waitingMoves.isEmpty() || submittedMacro.waitingForPositionCycle)
+            if (!submittedMacro.waitingMoves.isEmpty() || submittedMacro.waitingForCommands)
                 break;
         } while (playElapsedParallels);
         playingMacroNames.remove(submittedMacro.macro.name());
@@ -639,8 +648,8 @@ public class MacroPlayer {
                     if (!comboWatcher.runMacroCommand(commandMove.command(),
                             submittedMacro.comboCompletingKeyEvent))
                         stop(submittedMacro);
-                    else if (hintManager.positionCyclePending()) {
-                        submittedMacro.waitingForPositionCycle = true;
+                    else if (commandsRunning()) {
+                        submittedMacro.waitingForCommands = true;
                         submittedMacro.waitingMoves = moves.subList(moveIndex + 1, moves.size());
                         return;
                     }

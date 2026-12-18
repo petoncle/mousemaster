@@ -366,6 +366,63 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void theMovesOfAMacroAfterAScanWaitForItsEnd() throws IOException {
+        MousemasterHarness harness = nudgeHarness("pixel", "150",
+                "text-mode.macro.scanthenx=+s -> @scan +x -x");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100");
+        harness.setScanDuration(Duration.ofMillis(200));
+        harness.keys("s wait-100");
+        assertEquals(List.of(), harness.sentMacroMoves());
+        harness.keys("wait-300");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("x"), true,
+                        MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS)),
+                harness.sentMacroMoves());
+    }
+
+    /** The first nudge in the app takes about 500 ms: a scroll, its scan, then the rest. */
+    @Test
+    void theMovesOfAMacroAfterANudgeOfTheWheelWaitForItsEnd() throws IOException {
+        MousemasterHarness harness = nudgeHarness("area", "0.5",
+                "text-mode.macro.nudgethenx=+s -> @nudge-wheel.down +x -x");
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 s wait-100");
+        assertEquals(List.of(), harness.sentMacroMoves());
+        harness.keys("wait-1000");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("x"), true,
+                        MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS)),
+                harness.sentMacroMoves());
+    }
+
+    /** The saved position is two screens up: the cycle scrolls back to it before the x. */
+    @Test
+    void theMovesOfAMacroAfterACycleThatScrollsWaitForItsEnd() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.to.text-mode=+t",
+                        "text-mode.overlay.type=ui-ocr",
+                        "text-mode.mouse.follows=none",
+                        "text-mode.wheel.nudge-unit=area",
+                        "text-mode.wheel.nudge-distance=2",
+                        "text-mode.nudge-wheel.down=+d",
+                        "text-mode.save.mark-position-history=+m",
+                        "text-mode.macro.cyclethenx=+c -> @cycle-next.mark-position-history +x -x",
+                        "mark-position-history.follows=text")), List.of());
+        harness.showPage(page, browserNotchPixelCount, false);
+        harness.keys("t wait-100 m d wait-1500 c wait-100");
+        assertEquals(List.of(), harness.sentMacroMoves());
+        harness.keys("wait-3000");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("x"), true,
+                        MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("x"), false, MacroMoveDestination.OS)),
+                harness.sentMacroMoves());
+        assertEquals(27, (int) (harness.target().y() + harness.pageOffset()) /
+                         MousemasterHarness.lineHeight);
+    }
+
+    @Test
     void aKeyForTheOsDuringTheScrollGoesToItAfterTheScan() throws IOException {
         MousemasterHarness harness = nudgeHarness("pixel", "150",
                 "text-mode.overlay.buffer-key-events-until-scan=true");

@@ -2452,6 +2452,10 @@ A command of the output runs as the same command of a combo runs, in the mode th
 the macro reaches it. A command that reads the key, as `select` does, gets the key that completed
 the combo of the macro. `@` alone is a tap of the key that types `@`.
 
+A macro runs its moves in order: a move waits for the commands before it to end. A `nudge-wheel`,
+a `wheel-to`, a cycle that scrolls to a saved position and a `scan` end on their own. A `start-`
+command runs until its stop: the next move does not wait for it.
+
 A macro runs its moves up to its first `wait` as soon as its combo completes. If the same combo
 also switches the mode, the macro runs first, then the mode switches.
 
