@@ -32,6 +32,13 @@ class MultiplierTest {
     }
 
     @Test
+    void theReleaseOfADigitSeesTheMultiplierOfItsPress() throws IOException {
+        MousemasterHarness harness = open("idle-mode.nudge.right=+l",
+                "idle-mode.clear.multiplier=^{ismultiplying} -digit");
+        assertEquals(3, nudgedDistance(harness, "3 l"));
+    }
+
+    @Test
     void digitsOneAfterTheOtherMakeOneNumber() throws IOException {
         assertEquals(12, nudgedDistance(open("idle-mode.nudge.right=+l"), "1 2 l"));
     }

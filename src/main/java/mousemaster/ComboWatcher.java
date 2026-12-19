@@ -1640,6 +1640,7 @@ public class ComboWatcher {
         else if (ofKeyEvent && !newCommands.isEmpty() &&
                  !virtualKeys.contains(comboCompletingKeyEvent.key()))
             multiplierNumberEnded = true;
+        updateMultiplyingKey();
         int multiplier = multiplier();
         boolean takesMultiplier = fieldCommandTakesMultiplier ||
                                   commands.stream().anyMatch(CommandRunner::takesMultiplier);
@@ -1716,10 +1717,16 @@ public class ComboWatcher {
             if (commandMs > 1)
                 logger.trace("Slow command: " + commandMs + "ms for " + command);
         }
-        if (takesMultiplier && commands.stream().noneMatch(CommandRunner::takesMultiplier))
+        if (takesMultiplier && commands.stream().noneMatch(CommandRunner::takesMultiplier)) {
             multiplierNumbers.clear();
+            updateMultiplyingKey();
+        }
         commandsWaitingForJump.addAll(commands);
         return switchedMode;
+    }
+
+    private void updateMultiplyingKey() {
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_MULTIPLYING, !multiplierNumbers.isEmpty());
     }
 
     private void writeMultiplier(KeyEvent comboCompletingKeyEvent) {
