@@ -180,6 +180,18 @@ class TextBlockTest {
     }
 
     @Test
+    void aWordAsTallAsTwoLinesDoesNotJoinThem() {
+        assertEquals(List.of("@ aaa / bbb"), blockTexts(
+                List.of(word("aaa", 40, 4)),
+                List.of(new Word("@", new Rectangle(0, 0, 30, 40), List.of())),
+                List.of(word("bbb", 40, 26))));
+        assertEquals(List.of("aaa / @ bbb"), blockTexts(
+                List.of(word("aaa", 40, 4)),
+                List.of(new Word("@", new Rectangle(0, 10, 30, 40), List.of())),
+                List.of(word("bbb", 40, 26))));
+    }
+
+    @Test
     void aWordIsInTheLineWhoseSpanHasItsCenter() {
         assertEquals(List.of("aaa (b) / ccc"), blockTexts(
                 List.of(word("aaa", 0, 0)),

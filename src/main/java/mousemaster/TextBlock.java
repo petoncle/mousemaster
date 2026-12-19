@@ -196,13 +196,25 @@ public record TextBlock(List<List<Word>> lines) {
     }
 
     private static List<List<Word>> lines(List<Word> words) {
+        int medianWordHeight =
+                median(words.stream().map(word -> word.rectangle().height()).toList());
         List<List<Word>> lines = new ArrayList<>();
         List<Word> sortedWords = new ArrayList<>(words);
         sortedWords.sort(Comparator.comparingDouble(word -> word.rectangle().center().y()));
         for (Word word : sortedWords) {
             if (!lines.isEmpty()) {
-                Rectangle lineRectangle =
-                        Rectangle.union(lines.getLast().stream().map(Word::rectangle).toList());
+                List<Rectangle> lineWordRectangles =
+                        lines.getLast().stream().map(Word::rectangle).toList();
+                // A picture read as a word can be as tall as two lines.
+                List<Rectangle> textHeightWordRectangles =
+                        lineWordRectangles.stream()
+                                          .filter(lineWordRectangle ->
+                                                  lineWordRectangle.height() <=
+                                                  allowedTallerToShorterLineHeightRatio *
+                                                  medianWordHeight)
+                                          .toList();
+                Rectangle lineRectangle = Rectangle.union(textHeightWordRectangles.isEmpty() ?
+                        lineWordRectangles : textHeightWordRectangles);
                 double centerY = word.rectangle().center().y();
                 if (centerY >= lineRectangle.y() &&
                     centerY < lineRectangle.y() + lineRectangle.height()) {
