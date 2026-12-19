@@ -3,7 +3,9 @@ package mousemaster;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static mousemaster.platform.DesktopCapture.bytesPerPixel;
@@ -36,7 +38,8 @@ public final class TextLineFinder {
     private static final double maximumGlyphToTallestPieceHeightRatio = 2.6;
     private static final double maximumJoinGapToTallerGlyphHeightRatio = 1.6;
     private static final double maximumJoinTallerToShorterGlyphHeightRatio = 2.5;
-    private static final double maximumJoinCenterOffsetToShorterGlyphHeightRatio = 0.6;
+    private static final double minimumShorterCoreOverlapPercent = 0.5;
+    private static final double minimumTallGlyphToMedianGlyphHeightRatio = 2.2;
     private static final double minimumTwoRowGroupToMedianPieceHeightRatio = 1.8;
     private static final double maximumDividingPixelRowCoveragePercent = 0.25;
     /** A piece taller than the maximum holds touching letters of two rows. */
@@ -134,15 +137,14 @@ public final class TextLineFinder {
                           .toList();
         List<Glyph> glyphs = new ArrayList<>();
         List<Rectangle> marks = new ArrayList<>();
-        for (Glyph glyph : glyphs(pieces)) {
-            if (glyph.rectangle().height() >= minimumGlyphHeight)
-                glyphs.add(glyph);
-            else
-                marks.add(glyph.rectangle());
+        addGlyphsAndMarks(glyphs(pieces), glyphs, marks);
+        List<List<Glyph>> rows = rows(glyphs);
+        List<Glyph> unstackedGlyphs = unstackedGlyphs(rows);
+        if (unstackedGlyphs != null) {
+            glyphs.clear();
+            addGlyphsAndMarks(unstackedGlyphs, glyphs, marks);
+            rows = rows(glyphs);
         }
-        List<List<Glyph>> rows = new ArrayList<>();
-        for (List<Glyph> glyphGroup : glyphGroups(glyphs))
-            divideIntoRows(glyphGroup, rows);
         List<Line> lines = new ArrayList<>();
         for (List<Glyph> row : joinedRows(rows))
             divideIntoLines(row, lines);
@@ -157,6 +159,23 @@ public final class TextLineFinder {
                                       lineRectangle.height() >= minimumGlyphHeight &&
                                       lineRectangle.height() <= maximumGlyphHeight)
                               .toList());
+    }
+
+    private static void addGlyphsAndMarks(List<Glyph> stackedGlyphs, List<Glyph> glyphs,
+                                          List<Rectangle> marks) {
+        for (Glyph glyph : stackedGlyphs) {
+            if (glyph.rectangle().height() >= minimumGlyphHeight)
+                glyphs.add(glyph);
+            else
+                marks.add(glyph.rectangle());
+        }
+    }
+
+    private List<List<Glyph>> rows(List<Glyph> glyphs) {
+        List<List<Glyph>> rows = new ArrayList<>();
+        for (List<Glyph> glyphGroup : glyphGroups(glyphs))
+            divideIntoRows(glyphGroup, rows);
+        return rows;
     }
 
     private boolean isGlyphPiece(Rectangle component, List<Rectangle> sortedComponents) {
@@ -295,6 +314,14 @@ public final class TextLineFinder {
     }
 
     private record Glyph(Rectangle rectangle, List<Rectangle> pieces) {
+
+        /** The largest piece: the pieces stacked on it are its marks. */
+        private Rectangle body() {
+            return pieces.stream()
+                         .max(Comparator.comparingInt(Rectangle::height)
+                                        .thenComparingInt(Rectangle::width))
+                         .orElseThrow();
+        }
     }
 
     /** Each piece joins one larger piece only, so a mark between two rows does not join them. */
@@ -371,40 +398,155 @@ public final class TextLineFinder {
                 .toList();
     }
 
+    /**
+     * The glyphs make groups from left to right: a glyph joins the group whose core, the mean top
+     * and bottom of its glyphs, it overlaps most, so that a group cannot creep down a row one
+     * descender at a time. A glyph about as tall as the core is part of the core. A glyph whose
+     * body only is, as a letter with a letter of the next row stacked on it, joins by its body
+     * and leaves the core as it is. A glyph far taller than most starts a group only after the
+     * others.
+     */
     private static List<List<Glyph>> glyphGroups(List<Glyph> glyphs) {
+        if (glyphs.isEmpty())
+            return List.of();
+        int medianGlyphHeight = TextBlock.median(
+                glyphs.stream().map(glyph -> glyph.rectangle().height()).toList());
         List<Glyph> sortedGlyphs = new ArrayList<>(glyphs);
         sortedGlyphs.sort(Comparator.comparingInt(glyph -> glyph.rectangle().x()));
-        int[] parent = IntStream.range(0, sortedGlyphs.size()).toArray();
-        for (int i = 0; i < sortedGlyphs.size(); i++) {
-            Rectangle glyphRectangle = sortedGlyphs.get(i).rectangle();
-            int glyphRight = glyphRectangle.x() + glyphRectangle.width();
-            double glyphCenterY = glyphRectangle.y() + glyphRectangle.height() / 2d;
-            int nearestIndex = -1, nearestGap = Integer.MAX_VALUE;
-            for (int j = i + 1; j < sortedGlyphs.size(); j++) {
-                Rectangle otherGlyphRectangle = sortedGlyphs.get(j).rectangle();
-                if (otherGlyphRectangle.x() >
-                    glyphRight + maximumJoinGapToTallerGlyphHeightRatio * maximumGlyphHeight)
-                    break;
-                int tallerHeight = Math.max(glyphRectangle.height(), otherGlyphRectangle.height());
-                int shorterHeight = Math.min(glyphRectangle.height(), otherGlyphRectangle.height());
-                int gap = otherGlyphRectangle.x() - glyphRight;
-                double otherGlyphCenterY =
-                        otherGlyphRectangle.y() + otherGlyphRectangle.height() / 2d;
-                if (gap > maximumJoinGapToTallerGlyphHeightRatio * tallerHeight ||
-                    otherGlyphRectangle.x() + otherGlyphRectangle.width() <= glyphRight ||
-                    tallerHeight > maximumJoinTallerToShorterGlyphHeightRatio * shorterHeight ||
-                    Math.abs(glyphCenterY - otherGlyphCenterY) >
-                    maximumJoinCenterOffsetToShorterGlyphHeightRatio * shorterHeight)
-                    continue;
-                if (gap < nearestGap) {
-                    nearestGap = gap;
-                    nearestIndex = j;
-                }
+        List<GlyphGroup> groups = new ArrayList<>();
+        List<GlyphGroup> reachableGroups = new ArrayList<>();
+        List<Glyph> tallGlyphs = new ArrayList<>();
+        for (Glyph glyph : sortedGlyphs) {
+            Rectangle glyphRectangle = glyph.rectangle();
+            Rectangle body = glyph.body();
+            boolean tall = glyphRectangle.height() >
+                           minimumTallGlyphToMedianGlyphHeightRatio * medianGlyphHeight;
+            reachableGroups.removeIf(group -> group.right() +
+                                              maximumJoinGapToTallerGlyphHeightRatio *
+                                              maximumGlyphHeight < glyphRectangle.x());
+            GlyphGroup coreGroup = tall ? null :
+                    mostOverlappedGroup(glyphRectangle, body, glyphRectangle.height(), false,
+                            reachableGroups);
+            GlyphGroup bodyGroup = coreGroup != null || glyph.pieces().size() == 1 && !tall ?
+                    null :
+                    mostOverlappedGroup(glyphRectangle, body, body.height(), tall, reachableGroups);
+            if (coreGroup != null)
+                coreGroup.add(glyph, true);
+            else if (bodyGroup != null)
+                bodyGroup.add(glyph, false);
+            else if (tall)
+                tallGlyphs.add(glyph);
+            else {
+                GlyphGroup newGroup = new GlyphGroup(glyph);
+                groups.add(newGroup);
+                reachableGroups.add(newGroup);
             }
-            if (nearestIndex >= 0)
-                union(parent, i, nearestIndex);
         }
-        return groups(sortedGlyphs, parent);
+        for (Glyph glyph : tallGlyphs) {
+            Rectangle body = glyph.body();
+            GlyphGroup group =
+                    mostOverlappedGroup(glyph.rectangle(), body, body.height(), true, groups);
+            if (group != null)
+                group.add(glyph, false);
+            else
+                groups.add(new GlyphGroup(glyph));
+        }
+        return groups.stream().map(GlyphGroup::glyphs).toList();
+    }
+
+    /**
+     * The group near the glyph whose core overlaps its body most, of the groups whose core is
+     * about letterHeight tall, and that hold the center of the body when centered. A shape far
+     * taller than most, as a picture beside a row, joins a row only when centered on it.
+     */
+    private static GlyphGroup mostOverlappedGroup(Rectangle glyphRectangle, Rectangle body,
+                                                  int letterHeight, boolean centered,
+                                                  List<GlyphGroup> groups) {
+        GlyphGroup mostOverlappedGroup = null;
+        int largestOverlap = 0;
+        for (GlyphGroup group : groups) {
+            int coreTop = group.coreTop(), coreBottom = group.coreBottom();
+            int tallerHeight = Math.max(letterHeight, coreBottom - coreTop);
+            int shorterHeight = Math.min(letterHeight, coreBottom - coreTop);
+            int gap = Math.max(glyphRectangle.x() - group.right(),
+                    group.left() - (glyphRectangle.x() + glyphRectangle.width()));
+            int overlap =
+                    Math.min(coreBottom, body.y() + body.height()) - Math.max(coreTop, body.y());
+            double bodyCenterY = body.y() + body.height() / 2d;
+            if (gap > maximumJoinGapToTallerGlyphHeightRatio * tallerHeight ||
+                centered && (bodyCenterY < coreTop || bodyCenterY > coreBottom) ||
+                tallerHeight > maximumJoinTallerToShorterGlyphHeightRatio * shorterHeight ||
+                overlap < minimumShorterCoreOverlapPercent * shorterHeight ||
+                overlap <= largestOverlap)
+                continue;
+            mostOverlappedGroup = group;
+            largestOverlap = overlap;
+        }
+        return mostOverlappedGroup;
+    }
+
+    private static final class GlyphGroup {
+
+        private final List<Glyph> glyphs = new ArrayList<>();
+        private int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
+        private long topSum, bottomSum;
+        private int coreGlyphCount;
+
+        private GlyphGroup() {
+        }
+
+        private GlyphGroup(Glyph glyph) {
+            add(glyph, true);
+        }
+
+        /**
+         * A row's core is the median top and bottom of the bodies of its glyphs, its letters, as
+         * if one glyph.
+         */
+        private static GlyphGroup ofRow(List<Glyph> row) {
+            GlyphGroup group = new GlyphGroup();
+            for (Glyph glyph : row)
+                group.add(glyph, false);
+            List<Rectangle> bodies = row.stream().map(Glyph::body).toList();
+            group.topSum = TextBlock.median(bodies.stream().map(Rectangle::y).toList());
+            group.bottomSum = TextBlock.median(
+                    bodies.stream().map(body -> body.y() + body.height()).toList());
+            group.coreGlyphCount = 1;
+            return group;
+        }
+
+        private void add(Glyph glyph, boolean inCore) {
+            Rectangle glyphRectangle = glyph.rectangle();
+            glyphs.add(glyph);
+            left = Math.min(left, glyphRectangle.x());
+            right = Math.max(right, glyphRectangle.x() + glyphRectangle.width());
+            if (!inCore)
+                return;
+            topSum += glyphRectangle.y();
+            bottomSum += glyphRectangle.y() + glyphRectangle.height();
+            coreGlyphCount++;
+        }
+
+        private List<Glyph> glyphs() {
+            return glyphs;
+        }
+
+        private int left() {
+            return left;
+        }
+
+        private int right() {
+            return right;
+        }
+
+        private int coreTop() {
+            return (int) (topSum / coreGlyphCount);
+        }
+
+        private int coreBottom() {
+            return (int) (bottomSum / coreGlyphCount);
+        }
+
     }
 
     /** A glyph group spans two rows when a mark of one row is stacked on a glyph of the next. */
@@ -479,6 +621,78 @@ public final class TextLineFinder {
         divideIntoRows(glyphs(lowerPieces), rows);
     }
 
+    /**
+     * The glyphs of the rows, with each glyph that holds letters of two rows divided between them,
+     * or null when no glyph does. A piece stacked on a glyph that stands in another row is a
+     * letter of that row, as the "b" of a line stacked on the "ap" of "Japan" just above it. A
+     * row of one glyph is no evidence of a row.
+     */
+    private static List<Glyph> unstackedGlyphs(List<List<Glyph>> rows) {
+        List<GlyphGroup> rowGroups = rows.stream()
+                                         .filter(row -> row.size() >= 2)
+                                         .map(GlyphGroup::ofRow)
+                                         .sorted(Comparator.comparingInt(GlyphGroup::coreTop))
+                                         .toList();
+        int[] coreTops = rowGroups.stream().mapToInt(GlyphGroup::coreTop).toArray();
+        List<Glyph> unstackedGlyphs = new ArrayList<>();
+        boolean unstacked = false;
+        for (List<Glyph> row : rows)
+            for (Glyph glyph : row) {
+                List<List<Rectangle>> piecesByRow = piecesByRow(glyph, rowGroups, coreTops);
+                if (piecesByRow == null) {
+                    unstackedGlyphs.add(glyph);
+                    continue;
+                }
+                unstacked = true;
+                for (List<Rectangle> rowPieces : piecesByRow)
+                    unstackedGlyphs.addAll(glyphs(rowPieces));
+            }
+        return unstacked ? unstackedGlyphs : null;
+    }
+
+    /**
+     * The pieces of the glyph by the row they stand in, or null when they do not stand in two
+     * rows. A mark, as a dot or an accent, stands in no row and goes with the body.
+     */
+    private static List<List<Rectangle>> piecesByRow(Glyph glyph, List<GlyphGroup> rowGroups,
+                                                     int[] coreTops) {
+        if (glyph.pieces().size() < 2)
+            return null;
+        Rectangle body = glyph.body();
+        GlyphGroup bodyRowGroup = standingRowGroup(body, rowGroups, coreTops);
+        boolean standsInTwoRows = false;
+        for (Rectangle piece : glyph.pieces())
+            if (piece != body && piece.height() >= minimumGlyphHeight) {
+                GlyphGroup rowGroup = standingRowGroup(piece, rowGroups, coreTops);
+                if (rowGroup != null && rowGroup != bodyRowGroup) {
+                    standsInTwoRows = true;
+                    break;
+                }
+            }
+        if (!standsInTwoRows)
+            return null;
+        Map<GlyphGroup, List<Rectangle>> piecesByRowGroup = new LinkedHashMap<>();
+        for (Rectangle piece : glyph.pieces()) {
+            GlyphGroup rowGroup = piece.height() < minimumGlyphHeight ? null :
+                    standingRowGroup(piece, rowGroups, coreTops);
+            piecesByRowGroup.computeIfAbsent(rowGroup == null ? bodyRowGroup : rowGroup,
+                    group -> new ArrayList<>()).add(piece);
+        }
+        return List.copyOf(piecesByRowGroup.values());
+    }
+
+    /** The row whose core holds the center of the piece and overlaps the piece most. */
+    private static GlyphGroup standingRowGroup(Rectangle piece, List<GlyphGroup> rowGroups,
+                                               int[] coreTops) {
+        double centerY = piece.y() + piece.height() / 2d;
+        int from = RecognizedText.firstIndexFailing(coreTops.length,
+                index -> coreTops[index] < centerY - maximumGlyphHeight);
+        int to = RecognizedText.firstIndexFailing(coreTops.length,
+                index -> coreTops[index] <= centerY);
+        return mostOverlappedGroup(piece, piece, piece.height(), true,
+                rowGroups.subList(from, to));
+    }
+
     /** Glyph groups break a line at punctuation and at touching rows. */
     private static List<List<Glyph>> joinedRows(List<List<Glyph>> rows) {
         int rowCount = rows.size();
@@ -516,10 +730,8 @@ public final class TextLineFinder {
                 int shorterBandHeight = Math.min(bandHeight, otherBandHeight);
                 int bandOverlap = Math.min(bandBottoms[rowIndex], bandBottoms[otherRowIndex]) -
                                   Math.max(bandTops[rowIndex], bandTops[otherRowIndex]);
-                if (gap < -maximumJoinXOverlapToShorterRowHeightRatio *
-                          Math.min(rowRectangle.height(), otherRowRectangle.height()) ||
-                    gap > maximumJoinGapToTallerRowHeightRatio *
-                          Math.max(rowRectangle.height(), otherRowRectangle.height()) ||
+                if (gap < -maximumJoinXOverlapToShorterRowHeightRatio * shorterBandHeight ||
+                    gap > maximumJoinGapToTallerRowHeightRatio * tallerBandHeight ||
                     bandOverlap < minimumJoinShorterBandOverlapPercent * shorterBandHeight ||
                     tallerBandHeight >
                     maximumJoinTallerToShorterBandHeightRatio * shorterBandHeight)
