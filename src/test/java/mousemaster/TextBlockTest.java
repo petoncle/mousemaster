@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TextBlockTest {
 
+    /** The background of a code span in a Markdown preview: close to the white page. */
+    private static final Color codeBackgroundColor = new Color(0xF4, 0xF7, 0xF9);
     private final BufferedImage image = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
     private final Graphics2D graphics = image.createGraphics();
 
@@ -100,6 +102,55 @@ class TextBlockTest {
                 List.of(word("aaaa", 0, 0), word("bbbb", 50, 0), word("cccc", 100, 0)),
                 List.of(word("dddd", 0, 30), word("code", 50, 30), word("eeee", 100, 30)),
                 List.of(word("ffff", 0, 60), word("gggg", 50, 60), word("hhhh", 100, 60))));
+    }
+
+    /** The gap from dd to code is more than 2 word gaps. */
+    @Test
+    void theLinesOfARowThatEndAtAnInlineBoxAreOneBlock() {
+        fill(codeBackgroundColor, 124, 34, 56, 32);
+        assertEquals(List.of("aa bb cc dd code ee ff gg"), blockTexts(
+                List.of(word("aa", 0, 40), word("bb", 30, 40), word("cc", 60, 40),
+                        word("dd", 90, 40)),
+                List.of(word("code", 134, 40), word("ee", 190, 40), word("ff", 220, 40),
+                        word("gg", 250, 40))));
+    }
+
+    /** The recognizer reads the edges of the buttons as a ". */
+    @Test
+    void theTextsOfTwoButtonsSideBySideAreTwoBlocks() {
+        Color buttonBorderColor = new Color(0xD0, 0xD7, 0xDE);
+        for (int buttonX : new int[]{0, 70}) {
+            graphics.setColor(buttonBorderColor);
+            graphics.fillRoundRect(buttonX, 34, 60, 32, 10, 10);
+            graphics.setColor(codeBackgroundColor);
+            graphics.fillRoundRect(buttonX + 1, 35, 58, 30, 8, 8);
+        }
+        assertEquals(List.of("aaaa", "\" bbbb"), blockTexts(
+                List.of(word("aaaa", 10, 36)),
+                List.of(new Word("\"", new Rectangle(62, 34, 10, 32), List.of()),
+                        word("bbbb", 80, 36))));
+    }
+
+    /** The recognizer reads the icon as an x. */
+    @Test
+    void anIconBetweenTwoLinesOfARowJoinsNeither() {
+        fill(codeBackgroundColor, 130, 44, 14, 12);
+        assertEquals(List.of("aa bb cc dd", "x", "ee ff gg hh"), blockTexts(
+                List.of(word("aa", 0, 40), word("bb", 30, 40), word("cc", 60, 40),
+                        word("dd", 90, 40)),
+                List.of(new Word("x", new Rectangle(132, 46, 8, 8), List.of())),
+                List.of(word("ee", 162, 40), word("ff", 192, 40), word("gg", 222, 40),
+                        word("hh", 252, 40))));
+    }
+
+    @Test
+    void theLinesOfARowOnAPanelAndBesideItAreTwoBlocks() {
+        fill(codeBackgroundColor, 124, 0, 176, 300);
+        assertEquals(List.of("aa bb cc dd", "code ee ff gg"), blockTexts(
+                List.of(word("aa", 0, 40), word("bb", 30, 40), word("cc", 60, 40),
+                        word("dd", 90, 40)),
+                List.of(word("code", 134, 40), word("ee", 190, 40), word("ff", 220, 40),
+                        word("gg", 250, 40))));
     }
 
     @Test

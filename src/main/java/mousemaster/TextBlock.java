@@ -19,6 +19,7 @@ public record TextBlock(List<List<Word>> lines) {
     private static final double allowedSameRowLineGapToLineHeightRatio = 0.5;
     private static final int allowedLineGapToLineHeightRatio = 2;
     private static final double allowedLowerToUpperLineHeightRatio = 1.5;
+    private static final double allowedTallerToShorterLineHeightRatio = 1.5;
     private static final double allowedAlignmentGapToCharacterWidthRatio = 0.5;
     private static final int lineNumberMinGapCharacterCount = 2;
     private static final int lineNumberMinAlignedLineCount = 2;
@@ -29,6 +30,7 @@ public record TextBlock(List<List<Word>> lines) {
     private static final int borderContrast = 4;
     private static final double inkMinContrastPercent = 0.7;
     private static final double textMinContrastPercent = 0.3;
+    private static final double maxInlineBoxPaddingToLineHeightRatio = 1;
 
     public static List<TextBlock> blocks(List<List<Word>> ocrLines, DesktopCapture capture) {
         List<Word> words = new ArrayList<>(ocrLines.stream().flatMap(List::stream).toList());
@@ -121,29 +123,56 @@ public record TextBlock(List<List<Word>> lines) {
             groups.add(new ArrayList<>(List.of(wordIndex)));
             groupIndexByWordIndex[wordIndex] = wordIndex;
         }
+        int allowedLineWordGap = allowedWordGapCharacterCount * characterWidth;
         for (int wordIndex = 0; wordIndex < wordCount; wordIndex++) {
             for (int otherWordIndex = wordIndex + 1; otherWordIndex < wordCount;
                  otherWordIndex++) {
                 int ocrLineIndex = ocrLineIndexByWordIndex[wordIndex];
                 int otherOcrLineIndex = ocrLineIndexByWordIndex[otherWordIndex];
-                int allowedWordGap = allowedWordGap(ocrLineIndex, otherOcrLineIndex,
-                        medianWordGapByOcrLineIndex, characterWidth);
-                if (groupIndexByWordIndex[wordIndex] != groupIndexByWordIndex[otherWordIndex] &&
-                    near(ocrLineTallWordRectangles[wordIndex],
-                            ocrLineTallWordRectangles[otherWordIndex], allowedWordGap,
-                            characterWidth) &&
-                    colorDifference(wordBackgroundColors[wordIndex],
-                            wordBackgroundColors[otherWordIndex]) <= backgroundColorTolerance &&
-                    wordIsLineNumber[wordIndex] == wordIsLineNumber[otherWordIndex] &&
+                Rectangle ocrLineTallWordRectangle = ocrLineTallWordRectangles[wordIndex];
+                Rectangle otherOcrLineTallWordRectangle =
+                        ocrLineTallWordRectangles[otherWordIndex];
+                int wordBackgroundColor = wordBackgroundColors[wordIndex];
+                int otherWordBackgroundColor = wordBackgroundColors[otherWordIndex];
+                if (groupIndexByWordIndex[wordIndex] == groupIndexByWordIndex[otherWordIndex] ||
+                    colorDifference(wordBackgroundColor, otherWordBackgroundColor) >
+                    backgroundColorTolerance ||
+                    wordIsLineNumber[wordIndex] != wordIsLineNumber[otherWordIndex])
+                    continue;
+                // The recognizer can end a line at the edge of an inline box, such as a code span.
+                // The recognizer also reads an icon as a small character in a box of its shape.
+                boolean oneWordInInlineBox =
+                        ocrLineIndex != otherOcrLineIndex &&
+                        sameRow(ocrLineTallWordRectangle, otherOcrLineTallWordRectangle) &&
+                        Math.max(ocrLineTallWordRectangle.height(),
+                                otherOcrLineTallWordRectangle.height()) <=
+                        allowedTallerToShorterLineHeightRatio *
+                        Math.min(ocrLineTallWordRectangle.height(),
+                                otherOcrLineTallWordRectangle.height()) &&
+                        near(ocrLineTallWordRectangle, otherOcrLineTallWordRectangle,
+                                allowedLineWordGap, characterWidth) &&
+                        (inInlineBox(capture, ocrLineTallWordRectangle,
+                                otherOcrLineTallWordRectangle, wordBackgroundColor,
+                                otherWordBackgroundColor) ||
+                         inInlineBox(capture, otherOcrLineTallWordRectangle,
+                                 ocrLineTallWordRectangle, otherWordBackgroundColor,
+                                 wordBackgroundColor));
+                int allowedWordGap = ocrLineIndex == otherOcrLineIndex || oneWordInInlineBox ?
+                        allowedLineWordGap : allowedWordGap(ocrLineIndex, otherOcrLineIndex,
+                                medianWordGapByOcrLineIndex, allowedLineWordGap);
+                int otherNonBorderColor =
+                        oneWordInInlineBox ? otherWordBackgroundColor : wordBackgroundColor;
+                if (near(ocrLineTallWordRectangle, otherOcrLineTallWordRectangle,
+                        allowedWordGap, characterWidth) &&
                     !borderBetween(wordRectangles[wordIndex], topBorderYs[ocrLineIndex],
                             bottomBorderYs[ocrLineIndex], wordRectangles[otherWordIndex],
                             topBorderYs[otherOcrLineIndex], bottomBorderYs[otherOcrLineIndex]) &&
                     (ocrLineIndex == otherOcrLineIndex ||
-                     !columnBorderBetween(capture, ocrLineTallWordRectangles[wordIndex],
-                             ocrLineTallWordRectangles[otherWordIndex],
-                             wordBackgroundColors[wordIndex])) &&
-                    !wordBetween(ocrLineTallWordRectangles, ocrLineTallWordRectangles[wordIndex],
-                            ocrLineTallWordRectangles[otherWordIndex]))
+                     !columnBorderBetween(capture, ocrLineTallWordRectangle,
+                             otherOcrLineTallWordRectangle, wordBackgroundColor,
+                             otherNonBorderColor)) &&
+                    !wordBetween(ocrLineTallWordRectangles, ocrLineTallWordRectangle,
+                            otherOcrLineTallWordRectangle))
                     joinGroups(groups, groupIndexByWordIndex, wordIndex, otherWordIndex);
             }
         }
@@ -506,10 +535,9 @@ public record TextBlock(List<List<Word>> lines) {
     }
 
     private static int allowedWordGap(int ocrLineIndex, int otherOcrLineIndex,
-                                      Integer[] medianWordGapByOcrLineIndex, int characterWidth) {
-        int allowedWordGap = allowedWordGapCharacterCount * characterWidth;
-        if (ocrLineIndex == otherOcrLineIndex)
-            return allowedWordGap;
+                                      Integer[] medianWordGapByOcrLineIndex,
+                                      int allowedLineWordGap) {
+        int allowedWordGap = allowedLineWordGap;
         for (Integer medianWordGap : new Integer[]{medianWordGapByOcrLineIndex[ocrLineIndex],
                 medianWordGapByOcrLineIndex[otherOcrLineIndex]}) {
             if (medianWordGap != null)
@@ -636,7 +664,8 @@ public record TextBlock(List<List<Word>> lines) {
     /** A column of one color across the rows of the two rectangles, between them, is a border,
      *  such as the one between two cells of a table. */
     private static boolean columnBorderBetween(DesktopCapture capture, Rectangle rectangle,
-                                               Rectangle otherRectangle, int backgroundColor) {
+                                               Rectangle otherRectangle, int backgroundColor,
+                                               int otherNonBorderColor) {
         Rectangle left = rectangle.x() < otherRectangle.x() ? rectangle : otherRectangle;
         Rectangle right = left == rectangle ? otherRectangle : rectangle;
         int top = Math.max(0, Math.max(left.y(), right.y()));
@@ -645,7 +674,8 @@ public record TextBlock(List<List<Word>> lines) {
         for (int x = Math.max(0, left.x() + left.width());
              x < Math.min(capture.scaledWidth(), right.x()) && top < bottom; x++) {
             int borderColor = color(capture, x, top);
-            if (colorDifference(borderColor, backgroundColor) <= borderContrast)
+            // An inline box and its anti-aliased edge have the colors between the backgrounds.
+            if (colorBetween(borderColor, backgroundColor, otherNonBorderColor))
                 continue;
             boolean border = true;
             for (int y = top + 1; y < bottom && border; y++)
@@ -654,6 +684,66 @@ public record TextBlock(List<List<Word>> lines) {
                 return true;
         }
         return false;
+    }
+
+    private static boolean colorBetween(int color, int oneColor, int otherColor) {
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int value = color >> shift & 0xFF;
+            int one = oneColor >> shift & 0xFF, other = otherColor >> shift & 0xFF;
+            if (value < Math.min(one, other) - borderContrast ||
+                value > Math.max(one, other) + borderContrast)
+                return false;
+        }
+        return true;
+    }
+
+    private static boolean inInlineBox(DesktopCapture capture, Rectangle rectangle,
+                                       Rectangle otherRectangle, int backgroundColor,
+                                       int otherBackgroundColor) {
+        if (colorDifference(backgroundColor, otherBackgroundColor) <= borderContrast)
+            return false;
+        int maxPadding =
+                (int) Math.ceil(maxInlineBoxPaddingToLineHeightRatio * rectangle.height());
+        int right = rectangle.x() + rectangle.width();
+        int bottom = rectangle.y() + rectangle.height();
+        boolean otherOnLeft = otherRectangle.x() < rectangle.x();
+        boolean boxEndsAbove = false, boxEndsBelow = false, boxEndsBetweenWords = false;
+        for (int distance = 1;
+             distance <= maxPadding && !(boxEndsAbove && boxEndsBelow && boxEndsBetweenWords);
+             distance++) {
+            boxEndsAbove |= hasColor(capture, rectangle.x(), rectangle.y() - distance, right,
+                    rectangle.y() - distance + 1, otherBackgroundColor);
+            boxEndsBelow |= hasColor(capture, rectangle.x(), bottom - 1 + distance, right,
+                    bottom + distance, otherBackgroundColor);
+            int sideX = otherOnLeft ? rectangle.x() - distance : right - 1 + distance;
+            boolean betweenWords = otherOnLeft ?
+                    sideX >= otherRectangle.x() + otherRectangle.width() :
+                    sideX < otherRectangle.x();
+            if (boxEndsBetweenWords || !betweenWords || sideX < 0 ||
+                sideX >= capture.scaledWidth())
+                continue;
+            int sideColor = color(capture, sideX, (rectangle.y() + bottom) / 2);
+            // A button has a border, and the recognizer can read two of them side by side as a ".
+            if (!colorBetween(sideColor, backgroundColor, otherBackgroundColor) &&
+                hasColor(capture, sideX, rectangle.y(), sideX + 1, bottom, sideColor))
+                return false;
+            boxEndsBetweenWords = hasColor(capture, sideX, rectangle.y(), sideX + 1, bottom,
+                    otherBackgroundColor);
+        }
+        return boxEndsAbove && boxEndsBelow && boxEndsBetweenWords;
+    }
+
+    private static boolean hasColor(DesktopCapture capture, int left, int top, int right,
+                                    int bottom, int color) {
+        if (left < 0 || top < 0 || right > capture.scaledWidth() ||
+            bottom > capture.scaledHeight() || left >= right || top >= bottom)
+            return false;
+        int colorPixelCount = 0;
+        for (int y = top; y < bottom; y++)
+            for (int x = left; x < right; x++)
+                if (colorDifference(color(capture, x, y), color) <= borderContrast)
+                    colorPixelCount++;
+        return colorPixelCount >= borderMinColorSamplePercent * (right - left) * (bottom - top);
     }
 
     private static boolean wordBetween(Rectangle[] ocrLineTallWordRectangles,
