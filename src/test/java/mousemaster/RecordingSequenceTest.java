@@ -182,16 +182,23 @@ class RecordingSequenceTest {
         assertEquals(middle(1, 0), harness.target());
     }
 
+    /** The release of j starts the insert recording again: the bar still shows the key of q. */
     @Test
     void theBarShowsTheKeyOfTheRecordingThatRuns() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.keys("q a");
+        assertTrue(statusStyleSheet(harness).contains("margin-right: 160px"));
+        harness.keys("q a j");
         IndicatorLayerConfiguration layer =
                 harness.drawnIndicator().layerByName().get("recording-indicator");
         assertTrue(layer.enabled());
         assertEquals("<table cellpadding=3><tr><td>recording @a</table>", layer.text());
+        assertTrue(statusStyleSheet(harness).contains("margin-right: 288px"));
         harness.keys("q");
         assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
+    }
+
+    private static String statusStyleSheet(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").textStyleSheet();
     }
 
     /** l comes during the play, which holds f7: l stops the play and does nothing else, and

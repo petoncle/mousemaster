@@ -441,6 +441,9 @@ the app’s own keys. The app decides where the click places its text cursor.
 In `INSERT`, type directly in the app.
 `Ctrl+H` deletes the previous character, `Ctrl+W` the previous word and `Ctrl+U` back to the line start.
 
+**Press `.` in `NORMAL` to repeat the last insert:** the keys of its command, as `a`, `3a` or `gI`,
+what you typed, and the key that ended it. `3.` repeats it three times.
+
 **Press `Esc` to return to `NORMAL`.** A new scan puts the target on the last character you typed.
 
 ### Paste, undo and redo

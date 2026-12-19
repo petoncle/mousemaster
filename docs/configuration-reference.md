@@ -2810,7 +2810,8 @@ wait as you made it. The default is `false`.
 the next key. A recorded shortcut runs the binding active at playback time.
 
 Use `isrecording`, `is<register>recording` and `isplaying` in
-[conditions](combo-reference.md#built-in-virtual-keys).
+[conditions](combo-reference.md#built-in-virtual-keys). Each register records on its own: the
+[vim mode](vim-mode.md) records the last insert for `.` while a `q` recording runs.
 An [indicator](#text) can show `{recordingkey}` or `{playkey}` for per-key recordings,
 and `{playpercent}` for elapsed playback time as a percentage.
 

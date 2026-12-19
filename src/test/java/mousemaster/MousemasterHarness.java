@@ -947,7 +947,11 @@ class MousemasterHarness {
 
             @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
-                if (!(command instanceof Command.Noop) && !(command instanceof Command.MacroCommand))
+                if (!(command instanceof Command.Noop) &&
+                    !(command instanceof Command.MacroCommand) &&
+                    !(command instanceof Command.StartRecording) &&
+                    !(command instanceof Command.CancelRecording) &&
+                    !(command instanceof Command.StopRecording))
                     ranCommands.add(command);
                 commandRunner.run(command, comboCompletingKeyEvent, multiplier);
             }

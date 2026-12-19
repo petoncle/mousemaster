@@ -80,6 +80,39 @@ class EditSequenceTest {
         assertEquals(middle(0, 5), harness.target());
     }
 
+    /** After the insert, the target is on the x. j puts it on the space after jumps. */
+    @Test
+    void periodRepeatsTheLastInsert() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a wait-100 x esc wait-200 j . wait-300");
+        assertEquals("jumps xover the dog", harness.appLines().get(1));
+    }
+
+    /** gi types at the caret of the app, after the x: . does it again, with the g. */
+    @Test
+    void periodRepeatsAnInsertThatAPrefixStarted() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x wait-100 esc wait-200 j g i y wait-100 esc wait-200 j . wait-300");
+        assertEquals("The xyyquick brown fox", harness.appLines().get(0));
+        assertEquals("jumps over the dog", harness.appLines().get(1));
+    }
+
+    @Test
+    void aMacroRecordingAndTheInsertRecordingRunTogether() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("q a i wait-100 x esc wait-200 q");
+        assertEquals("i x esc", harness.registerText("vim-recording-register", Key.ofName("a")));
+        assertEquals("i x esc", harness.registerText("vim-insert-register", null));
+    }
+
+    /** j puts the target on the s of jumps, and each insert leaves it on its x. */
+    @Test
+    void aCountBeforeThePeriodRepeatsTheInsertThatManyTimes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100 x esc wait-200 j 2 . wait-500");
+        assertEquals("jumpxxs over the dog", harness.appLines().get(1));
+    }
+
     @Test
     void escapeWithNoTypedKeyLeavesTheTargetAtTheClick() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
