@@ -71,6 +71,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final double maxUnderscoreDistanceToLineHeightRatio = 0.15;
     private static final double minUnreadInkToCharacterPitchRatio = 2.5;
     private static final double wordMarginToLineHeightRatio = 0.25;
+    private static final double maxCandidateLetterLogitDistance = 1;
     /** The fewest lines that the script model gives to the Arabic or the Thai model on a capture
      *  of that script. */
     private static final int minScriptGroupLineCount = 10;
@@ -187,6 +188,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     /** lookAlikeLogits has the logit at the step of each of TextContextModel.lookAlikes(text). */
     private record LineCharacter(String text, int step, float[] lookAlikeLogits,
+                                 Map<Character.UnicodeScript, String> candidateLetterByScript,
                                  double probability) {
     }
 
@@ -827,7 +829,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                              int capturePersianLeaning) {
         List<String> text = lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC ?
                 oneLatinOrthography(tBeforeApostrophes(likeliestLookAlikes(oneScriptPerRun(
-                        casedText, votingLookAlikeByScriptByLetter, captureLetterScript),
+                        casedText, lineText.characters(), votingLookAlikeByScriptByLetter,
+                        captureLetterScript),
                         lineText.characters())), captureLeaningByOrthographyPair) :
                 lineText.scriptGroup() == ScriptGroup.ARABIC ?
                         oneArabicOrthography(casedText, capturePersianLeaning) : casedText;
@@ -875,7 +878,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
             boolean gap = character.text().equals("_") && TextBlock.blankColumn(capture,
                     underscoreArea, (int) Math.min(line.x() + line.width() - 1,
                             line.x() + (character.step() + 0.5) * lineText.stepWidth()));
-            characters.add(gap ? new LineCharacter(" ", character.step(), new float[0], 1) :
+            characters.add(gap ?
+                    new LineCharacter(" ", character.step(), new float[0], Map.of(), 1) :
                     character);
         }
         return new LineText(lineText.scriptGroup(), characters, lineText.stepWidth(),
@@ -1017,7 +1021,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             double centerX = left + (character.step() + 0.5) * wordLineText.stepWidth();
             characters.add(new LineCharacter(character.text(),
                     (int) ((centerX - line.x()) / lineText.stepWidth()), new float[0],
-                    character.probability()));
+                    Map.of(), character.probability()));
         }
         return characters;
     }
@@ -1050,17 +1054,40 @@ public class OnnxTextRecognizer implements TextRecognizer {
         for (int step = 0; step < stepCount; step++) {
             int classIndex = OnnxModel.largestIndex(output.data(), step * classCount, classCount);
             if (classIndex != 0 && classIndex != previousClassIndex) {
+                String character =
+                        classIndex == classCount - 1 ? " " : characters.get(classIndex - 1);
+                boolean latinCyrillicLetter = scriptGroup == ScriptGroup.LATIN_CYRILLIC &&
+                                              Character.isLetter(character.codePointAt(0));
+                Map<Character.UnicodeScript, Integer> candidateClassIndexByScript =
+                        new HashMap<>();
+                int stepLogitIndex = step * classCount;
                 double sum = 0;
                 for (int otherClassIndex = 0; otherClassIndex < classCount; otherClassIndex++) {
                     float difference = output.data()[step * classCount + otherClassIndex] -
                                        output.data()[step * classCount + classIndex];
                     if (difference > -maxLogitDistance)
                         sum += Math.exp(difference);
+                    if (latinCyrillicLetter && difference >= -maxCandidateLetterLogitDistance &&
+                        otherClassIndex != classIndex && otherClassIndex != 0 &&
+                        otherClassIndex != classCount - 1) {
+                        String otherCharacter = characters.get(otherClassIndex - 1);
+                        Character.UnicodeScript otherScript = letterScript(otherCharacter);
+                        if (Character.isLetter(otherCharacter.codePointAt(0)) &&
+                            otherScript != letterScript(character) &&
+                            scriptGroup.letterScripts.contains(otherScript))
+                            candidateClassIndexByScript.merge(otherScript, otherClassIndex,
+                                    (candidateClassIndex, newClassIndex) ->
+                                            output.data()[stepLogitIndex + newClassIndex] >
+                                            output.data()[stepLogitIndex + candidateClassIndex] ?
+                                                    newClassIndex : candidateClassIndex);
+                    }
                 }
                 double probability = 1 / sum;
                 probabilitySum += probability;
-                String character =
-                        classIndex == classCount - 1 ? " " : characters.get(classIndex - 1);
+                Map<Character.UnicodeScript, String> candidateLetterByScript = new HashMap<>();
+                candidateClassIndexByScript.forEach((script, candidateClassIndex) ->
+                        candidateLetterByScript.put(script,
+                                characters.get(candidateClassIndex - 1)));
                 String lookAlikes = scriptGroup == ScriptGroup.LATIN_CYRILLIC ?
                         TextContextModel.lookAlikes(character) : "";
                 float[] lookAlikeLogits = new float[lookAlikes.length()];
@@ -1068,7 +1095,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     lookAlikeLogits[index] = output.data()[step * classCount + 1 +
                             characters.indexOf(lookAlikes.substring(index, index + 1))];
                 lineCharacters.add(new LineCharacter(character, step, lookAlikeLogits,
-                        probability));
+                        candidateLetterByScript, probability));
             }
             previousClassIndex = classIndex;
         }
@@ -1090,7 +1117,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                         bestClassIndex = classIndex;
                 }
                 lineCharacters.set(index, new LineCharacter(characters.get(bestClassIndex - 1),
-                        step, new float[0], lineCharacters.get(index).probability()));
+                        step, new float[0], Map.of(), lineCharacters.get(index).probability()));
             }
         }
         arrayPool.add(output.data());
@@ -1101,11 +1128,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     /** 3 and З look alike in every font, so a run of only these is digits. */
     private static List<String> oneScriptPerRun(List<String> text,
+                                                List<LineCharacter> characters,
                                                 Map<String, Map<Character.UnicodeScript, String>>
                                                         votingLookAlikeByScriptByLetter,
                                                 Character.UnicodeScript captureLetterScript) {
+        Character.UnicodeScript lineScript = mostVotedScript(
+                voteByScript(text, votingLookAlikeByScriptByLetter), captureLetterScript);
         Map<Character.UnicodeScript, Integer> lineVoteByScript =
-                voteByScript(text, votingLookAlikeByScriptByLetter);
+                voteByScriptWithCandidateLetters(text, characters,
+                        votingLookAlikeByScriptByLetter, lineScript);
         List<String> result = new ArrayList<>(text);
         for (int start = 0, end; start < text.size(); start = end + 1) {
             boolean digits = true;
@@ -1126,15 +1157,29 @@ public class OnnxTextRecognizer implements TextRecognizer {
             Character.UnicodeScript readLetterScript = readLetterScripts.size() == 1 ?
                     readLetterScripts.iterator().next() : captureLetterScript;
             Map<Character.UnicodeScript, Integer> runVoteByScript =
-                    voteByScript(text.subList(start, end), votingLookAlikeByScriptByLetter);
-            Map<Character.UnicodeScript, Integer> wordVoteByScript = voteByScript(
-                    text.subList(wordStart, wordEnd), votingLookAlikeByScriptByLetter);
+                    voteByScriptWithCandidateLetters(text.subList(start, end),
+                            characters.subList(start, end), votingLookAlikeByScriptByLetter,
+                            lineScript);
+            Map<Character.UnicodeScript, Integer> wordVoteByScript =
+                    voteByScriptWithCandidateLetters(text.subList(wordStart, wordEnd),
+                            characters.subList(wordStart, wordEnd),
+                            votingLookAlikeByScriptByLetter, lineScript);
             Character.UnicodeScript runScript = mostVotedScript(runVoteByScript,
                     mostVotedScript(wordVoteByScript,
                             mostVotedScript(lineVoteByScript, readLetterScript)));
             for (int index = start; index < end; index++) {
                 String lookAlike = lookAlikeByScriptByLetter.getOrDefault(text.get(index), Map.of())
                                                             .get(runScript);
+                String candidateLetter =
+                        characters.get(index).candidateLetterByScript().get(runScript);
+                // For the Macedonian ѕ, read as s, the candidate з loses to the look-alike ѕ.
+                if (lookAlike == null && candidateLetter != null) {
+                    int letterCodePoint = text.get(index).codePointAt(0);
+                    lookAlike = Character.isUpperCase(letterCodePoint) ?
+                            candidateLetter.toUpperCase(Locale.ROOT) :
+                            Character.isLowerCase(letterCodePoint) ?
+                                    candidateLetter.toLowerCase(Locale.ROOT) : candidateLetter;
+                }
                 if (digits)
                     result.set(index, "3");
                 else if (lookAlike != null)
@@ -1377,6 +1422,27 @@ public class OnnxTextRecognizer implements TextRecognizer {
             for (Character.UnicodeScript lookAlikeScript :
                     votingLookAlikeByScriptByLetter.getOrDefault(character, Map.of()).keySet())
                 voteByScript.merge(lookAlikeScript, 1, Integer::sum);
+        }
+        return voteByScript;
+    }
+
+    private static Map<Character.UnicodeScript, Integer> voteByScriptWithCandidateLetters(
+            List<String> text, List<LineCharacter> characters,
+            Map<String, Map<Character.UnicodeScript, String>> votingLookAlikeByScriptByLetter,
+            Character.UnicodeScript lineScript) {
+        Map<Character.UnicodeScript, Integer> voteByScript =
+                voteByScript(text, votingLookAlikeByScriptByLetter);
+        for (int characterIndex = 0; characterIndex < text.size(); characterIndex++) {
+            if (!Character.isLetter(text.get(characterIndex).codePointAt(0)))
+                continue;
+            Set<Character.UnicodeScript> lookAlikeScripts =
+                    votingLookAlikeByScriptByLetter.getOrDefault(text.get(characterIndex),
+                            Map.of()).keySet();
+            // The other letters of a line pull the model to their script: Г for F in Ukrainian.
+            for (Character.UnicodeScript candidateScript :
+                    characters.get(characterIndex).candidateLetterByScript().keySet())
+                if (candidateScript != lineScript && !lookAlikeScripts.contains(candidateScript))
+                    voteByScript.merge(candidateScript, 1, Integer::sum);
         }
         return voteByScript;
     }

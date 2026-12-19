@@ -157,6 +157,11 @@ class OnnxTextRecognizerTest {
             assertTrue(words("mixed-scripts", 1, engine).contains("深圳)."), engine.name());
     }
 
+    @Test
+    void aCyrillicWordInALatinLineIsReadInCyrillic() throws IOException {
+        assertTrue(words("mixed-scripts", 1, OcrEngine.ACCURATE).contains("Борис,"));
+    }
+
     /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
     @Test
     void anUnderscoreBelowItsLineIsKept() throws IOException {
