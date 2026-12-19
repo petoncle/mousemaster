@@ -49,10 +49,8 @@ public class KeyboardManager {
     private CommandRunner commandRunner;
     private ModeController modeController;
     private MacroOutputParser macroOutputParser;
-    private Recording recording;
-    private ScreenSettle recordingScreenSettle;
-    private boolean recordingKeepsWait;
-    private Instant lastRecordingUpdateTime;
+    private final Map<String, RunningRecording> runningRecordingByRegisterName =
+            new LinkedHashMap<>();
     private String replayRegisterName;
     private Key replayComboCompletingKey;
     private RegisterPlay pendingRegisterPlay;
@@ -129,29 +127,38 @@ public class KeyboardManager {
             keyRepeat.update();
             updateCombos(delta);
             runEntryCombos();
-            updateRecording();
+            updateRecordings();
         }
     }
 
-    private void updateRecording() {
-        Instant endedWaitBeginTime = comboWatcher.pollEndedWaitBeginTime();
-        if (recording == null)
-            return;
-        Instant now = clock.now();
-        updateKeptWait(now);
-        if (endedWaitBeginTime != null)
-            recording.keepWait(endedWaitBeginTime, now);
-        hintManager.updateScreenSettle(recordingScreenSettle);
+    private static final class RunningRecording {
+
+        private final Recording recording;
+        private ScreenSettle screenSettle;
+
+        private RunningRecording(Recording recording, Instant now) {
+            this.recording = recording;
+            screenSettle = new ScreenSettle(null, now, Duration.ZERO);
+        }
+
     }
 
-    private void updateKeptWait(Instant now) {
-        if (recordingKeepsWait)
-            recording.keepWait(lastRecordingUpdateTime, now);
-        recordingKeepsWait = commandRunner.macroRunning() || commandRunner.movingOrWheeling() ||
-                             hintManager.waitingForUiElements() || keyRepeat.keyHeld() ||
-                             comboWatcher.currentModeUsesARunningAnimation() ||
-                             comboWatcher.waitingForAComboDuration(now);
-        lastRecordingUpdateTime = now;
+    private void updateRecordings() {
+        Instant endedWaitBeginTime = comboWatcher.pollEndedWaitBeginTime();
+        Instant now = clock.now();
+        for (RunningRecording runningRecording : runningRecordingByRegisterName.values()) {
+            runningRecording.recording.updateKeptWait(now, waitKept(now));
+            if (endedWaitBeginTime != null)
+                runningRecording.recording.keepWait(endedWaitBeginTime, now);
+            hintManager.updateScreenSettle(runningRecording.screenSettle);
+        }
+    }
+
+    private boolean waitKept(Instant now) {
+        return commandRunner.macroRunning() || commandRunner.movingOrWheeling() ||
+               hintManager.waitingForUiElements() || keyRepeat.keyHeld() ||
+               comboWatcher.currentModeUsesARunningAnimation() ||
+               comboWatcher.waitingForAComboDuration(now);
     }
 
     /** The entry combos of a mode switched to run at once: before the mouse moves, the
@@ -263,9 +270,10 @@ public class KeyboardManager {
         }
         runEntryCombos();
         boolean deferred = macroPlayer.osMovesWaiting();
-        Recording recordingBeforeKeyEvent = recording;
+        List<RunningRecording> recordingsBeforeKeyEvent =
+                List.copyOf(runningRecordingByRegisterName.values());
         boolean eaten = processKeyEvent(keyEvent);
-        recordKeyEvent(recordingBeforeKeyEvent, keyEvent);
+        recordKeyEvent(recordingsBeforeKeyEvent, keyEvent);
         if (eaten) {
             if (keyEvent.isRelease())
                 keysPressedInOs.remove(keyEvent.key());
@@ -291,9 +299,10 @@ public class KeyboardManager {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             if (!pressesDropped ||
                 keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key())) {
-                Recording recordingBeforeKeyEvent = recording;
+                List<RunningRecording> recordingsBeforeKeyEvent =
+                        List.copyOf(runningRecordingByRegisterName.values());
                 replayKeyEvent(keyEvent, true);
-                recordKeyEvent(recordingBeforeKeyEvent, keyEvent);
+                recordKeyEvent(recordingsBeforeKeyEvent, keyEvent);
             }
         }
         if (bufferedKeyEvents.isEmpty())
@@ -312,46 +321,51 @@ public class KeyboardManager {
         return hintManager.hintMeshBuildRunning() || hintManager.bufferingKeyEvents();
     }
 
-    private void recordKeyEvent(Recording recordingBeforeKeyEvent, KeyEvent keyEvent) {
-        if (recordingBeforeKeyEvent == null || recordingBeforeKeyEvent != recording)
-            return;
-        // A capture that started before the key event shows the screen before it.
-        recordingScreenSettle.addDoneCapture();
-        if (recordingScreenSettle.changed())
-            recording.screenChanged(recordingScreenSettle.lastChangeTime(),
-                    recordingScreenSettle.changedAfterStill());
-        recording.add(keyEvent);
-        updateKeptWait(keyEvent.time());
-        recordingScreenSettle = new ScreenSettle(null, keyEvent.time(), Duration.ZERO);
+    private void recordKeyEvent(List<RunningRecording> recordingsBeforeKeyEvent,
+                                KeyEvent keyEvent) {
+        for (RunningRecording runningRecording : recordingsBeforeKeyEvent) {
+            if (runningRecordingByRegisterName.get(runningRecording.recording.registerName()) !=
+                runningRecording)
+                continue;
+            // A capture that started before the key event shows the screen before it.
+            ScreenSettle screenSettle = runningRecording.screenSettle;
+            screenSettle.addDoneCapture();
+            if (screenSettle.changed())
+                runningRecording.recording.screenChanged(screenSettle.lastChangeTime(),
+                        screenSettle.changedAfterStill());
+            runningRecording.recording.add(keyEvent);
+            runningRecording.recording.updateKeptWait(keyEvent.time(), waitKept(keyEvent.time()));
+            runningRecording.screenSettle = new ScreenSettle(null, keyEvent.time(), Duration.ZERO);
+        }
     }
 
     public boolean recordingRunning() {
-        return recording != null;
+        return !runningRecordingByRegisterName.isEmpty();
     }
 
-    public Key recordingKey() {
-        return recording == null ? null : recording.comboCompletingKey();
+    public Key perKeyRecordingKey() {
+        Key recordingKey = null;
+        for (RunningRecording runningRecording : runningRecordingByRegisterName.values())
+            if (hintManager.comboCompletingKeyIsolated(runningRecording.recording.registerName()))
+                recordingKey = runningRecording.recording.comboCompletingKey();
+        return recordingKey;
     }
 
     public void startRecording(String registerName, KeyEvent comboCompletingKeyEvent) {
-        if (recording != null)
-            stopRecording(recording.registerName());
-        recording = new Recording(registerName,
-                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
-                comboWatcher.getMutatedMode().keepIdleWaitsInRecording());
-        recordingScreenSettle = new ScreenSettle(null, clock.now(), Duration.ZERO);
-        recordingKeepsWait = false;
-        lastRecordingUpdateTime = clock.now();
+        stopRecording(registerName);
+        runningRecordingByRegisterName.put(registerName, new RunningRecording(
+                new Recording(registerName,
+                        comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
+                        comboWatcher.getMutatedMode().keepIdleWaitsInRecording()),
+                clock.now()));
     }
 
     public void stopRecording(String registerName) {
-        if (recording == null || !recording.registerName().equals(registerName))
+        RunningRecording runningRecording = runningRecordingByRegisterName.remove(registerName);
+        if (runningRecording == null || runningRecording.recording.empty())
             return;
-        if (!recording.empty())
-            hintManager.setRegisterText(registerName, recording.comboCompletingKey(),
-                    recording.text());
-        recording = null;
-        recordingScreenSettle = null;
+        hintManager.setRegisterText(registerName, runningRecording.recording.comboCompletingKey(),
+                runningRecording.recording.text());
     }
 
     public void playRegister(String registerName, KeyEvent comboCompletingKeyEvent,

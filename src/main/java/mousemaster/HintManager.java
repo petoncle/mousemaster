@@ -3019,7 +3019,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                                       .getOrDefault(comboCompletingKey, "");
     }
 
-    private boolean comboCompletingKeyIsolated(String registerName) {
+    public boolean comboCompletingKeyIsolated(String registerName) {
         RegisterConfiguration register = registerConfigurationByName.get(registerName);
         return register != null && register.isolation() == Isolation.COMBO_COMPLETING_KEY;
     }

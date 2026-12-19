@@ -20,6 +20,21 @@ class RecordingTest {
         assertEquals("#leftshift wait-10 j wait-20 ~leftshift", recording.text());
     }
 
+    /** Something runs at 100 ms and at 200 ms, and no more at 300 ms: 100 to 300 is kept. */
+    @Test
+    void aWaitIsKeptFromTheUpdateWhereSomethingRunsToTheUpdateWhereNothingRuns() {
+        recording = new Recording("macro-register", Key.ofName("a"), false);
+        press("j", 0);
+        release("j", 0);
+        recording.updateKeptWait(at(100), true);
+        recording.updateKeptWait(at(200), true);
+        recording.updateKeptWait(at(300), false);
+        recording.updateKeptWait(at(400), false);
+        press("k", 1000);
+        release("k", 1000);
+        assertEquals("j wait-200 k", recording.text());
+    }
+
     @Test
     void theReleaseOfAKeyPressedBeforeTheStartIsNotInTheText() {
         release("leftshift", 0);

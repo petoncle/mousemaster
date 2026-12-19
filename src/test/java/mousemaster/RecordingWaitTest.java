@@ -289,6 +289,15 @@ class RecordingWaitTest {
         return Integer.parseInt(matcher.group(1));
     }
 
+    @Test
+    void eachRegisterRecordsOnItsOwn() throws IOException {
+        MousemasterHarness harness = open("test-mode.start-recording.other-register=+f24",
+                "test-mode.stop-recording.other-register=+f19");
+        harness.keys("f20 f21 a f24 b f22 c f19");
+        assertEquals("a f24 b", recordingText(harness));
+        assertEquals("b f22 c", harness.registerText("other-register", null));
+    }
+
     private static String recordingText(MousemasterHarness harness) {
         return harness.registerText("macro-register", null);
     }

@@ -291,7 +291,7 @@ public class Mousemaster {
         KeyboardState keyboardState = new KeyboardState(keyboardManager);
         indicatorManager = new IndicatorManager(platform.overlay(), animationPlayer, hintManager,
                 comboWatcher::lastActiveApp, comboWatcher::multiplier,
-                keyboardManager::recordingKey, keyboardManager::registerPlayKey,
+                keyboardManager::perKeyRecordingKey, keyboardManager::registerPlayKey,
                 keyboardManager::registerPlayPercent);
         zoomManager = new ZoomManager(screenManager, hintManager, platform.overlay());
         // ComboWatcher is the sole broadcaster to ModeListeners: it broadcasts

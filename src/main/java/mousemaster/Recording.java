@@ -27,6 +27,7 @@ final class Recording {
     private final SequencedSet<Key> pressedKeys = new LinkedHashSet<>();
     private Instant lastKeyEventTime;
     private final List<KeptWait> keptWaits = new ArrayList<>();
+    private Instant keptWaitStartTime;
 
     Recording(String registerName, Key comboCompletingKey, boolean idleWaitsKept) {
         this.registerName = registerName;
@@ -64,6 +65,12 @@ final class Recording {
             return;
         this.screenStillTime = screenStillTime;
         this.screenChangedAfterStill = screenChangedAfterStill;
+    }
+
+    void updateKeptWait(Instant now, boolean waitKept) {
+        if (keptWaitStartTime != null)
+            keepWait(keptWaitStartTime, now);
+        keptWaitStartTime = waitKept ? now : null;
     }
 
     /** The kept waits stay in order and never overlap: a new one merges with those it touches. */
