@@ -25,6 +25,16 @@ public class WindowsKeyboardController implements KeyboardController {
     public static final long MOUSEMASTER_INJECTED_EVENT_SIGNATURE = 0x4D4D4B42L;
 
     /**
+     * Whether a key event of the keyboard hook comes from mousemaster. Windows adds key events
+     * without the signature to the key events of a SendInput: for example, the VK_LCONTROL of
+     * AltGr to a VK_RMENU.
+     */
+    static boolean injectedByMousemaster(boolean injected, long extraInfo) {
+        return injected && (extraInfo == MOUSEMASTER_INJECTED_EVENT_SIGNATURE ||
+                            WindowsInput.sendInputRunning());
+    }
+
+    /**
      * https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input
      */
     public static Set<Key> extendedKeys = Set.of(

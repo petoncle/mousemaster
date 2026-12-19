@@ -675,15 +675,14 @@ public class WindowsPlatform implements Platform {
                             KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
                             hookCallbackKeyEvent = keyEvent;
                             // mousemaster's own injected events (macros, regurgitation,
-                            // key repeat) are tagged with a dwExtraInfo signature. They
-                            // must never be fed back into combo/macro processing,
+                            // key repeat) must never be fed back into combo/macro processing,
                             // regardless of --ignore-injected-events: doing so would let
                             // a macro's output re-trigger combos and corrupt MacroPlayer's
                             // press/release bookkeeping.
-                            boolean mousemasterInjected = injected &&
-                                    info.dwExtraInfo != null &&
-                                    info.dwExtraInfo.longValue() ==
-                                    WindowsKeyboardController.MOUSEMASTER_INJECTED_EVENT_SIGNATURE;
+                            boolean mousemasterInjected =
+                                    WindowsKeyboardController.injectedByMousemaster(injected,
+                                            info.dwExtraInfo == null ? 0 :
+                                                    info.dwExtraInfo.longValue());
                             logKeyEvent(info, wParamString, keyEvent, injected, altgrLeftctrl);
                             keyboard.keyboardHookCallback(info, wParam, wParamString,
                                     keyEvent, injected, altgrLeftctrl);

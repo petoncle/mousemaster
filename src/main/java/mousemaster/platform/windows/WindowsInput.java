@@ -29,6 +29,14 @@ final class WindowsInput {
         return queuedInputs.get().size() > 1;
     }
 
+    /**
+     * Whether this thread runs a SendInput. The keyboard hook of this thread gets the inputs of
+     * the SendInput before the SendInput returns.
+     */
+    static boolean sendInputRunning() {
+        return !queuedInputs.get().isEmpty();
+    }
+
     /** The first queued inputs stay queued while sendInput sends them. */
     static void sendInOrder(WinUser.INPUT[] inputs, Consumer<WinUser.INPUT[]> sendInput) {
         Deque<WinUser.INPUT[]> inputQueue = queuedInputs.get();
