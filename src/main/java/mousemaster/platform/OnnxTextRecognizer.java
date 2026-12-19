@@ -69,6 +69,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final float maxLogitDistance = 27;
     /** An underscore can be this far below the line of the text detection model. */
     private static final double maxUnderscoreDistanceToLineHeightRatio = 0.15;
+    private static final double minUnreadInkToCharacterPitchRatio = 2.5;
+    private static final double wordMarginToLineHeightRatio = 0.25;
     /** The fewest lines that the script model gives to the Arabic or the Thai model on a capture
      *  of that script. */
     private static final int minScriptGroupLineCount = 10;
@@ -125,6 +127,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** The line texts of the last scan: a scan does not read again a line with the same
      *  pixels. */
     private Map<LineKey, LineText> lastLineTextByKey = Map.of();
+    private Map<LineKey, ScriptGuess> lastScriptGuessByWordKey = Map.of();
 
     /** Two languages that write a letter in two forms that look alike. The pair holds the letters
      *  that only the first writes and the letters that only the second writes. It also holds the
@@ -183,7 +186,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** lookAlikeLogits has the logit at the step of each of TextContextModel.lookAlikes(text). */
-    private record LineCharacter(String text, int step, float[] lookAlikeLogits) {
+    private record LineCharacter(String text, int step, float[] lookAlikeLogits,
+                                 double probability) {
     }
 
     /** stepWidth is in the pixels of the line, and confidence is the average probability of the
@@ -265,6 +269,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
         List<TextBlock> blocks = new ArrayList<>();
         ScriptGroup languageScriptGroup = scriptGroup(language);
         Map<LineKey, LineText> lineTextByKey = new ConcurrentHashMap<>();
+        Map<LineKey, ScriptGuess> scriptGuessByWordKey = new ConcurrentHashMap<>();
         for (DesktopCapture capture : captures) {
             ArrayPool arrayPool = new ArrayPool();
             List<Rectangle> lineRectangles = engine == OcrEngine.FAST ?
@@ -278,11 +283,14 @@ public class OnnxTextRecognizer implements TextRecognizer {
             List<LineText> readLineTexts = languageScriptGroup != null ? modelLineTexts :
                     cjkLabelLineTexts(capture, lineRectangles, modelLineTexts, engine, arrayPool,
                             lineTextByKey);
-            List<LineText> bestLineTexts = IntStream.range(0, lineRectangles.size())
-                                                    .mapToObj(index -> withoutGapUnderscores(
-                                                            capture, lineRectangles.get(index),
-                                                            readLineTexts.get(index)))
-                                                    .toList();
+            List<LineText> bestLineTexts = lineTexts(lineRectangles.size(), index -> {
+                LineText lineText = withoutGapUnderscores(capture, lineRectangles.get(index),
+                        readLineTexts.get(index));
+                return languageScriptGroup != null ? lineText :
+                        lineTextWithOtherScriptWords(capture, lineRectangles.get(index),
+                                lineText, engine, arrayPool, lineTextByKey,
+                                scriptGuessByWordKey);
+            });
             Map<String, Map<Character.UnicodeScript, String>> votingLookAlikeByScriptByLetter =
                     bestLineTexts.stream()
                                  .filter(lineText -> lineText.scriptGroup() ==
@@ -317,6 +325,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             blocks.addAll(TextBlock.blocks(lines, capture));
         }
         lastLineTextByKey = lineTextByKey;
+        lastScriptGuessByWordKey = scriptGuessByWordKey;
         return blocks;
     }
 
@@ -866,11 +875,151 @@ public class OnnxTextRecognizer implements TextRecognizer {
             boolean gap = character.text().equals("_") && TextBlock.blankColumn(capture,
                     underscoreArea, (int) Math.min(line.x() + line.width() - 1,
                             line.x() + (character.step() + 0.5) * lineText.stepWidth()));
-            characters.add(gap ? new LineCharacter(" ", character.step(), new float[0]) :
+            characters.add(gap ? new LineCharacter(" ", character.step(), new float[0], 1) :
                     character);
         }
         return new LineText(lineText.scriptGroup(), characters, lineText.stepWidth(),
                 lineText.confidence());
+    }
+
+    private LineText lineTextWithOtherScriptWords(DesktopCapture capture, Rectangle line,
+                                                  LineText lineText, OcrEngine engine,
+                                                  ArrayPool arrayPool,
+                                                  Map<LineKey, LineText> lineTextByKey,
+                                                  Map<LineKey, ScriptGuess> scriptGuessByWordKey) {
+        List<LineCharacter> characters = lineText.characters();
+        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC || characters.size() < 2 ||
+            lineText.confidence() < minKeptConfidence)
+            return lineText;
+        List<Integer> stepGaps = new ArrayList<>();
+        for (int characterIndex = 1; characterIndex < characters.size(); characterIndex++)
+            stepGaps.add(characters.get(characterIndex).step() -
+                         characters.get(characterIndex - 1).step());
+        stepGaps.sort(null);
+        double minUnreadStepCount =
+                minUnreadInkToCharacterPitchRatio * stepGaps.get(stepGaps.size() / 2);
+        int lastStep = (int) (line.width() / lineText.stepWidth());
+        List<LineCharacter> result = new ArrayList<>();
+        boolean replaced = false;
+        int wordStartCharacterIndex = 0;
+        for (int characterIndex = 0; characterIndex <= characters.size(); characterIndex++) {
+            if (characterIndex < characters.size() &&
+                !characters.get(characterIndex).text().isBlank())
+                continue;
+            List<LineCharacter> wordCharacters =
+                    characters.subList(wordStartCharacterIndex, characterIndex);
+            int fromStep = wordStartCharacterIndex == 0 ? -1 :
+                    characters.get(wordStartCharacterIndex - 1).step();
+            int toStep = characterIndex == characters.size() ? lastStep + 1 :
+                    characters.get(characterIndex).step();
+            // The Latin and Cyrillic model reads no letter or unsure ones in a word such as 深圳.
+            List<LineCharacter> otherScriptWordCharacters =
+                    letterAndDigitConfidence(wordCharacters) >= minKeptConfidence &&
+                    !hasUnreadInk(capture, line, lineText, wordCharacters, fromStep, toStep,
+                            minUnreadStepCount) ? null :
+                            otherScriptWordCharacters(capture, line, lineText, wordCharacters,
+                                    fromStep, toStep, engine, arrayPool, lineTextByKey,
+                                    scriptGuessByWordKey);
+            result.addAll(otherScriptWordCharacters == null ? wordCharacters :
+                    otherScriptWordCharacters);
+            replaced |= otherScriptWordCharacters != null;
+            if (characterIndex < characters.size())
+                result.add(characters.get(characterIndex));
+            wordStartCharacterIndex = characterIndex + 1;
+        }
+        return replaced ? new LineText(lineText.scriptGroup(), result, lineText.stepWidth(),
+                lineText.confidence()) : lineText;
+    }
+
+    private static double letterAndDigitConfidence(List<LineCharacter> characters) {
+        return characters.stream()
+                         .filter(character -> Character.isLetterOrDigit(
+                                 character.text().codePointAt(0)))
+                         .mapToDouble(LineCharacter::probability)
+                         .average()
+                         .orElse(minKeptConfidence);
+    }
+
+    private static boolean hasUnreadInk(DesktopCapture capture, Rectangle line, LineText lineText,
+                                        List<LineCharacter> wordCharacters, int fromStep,
+                                        int toStep, double minUnreadStepCount) {
+        int previousStep = fromStep;
+        for (int characterIndex = 0; characterIndex <= wordCharacters.size(); characterIndex++) {
+            int step = characterIndex < wordCharacters.size() ?
+                    wordCharacters.get(characterIndex).step() : toStep;
+            if (step - previousStep - 1 >= minUnreadStepCount) {
+                int inkedStepCount = 0;
+                for (int unreadStep = previousStep + 1; unreadStep < step; unreadStep++)
+                    if (!TextBlock.blankColumn(capture, line, (int) Math.min(
+                            line.x() + line.width() - 1,
+                            line.x() + (unreadStep + 0.5) * lineText.stepWidth())) &&
+                        ++inkedStepCount >= minUnreadStepCount)
+                        return true;
+            }
+            previousStep = step;
+        }
+        return false;
+    }
+
+    /** Null if the word keeps its characters. */
+    private List<LineCharacter> otherScriptWordCharacters(DesktopCapture capture,
+                                                          Rectangle line, LineText lineText,
+                                                          List<LineCharacter> wordCharacters,
+                                                          int fromStep, int toStep,
+                                                          OcrEngine engine, ArrayPool arrayPool,
+                                                          Map<LineKey, LineText> lineTextByKey,
+                                                          Map<LineKey, ScriptGuess>
+                                                                  scriptGuessByWordKey) {
+        double margin = wordMarginToLineHeightRatio * line.height();
+        int left = (int) Math.max(0, fromStep < 0 ? line.x() - margin :
+                line.x() + (fromStep + 0.5) * lineText.stepWidth());
+        int right = (int) Math.min(capture.scaledWidth(),
+                Math.ceil(line.x() + (toStep + 0.5) * lineText.stepWidth() +
+                          (toStep * lineText.stepWidth() >= line.width() ? margin : 0)));
+        if (right - left < line.height())
+            return null;
+        Rectangle wordRectangle = new Rectangle(left, line.y(), right - left, line.height());
+        byte[] wordPixels = pixels(capture, wordRectangle);
+        LineKey wordKey = new LineKey(wordRectangle.width(), engine, null, wordPixels);
+        ScriptGuess scriptGuess = scriptGuessByWordKey.get(wordKey);
+        if (scriptGuess == null)
+            scriptGuess = lastScriptGuessByWordKey.get(wordKey);
+        if (scriptGuess == null)
+            scriptGuess = scriptGuess(
+                    input(capture, wordRectangle, model(scriptResourcePath, false)), arrayPool);
+        scriptGuessByWordKey.put(wordKey, scriptGuess);
+        if (scriptGuess.scriptGroup() == ScriptGroup.LATIN_CYRILLIC || !scriptGuess.hasText())
+            return null;
+        LineText wordLineText = readLine(capture, wordRectangle, wordPixels,
+                scriptGuess.scriptGroup(), engine, arrayPool, lineTextByKey);
+        if (wordLineText.scriptGroup() == lineText.scriptGroup())
+            return null;
+        List<LineCharacter> wordLineTextLetters =
+                wordLineText.characters()
+                            .stream()
+                            .filter(character -> Character.isLetter(
+                                    character.text().codePointAt(0)))
+                            .toList();
+        long groupLetterCount =
+                wordLineTextLetters.stream()
+                                   .filter(letter -> wordLineText.scriptGroup().letterScripts
+                                           .contains(letterScript(letter.text())))
+                                   .count();
+        // The Thai model reads the ế of nếu as Thai marks around the Latin letters.
+        // The Thai model reads для as ฒ and an unsure 3: the digits count too.
+        // The punctuation of a word of another script can be unsure: ）looks like ).
+        if (2 * groupLetterCount <= wordLineTextLetters.size() ||
+            letterAndDigitConfidence(wordLineText.characters()) <=
+            letterAndDigitConfidence(wordCharacters))
+            return null;
+        List<LineCharacter> characters = new ArrayList<>();
+        for (LineCharacter character : wordLineText.characters()) {
+            double centerX = left + (character.step() + 0.5) * wordLineText.stepWidth();
+            characters.add(new LineCharacter(character.text(),
+                    (int) ((centerX - line.x()) / lineText.stepWidth()), new float[0],
+                    character.probability()));
+        }
+        return characters;
     }
 
     /** The steps of the line where the model read the characters of a word. */
@@ -908,7 +1057,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     if (difference > -maxLogitDistance)
                         sum += Math.exp(difference);
                 }
-                probabilitySum += 1 / sum;
+                double probability = 1 / sum;
+                probabilitySum += probability;
                 String character =
                         classIndex == classCount - 1 ? " " : characters.get(classIndex - 1);
                 String lookAlikes = scriptGroup == ScriptGroup.LATIN_CYRILLIC ?
@@ -917,7 +1067,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 for (int index = 0; index < lookAlikeLogits.length; index++)
                     lookAlikeLogits[index] = output.data()[step * classCount + 1 +
                             characters.indexOf(lookAlikes.substring(index, index + 1))];
-                lineCharacters.add(new LineCharacter(character, step, lookAlikeLogits));
+                lineCharacters.add(new LineCharacter(character, step, lookAlikeLogits,
+                        probability));
             }
             previousClassIndex = classIndex;
         }
@@ -938,8 +1089,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                                output.data()[step * classCount + bestClassIndex]))
                         bestClassIndex = classIndex;
                 }
-                lineCharacters.set(index,
-                        new LineCharacter(characters.get(bestClassIndex - 1), step, new float[0]));
+                lineCharacters.set(index, new LineCharacter(characters.get(bestClassIndex - 1),
+                        step, new float[0], lineCharacters.get(index).probability()));
             }
         }
         arrayPool.add(output.data());

@@ -150,6 +150,13 @@ class OnnxTextRecognizerTest {
                 List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")));
     }
 
+    /** An English line with a Russian and a Chinese word, drawn by Java in Dialog at 26 px. */
+    @Test
+    void aChineseWordInALatinLineIsReadInChinese() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("mixed-scripts", 1, engine).contains("深圳)."), engine.name());
+    }
+
     /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
     @Test
     void anUnderscoreBelowItsLineIsKept() throws IOException {
