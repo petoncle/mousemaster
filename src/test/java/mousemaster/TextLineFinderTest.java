@@ -56,6 +56,31 @@ class TextLineFinderTest {
                 linesFromTop());
     }
 
+    @Test
+    void aButtonBeforeATextIsALineOfItsOwn() {
+        letter(20, 20, 36, 35);
+        fill(20, 53, 36, 2);
+        letter(26, 24, 27, 25);
+        fill(26, 47, 27, 2);
+        letter(31, 30, 14, 14);
+        letter(77, 31, 17, 13);
+        letter(95, 34, 8, 10);
+        letter(105, 31, 21, 13);
+        assertEquals(List.of(new Rectangle(20, 20, 36, 35), new Rectangle(77, 31, 49, 13)),
+                linesFromTop());
+    }
+
+    @Test
+    void aLetterUnderATallLetterAtALineEndStaysInTheLine() {
+        for (int x = 20; x <= 86; x += 11)
+            letter(x, 31, 9, 13);
+        fill(110, 22, 30, 2);
+        fill(138, 22, 2, 30);
+        letter(114, 31, 10, 13);
+        assertEquals(List.of(new Rectangle(110, 22, 30, 30), new Rectangle(20, 24, 120, 26)),
+                linesFromTop());
+    }
+
     private List<Rectangle> linesFromTop() {
         return TextLineFinder.lines(rgb, width, height)
                              .stream()

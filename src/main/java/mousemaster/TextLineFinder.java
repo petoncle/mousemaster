@@ -816,7 +816,7 @@ public final class TextLineFinder {
                (int) (blueSum / inkPixelCount);
     }
 
-    private static List<Line> trimmedLines(List<Line> lines) {
+    private List<Line> trimmedLines(List<Line> lines) {
         List<Line> trimmedLines = new ArrayList<>();
         for (Line line : lines) {
             List<Glyph> rest = new ArrayList<>(line.glyphs());
@@ -824,13 +824,28 @@ public final class TextLineFinder {
             boolean trimming = true;
             while (trimming && rest.size() >= 2) {
                 trimming = false;
-                for (int end : new int[]{0, rest.size() - 1}) {
-                    Rectangle endRectangle = rest.get(end).rectangle();
-                    List<Glyph> textGlyphs = end == 0 ? rest.subList(1, rest.size()) :
-                            rest.subList(0, rest.size() - 1);
+                for (boolean start : new boolean[]{true, false}) {
+                    Rectangle endRectangle = rest.getFirst().rectangle();
+                    if (!start)
+                        for (Glyph glyph : rest)
+                            if (glyph.rectangle().x() + glyph.rectangle().width() >
+                                endRectangle.x() + endRectangle.width())
+                                endRectangle = glyph.rectangle();
+                    List<Glyph> endGlyphs = new ArrayList<>();
+                    List<Glyph> textGlyphs = new ArrayList<>();
+                    for (Glyph glyph : rest) {
+                        if (endRectangle.contains(glyph.rectangle()))
+                            endGlyphs.add(glyph);
+                        else
+                            textGlyphs.add(glyph);
+                    }
+                    // A button border encloses the shapes of its picture.
+                    if (textGlyphs.isEmpty() || endGlyphs.size() > 1 &&
+                        enclosedPercent(endRectangle) < minimumPaneEnclosedPercent)
+                        continue;
                     Rectangle textRectangle =
                             Rectangle.union(textGlyphs.stream().map(Glyph::rectangle).toList());
-                    int gap = end == 0 ?
+                    int gap = start ?
                             textRectangle.x() - (endRectangle.x() + endRectangle.width()) :
                             endRectangle.x() - (textRectangle.x() + textRectangle.width());
                     if (endRectangle.height() >=
@@ -839,8 +854,8 @@ public final class TextLineFinder {
                         endRectangle.y() + endRectangle.height() >
                         textRectangle.y() + textRectangle.height() &&
                         gap >= minimumIconGapToTextHeightRatio * textRectangle.height()) {
-                        trimmedLines.add(Line.of(List.of(rest.get(end))));
-                        rest.remove(end);
+                        trimmedLines.add(Line.of(endGlyphs));
+                        rest = textGlyphs;
                         trimming = true;
                         break;
                     }
