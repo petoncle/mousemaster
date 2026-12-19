@@ -339,8 +339,8 @@ public class KeyboardManager {
         }
     }
 
-    public boolean recordingRunning() {
-        return !runningRecordingByRegisterName.isEmpty();
+    public Set<String> recordingRegisterNames() {
+        return runningRecordingByRegisterName.keySet();
     }
 
     public Key perKeyRecordingKey() {

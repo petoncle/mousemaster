@@ -137,8 +137,8 @@ class PreconditionOnlyMutationTest {
     private void setMouseAndKeyboardKeys(MouseState mouseState) {
         comboWatcher.updateBuiltInVirtualKeys(mouseState, new KeyboardState(null) {
             @Override
-            public boolean recordingRunning() {
-                return false;
+            public Set<String> recordingRegisterNames() {
+                return Set.of();
             }
 
             @Override

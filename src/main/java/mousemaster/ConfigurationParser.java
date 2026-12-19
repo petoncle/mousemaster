@@ -487,16 +487,18 @@ public class ConfigurationParser {
         Set<String> positionHistoryNames = historyNames.stream()
                 .filter(ConfigurationParser::isPositionHistoryName)
                 .collect(Collectors.toSet());
-        Set<String> historyKeyNames = historyNames.stream()
-                .map(historyName -> BuiltInVirtualKey.historyIsEmptyKey(historyName).name())
-                .collect(Collectors.toSet());
+        Set<String> historyAndRegisterKeyNames = Stream.concat(
+                historyNames.stream().map(BuiltInVirtualKey::historyIsEmptyKey),
+                parseRecordingRegisterNames(properties).stream()
+                        .map(BuiltInVirtualKey::registerIsRecordingKey))
+                .map(Key::name).collect(Collectors.toSet());
         DeclaredVirtualKeyNames declaredVirtualKeyNames =
                 parseDeclaredVirtualKeyNames(properties, animationConfigurationByName.keySet(),
-                        historyKeyNames);
+                        historyAndRegisterKeyNames);
         KeyResolver keyResolver =
                 new KeyResolver(activeKeyboardLayout, configurationKeyboardLayout,
                         declaredVirtualKeyNames.names(), animationConfigurationByName.keySet(),
-                        historyKeyNames);
+                        historyAndRegisterKeyNames);
         Aliases configurationAliases = parseAliases(properties);
         Map<String, KeyAlias> keyAliases = buildKeyAliasesForActiveKeyboardLayout(
                 configurationAliases.layoutKeyAliasByName, activeKeyboardLayout,
@@ -1826,9 +1828,9 @@ public class ConfigurationParser {
     /** The names of the virtual-keys line: a built-in one is never declared. */
     private static DeclaredVirtualKeyNames parseDeclaredVirtualKeyNames(
             List<String> properties, Set<String> animationNames,
-            Set<String> positionHistoryKeyNames) {
+            Set<String> historyAndRegisterKeyNames) {
         Set<String> names = new HashSet<>(animationNames);
-        names.addAll(positionHistoryKeyNames);
+        names.addAll(historyAndRegisterKeyNames);
         Set<String> initiallyPressed = new HashSet<>();
         for (String property : properties) {
             Matcher lineMatcher = propertyLinePattern.matcher(property);
@@ -2831,6 +2833,19 @@ public class ConfigurationParser {
                     historyNames.add(commandMatcher.group(1));
         }
         return historyNames;
+    }
+
+    static Set<String> parseRecordingRegisterNames(List<String> properties) {
+        Pattern commandPattern = Pattern.compile(
+                "(?:^[^.=]+-mode\\.|@)start-recording\\.([^.=\\s]+)(?=[=\\s]|$)");
+        Set<String> registerNames = new HashSet<>();
+        for (String line : properties) {
+            Matcher commandMatcher = commandPattern.matcher(line);
+            while (commandMatcher.find())
+                if (isRegisterName(commandMatcher.group(1)))
+                    registerNames.add(commandMatcher.group(1));
+        }
+        return registerNames;
     }
 
     private static Map<String, AnimationConfiguration> parseAnimationConfigurations(

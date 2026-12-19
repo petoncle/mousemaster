@@ -109,6 +109,10 @@ public final class BuiltInVirtualKey {
         return new Key("is" + historyName.replace("-", "") + "empty", null, null);
     }
 
+    public static Key registerIsRecordingKey(String registerName) {
+        return new Key("is" + registerName.replace("-", "") + "recording", null, null);
+    }
+
     /** The filter a screen filter key is pressed on, or null if the key is not one. */
     public static ScreenFilter screenFilter(Key key) {
         return ScreenFilter.of(key.name());

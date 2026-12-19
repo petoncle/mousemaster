@@ -585,6 +585,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `iscommandrunning`         | One of these runs: a move of the mouse, the target or the hotspots, a wheel scroll, or a pressed mouse button. [`stop.commands`](configuration-reference.md#other-mode-properties) stops them. |
 | `ismacrorunning`           | A [macro](configuration-reference.md#macros) runs, or waits for its turn. [`stop.macros`](configuration-reference.md#macros) stops it. |
 | `isrecording`              | A [recording](configuration-reference.md#record-and-play) runs. |
+| `isslotregisterrecording` | The register `slot-register` of the [record and play](configuration-reference.md#record-and-play) example records. A register's key is `is`, its name without the hyphens, then `recording`. A register has it if a `start-recording` names it. |
 | `isplaying`                | A [`play`](configuration-reference.md#record-and-play) runs. |
 | `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
 | `isdarktheme`              | The OS has its dark theme. A change of the theme draws the layers again. |

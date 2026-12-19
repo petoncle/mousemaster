@@ -2736,11 +2736,11 @@ Record keystrokes in a register. Play them through your bindings, or
 
 ```properties
 key-alias.slot=f6 f7
-macro-register.isolation=combo-completing-key
-idle-mode.start-recording.macro-register=_{leftctrl} +slot
-idle-mode.stop-recording.macro-register=_{isrecording} +f8
-idle-mode.play.macro-register=^{leftctrl} +slot
-idle-mode.replay.macro-register=+f9
+slot-register.isolation=combo-completing-key
+idle-mode.start-recording.slot-register=_{leftctrl} +slot
+idle-mode.stop-recording.slot-register=_{isrecording} +f8
+idle-mode.play.slot-register=^{leftctrl} +slot
+idle-mode.replay.slot-register=+f9
 ```
 
 1. Press **Left Ctrl+F6**, release both keys and type the keys to record. They still run.
@@ -2757,7 +2757,7 @@ idle-mode.replay.macro-register=+f9
 | `replay.<register>` | Play the current text for the same key again. Works only if the last `play` used this register. |
 
 By default, `<register>.isolation=none` gives the register one value.
-You can supply a macro in the configuration, for example `macro-register.text=@nudge-target.down`.
+You can supply a macro in the configuration, for example `slot-register.text=@nudge-target.down`.
 
 With `isolation=combo-completing-key`, the final key of the combo selects a separate value.
 In the example, Left Ctrl+F6 writes to F6. This register cannot have a `text` property or
@@ -2809,7 +2809,8 @@ wait as you made it. The default is `false`.
 **Playback** waits for you to release all keys. It also waits for scans before sending
 the next key. A recorded shortcut runs the binding active at playback time.
 
-Use `isrecording` and `isplaying` in [conditions](combo-reference.md#built-in-virtual-keys).
+Use `isrecording`, `is<register>recording` and `isplaying` in
+[conditions](combo-reference.md#built-in-virtual-keys).
 An [indicator](#text) can show `{recordingkey}` or `{playkey}` for per-key recordings,
 and `{playpercent}` for elapsed playback time as a percentage.
 

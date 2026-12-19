@@ -138,8 +138,8 @@ class IndicatorEffectsTest {
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
                 new KeyboardState(null) {
                     @Override
-                    public boolean recordingRunning() {
-                        return false;
+                    public Set<String> recordingRegisterNames() {
+                        return Set.of();
                     }
 
                     @Override

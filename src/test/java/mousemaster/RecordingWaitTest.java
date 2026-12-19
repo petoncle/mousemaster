@@ -306,6 +306,17 @@ class RecordingWaitTest {
         assertEquals("a", recordingText(harness));
     }
 
+    @Test
+    void theKeyOfARegisterIsPressedWhileItRecords() throws IOException {
+        MousemasterHarness harness = open(
+                "test-mode.macro.recordingx=_{ismacroregisterrecording} +f24 -> +x -x");
+        Key recordingKey = BuiltInVirtualKey.registerIsRecordingKey("macro-register");
+        harness.keys("f20 f21");
+        assertTrue(harness.pressedKeys().contains(recordingKey));
+        harness.keys("f22");
+        assertFalse(harness.pressedKeys().contains(recordingKey));
+    }
+
     private static String recordingText(MousemasterHarness harness) {
         return harness.registerText("macro-register", null);
     }

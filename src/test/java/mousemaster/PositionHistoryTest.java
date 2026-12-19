@@ -183,8 +183,8 @@ public class PositionHistoryTest {
                             (proxy, method, args) -> null))),
                     new KeyboardState(null) {
                         @Override
-                        public boolean recordingRunning() {
-                            return false;
+                        public Set<String> recordingRegisterNames() {
+                            return Set.of();
                         }
 
                         @Override

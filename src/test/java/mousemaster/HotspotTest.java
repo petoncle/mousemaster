@@ -734,8 +734,8 @@ class HotspotTest {
         comboWatcher.updateBuiltInVirtualKeys(new MouseState(mouseManager),
                 new KeyboardState(null) {
                     @Override
-                    public boolean recordingRunning() {
-                        return false;
+                    public Set<String> recordingRegisterNames() {
+                        return Set.of();
                     }
 
                     @Override

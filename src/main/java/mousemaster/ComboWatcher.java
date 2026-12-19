@@ -68,6 +68,7 @@ public class ComboWatcher {
     private boolean multiplierNumberEnded;
     private Instant endedWaitBeginTime;
     private boolean currentModeUsesARunningAnimation;
+    private Set<String> registerNamesWithRecordingKeyPressed = Set.of();
     private final Set<Key> virtualKeys;
     private final Map<Key, ScreenFilter> screenFilterByKey = new HashMap<>();
     private final Set<Key> builtInVirtualKeys;
@@ -357,7 +358,15 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_RUNNING,
                 commandRunner.commandRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MACRO_RUNNING, commandRunner.macroRunning());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_RECORDING, keyboardState.recordingRunning());
+        Set<String> recordingRegisterNames = Set.copyOf(keyboardState.recordingRegisterNames());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_RECORDING, !recordingRegisterNames.isEmpty());
+        for (String registerName : registerNamesWithRecordingKeyPressed)
+            if (!recordingRegisterNames.contains(registerName))
+                setVirtualKeyPressed(BuiltInVirtualKey.registerIsRecordingKey(registerName),
+                        false);
+        for (String registerName : recordingRegisterNames)
+            setVirtualKeyPressed(BuiltInVirtualKey.registerIsRecordingKey(registerName), true);
+        registerNamesWithRecordingKeyPressed = recordingRegisterNames;
         setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());

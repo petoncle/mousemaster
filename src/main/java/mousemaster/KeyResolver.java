@@ -11,17 +11,17 @@ public class KeyResolver {
     private final KeyboardLayout configurationKeyboardLayout;
     private final Set<String> declaredVirtualKeyNames;
     private final Set<String> animationKeyNames;
-    private final Set<String> positionHistoryKeyNames;
+    private final Set<String> historyAndRegisterKeyNames;
 
     public KeyResolver(KeyboardLayout activeKeyboardLayout,
                        KeyboardLayout configurationKeyboardLayout,
                        Set<String> declaredVirtualKeyNames, Set<String> animationKeyNames,
-                       Set<String> positionHistoryKeyNames) {
+                       Set<String> historyAndRegisterKeyNames) {
         this.activeKeyboardLayout = activeKeyboardLayout;
         this.configurationKeyboardLayout = configurationKeyboardLayout;
         this.declaredVirtualKeyNames = declaredVirtualKeyNames;
         this.animationKeyNames = animationKeyNames;
-        this.positionHistoryKeyNames = positionHistoryKeyNames;
+        this.historyAndRegisterKeyNames = historyAndRegisterKeyNames;
     }
 
     public boolean isVirtual(String keyName) {
@@ -34,7 +34,7 @@ public class KeyResolver {
     }
 
     public boolean isBuiltIn(String keyName) {
-        return BuiltInVirtualKey.isBuiltIn(keyName) || positionHistoryKeyNames.contains(keyName);
+        return BuiltInVirtualKey.isBuiltIn(keyName) || historyAndRegisterKeyNames.contains(keyName);
     }
 
     /**
