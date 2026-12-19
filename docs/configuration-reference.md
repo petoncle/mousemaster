@@ -2752,6 +2752,7 @@ idle-mode.replay.macro-register=+f9
 |---|---|
 | `start-recording.<register>` | Start a recording of the register. A recording of the same register stops and saves first. The recordings of the other registers go on. |
 | `stop-recording.<register>` | Save this recording. An empty recording leaves the old one intact. |
+| `cancel-recording.<register>` | Stop this recording without saving: the register keeps its text. |
 | `play.<register>` | Run the register’s current text as a macro. With a [multiplier](#multiplier) of 3, it plays three times. Empty or invalid text does nothing. |
 | `replay.<register>` | Play the current text for the same key again. Works only if the last `play` used this register. |
 

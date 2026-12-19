@@ -368,6 +368,10 @@ public class KeyboardManager {
                 runningRecording.recording.text());
     }
 
+    public void cancelRecording(String registerName) {
+        runningRecordingByRegisterName.remove(registerName);
+    }
+
     public void playRegister(String registerName, KeyEvent comboCompletingKeyEvent,
                               int multiplier) {
         replayRegisterName = registerName;

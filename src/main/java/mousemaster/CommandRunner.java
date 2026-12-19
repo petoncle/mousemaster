@@ -366,6 +366,8 @@ public class CommandRunner {
                             comboCompletingKeyEvent);
             case StopRecording stopRecording ->
                     keyboardManager.stopRecording(stopRecording.registerName());
+            case CancelRecording cancelRecording ->
+                    keyboardManager.cancelRecording(cancelRecording.registerName());
             case PlayRegister playRegister ->
                     keyboardManager.playRegister(playRegister.registerName(),
                             comboCompletingKeyEvent, multiplier);

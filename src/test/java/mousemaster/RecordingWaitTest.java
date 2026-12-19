@@ -298,6 +298,14 @@ class RecordingWaitTest {
         assertEquals("b f22 c", harness.registerText("other-register", null));
     }
 
+    @Test
+    void cancelRecordingKeepsTheTextOfTheRegister() throws IOException {
+        MousemasterHarness harness =
+                open("test-mode.cancel-recording.macro-register=+f24");
+        harness.keys("f20 f21 a f22 f21 b f24");
+        assertEquals("a", recordingText(harness));
+    }
+
     private static String recordingText(MousemasterHarness harness) {
         return harness.registerText("macro-register", null);
     }

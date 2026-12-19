@@ -5452,6 +5452,8 @@ public class ConfigurationParser {
                     new StartRecording(checkedRegisterName(propertyName, argument));
             case "stop-recording" ->
                     new StopRecording(checkedRegisterName(propertyName, argument));
+            case "cancel-recording" ->
+                    new CancelRecording(checkedRegisterName(propertyName, argument));
             case "play" ->
                     new PlayRegister(checkedRegisterName(propertyName, argument));
             case "replay" ->
@@ -6381,7 +6383,8 @@ public class ConfigurationParser {
                 "write", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
                 "complete", "open", "set-copy-destination-to",
-                "set-paste-source-to", "start-recording", "stop-recording", "play",
+                "set-paste-source-to", "start-recording", "stop-recording",
+                "cancel-recording", "play",
                 "replay", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
