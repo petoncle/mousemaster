@@ -3960,9 +3960,14 @@ public final class HintMeshRenderer {
                     // If we are here, hint.keySequence().size() is 2 or more (else, doNotColAlign would be true).
                     double unusedBoxWidth = boxWidth - fontBoxWidth;
                     double keyBoxWidth = fontBoxWidth / keySequence.size();
-                    x = (int) ((unusedBoxWidth / 2 + keyBoxWidth * keyIndex +
-                                (keyBoxWidth - textWidth) / 2) * glyphPositionsPerUnit) /
-                        glyphPositionsPerUnit;
+                    // The columns start on a glyph position, and each key on one inside them: the
+                    // keys then span no more than their columns, and every box of a grid is as
+                    // wide.
+                    double columnsLeft = (int) (unusedBoxWidth / 2 * glyphPositionsPerUnit) /
+                                         glyphPositionsPerUnit;
+                    x = columnsLeft + (int) ((keyBoxWidth * keyIndex +
+                                              (keyBoxWidth - textWidth) / 2) *
+                                             glyphPositionsPerUnit) / glyphPositionsPerUnit;
                 }
                 if (keyIndex == 0)
                     smallestHintBoxLeft = x;
