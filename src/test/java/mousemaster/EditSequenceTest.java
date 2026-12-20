@@ -35,6 +35,11 @@ class EditSequenceTest {
             "of a summer day",
             "that ends in rain",
             "over the green hill");
+    private static final String undoKeys =
+            Os.macos ? "+leftwin +z -z -leftwin" : "+leftctrl +z -z -leftctrl";
+    private static final String redoKeys =
+            Os.macos ? "+leftwin +leftshift +z -z -leftshift -leftwin" :
+                    "+leftctrl +y -y -leftctrl";
 
     @Test
     void iTypesBeforeTheCharacterOfTheTarget() throws IOException {
@@ -378,7 +383,7 @@ class EditSequenceTest {
         MousemasterHarness harness = openAfterThreePuts();
         int scanCount = scanCount(harness);
         harness.keys("u wait-300");
-        assertEquals(osMoves("+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
+        assertEquals(osMoves(undoKeys), harness.sentMacroMoves());
         assertEquals("The qxyxyuick brown fox", harness.appLines().getFirst());
         assertEquals(scanCount + 1, scanCount(harness));
     }
@@ -388,8 +393,8 @@ class EditSequenceTest {
         MousemasterHarness harness = openAfterThreePuts();
         int scanCount = scanCount(harness);
         harness.keys("3 u wait-300");
-        assertEquals(osMoves("+leftctrl +z -z -leftctrl +leftctrl +z -z -leftctrl " +
-                             "+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
+        assertEquals(osMoves(undoKeys + " " + undoKeys + " " + undoKeys),
+                harness.sentMacroMoves());
         assertEquals(page.getFirst(), harness.appLines().getFirst());
         assertEquals(scanCount + 1, scanCount(harness));
     }
@@ -424,8 +429,8 @@ class EditSequenceTest {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.sentMacroMoves().clear();
         harness.keys("+leftctrl r -leftctrl wait-200 g plus wait-200 g minus wait-200");
-        assertEquals(osMoves("+leftctrl +y -y -leftctrl +leftctrl +y -y -leftctrl " +
-                             "+leftctrl +z -z -leftctrl"), harness.sentMacroMoves());
+        assertEquals(osMoves(redoKeys + " " + redoKeys + " " + undoKeys),
+                harness.sentMacroMoves());
     }
 
     private static int scanCount(MousemasterHarness harness) {

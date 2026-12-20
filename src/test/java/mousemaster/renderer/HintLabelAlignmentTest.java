@@ -78,8 +78,7 @@ class HintLabelAlignmentTest {
     @Test
     void capitalsAreCenteredInTheirBox() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        double screenScale = Os.macos ? 2 :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        double screenScale = screenScale();
         double qtScaleFactor = Os.windows ? 1 : screenScale;
         List<String> offCenter = new ArrayList<>();
         for (double size : new double[] {8, 10, 13, 18}) {
@@ -106,8 +105,7 @@ class HintLabelAlignmentTest {
     @Test
     void labelsAreCenteredInTheirBox() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        double screenScale = Os.macos ? 2 :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        double screenScale = screenScale();
         double qtScaleFactor = Os.windows ? 1 : screenScale;
         List<String> offCenter = new ArrayList<>();
         for (String name : new String[] {FontStyle.defaultName,
@@ -172,8 +170,7 @@ class HintLabelAlignmentTest {
     @Test
     void aGridBoxHoldsTheColumnsOfItsKeys() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        double screenScale = Os.macos ? 2 :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        double screenScale = screenScale();
         int cellWidth = (int) (200 * screenScale);
         int cellHeight = (int) (40 * screenScale);
         List<Hint> hints = new ArrayList<>();
@@ -199,8 +196,7 @@ class HintLabelAlignmentTest {
     @Test
     void aBoxOutsideAGridHoldsItsTextOrItsColumns() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        double screenScale = Os.macos ? 2 :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        double screenScale = screenScale();
         double qtScaleFactor = Os.windows ? 1 : screenScale;
         int areaWidth = (int) (300 * screenScale);
         List<Hint> hints = new ArrayList<>();
@@ -254,8 +250,7 @@ class HintLabelAlignmentTest {
     @Test
     void aBoxIsCenteredOnItsHint() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        double screenScale = Os.macos ? 2 :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        double screenScale = screenScale();
         List<Hint> hints = new ArrayList<>();
         for (int labelIndex = 0; labelIndex < boxLabels.size(); labelIndex++)
             hints.add(new Hint(101 * (labelIndex + 1), 100 + labelIndex, -1, -1,
@@ -353,6 +348,15 @@ class HintLabelAlignmentTest {
                     }
                     return drawnHints;
                 });
+    }
+
+    /**
+     * The scale that Qt draws the test windows at: that of the primary screen. On macOS, Qt
+     * draws a window at the pixel ratio of its screen.
+     */
+    static double screenScale() {
+        return Os.macos ? QApplication.primaryScreen().devicePixelRatio() :
+                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
     }
 
     static <T> T drawn(String properties, HintMesh.HintMeshBuilder hintMeshBuilder,

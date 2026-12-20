@@ -1265,6 +1265,7 @@ class MotionSequenceTest {
         assertEquals(1, Collections.frequency(harness.ranCommands(), new Scan()));
     }
 
+    /** On macOS, Option and 1 type a character too. */
     @Test
     void theAppGetsNoKeyThatTypesACharacter() throws IOException {
         for (String modeKeys : List.of("", "v", "y", "/", "f")) {
@@ -1275,13 +1276,16 @@ class MotionSequenceTest {
         }
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("+leftalt 1 -leftalt");
-        assertEquals(List.of("leftalt", "1", "1", "leftalt"),
+        assertEquals(Os.macos ? List.of("leftalt", "leftalt") :
+                        List.of("leftalt", "1", "1", "leftalt"),
                 harness.passedKeyEvents().stream().map(keyEvent -> keyEvent.key().name()).toList());
     }
 
+    /** On macOS, Option and a letter type a character: the app does not get them. */
     @Test
     void theAppGetsALetterWithWinOrAlt() throws IOException {
-        for (String modifier : List.of("leftwin", "rightwin", "leftalt")) {
+        for (String modifier : Os.macos ? List.of("leftwin", "rightwin") :
+                List.of("leftwin", "rightwin", "leftalt")) {
             MousemasterHarness harness = open(prose, 0, 4);
             Point target = harness.target();
             harness.keys("+" + modifier + " h -" + modifier);

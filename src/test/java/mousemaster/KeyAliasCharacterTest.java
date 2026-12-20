@@ -177,7 +177,7 @@ class KeyAliasCharacterTest {
     void altgrTypesTheCharacter() {
         load("de-qwertz", "key-alias.at.us-qwerty=@", "idle-mode.press.middle=+at");
         press("rightalt");
-        press("q");
+        press(Os.macos ? "l" : "q");
         assertEquals(PRESS, ranCommands);
     }
 

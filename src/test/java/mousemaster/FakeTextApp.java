@@ -11,14 +11,19 @@ import java.util.function.Supplier;
 /**
  * A text field on the character grid of the harness, at the top left of the screen: a left press
  * puts the caret between two characters, and the keys edit the text as a text field does.
- * Ctrl+Backspace deletes the word before the caret, and Shift+Home selects to the line start.
+ * It takes the keys of a text field of the OS. On Windows, Home and End go to the line start and
+ * end, Ctrl+Backspace deletes the word before the caret, and Shift+Home selects to the line start.
+ * On macOS, Cmd+Left and Cmd+Right go to the line start and end, Option+Backspace deletes the word
+ * before the caret, Cmd+Backspace deletes to the line start, and Shift+Cmd+Left selects to it.
  * Enter gives the new line the indent of the text before the caret, as a code editor does, and
- * Ctrl+V pastes the clipboard over the selection, and Ctrl+Z undoes the last change.
+ * Ctrl+V (Cmd+V) pastes the clipboard over the selection, and Ctrl+Z (Cmd+Z) undoes the last
+ * change.
  */
 class FakeTextApp {
 
     private static final Set<Key> modifierKeys =
-            Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl);
+            Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl, Key.leftalt,
+                    Key.rightalt, Key.leftwin, Key.rightwin);
 
     private final List<StringBuilder> lines = new ArrayList<>();
     /** The lines before each change, the last change first. */
@@ -63,9 +68,7 @@ class FakeTextApp {
         }
         if (!press)
             return;
-        boolean ctrl = pressedModifierKeys.contains(Key.leftctrl) ||
-                       pressedModifierKeys.contains(Key.rightctrl);
-        if (key.name().equals("z") && ctrl) {
+        if (key.name().equals("z") && pressed(shortcutKeys()) && !pressed(shiftKeys())) {
             if (!linesBeforeChanges.isEmpty()) {
                 lines.clear();
                 for (String line : linesBeforeChanges.pop())
@@ -76,20 +79,44 @@ class FakeTextApp {
             return;
         }
         List<String> linesBeforeKey = lines();
-        edit(key, ctrl);
+        edit(key);
         if (!lines().equals(linesBeforeKey))
             linesBeforeChanges.push(linesBeforeKey);
     }
 
-    private void edit(Key key, boolean ctrl) {
-        boolean shift = pressedModifierKeys.contains(Key.leftshift) ||
-                        pressedModifierKeys.contains(Key.rightshift);
+    private boolean pressed(Key... keys) {
+        for (Key key : keys)
+            if (pressedModifierKeys.contains(key))
+                return true;
+        return false;
+    }
+
+    private static Key[] shiftKeys() {
+        return new Key[]{Key.leftshift, Key.rightshift};
+    }
+
+    /** The modifier of the shortcuts: Ctrl on Windows, Cmd on macOS. */
+    private static Key[] shortcutKeys() {
+        return Os.macos ? new Key[]{Key.leftwin, Key.rightwin} :
+                new Key[]{Key.leftctrl, Key.rightctrl};
+    }
+
+    private void edit(Key key) {
+        boolean shift = pressed(shiftKeys());
+        boolean shortcut = pressed(shortcutKeys());
+        boolean wordDelete = key.equals(Key.backspace) &&
+                             (Os.macos ? pressed(Key.leftalt, Key.rightalt) :
+                                     pressed(Key.leftctrl, Key.rightctrl));
+        boolean lineStart = Os.macos ? key.equals(Key.leftarrow) && shortcut :
+                key.equals(Key.home);
+        boolean lineEnd = Os.macos ? key.equals(Key.rightarrow) && shortcut :
+                key.equals(Key.end);
         StringBuilder line = lines.get(caretLineIndex);
         int anchorColumn = selectionAnchorColumn;
         selectionAnchorColumn = -1;
         if (key.equals(Key.backspace) && anchorColumn >= 0)
             line.delete(caretColumn, anchorColumn);
-        else if (key.equals(Key.backspace) && ctrl) {
+        else if (wordDelete) {
             int wordStart = caretColumn;
             while (wordStart > 0 && line.charAt(wordStart - 1) == ' ')
                 wordStart--;
@@ -98,6 +125,10 @@ class FakeTextApp {
             line.delete(wordStart, caretColumn);
             caretColumn = wordStart;
         }
+        else if (key.equals(Key.backspace) && Os.macos && shortcut) {
+            line.delete(0, caretColumn);
+            caretColumn = 0;
+        }
         else if (key.equals(Key.backspace) && caretColumn > 0)
             line.deleteCharAt(--caretColumn);
         else if (key.equals(Key.backspace) && caretLineIndex > 0) {
@@ -105,12 +136,12 @@ class FakeTextApp {
             caretColumn = lineAbove.length();
             lineAbove.append(lines.remove(caretLineIndex + 1));
         }
-        else if (key.equals(Key.home)) {
+        else if (lineStart) {
             if (shift)
                 selectionAnchorColumn = caretColumn;
             caretColumn = 0;
         }
-        else if (key.equals(Key.end))
+        else if (lineEnd)
             caretColumn = line.length();
         else if (key.equals(Key.enter))
             breakLine(line.substring(0, caretColumn).replaceAll("\\S.*", ""));
@@ -120,12 +151,13 @@ class FakeTextApp {
             caretLineIndex = Math.max(0, caretLineIndex - 1);
             caretColumn = Math.min(caretColumn, lines.get(caretLineIndex).length());
         }
-        else if (key.name().equals("v") && ctrl) {
+        else if (key.name().equals("v") && shortcut) {
             if (anchorColumn >= 0)
                 line.delete(caretColumn, anchorColumn);
             paste(clipboard.get());
         }
-        else if (!ctrl && (key.equals(Key.space) || key.name().length() == 1)) {
+        else if (!pressed(Key.leftctrl, Key.rightctrl, Key.leftwin, Key.rightwin) &&
+                 (key.equals(Key.space) || key.name().length() == 1)) {
             String character = key.equals(Key.space) ? " " : key.name();
             line.insert(caretColumn++, shift ? character.toUpperCase() : character);
         }

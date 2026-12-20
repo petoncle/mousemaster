@@ -1,12 +1,10 @@
 package mousemaster.renderer;
 
 import io.qt.gui.QImage;
-import io.qt.widgets.QApplication;
 import mousemaster.Hint;
 import mousemaster.HintMesh;
 import mousemaster.Key;
 import mousemaster.MousemasterApplication;
-import mousemaster.Os;
 import mousemaster.QtManager;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
@@ -50,8 +48,7 @@ class PrefixInBackgroundTest {
     @Test
     void aKeyInTheBackgroundTakesTheColorOfItsGroup() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        double screenScale = Os.macos ? 2 :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        double screenScale = HintLabelAlignmentTest.screenScale();
         int cellSize = (int) (200 * screenScale);
         List<Hint> hints = List.of(
                 new Hint(cellSize / 2d, cellSize / 2d, cellSize, cellSize,
