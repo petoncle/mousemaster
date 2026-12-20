@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class MouseMoveTest {
 
@@ -72,6 +73,40 @@ class MouseMoveTest {
         long turnMillis = turnDuration.toMillis();
         harness.keys("f20 wait-" + (96 - turnMillis) + " +l wait-" + (304 - turnMillis) +
                      " -l wait-1000");
+        return harness.mouse();
+    }
+
+    @Test
+    void eachWaitThatEndsInATurnCompletesItsComboAtItsEnd() throws IOException {
+        assertSameMouseAt16And1MsTurns(496, "idle-mode.macro.right=+f24-100 -> @start-move.right",
+                "idle-mode.macro.down=+f24-105 -> @start-move.down");
+    }
+
+    @Test
+    void aMacroOfAWaitPlaysItsKeysAtTheEndOfTheWait() throws IOException {
+        assertSameMouseAt16And1MsTurns(496, "idle-mode.macro.right=+f24-100 -> #l");
+    }
+
+    @Test
+    void aMacroOfAWaitPlaysItsKeysOnce() throws IOException {
+        MousemasterHarness harness = harness(Duration.ofMillis(16), "idle-mode.nudge.right=+a",
+                "idle-mode.macro.nudge=+f24-100 -> a");
+        harness.keys("+f24 wait-300");
+        assertEquals(new Point(1, 500), harness.mouse());
+    }
+
+    private static void assertSameMouseAt16And1MsTurns(int millis, String... properties)
+            throws IOException {
+        Point mouse = mouseAt(Duration.ofMillis(16), millis, properties);
+        assertNotEquals(new Point(0, 500), mouse);
+        assertEquals(mouse, mouseAt(Duration.ofMillis(1), millis, properties));
+    }
+
+    /** f24 is pressed at 96 ms, and its press takes a turn. */
+    private static Point mouseAt(Duration turnDuration, int millis, String... properties)
+            throws IOException {
+        MousemasterHarness harness = harness(turnDuration, properties);
+        harness.keys("wait-96 +f24 wait-" + (millis - 96 - turnDuration.toMillis()));
         return harness.mouse();
     }
 

@@ -97,6 +97,7 @@ public class ComboWatcher {
     private boolean modeJustTimedOut;
     private boolean entryCombosPending;
     private Instant modeSwitchTime;
+    private Instant lastUpdateTime = Instant.MIN;
     private boolean lastPassSwitchedMode;
     private ComboPreparation comboPreparation;
     private PressKeyEventProcessingSet lastProcessingSet;
@@ -631,7 +632,46 @@ public class ComboWatcher {
         return new ExpiredCombos(expiredCombos, preparationIsNotPrefixAnymore);
     }
 
+    /** The end of the first wait that ends after the last update, or null. */
+    public Instant nextWaitEndTime() {
+        List<Instant> waitEndTimes = new ArrayList<>();
+        for (ComboWaitingForLastMoveToComplete waiting : combosWaitingForLastMoveToComplete)
+            if (waiting.comboMode.equals(baseMode))
+                waitEndTimes.add(waiting.deadline);
+        for (Combo combo : baseMode.comboMap().commandsByCombo().keySet()) {
+            Instant waitEndTime = allWaitComboEndTime(combo, lastActiveApp);
+            if (waitEndTime != null)
+                waitEndTimes.add(waitEndTime);
+        }
+        return waitEndTimes.stream()
+                           .filter(waitEndTime -> waitEndTime.isAfter(lastUpdateTime))
+                           .min(Instant::compareTo)
+                           .orElse(null);
+    }
+
+    /** Null when the combo has a key move, or cannot complete now. */
+    private Instant allWaitComboEndTime(Combo combo, App activeApp) {
+        ComboSequence comboSequence = combo.sequence();
+        if (comboSequence.isEmpty() || !comboSequence.allWaitMoveSets() ||
+            !combo.precondition().appPrecondition().satisfied(activeApp))
+            return null;
+        List<ResolvedKeyComboMove> noMatchedKeyMoves = List.of();
+        if (findSatisfiedPressedPreconditionKeys(combo, currentlyPressedComboKeys,
+                currentlyPressedCompletedComboKeys, noMatchedKeyMoves, Set.of()) == null)
+            return null;
+        if (!comboUnpressedPreconditionSatisfied(combo, currentlyPressedComboKeys, noMatchedKeyMoves))
+            return null;
+        // Begin time: last non-ignored key event time, or now if none.
+        WaitComboMove waitMove = ((WaitMoveSet) comboSequence.moveSets().getFirst()).waitMove();
+        Instant waitBeginTime = leadingWaitBeginTimeByCombo.computeIfAbsent(
+                combo, k -> lastNonIgnoredEventTime(waitMove, clock.now()));
+        if (combosBlockedFromRerunningCommand.contains(combo))
+            return null;
+        return waitBeginTime.plus(waitMove.duration().min());
+    }
+
     public ComboWatcherUpdateResult update(double delta) {
+        lastUpdateTime = clock.now();
         if (entryCombosPending) {
             Mode enteredMode = baseMode;
             clock.runAt(modeSwitchTime, this::runModeSwitchCombos);
@@ -681,6 +721,7 @@ public class ComboWatcher {
                 comboWaitingForLastMoveToComplete -> !comboWaitingForLastMoveToComplete.comboMode.equals(
                         baseMode));
         Instant waitCheckTime = clock.now();
+        List<Instant> waitEndTimes = new ArrayList<>();
         for (ComboWaitingForLastMoveToComplete comboWaitingForLastMoveToComplete : combosWaitingForLastMoveToComplete) {
             if (!waitCheckTime.isBefore(comboWaitingForLastMoveToComplete.deadline)) {
                 completedCombosWaitingForLastMoveToComplete.add(comboWaitingForLastMoveToComplete);
@@ -700,6 +741,7 @@ public class ComboWatcher {
                 // and they should not be regurgitated.
 
                 addEndedWait(comboWaitingForLastMoveToComplete.waitBeginTime);
+                waitEndTimes.add(comboWaitingForLastMoveToComplete.deadline);
                 completedComboAndCommands.add(comboWaitingForLastMoveToComplete.comboAndCommands);
                 combosBlockedFromRerunningCommand.add(combo);
             }
@@ -709,36 +751,17 @@ public class ComboWatcher {
                                                              .commandsByCombo()
                                                              .entrySet()) {
             Combo combo = entry.getKey();
-            if (!combo.precondition().appPrecondition().satisfied(activeApp))
+            Instant waitEndTime = allWaitComboEndTime(combo, activeApp);
+            if (waitEndTime == null || waitEndTime.isAfter(waitCheckTime))
                 continue;
-            ComboSequence comboSequence = combo.sequence();
-            if (comboSequence.isEmpty())
-                continue;
-            // Check: are all MoveSets wait moves (no key moves)?
-            boolean allWait = comboSequence.allWaitMoveSets();
-            if (!allWait)
-                continue;
-            // Preconditions must be satisfied.
-            Set<Key> currentlyPressedKeys = currentlyPressedComboKeys;
-            List<ResolvedKeyComboMove> noMatchedKeyMoves = List.of();
-            if (findSatisfiedPressedPreconditionKeys(combo, currentlyPressedKeys,
-                    currentlyPressedCompletedComboKeys, noMatchedKeyMoves, Set.of()) == null)
-                continue;
-            if (!comboUnpressedPreconditionSatisfied(combo, currentlyPressedComboKeys, noMatchedKeyMoves))
-                continue;
-            // Begin time: last non-ignored key event time, or now if none.
-            WaitComboMove waitMove = ((WaitMoveSet) comboSequence.moveSets().getFirst()).waitMove();
-            Instant currentTime = clock.now();
-            Instant waitBeginTime = leadingWaitBeginTimeByCombo.computeIfAbsent(
-                    combo, k -> lastNonIgnoredEventTime(waitMove, currentTime));
-            if (waitBeginTime.plus(waitMove.duration().min()).isAfter(currentTime))
-                continue;
+            WaitComboMove waitMove =
+                    ((WaitMoveSet) combo.sequence().moveSets().getFirst()).waitMove();
+            Instant waitBeginTime = leadingWaitBeginTimeByCombo.get(combo);
             if (waitMove.duration().max() != null &&
-                waitBeginTime.plus(waitMove.duration().max()).isBefore(currentTime))
-                continue;
-            if (combosBlockedFromRerunningCommand.contains(combo))
+                waitBeginTime.plus(waitMove.duration().max()).isBefore(waitCheckTime))
                 continue;
             addEndedWait(waitBeginTime);
+            waitEndTimes.add(waitEndTime);
             completedComboAndCommands.add(
                     new ComboAndCommands(combo, entry.getValue(), ComboSequenceMatch.noMatch()));
             combosBlockedFromRerunningCommand.add(combo);
@@ -768,10 +791,14 @@ public class ComboWatcher {
                 commandsToRun.stream()
                              .anyMatch(command -> command instanceof Command.SwitchMode switchMode &&
                                                   switchMode.modeName().equals(baseMode.name()));
-        boolean switchedMode = runCommands(completedCombosCommands, false, lastKeyEvent);
+        // Before the commands: a key of their macros updates the combos again.
+        combosWaitingForLastMoveToComplete.removeAll(completedCombosWaitingForLastMoveToComplete);
+        // The combos that complete at the end of their wait run at that time.
+        Instant commandTime = waitEndTimes.stream().max(Instant::compareTo).orElse(waitCheckTime);
+        boolean switchedMode = clock.getAt(commandTime,
+                () -> runCommands(completedCombosCommands, false, lastKeyEvent));
         if (switchedMode)
             hasComboPreparationBreaker |= runLeavingModeCombos(activeApp);
-        combosWaitingForLastMoveToComplete.removeAll(completedCombosWaitingForLastMoveToComplete);
         boolean comboPreparationAlreadyBroken = false;
         if (hasAsyncSelfSwitch) {
             stopCombos();

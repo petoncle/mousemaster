@@ -121,6 +121,7 @@ public class KeyboardManager {
             submitPendingRegisterPlay();
             replayBufferedKeyEvents();
             keyRepeat.update();
+            updateCombosAtWaitEnds();
             updateCombos(delta);
             runEntryCombos();
             updateRecordings();
@@ -172,7 +173,20 @@ public class KeyboardManager {
         }
     }
 
-    /** Runs before the next key event: the OS first gets the unhandled key. */
+    private void updateCombosAtWaitEnds() {
+        Instant now = clock.now();
+        Instant waitEndTime = comboWatcher.nextWaitEndTime();
+        while (waitEndTime != null && !waitEndTime.isAfter(now)) {
+            clock.runAt(waitEndTime, () -> {
+                switchModeAfterUnhandledKey();
+                updateCombos(0);
+                runEntryCombos();
+            });
+            waitEndTime = comboWatcher.nextWaitEndTime();
+        }
+    }
+
+    /** Runs before the next key event or wait end: the OS first gets the unhandled key. */
     public void switchModeAfterUnhandledKey() {
         Instant switchTime = unhandledKeyTime;
         unhandledKeyTime = null;
@@ -503,11 +517,13 @@ public class KeyboardManager {
         }
     }
 
-    /** Returns whether the key event is eaten. The repeats that are due before the key run
-     *  first. */
+    /** Returns whether the key event is eaten. The repeats and the waits that end before the
+     *  key run first. */
     private boolean processKeyEvent(KeyEvent keyEvent) {
         return clock.getAt(keyEvent.time(), () -> {
             keyRepeat.update();
+            updateCombosAtWaitEnds();
+            updateCombos(0);
             boolean osAutoRepeat = keyEvent.isPress() &&
                                    currentlyPressedKeys.containsKey(keyEvent.key());
             lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;

@@ -151,6 +151,22 @@ class RecordingWaitTest {
         assertEquals(distance, harness.mouse().y());
     }
 
+    /** l is released 5 ms after its move starts. The recording turns every millisecond, and the
+     *  play every 16 ms. */
+    @Test
+    void aTimedHoldMovesTheMouseAsFarInThePlay() throws IOException {
+        MousemasterHarness harness = open("test-mode.start-move.right=+l-500",
+                "test-mode.stop-move.right=-l", "test-mode.mouse.deceleration=0");
+        harness.moveMouse(0, 500);
+        harness.setTurnDuration(Duration.ofMillis(1));
+        harness.keys("f20 f21 +l wait-504 -l f22");
+        assertEquals(5, harness.mouse().x());
+        harness.setTurnDuration(Duration.ofMillis(16));
+        harness.moveMouse(0, 500);
+        harness.keys("f23 wait-1000");
+        assertEquals(5, harness.mouse().x());
+    }
+
     @Test
     void aWaitAfterAScreenChangeSettles() throws IOException {
         MousemasterHarness harness = open();
