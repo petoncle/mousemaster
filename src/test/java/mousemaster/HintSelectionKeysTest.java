@@ -74,7 +74,7 @@ class HintSelectionKeysTest {
     @Test
     void aMeshWithoutSelectionKeysLetsTheirKeysThrough() throws IOException {
         HintManager hintManager = hintManager(
-                new MouseManager(screenManager, proxy(MouseController.class)));
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now));
         hintManager.modeChanged(parse(gridMode + """
                 virtual-key.labels=released
                 grid-mode.hint.selection-keys=none | _{labels} -> a b c d
@@ -137,7 +137,7 @@ class HintSelectionKeysTest {
     @Test
     void aMeshWithoutSelectionKeysHasCellsWithoutLabels() throws IOException {
         HintManager hintManager = hintManager(
-                new MouseManager(screenManager, proxy(MouseController.class)));
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now));
         hintManager.modeChanged(parse(gridMode).get("grid-mode"));
         assertEquals(4, hintManager.hintMesh().hints().size());
         assertTrue(hintManager.hintMesh().hints().stream()
@@ -156,7 +156,7 @@ class HintSelectionKeysTest {
                             if (method.getName().equals("synchronousMoveTo"))
                                 mousePosition.addAll(List.of(args));
                             return null;
-                        }));
+                        }), Instant::now);
         Mode mode = parse(gridMode + """
                 grid-mode.mouse.smooth-jump-enabled=false
                 grid-mode.hint.mouse-movement=mouse-follows-overlay-center

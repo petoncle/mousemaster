@@ -25,7 +25,7 @@ class VirtualKeyVisibilityTest {
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");
-        comboWatcher = new ComboWatcher(null, null, noApp, null, () -> now, Set.of(), Set.of(),
+        comboWatcher = new ComboWatcher(null, null, noApp, null, new KeyEventClock(() -> now), Set.of(), Set.of(),
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());

@@ -25,7 +25,7 @@ public class KeyboardManager {
     private final HintManager hintManager;
     private final KeyRegurgitator keyRegurgitator;
     private final KeyRepeat keyRepeat;
-    private final Clock clock;
+    private final KeyEventClock clock;
     private static final Duration maxOsAutoRepeatDelay = Duration.ofSeconds(1);
     private KeyEvent lastOsAutoRepeat;
     private static final Duration lastKeyEventsRetainDuration = Duration.ofSeconds(15);
@@ -57,12 +57,8 @@ public class KeyboardManager {
     private RegisterPlay submittedRegisterPlay;
     /** The platform eats each of their key events until their release. */
     private final Set<Key> keysThatStoppedARegisterPlay = new HashSet<>();
-    /**
-     * Set when a key press is unhandled in the current mode. This persists across
-     * key releases so that briefly-pressed unhandled keys are not missed by the
-     * poll-based check in ModeController.update().
-     */
-    private boolean unhandledKeyJustPressedInCurrentMode;
+    /** When the press of a held key or a mode change made the key unhandled. */
+    private Instant unhandledKeyTime;
     private boolean handlingKeyEvent;
 
     /** key is the key of the text of the register, with combo-completing-key. */
@@ -79,7 +75,7 @@ public class KeyboardManager {
 
     public KeyboardManager(ComboWatcher comboWatcher, HintManager hintManager,
                            KeyRegurgitator keyRegurgitator, KeyRepeat keyRepeat,
-                           Clock clock) {
+                           KeyEventClock clock) {
         this.comboWatcher = comboWatcher;
         this.hintManager = hintManager;
         this.keyRegurgitator = keyRegurgitator;
@@ -176,6 +172,25 @@ public class KeyboardManager {
         }
     }
 
+    /** Runs before the next key event: the OS first gets the unhandled key. */
+    public void switchModeAfterUnhandledKey() {
+        Instant switchTime = unhandledKeyTime;
+        unhandledKeyTime = null;
+        String modeName = comboWatcher.getMutatedMode().modeAfterUnhandledKeyPress();
+        if (switchTime == null || modeName == null)
+            return;
+        logger.debug("Unhandled key press, switching to " + modeName);
+        clock.runAt(switchTime, () -> {
+            modeController.switchMode(modeName);
+            runEntryCombos();
+        });
+    }
+
+    private void updateUnhandledKeyTime() {
+        if (unhandledKeyTime == null && pressingUnhandledKeyInCurrentMode())
+            unhandledKeyTime = clock.now();
+    }
+
     /** The eaten keys of the combos that expired go to the OS before the commands of the update. */
     private void updateCombos(double delta) {
         releaseKeyTheOsStoppedRepeating();
@@ -200,6 +215,7 @@ public class KeyboardManager {
                     comboWatcher.stopCombos();
             }
         }
+        updateUnhandledKeyTime();
     }
 
     public boolean pressingKeys() {
@@ -218,7 +234,7 @@ public class KeyboardManager {
         keysThatStoppedARegisterPlay.clear();
         eatenKeys.clear();
         lastOsAutoRepeat = null;
-        unhandledKeyJustPressedInCurrentMode = false;
+        unhandledKeyTime = null;
         keyRepeat.reset();
         comboWatcher.reset();
         macroPlayer.reset();
@@ -268,6 +284,7 @@ public class KeyboardManager {
             bufferedKeyEvents.add(keyEvent);
             return true;
         }
+        switchModeAfterUnhandledKey();
         runEntryCombos();
         boolean deferred = macroPlayer.osMovesWaiting();
         List<RunningRecording> recordingsBeforeKeyEvent =
@@ -438,6 +455,7 @@ public class KeyboardManager {
     }
 
     private void replayKeyEvent(KeyEvent keyEvent, boolean waitsForMacroMovesToOs) {
+        switchModeAfterUnhandledKey();
         runEntryCombos();
         // Replayed key events come in one tick, the keys of the keyboard in several: each one
         // sees what the ones before it changed.
@@ -487,26 +505,29 @@ public class KeyboardManager {
 
     /** Returns whether the key event is eaten. */
     private boolean processKeyEvent(KeyEvent keyEvent) {
-        boolean osAutoRepeat = keyEvent.isPress() &&
-                               currentlyPressedKeys.containsKey(keyEvent.key());
-        lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;
-        handlingKeyEvent = true;
-        boolean eaten = singleKeyEvent(keyEvent);
-        handlingKeyEvent = false;
-        if (!osAutoRepeat) {
-            if (keyEvent.isPress())
-                keyRepeat.press(keyEvent.key(), eaten);
-            else
-                keyRepeat.stop(keyEvent.key());
-            lastKeyEvents.add(new KeyEventAndEaten(keyEvent, eaten));
-            Instant cutoff = keyEvent.time().minus(lastKeyEventsRetainDuration);
-            while (lastKeyEvents.size() > lastKeyEventsMinRetainCount &&
-                   lastKeyEvents.getFirst().event().time().isBefore(cutoff))
-                lastKeyEvents.removeFirst();
-        }
-        runEntryCombos();
-        macroPlayer.playWaitingMoves(hintManager.commandFailed());
-        return eaten;
+        return clock.getAt(keyEvent.time(), () -> {
+            boolean osAutoRepeat = keyEvent.isPress() &&
+                                   currentlyPressedKeys.containsKey(keyEvent.key());
+            lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;
+            handlingKeyEvent = true;
+            boolean eaten = singleKeyEvent(keyEvent);
+            handlingKeyEvent = false;
+            if (!osAutoRepeat) {
+                if (keyEvent.isPress())
+                    keyRepeat.press(keyEvent.key(), eaten);
+                else
+                    keyRepeat.stop(keyEvent.key());
+                lastKeyEvents.add(new KeyEventAndEaten(keyEvent, eaten));
+                Instant cutoff = keyEvent.time().minus(lastKeyEventsRetainDuration);
+                while (lastKeyEvents.size() > lastKeyEventsMinRetainCount &&
+                       lastKeyEvents.getFirst().event().time().isBefore(cutoff))
+                    lastKeyEvents.removeFirst();
+            }
+            runEntryCombos();
+            macroPlayer.playWaitingMoves(hintManager.commandFailed());
+            updateUnhandledKeyTime();
+            return eaten;
+        });
     }
 
     public record KeyEventAndEaten(KeyEvent event, boolean eaten) {
@@ -552,8 +573,6 @@ public class KeyboardManager {
                     sendOrDeferKeyEventsForOs(buildDeadComboRegurgitates(keyEvent, processingSet));
                 }
                 currentlyPressedKeys.put(key, processingSet);
-                if (pressingUnhandledKeyInCurrentMode())
-                    unhandledKeyJustPressedInCurrentMode = true;
                 macroPlayer.clearEarlyRelease(key);
                 macroPlayer.clearDeferredRelease(key);
                 if (processingSet.mustBeEaten()) {
@@ -824,13 +843,8 @@ public class KeyboardManager {
         return false;
     }
 
-    public boolean pollUnhandledKeyJustPressedInCurrentMode() {
-        try {
-            return unhandledKeyJustPressedInCurrentMode;
-        }
-        finally {
-            unhandledKeyJustPressedInCurrentMode = false;
-        }
+    public void clearUnhandledKeyTime() {
+        unhandledKeyTime = null;
     }
 
     /**

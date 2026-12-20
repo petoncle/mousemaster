@@ -46,7 +46,7 @@ class KeyRepeatTest {
         MousemasterHarness harness = open("idle-mode.key-repeat.delay-millis=200",
                 "idle-mode.key-repeat.interval-millis=50", "idle-mode.nudge.right=+l");
         assertEquals(1, nudgedDistance(harness, "+l wait-150"));
-        assertEquals(2, nudgedDistance(harness, "wait-120"));
+        assertEquals(2, nudgedDistance(harness, "wait-100"));
     }
 
     @Test

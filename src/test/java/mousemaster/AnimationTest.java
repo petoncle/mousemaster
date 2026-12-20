@@ -84,7 +84,7 @@ class AnimationTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)), overlay,
+                new MouseManager(screenManager, proxy(MouseController.class), () -> now), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
                 new KeyRedactor(KeyRedaction.NONE), null, Instant::now, animationPlayer);
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
@@ -112,7 +112,7 @@ class AnimationTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,
-                () -> now, Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
+                new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
@@ -136,7 +136,7 @@ class AnimationTest {
         animationPlayer.update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         comboWatcher.update(delta);
         comboWatcher.updateBuiltInVirtualKeys(
-                new MouseState(new MouseManager(null, proxy(MouseController.class))),
+                new MouseState(new MouseManager(null, proxy(MouseController.class), () -> now)),
                 new KeyboardState(null) {
                     @Override
                     public Set<String> recordingRegisterNames() {

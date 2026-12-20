@@ -73,7 +73,7 @@ class PreconditionOnlyMutationTest {
                 return false;
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, clock,
+        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, new KeyEventClock(clock),
                 unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),
@@ -159,7 +159,7 @@ class PreconditionOnlyMutationTest {
                 (MouseController) Proxy.newProxyInstance(
                         MouseController.class.getClassLoader(),
                         new Class<?>[] {MouseController.class},
-                        (proxy, method, args) -> null));
+                        (proxy, method, args) -> null), Instant::now);
     }
 
     private Color color() {
@@ -267,7 +267,7 @@ class PreconditionOnlyMutationTest {
         assertEquals(Color.parse("#00FF00"), color());
         assertEquals(1, opacity(), "a click is not idling");
 
-        mouseManager.update(0.01);
+        mouseManager.update();
         setMouseAndKeyboardKeys(mouseState);
         assertEquals(26, size());
         assertEquals(Color.parse("#FF0000"), color());
@@ -283,7 +283,7 @@ class PreconditionOnlyMutationTest {
         setMouseAndKeyboardKeys(new MouseState(mouseManager));
         assertEquals(50, size());
         mouseManager.modeChanged(comboWatcher.getMutatedMode());
-        mouseManager.update(0.01);
+        mouseManager.update();
         assertTrue(mouseManager.leftPressing());
     }
 

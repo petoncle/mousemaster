@@ -43,7 +43,7 @@ class HintCommandFromAWaitTest {
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
                 screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)),
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 proxy(Overlay.class), null, () -> new App("test.exe"),
                 new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
                 new AnimationPlayer(Map.of()));
@@ -82,7 +82,7 @@ class HintCommandFromAWaitTest {
             }
         };
         comboWatcher[0] = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), null, () -> now[0], unpressedPreconditionKeys,
+                () -> new App("test.exe"), null, new KeyEventClock(() -> now[0]), unpressedPreconditionKeys,
                 pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),

@@ -27,6 +27,7 @@ class VirtualKeyMacroTest {
     private MacroPlayer macroPlayer;
     private Map<String, Macro> macroByName;
     private final List<ResolvedMacroMove> sentMoves = new ArrayList<>();
+    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
@@ -54,7 +55,7 @@ class VirtualKeyMacroTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null,
-                Instant::now, Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
+                new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
@@ -76,12 +77,12 @@ class VirtualKeyMacroTest {
                 configuration.registerConfigurationByName(),
                 configuration.patternConfigurationByName(),
                 null, null, overlay, null, null,
-                null, null, Instant::now, new AnimationPlayer(Map.of()));
+                null, null, () -> now, new AnimationPlayer(Map.of()));
         KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
-                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, Instant::now),
-                Instant::now);
-        macroPlayer = new MacroPlayer(Instant::now, comboWatcher, hintManager,
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
+                new KeyEventClock(() -> now));
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());
@@ -101,6 +102,11 @@ class VirtualKeyMacroTest {
     private void submit(String macroName) {
         macroPlayer.submit(macroByName.get(macroName).resolve(new AliasResolution(Map.of())),
                 null, 1);
+    }
+
+    private void update(double delta) {
+        now = now.plusMillis(Math.round(delta * 1000));
+        macroPlayer.update();
     }
 
     private Color color() {
@@ -128,7 +134,7 @@ class VirtualKeyMacroTest {
             }
         }));
         submit("x");
-        macroPlayer.update(0.01);
+        update(0.01);
         assertEquals(List.of(Color.parse("#00FF00")), notifiedColors);
     }
 
@@ -151,7 +157,7 @@ class VirtualKeyMacroTest {
             }
         }));
         submit("x");
-        macroPlayer.update(0.01);
+        update(0.01);
         assertEquals(List.of("first-mode", "second-mode"), notifiedModeNames);
     }
 
@@ -164,11 +170,11 @@ class VirtualKeyMacroTest {
                 "idle-mode.indicator.size=26 | _{other} -> 42");
         submit("x");
         submit("y");
-        macroPlayer.update(0.01);
+        update(0.01);
         assertEquals(Color.parse("#00FF00"), color());
         assertEquals(42, size(), "the second macro played while the first was waiting");
 
-        macroPlayer.update(0.1);
+        update(0.1);
         assertEquals(Color.parse("#FF0000"), color());
         assertEquals(26, size());
     }
@@ -179,13 +185,13 @@ class VirtualKeyMacroTest {
                 "idle-mode.macro.x=+a -> #flag wait-100 ~flag",
                 "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
         submit("x");
-        macroPlayer.update(0.01);
-        macroPlayer.update(0.05);
+        update(0.01);
+        update(0.05);
         submit("x");
-        macroPlayer.update(0.06);
+        update(0.06);
         assertEquals(Color.parse("#00FF00"), color(), "the first release must not end the second press");
 
-        macroPlayer.update(0.1);
+        update(0.1);
         assertEquals(Color.parse("#FF0000"), color());
     }
 
@@ -194,15 +200,16 @@ class VirtualKeyMacroTest {
         load("virtual-keys=flag",
                 "idle-mode.macro.x=+a -> #flag wait-100 ~flag",
                 "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
-        submit("x");
         // The 80ms of this update elapsed before the macro was submitted.
-        macroPlayer.update(0.08);
+        now = now.plusMillis(80);
+        submit("x");
+        macroPlayer.update();
         assertEquals(Color.parse("#00FF00"), color());
 
-        macroPlayer.update(0.08);
+        update(0.08);
         assertEquals(Color.parse("#00FF00"), color(), "the wait had 100ms to run, not 20ms");
 
-        macroPlayer.update(0.03);
+        update(0.03);
         assertEquals(Color.parse("#FF0000"), color());
     }
 
@@ -212,7 +219,7 @@ class VirtualKeyMacroTest {
                 "idle-mode.macro.x=+a -> #flag wait-100 ~flag",
                 "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
         submit("x");
-        macroPlayer.update(0.01);
+        update(0.01);
         assertEquals(Color.parse("#00FF00"), color());
 
         macroPlayer.reset();
@@ -225,7 +232,7 @@ class VirtualKeyMacroTest {
                 "idle-mode.macro.x=+a -> #flag wait-100 #other ~other ~flag",
                 "idle-mode.to.other-mode=+other", "other-mode.to.idle-mode=+esc");
         submit("x");
-        macroPlayer.update(0.01);
+        update(0.01);
         macroPlayer.reset();
         assertEquals(Mode.IDLE_MODE_NAME, comboWatcher.getMutatedMode().name());
     }
@@ -236,7 +243,7 @@ class VirtualKeyMacroTest {
                 "idle-mode.macro.x=+f1 -> +leftshift #flag wait-1000 ~flag -leftshift",
                 "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
         submit("x");
-        macroPlayer.update(0.01);
+        update(0.01);
         assertEquals(Color.parse("#00FF00"), color());
         macroPlayer.stopMacros();
         assertEquals(Color.parse("#FF0000"), color());

@@ -56,7 +56,7 @@ class CompletedComboRerunTest {
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, null, noApp, null, () -> now,
+        comboWatcher = new ComboWatcher(commandRunner, null, noApp, null, new KeyEventClock(() -> now),
                 unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),

@@ -37,7 +37,7 @@ class ComboScreenFilterTest {
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ActiveAppFinder noApp = () -> new App("test.exe");
         comboWatcher = new ComboWatcher(null, null, noApp,
-                new ScreenManager(() -> Set.of(activeScreen)), (Clock) Instant::now,
+                new ScreenManager(() -> Set.of(activeScreen)), new KeyEventClock(Instant::now),
                 Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE), configuration.modeMap(),
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),

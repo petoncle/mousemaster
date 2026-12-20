@@ -43,6 +43,7 @@ class StopCommandsTest {
                         new BufferedReader(new StringReader(properties))),
                 KeyboardLayout.keyboardLayoutByShortName.get("uk-qwerty"));
         ModeMap modeMap = configuration.modeMap();
+        KeyEventClock clock = new KeyEventClock(() -> now);
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         mouseManager = new MouseManager(screenManager, (MouseController) Proxy.newProxyInstance(
@@ -51,7 +52,7 @@ class StopCommandsTest {
                     if (method.getName().equals("moveBy"))
                         mouseMoveCount++;
                     return method.getReturnType() == boolean.class ? false : null;
-                }));
+                }), clock);
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
@@ -73,7 +74,7 @@ class StopCommandsTest {
             }
         }
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                () -> new App("test.exe"), screenManager, clock, unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -88,7 +89,7 @@ class StopCommandsTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                () -> now);
+                clock);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
@@ -116,12 +117,13 @@ class StopCommandsTest {
 
     private void tick() {
         now = now.plusMillis(10);
+        keyboardManager.switchModeAfterUnhandledKey();
         modeController.update(0.01);
         keyboardManager.runEntryCombos();
-        mouseManager.update(0.01);
-        hintManager.update(0.01);
+        macroPlayer.update();
         keyboardManager.update(0.01);
-        macroPlayer.update(0.01);
+        mouseManager.update();
+        hintManager.update(0.01);
     }
 
     private void press(String keyName) {

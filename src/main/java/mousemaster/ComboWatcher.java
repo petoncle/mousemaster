@@ -28,7 +28,7 @@ public class ComboWatcher {
     private final HintManager hintManager;
     private final ActiveAppFinder activeAppFinder;
     private final ScreenManager screenManager;
-    private final Clock clock;
+    private final KeyEventClock clock;
     /**
      * Includes the modifier keys of the typed keys, so that currentlyPressedComboKeys holds them
      * when the modified key is pressed.
@@ -96,6 +96,7 @@ public class ComboWatcher {
     private boolean mutatedModeNotificationPending;
     private boolean modeJustTimedOut;
     private boolean entryCombosPending;
+    private Instant modeSwitchTime;
     private boolean lastPassSwitchedMode;
     private ComboPreparation comboPreparation;
     private PressKeyEventProcessingSet lastProcessingSet;
@@ -205,7 +206,7 @@ public class ComboWatcher {
     public ComboWatcher(CommandRunner commandRunner, HintManager hintManager,
                         ActiveAppFinder activeAppFinder,
                         ScreenManager screenManager,
-                        Clock clock,
+                        KeyEventClock clock,
                         Set<Key> unpressedComboPreconditionKeys,
                         Set<Key> pressedComboPreconditionKeys, KeyRedactor keyRedactor,
                         ModeMap modeMap, Set<String> initiallySetVariables,
@@ -633,7 +634,7 @@ public class ComboWatcher {
     public ComboWatcherUpdateResult update(double delta) {
         if (entryCombosPending) {
             Mode enteredMode = baseMode;
-            runModeSwitchCombos();
+            clock.runAt(modeSwitchTime, this::runModeSwitchCombos);
             entryCombosPending = baseMode != enteredMode;
             if (entryCombosPending)
                 leavingMode = enteredMode;
@@ -834,15 +835,17 @@ public class ComboWatcher {
     }
 
     public PressKeyEventProcessingSet keyEvent(KeyEvent event) {
-        if (isVisibleToSomeCombo(event.key()))
-            return runKeyEvent(matchKeyEvent(event));
-        if (event.isPress())
-            currentlyPressedComboKeys.add(event.key());
-        else
-            currentlyPressedComboKeys.remove(event.key());
-        refreshPreconditionOnlyMutations();
-        notifyCombosRan();
-        return new PressKeyEventProcessingSet(new HashMap<>(), new HashMap<>());
+        return clock.getAt(event.time(), () -> {
+            if (isVisibleToSomeCombo(event.key()))
+                return runKeyEvent(matchKeyEvent(event));
+            if (event.isPress())
+                currentlyPressedComboKeys.add(event.key());
+            else
+                currentlyPressedComboKeys.remove(event.key());
+            refreshPreconditionOnlyMutations();
+            notifyCombosRan();
+            return new PressKeyEventProcessingSet(new HashMap<>(), new HashMap<>());
+        });
     }
 
     /** The combos of the mode that the key event matched. runKeyEvent runs their commands. */
@@ -1571,11 +1574,11 @@ public class ComboWatcher {
 
 
     /** Returns false when the command fails. */
-    boolean runMacroCommand(Command command, KeyEvent comboCompletingKeyEvent) {
-        return !hintManager.commandsFail(() -> {
+    boolean runMacroCommand(Command command, KeyEvent comboCompletingKeyEvent, Instant time) {
+        return clock.getAt(time, () -> !hintManager.commandsFail(() -> {
             if (runCommands(List.of(command), false, comboCompletingKeyEvent))
                 runLeavingModeCombos();
-        });
+        }));
     }
 
     /** Returns whether one of these commands switched the mode. A switch by a macro that they
@@ -2203,8 +2206,10 @@ public class ComboWatcher {
 
     public void modeChanged(Mode newMode) {
         App activeApp = activeAppFinder.activeApp();
-        if (!entryCombosPending)
+        if (!entryCombosPending) {
             leavingMode = baseMode;
+            modeSwitchTime = clock.now();
+        }
         entryCombosPending = true;
         baseMode = newMode;
         activeMutations.entrySet().removeIf(entry -> !mutates(newMode, entry.getKey(),

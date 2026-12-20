@@ -241,7 +241,7 @@ class RecordingSequenceTest {
                 "virtual-key.vimkeepidlewaits=pressed");
         harness.keys("q a l wait-500 l q q b " + atSign + " a wait-100");
         assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
-        assertEquals(10, playPercent(harness), 10);
+        assertEquals(21, playPercent(harness), 5);
         harness.keys("wait-1000");
         assertTrue(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
     }

@@ -59,7 +59,7 @@ class OverlayEmptyVirtualKeyTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)),
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 overlay(), uiAutomation(), noApp,
                 new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
                 new AnimationPlayer(Map.of()));
@@ -97,7 +97,7 @@ class OverlayEmptyVirtualKeyTest {
             }
         }
         comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, screenManager,
-                (Clock) Instant::now, unpressedPreconditionKeys, pressedPreconditionKeys,
+                new KeyEventClock(Instant::now), unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -117,7 +117,7 @@ class OverlayEmptyVirtualKeyTest {
     private void tick() {
         hintManager.completePendingUiHintQuery();
         comboWatcher.updateBuiltInVirtualKeys(
-                new MouseState(new MouseManager(null, proxy(MouseController.class))),
+                new MouseState(new MouseManager(null, proxy(MouseController.class), Instant::now)),
                 new KeyboardState(null) {
                     @Override
                     public Set<String> recordingRegisterNames() {

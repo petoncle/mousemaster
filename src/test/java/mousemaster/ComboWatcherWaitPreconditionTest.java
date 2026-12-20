@@ -50,7 +50,7 @@ class ComboWatcherWaitPreconditionTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null,
-                () -> now, unpressedPreconditionKeys, pressedPreconditionKeys,
+                new KeyEventClock(() -> now), unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE),
                 modeMap, configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),

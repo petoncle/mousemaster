@@ -214,7 +214,7 @@ public class UiHintOrderTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         return new HintManager(Map.of(), Map.of(), Map.of(), Map.of(), screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)),
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
                     public Future<List<UiElement>> startFindActiveWindowUiElements() {

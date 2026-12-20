@@ -49,7 +49,7 @@ class HintSelectionCarryOverTest {
                 });
         HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
                 screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)),
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 overlay, new UiAutomation() {
                     @Override
                     public Future<List<UiElement>> startFindActiveWindowUiElements() {
@@ -94,7 +94,7 @@ class HintSelectionCarryOverTest {
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
                 screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)),
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
                     public Future<List<UiElement>> startFindActiveWindowUiElements() {
@@ -191,7 +191,7 @@ class HintSelectionCarryOverTest {
         return new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
-                screenManager, new MouseManager(screenManager, proxy(MouseController.class)),
+                screenManager, new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
                     public Future<List<UiElement>> startFindActiveWindowUiElements() {

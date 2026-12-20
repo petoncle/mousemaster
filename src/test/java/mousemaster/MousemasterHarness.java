@@ -587,15 +587,16 @@ class MousemasterHarness {
                 keyReachedApp(keyEvent.key(), keyEvent.isPress());
             }
         ModeController modeController = modeController();
+        keyboardManager.switchModeAfterUnhandledKey();
         modeController.update(delta);
         keyboardManager.runEntryCombos();
-        mouseManager.update(delta);
-        hintManager.update(delta);
+        macroPlayer.update();
         keyboardManager.update(delta);
+        mouseManager.update();
+        hintManager.update(delta);
         modeController.updateBuiltInVirtualKeys();
         indicatorManager.update(delta);
         zoomManager.update(delta);
-        macroPlayer.update(delta);
         if (mouseX != notifiedMouseX || mouseY != notifiedMouseY) {
             notifiedMouseX = mouseX;
             notifiedMouseY = mouseY;

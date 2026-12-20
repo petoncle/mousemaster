@@ -135,19 +135,20 @@ class RecordingWaitTest {
         assertEquals(List.of(Key.ofName("x")), harness.appKeyPresses());
     }
 
-    /** wait-500 is 512 ms in turns of 16 ms. The play can end one turn apart from the recording. */
+    /** wait-400 is 400 ms in turns of 16 ms, and the release takes one more turn. The play turns
+     *  every 7 ms. */
     @Test
     void aHoldKeepsTheTimeOfTheMoveThatItRuns() throws IOException {
         MousemasterHarness harness = open("test-mode.start-move.down=+f14",
                 "test-mode.stop-move.down=-f14");
         harness.moveMouse(100, 0);
-        harness.keys("f20 f21 +f14 wait-500 -f14 f22");
+        harness.keys("f20 f21 +f14 wait-400 -f14 wait-1000 f22");
         double distance = harness.mouse().y();
-        int holdMillis = waitMillis(harness, "f14-(\\d+)");
-        assertTrue(holdMillis > 480 && holdMillis < 550, recordingText(harness));
+        assertEquals(416, waitMillis(harness, "f14-(\\d+)"));
+        harness.setTurnDuration(Duration.ofMillis(7));
         harness.moveMouse(100, 0);
-        harness.keys("f23 wait-700");
-        assertEquals(distance, harness.mouse().y(), distance * 0.1);
+        harness.keys("f23 wait-2000");
+        assertEquals(distance, harness.mouse().y());
     }
 
     @Test

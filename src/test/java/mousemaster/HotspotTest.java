@@ -70,7 +70,7 @@ class HotspotTest {
                             if (method.getName().equals("moveBy"))
                                 mouseMoveDirections.add(List.of(args[0], args[2]));
                             return null;
-                        }));
+                        }), () -> now);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
@@ -95,7 +95,7 @@ class HotspotTest {
                         return CompletableFuture.completedFuture(uiElements);
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now, new AnimationPlayer(Map.of()));
+                        () -> now, new AnimationPlayer(Map.of()));
     }
 
     private void switchMode(String modeName) {
@@ -521,11 +521,14 @@ class HotspotTest {
         startComboWatcher();
         press("h");
         down("rightarrow");
-        hintManager.update(0.1);
+        now = now.plusMillis(50);
+        hintManager.update(0.05);
         assertEquals(new Point(210, 125), shownHotspot("a"));
+        now = now.plusMillis(100);
         hintManager.update(0.1);
         assertEquals(new Point(220, 125), shownHotspot("a"));
         up("rightarrow");
+        now = now.plusMillis(100);
         hintManager.update(0.1);
         assertEquals(new Point(220, 125), shownHotspot("a"));
     }
@@ -551,14 +554,18 @@ class HotspotTest {
         assertEquals(new Point(204, 125), shownHotspot("a"));
         now = now.plusMillis(50);
         comboWatcher.update(0.05);
-        for (int frame = 0; frame < 50; frame++)
+        for (int frame = 0; frame < 50; frame++) {
+            now = now.plusMillis(16);
             hintManager.update(0.016);
+        }
         assertEquals(new Point(300, 125), shownHotspot("a"));
         up("rightarrow");
+        now = now.plusMillis(100);
         hintManager.update(0.1);
         assertEquals(new Point(300, 125), shownHotspot("a"));
     }
 
+    /** 50 ms of the move: none of the 100 ms before it. */
     @Test
     void aMoveCountsNoTimeFromBeforeItStarts() throws IOException {
         start("""
@@ -568,10 +575,11 @@ class HotspotTest {
                 """);
         startComboWatcher();
         press("h");
-        hintManager.update(0.01);
+        now = now.plusMillis(100);
+        hintManager.update(0.1);
         down("rightarrow");
-        hintManager.update(0.01);
-        assertTrue(hintManager.hotspotsCentered());
+        hintManager.update(0.05);
+        assertEquals(new Point(206, 125), shownHotspot("a"));
     }
 
     @Test
@@ -591,11 +599,13 @@ class HotspotTest {
         down("rightarrow");
         now = now.plusMillis(450);
         comboWatcher.update(0.45);
+        now = now.plusMillis(100);
         hintManager.update(0.1);
         assertEquals(new Point(214, 125), shownHotspot("a"));
         down("downarrow");
         assertEquals(new Point(214, 125), shownHotspot("a"));
-        hintManager.update(0.1);
+        now = now.plusMillis(50);
+        hintManager.update(0.05);
         assertEquals(new Point(221, 132), shownHotspot("a"));
     }
 
@@ -614,11 +624,13 @@ class HotspotTest {
         startComboWatcher();
         press("h");
         down("rightarrow");
-        hintManager.update(0.1);
+        now = now.plusMillis(50);
+        hintManager.update(0.05);
         assertEquals(new Point(110, 100), hintManager.target());
         down("downarrow");
         assertEquals(new Point(110, 100), hintManager.target());
-        hintManager.update(0.1);
+        now = now.plusMillis(50);
+        hintManager.update(0.05);
         assertEquals(new Point(117, 107), hintManager.target());
     }
 
@@ -634,9 +646,11 @@ class HotspotTest {
         startComboWatcher();
         press("h");
         down("rightarrow");
-        mouseManager.update(0.1);
+        now = now.plusMillis(100);
+        mouseManager.update();
         down("downarrow");
-        mouseManager.update(0.1);
+        now = now.plusMillis(100);
+        mouseManager.update();
         assertEquals(List.of(List.of(true, false), List.of(true, true)), mouseMoveDirections);
         assertEquals(List.of(), mousePositions);
     }
@@ -653,9 +667,11 @@ class HotspotTest {
         startComboWatcher();
         press("h");
         down("rightarrow");
-        hintManager.update(0.1);
+        now = now.plusMillis(50);
+        hintManager.update(0.05);
         assertEquals(new Point(210, 125), shownHotspot("a"));
         press("n");
+        now = now.plusMillis(100);
         hintManager.update(0.1);
         assertTrue(hintManager.hotspotsCentered());
     }
@@ -674,6 +690,7 @@ class HotspotTest {
         startComboWatcher();
         press("h");
         down("rightarrow");
+        now = now.plusMillis(1000);
         hintManager.update(1);
         up("rightarrow");
         assertEquals(new Point(1919, 125), shownHotspot("a"));
@@ -716,7 +733,7 @@ class HotspotTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"),
-                null, () -> now, unpressedPreconditionKeys, pressedPreconditionKeys,
+                null, new KeyEventClock(() -> now), unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),

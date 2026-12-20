@@ -19,8 +19,8 @@ public class KeyboardState {
         return keyboardManager.pressingUnhandledKeyInCurrentMode();
     }
 
-    public boolean pollUnhandledKeyJustPressedInCurrentMode() {
-        return keyboardManager.pollUnhandledKeyJustPressedInCurrentMode();
+    public void clearUnhandledKeyTime() {
+        keyboardManager.clearUnhandledKeyTime();
     }
 
     public Set<String> recordingRegisterNames() {

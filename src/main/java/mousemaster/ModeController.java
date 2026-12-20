@@ -54,19 +54,6 @@ public class ModeController {
         hintManager.completePendingUiHintQuery();
         Mode mutatedMode =
                 animationPlayer.animate(comboWatcher.getMutatedMode(), "hideCursor");
-        // The flag catches briefly-pressed unhandled keys that are released before this poll.
-        // The poll catches held keys that become unhandled due to a mode change (no key event to set the flag).
-        boolean unhandledKeyWasJustPressed =
-                keyboardState.pollUnhandledKeyJustPressedInCurrentMode();
-        if (keyboardState.pressingUnhandledKeyInCurrentMode() ||
-            unhandledKeyWasJustPressed) {
-            if (mutatedMode.modeAfterUnhandledKeyPress() != null) {
-                logger.debug("Unhandled key press, switching to " +
-                             mutatedMode.modeAfterUnhandledKeyPress());
-                switchMode(mutatedMode.modeAfterUnhandledKeyPress());
-                return;
-            }
-        }
         updateBuiltInVirtualKeys();
         boolean idling = mouseState.idling();
         boolean mustResetHideCursorTimeout = !idling || hintManager.showingHintMesh();
@@ -116,7 +103,7 @@ public class ModeController {
     }
 
     public void switchMode(String newModeName) {
-        keyboardState.pollUnhandledKeyJustPressedInCurrentMode();
+        keyboardState.clearUnhandledKeyTime();
         Mode newMode;
         Mode previousMode = modeHistoryStack.peek();
         if (newModeName.equals(Mode.PREVIOUS_MODE_FROM_HISTORY_STACK_IDENTIFIER)) {

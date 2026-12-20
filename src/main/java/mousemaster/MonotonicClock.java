@@ -10,7 +10,7 @@ public class MonotonicClock implements Clock {
 
     @Override
     public Instant now() {
-        return base.plusNanos(System.nanoTime() - baseNanos);
+        return base.plusMillis((System.nanoTime() - baseNanos) / 1_000_000);
     }
 
 }

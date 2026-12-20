@@ -45,7 +45,7 @@ class ModeSwitchKeyTest {
         MouseManager mouseManager = new MouseManager(screenManager,
                 (MouseController) Proxy.newProxyInstance(MouseController.class.getClassLoader(),
                         new Class<?>[] {MouseController.class}, (proxy, method, args) ->
-                                method.getReturnType() == boolean.class ? false : null));
+                                method.getReturnType() == boolean.class ? false : null), () -> now);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
                     if (method.getName().equals("setIndicator"))
@@ -70,7 +70,7 @@ class ModeSwitchKeyTest {
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                () -> new App("test.exe"), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -81,7 +81,7 @@ class ModeSwitchKeyTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                () -> now);
+                new KeyEventClock(() -> now));
         MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager,
                 keyboard, keyRedactor, configuration.activeKeyboardLayout());
@@ -125,7 +125,7 @@ class ModeSwitchKeyTest {
 
     /** The order of Mousemaster.run: the mode controller switches on an unhandled key. */
     private void tick() {
-        modeController.update(0);
+        keyboardManager.switchModeAfterUnhandledKey();
         keyboardManager.runEntryCombos();
     }
 

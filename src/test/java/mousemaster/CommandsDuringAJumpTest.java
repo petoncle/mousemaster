@@ -48,6 +48,7 @@ class CommandsDuringAJumpTest {
     private final List<String> osMoves = new ArrayList<>();
     private final List<Point> buttonPoints = new ArrayList<>();
     private MouseManager mouseManager;
+    private ComboWatcher comboWatcher;
     private HintManager hintManager;
     private KeyboardManager keyboardManager;
     private MacroPlayer macroPlayer;
@@ -75,7 +76,7 @@ class CommandsDuringAJumpTest {
                             activeApp = "clicked.exe";
                     }
                     return method.getReturnType() == boolean.class ? false : null;
-                }));
+                }), () -> now);
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         AnimationPlayer animationPlayer =
                 new AnimationPlayer(configuration.animationConfigurationByName());
@@ -97,8 +98,8 @@ class CommandsDuringAJumpTest {
                                                     .allKeys());
             }
         }
-        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App(activeApp), screenManager, () -> now, unpressedPreconditionKeys,
+        comboWatcher = new ComboWatcher(commandRunner, hintManager,
+                () -> new App(activeApp), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -115,7 +116,7 @@ class CommandsDuringAJumpTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                () -> now);
+                new KeyEventClock(() -> now));
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
@@ -142,17 +143,18 @@ class CommandsDuringAJumpTest {
     /** One iteration of the main loop: the platform reports the move after the managers ran. */
     private void tick() {
         now = now.plusMillis(10);
+        keyboardManager.switchModeAfterUnhandledKey();
         modeController.update(0.01);
         keyboardManager.runEntryCombos();
-        mouseManager.update(0.01);
-        hintManager.update(0.01);
+        macroPlayer.update();
         keyboardManager.update(0.01);
+        mouseManager.update();
+        hintManager.update(0.01);
         if (mouseMove != null) {
             mouseManager.mouseMoved((int) mouseMove.x(), (int) mouseMove.y());
             hintManager.mouseMoved((int) mouseMove.x(), (int) mouseMove.y());
             mouseMove = null;
         }
-        macroPlayer.update(0.01);
     }
 
     private void tap(String keyName) {
@@ -164,7 +166,7 @@ class CommandsDuringAJumpTest {
     }
 
     private void tickUntilTheJumpEnds() {
-        while (mouseManager.jumping())
+        while (mouseManager.jumping() || comboWatcher.waitingForJump())
             tick();
         tick();
     }
@@ -281,7 +283,7 @@ class CommandsDuringAJumpTest {
             """;
 
     private void tickUntilTheMacrosEnd() {
-        while (mouseManager.jumping() || macroPlayer.playing())
+        while (mouseManager.jumping() || comboWatcher.waitingForJump() || macroPlayer.playing())
             tick();
         tick();
     }

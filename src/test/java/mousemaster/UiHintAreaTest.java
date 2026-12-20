@@ -159,7 +159,7 @@ public class UiHintAreaTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         return new HintManager(Map.of(), Map.of(), Map.of(), Map.of(), screenManager,
-                new MouseManager(screenManager, proxy(MouseController.class)),
+                new MouseManager(screenManager, proxy(MouseController.class), Instant::now),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
                     public Future<List<UiElement>> startFindActiveWindowUiElements() {
@@ -199,7 +199,7 @@ public class UiHintAreaTest {
                         "idle-mode.hint.area=active-window | _{isidling} -> all-screens"),
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, null, () -> new App("test.exe"), null, Instant::now,
+                new ComboWatcher(null, null, () -> new App("test.exe"), null, new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),

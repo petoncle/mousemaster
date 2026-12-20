@@ -105,11 +105,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     private Point matchCycleStartPoint;
     private final Mover targetMover = new Mover();
     private final Mover hotspotMover = new Mover();
+    private Instant targetMoveTime;
+    private Instant hotspotMoveTime;
     private double cellXPercent = 0.5;
     private double cellYPercent = 0.5;
     private double hotspotXOffset;
     private double hotspotYOffset;
-    private double hotspotFrameDelta;
     private double overlayAreaFrameDelta;
 
     private record CellGridLevel(String modeName, Rectangle cell, Point hotspot, Rectangle area) {
@@ -254,6 +255,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         this.vision = vision;
         this.clock = clock;
         this.animationPlayer = animationPlayer;
+        targetMoveTime = clock.now();
+        hotspotMoveTime = clock.now();
     }
 
     public void setModeController(ModeController modeController) {
@@ -1238,34 +1241,42 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveHotspotsUp() {
+        updateHotspotMove();
         hotspotMover.startMoveUp();
     }
 
     public void startMoveHotspotsDown() {
+        updateHotspotMove();
         hotspotMover.startMoveDown();
     }
 
     public void startMoveHotspotsLeft() {
+        updateHotspotMove();
         hotspotMover.startMoveLeft();
     }
 
     public void startMoveHotspotsRight() {
+        updateHotspotMove();
         hotspotMover.startMoveRight();
     }
 
     public void stopMoveHotspotsUp() {
+        updateHotspotMove();
         hotspotMover.stopMoveUp();
     }
 
     public void stopMoveHotspotsDown() {
+        updateHotspotMove();
         hotspotMover.stopMoveDown();
     }
 
     public void stopMoveHotspotsLeft() {
+        updateHotspotMove();
         hotspotMover.stopMoveLeft();
     }
 
     public void stopMoveHotspotsRight() {
+        updateHotspotMove();
         hotspotMover.stopMoveRight();
     }
 
@@ -1274,6 +1285,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void stopCommands() {
+        updateTargetMove();
+        updateHotspotMove();
         targetMover.stopMoves();
         hotspotMover.stopMoves();
     }
@@ -1319,6 +1332,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveTargetUp() {
+        updateTargetMove();
         if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveUp();
         else
@@ -1326,6 +1340,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveTargetDown() {
+        updateTargetMove();
         if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveDown();
         else
@@ -1333,6 +1348,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveTargetLeft() {
+        updateTargetMove();
         if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveLeft();
         else
@@ -1340,6 +1356,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveTargetRight() {
+        updateTargetMove();
         if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveRight();
         else
@@ -1347,6 +1364,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void stopMoveTargetUp() {
+        updateTargetMove();
         if (targetMover.moving(false, false))
             targetMover.stopMoveUp();
         else
@@ -1354,6 +1372,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void stopMoveTargetDown() {
+        updateTargetMove();
         if (targetMover.moving(false, true))
             targetMover.stopMoveDown();
         else
@@ -1361,6 +1380,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void stopMoveTargetLeft() {
+        updateTargetMove();
         if (targetMover.moving(true, false))
             targetMover.stopMoveLeft();
         else
@@ -1368,6 +1388,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void stopMoveTargetRight() {
+        updateTargetMove();
         if (targetMover.moving(true, true))
             targetMover.stopMoveRight();
         else
@@ -1377,6 +1398,31 @@ public class HintManager implements ModeListener, MousePositionListener {
     public boolean targetMoving() {
         return mouseFollowsTarget(currentMode) ? mouseManager.moving() :
                 targetMover.moving();
+    }
+
+    private void updateTargetMove() {
+        Instant now = clock.now();
+        if (!now.isAfter(targetMoveTime))
+            return;
+        Offset move = targetMover.move(Duration.between(targetMoveTime, now).toNanos() / 1e9);
+        targetMoveTime = now;
+        if (move == null)
+            return;
+        double scale = screenManager.nearestScreenContaining(detachedTarget.x(),
+                detachedTarget.y()).scale();
+        detachedTarget = screenManager.movedPoint(detachedTarget, move.x() * scale,
+                move.y() * scale);
+    }
+
+    private void updateHotspotMove() {
+        Instant now = clock.now();
+        if (!now.isAfter(hotspotMoveTime))
+            return;
+        Offset hotspotMove =
+                hotspotMover.move(Duration.between(hotspotMoveTime, now).toNanos() / 1e9);
+        hotspotMoveTime = now;
+        if (hotspotMove != null)
+            moveHotspots(hotspotMove.x(), hotspotMove.y());
     }
 
     public void update(double delta) {
@@ -1389,20 +1435,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         updateStillScreenWait();
         updateScreenChangeWait();
-        Offset move = targetMover.move(delta);
-        if (move != null) {
-            double scale = screenManager.nearestScreenContaining(detachedTarget.x(),
-                    detachedTarget.y()).scale();
-            detachedTarget = screenManager.movedPoint(detachedTarget, move.x() * scale,
-                    move.y() * scale);
-        }
-        hotspotFrameDelta = hotspotMover.moving() ? hotspotFrameDelta + delta : 0;
-        if (hotspotFrameDelta >= Mousemaster.FRAME_INTERVAL) {
-            Offset hotspotMove = hotspotMover.move(hotspotFrameDelta);
-            hotspotFrameDelta = 0;
-            if (hotspotMove != null)
-                moveHotspots(hotspotMove.x(), hotspotMove.y());
-        }
+        updateTargetMove();
+        if (Duration.between(hotspotMoveTime, clock.now()).toNanos() / 1e9 >=
+            Mousemaster.FRAME_INTERVAL)
+            updateHotspotMove();
         updateBackgroundScan();
         centerGridOnAreaCenterPoint();
         if (!overlayAreaMovingTracked)
@@ -1591,6 +1627,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     @Override
     public void modeChanged(Mode newMode) {
+        updateTargetMove();
+        updateHotspotMove();
         if (!Objects.equals(newMode.fieldRegister(), fieldRegister))
             setFieldRegister(newMode.fieldRegister());
         overlayPattern = patternConfiguration(newMode.hintMesh());

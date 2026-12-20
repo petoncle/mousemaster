@@ -16,6 +16,7 @@ public class Mousemaster {
 
     private final Path configurationPath;
     private final Platform platform;
+    private final KeyEventClock clock;
     private Configuration configuration;
     private MouseManager mouseManager;
     private CommandRunner commandRunner;
@@ -39,6 +40,7 @@ public class Mousemaster {
             throws IOException {
         this.configurationPath = configurationPath;
         this.platform = platform;
+        clock = new KeyEventClock(platform.clock());
         this.preWarmHints = preWarmHints;
         this.keyRegurgitationEnabled = keyRegurgitationEnabled;
         this.activeKeyboardLayout = platform.activeKeyboardLayout();
@@ -52,7 +54,6 @@ public class Mousemaster {
                          .getParent()
                          .register(watchService, StandardWatchEventKinds.ENTRY_MODIFY);
         long previousIterationBeginTime = System.nanoTime();
-        long previousMacroPlayerUpdateTime = previousIterationBeginTime;
         while (true) {
             long iterationBeginTime = System.nanoTime();
             long deltaNanos = iterationBeginTime - previousIterationBeginTime;
@@ -83,23 +84,32 @@ public class Mousemaster {
             platform.pumpEvents();
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
+            keyboardManager.switchModeAfterUnhandledKey();
             modeController.update(delta);
             keyboardManager.runEntryCombos();
             timeAfterOp = System.nanoTime();
             long modeControllerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
+            // Macros and timed keys run before the moves: a move starts and stops at the time
+            // of its key.
             platform.pumpEvents();
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
-            mouseManager.update(delta);
-            hintManager.update(delta);
+            macroPlayer.update();
             timeAfterOp = System.nanoTime();
-            long mouseControllerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
+            long macroPlayerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
             platform.pumpEvents();
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
             keyboardManager.update(delta);
             timeAfterOp = System.nanoTime();
             long keyboardManagerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
+            platform.pumpEvents();
+            timeBeforeOp = System.nanoTime();
+            pumpEventsNanos += timeBeforeOp - timeAfterOp;
+            mouseManager.update();
+            hintManager.update(delta);
+            timeAfterOp = System.nanoTime();
+            long mouseControllerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
             platform.pumpEvents();
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
@@ -113,14 +123,6 @@ public class Mousemaster {
             zoomManager.update(delta);
             timeAfterOp = System.nanoTime();
             long zoomManagerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
-            platform.pumpEvents();
-            timeBeforeOp = System.nanoTime();
-            pumpEventsNanos += timeBeforeOp - timeAfterOp;
-            macroPlayer.update(
-                    (timeBeforeOp - previousMacroPlayerUpdateTime) / 1e9d);
-            previousMacroPlayerUpdateTime = timeBeforeOp;
-            timeAfterOp = System.nanoTime();
-            long macroPlayerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
             long iterationEndTime = System.nanoTime();
             long iterationDuration =
                     (long) ((iterationEndTime - iterationBeginTime) / 1e6);
@@ -240,7 +242,7 @@ public class Mousemaster {
                     (readFile ? "file " + configurationPath + " " : "") +
                     "with active keyboard layout " + activeKeyboardLayout);
         ScreenManager screenManager = new ScreenManager(platform::screens);
-        mouseManager = new MouseManager(screenManager, platform.mouse());
+        mouseManager = new MouseManager(screenManager, platform.mouse(), clock);
         MouseState mouseState = new MouseState(mouseManager);
         KeyRedactor keyRedactor = new KeyRedactor(configuration.keyRedaction());
         platform.overlay().unwatchDesktop();
@@ -252,7 +254,7 @@ public class Mousemaster {
                         configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
-                        keyRedactor, platform.vision(), platform.clock(), animationPlayer);
+                        keyRedactor, platform.vision(), clock, animationPlayer);
         commandRunner = new CommandRunner(mouseManager, hintManager, platform);
         Set<Key> unpressedComboPreconditionKeys = new HashSet<>();
         Set<Key> pressedComboPreconditionKeys = new HashSet<>();
@@ -271,7 +273,7 @@ public class Mousemaster {
         }
         ComboWatcher comboWatcher =
                 new ComboWatcher(commandRunner, hintManager, platform.activeAppFinder(),
-                        screenManager, platform.clock(),
+                        screenManager, clock,
                         unpressedComboPreconditionKeys,
                         pressedComboPreconditionKeys, keyRedactor,
                         configuration.modeMap(), configuration.initiallySetVariables(),
@@ -281,9 +283,9 @@ public class Mousemaster {
                 new KeyRegurgitator(platform.keyboard(), keyRedactor, keyRegurgitationEnabled);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager, keyRegurgitator,
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, platform.keyboard(),
-                        platform.clock()),
-                platform.clock());
-        macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, hintManager, keyboardManager,
+                        clock),
+                clock);
+        macroPlayer = new MacroPlayer(clock, comboWatcher, hintManager, keyboardManager,
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         keyboardManager.setMacroOutputParser(configuration.macroOutputParser());

@@ -88,7 +88,7 @@ public class PositionHistoryTest {
                 """);
         App[] activeApp = {new App("notepad.exe")};
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, null, () -> activeApp[0], null, Instant::now,
+                new ComboWatcher(null, null, () -> activeApp[0], null, new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
@@ -136,7 +136,7 @@ public class PositionHistoryTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager,
-                new MouseManager(screenManager, null),
+                new MouseManager(screenManager, null, Instant::now),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class},
                         (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null),
@@ -166,7 +166,7 @@ public class PositionHistoryTest {
                         return false;
                     }
                 }, hintManager, () -> activeApp[0], null,
-                        Instant::now,
+                        new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
@@ -180,7 +180,7 @@ public class PositionHistoryTest {
                     new MouseState(new MouseManager(null, (MouseController) Proxy.newProxyInstance(
                             MouseController.class.getClassLoader(),
                             new Class<?>[] {MouseController.class},
-                            (proxy, method, args) -> null))),
+                            (proxy, method, args) -> null), Instant::now)),
                     new KeyboardState(null) {
                         @Override
                         public Set<String> recordingRegisterNames() {

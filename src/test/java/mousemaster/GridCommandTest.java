@@ -36,6 +36,7 @@ class GridCommandTest {
     private ModeMap modeMap;
     private MouseManager mouseManager;
     private HintManager hintManager;
+    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
 
     private void start(String properties) throws IOException {
         Configuration configuration = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
@@ -59,7 +60,7 @@ class GridCommandTest {
                             if (method.getName().equals("moveBy"))
                                 mouseMoves.addAll(List.of(args));
                             return null;
-                        }));
+                        }), () -> now);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
@@ -83,7 +84,7 @@ class GridCommandTest {
                         return CompletableFuture.completedFuture(uiElements);
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now, new AnimationPlayer(Map.of()));
+                        () -> now, new AnimationPlayer(Map.of()));
     }
 
     private void switchMode(String modeName) {
@@ -592,7 +593,8 @@ class GridCommandTest {
     }
 
     private void update(double delta) {
-        mouseManager.update(delta);
+        now = now.plusMillis((long) (delta * 1000));
+        mouseManager.update();
         hintManager.update(delta);
     }
 
@@ -687,7 +689,8 @@ class GridCommandTest {
         switchMode("idle-mode");
         mouseManager.mouseMoved(100, 100);
         mouseManager.moveTo(400, 100);
-        mouseManager.update(0.1);
+        now = now.plusMillis(100);
+        mouseManager.update();
         assertEquals(List.of(400, 100), mousePositions);
     }
 

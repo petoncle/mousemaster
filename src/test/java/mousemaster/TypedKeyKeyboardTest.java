@@ -51,7 +51,7 @@ class TypedKeyKeyboardTest {
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, null,
-                () -> new App("test.exe"), null, () -> now, Set.of(), pressedPreconditionKeys,
+                () -> new App("test.exe"), null, new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -111,7 +111,7 @@ class TypedKeyKeyboardTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
-                () -> now);
+                new KeyEventClock(() -> now));
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
@@ -223,7 +223,7 @@ class TypedKeyKeyboardTest {
                              .orElseThrow();
         macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null, 1);
         for (int updateIndex = 0; updateIndex < 5; updateIndex++)
-            macroPlayer.update(0.01);
+            macroPlayer.update();
         return sentMoves.toString();
     }
 

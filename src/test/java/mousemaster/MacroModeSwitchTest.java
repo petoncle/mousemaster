@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *  with. */
 class MacroModeSwitchTest {
 
-    private final Instant now = Instant.parse("2020-01-01T00:00:00Z");
+    private Instant now = Instant.parse("2020-01-01T00:00:00Z");
     private long nanoTime;
     /** The modes that the overlay, the mouse and the indicator get, and the commands that ran. */
     private final List<String> timeline = new ArrayList<>();
@@ -53,7 +53,7 @@ class MacroModeSwitchTest {
         mouseManager = new MouseManager(screenManager,
                 (MouseController) Proxy.newProxyInstance(MouseController.class.getClassLoader(),
                         new Class<?>[] {MouseController.class}, (proxy, method, args) ->
-                                method.getReturnType() == boolean.class ? false : null));
+                                method.getReturnType() == boolean.class ? false : null), () -> now);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);
@@ -72,7 +72,7 @@ class MacroModeSwitchTest {
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                () -> new App("test.exe"), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -83,7 +83,7 @@ class MacroModeSwitchTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                () -> now);
+                new KeyEventClock(() -> now));
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
@@ -125,15 +125,17 @@ class MacroModeSwitchTest {
         keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
         for (int frameIndex = 0; frameIndex < 3; frameIndex++) {
             nanoTime += Duration.ofMillis(16).toNanos();
+            now = now.plusMillis(16);
             animationPlayer.update(nanoTime);
+            keyboardManager.switchModeAfterUnhandledKey();
             modeController.update(0.016);
             keyboardManager.runEntryCombos();
-            mouseManager.update(0.016);
-            hintManager.update(0.016);
+            macroPlayer.update();
             keyboardManager.update(0.016);
+            mouseManager.update();
+            hintManager.update(0.016);
             modeController.updateBuiltInVirtualKeys();
             indicatorManager.update(0.016);
-            macroPlayer.update(0.016);
         }
     }
 
@@ -323,7 +325,7 @@ class MacroModeSwitchTest {
                 "idle-mode.macro.again=+flag -> ~flag @noop.again #flag");
         keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName("d")));
         assertEquals(1, timeline.stream().filter("ran Noop[name=again]"::equals).count());
-        macroPlayer.update(0.016);
+        macroPlayer.update();
         assertEquals(2, timeline.stream().filter("ran Noop[name=again]"::equals).count());
     }
 

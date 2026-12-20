@@ -4,6 +4,8 @@ package mousemaster;
 
 import mousemaster.platform.MouseController;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -11,7 +13,9 @@ public class MouseManager implements ModeListener, MousePositionListener {
 
     private final ScreenManager screenManager;
     private final MouseController mouseController;
+    private final Clock clock;
     private final Mover mover = new Mover();
+    private Instant moveTime;
     private Mode currentMode;
     private Wheel wheel;
     private boolean leftPressing, middlePressing, rightPressing;
@@ -31,9 +35,11 @@ public class MouseManager implements ModeListener, MousePositionListener {
     private boolean lastWheelYActive, lastWheelYForward;
 
     public MouseManager(ScreenManager screenManager,
-                        mousemaster.platform.MouseController mouseController) {
+                        mousemaster.platform.MouseController mouseController, Clock clock) {
         this.screenManager = screenManager;
         this.mouseController = mouseController;
+        this.clock = clock;
+        moveTime = clock.now();
     }
 
     public void reset() {
@@ -82,8 +88,17 @@ public class MouseManager implements ModeListener, MousePositionListener {
         return !xWheelForwardStack.isEmpty() || !yWheelForwardStack.isEmpty();
     }
 
-    public void update(double delta) {
+    public void update() {
         leftJustPressed = middleJustPressed = rightJustPressed = false;
+        updateMoves();
+    }
+
+    private void updateMoves() {
+        Instant now = clock.now();
+        if (!now.isAfter(moveTime))
+            return;
+        double delta = Duration.between(moveTime, now).toNanos() / 1e9;
+        moveTime = now;
         if (mover.moving() || mover.jumping())
             mouseController.beginMove();
         else
@@ -162,56 +177,68 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveUp() {
+        updateMoves();
         mover.startMoveUp();
     }
 
     public void startMoveDown() {
+        updateMoves();
         mover.startMoveDown();
     }
 
     public void startMoveLeft() {
+        updateMoves();
         mover.startMoveLeft();
     }
 
     public void startMoveRight() {
+        updateMoves();
         mover.startMoveRight();
     }
 
     public void stopMoveUp() {
+        updateMoves();
         mover.stopMoveUp();
     }
 
     public void stopMoveDown() {
+        updateMoves();
         mover.stopMoveDown();
     }
 
     public void stopMoveLeft() {
+        updateMoves();
         mover.stopMoveLeft();
     }
 
     public void stopMoveRight() {
+        updateMoves();
         mover.stopMoveRight();
     }
 
     public void clickLeft() {
+        updateMoves();
         if (!leftPressing)
             mouseController.pressLeft();
         mouseController.releaseLeft();
     }
 
     public void clickMiddle() {
+        updateMoves();
         if (!middlePressing)
             mouseController.pressMiddle();
         mouseController.releaseMiddle();
     }
 
     public void clickRight() {
+        updateMoves();
         if (!rightPressing)
             mouseController.pressRight();
         mouseController.releaseRight();
     }
 
     public void pressLeft() {
+        updateMoves();
         if (leftPressing)
             return;
         releaseAll();
@@ -221,6 +248,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void pressMiddle() {
+        updateMoves();
         if (middlePressing)
             return;
         releaseAll();
@@ -230,6 +258,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void pressRight() {
+        updateMoves();
         if (rightPressing)
             return;
         releaseAll();
@@ -239,6 +268,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void releaseLeft() {
+        updateMoves();
         if (leftPressing) {
             sentButtonEventCount++;
             mouseController.releaseLeft();
@@ -247,6 +277,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void releaseMiddle() {
+        updateMoves();
         if (middlePressing) {
             sentButtonEventCount++;
             mouseController.releaseMiddle();
@@ -255,6 +286,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void releaseRight() {
+        updateMoves();
         if (rightPressing) {
             sentButtonEventCount++;
             mouseController.releaseRight();
@@ -290,6 +322,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void startWheelUp() {
+        updateMoves();
         if (wheelDecelerating)
             cancelWheelDeceleration();
         if (!yWheelForwardStack.isEmpty() && yWheelForwardStack.peek() == false)
@@ -298,6 +331,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void startWheelDown() {
+        updateMoves();
         if (wheelDecelerating)
             cancelWheelDeceleration();
         if (!yWheelForwardStack.isEmpty() && yWheelForwardStack.peek() == true)
@@ -306,6 +340,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void startWheelLeft() {
+        updateMoves();
         if (wheelDecelerating)
             cancelWheelDeceleration();
         if (!xWheelForwardStack.isEmpty() && xWheelForwardStack.peek() == false)
@@ -314,6 +349,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void startWheelRight() {
+        updateMoves();
         if (wheelDecelerating)
             cancelWheelDeceleration();
         if (!xWheelForwardStack.isEmpty() && xWheelForwardStack.peek() == true)
@@ -322,6 +358,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void stopWheelUp() {
+        updateMoves();
         Mover.removeFirst(yWheelForwardStack, false);
         if (xWheelForwardStack.isEmpty() && yWheelForwardStack.isEmpty())
             startWheelDeceleration();
@@ -343,18 +380,21 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void stopWheelDown() {
+        updateMoves();
         Mover.removeFirst(yWheelForwardStack, true);
         if (xWheelForwardStack.isEmpty() && yWheelForwardStack.isEmpty())
             startWheelDeceleration();
     }
 
     public void stopWheelLeft() {
+        updateMoves();
         Mover.removeFirst(xWheelForwardStack, false);
         if (xWheelForwardStack.isEmpty() && yWheelForwardStack.isEmpty())
             startWheelDeceleration();
     }
 
     public void stopWheelRight() {
+        updateMoves();
         Mover.removeFirst(xWheelForwardStack, true);
         if (xWheelForwardStack.isEmpty() && yWheelForwardStack.isEmpty())
             startWheelDeceleration();
@@ -405,6 +445,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
 
     @Override
     public void modeChanged(Mode newMode) {
+        updateMoves();
         currentMode = newMode;
         if (mover.jumping() && !newMode.mouse().smoothJumpEnabled())
             moveImmediatelyTo(mover.jumpEndX(), mover.jumpEndY());
@@ -429,6 +470,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void stopCommands() {
+        updateMoves();
         mover.stopMoves();
         stopWheelDown();
         stopWheelUp();

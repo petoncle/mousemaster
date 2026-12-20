@@ -50,7 +50,7 @@ class CommandMacroMoveTest {
         MouseManager mouseManager = new MouseManager(screenManager,
                 (MouseController) Proxy.newProxyInstance(MouseController.class.getClassLoader(),
                         new Class<?>[] {MouseController.class}, (proxy, method, args) ->
-                                method.getReturnType() == boolean.class ? false : null));
+                                method.getReturnType() == boolean.class ? false : null), () -> now);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
                     if (method.getName().equals("hintMeshBuildRunning"))
@@ -75,7 +75,7 @@ class CommandMacroMoveTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, () -> now, unpressedPreconditionKeys,
+                () -> new App("test.exe"), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
@@ -90,7 +90,7 @@ class CommandMacroMoveTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                () -> now);
+                new KeyEventClock(() -> now));
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
@@ -125,8 +125,8 @@ class CommandMacroMoveTest {
     /** The order of the loop of mousemaster. */
     private void update(double delta) {
         now = now.plusNanos((long) (delta * 1e9));
+        macroPlayer.update();
         keyboardManager.update(delta);
-        macroPlayer.update(delta);
     }
 
     /** The combo Ctrl+Alt+Q eats Ctrl, and P clicks: the OS gets Ctrl back before the click. */
@@ -294,7 +294,7 @@ class CommandMacroMoveTest {
                 new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
                 new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a"))),
                 timeline);
-        macroPlayer.update(0.01);
+        macroPlayer.update();
         assertEquals(List.of(
                 new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
                 new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a")),
@@ -308,8 +308,10 @@ class CommandMacroMoveTest {
         load("idle-mode.macro.x=+a -> wait-50 @select");
         press("a");
         press("b");
-        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
-            macroPlayer.update(0.06);
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++) {
+            now = now.plusMillis(60);
+            macroPlayer.update();
+        }
         assertEquals(List.of(new RanCommand(new Command.SelectHintKey(), Key.ofName("a"))),
                 timeline);
     }
@@ -321,7 +323,7 @@ class CommandMacroMoveTest {
         press("a");
         now = now.plusMillis(60);
         keyboardManager.update(0.06);
-        macroPlayer.update(0.01);
+        macroPlayer.update();
         assertEquals(List.of(
                 new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a")),
                 new RanCommand(new Command.SelectHintKey(), Key.ofName("a"))), timeline);
@@ -332,7 +334,7 @@ class CommandMacroMoveTest {
     void aMacroStopsAtACommandThatFailsAndReleasesTheKeysThatItPressed() {
         load("idle-mode.macro.x=+a -> +b @wheel-to.viewport-top +c -c -b");
         press("a");
-        macroPlayer.update(0.01);
+        macroPlayer.update();
         assertEquals(List.of(
                 new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
                 new RanCommand(new Command.WheelToViewportTop(), Key.ofName("a")),
@@ -367,8 +369,10 @@ class CommandMacroMoveTest {
                 "idle-mode.to.third-mode=+held -held", "other-mode.to.idle-mode=+esc",
                 "third-mode.to.idle-mode=+esc");
         press("a");
-        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
-            macroPlayer.update(0.06);
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++) {
+            now = now.plusMillis(60);
+            macroPlayer.update();
+        }
         assertEquals(List.of(new Command.WheelToViewportTop(), new Command.SwitchMode("third-mode")),
                 timeline.stream().map(ran -> ((RanCommand) ran).command()).toList());
     }
@@ -379,8 +383,10 @@ class CommandMacroMoveTest {
         load("idle-mode.wheel-to.viewport-top=+a",
                 "idle-mode.macro.x=+a -> wait-50 @move-to.target +b");
         press("a");
-        for (int updateIndex = 0; updateIndex < 3; updateIndex++)
-            macroPlayer.update(0.06);
+        for (int updateIndex = 0; updateIndex < 3; updateIndex++) {
+            now = now.plusMillis(60);
+            macroPlayer.update();
+        }
         assertEquals(new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
                 timeline.getLast(), timeline.toString());
         assertTrue(hintManager.commandFailed());
@@ -392,8 +398,8 @@ class CommandMacroMoveTest {
         load("idle-mode.macro.t=+a -> +b wait-100 -b", "idle-mode.macro.x=+x -> @select");
         press("a");
         press("x");
-        macroPlayer.update(0.01);
-        macroPlayer.update(0.01);
+        macroPlayer.update();
+        macroPlayer.update();
         assertTrue(timeline.contains(
                 new RanCommand(new Command.SelectHintKey(), Key.ofName("x"))), timeline.toString());
     }
@@ -589,7 +595,7 @@ class CommandMacroMoveTest {
         load("idle-mode.macro.x=+a -> @stop.macros wait-0 @to.other-mode",
                 "other-mode.to.idle-mode=+esc");
         press("a");
-        macroPlayer.update(0.01);
+        macroPlayer.update();
         assertEquals(List.of(new RanCommand(new Command.StopMacros(), Key.ofName("a"))),
                 timeline);
     }
