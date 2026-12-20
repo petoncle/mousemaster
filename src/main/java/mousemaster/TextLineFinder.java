@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.platform.DesktopCapture;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -131,10 +133,15 @@ public final class TextLineFinder {
                 ConnectedComponentFinder.boundingBoxes(ink, width, height, 1);
         List<Rectangle> sortedComponents = new ArrayList<>(components);
         sortedComponents.sort(Comparator.comparingInt(Rectangle::x));
-        List<Rectangle> pieces =
-                components.stream()
-                          .filter(component -> isGlyphPiece(component, sortedComponents))
-                          .toList();
+        List<Rectangle> pieces = new ArrayList<>();
+        for (Rectangle component : components) {
+            if (isGlyphPiece(component, sortedComponents))
+                pieces.add(component);
+            else if (component.height() <= maximumGlyphHeight &&
+                     (isBorderAroundGlyphs(component, sortedComponents) ||
+                      isPane(component, sortedComponents)))
+                pieces.addAll(piecesTouchingFillEdges(component, sortedComponents));
+        }
         List<Glyph> glyphs = new ArrayList<>();
         List<Rectangle> marks = new ArrayList<>();
         addGlyphsAndMarks(glyphs(pieces), glyphs, marks);
@@ -303,6 +310,73 @@ public final class TextLineFinder {
             if (pixelOpen)
                 enclosedPixelCount++;
         return (double) enclosedPixelCount / open.length;
+    }
+
+    /** A letter can touch the edge of a highlight around a word. A pane two letters tall or more,
+     *  as a card, holds pictures that touch its edges. */
+    private List<Rectangle> piecesTouchingFillEdges(Rectangle component,
+                                                    List<Rectangle> sortedComponents) {
+        List<Rectangle> innerComponents = innerComponents(component, sortedComponents);
+        int tallestInnerComponentHeight =
+                innerComponents.stream().mapToInt(Rectangle::height).max().getAsInt();
+        if (component.height() >=
+            minimumPaneToInnerComponentHeightRatio * tallestInnerComponentHeight)
+            return List.of();
+        DesktopCapture capture =
+                new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
+        int fillColor = medianColor(component);
+        int backgroundColor = TextBlock.medianColor(TextBlock.edgeColors(capture, component));
+        int componentWords = Dilation.words(component.width());
+        long[] pieceInk = new long[componentWords * component.height()];
+        for (int y = 0; y < component.height(); y++)
+            for (int x = 0; x < component.width(); x++)
+                // The ink of the edges and the corners of a fill has the colors between it and
+                // the background.
+                if (Dilation.isSet(ink, words, component.x() + x, component.y() + y) &&
+                    !TextBlock.colorBetween(
+                            TextBlock.color(capture, component.x() + x, component.y() + y),
+                            fillColor, backgroundColor))
+                    Dilation.set(pieceInk, componentWords, x, y);
+        int innerTop = innerComponents.stream().mapToInt(Rectangle::y).min().getAsInt();
+        int innerBottom = innerComponents.stream()
+                                         .mapToInt(inner -> inner.y() + inner.height())
+                                         .max()
+                                         .getAsInt();
+        List<Rectangle> touchingPieces = new ArrayList<>();
+        for (Rectangle pieceComponent : ConnectedComponentFinder.boundingBoxes(pieceInk,
+                component.width(), component.height(), 1)) {
+            Rectangle piece = new Rectangle(component.x() + pieceComponent.x(),
+                    component.y() + pieceComponent.y(), pieceComponent.width(),
+                    pieceComponent.height());
+            // The edge of a drawn border is outside the inner letters.
+            if (piece.y() >= innerTop && piece.y() + piece.height() <= innerBottom &&
+                innerComponents.stream().noneMatch(inner -> inner.contains(piece)) &&
+                isGlyphPiece(piece, sortedComponents))
+                touchingPieces.add(piece);
+        }
+        return touchingPieces;
+    }
+
+    /** As TextBlock.medianColor, from a count of each value instead of a sort. */
+    private int medianColor(Rectangle rectangle) {
+        int[][] pixelCountByValueByChannel = new int[bytesPerPixel][256];
+        for (int y = rectangle.y(); y < rectangle.y() + rectangle.height(); y++)
+            for (int x = rectangle.x(); x < rectangle.x() + rectangle.width(); x++)
+                for (int channel = 0; channel < bytesPerPixel; channel++) {
+                    int value = rgb[(y * width + x) * bytesPerPixel + channel] & 0xff;
+                    pixelCountByValueByChannel[channel][value]++;
+                }
+        int pixelCount = rectangle.width() * rectangle.height();
+        int medianColor = 0;
+        for (int[] pixelCountByValue : pixelCountByValueByChannel) {
+            int value = 0;
+            for (int pixelCountUpToValue = pixelCountByValue[0];
+                 pixelCountUpToValue * 2 <= pixelCount;
+                 pixelCountUpToValue += pixelCountByValue[value])
+                value++;
+            medianColor = medianColor << 8 | value;
+        }
+        return medianColor;
     }
 
     private static int flood(int pixelIndex, boolean[] open, int[] stack, int stackPixelCount) {

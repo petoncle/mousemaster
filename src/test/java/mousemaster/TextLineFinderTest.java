@@ -81,6 +81,27 @@ class TextLineFinderTest {
                 linesFromTop());
     }
 
+    @Test
+    void aLetterThatTouchesTheEdgeOfAHighlightStaysInItsLine() {
+        for (int x = 20; x <= 64; x += 11)
+            letter(x, 31, 9, 13);
+        highlight(84, 26, 70, 23);
+        for (int x : new int[]{84, 96, 108, 120, 132, 145})
+            letter(x, 31, 9, 13);
+        assertEquals(List.of(new Rectangle(20, 31, 134, 13)), linesFromTop());
+    }
+
+    @Test
+    void aBarAtTheEdgeOfAHighlightIsNotALetter() {
+        for (int x = 20; x <= 64; x += 11)
+            letter(x, 31, 9, 13);
+        highlight(84, 26, 70, 23);
+        fill(84, 26, 2, 23);
+        for (int x : new int[]{90, 102, 114, 126, 145})
+            letter(x, 31, 9, 13);
+        assertEquals(List.of(new Rectangle(20, 31, 134, 13)), linesFromTop());
+    }
+
     private List<Rectangle> linesFromTop() {
         return TextLineFinder.lines(rgb, width, height)
                              .stream()
@@ -93,6 +114,15 @@ class TextLineFinderTest {
         fill(x, y, 2, letterHeight);
         fill(x + letterWidth - 2, y, 2, letterHeight);
         fill(x, y, letterWidth, 2);
+    }
+
+    /** The yellow of a search highlight, with no border. */
+    private void highlight(int x, int y, int highlightWidth, int highlightHeight) {
+        for (int row = y; row < y + highlightHeight; row++)
+            for (int column = x; column < x + highlightWidth; column++) {
+                rgb[(row * width + column) * 3 + 1] = (byte) 226;
+                rgb[(row * width + column) * 3 + 2] = (byte) 147;
+            }
     }
 
     private void fill(int x, int y, int fillWidth, int fillHeight) {

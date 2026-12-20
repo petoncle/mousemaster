@@ -595,7 +595,7 @@ public record TextBlock(List<List<Word>> lines) {
         return true;
     }
 
-    private static List<Integer> edgeColors(DesktopCapture capture, Rectangle rectangle) {
+    static List<Integer> edgeColors(DesktopCapture capture, Rectangle rectangle) {
         int left = Math.max(0, rectangle.x() - 1), top = Math.max(0, rectangle.y() - 1);
         int right = Math.min(capture.scaledWidth(), rectangle.x() + rectangle.width() + 1);
         int bottom = Math.min(capture.scaledHeight(), rectangle.y() + rectangle.height() + 1);
@@ -611,14 +611,14 @@ public record TextBlock(List<List<Word>> lines) {
         return colors;
     }
 
-    private static int color(DesktopCapture capture, int x, int y) {
+    static int color(DesktopCapture capture, int x, int y) {
         int pixelIndex = (y * capture.scaledWidth() + x) * 3;
         byte[] rgb = capture.scaledRgb();
         return (rgb[pixelIndex] & 0xFF) << 16 | (rgb[pixelIndex + 1] & 0xFF) << 8 |
                rgb[pixelIndex + 2] & 0xFF;
     }
 
-    private static int medianColor(List<Integer> colors) {
+    static int medianColor(List<Integer> colors) {
         int medianColor = 0;
         for (int shift = 16; shift >= 0; shift -= 8) {
             List<Integer> channelValues = new ArrayList<>();
@@ -698,7 +698,7 @@ public record TextBlock(List<List<Word>> lines) {
         return false;
     }
 
-    private static boolean colorBetween(int color, int oneColor, int otherColor) {
+    static boolean colorBetween(int color, int oneColor, int otherColor) {
         for (int shift = 0; shift <= 16; shift += 8) {
             int value = color >> shift & 0xFF;
             int one = oneColor >> shift & 0xFF, other = otherColor >> shift & 0xFF;
