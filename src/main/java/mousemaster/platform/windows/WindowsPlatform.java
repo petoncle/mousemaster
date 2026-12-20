@@ -38,7 +38,7 @@ public class WindowsPlatform implements Platform {
     private final Vision vision = new Vision(overlay, WindowsOnnxTextRecognizer::textRecognizer);
     private final ActiveAppFinder activeAppFinder = new WindowsActiveAppFinder();
     private final Console console = new WindowsConsole();
-    private final WindowsClock clock = new WindowsClock();
+    private final Clock clock = new MonotonicClock();
     private final String simulationKeyEvents;
     private Thread simulationThread;
     private final LinkedBlockingDeque<KeyEvent> keyEventQueue = new LinkedBlockingDeque<>();
@@ -593,180 +593,174 @@ public class WindowsPlatform implements Platform {
         // info.time is the low 32 bits of the tick count, as a signed int: masking the
         // difference keeps both its sign bit and its wraparound out of the result.
         long hookEventLagMillis = (tickCount - info.time) & 0xFFFFFFFFL;
-        clock.setLastKeyboardHookEventRelativeTimeMillis(tickCount - hookEventLagMillis);
-        try {
-            if (nCode >= 0) {
-                if (inKeyboardHookCallback) {
-                    // Reentrant call: typically injected keys from regurgitation
-                    // (SendInput triggers the hook synchronously).
-                    // Pass through to OS, but still run WindowsKeyboard callback
-                    // so injected-key acknowledgment works and userPressedKeys stays in sync.
-                    boolean altgrLeftctrl = info.vkCode ==
-                                            WindowsVirtualKey.VK_LCONTROL.virtualKeyCode &&
-                                            info.scanCode == 0x21d;
-                    KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
-                    boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) ==
-                                       ExtendedUser32.LLKHF_INJECTED;
-                    if (logger.isTraceEnabled())
-                        logger.trace(
-                                "Reentrant keyboard hook callback, skipping KeyboardManager: " +
-                                keyEventString(info, wParamString(wParam), keyEvent,
-                                        injected, altgrLeftctrl));
-                    keyboard.keyboardHookCallback(info, wParam, null,
-                            keyEvent, injected, altgrLeftctrl);
-                    if (injected && keyEvent != null) {
-                        if (keyboard.shouldSuppressExternalLeftalt(keyEvent, true)) {
-                            logger.trace("Suppressing external +leftalt (reentrant)");
-                            return new WinDef.LRESULT(1);
-                        }
-                        trackNotEatenKey(keyEvent);
-                    }
-                    // Queue for deferred KeyboardManager state tracking, applying the
-                    // same filters as the normal path: skip injected events (already
-                    // acknowledged above), skip duplicate alt, skip unmapped keys.
-                    if (!injected &&
-                        !(info.vkCode == WindowsVirtualKey.VK_LMENU.virtualKeyCode &&
-                          (info.flags & 0b10000) == 0b10000) &&
-                        keyEvent != null) {
-                        // If this is a repeat press for a key that was originally eaten,
-                        // eat it here too. Otherwise CallNextHookEx would let it leak
-                        // to the app (the reentrant handler cannot call processKeyEvent
-                        // to decide, so we check the eaten state directly).
-                        boolean eaten = keyEvent.isPress() &&
-                            keysPressedInHook.contains(keyEvent.key()) &&
-                            !currentlyPressedNotEatenKeys.contains(keyEvent.key());
-                        reentrantKeyEvents.add(
-                                new ReentrantKeyEvent(keyEvent, info.flags, altgrLeftctrl, eaten));
-                        if (eaten) {
-                            return new WinDef.LRESULT(1);
-                        }
-                    }
-                    if (!injected && WindowsInput.hasWaitingInputs()) {
-                        sendCopyInOrder(info, wParam);
+        if (nCode >= 0) {
+            if (inKeyboardHookCallback) {
+                // Reentrant call: typically injected keys from regurgitation
+                // (SendInput triggers the hook synchronously).
+                // Pass through to OS, but still run WindowsKeyboard callback
+                // so injected-key acknowledgment works and userPressedKeys stays in sync.
+                boolean altgrLeftctrl = info.vkCode ==
+                                        WindowsVirtualKey.VK_LCONTROL.virtualKeyCode &&
+                                        info.scanCode == 0x21d;
+                KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
+                boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) ==
+                                   ExtendedUser32.LLKHF_INJECTED;
+                if (logger.isTraceEnabled())
+                    logger.trace(
+                            "Reentrant keyboard hook callback, skipping KeyboardManager: " +
+                            keyEventString(info, wParamString(wParam), keyEvent,
+                                    injected, altgrLeftctrl));
+                keyboard.keyboardHookCallback(info, wParam, null,
+                        keyEvent, injected, altgrLeftctrl);
+                if (injected && keyEvent != null) {
+                    if (keyboard.shouldSuppressExternalLeftalt(keyEvent, true)) {
+                        logger.trace("Suppressing external +leftalt (reentrant)");
                         return new WinDef.LRESULT(1);
                     }
-                    return ExtendedUser32.INSTANCE.CallNextHookEx(keyboardHook, nCode, wParam, info);
+                    trackNotEatenKey(keyEvent);
                 }
-                inKeyboardHookCallback = true;
-                long hookCallbackBeginNanos = System.nanoTime();
-                KeyEvent hookCallbackKeyEvent = null;
-                try {
-                    boolean eaten = false;
-                    boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) ==
-                                       ExtendedUser32.LLKHF_INJECTED;
-                    switch (wParam.intValue()) {
-                        case WinUser.WM_KEYUP:
-                        case WinUser.WM_KEYDOWN:
-                        case WinUser.WM_SYSKEYUP:
-                        case WinUser.WM_SYSKEYDOWN:
-                            String wParamString = wParamString(wParam);
-                            // Pressing altgr corresponds to the following sequence
-                            // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x21d, flags = 0x20, wParam = WM_SYSKEYDOWN
-                            // vkCode = 0xa5 (VK_RMENU), scanCode = 0x38, flags = 0x21, wParam = WM_SYSKEYDOWN
-                            // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x21d, flags = 0x80, wParam = WM_KEYUP
-                            // vkCode = 0xa5 (VK_RMENU), scanCode = 0x38, flags = 0x81, wParam = WM_KEYUP
-                            // Pressing leftctrl corresponds to:
-                            // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x1d, flags = 0x0, wParam = WM_KEYDOWN
-                            // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x1d, flags = 0x80, wParam = WM_KEYUP
-                            // We ignore that leftctrl in altgr.
-                            boolean altgrLeftctrl = info.vkCode ==
-                                                    WindowsVirtualKey.VK_LCONTROL.virtualKeyCode &&
-                                                    info.scanCode == 0x21d;
-                            KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
-                            hookCallbackKeyEvent = keyEvent;
-                            // mousemaster's own injected events (macros, regurgitation,
-                            // key repeat) must never be fed back into combo/macro processing,
-                            // regardless of --ignore-injected-events: doing so would let
-                            // a macro's output re-trigger combos and corrupt MacroPlayer's
-                            // press/release bookkeeping.
-                            boolean mousemasterInjected =
-                                    WindowsKeyboardController.injectedByMousemaster(injected,
-                                            info.dwExtraInfo == null ? 0 :
-                                                    info.dwExtraInfo.longValue());
-                            logKeyEvent(info, wParamString, keyEvent, injected, altgrLeftctrl);
-                            keyboard.keyboardHookCallback(info, wParam, wParamString,
-                                    keyEvent, injected, altgrLeftctrl);
-                            if (injected && (ignoreInjectedEvents || mousemasterInjected)) {
-                                if (keyEvent != null) {
-                                    if (keyboard.shouldSuppressExternalLeftalt(keyEvent, true)) {
-                                        logger.trace("Suppressing external +leftalt");
-                                        eaten = true;
-                                    }
-                                    else
-                                        trackNotEatenKey(keyEvent);
-                                }
-                            }
-                            else if (info.vkCode == WindowsVirtualKey.VK_LMENU.virtualKeyCode &&
-                                (info.flags & 0b10000) == 0b10000) {
-                                // 0b10000 means alt is pressed. This avoids getting two consecutive duplicate alt press,release events.
-                            }
-                            else {
-                                if (keyEvent != null) {
-                                    if (processKeyEvent(keyEvent, info.flags, altgrLeftctrl)) {
-                                        // Track if the real VK_RMENU press was eaten by the hook.
-                                        // If it wasn't (hook timeout from slow rendering),
-                                        // we must not eat the VK_RMENU release later.
-                                        if (!altgrLeftctrl && keyEvent.isPress() &&
-                                            keyEvent.key().equals(Key.rightalt))
-                                            altgrRightaltPressEaten = true;
-                                        eaten = true;
-                                    }
-                                }
-                            }
-                            break;
-                        default:
-                            logger.debug("Received unexpected key event wParam: " + wParam.intValue());
-                    }
-                    // Process queued reentrant events for KeyboardManager state tracking.
-                    // inKeyboardHookCallback is still true, so any hook callback
-                    // triggered during replay will be queued and picked up by this loop.
-                    while (!reentrantKeyEvents.isEmpty()) {
-                        ReentrantKeyEvent reentrantKeyEvent = reentrantKeyEvents.remove(0);
-                        if (processKeyEvent(reentrantKeyEvent.keyEvent, reentrantKeyEvent.infoFlags, reentrantKeyEvent.altgrLeftctrl)
-                            && !reentrantKeyEvent.eaten)
-                            logger.warn("Reentrant event would have been eaten but already passed through: " +
-                                        keyRedactor.event(reentrantKeyEvent.keyEvent));
-                    }
-                    if (eaten)
-                        return new WinDef.LRESULT(1);
-                    if (!injected && WindowsInput.hasWaitingInputs()) {
-                        sendCopyInOrder(info, wParam);
+                // Queue for deferred KeyboardManager state tracking, applying the
+                // same filters as the normal path: skip injected events (already
+                // acknowledged above), skip duplicate alt, skip unmapped keys.
+                if (!injected &&
+                    !(info.vkCode == WindowsVirtualKey.VK_LMENU.virtualKeyCode &&
+                      (info.flags & 0b10000) == 0b10000) &&
+                    keyEvent != null) {
+                    // If this is a repeat press for a key that was originally eaten,
+                    // eat it here too. Otherwise CallNextHookEx would let it leak
+                    // to the app (the reentrant handler cannot call processKeyEvent
+                    // to decide, so we check the eaten state directly).
+                    boolean eaten = keyEvent.isPress() &&
+                        keysPressedInHook.contains(keyEvent.key()) &&
+                        !currentlyPressedNotEatenKeys.contains(keyEvent.key());
+                    reentrantKeyEvents.add(
+                            new ReentrantKeyEvent(keyEvent, info.flags, altgrLeftctrl, eaten));
+                    if (eaten) {
                         return new WinDef.LRESULT(1);
                     }
-                    WinDef.LRESULT result =
-                            ExtendedUser32.INSTANCE.CallNextHookEx(
-                                    keyboardHook, nCode, wParam, info);
-                    // Process reentrant events that arrived during CallNextHookEx.
-                    while (!reentrantKeyEvents.isEmpty()) {
-                        ReentrantKeyEvent reentrantKeyEvent = reentrantKeyEvents.remove(0);
-                        if (processKeyEvent(reentrantKeyEvent.keyEvent, reentrantKeyEvent.infoFlags, reentrantKeyEvent.altgrLeftctrl)
-                            && !reentrantKeyEvent.eaten)
-                            logger.warn("Reentrant event would have been eaten but already passed through: " +
-                                        keyRedactor.event(reentrantKeyEvent.keyEvent));
-                    }
-                    return result;
                 }
-                finally {
-                    inKeyboardHookCallback = false;
-                    long hookCallbackMillis =
-                            (System.nanoTime() - hookCallbackBeginNanos) / 1_000_000;
-                    if (hookCallbackMillis >= SLOW_HOOK_CALLBACK_MILLIS ||
-                        hookEventLagMillis >= LATE_HOOK_EVENT_MILLIS)
-                        logger.warn("Keyboard hook callback for " +
-                                    keyRedactor.event(hookCallbackKeyEvent) +
-                                    " ran " + hookEventLagMillis + "ms after the event" +
-                                    " and took " + hookCallbackMillis + "ms" +
-                                    ", events Windows received meanwhile may have been" +
-                                    " dropped, last key events: " +
-                                    keyRedactor.keyEventAndEatens(
-                                            keyboardManager.lastKeyEvents()));
+                if (!injected && WindowsInput.hasWaitingInputs()) {
+                    sendCopyInOrder(info, wParam);
+                    return new WinDef.LRESULT(1);
                 }
+                return ExtendedUser32.INSTANCE.CallNextHookEx(keyboardHook, nCode, wParam, info);
             }
-            return ExtendedUser32.INSTANCE.CallNextHookEx(keyboardHook, nCode, wParam, info);
+            inKeyboardHookCallback = true;
+            long hookCallbackBeginNanos = System.nanoTime();
+            KeyEvent hookCallbackKeyEvent = null;
+            try {
+                boolean eaten = false;
+                boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) ==
+                                   ExtendedUser32.LLKHF_INJECTED;
+                switch (wParam.intValue()) {
+                    case WinUser.WM_KEYUP:
+                    case WinUser.WM_KEYDOWN:
+                    case WinUser.WM_SYSKEYUP:
+                    case WinUser.WM_SYSKEYDOWN:
+                        String wParamString = wParamString(wParam);
+                        // Pressing altgr corresponds to the following sequence
+                        // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x21d, flags = 0x20, wParam = WM_SYSKEYDOWN
+                        // vkCode = 0xa5 (VK_RMENU), scanCode = 0x38, flags = 0x21, wParam = WM_SYSKEYDOWN
+                        // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x21d, flags = 0x80, wParam = WM_KEYUP
+                        // vkCode = 0xa5 (VK_RMENU), scanCode = 0x38, flags = 0x81, wParam = WM_KEYUP
+                        // Pressing leftctrl corresponds to:
+                        // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x1d, flags = 0x0, wParam = WM_KEYDOWN
+                        // vkCode = 0xa2 (VK_LCONTROL), scanCode = 0x1d, flags = 0x80, wParam = WM_KEYUP
+                        // We ignore that leftctrl in altgr.
+                        boolean altgrLeftctrl = info.vkCode ==
+                                                WindowsVirtualKey.VK_LCONTROL.virtualKeyCode &&
+                                                info.scanCode == 0x21d;
+                        KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
+                        hookCallbackKeyEvent = keyEvent;
+                        // mousemaster's own injected events (macros, regurgitation,
+                        // key repeat) must never be fed back into combo/macro processing,
+                        // regardless of --ignore-injected-events: doing so would let
+                        // a macro's output re-trigger combos and corrupt MacroPlayer's
+                        // press/release bookkeeping.
+                        boolean mousemasterInjected =
+                                WindowsKeyboardController.injectedByMousemaster(injected,
+                                        info.dwExtraInfo == null ? 0 :
+                                                info.dwExtraInfo.longValue());
+                        logKeyEvent(info, wParamString, keyEvent, injected, altgrLeftctrl);
+                        keyboard.keyboardHookCallback(info, wParam, wParamString,
+                                keyEvent, injected, altgrLeftctrl);
+                        if (injected && (ignoreInjectedEvents || mousemasterInjected)) {
+                            if (keyEvent != null) {
+                                if (keyboard.shouldSuppressExternalLeftalt(keyEvent, true)) {
+                                    logger.trace("Suppressing external +leftalt");
+                                    eaten = true;
+                                }
+                                else
+                                    trackNotEatenKey(keyEvent);
+                            }
+                        }
+                        else if (info.vkCode == WindowsVirtualKey.VK_LMENU.virtualKeyCode &&
+                            (info.flags & 0b10000) == 0b10000) {
+                            // 0b10000 means alt is pressed. This avoids getting two consecutive duplicate alt press,release events.
+                        }
+                        else {
+                            if (keyEvent != null) {
+                                if (processKeyEvent(keyEvent, info.flags, altgrLeftctrl)) {
+                                    // Track if the real VK_RMENU press was eaten by the hook.
+                                    // If it wasn't (hook timeout from slow rendering),
+                                    // we must not eat the VK_RMENU release later.
+                                    if (!altgrLeftctrl && keyEvent.isPress() &&
+                                        keyEvent.key().equals(Key.rightalt))
+                                        altgrRightaltPressEaten = true;
+                                    eaten = true;
+                                }
+                            }
+                        }
+                        break;
+                    default:
+                        logger.debug("Received unexpected key event wParam: " + wParam.intValue());
+                }
+                // Process queued reentrant events for KeyboardManager state tracking.
+                // inKeyboardHookCallback is still true, so any hook callback
+                // triggered during replay will be queued and picked up by this loop.
+                while (!reentrantKeyEvents.isEmpty()) {
+                    ReentrantKeyEvent reentrantKeyEvent = reentrantKeyEvents.remove(0);
+                    if (processKeyEvent(reentrantKeyEvent.keyEvent, reentrantKeyEvent.infoFlags, reentrantKeyEvent.altgrLeftctrl)
+                        && !reentrantKeyEvent.eaten)
+                        logger.warn("Reentrant event would have been eaten but already passed through: " +
+                                    keyRedactor.event(reentrantKeyEvent.keyEvent));
+                }
+                if (eaten)
+                    return new WinDef.LRESULT(1);
+                if (!injected && WindowsInput.hasWaitingInputs()) {
+                    sendCopyInOrder(info, wParam);
+                    return new WinDef.LRESULT(1);
+                }
+                WinDef.LRESULT result =
+                        ExtendedUser32.INSTANCE.CallNextHookEx(
+                                keyboardHook, nCode, wParam, info);
+                // Process reentrant events that arrived during CallNextHookEx.
+                while (!reentrantKeyEvents.isEmpty()) {
+                    ReentrantKeyEvent reentrantKeyEvent = reentrantKeyEvents.remove(0);
+                    if (processKeyEvent(reentrantKeyEvent.keyEvent, reentrantKeyEvent.infoFlags, reentrantKeyEvent.altgrLeftctrl)
+                        && !reentrantKeyEvent.eaten)
+                        logger.warn("Reentrant event would have been eaten but already passed through: " +
+                                    keyRedactor.event(reentrantKeyEvent.keyEvent));
+                }
+                return result;
+            }
+            finally {
+                inKeyboardHookCallback = false;
+                long hookCallbackMillis =
+                        (System.nanoTime() - hookCallbackBeginNanos) / 1_000_000;
+                if (hookCallbackMillis >= SLOW_HOOK_CALLBACK_MILLIS ||
+                    hookEventLagMillis >= LATE_HOOK_EVENT_MILLIS)
+                    logger.warn("Keyboard hook callback for " +
+                                keyRedactor.event(hookCallbackKeyEvent) +
+                                " ran " + hookEventLagMillis + "ms after the event" +
+                                " and took " + hookCallbackMillis + "ms" +
+                                ", events Windows received meanwhile may have been" +
+                                " dropped, last key events: " +
+                                keyRedactor.keyEventAndEatens(
+                                        keyboardManager.lastKeyEvents()));
+            }
         }
-        finally {
-            clock.keyboardHookEventHandled();
-        }
+        return ExtendedUser32.INSTANCE.CallNextHookEx(keyboardHook, nCode, wParam, info);
     }
 
     private static String wParamString(WinDef.WPARAM wParam) {

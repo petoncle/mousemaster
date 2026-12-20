@@ -14,6 +14,7 @@ import mousemaster.KeyboardManager;
 import mousemaster.MacroPlayer;
 import mousemaster.Mode;
 import mousemaster.ModeMap;
+import mousemaster.MonotonicClock;
 import mousemaster.MouseManager;
 import mousemaster.MousePositionListener;
 import mousemaster.MousemasterApplication;
@@ -69,11 +70,7 @@ public class MacosPlatform implements Platform {
     private final MacosUiAutomation uiAutomation = new MacosUiAutomation();
     private final MacosActiveAppFinder activeAppFinder = new MacosActiveAppFinder();
     private final MacosConsole console = new MacosConsole();
-    private static final Instant clockBase = Instant.now();
-    private static final long clockBaseNanos = System.nanoTime();
-    /** Monotonic: a wall clock correction must not change how long a key looks held. */
-    private final Clock clock =
-            () -> clockBase.plusNanos(System.nanoTime() - clockBaseNanos);
+    private final Clock clock = new MonotonicClock();
 
     private final boolean ignoreInjectedEvents;
     private final String grabbedDeviceProduct;
