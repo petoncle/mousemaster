@@ -471,18 +471,14 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     /**
      * A line can be of another script group than the model that reads it with a low confidence,
-     * such as the Korean labels of an app around an English text. When the script model finds
-     * text of another group in the line, the model of that group reads the line, and its text
-     * must have letters of its group. A text without letters, such as a number, is of no group:
-     * the ACCURATE Latin model reads the line again, and its text must have no letters either.
-     * The ACCURATE model reads a Latin or Cyrillic line again.
+     * such as the Korean labels of an app around an English text. The script model finds no text
+     * in a lone brace, so the ACCURATE model reads every Latin or Cyrillic line again.
      */
     private LineText surerLineText(DesktopCapture capture, Rectangle line, byte[] pixels,
                                    LineText lineText, ScriptGuess scriptGuess,
                                    ArrayPool arrayPool, Map<LineKey, LineText> lineTextByKey) {
-        if (scriptGuess.scriptGroup() != lineText.scriptGroup()) {
-            if (!scriptGuess.hasText())
-                return lineText;
+        LineText surerLineText = lineText;
+        if (scriptGuess.scriptGroup() != lineText.scriptGroup() && scriptGuess.hasText()) {
             LineText guessedLineText = readLine(capture, line, pixels, scriptGuess.scriptGroup(),
                     OcrEngine.FAST, arrayPool, lineTextByKey);
             if (guessedLineText.confidence() > lineText.confidence()) {
@@ -490,8 +486,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                         letterScripts(guessedLineText);
                 if (!Collections.disjoint(guessedLetterScripts,
                         guessedLineText.scriptGroup().letterScripts))
-                    return guessedLineText;
-                if (guessedLetterScripts.isEmpty()) {
+                    surerLineText = guessedLineText;
+                else if (guessedLetterScripts.isEmpty()) {
                     LineText accurateLineText = readLine(capture, line, pixels,
                             ScriptGroup.LATIN_CYRILLIC, OcrEngine.ACCURATE, arrayPool,
                             lineTextByKey);
@@ -500,13 +496,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             lineText;
                 }
             }
-            return lineText;
         }
         if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC)
-            return lineText;
+            return surerLineText;
         LineText accurateLineText = readLine(capture, line, pixels, ScriptGroup.LATIN_CYRILLIC,
                 OcrEngine.ACCURATE, arrayPool, lineTextByKey);
-        return accurateLineText.confidence() > lineText.confidence() ? accurateLineText : lineText;
+        return accurateLineText.confidence() > surerLineText.confidence() ? accurateLineText :
+                surerLineText;
     }
 
     private ScriptGuess scriptGuess(Tensor input, ArrayPool arrayPool) {

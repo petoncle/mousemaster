@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -89,6 +90,16 @@ class OnnxTextRecognizerTest {
         for (OcrEngine engine : OcrEngine.values())
             assertTrue(words("code-light-150", 1, engine).contains("lastIndex(List<String>"),
                     engine.name());
+    }
+
+    /** The FAST Latin model reads a lone brace as a semicolon and the quote mark of a pull quote
+     *  as ϵ. */
+    @Test
+    void anUnsureLatinLineIsReadByTheAccurateLatinModelToo() throws IOException {
+        for (String page : List.of("code-dark-200", "code-light-200"))
+            assertEquals(3, Collections.frequency(words(page, 1, OcrEngine.FAST), "}"), page);
+        for (String page : List.of("article-dark-150", "article-light-150"))
+            assertTrue(words(page, 1, OcrEngine.FAST).contains("“"), page);
     }
 
     /** The font of the page draws I and l the same. */
