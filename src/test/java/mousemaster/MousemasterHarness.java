@@ -587,11 +587,12 @@ class MousemasterHarness {
                 keyReachedApp(keyEvent.key(), keyEvent.isPress());
             }
         ModeController modeController = modeController();
+        hintManager.completePendingUiHintQuery();
+        macroPlayer.update();
+        keyboardManager.update(delta);
         keyboardManager.switchModeAfterUnhandledKey();
         modeController.update(delta);
         keyboardManager.runEntryCombos();
-        macroPlayer.update();
-        keyboardManager.update(delta);
         mouseManager.update();
         hintManager.update(delta);
         modeController.updateBuiltInVirtualKeys();

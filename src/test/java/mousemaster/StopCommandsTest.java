@@ -117,11 +117,12 @@ class StopCommandsTest {
 
     private void tick() {
         now = now.plusMillis(10);
+        hintManager.completePendingUiHintQuery();
+        macroPlayer.update();
+        keyboardManager.update(0.01);
         keyboardManager.switchModeAfterUnhandledKey();
         modeController.update(0.01);
         keyboardManager.runEntryCombos();
-        macroPlayer.update();
-        keyboardManager.update(0.01);
         mouseManager.update();
         hintManager.update(0.01);
     }

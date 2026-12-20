@@ -469,11 +469,13 @@ public class KeyboardManager {
     }
 
     private void replayKeyEvent(KeyEvent keyEvent, boolean waitsForMacroMovesToOs) {
-        switchModeAfterUnhandledKey();
-        runEntryCombos();
-        // Replayed key events come in one tick, the keys of the keyboard in several: each one
-        // sees what the ones before it changed.
-        modeController.updateBuiltInVirtualKeys();
+        clock.runAt(keyEvent.time(), () -> {
+            switchModeAfterUnhandledKey();
+            runEntryCombos();
+            // Replayed key events come in one tick, the keys of the keyboard in several: each
+            // one sees what the ones before it changed.
+            modeController.updateBuiltInVirtualKeys();
+        });
         boolean deferred = waitsForMacroMovesToOs && macroPlayer.osMovesWaiting();
         boolean eaten = processKeyEvent(keyEvent);
         if (eaten) {

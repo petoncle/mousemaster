@@ -84,16 +84,9 @@ public class Mousemaster {
             platform.pumpEvents();
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
-            keyboardManager.switchModeAfterUnhandledKey();
-            modeController.update(delta);
-            keyboardManager.runEntryCombos();
-            timeAfterOp = System.nanoTime();
-            long modeControllerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
-            // Macros and timed keys run before the moves: a move starts and stops at the time
-            // of its key.
-            platform.pumpEvents();
-            timeBeforeOp = System.nanoTime();
-            pumpEventsNanos += timeBeforeOp - timeAfterOp;
+            hintManager.completePendingUiHintQuery();
+            // Macros and timed keys run before what runs at the time of the frame: a move starts
+            // and stops at the time of its key.
             macroPlayer.update();
             timeAfterOp = System.nanoTime();
             long macroPlayerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
@@ -106,6 +99,12 @@ public class Mousemaster {
             platform.pumpEvents();
             timeBeforeOp = System.nanoTime();
             pumpEventsNanos += timeBeforeOp - timeAfterOp;
+            keyboardManager.switchModeAfterUnhandledKey();
+            modeController.update(delta);
+            keyboardManager.runEntryCombos();
+            timeAfterOp = System.nanoTime();
+            long modeControllerDuration = (long) ((timeAfterOp - timeBeforeOp) / 1e6);
+            timeBeforeOp = timeAfterOp;
             mouseManager.update();
             hintManager.update(delta);
             timeAfterOp = System.nanoTime();

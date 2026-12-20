@@ -127,11 +127,12 @@ class MacroModeSwitchTest {
             nanoTime += Duration.ofMillis(16).toNanos();
             now = now.plusMillis(16);
             animationPlayer.update(nanoTime);
+            hintManager.completePendingUiHintQuery();
+            macroPlayer.update();
+            keyboardManager.update(0.016);
             keyboardManager.switchModeAfterUnhandledKey();
             modeController.update(0.016);
             keyboardManager.runEntryCombos();
-            macroPlayer.update();
-            keyboardManager.update(0.016);
             mouseManager.update();
             hintManager.update(0.016);
             modeController.updateBuiltInVirtualKeys();

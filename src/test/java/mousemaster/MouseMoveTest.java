@@ -66,14 +66,25 @@ class MouseMoveTest {
     }
 
     private static Point animatedMoveEnd(Duration turnDuration) throws IOException {
-        MousemasterHarness harness = harness(turnDuration, "idle-mode.mouse.acceleration=3000",
-                "grow-animation.duration-millis=100", "idle-mode.start.grow-animation=+f20",
-                "idle-mode.indicator.enabled=true",
-                "idle-mode.indicator.size=26 | _{growanimation} -> 30");
+        MousemasterHarness harness = harness(turnDuration, growAnimationProperties());
         long turnMillis = turnDuration.toMillis();
         harness.keys("f20 wait-" + (96 - turnMillis) + " +l wait-" + (304 - turnMillis) +
                      " -l wait-1000");
         return harness.mouse();
+    }
+
+    @Test
+    void aPlayedKeyKeepsItsTimeWhenAnAnimationEndsInItsTurn() throws IOException {
+        assertSameMouseAt16And1MsTurns(1296, growAnimationProperties(
+                "idle-mode.macro.move=+f24 -> f20 wait-150 #l wait-300 ~l"));
+    }
+
+    @Test
+    void aPlayedKeyKeepsItsTimeAfterAPlayedKeyThatChangesTheMode() throws IOException {
+        assertSameMouseAt16And1MsTurns(1296, "idle-mode.mouse.acceleration=3000",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.fill-color=#FF0000 | _{f19} -> #00FF00",
+                "idle-mode.macro.move=+f24 -> wait-5 #f19 wait-1 #l wait-300 ~l ~f19");
     }
 
     @Test
@@ -95,6 +106,44 @@ class MouseMoveTest {
         assertEquals(new Point(1, 500), harness.mouse());
     }
 
+    @Test
+    void aModeChangeThatLeavesAHeldKeyUnhandledSwitchesTheModeAtItsTime() throws IOException {
+        assertSameMouseAt16And1MsTurns(496, "idle-mode.to.first-mode=_{x} +a",
+                "first-mode.mode-after-unhandled-key-press=second-mode",
+                "second-mode.mouse=idle-mode.mouse",
+                "second-mode.start-move.right=+isenteringmode",
+                "idle-mode.macro.play=+f24 -> wait-5 #x wait-1 #a");
+    }
+
+    @Test
+    void aWaitThatLeavesAHeldKeyUnhandledSwitchesTheModeAtItsEnd() throws IOException {
+        assertSameMouseAt16And1MsTurns(496, "idle-mode.to.first-mode=_{x} +a-5",
+                "first-mode.mode-after-unhandled-key-press=second-mode",
+                "second-mode.mouse=idle-mode.mouse",
+                "second-mode.start-move.right=+isenteringmode",
+                "idle-mode.macro.play=+f24 -> wait-5 #x wait-1 #a");
+    }
+
+    /** The wait of the first mode would end 3 ms after x. */
+    @Test
+    void anUnhandledKeySwitchesTheModeBeforeALaterWaitEnds() throws IOException {
+        MousemasterHarness harness = harness(Duration.ofMillis(16),
+                "idle-mode.to.first-mode=+a", "first-mode.nudge.right=wait-5",
+                "first-mode.mode-after-unhandled-key-press=second-mode",
+                "second-mode.to.idle-mode=+b", "idle-mode.macro.play=+f24 -> a wait-2 #x");
+        harness.keys("+f24 wait-300");
+        assertEquals("second-mode", harness.modeName());
+        assertEquals(new Point(0, 500), harness.mouse());
+    }
+
+    @Test
+    void aPlayedKeyAfterAnUnhandledKeyRunsInTheModeAfterIt() throws IOException {
+        assertSameMouseAt16And1MsTurns(496, "idle-mode.to.first-mode=+a",
+                "first-mode.mode-after-unhandled-key-press=second-mode",
+                "second-mode.mouse=idle-mode.mouse", "second-mode.start-move.right=+l",
+                "idle-mode.macro.play=+f24 -> a wait-5 x wait-1 #l");
+    }
+
     private static void assertSameMouseAt16And1MsTurns(int millis, String... properties)
             throws IOException {
         Point mouse = mouseAt(Duration.ofMillis(16), millis, properties);
@@ -108,6 +157,15 @@ class MouseMoveTest {
         MousemasterHarness harness = harness(turnDuration, properties);
         harness.keys("wait-96 +f24 wait-" + (millis - 96 - turnDuration.toMillis()));
         return harness.mouse();
+    }
+
+    private static String[] growAnimationProperties(String... properties) {
+        List<String> lines = new ArrayList<>(List.of("idle-mode.mouse.acceleration=3000",
+                "grow-animation.duration-millis=100", "idle-mode.start.grow-animation=+f20",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{growanimation} -> 30"));
+        lines.addAll(List.of(properties));
+        return lines.toArray(String[]::new);
     }
 
     private static MousemasterHarness harness(Duration turnDuration, String... properties)

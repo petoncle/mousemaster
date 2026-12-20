@@ -143,11 +143,12 @@ class CommandsDuringAJumpTest {
     /** One iteration of the main loop: the platform reports the move after the managers ran. */
     private void tick() {
         now = now.plusMillis(10);
+        hintManager.completePendingUiHintQuery();
+        macroPlayer.update();
+        keyboardManager.update(0.01);
         keyboardManager.switchModeAfterUnhandledKey();
         modeController.update(0.01);
         keyboardManager.runEntryCombos();
-        macroPlayer.update();
-        keyboardManager.update(0.01);
         mouseManager.update();
         hintManager.update(0.01);
         if (mouseMove != null) {

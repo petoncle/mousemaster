@@ -51,7 +51,6 @@ public class ModeController {
     }
 
     public void update(double delta) {
-        hintManager.completePendingUiHintQuery();
         Mode mutatedMode =
                 animationPlayer.animate(comboWatcher.getMutatedMode(), "hideCursor");
         updateBuiltInVirtualKeys();
