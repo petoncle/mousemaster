@@ -67,7 +67,7 @@ public class KeyRepeat {
         repeating = true;
         comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_KEY_REPEATING, true);
         comboWatcher.refreshPendingPreconditionOnlyMutations();
-        if (!comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, key)).handled())
+        if (!comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(lastPressTime, key)).handled())
             reset();
     }
 

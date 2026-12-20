@@ -503,9 +503,11 @@ public class KeyboardManager {
         }
     }
 
-    /** Returns whether the key event is eaten. */
+    /** Returns whether the key event is eaten. The repeats that are due before the key run
+     *  first. */
     private boolean processKeyEvent(KeyEvent keyEvent) {
         return clock.getAt(keyEvent.time(), () -> {
+            keyRepeat.update();
             boolean osAutoRepeat = keyEvent.isPress() &&
                                    currentlyPressedKeys.containsKey(keyEvent.key());
             lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;

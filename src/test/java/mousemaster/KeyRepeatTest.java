@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -114,6 +115,21 @@ class KeyRepeatTest {
         MousemasterHarness harness = open("idle-mode.key-repeat.enabled=true",
                 "idle-mode.nudge.right=+l", "idle-mode.macro.hold=+f13 -> #l wait-750 ~l");
         assertEquals(4, nudgedDistance(harness, "f13 wait-1000"));
+    }
+
+    /** l repeats at 500 ms, just before its release. The recording turns every millisecond, and
+     *  the play every 16 ms. */
+    @Test
+    void aPlayRepeatsAHeldKeyAsOftenAsItsRecording() throws IOException {
+        MousemasterHarness harness = open("idle-mode.key-repeat.enabled=true",
+                "idle-mode.nudge.right=+l",
+                "idle-mode.start-recording.macro-register=+f21",
+                "idle-mode.stop-recording.macro-register=+f22",
+                "idle-mode.play.macro-register=+f23");
+        harness.setTurnDuration(Duration.ofMillis(1));
+        assertEquals(2, nudgedDistance(harness, "f21 +l wait-504 -l f22"));
+        harness.setTurnDuration(Duration.ofMillis(16));
+        assertEquals(2, nudgedDistance(harness, "f23 wait-1500"));
     }
 
     @Test
