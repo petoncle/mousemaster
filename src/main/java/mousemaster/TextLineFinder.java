@@ -33,6 +33,8 @@ public final class TextLineFinder {
     private static final int minimumPaneAspectRatio = 2;
     private static final int minimumPaneToInnerComponentHeightRatio = 2;
     private static final double minimumPaneEnclosedPercent = 0.15;
+    /** The ink detector marks one row where a background meets the background under it. */
+    private static final int backgroundEdgeRowCount = 1;
     private static final double minimumNarrowerPieceXOverlapPercent = 0.5;
     private static final double maximumStackedSizePercent = 0.6;
     private static final double maximumStackGapToLargerPieceHeightRatio = 0.3;
@@ -213,20 +215,27 @@ public final class TextLineFinder {
     private boolean isPane(Rectangle component, List<Rectangle> sortedComponents) {
         if (component.height() < minimumPaneHeight)
             return false;
-        int[] innerComponentHeights =
-                innerComponents(component, sortedComponents)
-                        .stream()
-                        .mapToInt(Rectangle::height)
-                        .filter(innerComponentHeight -> innerComponentHeight >=
-                                Math.max(minimumGlyphHeight,
-                                        minimumInnerComponentHeightPercent * component.height()))
-                        .toArray();
+        int[] innerComponentHeights = tallInnerComponents(component, sortedComponents)
+                .stream()
+                .mapToInt(Rectangle::height)
+                .toArray();
         return innerComponentHeights.length >= 2 &&
                (component.width() >= minimumPaneAspectRatio * component.height() ||
                 component.height() >= minimumPaneToInnerComponentHeightRatio *
                                       Arrays.stream(innerComponentHeights).max().getAsInt()) &&
                (enclosedPercent(component) >= minimumPaneEnclosedPercent ||
                 inkedPixelRowPercent(component, component.y()) >= minimumBorderEdgeInkPercent);
+    }
+
+    /** The inner components that are not marks, as a dot or a dash. */
+    private static List<Rectangle> tallInnerComponents(Rectangle component,
+                                                       List<Rectangle> sortedComponents) {
+        return innerComponents(component, sortedComponents)
+                .stream()
+                .filter(innerComponent -> innerComponent.height() >=
+                        Math.max(minimumGlyphHeight,
+                                minimumInnerComponentHeightPercent * component.height()))
+                .toList();
     }
 
     private static List<Rectangle> innerComponents(Rectangle component,
@@ -313,14 +322,25 @@ public final class TextLineFinder {
     }
 
     /** A letter can touch the edge of a highlight around a word. A pane two letters tall or more,
-     *  as a card, holds pictures that touch its edges. */
+     *  or with more than one row inside, as a card, holds pictures that touch its edges. */
     private List<Rectangle> piecesTouchingFillEdges(Rectangle component,
                                                     List<Rectangle> sortedComponents) {
-        List<Rectangle> innerComponents = innerComponents(component, sortedComponents);
+        List<Rectangle> tallInnerComponents = tallInnerComponents(component, sortedComponents);
+        if (tallInnerComponents.isEmpty())
+            return List.of();
         int tallestInnerComponentHeight =
-                innerComponents.stream().mapToInt(Rectangle::height).max().getAsInt();
+                tallInnerComponents.stream().mapToInt(Rectangle::height).max().getAsInt();
+        int lowestInnerComponentTop =
+                tallInnerComponents.stream().mapToInt(Rectangle::y).max().getAsInt();
+        int highestInnerComponentBottom =
+                tallInnerComponents.stream()
+                                   .mapToInt(innerComponent -> innerComponent.y() +
+                                                               innerComponent.height())
+                                   .min()
+                                   .getAsInt();
         if (component.height() >=
-            minimumPaneToInnerComponentHeightRatio * tallestInnerComponentHeight)
+            minimumPaneToInnerComponentHeightRatio * tallestInnerComponentHeight ||
+            lowestInnerComponentTop >= highestInnerComponentBottom)
             return List.of();
         DesktopCapture capture =
                 new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
@@ -337,20 +357,18 @@ public final class TextLineFinder {
                             TextBlock.color(capture, component.x() + x, component.y() + y),
                             fillColor, backgroundColor))
                     Dilation.set(pieceInk, componentWords, x, y);
-        int innerTop = innerComponents.stream().mapToInt(Rectangle::y).min().getAsInt();
-        int innerBottom = innerComponents.stream()
-                                         .mapToInt(inner -> inner.y() + inner.height())
-                                         .max()
-                                         .getAsInt();
+        List<Rectangle> innerComponents = innerComponents(component, sortedComponents);
         List<Rectangle> touchingPieces = new ArrayList<>();
         for (Rectangle pieceComponent : ConnectedComponentFinder.boundingBoxes(pieceInk,
                 component.width(), component.height(), 1)) {
             Rectangle piece = new Rectangle(component.x() + pieceComponent.x(),
                     component.y() + pieceComponent.y(), pieceComponent.width(),
                     pieceComponent.height());
-            // The edge of a drawn border is outside the inner letters.
-            if (piece.y() >= innerTop && piece.y() + piece.height() <= innerBottom &&
-                innerComponents.stream().noneMatch(inner -> inner.contains(piece)) &&
+            // A bar at the edge of a box reaches its top and its bottom, and a letter does not.
+            boolean bar = piece.y() <= component.y() + backgroundEdgeRowCount &&
+                          piece.y() + piece.height() >=
+                          component.y() + component.height() - backgroundEdgeRowCount;
+            if (!bar && innerComponents.stream().noneMatch(inner -> inner.contains(piece)) &&
                 isGlyphPiece(piece, sortedComponents))
                 touchingPieces.add(piece);
         }

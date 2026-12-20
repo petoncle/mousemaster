@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextLineFinderTest {
 
@@ -86,9 +87,14 @@ class TextLineFinderTest {
         for (int x = 20; x <= 64; x += 11)
             letter(x, 31, 9, 13);
         highlight(84, 26, 70, 23);
-        for (int x : new int[]{84, 96, 108, 120, 132, 145})
-            letter(x, 31, 9, 13);
-        assertEquals(List.of(new Rectangle(20, 31, 134, 13)), linesFromTop());
+        // The letters at the edges are taller than the letters between them, as in "Jonathan".
+        letter(84, 29, 9, 15);
+        letter(96, 34, 9, 10);
+        letter(108, 31, 9, 13);
+        letter(120, 34, 9, 10);
+        letter(132, 34, 9, 10);
+        letter(145, 29, 9, 15);
+        assertEquals(List.of(new Rectangle(20, 29, 134, 15)), linesFromTop());
     }
 
     @Test
@@ -100,6 +106,20 @@ class TextLineFinderTest {
         for (int x : new int[]{90, 102, 114, 126, 145})
             letter(x, 31, 9, 13);
         assertEquals(List.of(new Rectangle(20, 31, 134, 13)), linesFromTop());
+    }
+
+    @Test
+    void aPictureAtTheEdgeOfACardIsNotALetter() {
+        highlight(60, 10, 90, 44);
+        letter(66, 16, 24, 32);
+        for (int x : new int[]{96, 108, 120}) {
+            letter(x, 16, 9, 10);
+            letter(x, 36, 9, 10);
+        }
+        Rectangle picture = new Rectangle(140, 28, 10, 6);
+        fill(picture.x(), picture.y(), picture.width(), picture.height());
+        assertTrue(linesFromTop().stream()
+                                 .allMatch(line -> line.intersection(picture).isEmpty()));
     }
 
     private List<Rectangle> linesFromTop() {
