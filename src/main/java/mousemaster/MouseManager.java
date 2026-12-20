@@ -413,6 +413,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void moveTo(int x, int y) {
+        updateMoves();
         Point position = mover.moveTo(x, y,
                 screenManager.nearestScreenContaining(x, y).scale());
         if (position == null)
@@ -421,6 +422,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     }
 
     public void moveImmediatelyTo(int x, int y) {
+        updateMoves();
         mouseController.beginMove();
         mouseController.synchronousMoveTo(x, y);
         // The platform reports the move later: a move back before then is not one to skip.

@@ -74,6 +74,12 @@ class MouseMoveTest {
     }
 
     @Test
+    void aJumpStartsAtTheTimeOfItsKey() throws IOException {
+        assertSameMouseAt16And1MsTurns(272, "idle-mode.mouse.smooth-jump-velocity=1000",
+                "idle-mode.move-to.overlay-center=+c", "idle-mode.macro.jump=+f24 -> wait-5 c");
+    }
+
+    @Test
     void aPlayedKeyKeepsItsTimeWhenAnAnimationEndsInItsTurn() throws IOException {
         assertSameMouseAt16And1MsTurns(1296, growAnimationProperties(
                 "idle-mode.macro.move=+f24 -> f20 wait-150 #l wait-300 ~l"));
