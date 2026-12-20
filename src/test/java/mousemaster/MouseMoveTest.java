@@ -1,0 +1,95 @@
+package mousemaster;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class MouseMoveTest {
+
+    @Test
+    void aHoldMovesTheMouseAsFarAtAnyFrameRate() throws IOException {
+        assertEquals(holdEnd(Duration.ofMillis(16)), holdEnd(Duration.ofMillis(5)));
+    }
+
+    /** l is held 480 ms: its release takes a turn after the wait. */
+    private static Point holdEnd(Duration turnDuration) throws IOException {
+        MousemasterHarness harness =
+                harness(turnDuration, "idle-mode.mouse.deceleration=10");
+        harness.keys("+l wait-" + (480 - turnDuration.toMillis()) + " -l wait-1000");
+        return harness.mouse();
+    }
+
+    /** l moves the mouse at 2000 px/s: its release leaves 200 px to go. */
+    @Test
+    void aDecelerationEndsWithItsLastPixel() throws IOException {
+        MousemasterHarness harness = decelerationHarness();
+        harness.keys("+l wait-1000 -l wait-2000");
+        double endX = harness.mouse().x();
+        harness = decelerationHarness();
+        harness.keys("+l wait-1000 -l");
+        while (harness.mouse().x() != endX)
+            harness.keys("wait-1");
+        harness.keys("f20");
+        assertEquals("still-mode", harness.modeName());
+    }
+
+    private static MousemasterHarness decelerationHarness() throws IOException {
+        return harness(Duration.ofMillis(16), "idle-mode.mouse.deceleration=10",
+                "idle-mode.to.still-mode=^{ismoving} +f20", "still-mode.to.idle-mode=+f21");
+    }
+
+    @Test
+    void aDiagonalMoveMovesEachAxisAsFarAtAnyFrameRate() throws IOException {
+        assertEquals(diagonalEnd(Duration.ofMillis(16)), diagonalEnd(Duration.ofMillis(1)));
+    }
+
+    /** k is pressed 16 ms before l, and each key takes a turn. */
+    private static Point diagonalEnd(Duration turnDuration) throws IOException {
+        MousemasterHarness harness = harness(turnDuration, "idle-mode.mouse.acceleration=3000");
+        long turnMillis = turnDuration.toMillis();
+        harness.keys("+k wait-" + (16 - turnMillis) + " +l wait-" + (192 - turnMillis) +
+                     " -k wait-" + (96 - turnMillis) + " -l wait-1000");
+        return harness.mouse();
+    }
+
+    /** The animation ends 4 ms after the press of l, or at the next turn. */
+    @Test
+    void aModeChangeKeepsTheSpeedOfAMove() throws IOException {
+        assertEquals(animatedMoveEnd(Duration.ofMillis(16)),
+                animatedMoveEnd(Duration.ofMillis(1)));
+    }
+
+    private static Point animatedMoveEnd(Duration turnDuration) throws IOException {
+        MousemasterHarness harness = harness(turnDuration, "idle-mode.mouse.acceleration=3000",
+                "grow-animation.duration-millis=100", "idle-mode.start.grow-animation=+f20",
+                "idle-mode.indicator.enabled=true",
+                "idle-mode.indicator.size=26 | _{growanimation} -> 30");
+        long turnMillis = turnDuration.toMillis();
+        harness.keys("f20 wait-" + (96 - turnMillis) + " +l wait-" + (304 - turnMillis) +
+                     " -l wait-1000");
+        return harness.mouse();
+    }
+
+    private static MousemasterHarness harness(Duration turnDuration, String... properties)
+            throws IOException {
+        List<String> lines = new ArrayList<>(List.of(
+                "idle-mode.start-move.right=+l",
+                "idle-mode.stop-move.right=-l",
+                "idle-mode.start-move.down=+k",
+                "idle-mode.stop-move.down=-k",
+                "idle-mode.mouse.initial-velocity=100",
+                "idle-mode.mouse.max-velocity=2000"));
+        lines.addAll(List.of(properties));
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(lines), List.of());
+        harness.setTurnDuration(turnDuration);
+        harness.moveMouse(0, 500);
+        return harness;
+    }
+
+}

@@ -18,6 +18,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
     private boolean leftJustPressed, middleJustPressed, rightJustPressed;
     private long sentButtonEventCount;
     private double wheelDuration;
+    private double wheelDeltaDistance;
     private final Deque<Boolean> xWheelForwardStack = new ArrayDeque<>();
     private final Deque<Boolean> yWheelForwardStack = new ArrayDeque<>();
 
@@ -40,6 +41,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
         leftPressing = middlePressing = rightPressing = false;
         leftJustPressed = middleJustPressed = rightJustPressed = false;
         wheelDuration = 0;
+        wheelDeltaDistance = 0;
         xWheelForwardStack.clear();
         yWheelForwardStack.clear();
         wheelDecelerating = false;
@@ -86,7 +88,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
             mouseController.beginMove();
         else
             mouseController.endMove();
-        Point move = mover.move(delta);
+        Offset move = mover.move(delta);
         if (move != null)
             mouseController.moveBy(move.x() > 0, Math.abs(move.x()), move.y() > 0,
                     Math.abs(move.y()));
@@ -96,9 +98,9 @@ public class MouseManager implements ModeListener, MousePositionListener {
             mover.moved((int) jump.x(), (int) jump.y());
         }
         if (activelyWheeling()) {
+            wheelDeltaDistance += Mover.distance(wheel.velocity(), wheelDuration + delta) -
+                                  Mover.distance(wheel.velocity(), wheelDuration);
             wheelDuration += delta;
-            double wheelVelocity = Mover.velocity(wheel.velocity(), wheelDuration);
-            double deltaDistance = wheelVelocity * delta;
             // Save direction for potential deceleration.
             lastWheelXActive = !xWheelForwardStack.isEmpty();
             if (lastWheelXActive)
@@ -106,25 +108,27 @@ public class MouseManager implements ModeListener, MousePositionListener {
             lastWheelYActive = !yWheelForwardStack.isEmpty();
             if (lastWheelYActive)
                 lastWheelYForward = yWheelForwardStack.peek();
+            long deltaDistance = (long) wheelDeltaDistance;
+            wheelDeltaDistance -= deltaDistance;
             if (!xWheelForwardStack.isEmpty())
                 mouseController.wheelHorizontallyBy(xWheelForwardStack.peek(), deltaDistance);
             if (!yWheelForwardStack.isEmpty())
                 mouseController.wheelVerticallyBy(yWheelForwardStack.peek(), deltaDistance);
         }
         else if (wheelDecelerating) {
+            double remainingDistance = Mover.remainingDecelerationDistance(wheel.velocity(),
+                    wheelVelocityAtDecelerationStart, wheelDecelerationDuration + delta);
+            wheelDeltaDistance += Mover.remainingDecelerationDistance(wheel.velocity(),
+                    wheelVelocityAtDecelerationStart, wheelDecelerationDuration) -
+                                  remainingDistance;
             wheelDecelerationDuration += delta;
-            double velocity = Mover.decelerationVelocity(wheel.velocity(),
-                    wheelVelocityAtDecelerationStart, wheelDecelerationDuration);
-            double deltaDistance = velocity * delta;
-            if (deltaDistance < 1) {
-                wheelDecelerating = false;
-            }
-            else {
-                if (wheelDecelerateXActive)
-                    mouseController.wheelHorizontallyBy(wheelDecelerateXForward, deltaDistance);
-                if (wheelDecelerateYActive)
-                    mouseController.wheelVerticallyBy(wheelDecelerateYForward, deltaDistance);
-            }
+            wheelDecelerating = remainingDistance != 0;
+            long deltaDistance = (long) wheelDeltaDistance;
+            wheelDeltaDistance = wheelDecelerating ? wheelDeltaDistance - deltaDistance : 0;
+            if (wheelDecelerateXActive)
+                mouseController.wheelHorizontallyBy(wheelDecelerateXForward, deltaDistance);
+            if (wheelDecelerateYActive)
+                mouseController.wheelVerticallyBy(wheelDecelerateYForward, deltaDistance);
         }
     }
 
@@ -136,7 +140,8 @@ public class MouseManager implements ModeListener, MousePositionListener {
             return;
         }
         double velocity = Mover.velocity(wheel.velocity(), wheelDuration);
-        if (velocity <= 0)
+        wheelDuration = 0;
+        if (Mover.remainingDecelerationDistance(wheel.velocity(), velocity, 0) == 0)
             return;
         wheelDecelerating = true;
         wheelDecelerationDuration = 0;
@@ -145,7 +150,6 @@ public class MouseManager implements ModeListener, MousePositionListener {
         wheelDecelerateXForward = lastWheelXForward;
         wheelDecelerateYActive = lastWheelYActive;
         wheelDecelerateYForward = lastWheelYForward;
-        wheelDuration = 0;
     }
 
     private void cancelWheelDeceleration() {
@@ -154,6 +158,7 @@ public class MouseManager implements ModeListener, MousePositionListener {
         wheelDecelerating = false;
         wheelDecelerationDuration = 0;
         wheelDuration = Mover.inverseVelocityDuration(wheel.velocity(), currentVelocity);
+        wheelDeltaDistance = 0;
     }
 
     public void startMoveUp() {
@@ -404,7 +409,8 @@ public class MouseManager implements ModeListener, MousePositionListener {
         if (mover.jumping() && !newMode.mouse().smoothJumpEnabled())
             moveImmediatelyTo(mover.jumpEndX(), mover.jumpEndY());
         mover.modeChanged(newMode.mouse());
-        if (wheel != null && wheelDuration != 0 && activelyWheeling()) {
+        if (wheel != null && wheelDuration != 0 && activelyWheeling() &&
+            !newMode.wheel().velocity().equals(wheel.velocity())) {
             double wheelVelocity = Mover.velocity(wheel.velocity(), wheelDuration);
             wheelDuration = Mover.inverseVelocityDuration(newMode.wheel().velocity(), wheelVelocity);
         }

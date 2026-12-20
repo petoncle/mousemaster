@@ -64,6 +64,7 @@ class MousemasterHarness {
     private Duration scanDuration = Duration.ZERO;
     private final List<SlowScan> slowScans = new ArrayList<>();
     private Duration captureDuration = Duration.ZERO;
+    private Duration turnDuration = Duration.ofMillis(16);
     private final List<SlowCapture> slowCaptures = new ArrayList<>();
 
     /** A scan that the hint manager sees end once the harness reaches its end time. */
@@ -292,6 +293,10 @@ class MousemasterHarness {
 
     void setCaptureDuration(Duration captureDuration) {
         this.captureDuration = captureDuration;
+    }
+
+    void setTurnDuration(Duration turnDuration) {
+        this.turnDuration = turnDuration;
     }
 
     void setScansFail(boolean scansFail) {
@@ -556,7 +561,7 @@ class MousemasterHarness {
     /** The order of Mousemaster.run. */
     private void turn(List<KeyEvent> keyEvents) {
         // The loop turns every 1 ms while a macro plays the moves of a parallel.
-        long turnMillis = macroPlayer.playingParallel() ? 1 : 16;
+        long turnMillis = macroPlayer.playingParallel() ? 1 : turnDuration.toMillis();
         double delta = turnMillis / 1000d;
         now = now.plusMillis(turnMillis);
         for (SlowScan slowScan : List.copyOf(slowScans)) {

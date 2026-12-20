@@ -308,6 +308,25 @@ class ScrollSequenceTest {
     }
 
     @Test
+    void aHoldScrollsAsFarAtAnyFrameRate() throws IOException {
+        assertEquals(holdUnitCount(Duration.ofMillis(16)), holdUnitCount(Duration.ofMillis(5)));
+    }
+
+    /** d is held 480 ms: its release takes a turn after the wait. */
+    private static int holdUnitCount(Duration turnDuration) throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.start-wheel.down=+d",
+                        "idle-mode.stop-wheel.down=-d",
+                        "idle-mode.wheel.initial-velocity=100",
+                        "idle-mode.wheel.max-velocity=2000",
+                        "idle-mode.wheel.deceleration=10")), List.of());
+        harness.setTurnDuration(turnDuration);
+        harness.keys("+d wait-" + (480 - turnDuration.toMillis()) + " -d wait-1000");
+        return harness.wheelUnitCounts().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    @Test
     void aNudgeByAreaWithoutAnOverlaySendsNoWheelEvent() throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.wheel.nudge-unit=area",

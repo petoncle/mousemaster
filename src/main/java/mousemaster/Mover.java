@@ -61,11 +61,12 @@ public class Mover {
         return !xMoveForwardStack.isEmpty() || !yMoveForwardStack.isEmpty();
     }
 
-    /** The distance to move by in this frame, or null when it does not move. */
-    public Point move(double delta) {
+    /** The offset to move by in this frame, or null when it does not move. */
+    public Offset move(double delta) {
         if (activelyMoving()) {
+            double moveDistance = distance(configuration.velocity(), moveDuration + delta) -
+                                  distance(configuration.velocity(), moveDuration);
             moveDuration += delta;
-            double moveVelocity = moveVelocity();
             // Save direction for potential deceleration.
             lastMoveXActive = !xMoveForwardStack.isEmpty();
             if (lastMoveXActive)
@@ -73,64 +74,60 @@ public class Mover {
             lastMoveYActive = !yMoveForwardStack.isEmpty();
             if (lastMoveYActive)
                 lastMoveYForward = yMoveForwardStack.peek();
-            boolean deltaBigEnough;
             if (!xMoveForwardStack.isEmpty() && !yMoveForwardStack.isEmpty()) {
-                deltaDistanceX += moveVelocity * delta / Math.sqrt(2);
-                deltaDistanceY += moveVelocity * delta / Math.sqrt(2);
-                deltaBigEnough = deltaDistanceX >= 1 && deltaDistanceY >= 1;
+                deltaDistanceX += moveDistance / Math.sqrt(2);
+                deltaDistanceY += moveDistance / Math.sqrt(2);
             }
             else if (!xMoveForwardStack.isEmpty()) {
-                deltaDistanceX += moveVelocity * delta;
+                deltaDistanceX += moveDistance;
                 deltaDistanceY = 0;
-                deltaBigEnough = deltaDistanceX >= 1;
             }
             else {
                 deltaDistanceX = 0;
-                deltaDistanceY += moveVelocity * delta;
-                deltaBigEnough = deltaDistanceY >= 1;
+                deltaDistanceY += moveDistance;
             }
-            if (deltaBigEnough && !jumping)
-                return distance(!xMoveForwardStack.isEmpty() && xMoveForwardStack.peek(),
+            if (!jumping)
+                return pollWholePixelOffset(
+                        !xMoveForwardStack.isEmpty() && xMoveForwardStack.peek(),
                         !yMoveForwardStack.isEmpty() && yMoveForwardStack.peek());
         }
         else if (decelerating) {
+            double remainingDistance = remainingDecelerationDistance(configuration.velocity(),
+                    velocityAtDecelerationStart, decelerationDuration + delta);
+            double moveDistance = remainingDecelerationDistance(configuration.velocity(),
+                    velocityAtDecelerationStart, decelerationDuration) - remainingDistance;
             decelerationDuration += delta;
-            double velocity = decelerationVelocity(configuration.velocity(),
-                    velocityAtDecelerationStart, decelerationDuration);
-            if (velocity < 1) {
-                decelerating = false;
-                deltaDistanceX = deltaDistanceY = 0;
+            decelerating = remainingDistance != 0;
+            if (decelerateXActive && decelerateYActive) {
+                deltaDistanceX += moveDistance / Math.sqrt(2);
+                deltaDistanceY += moveDistance / Math.sqrt(2);
+            }
+            else if (decelerateXActive) {
+                deltaDistanceX += moveDistance;
+                deltaDistanceY = 0;
             }
             else {
-                boolean deltaBigEnough;
-                if (decelerateXActive && decelerateYActive) {
-                    deltaDistanceX += velocity * delta / Math.sqrt(2);
-                    deltaDistanceY += velocity * delta / Math.sqrt(2);
-                    deltaBigEnough = deltaDistanceX >= 1 && deltaDistanceY >= 1;
-                }
-                else if (decelerateXActive) {
-                    deltaDistanceX += velocity * delta;
-                    deltaDistanceY = 0;
-                    deltaBigEnough = deltaDistanceX >= 1;
-                }
-                else {
-                    deltaDistanceX = 0;
-                    deltaDistanceY += velocity * delta;
-                    deltaBigEnough = deltaDistanceY >= 1;
-                }
-                if (deltaBigEnough && !jumping)
-                    return distance(decelerateXActive && decelerateXForward,
-                            decelerateYActive && decelerateYForward);
+                deltaDistanceX = 0;
+                deltaDistanceY += moveDistance;
             }
+            Offset offset = jumping ? null :
+                    pollWholePixelOffset(decelerateXActive && decelerateXForward,
+                            decelerateYActive && decelerateYForward);
+            if (!decelerating)
+                deltaDistanceX = deltaDistanceY = 0;
+            return offset;
         }
         return null;
     }
 
-    private Point distance(boolean xForward, boolean yForward) {
-        Point distance = new Point(xForward ? deltaDistanceX : -deltaDistanceX,
-                yForward ? deltaDistanceY : -deltaDistanceY);
-        deltaDistanceX = deltaDistanceY = 0;
-        return distance;
+    private Offset pollWholePixelOffset(boolean xForward, boolean yForward) {
+        int distanceX = (int) deltaDistanceX;
+        int distanceY = (int) deltaDistanceY;
+        if (distanceX == 0 && distanceY == 0)
+            return null;
+        deltaDistanceX -= distanceX;
+        deltaDistanceY -= distanceY;
+        return new Offset(xForward ? distanceX : -distanceX, yForward ? distanceY : -distanceY);
     }
 
     /** The position of the jump in this frame, or null when it does not move. */
@@ -186,14 +183,50 @@ public class Mover {
         return velocity(configuration.velocity(), moveDuration);
     }
 
-    static double velocity(VelocityConfiguration config, double duration) {
-        double maxVelocity = config.maxVelocity();
-        double initialVelocity = config.initialVelocity();
+    static double distance(VelocityConfiguration velocityConfiguration, double duration) {
+        double maxVelocity = velocityConfiguration.maxVelocity();
+        double initialVelocity = velocityConfiguration.initialVelocity();
+        double acceleration = velocityConfiguration.acceleration();
+        if (initialVelocity >= maxVelocity)
+            return maxVelocity * duration;
+        if (acceleration <= 0)
+            return initialVelocity * duration;
+        double range = maxVelocity - initialVelocity;
+        double T = switch (velocityConfiguration.accelerationEasing()) {
+            case Easing.Polynomial p -> Math.pow(range / acceleration, 1 / p.exponent());
+            case Easing.Logarithmic l -> Math.exp(range / acceleration) - 1;
+            case Easing.Exponential e -> Math.log(1 + range / acceleration);
+            case Easing.Smoothstep s -> range / acceleration;
+            case Easing.Smootherstep s -> range / acceleration;
+            case Easing.ExponentialOut e -> range / acceleration;
+            case Easing.Step s -> range / acceleration;
+        };
+        double t = Math.min(duration, T);
+        double u = t / T;
+        double accelerationDistance = switch (velocityConfiguration.accelerationEasing()) {
+            case Easing.Polynomial p ->
+                    acceleration * Math.pow(t, p.exponent() + 1) / (p.exponent() + 1);
+            case Easing.Logarithmic l -> acceleration * ((1 + t) * Math.log(1 + t) - t);
+            case Easing.Exponential e -> acceleration * (Math.exp(t) - 1 - t);
+            case Easing.Smoothstep s -> range * t * u * u * (1 - u / 2);
+            case Easing.Smootherstep s -> range * t * u * u * u * (u * (u - 3) + 2.5);
+            case Easing.ExponentialOut e -> range *
+                    (t - T * (1 - Math.pow(2, -e.halvings() * u)) /
+                         (e.halvings() * Math.log(2))) /
+                    (1 - Math.pow(2, -e.halvings()));
+            case Easing.Step s -> 0;
+        };
+        return initialVelocity * t + accelerationDistance + maxVelocity * (duration - t);
+    }
+
+    static double velocity(VelocityConfiguration velocityConfiguration, double duration) {
+        double maxVelocity = velocityConfiguration.maxVelocity();
+        double initialVelocity = velocityConfiguration.initialVelocity();
         if (initialVelocity >= maxVelocity)
             return maxVelocity;
-        double acceleration = config.acceleration();
+        double acceleration = velocityConfiguration.acceleration();
         double range = maxVelocity - initialVelocity;
-        return switch (config.accelerationEasing()) {
+        return switch (velocityConfiguration.accelerationEasing()) {
             case Easing.Polynomial p ->
                     Math.min(maxVelocity,
                             initialVelocity + acceleration * Math.pow(duration, p.exponent()));
@@ -289,6 +322,14 @@ public class Mover {
                Math.exp(-velocityConfiguration.deceleration() * duration);
     }
 
+    /** A deceleration ends when less than a pixel of it remains, and that rest moves at once. */
+    static double remainingDecelerationDistance(VelocityConfiguration velocityConfiguration,
+            double velocityAtStart, double duration) {
+        double remainingDistance = decelerationVelocity(velocityConfiguration, velocityAtStart,
+                duration) / velocityConfiguration.deceleration();
+        return remainingDistance < 1 ? 0 : remainingDistance;
+    }
+
     private void startDeceleration() {
         if (moveDuration == 0)
             return;
@@ -297,7 +338,8 @@ public class Mover {
             return;
         }
         double velocity = moveVelocity();
-        if (velocity <= 0)
+        moveDuration = 0;
+        if (remainingDecelerationDistance(configuration.velocity(), velocity, 0) == 0)
             return;
         decelerating = true;
         decelerationDuration = 0;
@@ -306,7 +348,6 @@ public class Mover {
         decelerateXForward = lastMoveXForward;
         decelerateYActive = lastMoveYActive;
         decelerateYForward = lastMoveYForward;
-        moveDuration = 0;
     }
 
     private void cancelDeceleration() {
@@ -441,7 +482,8 @@ public class Mover {
     }
 
     public void modeChanged(MovementConfiguration newConfiguration) {
-        if (configuration != null && moveDuration != 0 && activelyMoving()) {
+        if (configuration != null && moveDuration != 0 && activelyMoving() &&
+            !newConfiguration.velocity().equals(configuration.velocity())) {
             double moveVelocity = moveVelocity();
             moveDuration = inverseVelocityDuration(newConfiguration.velocity(), moveVelocity);
             deltaDistanceX = deltaDistanceY = 0;

@@ -1389,16 +1389,16 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         updateStillScreenWait();
         updateScreenChangeWait();
-        Point move = targetMover.move(delta);
+        Offset move = targetMover.move(delta);
         if (move != null) {
             double scale = screenManager.nearestScreenContaining(detachedTarget.x(),
                     detachedTarget.y()).scale();
-            detachedTarget = screenManager.movedPoint(detachedTarget, (long) move.x() * scale,
-                    (long) move.y() * scale);
+            detachedTarget = screenManager.movedPoint(detachedTarget, move.x() * scale,
+                    move.y() * scale);
         }
         hotspotFrameDelta = hotspotMover.moving() ? hotspotFrameDelta + delta : 0;
         if (hotspotFrameDelta >= Mousemaster.FRAME_INTERVAL) {
-            Point hotspotMove = hotspotMover.move(hotspotFrameDelta);
+            Offset hotspotMove = hotspotMover.move(hotspotFrameDelta);
             hotspotFrameDelta = 0;
             if (hotspotMove != null)
                 moveHotspots(hotspotMove.x(), hotspotMove.y());
