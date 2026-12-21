@@ -22,14 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class LabelLengthTest {
 
-    private static Mode mode(String labelLength) throws IOException {
+    private static Mode mode(String properties) throws IOException {
         List<String> lines = PropertiesReader.readPropertiesFile(
                 new BufferedReader(new StringReader("""
                         idle-mode.to.ui-hint-mode=+u
                         ui-hint-mode.to.idle-mode=+esc
                         ui-hint-mode.overlay.selection-keys=a b c d
                         ui-hint-mode.overlay.type=ui-accessibility
-                        """ + labelLength)));
+                        """ + properties)));
         return ConfigurationParser.parse(lines,
                                          KeyboardLayout.keyboardLayoutByShortName.get("uk-qwerty"))
                                   .modeMap().get("ui-hint-mode");
@@ -78,6 +78,52 @@ public class LabelLengthTest {
     void moreHintsThanTwoKeyLabelsGetThreeKeysEach() throws IOException {
         assertEquals(List.of("aaa", "aab", "aba", "baa", "abb", "bab", "bba", "bbb", "aac"),
                 labels(mode("ui-hint-mode.overlay.label-length=equal\n"), 17).subList(0, 9));
+    }
+
+    @Test
+    void equalLabelsWhoseKeysAreAllTheSameComeFirst() throws IOException {
+        assertEquals(List.of("aa", "bb", "cc", "dd", "ab", "ba", "ac", "ca", "bc", "cb"),
+                labels(mode("""
+                        ui-hint-mode.overlay.label-length=equal
+                        ui-hint-mode.overlay.same-key-labels-first=true
+                        """), 10));
+        assertEquals(List.of("aaa", "bbb", "ccc", "ddd", "aab", "aba", "baa", "abb"),
+                labels(mode("""
+                        ui-hint-mode.overlay.label-length=equal
+                        ui-hint-mode.overlay.same-key-labels-first=true
+                        """), 17).subList(0, 8));
+    }
+
+    /** With 5 hints, dd and da are the two labels of two keys. */
+    @Test
+    void shortestLabelsWhoseKeysAreAllTheSameComeFirstAmongTheLabelsOfTheirLength()
+            throws IOException {
+        Mode mode = mode("ui-hint-mode.overlay.same-key-labels-first=true\n");
+        assertEquals(List.of("a", "b", "c", "dd", "da"), labels(mode, 5));
+        assertEquals(List.of("aa", "bb", "cc", "ab", "ac", "ad", "ba", "bc", "bd", "ca", "cb",
+                "cd", "da", "db", "ddd", "dca", "dcb", "dcc", "dcd", "dda", "ddb", "ddc"),
+                labels(mode, 22));
+    }
+
+    @Test
+    void positionHistoryHintsGetTheLabelsWhoseKeysAreAllTheSameFirst() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(MousemasterHarness.configurationFile("""
+                idle-mode.save.position-history=+f1
+                idle-mode.to.saved-mode=+f8
+                saved-mode.overlay.type=position-history
+                saved-mode.overlay.selection-keys=a b
+                saved-mode.overlay.label-length=equal
+                saved-mode.overlay.same-key-labels-first=true
+                """), List.of());
+        for (int x : List.of(100, 200, 300)) {
+            harness.moveMouse(x, 100);
+            harness.keys("f1");
+        }
+        harness.keys("f8");
+        Key a = Key.ofName("a");
+        Key b = Key.ofName("b");
+        assertEquals(List.of(List.of(a, a), List.of(b, b), List.of(a, b)),
+                harness.hintMesh().hints().stream().map(Hint::keySequence).toList());
     }
 
     private static HintManager hintManager(List<UiElement> elements) {

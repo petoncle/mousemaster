@@ -388,6 +388,7 @@ public class ConfigurationParser {
                    .rightInset(0d);
         hintMeshTypeBuilder.uiOrder(UiHintOrder.TOP_TO_BOTTOM);
         hintMeshTypeBuilder.labelLength(LabelLength.SHORTEST);
+        hintMeshTypeBuilder.sameKeyLabelsFirst(false);
         hintMeshTypeBuilder.visionDensity(6);
         hintMeshTypeBuilder.visionMinSize(0d);
         hintMeshTypeBuilder.ocrUnit(HintMeshType.OcrUnit.WORD);
@@ -4011,6 +4012,7 @@ public class ConfigurationParser {
             });
             case "ui-order" -> ModePropertyHandler.of(prefix.append("type", "order"), v -> parseUiHintOrder("overlay.ui-order", v), v -> hintMeshBuilder.type().uiOrder(v));
             case "label-length" -> ModePropertyHandler.of(prefix.append("type", "labelLength"), v -> parseLabelLength("overlay.label-length", v), v -> hintMeshBuilder.type().labelLength(v));
+            case "same-key-labels-first" -> ModePropertyHandler.of(prefix.append("type", "sameKeyLabelsFirst"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.type().sameKeyLabelsFirst(v));
             case "vision-density" -> ModePropertyHandler.of(prefix.append("type", "density"), v -> parseUnsignedInteger(v, 1, Vision.densities), v -> hintMeshBuilder.type().visionDensity(v));
             case "vision-min-size" -> ModePropertyHandler.of(prefix.append("type", "minSize"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.type().visionMinSize(v));
             case "ocr-unit" -> ModePropertyHandler.of(prefix.append("type", "unit"), v -> parseOcrUnit("overlay.ocr-unit", v), v -> hintMeshBuilder.type().ocrUnit(v));
@@ -5775,6 +5777,8 @@ public class ConfigurationParser {
                     builder.type().uiOrder(parent.type().uiOrder());
                 if (builder.type().labelLength() == null)
                     builder.type().labelLength(parent.type().labelLength());
+                if (builder.type().sameKeyLabelsFirst() == null)
+                    builder.type().sameKeyLabelsFirst(parent.type().sameKeyLabelsFirst());
                 if (builder.type().visionDensity() == null)
                     builder.type().visionDensity(parent.type().visionDensity());
                 if (builder.type().visionMinSize() == null)

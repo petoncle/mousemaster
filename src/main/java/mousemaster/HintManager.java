@@ -3813,7 +3813,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             List<Key> selectionKeys =
                     hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
             List<List<Key>> keySequences =
-                    keySequences(selectionKeys, selectionKeys, hintCount, type.labelLength());
+                    keySequences(selectionKeys, selectionKeys, hintCount, type.labelLength(),
+                            type.sameKeyLabelsFirst());
             for (int positionIndex = 0; positionIndex < hintCount; positionIndex++) {
                 Point point = positions.get(positionIndex);
                 if (areaOverride != null && !areaOverride.contains(point.x(), point.y()))
@@ -4074,7 +4075,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
         List<List<Key>> keySequences = keySequences(
                 labelStartKeys(hintMeshConfiguration, selectionKeys), selectionKeys,
-                uiElements.size(), hintMeshConfiguration.type().labelLength());
+                uiElements.size(), hintMeshConfiguration.type().labelLength(),
+                hintMeshConfiguration.type().sameKeyLabelsFirst());
         for (int i = 0; i < uiElements.size(); i++) {
             UiElement element = uiElements.get(i);
             hints.add(new Hint(element.centerX(), element.centerY(),
@@ -4083,31 +4085,47 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private static List<List<Key>> keySequences(List<Key> startKeys, List<Key> keys,
-                                                int hintCount, LabelLength labelLength) {
+                                                int hintCount, LabelLength labelLength,
+                                                boolean sameKeyLabelsFirst) {
         if (startKeys.isEmpty())
             return Collections.nCopies(hintCount, List.of());
         return switch (labelLength) {
-            case SHORTEST -> shortestLengthKeySequences(startKeys, keys, hintCount);
-            case EQUAL -> equalLengthKeySequences(startKeys, keys, hintCount);
+            case SHORTEST ->
+                    shortestLengthKeySequences(startKeys, keys, hintCount, sameKeyLabelsFirst);
+            case EQUAL -> equalLengthKeySequences(startKeys, keys, hintCount, sameKeyLabelsFirst);
         };
     }
 
     private static List<List<Key>> shortestLengthKeySequences(List<Key> startKeys,
                                                               List<Key> keys,
-                                                              int hintCount) {
-        List<List<Key>> keySequences = new ArrayList<>(hintCount);
-        for (int hintIndex = 0; hintIndex < hintCount; hintIndex++)
-            keySequences.add(shortestLengthKeySequence(startKeys, keys, hintCount, hintIndex));
-        return keySequences;
+                                                              int hintCount,
+                                                              boolean sameKeyLabelsFirst) {
+        // A label that becomes keys.size() longer labels adds keys.size() - 1 labels.
+        int keySequenceCount = sameKeyLabelsFirst ?
+                hintCount + Math.floorMod(startKeys.size() - hintCount, keys.size() - 1) :
+                hintCount;
+        List<List<Key>> keySequences = new ArrayList<>(keySequenceCount);
+        for (int hintIndex = 0; hintIndex < keySequenceCount; hintIndex++)
+            keySequences.add(
+                    shortestLengthKeySequence(startKeys, keys, keySequenceCount, hintIndex));
+        if (sameKeyLabelsFirst)
+            keySequences.sort(Comparator
+                    .comparingInt((List<Key> keySequence) -> keySequence.size())
+                    .thenComparing(keySequence -> keySequence.stream().distinct().count() > 1));
+        return keySequences.subList(0, hintCount);
     }
 
     private static List<List<Key>> equalLengthKeySequences(List<Key> startKeys, List<Key> keys,
-                                                           int hintCount) {
+                                                           int hintCount,
+                                                           boolean sameKeyLabelsFirst) {
         int length = 1;
         for (long keySequenceCount = startKeys.size(); keySequenceCount < hintCount;
              keySequenceCount *= keys.size())
             length++;
         List<List<Key>> keySequences = new ArrayList<>(hintCount);
+        if (sameKeyLabelsFirst)
+            for (Key startKey : startKeys.subList(0, Math.min(startKeys.size(), hintCount)))
+                keySequences.add(Collections.nCopies(length, startKey));
         for (int usedKeyCount = 1; keySequences.size() < hintCount; usedKeyCount++) {
             int usedKeySequenceCount = 1;
             for (int keyPosition = 0; keyPosition < length; keyPosition++)
@@ -4120,7 +4138,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                     keyIndexes[keyPosition] = remainder % usedKeyCount;
                     remainder /= usedKeyCount;
                 }
-                if (Arrays.stream(keyIndexes).max().getAsInt() == usedKeyCount - 1)
+                if (Arrays.stream(keyIndexes).max().getAsInt() == usedKeyCount - 1 &&
+                    (!sameKeyLabelsFirst || Arrays.stream(keyIndexes).distinct().count() > 1))
                     newKeyIndexSequences.add(keyIndexes);
             }
             newKeyIndexSequences.sort(

@@ -8,8 +8,9 @@ import java.util.function.Function;
 
 public record HintMeshType(HintMeshTypeType type, Area area,
                            ScreenFilterMap<HintGridShape> gridShapeByFilter,
-                           UiHintOrder order, LabelLength labelLength, int density,
-                           double minSize, OcrUnit unit, BoxCenter boxCenter, Locale language,
+                           UiHintOrder order, LabelLength labelLength,
+                           boolean sameKeyLabelsFirst, int density, double minSize,
+                           OcrUnit unit, BoxCenter boxCenter, Locale language,
                            OcrEngine engine, String positionHistoryName) {
 
     public HintGridShape shape(ScreenFilter filter) {
@@ -54,7 +55,8 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         @Override
         public HintMeshType apply(HintMeshType hintMeshType) {
             return new HintMeshType(type, hintMeshType.area, hintMeshType.gridShapeByFilter,
-                    hintMeshType.order, hintMeshType.labelLength, hintMeshType.density,
+                    hintMeshType.order, hintMeshType.labelLength,
+                    hintMeshType.sameKeyLabelsFirst, hintMeshType.density,
                     hintMeshType.minSize, hintMeshType.unit, hintMeshType.boxCenter,
                     hintMeshType.language, hintMeshType.engine,
                     positionHistoryName == null ? hintMeshType.positionHistoryName :
@@ -70,6 +72,7 @@ public record HintMeshType(HintMeshTypeType type, Area area,
                 area = new Area.AreaBuilder();
         private UiHintOrder uiOrder;
         private LabelLength labelLength;
+        private Boolean sameKeyLabelsFirst;
         private Integer visionDensity;
         private Double visionMinSize;
         private OcrUnit ocrUnit;
@@ -164,6 +167,15 @@ public record HintMeshType(HintMeshTypeType type, Area area,
             return this;
         }
 
+        public Boolean sameKeyLabelsFirst() {
+            return sameKeyLabelsFirst;
+        }
+
+        public HintMeshTypeBuilder sameKeyLabelsFirst(Boolean sameKeyLabelsFirst) {
+            this.sameKeyLabelsFirst = sameKeyLabelsFirst;
+            return this;
+        }
+
         public String positionHistoryName() {
             return positionHistoryName;
         }
@@ -196,8 +208,8 @@ public record HintMeshType(HintMeshTypeType type, Area area,
                                                    "only a ui-ocr overlay has characters");
             return new HintMeshType(type, area.build(),
                     gridShapeByFilter.build(HintGridShapeBuilder::build), uiOrder,
-                    labelLength, visionDensity, visionMinSize, ocrUnit, boxCenter,
-                    ocrLanguage, ocrEngine, positionHistoryName);
+                    labelLength, sameKeyLabelsFirst, visionDensity, visionMinSize, ocrUnit,
+                    boxCenter, ocrLanguage, ocrEngine, positionHistoryName);
         }
     }
 

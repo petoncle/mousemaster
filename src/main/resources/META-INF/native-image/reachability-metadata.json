@@ -7272,6 +7272,7 @@
             "mousemaster.ScreenFilterMap",
             "mousemaster.UiHintOrder",
             "mousemaster.LabelLength",
+            "boolean",
             "int",
             "double",
             "mousemaster.HintMeshType$OcrUnit",
@@ -7299,6 +7300,10 @@
         },
         {
           "name": "labelLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "sameKeyLabelsFirst",
           "parameterTypes": []
         },
         {

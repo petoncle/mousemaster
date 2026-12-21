@@ -1304,6 +1304,13 @@ ui-hint-mode.overlay.area-center=mouse
   2. The sum of the positions of its keys in `selection-keys`.
   3. The order of `selection-keys`.
 
+**`same-key-labels-first`**: If `true`, of the labels of one length, the labels whose keys are all
+the same come first, as `aa` or `ttt`. It also applies to position history hints. Default:
+`false`.
+
+With the keys `a b c d`, the `equal` labels are then `aa bb cc dd ab ba ac ca bc cb`, and the
+`shortest` labels of 5 elements are `a b c dd da`.
+
 If the first scan of the mode finds no element, or fails, the mode shows no hint, and the built-in
 virtual key `isoverlayempty` is pressed. A combo can then leave the mode:
 
@@ -1886,9 +1893,9 @@ The speed and nudge properties of `hotspots` are in [Movement properties](#movem
   vertical ones.
 - A mode without hints cancels the nudges and moves, and stops a move.
 - Two modes have the same overlay settings if they have the same `type`, `area`, `area-*`, `grid-*`,
-  `group-*`, `ui-order`, `label-length` and `vision-*` values. A mode with the same overlay
-  settings keeps the hotspots where the commands put them: `pick-mode.overlay=hint-mode.overlay`
-  with `pick-mode.hotspots=hint-mode.hotspots`.
+  `group-*`, `ui-order`, `label-length`, `same-key-labels-first` and `vision-*` values. A mode
+  with the same overlay settings keeps the hotspots where the commands put them:
+  `pick-mode.overlay=hint-mode.overlay` with `pick-mode.hotspots=hint-mode.hotspots`.
 - A hint without a cell, such as a saved position, has its hotspot at its center.
 - A [saved hint](#saved-hints) has its hotspot at the position where you saved it. It does not move
   with the other hotspots.
