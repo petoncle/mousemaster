@@ -528,8 +528,9 @@ public final class IndicatorRenderer {
             document.setDocumentMargin(0);
             QFont font = textFont(layer, 1);
             document.setDefaultFont(font);
+            document.setDefaultStyleSheet(
+                    styleSheetWithPixelLengths(key.textStyleSheet(), font.pixelSize()));
             font.dispose();
-            document.setDefaultStyleSheet(key.textStyleSheet());
             document.setHtml(key.text());
             document.setTextWidth(1 << 24);
             if (key.maxWidth() != null && document.idealWidth() > key.maxWidth()) {
@@ -549,6 +550,15 @@ public final class IndicatorRenderer {
                     Math.max(key.maxWidth(), document.idealWidth()));
             return document;
         });
+    }
+
+    private static final Pattern emLengthPattern =
+            Pattern.compile("(?<![\\w.#-])(\\d*\\.?\\d+)em\\b");
+
+    /** Qt takes 1em as the size of the font of the app, not of the text. */
+    private static String styleSheetWithPixelLengths(String styleSheet, int fontPixelSize) {
+        return emLengthPattern.matcher(styleSheet).replaceAll(match ->
+                Math.round(Double.parseDouble(match.group(1)) * fontPixelSize) + "px");
     }
 
     private static final Pattern characterPattern =

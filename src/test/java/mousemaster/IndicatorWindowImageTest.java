@@ -518,6 +518,27 @@ class IndicatorWindowImageTest {
                 cut.toString());
     }
 
+    /** A font of 6 points is 8 pixels high, and a font of 12 points is 16 pixels high. */
+    @Test
+    void anEmOfAStyleSheetIsTheFontSizeOfItsLayer() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        assertEquals(marginLeftTextInk("40px", 6), marginLeftTextInk("5em", 6));
+        assertEquals(marginLeftTextInk("80px", 12), marginLeftTextInk("5em", 12));
+    }
+
+    private static Rectangle marginLeftTextInk(String marginLeft, int fontSize) {
+        return inkBox(renderInWindow(indicator("idle-mode.indicator.shape=rectangle",
+                        "idle-mode.indicator.fill-opacity=0",
+                        "idle-mode.indicator.stroke-opacity=0",
+                        "idle-mode.indicator.position=active-window-bottom-left",
+                        "idle-mode.indicator.end-position=active-window-bottom-right",
+                        "idle-mode.indicator.font-size=" + fontSize,
+                        "idle-mode.indicator.text-style-sheet=table { margin-left: " +
+                        marginLeft + "; }",
+                        "idle-mode.indicator.text=<table><tr><td>oo</table>"),
+                Map.of(Area.ACTIVE_WINDOW, List.of(new Rectangle(200, 300, 800, 400)))));
+    }
+
     /** The margins leave no room for the field. A / is higher than an e and a …. */
     @Test
     void aTextWhoseShortestCutIsWiderThanItsMaxWidthDoesNotWrap() {

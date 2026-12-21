@@ -696,6 +696,8 @@ normal-mode.message-indicator.text=<table cellpadding=3><tr><td>Typing into the 
   alias must have one color.
 - `font-size` sets the size of the whole text. In the style sheet, use relative sizes: `small`,
   `medium`, `large`, `x-large` and `xx-large`. An absolute size ignores `font-size`.
+- A length of the style sheet can be in `em`, the font size of the layer:
+  `table { margin-left: 2em; }` follows `font-size`.
 - The padding of an outer table is the margin between the text and its box. The width of the table
   is where the text wraps: `<table width=200>`.
 
