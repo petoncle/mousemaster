@@ -14,10 +14,10 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -42,35 +42,23 @@ public class OnnxModel {
 
     public static final class ArrayPool {
 
-        private final TreeMap<Integer, List<float[]>> arraysByLength = new TreeMap<>();
-        private final Lock lock = new ReentrantLock();
+        private final ConcurrentSkipListMap<Integer, Queue<float[]>> arraysByLength =
+                new ConcurrentSkipListMap<>();
 
         /** An array at least as long and at most twice as long, or else a new one. */
         float[] take(int length) {
-            lock.lock();
-            try {
-                Map.Entry<Integer, List<float[]>> entry = arraysByLength.ceilingEntry(length);
-                if (entry == null || entry.getKey() > 2 * length)
-                    return new float[length];
-                float[] array = entry.getValue().removeLast();
-                if (entry.getValue().isEmpty())
-                    arraysByLength.remove(entry.getKey());
-                return array;
+            for (Map.Entry<Integer, Queue<float[]>> entry :
+                    arraysByLength.subMap(length, true, 2 * length, true).entrySet()) {
+                float[] array = entry.getValue().poll();
+                if (array != null)
+                    return array;
             }
-            finally {
-                lock.unlock();
-            }
+            return new float[length];
         }
 
         void add(float[] array) {
-            lock.lock();
-            try {
-                arraysByLength.computeIfAbsent(array.length, length -> new ArrayList<>())
-                              .add(array);
-            }
-            finally {
-                lock.unlock();
-            }
+            arraysByLength.computeIfAbsent(array.length,
+                    length -> new ConcurrentLinkedQueue<>()).add(array);
         }
 
     }
