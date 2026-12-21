@@ -56,6 +56,15 @@ class ShippedConfigurationsTest {
     }
 
     @Test
+    void theUiHintsOfNeoMousekeysShowWithoutAFade() throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames)
+            assertTrue(configuration(configurationName).modeMap().get("ui-hint-mode").hintMesh()
+                                                       .styleByFilter().map().values().stream()
+                                                       .noneMatch(style -> style.fade().enabled()),
+                    configurationName);
+    }
+
+    @Test
     void everyOverlayStyleSetsOnlyTheLook() throws Exception {
         List<Path> files;
         try (Stream<Path> paths = Files.walk(Path.of("configuration/overlay-styles"))) {
