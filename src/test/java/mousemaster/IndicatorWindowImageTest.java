@@ -196,6 +196,23 @@ class IndicatorWindowImageTest {
                    wide.image().width());
     }
 
+    @Test
+    void aTextNarrowerThanItsMinWidthTakesThatWidth() {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        String narrowText = "<table align=center><tr><td>oo</table>";
+        String wideText = "<table align=center><tr><td>" + "oo ".repeat(20) + "</table>";
+        String textMinWidthLine = "idle-mode.indicator.text-min-width=200";
+        WindowImage widenedImage = renderText(narrowText, textMinWidthLine);
+        assertTrue(renderText(narrowText).image().width() < widenedImage.image().width());
+        assertEquals(widenedImage.image().width() + 100, renderText(narrowText,
+                "idle-mode.indicator.text-min-width=300").image().width());
+        Rectangle ink = inkBox(widenedImage);
+        assertEquals(widenedImage.x() + widenedImage.image().width() / 2d,
+                ink.x() + ink.width() / 2d, 1);
+        assertEquals(renderText(wideText).image().width(),
+                renderText(wideText, textMinWidthLine).image().width());
+    }
+
     private static String markedFieldText(String text, int caretIndex) {
         String caretText = caretIndex == text.length() ? "&nbsp;" :
                 text.substring(caretIndex, caretIndex + 1);

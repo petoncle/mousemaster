@@ -375,7 +375,8 @@ public final class IndicatorRenderer {
 
     private record TextKey(String text, String fontName, double fontSize, FontWeight fontWeight,
                            FontVerticalAlignment fontVerticalAlignment,
-                           String textStyleSheet, Double maxWidth, Double layerWidth,
+                           String textStyleSheet, double minWidth, Double maxWidth,
+                           Double layerWidth,
                            TextEllipsis textEllipsis, String textEllipsisText, double scale) {
     }
 
@@ -397,7 +398,8 @@ public final class IndicatorRenderer {
                           layerWidth != null && layerWidth < layer.textMaxWidth() ?
                 layerWidth : layer.textMaxWidth();
         return new TextKey(layer.text(), layer.fontName(), layer.fontSize(), layer.fontWeight(),
-                layer.fontVerticalAlignment(), layer.textStyleSheet(), maxWidth, layerWidth,
+                layer.fontVerticalAlignment(), layer.textStyleSheet(), layer.textMinWidth(),
+                maxWidth, layerWidth,
                 layer.textEllipsis(), layer.textEllipsisText(), scale);
     }
 
@@ -541,7 +543,8 @@ public final class IndicatorRenderer {
             else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
                 fieldKeptStart = 0;
             // The shortest cut can be wider than the max width: it stays on one line.
-            document.setTextWidth(key.layerWidth() == null ? document.idealWidth() :
+            document.setTextWidth(key.layerWidth() == null ?
+                    Math.max(key.minWidth(), document.idealWidth()) :
                     key.textEllipsis() == TextEllipsis.NONE ? key.maxWidth() :
                     Math.max(key.maxWidth(), document.idealWidth()));
             return document;

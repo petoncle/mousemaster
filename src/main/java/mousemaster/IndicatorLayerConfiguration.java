@@ -19,7 +19,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           String text, String fontName, double fontSize,
                                           FontWeight fontWeight,
                                           FontVerticalAlignment fontVerticalAlignment,
-                                          String textStyleSheet,
+                                          String textStyleSheet, double textMinWidth,
                                           Double textMaxWidth, TextEllipsis textEllipsis,
                                           String textEllipsisText, int textCaretWidth,
                                           IndicatorPosition position,
@@ -115,6 +115,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private FontWeight fontWeight;
         private FontVerticalAlignment fontVerticalAlignment;
         private String textStyleSheet;
+        private Double textMinWidth;
         private Double textMaxWidth;
         private TextEllipsis textEllipsis;
         private String textEllipsisText;
@@ -152,6 +153,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             this.fontWeight = layer.fontWeight;
             this.fontVerticalAlignment = layer.fontVerticalAlignment;
             this.textStyleSheet = layer.textStyleSheet;
+            this.textMinWidth = layer.textMinWidth;
             this.textMaxWidth = layer.textMaxWidth;
             this.textEllipsis = layer.textEllipsis;
             this.textEllipsisText = layer.textEllipsisText;
@@ -353,6 +355,15 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return textStyleSheet;
         }
 
+        public IndicatorLayerConfigurationBuilder textMinWidth(double textMinWidth) {
+            this.textMinWidth = textMinWidth;
+            return this;
+        }
+
+        public Double textMinWidth() {
+            return textMinWidth;
+        }
+
         public IndicatorLayerConfigurationBuilder textMaxWidth(Double textMaxWidth) {
             this.textMaxWidth = textMaxWidth;
             return this;
@@ -462,6 +473,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             if (fontWeight == null) fontWeight = parent.fontWeight;
             if (fontVerticalAlignment == null) fontVerticalAlignment = parent.fontVerticalAlignment;
             if (textStyleSheet == null) textStyleSheet = parent.textStyleSheet;
+            if (textMinWidth == null) textMinWidth = parent.textMinWidth;
             if (textMaxWidth == null) textMaxWidth = parent.textMaxWidth;
             if (textEllipsis == null) textEllipsis = parent.textEllipsis;
             if (textEllipsisText == null) textEllipsisText = parent.textEllipsisText;
@@ -479,7 +491,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
                     borderRadius, points, x, y, distance, angle, rotation, fillColor, fillOpacity,
                     stroke.build(), shadow.build(),
                     text, fontName, fontSize, fontWeight, fontVerticalAlignment, textStyleSheet,
-                    textMaxWidth, textEllipsis,
+                    textMinWidth, textMaxWidth, textEllipsis,
                     textEllipsisText, textCaretWidth,
                     position,
                     positionAnchor, endPosition, endPositionAnchor, area.build(), follows);

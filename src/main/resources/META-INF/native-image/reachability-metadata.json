@@ -7415,6 +7415,7 @@
             "mousemaster.FontWeight",
             "mousemaster.FontVerticalAlignment",
             "java.lang.String",
+            "double",
             "java.lang.Double",
             "mousemaster.TextEllipsis",
             "java.lang.String",
@@ -7509,6 +7510,10 @@
         },
         {
           "name": "textStyleSheet",
+          "parameterTypes": []
+        },
+        {
+          "name": "textMinWidth",
           "parameterTypes": []
         },
         {

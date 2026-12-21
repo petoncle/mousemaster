@@ -190,6 +190,7 @@ public class ConfigurationParser {
              .fontWeight(FontWeight.NORMAL)
              .fontVerticalAlignment(FontVerticalAlignment.CAP_HEIGHT)
              .textStyleSheet("")
+             .textMinWidth(0)
              .textEllipsis(TextEllipsis.NONE)
              .textEllipsisText("…")
              .textCaretWidth(0);
@@ -3886,6 +3887,7 @@ public class ConfigurationParser {
             case "font-weight" -> ModePropertyHandler.of(prefix.append("fontWeight"), v -> FontWeight.of(v), v -> layer.fontWeight(v));
             case "font-vertical-alignment" -> ModePropertyHandler.of(prefix.append("fontVerticalAlignment"), v -> FontVerticalAlignment.of(v), v -> layer.fontVerticalAlignment(v));
             case "text-style-sheet" -> ModePropertyHandler.of(prefix.append("textStyleSheet"), v -> styleSheetWithColors(v, colorAliases), v -> layer.textStyleSheet(v));
+            case "text-min-width" -> ModePropertyHandler.of(prefix.append("textMinWidth"), v -> parseDouble(v, true, 0, 100_000), v -> layer.textMinWidth(v));
             case "text-max-width" -> ModePropertyHandler.of(prefix.append("textMaxWidth"), v -> parseDouble(v, false, 0, 100_000), v -> layer.textMaxWidth(v));
             case "text-ellipsis" -> ModePropertyHandler.of(prefix.append("textEllipsis"), v -> TextEllipsis.fromString(v), v -> layer.textEllipsis(v));
             case "text-ellipsis-text" -> ModePropertyHandler.of(prefix.append("textEllipsisText"), v -> v, v -> layer.textEllipsisText(v));
