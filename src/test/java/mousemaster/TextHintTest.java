@@ -860,6 +860,7 @@ class TextHintTest {
         hintManager.modeChanged(modeMap.get("line-mode"));
         assertEquals(List.of(new Rectangle(0, -5, 120, 30), new Rectangle(130, -5, 30, 30)),
                 hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
+        assertEquals(new Rectangle(0, -5, 160, 30), hintManager.hintMesh().area());
         hintManager.modeChanged(modeMap.get("text-hint-mode"));
         assertEquals(3, hintManager.hintMesh().hints().size());
         assertEquals(1, readLanguages.size());
@@ -875,6 +876,7 @@ class TextHintTest {
                 hintManager.hintMesh().hints().stream().map(Hint::elementRectangle).toList());
     }
 
+    /** The cells of the first two lines reach 5 above and below their letters. */
     @Test
     void anAreaOfTheTextAtTheTargetIsThatUnitOfTheLastRead() throws IOException {
         blocks = List.of(new TextBlock(List.of(
@@ -887,16 +889,18 @@ class TextHintTest {
                 text-hint-mode.word-indicator.area=target-word
                 text-hint-mode.line-indicator.area=target-line
                 text-hint-mode.paragraph-indicator.area=target-paragraph
+                text-hint-mode.block-indicator.area=target-block
                 """);
         hintManager.mouseMoved(35, 10);
-        assertEquals(List.of(new Rectangle(30, -5, 10, 30)),
+        assertEquals(List.of(new Rectangle(30, 0, 10, 20)),
                 rectanglesOf(hintManager, "character-indicator"));
-        assertEquals(List.of(new Rectangle(30, -5, 20, 30)),
+        assertEquals(List.of(new Rectangle(30, 0, 20, 20)),
                 rectanglesOf(hintManager, "word-indicator"));
-        assertEquals(List.of(new Rectangle(0, -5, 50, 30)),
+        assertEquals(List.of(new Rectangle(0, 0, 50, 20)),
                 rectanglesOf(hintManager, "line-indicator"));
-        assertEquals(List.of(new Rectangle(0, -5, 50, 60)),
+        assertEquals(List.of(new Rectangle(0, 0, 50, 50)),
                 rectanglesOf(hintManager, "paragraph-indicator"));
+        assertEquals(List.of(), rectanglesOf(hintManager, "block-indicator"));
         hintManager.mouseMoved(5, 65);
         assertEquals(List.of(new Rectangle(0, 55, 10, 30)),
                 rectanglesOf(hintManager, "paragraph-indicator"));
@@ -922,6 +926,7 @@ class TextHintTest {
                 MousemasterHarness.block(300, 0, "right one"));
         String areaLines = """
                 text-hint-mode.block-indicator.area=target-block
+                text-hint-mode.line-indicator.area=target-line
                 """;
         HintManager hintManager = hintManager(textHintMode("word") + areaLines);
         hintManager.mouseMoved(5, 10);
@@ -931,8 +936,10 @@ class TextHintTest {
         assertEquals(List.of(new Rectangle(300, 0, 90, 20)),
                 rectanglesOf(hintManager, "block-indicator"));
         blocks = List.of(MousemasterHarness.block(0, 0, "alone"));
-        assertEquals(List.of(), rectanglesOf(hintManager(textHintMode("word") + areaLines),
-                "block-indicator"));
+        hintManager = hintManager(textHintMode("word") + areaLines);
+        assertEquals(List.of(), rectanglesOf(hintManager, "block-indicator"));
+        assertEquals(List.of(new Rectangle(0, 0, 50, 20)),
+                rectanglesOf(hintManager, "line-indicator"));
     }
 
     private List<Rectangle> rectanglesOf(HintManager hintManager, String layerName) {

@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,7 +30,9 @@ public class RecognizedText {
      * A column is the median character width of the block, from its left edge. The first word of
      * a line starts at its column, and a blank of one column separates two words of a line.
      */
-    public record TextCharacter(String text, Rectangle cell, int lineIndex,
+    public record TextCharacter(String text, Rectangle cell,
+                                /** As high as the letters of its word. */
+                                Rectangle letterRectangle, int lineIndex,
                                 boolean longWordStart, boolean keyword, boolean sentenceStart,
                                 int blockLeft, int firstColumn, int lastColumn) {
 
@@ -159,10 +162,11 @@ public class RecognizedText {
                         int top = emptyTop + emptyHeight * emptyLineIndex / emptyLineCount;
                         int bottom =
                                 emptyTop + emptyHeight * (emptyLineIndex + 1) / emptyLineCount;
-                        characters.add(new TextCharacter("", new Rectangle(blockLeft, top,
+                        Rectangle emptyLineCell = new Rectangle(blockLeft, top,
                                 line.getFirst().characterRectangles().getFirst().width(),
-                                bottom - top), lineCount++, true, false, true, blockLeft, 1,
-                                1));
+                                bottom - top);
+                        characters.add(new TextCharacter("", emptyLineCell, emptyLineCell,
+                                lineCount++, true, false, true, blockLeft, 1, 1));
                     }
                     if (emptyLineCount > 0) {
                         sentenceStart = true;
@@ -171,13 +175,17 @@ public class RecognizedText {
                 }
                 int nextColumn = 1;
                 for (Word word : line) {
-                    if (nextColumn > 1)
+                    if (nextColumn > 1) {
+                        Rectangle firstCharacterRectangle = word.characterRectangles().getFirst();
                         characters.add(new TextCharacter(" ",
                                 blankRectangle(characters.getLast().cell(),
-                                        new Rectangle(word.characterRectangles().getFirst().x(),
-                                                lineCell.y(), 1, lineCell.height())),
+                                        new Rectangle(firstCharacterRectangle.x(), lineCell.y(), 1,
+                                                lineCell.height())),
+                                blankRectangle(characters.getLast().letterRectangle(),
+                                        firstCharacterRectangle),
                                 lineCount, false, false, false, blockLeft, nextColumn,
                                 nextColumn));
+                    }
                     BreakIterator characterBreaks = BreakIterator.getCharacterInstance();
                     characterBreaks.setText(word.text());
                     int characterStart = characterBreaks.first();
@@ -198,7 +206,7 @@ public class RecognizedText {
                         nextColumn = lastColumn + 1;
                         characters.add(new TextCharacter(
                                 word.text().substring(characterStart, characterEnd), cell,
-                                lineCount, characterIndex == 0,
+                                characterRectangle, lineCount, characterIndex == 0,
                                 keyword(codePoint),
                                 characterIndex == 0 && sentenceStart, blockLeft, firstColumn,
                                 lastColumn));
@@ -314,27 +322,29 @@ public class RecognizedText {
         return elements;
     }
 
-    public record TextMatch(List<Rectangle> matchCells, List<Rectangle> fragmentCells, int score) {
+    public record TextMatch(List<Rectangle> matchCells, List<Rectangle> matchLetterRectangles,
+                            /** As high as the match letter rectangle of the same line. */
+                            List<Rectangle> fragmentLetterRectangles, int score) {
 
         /** The text of the match that is in no fragment. */
-        public List<Rectangle> gapCells() {
-            List<Rectangle> gapCells = new ArrayList<>();
-            for (Rectangle matchCell : matchCells) {
-                int gapX = matchCell.x();
-                for (Rectangle fragmentCell : fragmentCells) {
-                    if (fragmentCell.y() != matchCell.y())
+        public List<Rectangle> gapLetterRectangles() {
+            List<Rectangle> gapLetterRectangles = new ArrayList<>();
+            for (Rectangle matchLetterRectangle : matchLetterRectangles) {
+                int gapX = matchLetterRectangle.x();
+                for (Rectangle fragmentLetterRectangle : fragmentLetterRectangles) {
+                    if (fragmentLetterRectangle.y() != matchLetterRectangle.y())
                         continue;
-                    if (fragmentCell.x() > gapX)
-                        gapCells.add(new Rectangle(gapX, matchCell.y(), fragmentCell.x() - gapX,
-                                matchCell.height()));
-                    gapX = fragmentCell.x() + fragmentCell.width();
+                    if (fragmentLetterRectangle.x() > gapX)
+                        gapLetterRectangles.add(new Rectangle(gapX, matchLetterRectangle.y(),
+                                fragmentLetterRectangle.x() - gapX, matchLetterRectangle.height()));
+                    gapX = fragmentLetterRectangle.x() + fragmentLetterRectangle.width();
                 }
-                int matchRight = matchCell.x() + matchCell.width();
+                int matchRight = matchLetterRectangle.x() + matchLetterRectangle.width();
                 if (matchRight > gapX)
-                    gapCells.add(new Rectangle(gapX, matchCell.y(), matchRight - gapX,
-                            matchCell.height()));
+                    gapLetterRectangles.add(new Rectangle(gapX, matchLetterRectangle.y(),
+                            matchRight - gapX, matchLetterRectangle.height()));
             }
-            return gapCells;
+            return gapLetterRectangles;
         }
 
     }
@@ -343,43 +353,75 @@ public class RecognizedText {
         List<TextMatch> textMatches = new ArrayList<>();
         for (MatchText matchText : blockTexts())
             for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
-                List<Rectangle> matchCells =
-                        matchCells(matchText, match.startIndex(), match.endIndex());
-                if (matchCells.isEmpty())
+                List<List<TextCharacter>> matchLines =
+                        lines(matchCharacters(matchText, match.startIndex(), match.endIndex()));
+                if (matchLines.isEmpty())
                     continue;
-                List<Rectangle> fragmentCells = match.fragments().size() == 1 ? matchCells :
-                        match.fragments().stream()
-                             .flatMap(fragment -> matchCells(matchText, fragment.startIndex(),
-                                     fragment.endIndex()).stream())
-                             .toList();
-                textMatches.add(new TextMatch(matchCells, fragmentCells, match.score()));
+                List<Rectangle> matchCells = new ArrayList<>();
+                Map<Integer, Rectangle> matchLetterRectangleByLineIndex = new TreeMap<>();
+                for (List<TextCharacter> matchLine : matchLines) {
+                    matchCells.add(Rectangle.union(
+                            matchLine.stream().map(TextCharacter::cell).toList()));
+                    matchLetterRectangleByLineIndex.put(matchLine.getFirst().lineIndex(),
+                            Rectangle.union(matchLine.stream()
+                                                     .map(TextCharacter::letterRectangle)
+                                                     .toList()));
+                }
+                List<Rectangle> matchLetterRectangles =
+                        List.copyOf(matchLetterRectangleByLineIndex.values());
+                textMatches.add(new TextMatch(matchCells, matchLetterRectangles,
+                        match.fragments().size() == 1 ? matchLetterRectangles :
+                                fragmentLetterRectangles(matchText, match,
+                                        matchLetterRectangleByLineIndex),
+                        match.score()));
             }
         return textMatches;
     }
 
-    private static List<Rectangle> matchCells(MatchText matchText, int matchStartIndex,
-                                              int matchEndIndex) {
+    private static List<Rectangle> fragmentLetterRectangles(
+            MatchText matchText, MatchPattern.Match match,
+            Map<Integer, Rectangle> matchLetterRectangleByLineIndex) {
+        List<Rectangle> fragmentLetterRectangles = new ArrayList<>();
+        for (MatchPattern.Fragment fragment : match.fragments())
+            for (List<TextCharacter> fragmentLine : lines(
+                    matchCharacters(matchText, fragment.startIndex(), fragment.endIndex()))) {
+                Rectangle fragmentCell = Rectangle.union(
+                        fragmentLine.stream().map(TextCharacter::cell).toList());
+                Rectangle matchLetterRectangle = matchLetterRectangleByLineIndex.get(
+                        fragmentLine.getFirst().lineIndex());
+                fragmentLetterRectangles.add(new Rectangle(fragmentCell.x(),
+                        matchLetterRectangle.y(), fragmentCell.width(),
+                        matchLetterRectangle.height()));
+            }
+        return fragmentLetterRectangles;
+    }
+
+    public static List<List<TextCharacter>> lines(List<TextCharacter> characters) {
+        Map<Integer, List<TextCharacter>> charactersByLineIndex = new LinkedHashMap<>();
+        for (TextCharacter character : characters)
+            charactersByLineIndex.computeIfAbsent(character.lineIndex(),
+                    lineIndex -> new ArrayList<>()).add(character);
+        return List.copyOf(charactersByLineIndex.values());
+    }
+
+    private static List<TextCharacter> matchCharacters(MatchText matchText, int matchStartIndex,
+                                                       int matchEndIndex) {
         List<TextCharacter> characters = matchText.characters();
         int[] characterTextIndexes = matchText.characterTextIndexes();
         int firstIndex = firstIndexFailing(characters.size(),
                 index -> characterTextIndexes[index] < matchStartIndex);
         int endIndex = firstIndexFailing(characters.size(),
                 index -> characterTextIndexes[index] < matchEndIndex);
-        if (firstIndex < endIndex) {
-            Map<Integer, List<Rectangle>> rectanglesByLineIndex = new TreeMap<>();
-            for (TextCharacter character : characters.subList(firstIndex, endIndex))
-                rectanglesByLineIndex.computeIfAbsent(character.lineIndex(),
-                        lineIndex -> new ArrayList<>()).add(character.cell());
-            return rectanglesByLineIndex.values().stream().map(Rectangle::union).toList();
-        }
+        if (firstIndex < endIndex)
+            return characters.subList(firstIndex, endIndex);
         String text = matchText.text();
         int lineEnd = text.indexOf('\n', matchStartIndex);
         if (firstIndex < characters.size() &&
             (lineEnd == -1 || characterTextIndexes[firstIndex] <= lineEnd))
-            return List.of(characters.get(firstIndex).cell());
+            return List.of(characters.get(firstIndex));
         if (firstIndex > 0 &&
             text.lastIndexOf('\n', matchStartIndex - 1) < characterTextIndexes[firstIndex - 1])
-            return List.of(characters.get(firstIndex - 1).cell());
+            return List.of(characters.get(firstIndex - 1));
         return List.of();
     }
 
@@ -954,8 +996,8 @@ public class RecognizedText {
      * A change leaves out the characters that stayed at its start and at its end.
      */
     public TextChange nearestChange(RecognizedText newText, Point point) {
-        List<List<TextCharacter>> oldLines = characterLines();
-        List<List<TextCharacter>> newLines = newText.characterLines();
+        List<List<TextCharacter>> oldLines = lines(characters);
+        List<List<TextCharacter>> newLines = lines(newText.characters);
         // The longest common run of lines, not contiguous: the lines out of it changed.
         int[][] commonLineCounts = new int[oldLines.size() + 1][newLines.size() + 1];
         for (int oldLineIndex = oldLines.size() - 1; oldLineIndex >= 0; oldLineIndex--)
@@ -1043,17 +1085,6 @@ public class RecognizedText {
         if (before == null && after == null)
             return null;
         return new TextChange(after == null ? before : after, before == null ? after : before);
-    }
-
-    private List<List<TextCharacter>> characterLines() {
-        List<List<TextCharacter>> characterLines = new ArrayList<>();
-        for (TextCharacter character : characters) {
-            if (characterLines.isEmpty() ||
-                characterLines.getLast().getLast().lineIndex() != character.lineIndex())
-                characterLines.add(new ArrayList<>());
-            characterLines.getLast().add(character);
-        }
-        return characterLines;
     }
 
     private static boolean sameText(List<TextCharacter> line, List<TextCharacter> otherLine) {

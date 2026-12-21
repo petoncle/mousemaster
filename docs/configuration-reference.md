@@ -868,6 +868,10 @@ take them.
 - `last-copy`: each line of the text of the last copy, where it was at the copy. The layer
   shows on each one. A copy of a field has no line on the screen.
 
+On these areas and on `target-character`, `target-word`, `target-line`, `target-paragraph` and
+`target-block`, a layer is as high as the letters of each line. A [cell](#ocr-ui-hints) is
+higher. The lines of a `range` and of a `last-copy` meet where their cells meet.
+
 ### Shadow
 
 | Property                   | Default   | Description |

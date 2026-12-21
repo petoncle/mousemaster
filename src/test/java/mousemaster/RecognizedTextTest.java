@@ -346,7 +346,7 @@ class RecognizedTextTest {
                 paragraphText.previousObjectEndCenter(WORD, new Point(15, 10), 1));
     }
 
-    private static List<Rectangle> matchRectangles(RecognizedText text, String pattern,
+    private static List<Rectangle> firstMatchCells(RecognizedText text, String pattern,
                                                    MatchSyntax matchSyntax) {
         return text.textMatches(new MatchPattern(pattern, MatchCase.EXACT, matchSyntax))
                    .stream()
@@ -355,14 +355,45 @@ class RecognizedTextTest {
     }
 
     private List<Rectangle> patternMatchRectangles(String pattern) {
-        return matchRectangles(code, pattern, MatchSyntax.REGULAR_EXPRESSION);
+        return firstMatchCells(code, pattern, MatchSyntax.REGULAR_EXPRESSION);
     }
 
     @Test
     void aLiteralTextReadsTheLinesOfABlockWithTheirIndentationAsAPatternDoes() {
-        assertEquals(List.of(), matchRectangles(code, "a {", MatchSyntax.LITERAL));
+        assertEquals(List.of(), firstMatchCells(code, "a {", MatchSyntax.LITERAL));
         assertEquals(List.of(new Rectangle(20, 20, 10, 20)),
-                matchRectangles(code, "  {", MatchSyntax.LITERAL));
+                firstMatchCells(code, "  {", MatchSyntax.LITERAL));
+    }
+
+    /** Gaps of 10 between the lines: a cell reaches 5 above and below its letters. */
+    @Test
+    void theLetterRectangleOfAMatchIsAsHighAsItsLetters() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(
+                List.of(TextHintTest.word("ab", new Rectangle(0, 0, 20, 20))),
+                List.of(TextHintTest.word("cd", new Rectangle(0, 30, 20, 20))),
+                List.of(TextHintTest.word("ef", new Rectangle(0, 60, 20, 20)))))));
+        RecognizedText.TextMatch match = text.textMatches(new MatchPattern("d",
+                MatchCase.EXACT_IF_UPPERCASE, MatchSyntax.LITERAL)).getFirst();
+        assertEquals(List.of(new Rectangle(10, 25, 10, 30)), match.matchCells());
+        assertEquals(List.of(new Rectangle(10, 30, 10, 20)), match.matchLetterRectangles());
+        assertEquals(match.matchLetterRectangles(), match.fragmentLetterRectangles());
+    }
+
+    /** The letters of cd are 4 lower than the letters of ef, the other word of the match. */
+    @Test
+    void theFragmentsAndTheGapsOfAMatchAreAsHighAsItsLettersOnTheirLine() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(
+                List.of(TextHintTest.word("ab", new Rectangle(0, 0, 20, 20))),
+                List.of(TextHintTest.word("cd", new Rectangle(0, 34, 20, 16)),
+                        TextHintTest.word("ef", new Rectangle(30, 30, 20, 20))),
+                List.of(TextHintTest.word("gh", new Rectangle(0, 60, 20, 20)))))));
+        RecognizedText.TextMatch match = text.textMatches(new MatchPattern("ce",
+                MatchCase.EXACT_IF_UPPERCASE, MatchSyntax.WORD_STARTS)).getFirst();
+        assertEquals(List.of(new Rectangle(0, 25, 40, 30)), match.matchCells());
+        assertEquals(List.of(new Rectangle(0, 30, 40, 20)), match.matchLetterRectangles());
+        assertEquals(List.of(new Rectangle(0, 30, 10, 20), new Rectangle(30, 30, 10, 20)),
+                match.fragmentLetterRectangles());
+        assertEquals(List.of(new Rectangle(10, 30, 20, 20)), match.gapLetterRectangles());
     }
 
     @Test
@@ -373,7 +404,7 @@ class RecognizedTextTest {
                 new MatchPattern("fs", MatchCase.EXACT_IF_UPPERCASE, MatchSyntax.WORD_STARTS)).getFirst();
         assertEquals(List.of(new Rectangle(0, 0, 60, 20)), match.matchCells());
         assertEquals(List.of(new Rectangle(0, 0, 10, 20), new Rectangle(50, 0, 10, 20)),
-                match.fragmentCells());
+                match.fragmentLetterRectangles());
     }
 
     @Test
@@ -385,13 +416,13 @@ class RecognizedTextTest {
         RecognizedText.TextMatch match = text.textMatches(new MatchPattern("last one\\s+of",
                 MatchCase.EXACT_IF_UPPERCASE, MatchSyntax.REGULAR_EXPRESSION)).getFirst();
         assertEquals(matchCells, match.matchCells());
-        assertEquals(matchCells, match.fragmentCells());
+        assertEquals(matchCells, match.fragmentLetterRectangles());
         match = text.textMatches(new MatchPattern("la one of", MatchCase.EXACT_IF_UPPERCASE,
                 MatchSyntax.WORD_STARTS)).getFirst();
         assertEquals(matchCells, match.matchCells());
         assertEquals(List.of(new Rectangle(40, 0, 20, 20), new Rectangle(90, 0, 30, 20),
-                new Rectangle(20, 20, 20, 20)), match.fragmentCells());
-        assertEquals(List.of(new Rectangle(60, 0, 30, 20)), match.gapCells());
+                new Rectangle(20, 20, 20, 20)), match.fragmentLetterRectangles());
+        assertEquals(List.of(new Rectangle(60, 0, 30, 20)), match.gapLetterRectangles());
     }
 
     /** The o of one ends a gap that starts the second line. */
@@ -402,7 +433,7 @@ class RecognizedTextTest {
         RecognizedText.TextMatch match = text.textMatches(new MatchPattern("lo",
                 MatchCase.EXACT_IF_UPPERCASE, MatchSyntax.WORD_STARTS)).getFirst();
         assertEquals(List.of(new Rectangle(50, 0, 30, 20), new Rectangle(0, 20, 30, 20)),
-                match.gapCells());
+                match.gapLetterRectangles());
     }
 
     @Test
@@ -410,7 +441,7 @@ class RecognizedTextTest {
         RecognizedText gap =
                 new RecognizedText(List.of(MousemasterHarness.block(0, 0, "a  b")));
         Rectangle blank = new Rectangle(10, 0, 20, 20);
-        assertEquals(List.of(blank), matchRectangles(gap, " ", MatchSyntax.LITERAL));
+        assertEquals(List.of(blank), firstMatchCells(gap, " ", MatchSyntax.LITERAL));
     }
 
     /** The small line sets the column width, which is narrower than a gap of the big line. */
@@ -422,7 +453,7 @@ class RecognizedTextTest {
                 List.of(TextHintTest.word("submitted", new Rectangle(0, 50, 90, 20)),
                         TextHintTest.word("by", new Rectangle(100, 50, 20, 20)))))));
         assertEquals(List.of(new Rectangle(0, -5, 160, 50)),
-                matchRectangles(text, "France t", MatchSyntax.LITERAL));
+                firstMatchCells(text, "France t", MatchSyntax.LITERAL));
     }
 
     @Test

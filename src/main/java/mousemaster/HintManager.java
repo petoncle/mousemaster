@@ -849,8 +849,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         Point point = lastMatchCell == null ? target() : recognizedText.cellCharacterCenter(
                 lastMatchCell, new Point(cellCoordinate(lastMatchCell, 1, true),
                         cellCoordinate(lastMatchCell, 0.5, false)));
-        List<List<TextCharacter>> lines = lines(viewportOrAreaText().rangeCharacters(point,
-                point, textObject, false, true, false));
+        List<List<TextCharacter>> lines = RecognizedText.lines(
+                viewportOrAreaText().rangeCharacters(point, point, textObject, false, true,
+                        false));
         if (!lines.isEmpty())
             copy(RecognizedText.rangeText(lines, textObject, false), lineRectangles(lines),
                     platform);
@@ -913,7 +914,8 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     /** The lines that a scroll moved out of the area are on the side of the other end. */
     private List<List<TextCharacter>> rangeLines() {
-        List<List<TextCharacter>> rangeLines = new ArrayList<>(lines(rangeCharacters()));
+        List<List<TextCharacter>> rangeLines =
+                new ArrayList<>(RecognizedText.lines(rangeCharacters()));
         if (rangeKeptLines.isEmpty())
             return rangeLines;
         boolean above = rangeOtherEnd.y() < viewportOrArea().y();
@@ -923,14 +925,6 @@ public class HintManager implements ModeListener, MousePositionListener {
                 .toList();
         rangeLines.addAll(above ? 0 : rangeLines.size(), keptLines);
         return rangeLines;
-    }
-
-    private static List<List<TextCharacter>> lines(List<TextCharacter> characters) {
-        Map<Integer, List<TextCharacter>> charactersByLineIndex = new LinkedHashMap<>();
-        for (TextCharacter character : characters)
-            charactersByLineIndex.computeIfAbsent(character.lineIndex(),
-                    lineIndex -> new ArrayList<>()).add(character);
-        return List.copyOf(charactersByLineIndex.values());
     }
 
     private void keepRangeText(RecognizedText previousText, Offset offset) {
@@ -952,7 +946,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     previousRangeOtherEnd, previousText, area);
         }
         List<List<TextCharacter>> candidateLines =
-                new ArrayList<>(lines(previousText.charactersIn(area)));
+                new ArrayList<>(RecognizedText.lines(previousText.charactersIn(area)));
         candidateLines.addAll(above ? 0 : candidateLines.size(), rangeKeptLines);
         List<List<TextCharacter>> keptLines = new ArrayList<>();
         for (List<TextCharacter> candidateLine : candidateLines) {
@@ -994,9 +988,13 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private static TextCharacter movedCharacter(TextCharacter character, Offset offset) {
         Rectangle cell = character.cell();
+        Rectangle letterRectangle = character.letterRectangle();
         return new TextCharacter(character.text(),
                 new Rectangle(cell.x() + offset.x(), cell.y() + offset.y(), cell.width(),
                         cell.height()),
+                new Rectangle(letterRectangle.x() + offset.x(),
+                        letterRectangle.y() + offset.y(), letterRectangle.width(),
+                        letterRectangle.height()),
                 character.lineIndex(), character.longWordStart(), character.keyword(),
                 character.sentenceStart(), character.blockLeft() + offset.x(),
                 character.firstColumn(), character.lastColumn());
@@ -1009,15 +1007,33 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private List<Rectangle> rangeLineRectangles() {
-        return lineRectangles(lines(rangeCharacters()));
+        return lineRectangles(RecognizedText.lines(rangeCharacters()));
     }
 
     private static List<Rectangle> lineRectangles(List<List<TextCharacter>> lines) {
-        return lines.stream()
-                    .map(line -> Rectangle.union(line.stream()
-                                                     .map(TextCharacter::cell)
-                                                     .toList()))
-                    .toList();
+        List<Rectangle> lineCells =
+                lines.stream()
+                     .map(line -> Rectangle.union(
+                             line.stream().map(TextCharacter::cell).toList()))
+                     .toList();
+        List<Rectangle> lineRectangles = new ArrayList<>();
+        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
+            Rectangle lineCell = lineCells.get(lineIndex);
+            Rectangle lineLetterRectangle = Rectangle.union(lines.get(lineIndex).stream()
+                    .map(TextCharacter::letterRectangle).toList());
+            int lineCellBottom = lineCell.y() + lineCell.height();
+            boolean cellMeetsPreviousLineCell = lineIndex > 0 &&
+                    lineCells.get(lineIndex - 1).y() + lineCells.get(lineIndex - 1).height() ==
+                    lineCell.y();
+            boolean cellMeetsNextLineCell = lineIndex < lines.size() - 1 &&
+                    lineCellBottom == lineCells.get(lineIndex + 1).y();
+            int top = cellMeetsPreviousLineCell ? lineCell.y() : lineLetterRectangle.y();
+            int bottom = cellMeetsNextLineCell ? lineCellBottom :
+                    lineLetterRectangle.y() + lineLetterRectangle.height();
+            lineRectangles.add(new Rectangle(lineLetterRectangle.x(), top,
+                    lineLetterRectangle.width(), bottom - top));
+        }
+        return lineRectangles;
     }
 
     private void moveTargetToCharacterCenter(Point characterCenter) {
@@ -3375,18 +3391,15 @@ public class HintManager implements ModeListener, MousePositionListener {
                source == AreaSizeSource.TARGET_BLOCK;
     }
 
-    /** Null when the last scan found no text. */
-    private Rectangle targetTextRectangle(AreaSizeSource source) {
+    private List<TextCharacter> targetTextCharacters(AreaSizeSource source) {
         Point target = target();
-        List<TextCharacter> unitCharacters = switch (source) {
+        return switch (source) {
             case TARGET_CHARACTER -> recognizedText.objectCharacters(TextObject.CHARACTER, target);
             case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
             case TARGET_LINE -> recognizedText.objectCharacters(TextObject.LINE, target);
             case TARGET_BLOCK -> recognizedText.objectCharacters(TextObject.BLOCK, target);
             default -> recognizedText.objectCharacters(TextObject.PARAGRAPH, target);
         };
-        return unitCharacters.isEmpty() ? null : Rectangle.union(
-                unitCharacters.stream().map(TextCharacter::cell).toList());
     }
 
     private Rectangle uiHintArea(HintMeshConfiguration hintMeshConfiguration) {
@@ -3474,29 +3487,45 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** An indicator layer applies the insets itself, to a fraction of a pixel. */
     public List<Rectangle> areaRectanglesWithoutInsets(Area area) {
         AreaSize size = area.size();
-        if (isTargetText(size.source()) && recognizedText.empty())
-            return List.of();
         AreaSize sizeWithoutInsets = new AreaSize(size.source(), size.widthPercent(),
                 size.heightPercent(), 0, 0, 0, 0);
+        if (isTargetText(size.source())) {
+            List<TextCharacter> targetTextCharacters = targetTextCharacters(size.source());
+            if (targetTextCharacters.isEmpty())
+                return List.of();
+            boolean targetBlockIsAllTheText = size.source() == AreaSizeSource.TARGET_BLOCK &&
+                    Rectangle.union(targetTextCharacters.stream()
+                                                        .map(TextCharacter::cell)
+                                                        .toList())
+                             .equals(recognizedText.textRectangle());
+            if (targetBlockIsAllTheText)
+                return List.of();
+            return List.of(cellGridArea(
+                    Rectangle.union(targetTextCharacters.stream()
+                                                        .map(TextCharacter::letterRectangle)
+                                                        .toList()),
+                    sizeWithoutInsets, area.centerOrDefault()));
+        }
         return switch (size.source()) {
             case MATCHES -> cellGridAreas(overlayTextMatches().stream()
-                    .flatMap(match -> match.matchCells().stream()), sizeWithoutInsets, area);
+                    .flatMap(match -> match.matchLetterRectangles().stream()),
+                    sizeWithoutInsets, area);
             case MATCH_FRAGMENTS -> cellGridAreas(overlayTextMatches().stream()
-                    .flatMap(match -> match.fragmentCells().stream()), sizeWithoutInsets, area);
+                    .flatMap(match -> match.fragmentLetterRectangles().stream()),
+                    sizeWithoutInsets, area);
             case MATCH_GAPS -> cellGridAreas(overlayTextMatches().stream()
-                    .flatMap(match -> match.gapCells().stream()), sizeWithoutInsets, area);
+                    .flatMap(match -> match.gapLetterRectangles().stream()),
+                    sizeWithoutInsets, area);
             case TARGET_MATCH -> cellGridAreas(targetMatch().stream()
-                    .flatMap(match -> match.matchCells().stream()), sizeWithoutInsets, area);
+                    .flatMap(match -> match.matchLetterRectangles().stream()),
+                    sizeWithoutInsets, area);
             case TARGET_MATCH_FRAGMENTS -> cellGridAreas(targetMatch().stream()
-                    .flatMap(match -> match.fragmentCells().stream()), sizeWithoutInsets, area);
+                    .flatMap(match -> match.fragmentLetterRectangles().stream()),
+                    sizeWithoutInsets, area);
             case RANGE ->
                     cellGridAreas(rangeLineRectangles().stream(), sizeWithoutInsets, area);
             case LAST_COPY ->
                     cellGridAreas(lastCopyLineRectangles.stream(), sizeWithoutInsets, area);
-            case TARGET_BLOCK ->
-                    targetTextRectangle(size.source()).equals(recognizedText.textRectangle()) ?
-                            List.of() :
-                            List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
             default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
         };
     }
@@ -3528,10 +3557,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                     area.size(), area.centerOrDefault());
         }
         if (isTargetText(area.size().source())) {
-            Rectangle targetTextRectangle = targetTextRectangle(area.size().source());
+            List<TextCharacter> targetTextCharacters =
+                    targetTextCharacters(area.size().source());
             Point target = target();
-            return cellGridArea(targetTextRectangle != null ? targetTextRectangle :
-                            new Rectangle((int) target.x(), (int) target.y(), 0, 0),
+            return cellGridArea(targetTextCharacters.isEmpty() ?
+                            new Rectangle((int) target.x(), (int) target.y(), 0, 0) :
+                            Rectangle.union(targetTextCharacters.stream()
+                                    .map(TextCharacter::cell).toList()),
                     area.size(), area.centerOrDefault());
         }
         if (area.size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL)

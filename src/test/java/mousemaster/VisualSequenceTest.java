@@ -511,6 +511,24 @@ class VisualSequenceTest {
         assertFalse(harness.drawnIndicator().layerByName().get("copy-indicator").enabled());
     }
 
+    /** Gaps of 10 between the lines: the cells of two lines meet in the middle of the gap. */
+    @Test
+    void theLinesOfARangeMeetAndItsFirstAndLastEdgesAreOnTheLetters() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(
+                        Files.readString(Path.of("src/test/resources/vim-only.properties"))),
+                List.of(new TextBlock(List.of(
+                        List.of(TextHintTest.word("ab", new Rectangle(0, 0, 20, 20))),
+                        List.of(TextHintTest.word("cd", new Rectangle(0, 30, 20, 20))),
+                        List.of(TextHintTest.word("ef", new Rectangle(0, 60, 20, 20)))))));
+        harness.moveMouse(5, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl v j");
+        assertEquals(List.of(new Rectangle(0, 0, 20, 25), new Rectangle(0, 25, 10, 25)),
+                rangeRectangles(harness));
+        harness.keys("k");
+        assertEquals(List.of(new Rectangle(0, 0, 10, 20)), rangeRectangles(harness));
+    }
+
     private static String statusText(MousemasterHarness harness) {
         return harness.drawnIndicator().layerByName().get("status-indicator").text();
     }
