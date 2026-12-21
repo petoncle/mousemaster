@@ -76,6 +76,18 @@ class NeverclickTest {
     }
 
     @Test
+    void theAppGetsAltBeforeAClickOfTheMouse() throws IOException {
+        for (String alt : List.of("leftalt", "rightalt")) {
+            MousemasterHarness harness = open();
+            harness.keys("+" + alt);
+            harness.pressPhysicalMouseButton();
+            assertEquals(Set.of(Key.ofName(alt)), harness.appPressedKeys(), alt);
+            harness.keys("-" + alt);
+            assertEquals(Set.of(), harness.appPressedKeys(), alt);
+        }
+    }
+
+    @Test
     void aMultiSelectClicksEachPickOneTimeWhateverTheFrame() throws IOException {
         for (Duration turnDuration : turnDurations) {
             MousemasterHarness harness = openOnWords(turnDuration);

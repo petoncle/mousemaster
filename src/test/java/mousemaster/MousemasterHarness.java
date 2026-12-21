@@ -258,6 +258,13 @@ class MousemasterHarness {
         hintManager.mouseWheeled();
     }
 
+    /** As the Windows platform, when the user presses a button of the mouse. */
+    void pressPhysicalMouseButton() {
+        if (keyboardManager.pressingKeys())
+            keyboardManager.regurgitatePressedKeys();
+        hintManager.inputSentToApp();
+    }
+
     int synchronousCaptureCount() {
         return synchronousCaptureCount;
     }

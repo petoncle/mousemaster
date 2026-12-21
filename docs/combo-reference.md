@@ -464,24 +464,24 @@ _{a | b} _{c} +x                 the same as _{a c | b c} +x
 A pressed precondition does not eat its key. With `_{leftalt} +enter`, the app gets the press and
 the release of `leftalt`, but not the `enter` that the combo eats. On Windows, an Alt press and
 release with no key between them puts the focus on the menu bar of the app. A Win press and release
-opens the Start menu. To prevent this, eat the key, give it back just before a key that the mode
-does not use, and give back a lone tap:
+opens the Start menu. To prevent this, eat the key while the combo can still complete:
 
 ```properties
 key-alias.alt=leftalt rightalt
 key-alias.altkey=enter alt
 idle-mode.to.hint-mode=_{alt} +enter
-idle-mode.noop.eatalt=+alt
+idle-mode.noop.eatleftalt=+leftalt {+rightalt?} +enter
+idle-mode.noop.eatrightalt=+rightalt {+leftalt?} +enter
 idle-mode.macro.pressleftalt=_{leftalt} #!altkey -> +leftalt
 idle-mode.macro.pressrightalt=_{rightalt} #!altkey -> +rightalt
-idle-mode.macro.tapleftalt=+leftalt -leftalt -> +leftalt -leftalt
-idle-mode.macro.taprightalt=+rightalt -rightalt -> +rightalt -rightalt
 ```
 
-- `altkey` has the keys that the mode uses with Alt, and the Alt keys. Before any other key, the
-  app gets Alt: `Alt+Tab` still switches windows.
-- When you release Alt, the app gets the release of the Alt that a macro gave it.
-- A tap still puts the focus on the menu bar.
+- Each `noop` eats the press of Alt while `enter` can still come. Another key, a button of the
+  mouse or the release of Alt ends the combo. The app then gets Alt first: `Alt+Tab` still
+  switches windows, and a tap still puts the focus on the menu bar.
+- `altkey` has the keys that the mode uses with Alt, and the Alt keys. After `Alt+Enter`, the app
+  does not have Alt. If you still hold Alt, a macro gives it to the app just before any other
+  key.
 
 ### App preconditions
 
