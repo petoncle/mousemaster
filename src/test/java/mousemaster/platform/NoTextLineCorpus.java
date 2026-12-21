@@ -75,7 +75,8 @@ public class NoTextLineCorpus {
         if (areas.isEmpty())
             return List.of();
         DesktopCapture capture = OnnxTextRecognizerTest.capture(page, 1);
-        List<Rectangle> lines = new ArrayList<>(OnnxTextRecognizer.foundLineRectangles(capture)
+        List<Rectangle> lines = new ArrayList<>(
+                OnnxTextRecognizer.foundLineRectangles(capture, new ArrayList<>())
                 .stream()
                 .filter(line -> areas.stream()
                                      .allMatch(area -> line.intersection(area).isEmpty()))

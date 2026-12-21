@@ -92,6 +92,15 @@ class OnnxTextRecognizerTest {
                     engine.name());
     }
 
+    @Test
+    void aSignBetweenTwoWordsIsRead() throws IOException {
+        for (String page : List.of("code-light-100", "code-dark-150", "code-light-200")) {
+            List<String> words = words(page, 1, OcrEngine.FAST);
+            assertEquals(2, Collections.frequency(words, "="), page);
+            assertEquals(1, Collections.frequency(words, "-"), page);
+        }
+    }
+
     /** The FAST Latin model reads a lone brace as a semicolon and the quote mark of a pull quote
      *  as ϵ. */
     @Test

@@ -274,8 +274,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
         Map<LineKey, ScriptGuess> scriptGuessByWordKey = new ConcurrentHashMap<>();
         for (DesktopCapture capture : captures) {
             ArrayPool arrayPool = new ArrayPool();
+            List<Rectangle> signRectangles = new ArrayList<>();
             List<Rectangle> lineRectangles = engine == OcrEngine.FAST ?
-                    foundLineRectangles(capture) : detectedLineRectangles(capture, arrayPool);
+                    foundLineRectangles(capture, signRectangles) :
+                    detectedLineRectangles(capture, arrayPool);
             lineRectangles.sort(Comparator.comparingInt(Rectangle::width).reversed());
             List<LineText> modelLineTexts = engine == OcrEngine.FAST ?
                     fastLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
@@ -313,17 +315,16 @@ public class OnnxTextRecognizer implements TextRecognizer {
             int capturePersianLeaning = leaning(scriptGroupText(bestLineTexts, ScriptGroup.ARABIC),
                     persianOrUrduOnlyLetters, arabicOnlyLetters, 0);
             List<List<String>> casedTexts = casedTexts(lineRectangles, bestLineTexts);
-            List<List<Word>> lines = IntStream.range(0, lineRectangles.size())
-                                              .mapToObj(index -> words(capture,
-                                                      lineRectangles.get(index),
-                                                      bestLineTexts.get(index),
-                                                      casedTexts.get(index),
-                                                      votingLookAlikeByScriptByLetter,
-                                                      captureLetterScript,
-                                                      captureLeaningByOrthographyPair,
-                                                      capturePersianLeaning))
-                                              .filter(line -> !line.isEmpty())
-                                              .toList();
+            List<List<Word>> lines = Stream.concat(
+                    IntStream.range(0, lineRectangles.size())
+                             .mapToObj(index -> words(capture, lineRectangles.get(index),
+                                     bestLineTexts.get(index), casedTexts.get(index),
+                                     votingLookAlikeByScriptByLetter, captureLetterScript,
+                                     captureLeaningByOrthographyPair, capturePersianLeaning)),
+                    signWords(capture, signRectangles, languageScriptGroup, arrayPool,
+                            lineTextByKey).stream())
+                                           .filter(line -> !line.isEmpty())
+                                           .toList();
             blocks.addAll(TextBlock.blocks(lines, capture));
         }
         lastLineTextByKey = lineTextByKey;
@@ -514,11 +515,21 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return new ScriptGuess(ScriptGroup.values()[scriptGroupIndex], hasText);
     }
 
-    /** The lines of TextLineFinder, with the margins of the lines of the text detection model. */
-    static List<Rectangle> foundLineRectangles(DesktopCapture capture) {
-        List<Rectangle> lineRectangles = new ArrayList<>();
-        for (Rectangle ink : TextLineFinder.lines(capture.scaledRgb(), capture.scaledWidth(),
-                capture.scaledHeight())) {
+    /** The lines of TextLineFinder, with the margins of the lines of the text detection model.
+     *  Its signs go to signRectangles with the same margins. */
+    static List<Rectangle> foundLineRectangles(DesktopCapture capture,
+                                               List<Rectangle> signRectangles) {
+        List<Rectangle> signInks = new ArrayList<>();
+        List<Rectangle> lineInks = TextLineFinder.lines(capture.scaledRgb(),
+                capture.scaledWidth(), capture.scaledHeight(), signInks);
+        signRectangles.addAll(rectanglesWithMargins(capture, signInks));
+        return rectanglesWithMargins(capture, lineInks);
+    }
+
+    private static List<Rectangle> rectanglesWithMargins(DesktopCapture capture,
+                                                         List<Rectangle> inks) {
+        List<Rectangle> rectangles = new ArrayList<>();
+        for (Rectangle ink : inks) {
             int left = Math.max(0,
                     (int) Math.floor(ink.x() - leftMarginToInkHeightRatio * ink.height()));
             int top = Math.max(0,
@@ -527,9 +538,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     ink.x() + ink.width() + rightMarginToInkHeightRatio * ink.height()));
             int bottom = Math.min(capture.scaledHeight(), (int) Math.ceil(
                     ink.y() + ink.height() + bottomMarginToInkHeightRatio * ink.height()));
-            lineRectangles.add(new Rectangle(left, top, right - left, bottom - top));
+            rectangles.add(new Rectangle(left, top, right - left, bottom - top));
         }
-        return lineRectangles;
+        return rectangles;
     }
 
     private LineText readLine(DesktopCapture capture, Rectangle line, byte[] pixels,
@@ -823,13 +834,49 @@ public class OnnxTextRecognizer implements TextRecognizer {
                              Character.UnicodeScript captureLetterScript,
                              Map<OrthographyPair, Integer> captureLeaningByOrthographyPair,
                              int capturePersianLeaning) {
-        List<String> text = lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC ?
-                oneLatinOrthography(tBeforeApostrophes(likeliestLookAlikes(oneScriptPerRun(
-                        casedText, lineText.characters(), votingLookAlikeByScriptByLetter,
-                        captureLetterScript),
-                        lineText.characters())), captureLeaningByOrthographyPair) :
-                lineText.scriptGroup() == ScriptGroup.ARABIC ?
-                        oneArabicOrthography(casedText, capturePersianLeaning) : casedText;
+        return textWords(capture, line, lineText,
+                lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC ?
+                        oneLatinOrthography(tBeforeApostrophes(likeliestLookAlikes(
+                                oneScriptPerRun(casedText, lineText.characters(),
+                                        votingLookAlikeByScriptByLetter, captureLetterScript),
+                                lineText.characters())), captureLeaningByOrthographyPair) :
+                        lineText.scriptGroup() == ScriptGroup.ARABIC ?
+                                oneArabicOrthography(casedText, capturePersianLeaning) :
+                                casedText);
+    }
+
+    /**
+     * The words of the signs of a capture. A sign is made of marks, which are too small for a
+     * letter or a digit: a text with one is of a picture. A sign is of no script, so the Latin
+     * and Cyrillic model reads it when no language is set.
+     */
+    private List<List<Word>> signWords(DesktopCapture capture, List<Rectangle> signRectangles,
+                                       ScriptGroup languageScriptGroup, ArrayPool arrayPool,
+                                       Map<LineKey, LineText> lineTextByKey) {
+        ScriptGroup scriptGroup =
+                languageScriptGroup != null ? languageScriptGroup : ScriptGroup.LATIN_CYRILLIC;
+        List<LineText> signTexts = lineTexts(signRectangles.size(), index -> {
+            Rectangle sign = signRectangles.get(index);
+            byte[] pixels = pixels(capture, sign);
+            LineText signText = readLine(capture, sign, pixels, scriptGroup, OcrEngine.FAST,
+                    arrayPool, lineTextByKey);
+            return isEmptyOrSure(signText) ? signText :
+                    surerLineText(capture, sign, pixels, signText,
+                            new ScriptGuess(scriptGroup, true), arrayPool, lineTextByKey);
+        });
+        List<List<Word>> signWords = new ArrayList<>();
+        for (int index = 0; index < signRectangles.size(); index++) {
+            LineText signText = signTexts.get(index);
+            if (signText.text().stream().noneMatch(
+                    character -> Character.isLetterOrDigit(character.codePointAt(0))))
+                signWords.add(textWords(capture, signRectangles.get(index), signText,
+                        signText.text()));
+        }
+        return signWords;
+    }
+
+    private static List<Word> textWords(DesktopCapture capture, Rectangle line,
+                                        LineText lineText, List<String> text) {
         double[] centers = new double[text.size()];
         for (int index = 0; index < centers.length; index++) {
             int step = lineText.characters().get(index).step();

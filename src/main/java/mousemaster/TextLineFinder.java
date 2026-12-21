@@ -101,16 +101,25 @@ public final class TextLineFinder {
         ink = InkDetector.ink(rgb, width, height);
     }
 
-    /** The rectangles around the ink of the lines of the RGB capture. */
-    public static List<Rectangle> lines(byte[] rgb, int width, int height) {
+    /** The rectangles around the ink of the lines of the RGB capture. The signs between two
+     *  words, which are made of marks only, go to signRectangles. */
+    public static List<Rectangle> lines(byte[] rgb, int width, int height,
+                                        List<Rectangle> signRectangles) {
         if (width < minimumWidthToHalve)
-            return new TextLineFinder(rgb, width, height).lines();
-        return new TextLineFinder(halvedRgb(rgb, width, height), width / 2, height / 2)
-                .lines()
-                .stream()
-                .map(line -> new Rectangle(line.x() * 2, line.y() * 2, line.width() * 2,
-                        line.height() * 2))
-                .toList();
+            return new TextLineFinder(rgb, width, height).lines(signRectangles);
+        List<Rectangle> halvedSignRectangles = new ArrayList<>();
+        List<Rectangle> halvedLineRectangles =
+                new TextLineFinder(halvedRgb(rgb, width, height), width / 2, height / 2)
+                        .lines(halvedSignRectangles);
+        signRectangles.addAll(doubledRectangles(halvedSignRectangles));
+        return doubledRectangles(halvedLineRectangles);
+    }
+
+    private static List<Rectangle> doubledRectangles(List<Rectangle> rectangles) {
+        return rectangles.stream()
+                         .map(rectangle -> new Rectangle(rectangle.x() * 2, rectangle.y() * 2,
+                                 rectangle.width() * 2, rectangle.height() * 2))
+                         .toList();
     }
 
     private static byte[] halvedRgb(byte[] rgb, int width, int height) {
@@ -130,7 +139,7 @@ public final class TextLineFinder {
         return halvedRgb;
     }
 
-    private List<Rectangle> lines() {
+    private List<Rectangle> lines(List<Rectangle> signRectangles) {
         List<Rectangle> components =
                 ConnectedComponentFinder.boundingBoxes(ink, width, height, 1);
         List<Rectangle> sortedComponents = new ArrayList<>(components);
@@ -159,15 +168,19 @@ public final class TextLineFinder {
             divideIntoLines(row, lines);
         lines = dividedNearLines(resolvedLines(dividedMultiRowLines(trimmedLines(lines))));
         List<Rectangle> lineRectangles = lineRectanglesWithSigns(lines);
-        for (Rectangle mark : marks)
-            joinMark(mark, lineRectangles);
-        return trimmedLineRectangles(
-                lineRectangles.stream()
-                              .filter(lineRectangle ->
-                                      lineRectangle.width() >= minimumLineWidth &&
-                                      lineRectangle.height() >= minimumGlyphHeight &&
-                                      lineRectangle.height() <= maximumGlyphHeight)
-                              .toList());
+        List<Rectangle> farMarks = new ArrayList<>();
+        for (Rectangle mark : marks) {
+            int nearLineIndex = nearLineIndex(mark, lineRectangles);
+            if (nearLineIndex < 0)
+                farMarks.add(mark);
+            else
+                lineRectangles.set(nearLineIndex,
+                        Rectangle.union(List.of(lineRectangles.get(nearLineIndex), mark)));
+        }
+        List<Rectangle> trimmedLineRectangles = trimmedLineRectangles(
+                lineRectangles.stream().filter(TextLineFinder::hasLineSize).toList());
+        signRectangles.addAll(signRectanglesBetweenWords(farMarks, trimmedLineRectangles));
+        return trimmedLineRectangles;
     }
 
     private static void addGlyphsAndMarks(List<Glyph> stackedGlyphs, List<Glyph> glyphs,
@@ -188,11 +201,14 @@ public final class TextLineFinder {
     }
 
     private boolean isGlyphPiece(Rectangle component, List<Rectangle> sortedComponents) {
-        boolean separator = component.height() <= maximumSeparatorHeight &&
-                            component.width() > minimumSeparatorAspectRatio * component.height();
-        return component.height() <= maximumGlyphHeight && !separator &&
+        return component.height() <= maximumGlyphHeight && !isSeparator(component) &&
                !isBorderAroundGlyphs(component, sortedComponents) &&
                !isPane(component, sortedComponents);
+    }
+
+    private static boolean isSeparator(Rectangle rectangle) {
+        return rectangle.height() <= maximumSeparatorHeight &&
+               rectangle.width() > minimumSeparatorAspectRatio * rectangle.height();
     }
 
     private boolean isBorderAroundGlyphs(Rectangle component, List<Rectangle> sortedComponents) {
@@ -1286,7 +1302,14 @@ public final class TextLineFinder {
                 maximumRightSignGapToLineHeightRatio) * line.height() ? gap : -1;
     }
 
-    private static void joinMark(Rectangle mark, List<Rectangle> lineRectangles) {
+    private static boolean hasLineSize(Rectangle rectangle) {
+        return rectangle.width() >= minimumLineWidth &&
+               rectangle.height() >= minimumGlyphHeight &&
+               rectangle.height() <= maximumGlyphHeight;
+    }
+
+    /** -1 if no line is near the mark. */
+    private static int nearLineIndex(Rectangle mark, List<Rectangle> lineRectangles) {
         int nearestIndex = -1, nearestYDistance = Integer.MAX_VALUE;
         for (int i = 0; i < lineRectangles.size(); i++) {
             Rectangle lineRectangle = lineRectangles.get(i);
@@ -1304,9 +1327,74 @@ public final class TextLineFinder {
                 nearestIndex = i;
             }
         }
-        if (nearestIndex >= 0)
-            lineRectangles.set(nearestIndex,
-                    Rectangle.union(List.of(lineRectangles.get(nearestIndex), mark)));
+        return nearestIndex;
+    }
+
+    private record WordGap(Rectangle leftLineRectangle, Rectangle rightLineRectangle) {
+    }
+
+    /**
+     * The rectangles of the signs between two words of a row, each as tall as the row. The bars
+     * of an = with a space on each side are marks near no line. The model reads no space between
+     * a word and a sign of its line, so the model reads the sign alone.
+     */
+    private static List<Rectangle> signRectanglesBetweenWords(List<Rectangle> farMarks,
+                                                              List<Rectangle> lineRectangles) {
+        Map<WordGap, List<Rectangle>> marksByWordGap = new LinkedHashMap<>();
+        for (Rectangle farMark : farMarks) {
+            double farMarkCenterY = farMark.y() + farMark.height() / 2d;
+            Rectangle leftLineRectangle = null, rightLineRectangle = null;
+            for (Rectangle lineRectangle : lineRectangles) {
+                if (farMarkCenterY < lineRectangle.y() ||
+                    farMarkCenterY >= lineRectangle.y() + lineRectangle.height())
+                    continue;
+                int lineRight = lineRectangle.x() + lineRectangle.width();
+                if (lineRight <= farMark.x() && (leftLineRectangle == null ||
+                    lineRight > leftLineRectangle.x() + leftLineRectangle.width()))
+                    leftLineRectangle = lineRectangle;
+                if (lineRectangle.x() >= farMark.x() + farMark.width() &&
+                    (rightLineRectangle == null || lineRectangle.x() < rightLineRectangle.x()))
+                    rightLineRectangle = lineRectangle;
+            }
+            if (leftLineRectangle != null && rightLineRectangle != null)
+                marksByWordGap.computeIfAbsent(
+                        new WordGap(leftLineRectangle, rightLineRectangle),
+                        wordGap -> new ArrayList<>()).add(farMark);
+        }
+        List<Rectangle> signRectangles = new ArrayList<>();
+        marksByWordGap.forEach((wordGap, marks) -> {
+            Rectangle leftLineRectangle = wordGap.leftLineRectangle();
+            Rectangle rightLineRectangle = wordGap.rightLineRectangle();
+            int leftLineRight = leftLineRectangle.x() + leftLineRectangle.width();
+            Rectangle marksRectangle = Rectangle.union(marks);
+            Rectangle rowRectangle = Rectangle.union(
+                    List.of(leftLineRectangle, marksRectangle, rightLineRectangle));
+            Rectangle signRectangle = new Rectangle(marksRectangle.x(), rowRectangle.y(),
+                    marksRectangle.width(), rowRectangle.height());
+            // A line that grew after the test of a mark can be near it: the first - of --name.
+            if (marksRectangle.x() - leftLineRight >
+                maximumMarkXDistanceToLineHeightRatio * leftLineRectangle.height() &&
+                rightLineRectangle.x() - (marksRectangle.x() + marksRectangle.width()) >
+                maximumMarkXDistanceToLineHeightRatio * rightLineRectangle.height() &&
+                widestGap(leftLineRight, marks, rightLineRectangle.x()) <=
+                maximumWordGapToRowHeightRatio * rowRectangle.height() &&
+                hasLineSize(signRectangle) && !isSeparator(marksRectangle) &&
+                lineRectangles.stream().allMatch(
+                        lineRectangle -> lineRectangle.intersection(signRectangle).isEmpty()))
+                signRectangles.add(signRectangle);
+        });
+        return signRectangles;
+    }
+
+    private static int widestGap(int left, List<Rectangle> marks, int right) {
+        List<Rectangle> sortedMarks = new ArrayList<>(marks);
+        sortedMarks.sort(Comparator.comparingInt(Rectangle::x));
+        int widestGap = 0, end = left;
+        for (Rectangle sortedMark : sortedMarks) {
+            widestGap = Math.max(widestGap, sortedMark.x() - end);
+            end = Math.max(end, sortedMark.x() + sortedMark.width());
+        }
+        return Math.max(widestGap, right - end);
     }
 
     /** A line grown by its margins would otherwise hold words of the line it overlaps. */

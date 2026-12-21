@@ -2,6 +2,7 @@ package mousemaster;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -23,7 +24,7 @@ class TextLineFinderTest {
         fill(50, 27, 12, 4);
         for (int digit = 0; digit < 3; digit++)
             fill(65 + 14 * digit, 16, 10, 26);
-        List<Rectangle> lines = TextLineFinder.lines(rgb, width, height);
+        List<Rectangle> lines = TextLineFinder.lines(rgb, width, height, new ArrayList<>());
         assertEquals(1, lines.size());
         assertEquals(50, lines.getFirst().x());
     }
@@ -150,8 +151,84 @@ class TextLineFinderTest {
         assertTrue(letterLine.y() + letterLine.height() <= 44);
     }
 
+    @Test
+    void anEqualsSignBetweenTwoWordsIsASign() {
+        letter(20, 30, 9, 14);
+        for (int x : new int[]{31, 42, 82, 93, 104})
+            letter(x, 34, 9, 10);
+        fill(62, 36, 9, 2);
+        fill(62, 40, 9, 2);
+        assertEquals(List.of(new Rectangle(62, 30, 9, 14)), signs());
+    }
+
+    @Test
+    void twoEqualsSignsBetweenTwoWordsAreOneSign() {
+        letter(20, 30, 9, 14);
+        for (int x : new int[]{31, 42, 93, 104, 115})
+            letter(x, 34, 9, 10);
+        for (int x : new int[]{62, 73}) {
+            fill(x, 36, 9, 2);
+            fill(x, 40, 9, 2);
+        }
+        assertEquals(List.of(new Rectangle(62, 30, 20, 14)), signs());
+    }
+
+    @Test
+    void aDotFarFromTheNextWordIsNotASign() {
+        letter(20, 30, 9, 14);
+        for (int x : new int[]{31, 42, 87, 98, 109})
+            letter(x, 34, 9, 10);
+        fill(62, 37, 4, 4);
+        assertEquals(List.of(), signs());
+    }
+
+    @Test
+    void aDotNarrowerThanALineIsNotASign() {
+        letter(20, 30, 9, 14);
+        for (int x : new int[]{31, 42, 82, 93, 104})
+            letter(x, 34, 9, 10);
+        fill(65, 37, 3, 3);
+        assertEquals(List.of(), signs());
+    }
+
+    @Test
+    void theFirstOfTwoDashesBeforeAWordIsNotASign() {
+        letter(20, 30, 9, 14);
+        for (int x : new int[]{31, 42, 92, 103, 114})
+            letter(x, 34, 9, 10);
+        fill(69, 38, 8, 2);
+        fill(80, 38, 8, 2);
+        assertEquals(List.of(), signs());
+    }
+
+    @Test
+    void theDashesOfADashedSeparatorAreNotASign() {
+        letter(20, 30, 9, 14);
+        for (int x : new int[]{31, 42, 116, 127, 138})
+            letter(x, 34, 9, 10);
+        for (int x = 60; x <= 100; x += 10)
+            fill(x, 38, 6, 2);
+        assertEquals(List.of(), signs());
+    }
+
+    @Test
+    void aDashUnderAWordBetweenTwoTallWordsIsNotASign() {
+        letter(20, 20, 20, 40);
+        letter(100, 20, 20, 40);
+        for (int x : new int[]{55, 66, 77})
+            letter(x, 22, 9, 10);
+        fill(62, 45, 10, 2);
+        assertEquals(List.of(), signs());
+    }
+
+    private List<Rectangle> signs() {
+        List<Rectangle> signRectangles = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, signRectangles);
+        return signRectangles;
+    }
+
     private List<Rectangle> linesFromTop() {
-        return TextLineFinder.lines(rgb, width, height)
+        return TextLineFinder.lines(rgb, width, height, new ArrayList<>())
                              .stream()
                              .sorted(Comparator.comparingInt(Rectangle::y))
                              .toList();
