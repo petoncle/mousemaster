@@ -9,7 +9,7 @@ import java.util.List;
  * subdecoration (one grid inside each top cell), index 2 = subsubdecoration, ...
  */
 public record Decoration(int maxRowCount, int maxColumnCount,
-                         List<Key> labelKeys, List<Key> labelOverride,
+                         List<Key> labelKeys, List<Key> labelOverride, LabelCase labelCase,
                          GradientColor boxColor, double boxOpacity,
                          double boxBorderThickness, double boxBorderLength,
                          Color boxBorderColor, double boxBorderOpacity,
@@ -26,6 +26,7 @@ public record Decoration(int maxRowCount, int maxColumnCount,
         private Integer maxColumnCount;
         private List<Key> labelKeys;
         private List<Key> labelOverride;
+        private LabelCase labelCase;
         private GradientColor boxColor;
         private Double boxOpacity;
         private Double boxBorderThickness;
@@ -47,6 +48,7 @@ public record Decoration(int maxRowCount, int maxColumnCount,
             this.maxColumnCount = decoration.maxColumnCount;
             this.labelKeys = decoration.labelKeys;
             this.labelOverride = decoration.labelOverride;
+            this.labelCase = decoration.labelCase;
             this.boxColor = decoration.boxColor;
             this.boxOpacity = decoration.boxOpacity;
             this.boxBorderThickness = decoration.boxBorderThickness;
@@ -74,6 +76,10 @@ public record Decoration(int maxRowCount, int maxColumnCount,
 
         public List<Key> labelOverride() {
             return labelOverride;
+        }
+
+        public LabelCase labelCase() {
+            return labelCase;
         }
 
         public GradientColor boxColor() {
@@ -140,6 +146,11 @@ public record Decoration(int maxRowCount, int maxColumnCount,
             return this;
         }
 
+        public DecorationBuilder labelCase(LabelCase labelCase) {
+            this.labelCase = labelCase;
+            return this;
+        }
+
         public DecorationBuilder boxColor(GradientColor boxColor) {
             this.boxColor = boxColor;
             return this;
@@ -196,6 +207,7 @@ public record Decoration(int maxRowCount, int maxColumnCount,
                     maxColumnCount == null ? defaultDecoration.maxColumnCount : maxColumnCount,
                     labelKeys == null ? defaultDecoration.labelKeys : labelKeys,
                     labelOverride == null ? defaultDecoration.labelOverride : labelOverride,
+                    labelCase == null ? defaultDecoration.labelCase : labelCase,
                     boxColor == null ? defaultDecoration.boxColor : boxColor,
                     boxOpacity == null ? defaultDecoration.boxOpacity : boxOpacity,
                     boxBorderThickness == null ? defaultDecoration.boxBorderThickness : boxBorderThickness,

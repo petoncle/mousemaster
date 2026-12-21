@@ -26,6 +26,18 @@ class OverlayTest {
     }
 
     @Test
+    void aModeTakesLabelCaseFromItsParent() {
+        HintMeshStyle style = overlay("child-mode", "idle-mode.to.grid-mode=+g",
+                "grid-mode.to.child-mode=+c", "child-mode=grid-mode",
+                "grid-mode.overlay.label-case=exact",
+                "grid-mode.overlay.subdecoration-label-case=exact")
+                .styleByFilter().get(ScreenFilter.AnyScreenFilter.ANY_SCREEN_FILTER);
+        assertEquals(LabelCase.EXACT, style.labelCase());
+        assertEquals(List.of(LabelCase.UPPERCASE, LabelCase.EXACT, LabelCase.UPPERCASE),
+                style.decorations().stream().map(Decoration::labelCase).toList());
+    }
+
+    @Test
     void aScreenOnAPropertyWithOneValueForAllScreensIsAKey() {
         assertEquals(AreaSizeSource.ACTIVE_SCREEN, overlay("grid-mode",
                 "idle-mode.to.grid-mode=+g",

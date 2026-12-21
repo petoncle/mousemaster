@@ -21,6 +21,7 @@ import mousemaster.HintFontStyle;
 import mousemaster.HintMesh;
 import mousemaster.Key;
 import mousemaster.KeyboardLayout;
+import mousemaster.LabelCase;
 import mousemaster.Mousemaster;
 import mousemaster.MousemasterApplication;
 import mousemaster.Os;
@@ -46,6 +47,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,20 +128,23 @@ class HintLabelAlignmentTest {
                         List<Key> keys = label.chars()
                                               .mapToObj(c -> Key.ofName(Character.toString(c)))
                                               .toList();
-                        String text =
-                                keys.stream().map(Key::hintLabel).collect(Collectors.joining());
+                        String text = keys.stream()
+                                          .map(key -> key.hintLabel(LabelCase.UPPERCASE))
+                                          .collect(Collectors.joining());
                         double labelXAdvance = QtHintFont.horizontalAdvance(metrics, text);
                         double hintKeyMaxXAdvance = keys.stream()
-                                                        .mapToDouble(key ->
+                                                        .map(key -> key.hintLabel(
+                                                                LabelCase.UPPERCASE))
+                                                        .mapToDouble(keyText ->
                                                                 QtHintFont.horizontalAdvance(
-                                                                        metrics, key.hintLabel()))
+                                                                        metrics, keyText))
                                                         .max()
                                                         .orElseThrow();
                         for (int boxWidth = (int) labelXAdvance + 4;
                              boxWidth < (int) labelXAdvance + 8; boxWidth++) {
                             HintMeshRenderer.HintLabel hintLabel = HintMeshRenderer.HintLabel.of(
-                                    keys, boxWidth, metrics.height(), -1, style,
-                                    hintKeyMaxXAdvance, -1, FontVerticalAlignment.CAP_HEIGHT,
+                                    keys, LabelCase.UPPERCASE, boxWidth, metrics.height(), -1,
+                                    style, hintKeyMaxXAdvance, -1, FontVerticalAlignment.CAP_HEIGHT,
                                     false, qtScaleFactor);
                             double[] gaps = horizontalGaps(hintLabel::paint, boxWidth,
                                     metrics.height(), qtScaleFactor);
@@ -221,12 +226,15 @@ class HintLabelAlignmentTest {
                 QFontMetrics metrics = QtHintFont.qtHintFontStyle(
                         new HintFontStyle(fontStyle, 0, fontStyle, fontStyle, fontStyle), null,
                         screenScale, white).defaultStyle().metrics();
-                String text = drawnHint.hint().keySequence().stream().map(Key::hintLabel)
+                String text = drawnHint.hint().keySequence().stream()
+                                       .map(key -> key.hintLabel(LabelCase.UPPERCASE))
                                        .collect(Collectors.joining());
                 double columnsWidth = 2 * boxLabels.stream()
                                                    .flatMap(label -> keys(label).stream())
-                                                   .mapToDouble(key -> QtHintFont.horizontalAdvance(
-                                                           metrics, key.hintLabel()))
+                                                   .map(key -> key.hintLabel(LabelCase.UPPERCASE))
+                                                   .mapToDouble(keyText ->
+                                                           QtHintFont.horizontalAdvance(metrics,
+                                                                   keyText))
                                                    .max()
                                                    .orElseThrow();
                 double width = fontSpacingPercent < 0.5 ?
@@ -243,6 +251,52 @@ class HintLabelAlignmentTest {
             }
         }
         assertTrue(wrongBoxes.isEmpty(), String.join("\n", wrongBoxes));
+    }
+
+    /** In the font of the box, w is narrower than W. */
+    @Test
+    void aLabelOfExactCaseKeepsTheCaseOfEachKey() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Hint hint = new Hint(100, 100, -1, -1, keys("w"), null);
+        List<Integer> boxWidths = new ArrayList<>();
+        for (String labelCase : List.of("uppercase", "exact"))
+            boxWidths.add(drawn(boxProperties(0) +
+                                "hint-mode.overlay.label-case=" + labelCase + "\n",
+                    new HintMesh.HintMeshBuilder().hints(List.of(hint)),
+                    new Screen(new Rectangle(0, 0, 200, 200), 96, screenScale()),
+                    (image, hintMeshRenderer) ->
+                            hintMeshRenderer.hintBoxRectangle(hint).width()));
+        assertTrue(boxWidths.get(1) < boxWidths.get(0), boxWidths.toString());
+    }
+
+    /** The hint has no key: only the label of the decoration inks. Its w is narrower than its W. */
+    @Test
+    void aDecorationLabelOfExactCaseKeepsTheCaseOfEachKey() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        Rectangle area = new Rectangle(0, 0, 200, 200);
+        HintMesh decoration = new HintMesh.HintMeshBuilder()
+                .hints(List.of(new Hint(100, 100, 200, 200, keys("w"), null)))
+                .backgroundArea(area)
+                .build();
+        List<Long> inkColumnCounts = new ArrayList<>();
+        for (String labelCase : List.of("uppercase", "exact"))
+            inkColumnCounts.add(drawn(boxProperties(0) + """
+                            hint-mode.overlay.decoration-font-name=%s
+                            hint-mode.overlay.decoration-font-size=40
+                            hint-mode.overlay.decoration-box-border-opacity=0
+                            hint-mode.overlay.decoration-label-case=%s
+                            """.formatted(boxFontName(), labelCase),
+                    new HintMesh.HintMeshBuilder()
+                            .hints(List.of(new Hint(100, 100, 200, 200, List.of(), null)))
+                            .decoration(decoration),
+                    new Screen(area, 96, screenScale()),
+                    (image, hintMeshRenderer) ->
+                            IntStream.range(0, image.width())
+                                     .filter(x -> IntStream.range(0, image.height())
+                                                           .anyMatch(y -> (image.pixel(x, y) >>>
+                                                                           24) != 0))
+                                     .count()));
+        assertTrue(inkColumnCounts.get(1) < inkColumnCounts.get(0), inkColumnCounts.toString());
     }
 
     /** The hints are centered on odd and even pixels, which a box on whole points misses by one
@@ -413,8 +467,9 @@ class HintLabelAlignmentTest {
         FontStyle fontStyle = fontStyle(FontStyle.defaultName, 10, FontWeight.NORMAL);
         QtHintFontStyle style = QtHintFont.qtHintFontStyle(
                 new HintFontStyle(fontStyle, 0, fontStyle, fontStyle, fontStyle), null, 1, white);
-        HintMeshRenderer.HintLabel hintLabel = HintMeshRenderer.HintLabel.of(List.of(), 7, 7, -1,
-                style, 0, -1, FontVerticalAlignment.CAP_HEIGHT, false, 1);
+        HintMeshRenderer.HintLabel hintLabel = HintMeshRenderer.HintLabel.of(List.of(),
+                LabelCase.UPPERCASE, 7, 7, -1, style, 0, -1, FontVerticalAlignment.CAP_HEIGHT,
+                false, 1);
         assertEquals(0, hintLabel.tightHintBoxHeight);
     }
 

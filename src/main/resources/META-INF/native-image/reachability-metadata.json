@@ -6360,6 +6360,7 @@
             "int",
             "java.util.List",
             "java.util.List",
+            "mousemaster.LabelCase",
             "mousemaster.GradientColor",
             "double",
             "double",
@@ -6380,6 +6381,7 @@
             "int",
             "java.util.List",
             "java.util.List",
+            "mousemaster.LabelCase",
             "mousemaster.GradientColor",
             "double",
             "double",
@@ -6447,6 +6449,10 @@
         },
         {
           "name": "labelOverride",
+          "parameterTypes": []
+        },
+        {
+          "name": "labelCase",
           "parameterTypes": []
         },
         {
@@ -6933,7 +6939,8 @@
             "mousemaster.Color",
             "double",
             "double",
-            "java.util.List"
+            "java.util.List",
+            "mousemaster.LabelCase"
           ]
         },
         {
@@ -7102,6 +7109,10 @@
         },
         {
           "name": "labelOverride",
+          "parameterTypes": []
+        },
+        {
+          "name": "labelCase",
           "parameterTypes": []
         },
         {

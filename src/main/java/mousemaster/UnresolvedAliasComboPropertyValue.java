@@ -23,9 +23,10 @@ public record UnresolvedAliasComboPropertyValue(String text, Set<String> unresol
                     Stream.ofNullable(resolution.negatedKeyByName().get(name)).toList();
             AliasRemap<String> remap = remapByName.get(name);
             return Matcher.quoteReplacement(keys.stream()
-                                                .map(key -> remap == null ? key.hintLabel() :
+                                                .map(key -> remap == null ?
+                                                        key.hintLabel(LabelCase.UPPERCASE) :
                                                         remap.remap().getOrDefault(key,
-                                                                key.hintLabel()))
+                                                                key.hintLabel(LabelCase.UPPERCASE)))
                                                 .collect(Collectors.joining()));
         });
     }

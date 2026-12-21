@@ -333,14 +333,15 @@ public class ConfigurationParser {
                 .backgroundBorderColor(Color.parse("#FFFFFF"))
                 .backgroundBorderOpacity(0d)
                 .backgroundBorderRadius(8d)
-                .labelOverride(List.of());
+                .labelOverride(List.of())
+                .labelCase(LabelCase.UPPERCASE);
         // Decoration defaults: index 0 = whole-area decoration, 1 = subdecoration,
         // 2 = subsubdecoration. Disabled by default (a 1x1 grid draws nothing).
         for (int decorationIndex = 0; decorationIndex < 3; decorationIndex++) {
             Decoration.DecorationBuilder decoration =
                     hintMeshStyleBuilder.decoration(decorationIndex);
             decoration.maxRowCount(1).maxColumnCount(1)
-                      .labelKeys(List.of()).labelOverride(List.of())
+                      .labelKeys(List.of()).labelOverride(List.of()).labelCase(LabelCase.UPPERCASE)
                       .boxColor(GradientColor.parse("#000000")).boxOpacity(0d)
                       .boxBorderThickness(1d).boxBorderLength(10_000d)
                       .boxBorderColor(Color.parse("#FFFFFF")).boxBorderOpacity(1d)
@@ -3937,6 +3938,7 @@ public class ConfigurationParser {
             case "max-column-count" -> ModePropertyHandler.of(p.append("maxColumnCount"), v -> parseUnsignedInteger(v, 1, 1_000), v -> hintMeshBuilder.style(screenFilter).decoration(index).maxColumnCount(v));
             case "label-keys" -> ModePropertyHandler.of(p.append("labelKeys"), v -> parseHintKeys(v, keyAliases, keyResolver), v -> hintMeshBuilder.style(screenFilter).decoration(index).labelKeys(v));
             case "label-override" -> ModePropertyHandler.of(p.append("labelOverride"), v -> parseKeyList(v, keyAliases, keyResolver), v -> hintMeshBuilder.style(screenFilter).decoration(index).labelOverride(v));
+            case "label-case" -> ModePropertyHandler.of(p.append("labelCase"), v -> parseLabelCase("overlay." + key, v), v -> hintMeshBuilder.style(screenFilter).decoration(index).labelCase(v));
             case "box-color" -> ModePropertyHandler.of(p.append("boxColor"), v -> GradientColor.parse(v, colorAliases), v -> hintMeshBuilder.style(screenFilter).decoration(index).boxColor(v));
             case "box-opacity" -> ModePropertyHandler.of(p.append("boxOpacity"), v -> parseDouble(v, true, 0, 1), v -> hintMeshBuilder.style(screenFilter).decoration(index).boxOpacity(v));
             case "box-border-thickness" -> ModePropertyHandler.of(p.append("boxBorderThickness"), v -> parseDouble(v, true, 0, 10_000), v -> hintMeshBuilder.style(screenFilter).decoration(index).boxBorderThickness(v));
@@ -4227,6 +4229,7 @@ public class ConfigurationParser {
             case "box-horizontal-padding" -> ModePropertyHandler.of(prefix.append("styleByFilter", "boxHorizontalPadding"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).boxHorizontalPadding(v));
             case "box-vertical-padding" -> ModePropertyHandler.of(prefix.append("styleByFilter", "boxVerticalPadding"), v -> parseDouble(v, true, 0, 1000), v -> hintMeshBuilder.style(screenFilter).boxVerticalPadding(v));
             case "label-override" -> ModePropertyHandler.of(prefix.append("styleByFilter", "labelOverride"), v -> parseKeyList(v, keyAliases, keyResolver), v -> hintMeshBuilder.style(screenFilter).labelOverride(v));
+            case "label-case" -> ModePropertyHandler.of(prefix.append("styleByFilter", "labelCase"), v -> parseLabelCase("overlay.label-case", v), v -> hintMeshBuilder.style(screenFilter).labelCase(v));
             // Style: transitions & background
             case "transition-enabled" -> ModePropertyHandler.of(prefix.append("styleByFilter", "transition", "enabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.style(screenFilter).transition().enabled(v));
             case "transition-duration-millis" -> ModePropertyHandler.of(prefix.append("styleByFilter", "transition", "duration"), v -> parseDuration(v), v -> hintMeshBuilder.style(screenFilter).transition().duration(v));
@@ -4972,6 +4975,16 @@ public class ConfigurationParser {
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " + List.of("shortest", "equal"));
+        };
+    }
+
+    private static LabelCase parseLabelCase(String propertyKey, String propertyValue) {
+        return switch (propertyValue) {
+            case "uppercase" -> LabelCase.UPPERCASE;
+            case "exact" -> LabelCase.EXACT;
+            default -> throw new IllegalArgumentException(
+                    "Invalid property value in " + propertyKey + "=" + propertyValue +
+                    ": should be one of " + List.of("uppercase", "exact"));
         };
     }
 
@@ -6078,6 +6091,10 @@ public class ConfigurationParser {
                             childStyleByFilter, filter))
                         childStyle.labelOverride(
                                 parentStyle.labelOverride());
+                    if (!childDoesNotNeedParentProperty(
+                            HintMeshStyleBuilder::labelCase,
+                            childStyleByFilter, filter))
+                        childStyle.labelCase(parentStyle.labelCase());
                     for (int decorationIndex = 0;
                          decorationIndex < childStyle.decorations().size();
                          decorationIndex++) {
@@ -6092,6 +6109,9 @@ public class ConfigurationParser {
                             cd.labelKeys(pd.labelKeys());
                         if (!childDoesNotNeedParentProperty(b -> b.decoration(i).labelOverride(), childStyleByFilter, filter))
                             cd.labelOverride(pd.labelOverride());
+                        if (!childDoesNotNeedParentProperty(
+                                b -> b.decoration(i).labelCase(), childStyleByFilter, filter))
+                            cd.labelCase(pd.labelCase());
                         if (!childDoesNotNeedParentProperty(b -> b.decoration(i).boxColor(), childStyleByFilter, filter))
                             cd.boxColor(pd.boxColor());
                         if (!childDoesNotNeedParentProperty(b -> b.decoration(i).boxOpacity(), childStyleByFilter, filter))

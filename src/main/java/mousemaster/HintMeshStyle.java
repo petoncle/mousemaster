@@ -60,7 +60,8 @@ public record HintMeshStyle(HintFontStyle fontStyle,
                             Color backgroundBorderColor,
                             double backgroundBorderOpacity,
                             double backgroundBorderRadius,
-                            List<Key> labelOverride) {
+                            List<Key> labelOverride,
+                            LabelCase labelCase) {
 
     public HintMeshStyleBuilder builder() {
         return new HintMeshStyleBuilder(this);
@@ -170,6 +171,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
         private Double backgroundBorderOpacity;
         private Double backgroundBorderRadius;
         private List<Key> labelOverride;
+        private LabelCase labelCase;
 
         public HintMeshStyleBuilder() {
 
@@ -236,6 +238,7 @@ public record HintMeshStyle(HintFontStyle fontStyle,
             this.backgroundBorderOpacity = style.backgroundBorderOpacity;
             this.backgroundBorderRadius = style.backgroundBorderRadius;
             this.labelOverride = style.labelOverride;
+            this.labelCase = style.labelCase;
         }
 
         public HintMeshStyleBuilder prefixInBackground(
@@ -492,6 +495,11 @@ public record HintMeshStyle(HintFontStyle fontStyle,
             return this;
         }
 
+        public HintMeshStyleBuilder labelCase(LabelCase labelCase) {
+            this.labelCase = labelCase;
+            return this;
+        }
+
         public HintFontStyle.HintFontStyleBuilder fontStyle() {
             return fontStyle;
         }
@@ -730,6 +738,10 @@ public record HintMeshStyle(HintFontStyle fontStyle,
             return labelOverride;
         }
 
+        public LabelCase labelCase() {
+            return labelCase;
+        }
+
         public HintMeshStyle build(HintMeshStyle defaultStyle) {
             if (defaultStyle != null) {
                 boxShadow.extend(new Shadow.ShadowBuilder(defaultStyle.boxShadow));
@@ -801,7 +813,8 @@ public record HintMeshStyle(HintFontStyle fontStyle,
                     backgroundBorderColor == null ? defaultStyle.backgroundBorderColor : backgroundBorderColor,
                     backgroundBorderOpacity == null ? defaultStyle.backgroundBorderOpacity : backgroundBorderOpacity,
                     backgroundBorderRadius == null ? defaultStyle.backgroundBorderRadius : backgroundBorderRadius,
-                    labelOverride == null ? defaultStyle.labelOverride : labelOverride
+                    labelOverride == null ? defaultStyle.labelOverride : labelOverride,
+                    labelCase == null ? defaultStyle.labelCase : labelCase
             );
         }
 

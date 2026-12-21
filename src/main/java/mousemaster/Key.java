@@ -248,13 +248,13 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
         return character != null || characterTypingNamedKeys.contains(this);
     }
 
-    public String hintLabel() {
+    public String hintLabel(LabelCase labelCase) {
         // toUpperCase() could be problematic since it uses Locale.default().
         // In azerty, ù should be displayed as ù and not CARET.
         if (staticSingleCharacterName != null)
             return staticSingleCharacterName;
         String label = character != null ? character : staticName;
-        return label.toUpperCase();
+        return labelCase == LabelCase.UPPERCASE ? label.toUpperCase() : label;
     }
 
     @Override

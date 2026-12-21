@@ -1723,6 +1723,7 @@ hint-mode.to.normal-mode=+selectionkey
 | `selection-keys` | – | The keys that select the hints. Without selection keys, the hints have no labels, and `select`, `deselect` and `deselect-all` are errors. `none` gives no selection keys. |
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
+| `label-case` | `uppercase` | `uppercase`: the labels show each key in uppercase, and the keys `a` and `A` both show `A`. `exact`: each key keeps its case. |
 
 A selection key can be a character that the active layout types with shift or altgr, as `A` or
 `€` (see [key-list.md](key-list.md)). To type it in a label, press its key with those modifiers.
@@ -2100,6 +2101,7 @@ hint-mode.overlay.subdecoration-box-border-opacity=0.5
 | `<level>-max-row-count` / `<level>-max-column-count` | `1` | The number of rows and columns. |
 | `<level>-label-keys` | `none` | The keys of the labels in the cells, or a key alias. Give at least 2 keys. The labels follow the rules of grid labels. |
 | `<level>-label-override` | – | A fixed label in each cell. Give a key name: `plus` shows `+`. It replaces `label-keys`. |
+| `<level>-label-case` | `uppercase` | The case of the labels in the cells: `uppercase` or `exact`, as `label-case` for the hints. |
 | `<level>-box-color` / `<level>-box-opacity` | `#000000` / `0` | The fill of the cells. |
 | `<level>-box-border-thickness` | `1` | The thickness of the lines. |
 | `<level>-box-border-length` | `10000` | The length of the lines from each corner. A low value draws short marks, such as a `+` at the center of a 2×2 decoration. |
