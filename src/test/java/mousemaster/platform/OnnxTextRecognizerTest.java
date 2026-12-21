@@ -170,7 +170,15 @@ class OnnxTextRecognizerTest {
 
     @Test
     void aCyrillicWordInALatinLineIsReadInCyrillic() throws IOException {
-        assertTrue(words("mixed-scripts", 1, OcrEngine.ACCURATE).contains("Борис,"));
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("mixed-scripts", 1, engine).contains("Борис,"), engine.name());
+    }
+
+    /** The FAST Latin model reads l1.indexOf("IlO0_1|") as 11.index0f("Il00_1|"): its letters
+     *  are sure on average, but not its weakest letter. */
+    @Test
+    void aWordWithAnUnsureLetterIsReadByTheAccurateLatinModelToo() throws IOException {
+        assertTrue(words("code-dark-100", 1, OcrEngine.FAST).contains("l1.indexOf(\"IlO0_1|\")"));
     }
 
     /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
