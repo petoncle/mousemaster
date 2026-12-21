@@ -224,6 +224,19 @@ color-alias.vimaccent=#FF8800
 All keys are in [vim.properties](../src/main/resources/vim.properties). A line in your
 configuration replaces the one there.
 
+### Vim font and mode badge
+
+Each text of Vim mode has a `font-name` line and a `font-size` line in vim.properties. Replace
+them to change the font. The distances between the texts of the bar are in `em`: they follow
+the font size.
+
+A mode badge is 72 wide. A larger font makes the badge of a long name wider. Give every badge
+one width again:
+
+```properties
+_vim-status-style-mode.mode-indicator.text-min-width=90
+```
+
 ### Vim colors
 
 `vimaccent` and `vimchip` accept [gradients](#gradients). Use a single color for the others.

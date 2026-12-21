@@ -1554,19 +1554,53 @@ class IndicatorWindowImageTest {
 
     /** The filled chip and the outlined chip, at 100% and at 200%. */
     @Test
-    void theTwoModeChipsOfTheVimFileHaveTheSameInkedBounds() throws IOException {
+    void theTwoModeChipsOfTheVimFileHaveTheSameInk() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        ModeMap modeMap = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
-                        Files.newBufferedReader(Path.of("src/test/resources/vim-only.properties"))),
-                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap();
+        ModeMap modeMap = vimModeMap();
         for (int scale : new int[]{1, 2})
-            assertEquals(modeChipInkedBounds(modeMap, "vim-mode", scale),
-                    modeChipInkedBounds(modeMap, "vim-character-search-mode", scale), "" + scale);
+            assertEquals(layerInk(modeMap, "vim-mode", "mode-indicator", scale),
+                    layerInk(modeMap, "vim-character-search-mode", "mode-indicator", scale),
+                    "" + scale);
     }
 
-    private static Rectangle modeChipInkedBounds(ModeMap modeMap, String modeName, int scale) {
-        IndicatorLayerConfiguration layer =
-                modeMap.get(modeName).indicator().layerByName().get("mode-indicator");
+    private static ModeMap vimModeMap(String... lines) throws IOException {
+        List<String> properties = new ArrayList<>(PropertiesReader.readPropertiesFile(
+                Files.newBufferedReader(Path.of("src/test/resources/vim-only.properties"))));
+        properties.addAll(List.of(lines));
+        return ConfigurationParser.parse(properties,
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap();
+    }
+
+    /** With a font of 16 points, COMMAND is wider than the chip of NORMAL. */
+    @Test
+    void aModeChipOfTheVimFileGetsWiderForANameThatDoesNotFit() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        ModeMap modeMap = vimModeMap("_vim-status-style-mode.mode-indicator.font-size=16");
+        Rectangle normalInk = layerInk(modeMap, "vim-mode", "mode-indicator", 1);
+        Rectangle commandInk =
+                layerInk(modeMap, "vim-character-search-mode", "mode-indicator", 1);
+        assertEquals(normalInk.height(), commandInk.height());
+        assertTrue(commandInk.width() > normalInk.width(), normalInk + " " + commandInk);
+    }
+
+    @Test
+    void theMatchCountOfTheVimFileStaysLeftOfScanningWithALargerFont() throws IOException {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        for (int fontSize : new int[]{10, 16}) {
+            ModeMap modeMap = vimModeMap(
+                    "_vim-status-style-mode.count-indicator.font-size=" + fontSize,
+                    "_vim-status-style-mode.scanning-indicator.font-size=" + fontSize);
+            Rectangle countInk = layerInk(modeMap, "vim-mode", "count-indicator", 1);
+            Rectangle scanningInk = layerInk(modeMap, "vim-mode", "scanning-indicator", 1);
+            assertTrue(countInk.x() + countInk.width() < scanningInk.x(),
+                    countInk + " " + scanningInk);
+        }
+    }
+
+    private static Rectangle layerInk(ModeMap modeMap, String modeName, String layerName,
+                                      int scale) {
+        IndicatorLayerConfiguration layer = modeMap.get(modeName).indicator().layerByName()
+                .get(layerName).builder().enabled(true).build();
         WindowImage image = renderInWindow(
                 new IndicatorConfiguration(false, false, Map.of("indicator", layer)),
                 Map.of(Area.ACTIVE_WINDOW,

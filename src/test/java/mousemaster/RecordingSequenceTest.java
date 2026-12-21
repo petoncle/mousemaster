@@ -186,13 +186,13 @@ class RecordingSequenceTest {
     @Test
     void theBarShowsTheKeyOfTheRecordingThatRuns() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        assertTrue(statusStyleSheet(harness).contains("margin-right: 160px"));
+        assertTrue(statusStyleSheet(harness).contains("margin-right: 12.3em"));
         harness.keys("q a j");
         IndicatorLayerConfiguration layer =
                 harness.drawnIndicator().layerByName().get("recording-indicator");
         assertTrue(layer.enabled());
         assertEquals("<table cellpadding=3><tr><td>recording @a</table>", layer.text());
-        assertTrue(statusStyleSheet(harness).contains("margin-right: 288px"));
+        assertTrue(statusStyleSheet(harness).contains("margin-right: 22.2em"));
         harness.keys("q");
         assertFalse(harness.drawnIndicator().layerByName().get("recording-indicator").enabled());
     }

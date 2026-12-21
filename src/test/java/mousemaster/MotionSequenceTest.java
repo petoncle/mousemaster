@@ -742,10 +742,10 @@ class MotionSequenceTest {
     void theModeChipOfGThenAShowsTheNumberOfSavedMatches() throws IOException {
         MousemasterHarness harness = open(prose, 0, 0);
         harness.keys("/ t i m e s enter g a");
-        assertEquals("<table width=72 cellpadding=3><tr><td align=center>ALL 2</table>",
+        assertEquals("<table align=center cellpadding=3><tr><td>ALL 2</table>",
                 harness.drawnIndicator().layerByName().get("mode-indicator").text());
         harness.keys("s");
-        assertEquals("<table width=72 cellpadding=3><tr><td align=center>ALL 1</table>",
+        assertEquals("<table align=center cellpadding=3><tr><td>ALL 1</table>",
                 harness.drawnIndicator().layerByName().get("mode-indicator").text());
     }
 
