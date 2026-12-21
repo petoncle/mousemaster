@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -227,6 +228,22 @@ class ShippedConfigurationsTest {
     }
 
     @Test
+    void theKeyThatOpensAModeOfWarpdDoesNotAlsoRunInThatMode() throws IOException {
+        Command savePosition = new Command.SavePosition("position-history");
+        for (String openKeys : List.of("+leftalt c -leftalt", "+leftalt h -leftalt",
+                "+leftalt c -leftalt wait-200 s")) {
+            MousemasterHarness harness = harness("warpd", List.of());
+            harness.keys(openKeys + " wait-200");
+            assertFalse(harness.sentMacroMoves().contains(new ResolvedKeyMacroMove(
+                    Key.ofName("c"), true, MacroMoveDestination.OS)), openKeys);
+            assertFalse(harness.ranCommands().contains(savePosition), openKeys);
+        }
+        MousemasterHarness harness = harness("warpd", List.of());
+        harness.keys("+leftalt c -leftalt wait-200 x wait-200 q q wait-200");
+        assertEquals(1, Collections.frequency(harness.ranCommands(), savePosition));
+    }
+
+    @Test
     void theAppGetsCtrlVInTheNormalModeOfMouseable() throws IOException {
         assertAppGetsKeyWithCtrl("mouseable", "leftctrl leftctrl", "v");
     }
@@ -274,16 +291,82 @@ class ShippedConfigurationsTest {
     @Test
     void theAppGetsNoKeyOfALeftAltShortcutOfNeoMousekeys() throws IOException {
         for (String configurationName : neoMousekeysConfigurationNames)
-            for (String modeKeys : List.of("wait-200", "+leftalt e -leftalt wait-200"))
-                for (String key : List.of(";", "t", "v")) {
-                    MousemasterHarness harness = harness(configurationName, List.of());
-                    harness.keys(modeKeys);
-                    harness.passedKeyEvents().clear();
-                    harness.sentMacroMoves().clear();
-                    harness.keys("+leftalt " + key + " -leftalt wait-500");
-                    assertEquals(List.of(), harness.passedKeyEvents(), modeKeys + " " + key);
-                    assertEquals(List.of(), harness.sentMacroMoves(), modeKeys + " " + key);
-                }
+            assertAppGetsNoKeyOfLeftAltShortcuts(configurationName, Map.of(
+                    "wait-200", List.of(";", "t", "v"),
+                    "+leftalt e -leftalt wait-200", List.of(";", "t", "v"),
+                    "+leftalt v -leftalt wait-500", List.of("e", "capslock")));
+    }
+
+    @Test
+    void theAppGetsNoKeyOfALeftAltShortcutOfWarpd() throws IOException {
+        assertAppGetsNoKeyOfLeftAltShortcuts("warpd", Map.of(
+                "wait-200", List.of("c", "g", "x", "l", "s", "v", "h"),
+                "+leftalt c -leftalt wait-200", List.of("v"),
+                "+leftalt v -leftalt wait-500", List.of("c")));
+    }
+
+    private static void assertAppGetsNoKeyOfLeftAltShortcuts(
+            String configurationName, Map<String, List<String>> keysByModeKeys)
+            throws IOException {
+        for (String modeKeys : keysByModeKeys.keySet())
+            for (String key : keysByModeKeys.get(modeKeys)) {
+                MousemasterHarness harness = harness(configurationName, List.of());
+                harness.keys(modeKeys);
+                harness.passedKeyEvents().clear();
+                harness.sentMacroMoves().clear();
+                harness.keys("+leftalt " + key + " -leftalt wait-500");
+                String message = configurationName + " " + modeKeys + " " + key;
+                assertEquals(List.of(), harness.passedKeyEvents(), message);
+                assertEquals(List.of(), harness.sentMacroMoves(), message);
+            }
+    }
+
+    /**
+     * The keys of each entry open a mode, and leftalt is still held. The app then gets leftalt
+     * just before a key that the mode does not use, and nothing at a key that the mode uses. The
+     * key comes after the jump of the mouse to the grid: a macro key waits for a jump.
+     */
+    @Test
+    void theAppGetsTheHeldLeftAltOfAWarpdShortcutOnlyBeforeAKeyThatTheModeDoesNotUse()
+            throws IOException {
+        Map<String, List<String>> unusedKeysByModeKeys = Map.of(
+                "+leftalt c", List.of("tab", "b"),
+                "+leftalt g", List.of("tab", "b"),
+                "+leftalt x", List.of("tab"),
+                "+leftalt l", List.of("tab"),
+                "+leftalt s", List.of("tab", "b"),
+                "+leftalt v", List.of("tab", "w"),
+                "+leftalt h", List.of("tab", "b"),
+                "+leftalt +leftshift x -leftshift", List.of("tab"),
+                "+leftalt x esc", List.of("tab", "a"));
+        Map<String, List<String>> usedKeysByModeKeys = Map.of(
+                "+leftalt c", List.of("j", "esc"),
+                "+leftalt g", List.of("w", "esc"),
+                "+leftalt x", List.of("a", "esc", "backspace"),
+                "+leftalt l", List.of("esc"),
+                "+leftalt s", List.of("esc"),
+                "+leftalt v", List.of("c", "esc"),
+                "+leftalt h", List.of("esc"),
+                "+leftalt +leftshift x -leftshift", List.of("esc"),
+                "+leftalt x esc", List.of("x"));
+        List<TextBlock> blocks = List.of(MousemasterHarness.block(100, 100, "File Settings"));
+        for (String modeKeys : unusedKeysByModeKeys.keySet()) {
+            for (String key : unusedKeysByModeKeys.get(modeKeys)) {
+                MousemasterHarness harness = harness("warpd", blocks);
+                harness.keys(modeKeys + " wait-100 +" + key + " wait-100");
+                String message = modeKeys + " " + key;
+                assertEquals(List.of(Key.leftalt, Key.ofName(key)), harness.appKeyPresses(),
+                        message);
+                harness.keys("-leftalt -" + key + " wait-100");
+                assertTrue(harness.appPressedKeys().isEmpty(), message);
+            }
+            for (String key : usedKeysByModeKeys.get(modeKeys)) {
+                MousemasterHarness harness = harness("warpd", blocks);
+                harness.keys(modeKeys + " wait-100 +" + key + " wait-100 -leftalt -" + key +
+                             " wait-100");
+                assertEquals(List.of(), harness.appKeyPresses(), modeKeys + " " + key);
+            }
+        }
     }
 
     @Test
