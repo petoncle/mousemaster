@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -136,7 +137,7 @@ public class OnnxModel {
     private final boolean parallel;
     private final List<Node> nodes = new ArrayList<>();
     private final Map<String, Tensor> initializerByName = new HashMap<>();
-    private final Map<String, Integer> lastUseIndexByName = new HashMap<>();
+    private final List<List<String>> deadInputsByNodeIndex = new ArrayList<>();
     /** For the convolutions of stride 1 larger than 1x1. */
     private final Map<String, float[][]> kernelsByWeightName = new HashMap<>();
     private String inputName, outputName;
@@ -164,9 +165,16 @@ public class OnnxModel {
                 initializerByName.get(node.inputs().get(1)).valueCountFrom(2) > 1)
                 kernelsByWeightName.computeIfAbsent(node.inputs().get(1),
                         name -> kernels(initializerByName.get(name)));
-        for (int index = 0; index < nodes.size(); index++)
+        Map<String, Integer> lastUseIndexByName = new HashMap<>();
+        for (int index = 0; index < nodes.size(); index++) {
+            deadInputsByNodeIndex.add(new ArrayList<>());
             for (String input : nodes.get(index).allInputs())
                 lastUseIndexByName.put(input, index);
+        }
+        lastUseIndexByName.forEach((name, lastUseIndex) -> {
+            if (!name.isEmpty() && !initializerByName.containsKey(name))
+                deadInputsByNodeIndex.get(lastUseIndex).add(name);
+        });
     }
 
     private Map<String, Integer> useCountByName() {
@@ -477,17 +485,24 @@ public class OnnxModel {
     public Tensor run(Tensor input, ArrayPool arrayPool) {
         Map<String, Tensor> tensorByName = new HashMap<>(initializerByName);
         tensorByName.put(inputName, input);
+        Map<float[], Integer> tensorCountByArray = new IdentityHashMap<>();
         for (int index = 0; index < nodes.size(); index++) {
             Node node = nodes.get(index);
-            tensorByName.put(node.output(), output(node, tensorByName, arrayPool));
-            for (String nodeInput : node.allInputs())
-                if (!nodeInput.isEmpty() && lastUseIndexByName.get(nodeInput) == index &&
-                    !initializerByName.containsKey(nodeInput)) {
-                    Tensor dead = tensorByName.remove(nodeInput);
-                    if (dead != input && tensorByName.values().stream()
-                            .noneMatch(tensor -> tensor.data() == dead.data()))
-                        arrayPool.add(dead.data());
-                }
+            Tensor firstInput = node.input(0, tensorByName);
+            Tensor output = output(node, tensorByName, arrayPool);
+            tensorByName.put(node.output(), output);
+            // A Squeeze gives the array of its input to its output. An array of the input of the
+            // model or of an initializer has no count: the pool never takes it.
+            if (output.data() != firstInput.data() ||
+                tensorCountByArray.containsKey(output.data()))
+                tensorCountByArray.merge(output.data(), 1, Integer::sum);
+            for (String deadInput : deadInputsByNodeIndex.get(index)) {
+                float[] array = tensorByName.remove(deadInput).data();
+                Integer tensorCount =
+                        tensorCountByArray.computeIfPresent(array, (key, count) -> count - 1);
+                if (tensorCount != null && tensorCount == 0)
+                    arrayPool.add(array);
+            }
         }
         return tensorByName.get(outputName);
     }
