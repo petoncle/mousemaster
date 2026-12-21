@@ -46,6 +46,16 @@ class ShippedConfigurationsTest {
     }
 
     @Test
+    void eachHintModeOfMouseableAndWarpdHidesTheCursor() throws IOException {
+        for (String configurationName : List.of("mouseable", "warpd")) {
+            for (Mode mode : configuration(configurationName).modeMap().modes())
+                if (mode.name().startsWith("hint"))
+                    assertTrue(mode.hideCursor().enabled(),
+                            configurationName + " " + mode.name());
+        }
+    }
+
+    @Test
     void everyOverlayStyleSetsOnlyTheLook() throws Exception {
         List<Path> files;
         try (Stream<Path> paths = Files.walk(Path.of("configuration/overlay-styles"))) {
@@ -486,6 +496,13 @@ class ShippedConfigurationsTest {
                 MousemasterHarness.block(100, 100, "File Settings", "Sound Settings", "Font Size")));
         harness.keys(openKeys + "/ f o n t enter wait-100 " + leaveKeys + " wait-100");
         return harness;
+    }
+
+    private static Configuration configuration(String configurationName) throws IOException {
+        return ConfigurationParser.parse(
+                PropertiesReader.readPropertiesFile(Files.newBufferedReader(
+                        Path.of("configuration", configurationName + ".properties"))),
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
     }
 
     private static MousemasterHarness harness(String configurationName, List<TextBlock> blocks)
