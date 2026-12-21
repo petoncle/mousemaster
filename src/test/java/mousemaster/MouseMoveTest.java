@@ -165,6 +165,20 @@ class MouseMoveTest {
         return harness.mouse();
     }
 
+    /** The capture of the screen before ~l takes 50 ms. */
+    @Test
+    void aKeyBeforeASettleKeepsItsTime() throws IOException {
+        assertEquals(settleMoveEnd(Duration.ZERO), settleMoveEnd(Duration.ofMillis(50)));
+    }
+
+    private static Point settleMoveEnd(Duration captureDuration) throws IOException {
+        MousemasterHarness harness = harness(Duration.ofMillis(16),
+                "idle-mode.macro.move=+f24 -> #l wait-300 ~l settle-500");
+        harness.setCaptureDuration(captureDuration);
+        harness.keys("+f24 wait-1500");
+        return harness.mouse();
+    }
+
     private static String[] growAnimationProperties(String... properties) {
         List<String> lines = new ArrayList<>(List.of("idle-mode.mouse.acceleration=3000",
                 "grow-animation.duration-millis=100", "idle-mode.start.grow-animation=+f20",
