@@ -197,7 +197,7 @@ class LastSelectedHintCellZoomTest {
 
     private void selectBottomRightHint() {
         for (Key key : hintManager.hintMesh().hints().getLast().keySequence())
-            hintManager.selectHintKey(key);
+            hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, key));
     }
 
 }

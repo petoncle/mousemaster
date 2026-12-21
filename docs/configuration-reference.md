@@ -1724,6 +1724,9 @@ hint-mode.to.normal-mode=+selectionkey
 | `eat-unused-selection-keys` | `true` | If `false`, a selection key that no hint uses can complete other combos. |
 | `label-override` | – | A fixed label in each hint, in place of the keys of the hint. Give a key name: `plus` shows `+`. You still type the real keys. |
 
+A selection key can be a character that the active layout types with shift or altgr, as `A` or
+`€` (see [key-list.md](key-list.md)). To type it in a label, press its key with those modifiers.
+
 #### How the target follows the overlay
 
 Set `target.follows` to one of these values. Default: `none`. A wheel action uses the mode in effect

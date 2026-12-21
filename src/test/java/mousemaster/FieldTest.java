@@ -754,6 +754,15 @@ class FieldTest {
         assertEquals(new Point(145, 10), harness.target());
     }
 
+    /** "baz" has one match, and its label is B. */
+    @Test
+    void aKeyPressedWithShiftSelectsWhenALabelContinuesWithItsUppercaseSelectionKey()
+            throws IOException {
+        MousemasterHarness harness = open("search-mode.overlay.selection-keys=B z r s d");
+        harness.keys("b a z +leftshift b");
+        assertEquals(new Point(145, 10), harness.target());
+    }
+
     /** The second match of "ba" is in baz. The first move takes the multiplier. */
     @Test
     void moveToFirstHintMovesTheMouseToTheNthHint() throws IOException {

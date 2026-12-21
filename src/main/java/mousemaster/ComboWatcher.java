@@ -1622,7 +1622,7 @@ public class ComboWatcher {
         // A key that selects and writes selects if it continues a label, else it only writes.
         if (ofKeyEvent && commands.stream().anyMatch(Command.SelectHintKey.class::isInstance) &&
             commands.stream().anyMatch(Command.WriteField.class::isInstance)) {
-            if (hintManager.labelContinuesWith(comboCompletingKeyEvent.key()) &&
+            if (hintManager.labelContinuesWith(comboCompletingKeyEvent) &&
                 !lastPressFollowedDeadKey)
                 commands.removeIf(Command.WriteField.class::isInstance);
             else

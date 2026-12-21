@@ -513,7 +513,7 @@ class TextHintTest {
         HintManager hintManager = hintManager(textHintMode("word"));
         hintManager.moveTargetToFirstHint(2);
         assertEquals(new Point(35, 10), hintManager.target());
-        hintManager.selectHintKey(Key.ofName("c"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("c")));
         hintManager.moveTargetToFirstHint(1);
         assertEquals(new Point(55, 10), hintManager.target());
         hintManager.moveTargetToFirstHint(9);

@@ -405,7 +405,7 @@ public class CommandRunner {
 
             case Noop noop -> {}
 
-            case SelectHintKey selectHintKey -> hintManager.selectHintKey(comboCompletingKey);
+            case SelectHintKey selectHintKey -> hintManager.selectHintKey(comboCompletingKeyEvent);
             case DeselectHintKey deselectHintKey -> hintManager.deselectHintKey();
             case DeselectAllHintKeys deselectAllHintKeys -> hintManager.deselectAllHintKeys();
             // @formatter:on

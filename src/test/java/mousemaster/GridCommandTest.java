@@ -537,7 +537,7 @@ class GridCommandTest {
                 """);
         switchMode("grid-mode");
         hintManager.shrinkOverlayUp();
-        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("a")));
         switchMode("other-grid-mode");
         assertEquals(new Rectangle(0, 0, 1920, 1080), hintManager.hintMesh().area());
     }
@@ -584,7 +584,7 @@ class GridCommandTest {
                 """);
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
-        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("a")));
         hintManager.moveTargetToMouse();
         assertEquals(new Point(100, 100), hintManager.target());
         hintManager.moveTargetToLastSelectedHint();
@@ -769,7 +769,7 @@ class GridCommandTest {
         switchMode("grid-mode");
         hintManager.saveCurrentPosition("position-history", null);
         assertEquals(List.of(), hintManager.hintMesh().savedHints());
-        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("a")));
         hintManager.saveCurrentPosition("position-history", null);
         switchMode("idle-mode");
         switchMode("grid-mode");
@@ -791,7 +791,7 @@ class GridCommandTest {
                 """);
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
-        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("a")));
         hintManager.saveCurrentPosition("position-history", null);
         hintManager.deselectAllHintKeys();
         assertEquals(List.of(List.of(Key.ofName("a"))), hintManager.hintMesh()
@@ -987,7 +987,7 @@ class GridCommandTest {
                 hint-mode.hint.grid-max-column-count=1
                 """);
         switchMode("grid-mode");
-        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("a")));
         List<Hint> leftHints = hintManager.hintMesh()
                                           .hints()
                                           .stream()

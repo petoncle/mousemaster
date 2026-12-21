@@ -73,7 +73,7 @@ class HintCommandFromAWaitTest {
                 ranCommands.add(command);
                 switch (command) {
                     case Command.SelectHintKey c ->
-                            hintManager.selectHintKey(comboCompletingKeyEvent.key());
+                            hintManager.selectHintKey(comboCompletingKeyEvent);
                     case Command.DeselectAllHintKeys c -> hintManager.deselectAllHintKeys();
                     case Command.SwitchMode switchMode ->
                             comboWatcher[0].modeChanged(modeMap.get(switchMode.modeName()));

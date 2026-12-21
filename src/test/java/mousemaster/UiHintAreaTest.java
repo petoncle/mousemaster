@@ -104,7 +104,7 @@ public class UiHintAreaTest {
         HintManager hintManager = hintManager(areas);
         hintManager.modeChanged(modeMap.get("hint-mode"));
         for (Key key : hintManager.hintMesh().hints().getLast().keySequence())
-            hintManager.selectHintKey(key);
+            hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, key));
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         assertEquals(List.of(new Rectangle(960, 540, 960, 540)), areas);
     }

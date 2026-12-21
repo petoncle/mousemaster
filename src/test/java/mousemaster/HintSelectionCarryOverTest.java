@@ -66,7 +66,7 @@ class HintSelectionCarryOverTest {
         hintManager.completePendingUiHintQuery();
         List<Hint> hints = hintManager.hintMesh().hints();
         for (Key key : hints.getLast().keySequence())
-            hintManager.selectHintKey(key);
+            hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, key));
         hintManager.modeChanged(modeMap.get("click-mode"));
         assertEquals(List.of(), hintManager.hintMesh().selectedKeySequence());
         assertEquals(hints, hintManager.hintMesh().hints());
@@ -113,7 +113,7 @@ class HintSelectionCarryOverTest {
         List<Hint> hints = hintManager.hintMesh().hints();
         List<Key> keySequence = hints.getLast().keySequence();
         for (Key key : keySequence)
-            hintManager.selectHintKey(key);
+            hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, key));
         hintManager.modeChanged(modeMap.get("grid-mode"));
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         assertEquals(1, queries.size());
@@ -173,7 +173,7 @@ class HintSelectionCarryOverTest {
         List<Hint> hints = hintManager.hintMesh().hints();
         for (Hint hint : hints.subList(0, 2)) {
             for (Key key : hint.keySequence())
-                hintManager.selectHintKey(key);
+                hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, key));
             // A mutation of the mode, such as one by an animation the selection starts.
             hintManager.modeChanged(modeMap.get("ui-hint-mode"));
             hintManager.saveCurrentPosition("position-history", null);

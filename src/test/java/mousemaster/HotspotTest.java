@@ -106,7 +106,7 @@ class HotspotTest {
     }
 
     private void select(String keyName) {
-        hintManager.selectHintKey(Key.ofName(keyName));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName(keyName)));
     }
 
     private Point shownHotspot(String keyName) {

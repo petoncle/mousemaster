@@ -79,8 +79,48 @@ class HintSelectionKeysTest {
                 virtual-key.labels=released
                 grid-mode.hint.selection-keys=none | _{labels} -> a b c d
                 """).get("grid-mode"));
-        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.selectHintKey(new KeyEvent.PressKeyEvent(Instant.EPOCH, Key.ofName("a")));
         assertFalse(hintManager.pollLastHintCommandSupercedesOtherCommands());
+    }
+
+    private static MousemasterHarness open(String... lines) throws IOException {
+        List<String> gridLines = new ArrayList<>(List.of(
+                "idle-mode.to.grid-mode=+g",
+                "grid-mode.overlay.grid-cell-sizing=fit",
+                "grid-mode.overlay.grid-max-row-count=1",
+                "grid-mode.overlay.grid-max-column-count=4",
+                "grid-mode.overlay.selection-keys=selectionkey"));
+        gridLines.addAll(List.of(lines));
+        return new MousemasterHarness(MousemasterHarness.configurationFile(gridLines), List.of());
+    }
+
+    @Test
+    void aKeyPressedWithShiftTypesItsUppercaseSelectionKey() throws IOException {
+        String[] lines = {"key-alias.selectionkey=a b A B", "grid-mode.select=+selectionkey"};
+        MousemasterHarness harness = open(lines);
+        harness.keys("g a");
+        assertEquals(List.of(Key.ofName("a")), harness.hintMesh().selectedKeySequence());
+        MousemasterHarness shiftHarness = open(lines);
+        shiftHarness.keys("g +leftshift a");
+        assertEquals(List.of(Key.ofName("A")), shiftHarness.hintMesh().selectedKeySequence());
+    }
+
+    @Test
+    void aKeyPressedWithShiftTypesItsSelectionKeyIfItsUppercaseIsNoSelectionKey()
+            throws IOException {
+        MousemasterHarness harness = open("key-alias.selectionkey=a b c d",
+                "grid-mode.select=_{none | leftshift} +selectionkey");
+        harness.keys("g +leftshift a");
+        assertEquals(List.of(Key.ofName("a")), harness.hintMesh().selectedKeySequence());
+    }
+
+    /** On fr-azerty, the right Alt key types the euro sign with e on Windows and $ on macOS. */
+    @Test
+    void aKeyPressedWithAltgrTypesTheSelectionKeyOfTheCharacterThatItTypes() throws IOException {
+        MousemasterHarness harness = open("forced-active-keyboard-layout=fr-azerty",
+                "key-alias.selectionkey=e r t €", "grid-mode.select=+selectionkey");
+        harness.keys("g +rightalt " + (Os.macos ? "$" : "e"));
+        assertEquals(List.of(Key.ofName("€")), harness.hintMesh().selectedKeySequence());
     }
 
     @Test

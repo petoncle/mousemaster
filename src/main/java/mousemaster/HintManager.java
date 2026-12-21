@@ -4651,12 +4651,12 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
-    public void selectHintKey(Key key) {
+    public void selectHintKey(KeyEvent keyEvent) {
         if (pendingUiHintQuery != null) {
             lastHintCommandSupercedesOtherCommands = true;
             return;
         }
-        if (key == null)
+        if (keyEvent == null)
             return;
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         if (!hintMeshConfiguration.enabled())
@@ -4666,7 +4666,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (hintJustSelected || hintMeshKeys.selectionKeys().isEmpty())
             return;
         List<Key> newSelectedKeySequence = new ArrayList<>(hintMesh.selectedKeySequence());
-        newSelectedKeySequence.add(key);
+        newSelectedKeySequence.add(selectionKey(keyEvent));
         Hint exactMatchHint = null;
         boolean atLeastOneHintStartsWithNewSelectedHintKeySequence = false;
         for (Hint hint : hintMesh.hints()) {
@@ -4708,12 +4708,20 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
-    public boolean labelContinuesWith(Key key) {
+    public boolean labelContinuesWith(KeyEvent keyEvent) {
         if (pendingUiHintQuery != null || hintMesh == null || hintJustSelected)
             return false;
         List<Key> keySequence = new ArrayList<>(hintMesh.selectedKeySequence());
-        keySequence.add(key);
+        keySequence.add(selectionKey(keyEvent));
         return hintMesh.hints().stream().anyMatch(hint -> hint.startsWith(keySequence));
+    }
+
+    private Key selectionKey(KeyEvent keyEvent) {
+        List<Key> selectionKeys =
+                currentMode.hintMesh().keysByFilter().get(screenFilter).selectionKeys();
+        Key modifiedTypedKey = keyEvent.modifiedTypedKey();
+        return modifiedTypedKey != null && selectionKeys.contains(modifiedTypedKey) ?
+                modifiedTypedKey : keyEvent.key();
     }
 
     /**
