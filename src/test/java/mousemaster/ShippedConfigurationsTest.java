@@ -117,6 +117,25 @@ class ShippedConfigurationsTest {
             }
     }
 
+    @Test
+    void theKeysOfAPresetLeaveASelectionOfTheVimMode() throws IOException {
+        Map<String, String> leaveKeysByConfigurationName = Map.of(
+                "neru", "+leftctrl +leftshift s -leftshift -leftctrl",
+                "warpd", "+leftalt c -leftalt",
+                "mouseable", "leftctrl leftctrl",
+                "neo-mousekeys-ijkl", "+leftalt e -leftalt",
+                "neo-mousekeys-wasd", "+leftalt e -leftalt");
+        for (String configurationName : leaveKeysByConfigurationName.keySet()) {
+            MousemasterHarness harness = harness(configurationName,
+                    List.of(MousemasterHarness.block(100, 100, "File Settings")));
+            harness.keys(vimModeOpenKeysByConfigurationName.get(configurationName) + " v l");
+            assertEquals("vim-visual-mode", harness.modeName(), configurationName);
+            harness.keys(leaveKeysByConfigurationName.get(configurationName) + " wait-100");
+            assertEquals(configurationName.equals("neru") ? "scroll-mode" : "normal-mode",
+                    harness.modeName(), configurationName);
+        }
+    }
+
     /** The vim mode shows no dot. The burst is in the rainbow of the box of the target. */
     @Test
     void aClickInTheVimModeOfAPresetBurstsInTheRainbowOfTheTarget() throws IOException {
