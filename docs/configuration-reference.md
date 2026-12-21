@@ -1795,6 +1795,15 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
     only removed text, `change-start` is the character after the removed text and `change-end`
     the character before it. Without a change, the command fails.
 
+With a wait, the mouse goes to a hint one second after the last key event, and the mode ends. The
+hint is the first hint that the typed selection keys keep. With no typed selection key, it is the
+first hint of the overlay:
+
+```properties
+hint-mode.move-to.first-hint=wait-1000
+hint-mode.to.normal-mode=+selectionkey | wait-1000
+```
+
 `selection-keys=none` with a mutation shows the labels only while a key is pressed. `select` then
 works with the keys of each branch:
 
