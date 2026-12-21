@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -87,6 +88,25 @@ class ShippedConfigurationsTest {
         String openKeys = vimModeOpenKeysByConfigurationName.get("neru");
         harness.keys(openKeys + " " + openKeys);
         assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void theModeKeyOfNeruShowsTheFirstHintsAgainAfterALabel() throws IOException {
+        Map<String, String> firstModeNameByModeKeyName =
+                Map.of("g", "hint1-mode", "c", "recursive-hint1-mode");
+        for (Map.Entry<String, String> entry : firstModeNameByModeKeyName.entrySet()) {
+            String modeKeys =
+                    "+leftctrl +leftshift " + entry.getKey() + " -leftshift -leftctrl wait-300 ";
+            MousemasterHarness harness = harness("neru", List.of());
+            harness.keys(modeKeys);
+            harness.keys(harness.hintMesh().hints().getFirst().keySequence().stream()
+                                .map(Key::name).collect(Collectors.joining(" ")) + " wait-300");
+            assertNotEquals(entry.getValue(), harness.modeName());
+            harness.keys(modeKeys);
+            assertEquals(entry.getValue(), harness.modeName());
+            assertTrue(harness.passedKeyEvents().stream().noneMatch(
+                    keyEvent -> keyEvent.key().equals(Key.ofName(entry.getKey()))));
+        }
     }
 
     @Test
