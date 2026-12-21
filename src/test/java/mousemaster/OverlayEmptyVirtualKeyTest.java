@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OverlayEmptyVirtualKeyTest {
 
     private static final String CONFIGURATION = """
+            idle-mode.stop.commands=none
             idle-mode.to.ui-hint-mode=+u
             ui-hint-mode.to.all-screens-ui-hint-mode=+g
             ui-hint-mode.hint.selection-keys=a b c d

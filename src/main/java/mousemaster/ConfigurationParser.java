@@ -687,6 +687,14 @@ public class ConfigurationParser {
             }
         }
         checkModesDefined(modeReferences, modeByName.keySet());
+        Map<Combo, List<Command>> idleModeStopCommandsByCombo =
+                modeByName.get(Mode.IDLE_MODE_NAME).comboMap.commandPropertyByName.get("stop")
+                          .builder;
+        if (idleModeStopCommandsByCombo.values().stream().flatMap(Collection::stream)
+                                       .noneMatch(StopCommands.class::isInstance))
+            setCommand(idleModeStopCommandsByCombo, "+isenteringmode", new StopCommands(),
+                    Mode.IDLE_MODE_NAME + ".stop.commands", defaultComboMoveDuration, keyAliases,
+                    appAliases, keyResolver, allVariableNames);
         for (Map.Entry<PropertyKey, Set<PropertyKey>> entry :
                 childPropertiesByParentProperty.entrySet())
             if (!propertyByKey.containsKey(entry.getKey()))
@@ -1332,7 +1340,7 @@ public class ConfigurationParser {
 
     /**
      * Rewrites a-mode.stop-commands-from-previous-mode=true into
-     * a-mode.stop.commands=+isenteringmode, and drops it when it is false.
+     * a-mode.stop.commands=+isenteringmode, and false into a-mode.stop.commands=none.
      */
     private static List<String> desugarStopCommandsFromPreviousMode(
             List<String> properties) {
@@ -1350,7 +1358,9 @@ public class ConfigurationParser {
             String stopKey = keyMatcher.group(1) + ".stop.commands";
             String value = lineMatcher.group(2).strip();
             if (value.equals("false")) {
-                logger.warn(propertyKey + " has been deprecated: remove it");
+                logger.warn(propertyKey + " has been deprecated: use " + stopKey +
+                            "=none instead");
+                desugared.add(stopKey + "=none");
                 continue;
             }
             String message = propertyKey + " has been deprecated: use " + stopKey +

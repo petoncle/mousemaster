@@ -25,7 +25,9 @@ class ModeSwitchKeyTest {
     private ModeController modeController;
 
     private void load(String... lines) {
-        Configuration configuration = ConfigurationParser.parse(List.of(lines),
+        List<String> allLines = new ArrayList<>(List.of(lines));
+        allLines.add("idle-mode.stop.commands=none");
+        Configuration configuration = ConfigurationParser.parse(allLines,
                 KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
         ModeMap modeMap = configuration.modeMap();
         Set<Key> unpressedPreconditionKeys = new HashSet<>();

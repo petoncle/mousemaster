@@ -620,7 +620,7 @@ its own mode: `+isleavingmode` those of the mode that ends, `+isenteringmode` th
 that starts.
 
 ```properties
-idle-mode.stop.commands=+isenteringmode
+search-mode.clear.field=+isenteringmode
 _indicator-mode.macro.releaseindicating=_{indicating} +isleavingmode -> ~indicating
 search-mode.stop.combos=+isleavingmode
 ```

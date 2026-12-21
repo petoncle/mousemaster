@@ -196,7 +196,8 @@ public class UiHintAreaTest {
         Configuration configuration = ConfigurationParser.parse(List.of(
                         "idle-mode.hint.type=ui",
                         "idle-mode.hint.selection-keys=a b c d",
-                        "idle-mode.hint.area=active-window | _{isidling} -> all-screens"),
+                        "idle-mode.hint.area=active-window | _{isidling} -> all-screens",
+                        "idle-mode.stop.commands=none"),
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =
                 new ComboWatcher(null, null, () -> new App("test.exe"), null, new KeyEventClock(Instant::now),

@@ -174,19 +174,18 @@ hint2-mode.to.previous-mode-from-history-stack=+rightalt -rightalt
 ### Other mode properties
 
 ```properties
-idle-mode.stop.commands=+isenteringmode
 normal-mode.stop.commands=_{leftctrl iscommandrunning} +c
 normal-mode.stop.macros=_{leftctrl ismacrorunning} +c
 normal-mode.mode-after-unhandled-key-press=idle-mode
 ```
 
 - **`stop.commands`**: Stops the moves of the mouse, the target and the hotspots and the wheel
-  scrolls, and releases the mouse buttons. A macro runs on.
-  `idle-mode.stop.commands=+isenteringmode` runs it at each switch to `idle-mode`. Without it, a move
-  that a held key started in another mode goes on, because the release of that key comes in
-  `idle-mode`, where no combo stops the move. `iscommandrunning` is pressed while one of these
-  commands runs, and `ismacrorunning` while a macro runs. In the example, Ctrl+C stops them all:
-  [`stop.macros`](#macros) stops the macros.
+  scrolls, and releases the mouse buttons. A macro runs on. `iscommandrunning` is pressed while
+  one of these commands runs, and `ismacrorunning` while a macro runs. In the example, Ctrl+C
+  stops them all: [`stop.macros`](#macros) stops the macros. Default: `+isenteringmode` for
+  `idle-mode`, `none` for the other modes: each switch to `idle-mode` stops the commands.
+  - With `idle-mode.stop.commands=none`, a move that a held key started in another mode
+    continues. The release of that key comes in `idle-mode`, where no combo stops the move.
 - **`mode-after-unhandled-key-press`**: The mode to switch to when you press a key that no combo of
   the mode can use at that time.
 

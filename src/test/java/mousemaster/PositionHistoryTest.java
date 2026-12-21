@@ -20,8 +20,9 @@ import static org.junit.jupiter.api.Assertions.*;
 public class PositionHistoryTest {
 
     private static Configuration parse(String properties) throws IOException {
-        List<String> lines = PropertiesReader.readPropertiesFile(
-                new BufferedReader(new StringReader(properties)));
+        List<String> lines = new ArrayList<>(PropertiesReader.readPropertiesFile(
+                new BufferedReader(new StringReader(properties))));
+        lines.add("idle-mode.stop.commands=none");
         return ConfigurationParser.parse(lines,
                 KeyboardLayout.keyboardLayoutByShortName.get("uk-qwerty"));
     }

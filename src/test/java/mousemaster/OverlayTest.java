@@ -261,6 +261,7 @@ class OverlayTest {
     private static HintMeshConfiguration overlayWhileIdling(String... lines) {
         List<String> allLines = new ArrayList<>(List.of(lines));
         allLines.add("idle-mode.overlay.selection-keys=a b c d");
+        allLines.add("idle-mode.stop.commands=none");
         Configuration configuration = ConfigurationParser.parse(allLines,
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =

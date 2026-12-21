@@ -24,7 +24,9 @@ class PreconditionOnlyMutationTest {
     private ComboWatcher comboWatcher;
 
     private void load(String... lines) {
-        Configuration configuration = ConfigurationParser.parse(List.of(lines),
+        List<String> allLines = new ArrayList<>(List.of(lines));
+        allLines.add("idle-mode.stop.commands=none");
+        Configuration configuration = ConfigurationParser.parse(allLines,
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");

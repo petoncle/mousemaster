@@ -3,6 +3,7 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -12,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class DeprecatedIndicatorStateTest {
 
     private static Configuration parse(String... lines) {
-        return ConfigurationParser.parse(List.of(lines),
+        List<String> allLines = new ArrayList<>(List.of(lines));
+        allLines.add("idle-mode.stop.commands=none");
+        return ConfigurationParser.parse(allLines,
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
     }
 

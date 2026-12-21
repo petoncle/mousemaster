@@ -143,8 +143,8 @@ class StopCommandsTest {
     }
 
     @Test
-    void theStopAtEachSwitchToIdleModeStopsAMoveAndReleasesAButton() throws IOException {
-        start(PROPERTIES + "idle-mode.stop.commands=+isenteringmode\n");
+    void aSwitchToIdleModeStopsAMoveAndReleasesAButtonByDefault() throws IOException {
+        start(PROPERTIES);
         tap("f8");
         tap("f7");
         press("f6");
@@ -185,7 +185,7 @@ class StopCommandsTest {
 
     @Test
     void withoutTheStopAMoveGoesOnInIdleMode() throws IOException {
-        start(PROPERTIES);
+        start(PROPERTIES + "idle-mode.stop.commands=none\n");
         tap("f8");
         press("f6");
         press("f9");
@@ -225,7 +225,6 @@ class StopCommandsTest {
                 "grid-mode.stop-commands-from-previous-mode=true")));
         assertFalse(stopsAtEachSwitch(mode(Mode.IDLE_MODE_NAME,
                 "idle-mode.stop-commands-from-previous-mode=false")));
-        assertFalse(stopsAtEachSwitch(mode(Mode.IDLE_MODE_NAME)));
         assertThrows(IllegalArgumentException.class, () -> mode(Mode.IDLE_MODE_NAME,
                 "idle-mode.stop-commands-from-previous-mode=true | _{leftshift} -> false"));
     }

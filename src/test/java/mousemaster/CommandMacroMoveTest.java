@@ -30,7 +30,9 @@ class CommandMacroMoveTest {
     }
 
     private void load(String... lines) {
-        Configuration configuration = ConfigurationParser.parse(List.of(lines),
+        List<String> allLines = new ArrayList<>(List.of(lines));
+        allLines.add("idle-mode.stop.commands=none");
+        Configuration configuration = ConfigurationParser.parse(allLines,
                 KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
         ModeMap modeMap = configuration.modeMap();
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
@@ -603,7 +605,8 @@ class CommandMacroMoveTest {
     @Test
     void anAtSignAloneIsATapOfTheKeyThatTypesIt() {
         Configuration configuration =
-                ConfigurationParser.parse(List.of("idle-mode.macro.x=+a -> @"),
+                ConfigurationParser.parse(
+                        List.of("idle-mode.macro.x=+a -> @", "idle-mode.stop.commands=none"),
                         KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty"));
         Macro macro = configuration.modeMap()
                                    .get(Mode.IDLE_MODE_NAME)
