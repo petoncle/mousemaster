@@ -154,6 +154,27 @@ class OnnxTextRecognizerTest {
         assertTrue(words("article-dark-200", 1, OcrEngine.ACCURATE).contains("Talk"));
     }
 
+    /** The widest lines of the page are English, and the Latin model reads nothing in its Arabic
+     *  line. */
+    @Test
+    void anArabicLineOfALatinPageIsReadInArabic() throws IOException {
+        assertTrue(words("mixed-paragraphs", 1, OcrEngine.FAST).contains("كالتمييز"));
+    }
+
+    /** The script model gives the widest lines of the clouds to the Chinese and the Arabic
+     *  scripts. When their guesses count, 79 words have a letter of another script group. */
+    @Test
+    void aPictureUnderALatinLineIsNotReadInOtherScripts() throws IOException {
+        Set<Character.UnicodeScript> latinCyrillicScripts = Set.of(Character.UnicodeScript.LATIN,
+                Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.GREEK);
+        assertTrue(words("picture", 1, OcrEngine.FAST)
+                .stream()
+                .filter(word -> word.codePoints().anyMatch(codePoint ->
+                        Character.isLetter(codePoint) && !latinCyrillicScripts.contains(
+                                Character.UnicodeScript.of(codePoint))))
+                .count() < 10);
+    }
+
     /** A PDF of justified text at 200%. The model reads _ in some of its wide gaps. */
     @Test
     void aWideGapBetweenWordsIsASpace() throws IOException {

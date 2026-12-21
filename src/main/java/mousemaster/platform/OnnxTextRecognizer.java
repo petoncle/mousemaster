@@ -388,7 +388,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                              List<LineText> lineTexts, OcrEngine engine,
                                              ArrayPool arrayPool,
                                              Map<LineKey, LineText> lineTextByKey) {
-        if (lineTexts.stream().noneMatch(OnnxTextRecognizer::isSureCjk))
+        if (lineTexts.stream().noneMatch(lineText -> isSureText(lineText, ScriptGroup.CJK)))
             return lineTexts;
         return lineTexts(lineRectangles.size(), index -> {
             Rectangle line = lineRectangles.get(index);
@@ -400,7 +400,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 return lineText;
             LineText cjkLineText = readLine(capture, line, pixels(capture, line), ScriptGroup.CJK,
                     engine, arrayPool, lineTextByKey);
-            return isSureCjk(cjkLineText) ? cjkLineText : lineText;
+            return isSureText(cjkLineText, ScriptGroup.CJK) ? cjkLineText : lineText;
         });
     }
 
@@ -420,7 +420,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The ー of カラー is of the common script. */
-    private static boolean isSureCjk(LineText lineText) {
+    private static boolean isSureText(LineText lineText, ScriptGroup scriptGroup) {
         List<Character.UnicodeScript> letterScripts =
                 lineText.text()
                         .stream()
@@ -430,7 +430,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                         .filter(script -> script != Character.UnicodeScript.COMMON)
                         .toList();
         return lineText.confidence() >= minKeptConfidence && letterScripts.size() >= 2 &&
-               ScriptGroup.CJK.letterScripts.containsAll(letterScripts);
+               scriptGroup.letterScripts.containsAll(letterScripts);
     }
 
     /** Without a language, the script model guesses the script group of the widest lines. When
@@ -446,15 +446,18 @@ public class OnnxTextRecognizer implements TextRecognizer {
                          .mapToObj(index -> scriptGuess(input(capture, lineRectangles.get(index),
                                  model(scriptResourcePath, false)), arrayPool))
                          .toList();
+        List<ScriptGroup> sureSampleScriptGroups = sureSampleScriptGroups(capture,
+                lineRectangles, sampleScriptGuesses, arrayPool, lineTextByKey);
         List<ScriptGroup> sampleScriptGroups =
-                sampleScriptGuesses.stream().map(ScriptGuess::scriptGroup).toList();
+                !sureSampleScriptGroups.isEmpty() ? sureSampleScriptGroups :
+                        sampleScriptGuesses.stream().map(ScriptGuess::scriptGroup).toList();
         ScriptGroup readScriptGroup = languageScriptGroup != null ? languageScriptGroup :
                 sampleScriptGroups.stream()
                                   .filter(scriptGroup -> Collections.frequency(sampleScriptGroups,
                                           scriptGroup) * 2 > sampleScriptGroups.size())
                                   .findFirst()
                                   .orElse(null);
-        return lineTexts(lineRectangles.size(), index -> {
+        List<LineText> lineTexts = lineTexts(lineRectangles.size(), index -> {
             Rectangle line = lineRectangles.get(index);
             byte[] pixels = pixels(capture, line);
             LineText lineText = readLine(capture, line, pixels, readScriptGroup, OcrEngine.FAST,
@@ -467,6 +470,73 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     scriptGuess(input(capture, line, model(scriptResourcePath, false)), arrayPool);
             return surerLineText(capture, line, pixels, lineText, scriptGuess, arrayPool,
                     lineTextByKey);
+        });
+        // The models of the other script groups read the Latin letters too.
+        if (languageScriptGroup != null || readScriptGroup != ScriptGroup.LATIN_CYRILLIC)
+            return lineTexts;
+        Set<ScriptGroup> otherScriptGroups = new HashSet<>(sureSampleScriptGroups);
+        for (LineText lineText : lineTexts)
+            if (isSureText(lineText, lineText.scriptGroup()))
+                otherScriptGroups.add(lineText.scriptGroup());
+        otherScriptGroups.remove(ScriptGroup.LATIN_CYRILLIC);
+        return otherScriptGroups.isEmpty() ? lineTexts :
+                otherScriptGroupLineTexts(capture, lineRectangles, lineTexts, otherScriptGroups,
+                        arrayPool, lineTextByKey);
+    }
+
+    /**
+     * The script groups of the sure texts of the sample lines. A picture has wide lines without
+     * text, and the script model gives them to any group. So when its guesses differ, the model
+     * of each guess reads its line, and only a sure text counts. Empty when the guesses agree or
+     * when no text is sure: then every guess counts.
+     */
+    private List<ScriptGroup> sureSampleScriptGroups(DesktopCapture capture,
+                                                     List<Rectangle> lineRectangles,
+                                                     List<ScriptGuess> sampleScriptGuesses,
+                                                     ArrayPool arrayPool,
+                                                     Map<LineKey, LineText> lineTextByKey) {
+        if (sampleScriptGuesses.stream().map(ScriptGuess::scriptGroup).distinct().count() <= 1)
+            return List.of();
+        int[] textLineIndexes =
+                IntStream.range(0, sampleScriptGuesses.size())
+                         .filter(index -> sampleScriptGuesses.get(index).hasText())
+                         .toArray();
+        return lineTexts(textLineIndexes.length, index -> {
+            Rectangle line = lineRectangles.get(textLineIndexes[index]);
+            return readLine(capture, line, pixels(capture, line),
+                    sampleScriptGuesses.get(textLineIndexes[index]).scriptGroup(),
+                    OcrEngine.FAST, arrayPool, lineTextByKey);
+        }).stream()
+          .filter(lineText -> isSureText(lineText, lineText.scriptGroup()))
+          .map(LineText::scriptGroup)
+          .toList();
+    }
+
+    /**
+     * The Latin and Cyrillic model reads nothing in some lines of another script group, such as
+     * an Arabic paragraph, and the FAST engine does not ask the script model about an empty
+     * line. So on a capture with a sure line of another group, the script model is asked about
+     * each empty line.
+     */
+    private List<LineText> otherScriptGroupLineTexts(DesktopCapture capture,
+                                                     List<Rectangle> lineRectangles,
+                                                     List<LineText> lineTexts,
+                                                     Set<ScriptGroup> otherScriptGroups,
+                                                     ArrayPool arrayPool,
+                                                     Map<LineKey, LineText> lineTextByKey) {
+        return lineTexts(lineRectangles.size(), index -> {
+            LineText lineText = lineTexts.get(index);
+            if (!lineText.text().isEmpty())
+                return lineText;
+            Rectangle line = lineRectangles.get(index);
+            ScriptGuess scriptGuess = scriptGuess(
+                    input(capture, line, model(scriptResourcePath, false)), arrayPool);
+            if (!scriptGuess.hasText() || !otherScriptGroups.contains(scriptGuess.scriptGroup()))
+                return lineText;
+            LineText otherLineText = readLine(capture, line, pixels(capture, line),
+                    scriptGuess.scriptGroup(), OcrEngine.FAST, arrayPool, lineTextByKey);
+            return isSureText(otherLineText, otherLineText.scriptGroup()) ? otherLineText :
+                    lineText;
         });
     }
 
