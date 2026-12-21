@@ -313,6 +313,17 @@ class ShippedConfigurationsTest {
         assertAppGetsKeyWithCtrl("mouseable", "leftctrl leftctrl", "v");
     }
 
+    /** The screen of the harness is a medium screen here: the labels then have digits. */
+    @Test
+    void aHintWithLeftshiftOfMouseableClicksALabelThatEndsWithADigit() throws IOException {
+        String configuration = Files.readString(Path.of("configuration/mouseable.properties"))
+                                    .replace("5120x2880-200%", "5120x2880-200% 1920x1080-100%");
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(configuration), List.of());
+        harness.keys("leftalt leftalt wait-200 +leftshift wait-100 q wait-50 1 wait-400");
+        assertEquals(1, harness.leftReleaseCount());
+    }
+
     /** No mouse button is pressed on the way. */
     private static void assertMouseOnFoundText(String configurationName, String openKeys,
                                                String leaveKeys, String modeNameAfterLeave)
