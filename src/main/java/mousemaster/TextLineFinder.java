@@ -1267,12 +1267,17 @@ public final class TextLineFinder {
         return lineRectangles;
     }
 
-    /** The gap between the sign and the line beside it, or -1 when the sign is not of the line. */
+    /**
+     * The gap between the sign and the line beside it, or -1 when the sign is not of the line. A
+     * sign stands in the line, as a 。, or hangs from it, as a comma. A large comma is too tall to
+     * be a mark, and it can overlap the letters too little to join their row. Its head reaches a
+     * stroke into the line, and the corner of a box under the line does not.
+     */
     private static int signGap(Rectangle sign, Rectangle line) {
         double signCenterY = sign.y() + sign.height() / 2d;
         if (Math.max(sign.width(), sign.height()) >
             maximumSignSizeToLineHeightRatio * line.height() || signCenterY < line.y() ||
-            signCenterY > line.y() + line.height())
+            sign.y() + InkDetector.strokeWidth > line.y() + line.height())
             return -1;
         boolean signOnLeft = sign.x() < line.x();
         int gap = signOnLeft ? line.x() - (sign.x() + sign.width()) :

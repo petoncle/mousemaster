@@ -122,6 +122,34 @@ class TextLineFinderTest {
                                  .allMatch(line -> line.intersection(picture).isEmpty()));
     }
 
+    @Test
+    void aSemicolonAtALineEndStaysInTheLine() {
+        for (int x : new int[]{20, 53})
+            letter(x, 30, 9, 14);
+        for (int x : new int[]{31, 42, 64})
+            letter(x, 34, 9, 10);
+        fill(76, 34, 4, 4);
+        // The tail overlaps the letters by less than half its height.
+        fill(76, 42, 4, 7);
+        assertEquals(List.of(new Rectangle(20, 30, 60, 19)), linesFromTop());
+    }
+
+    @Test
+    void theCornersOfAButtonUnderALineAreNotSigns() {
+        for (int x : new int[]{20, 42, 53, 64})
+            letter(x, 34, 9, 10);
+        letter(31, 30, 9, 14);
+        fill(15, 43, 2, 5);
+        fill(15, 46, 5, 2);
+        fill(77, 43, 2, 5);
+        fill(74, 46, 5, 2);
+        Rectangle letterLine = linesFromTop().stream()
+                                             .filter(line -> line.contains(24, 38))
+                                             .findFirst()
+                                             .orElseThrow();
+        assertTrue(letterLine.y() + letterLine.height() <= 44);
+    }
+
     private List<Rectangle> linesFromTop() {
         return TextLineFinder.lines(rgb, width, height)
                              .stream()
