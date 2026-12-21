@@ -81,6 +81,15 @@ class ShippedConfigurationsTest {
     }
 
     @Test
+    void theVimShortcutOfNeruStartsNoSelectionInTheVimMode() throws IOException {
+        MousemasterHarness harness = harness("neru",
+                List.of(MousemasterHarness.block(100, 100, "File Settings")));
+        String openKeys = vimModeOpenKeysByConfigurationName.get("neru");
+        harness.keys(openKeys + " " + openKeys);
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
     void theMouseStaysOnTheTextFoundInTheVimModeOfWarpd() throws IOException {
         for (String open : List.of("+leftalt v -leftalt wait-500 ",
                 "+leftalt c -leftalt wait-100 +leftalt v -leftalt wait-500 ")) {
