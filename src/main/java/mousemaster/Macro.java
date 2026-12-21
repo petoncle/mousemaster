@@ -343,7 +343,7 @@ public record Macro(String name, MacroSequence output,
                     new ResolvedMacroParallel(resolvedMoves, parallel.minDuration(),
                             parallel.maxDuration()));
         }
-        return new ResolvedMacro(name, new ResolvedMacroSequence(resolvedParallels));
+        return new ResolvedMacro(this, new ResolvedMacroSequence(resolvedParallels));
     }
 
     public static Set<String> aliasNamesUsedInOutput(String string,

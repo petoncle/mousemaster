@@ -263,6 +263,17 @@ class VirtualKeyMacroTest {
                 harness.sentMacroMoves());
     }
 
+    /** The macro x of other-mode starts while the macro x of idle-mode waits. */
+    @Test
+    void aMacroPlaysOnWhenAMacroOfTheSameNameInAnotherModeStarts() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.macro.x=+f6 -> @to.other-mode wait-200 @to.third-mode",
+                "other-mode.macro.x=+f7 -> wait-500", "third-mode.to.idle-mode=+esc"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.keys("f6 wait-50 f7 wait-300");
+        assertEquals("third-mode", harness.modeName());
+    }
+
     private static ResolvedKeyMacroMove osMove(Key key, boolean press) {
         return new ResolvedKeyMacroMove(key, press, MacroMoveDestination.OS);
     }

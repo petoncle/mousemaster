@@ -29,7 +29,7 @@ public class MacroPlayer {
     private final List<SubmittedMacro> macrosWaitingToSendToOs = new ArrayList<>();
     private SubmittedMacro macroSendingToOs;
     private final List<SubmittedMacro> macrosSendingNothingToOs = new ArrayList<>();
-    private final Set<String> playingMacroNames = new HashSet<>();
+    private final Set<Macro> playingMacros = new HashSet<>();
     private final Set<Key> keysPressedByMacro = new HashSet<>();
     /**
      * Used to prevent keyReleasedNotEaten from removing a key that was just pressed
@@ -131,10 +131,10 @@ public class MacroPlayer {
             plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent, clock.now()));
         if (!sendsToOs(macro)) {
             macrosSendingNothingToOs.removeIf(
-                    submittedMacro -> submittedMacro.macro.name().equals(macro.name()));
+                    submittedMacro -> submittedMacro.macro.macro().equals(macro.macro()));
             macrosSendingNothingToOs.addAll(plays);
             SubmittedMacro started = plays.getFirst();
-            if (!playingMacroNames.contains(macro.name()) && !playDueParallels(started, true))
+            if (!playingMacros.contains(macro.macro()) && !playDueParallels(started, true))
                 macrosSendingNothingToOs.remove(started);
         }
         else {
@@ -165,16 +165,16 @@ public class MacroPlayer {
     }
 
     private List<SubmittedMacro> startedMacrosSendingNothingToOs() {
-        Set<String> macroNames = new HashSet<>();
+        Set<Macro> macros = new HashSet<>();
         return macrosSendingNothingToOs.stream()
-                                       .filter(submittedMacro -> macroNames.add(
-                                               submittedMacro.macro.name()))
+                                       .filter(submittedMacro -> macros.add(
+                                               submittedMacro.macro.macro()))
                                        .toList();
     }
 
     private SubmittedMacro startNextPlay(SubmittedMacro play, Instant time) {
         for (SubmittedMacro submittedMacro : macrosSendingNothingToOs) {
-            if (submittedMacro.macro.name().equals(play.macro.name())) {
+            if (submittedMacro.macro.macro().equals(play.macro.macro())) {
                 submittedMacro.waitEndTime = time;
                 submittedMacro.waitCheckTime = time;
                 return submittedMacro;
@@ -567,7 +567,7 @@ public class MacroPlayer {
 
     /** Plays the parallel the wait was for, and returns false once there is none left. */
     private boolean playDueParallels(SubmittedMacro submittedMacro, boolean playElapsedParallels) {
-        playingMacroNames.add(submittedMacro.macro.name());
+        playingMacros.add(submittedMacro.macro.macro());
         boolean parallelLeft = true;
         do {
             if (clock.now().isBefore(submittedMacro.waitEndTime) ||
@@ -604,7 +604,7 @@ public class MacroPlayer {
             if (!submittedMacro.waitingMoves.isEmpty() || submittedMacro.waitingForCommands)
                 break;
         } while (playElapsedParallels);
-        playingMacroNames.remove(submittedMacro.macro.name());
+        playingMacros.remove(submittedMacro.macro.macro());
         return parallelLeft;
     }
 

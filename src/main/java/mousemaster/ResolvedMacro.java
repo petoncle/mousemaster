@@ -1,4 +1,4 @@
 package mousemaster;
 
-public record ResolvedMacro(String name, ResolvedMacroSequence output) {
+public record ResolvedMacro(Macro macro, ResolvedMacroSequence output) {
 }
