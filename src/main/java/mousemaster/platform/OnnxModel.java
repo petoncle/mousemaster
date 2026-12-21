@@ -574,7 +574,8 @@ public class OnnxModel {
         Tensor tensor =
                 new Tensor(new int[]{1, outputChannelCount, outputHeight, outputWidth}, output);
         if (node.ints("group", 1)[0] > 1)
-            depthwiseConvolution(x, weight, biases, strides, pads, tensor, node, tensorByName);
+            depthwiseConvolution(x, weight, biases, strides, pads, tensor, node, tensorByName,
+                    arrayPool);
         else if (kernelHeight == 1 && kernelWidth == 1 && strides[0] == 1 && strides[1] == 1 &&
                  pads[0] == 0 && pads[1] == 0)
             overRange(outputSize, (long) outputChannelCount * inputChannelCount * outputSize,
@@ -696,122 +697,91 @@ public class OnnxModel {
 
     private void depthwiseConvolution(Tensor x, Tensor weight, float[] biases, int[] strides,
                                       int[] pads, Tensor output, Node node,
-                                      Map<String, Tensor> tensorByName) {
+                                      Map<String, Tensor> tensorByName, ArrayPool arrayPool) {
         int channelCount = x.shape()[1], height = x.shape()[2], width = x.shape()[3];
         int kernelHeight = weight.shape()[2], kernelWidth = weight.shape()[3];
         int outputHeight = output.shape()[2], outputWidth = output.shape()[3];
+        int paddedHeight = height + pads[0] + pads[2], paddedWidth = width + pads[1] + pads[3];
         float[] input = x.data(), outputData = output.data();
         overRange(channelCount,
                 (long) channelCount * outputHeight * outputWidth * kernelHeight * kernelWidth,
                 (from, to) -> {
-                    for (int channel = from; channel < to; channel++)
-                        for (int outputY = 0; outputY < outputHeight; outputY++) {
-                            int outputRow = (channel * outputHeight + outputY) * outputWidth;
-                            if (strides[0] == 1 && strides[1] == 1) {
-                                depthwiseRow(input, channel * height * width, height, width,
-                                        weight.data(), channel * kernelHeight * kernelWidth,
-                                        kernelHeight, kernelWidth, outputY - pads[0], pads[1],
-                                        biases == null ? 0 : biases[channel], outputData,
-                                        outputRow, outputWidth);
-                                continue;
-                            }
-                            Arrays.fill(outputData, outputRow, outputRow + outputWidth,
-                                    biases == null ? 0 : biases[channel]);
-                            for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
-                                int inputY = outputY * strides[0] - pads[0] + kernelY;
-                                if (inputY < 0 || inputY >= height)
-                                    continue;
-                                for (int kernelX = 0; kernelX < kernelWidth; kernelX++) {
-                                    float kernelWeight = weight.data()[
-                                            (channel * kernelHeight + kernelY) * kernelWidth +
-                                            kernelX];
-                                    int fromX = Math.max(0,
-                                            (pads[1] - kernelX + strides[1] - 1) / strides[1]);
-                                    int toX = Math.min(outputWidth,
-                                            (width + pads[1] - kernelX + strides[1] - 1) /
-                                            strides[1]);
-                                    int inputRow = (channel * height + inputY) * width -
-                                                   pads[1] + kernelX;
-                                    addMultiple(kernelWeight, input,
-                                            inputRow + fromX * strides[1], strides[1], outputData,
-                                            outputRow + fromX, toX - fromX);
-                                }
-                            }
-                        }
+                    // The padding in the copy of a plane is zero: a row has no edge case.
+                    float[] paddedPlane = arrayPool.take(paddedHeight * paddedWidth);
+                    Arrays.fill(paddedPlane, 0, paddedHeight * paddedWidth, 0);
+                    for (int channel = from; channel < to; channel++) {
+                        for (int y = 0; y < height; y++)
+                            System.arraycopy(input, (channel * height + y) * width, paddedPlane,
+                                    (y + pads[0]) * paddedWidth + pads[1], width);
+                        for (int outputY = 0; outputY < outputHeight; outputY++)
+                            depthwiseRow(paddedPlane, outputY * strides[0] * paddedWidth,
+                                    paddedWidth, strides[1], weight.data(),
+                                    channel * kernelHeight * kernelWidth, kernelHeight,
+                                    kernelWidth, biases == null ? 0 : biases[channel],
+                                    outputData, (channel * outputHeight + outputY) * outputWidth,
+                                    outputWidth);
+                    }
+                    arrayPool.add(paddedPlane);
                     applyFusedNodes(node, tensorByName, outputData, outputHeight * outputWidth,
                             from, to, 0, outputHeight * outputWidth);
                 });
     }
 
     /** The sums of 4 vectors of the output row stay in registers for all the positions of the
-     *  kernel. */
-    private static void depthwiseRow(float[] input, int planeStart, int height, int width,
-                                     float[] weights, int kernelStart, int kernelHeight,
-                                     int kernelWidth, int firstInputY, int padX, float bias,
+     *  kernel. A last vector that would pass the end of the row starts earlier and overlaps the
+     *  vector before it. */
+    private static void depthwiseRow(float[] paddedPlane, int rowStart, int paddedWidth,
+                                     int strideX, float[] weights, int kernelStart,
+                                     int kernelHeight, int kernelWidth, float bias,
                                      float[] output, int outputRow, int outputWidth) {
         int length = species.length();
-        int from = Math.min(outputWidth, padX);
-        int to = Math.max(from, Math.min(outputWidth, width + padX - kernelWidth + 1));
-        int vectorTo = from + vectorBound(to - from);
-        int x = from;
-        for (; x + 4 * length <= vectorTo; x += 4 * length) {
-            FloatVector sum0 = FloatVector.broadcast(species, bias), sum1 = sum0, sum2 = sum0,
-                    sum3 = sum0;
-            for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
-                int inputY = firstInputY + kernelY;
-                if (inputY < 0 || inputY >= height)
-                    continue;
-                int row = planeStart + inputY * width + x - padX;
-                for (int kernelX = 0; kernelX < kernelWidth; kernelX++) {
-                    FloatVector weightValue = FloatVector.broadcast(species,
-                            weights[kernelStart + kernelY * kernelWidth + kernelX]);
-                    sum0 = weightValue.fma(FloatVector.fromArray(species, input, row + kernelX),
-                            sum0);
-                    sum1 = weightValue.fma(FloatVector.fromArray(species, input,
-                            row + kernelX + length), sum1);
-                    sum2 = weightValue.fma(FloatVector.fromArray(species, input,
-                            row + kernelX + 2 * length), sum2);
-                    sum3 = weightValue.fma(FloatVector.fromArray(species, input,
-                            row + kernelX + 3 * length), sum3);
+        int x = 0;
+        if (strideX == 1 && vectorApiCompiled && outputWidth >= length) {
+            for (; x + 4 * length <= outputWidth; x += 4 * length) {
+                FloatVector sum0 = FloatVector.broadcast(species, bias), sum1 = sum0, sum2 = sum0,
+                        sum3 = sum0;
+                for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
+                    int row = rowStart + kernelY * paddedWidth + x;
+                    for (int kernelX = 0; kernelX < kernelWidth; kernelX++) {
+                        FloatVector weightValue = FloatVector.broadcast(species,
+                                weights[kernelStart + kernelY * kernelWidth + kernelX]);
+                        sum0 = weightValue.fma(
+                                FloatVector.fromArray(species, paddedPlane, row + kernelX), sum0);
+                        sum1 = weightValue.fma(FloatVector.fromArray(species, paddedPlane,
+                                row + kernelX + length), sum1);
+                        sum2 = weightValue.fma(FloatVector.fromArray(species, paddedPlane,
+                                row + kernelX + 2 * length), sum2);
+                        sum3 = weightValue.fma(FloatVector.fromArray(species, paddedPlane,
+                                row + kernelX + 3 * length), sum3);
+                    }
                 }
+                sum0.intoArray(output, outputRow + x);
+                sum1.intoArray(output, outputRow + x + length);
+                sum2.intoArray(output, outputRow + x + 2 * length);
+                sum3.intoArray(output, outputRow + x + 3 * length);
             }
-            sum0.intoArray(output, outputRow + x);
-            sum1.intoArray(output, outputRow + x + length);
-            sum2.intoArray(output, outputRow + x + 2 * length);
-            sum3.intoArray(output, outputRow + x + 3 * length);
-        }
-        for (; x + length <= vectorTo; x += length) {
-            FloatVector sum = FloatVector.broadcast(species, bias);
-            for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
-                int inputY = firstInputY + kernelY;
-                if (inputY < 0 || inputY >= height)
-                    continue;
-                int row = planeStart + inputY * width + x - padX;
-                for (int kernelX = 0; kernelX < kernelWidth; kernelX++)
-                    sum = FloatVector.broadcast(species,
-                                    weights[kernelStart + kernelY * kernelWidth + kernelX])
-                            .fma(FloatVector.fromArray(species, input, row + kernelX), sum);
+            for (; x < outputWidth; x += length) {
+                int vectorX = Math.min(x, outputWidth - length);
+                FloatVector sum = FloatVector.broadcast(species, bias);
+                for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
+                    int row = rowStart + kernelY * paddedWidth + vectorX;
+                    for (int kernelX = 0; kernelX < kernelWidth; kernelX++)
+                        sum = FloatVector.broadcast(species,
+                                        weights[kernelStart + kernelY * kernelWidth + kernelX])
+                                .fma(FloatVector.fromArray(species, paddedPlane, row + kernelX),
+                                        sum);
+                }
+                sum.intoArray(output, outputRow + vectorX);
             }
-            sum.intoArray(output, outputRow + x);
         }
-        for (int outputX = 0; outputX < outputWidth; outputX++) {
-            if (outputX == from)
-                outputX = Math.max(outputX, x);
-            if (outputX >= outputWidth)
-                break;
+        for (; x < outputWidth; x++) {
             float sum = bias;
-            for (int kernelY = 0; kernelY < kernelHeight; kernelY++) {
-                int inputY = firstInputY + kernelY;
-                if (inputY < 0 || inputY >= height)
-                    continue;
-                for (int kernelX = 0; kernelX < kernelWidth; kernelX++) {
-                    int inputX = outputX - padX + kernelX;
-                    if (inputX >= 0 && inputX < width)
-                        sum = Math.fma(weights[kernelStart + kernelY * kernelWidth + kernelX],
-                                input[planeStart + inputY * width + inputX], sum);
-                }
-            }
-            output[outputRow + outputX] = sum;
+            for (int kernelY = 0; kernelY < kernelHeight; kernelY++)
+                for (int kernelX = 0; kernelX < kernelWidth; kernelX++)
+                    sum = Math.fma(weights[kernelStart + kernelY * kernelWidth + kernelX],
+                            paddedPlane[rowStart + kernelY * paddedWidth + x * strideX + kernelX],
+                            sum);
+            output[outputRow + x] = sum;
         }
     }
 
@@ -1122,20 +1092,6 @@ public class OnnxModel {
                              int targetIndex, int count) {
         for (int index = 0; index < count; index++)
             target[targetIndex + index] = source[sourceIndex + index * stride];
-    }
-
-    private static void addMultiple(float multiplier, float[] input, int inputIndex,
-                                    int inputStride, float[] output, int outputIndex, int count) {
-        int index = 0;
-        if (inputStride == 1) {
-            FloatVector multiplierValue = FloatVector.broadcast(species, multiplier);
-            for (int bound = vectorBound(count); index < bound; index += species.length())
-                multiplierValue.fma(FloatVector.fromArray(species, input, inputIndex + index),
-                                    FloatVector.fromArray(species, output, outputIndex + index))
-                               .intoArray(output, outputIndex + index);
-        }
-        for (; index < count; index++)
-            output[outputIndex + index] += multiplier * input[inputIndex + index * inputStride];
     }
 
     /** With the broadcasting of numpy, on up to 4 dimensions. */
