@@ -4,16 +4,35 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NeverclickTest {
 
+    private static final List<Duration> turnDurations =
+            List.of(Duration.ofMillis(16), Duration.ofMillis(100));
+
     private static MousemasterHarness open() throws IOException {
         return new MousemasterHarness(Path.of("configuration/neverclick.properties"), List.of());
+    }
+
+    /** Eight words far from each other: the vision scan gives each one a hint of one key. */
+    private static MousemasterHarness openOnWords(Duration turnDuration) throws IOException {
+        List<TextBlock> blocks = new ArrayList<>();
+        for (int row = 0; row < 2; row++)
+            for (int column = 0; column < 4; column++)
+                blocks.add(MousemasterHarness.block(100 + column * 250, 100 + row * 100,
+                        "word" + (row * 4 + column)));
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("configuration/neverclick.properties"), blocks);
+        harness.setTurnDuration(turnDuration);
+        return harness;
     }
 
     @Test
@@ -54,6 +73,58 @@ class NeverclickTest {
             harness.keys("-tab -" + alt);
             assertEquals(Set.of(), harness.appPressedKeys(), alt);
         }
+    }
+
+    @Test
+    void aMultiSelectClicksEachPickOneTimeWhateverTheFrame() throws IOException {
+        for (Duration turnDuration : turnDurations) {
+            MousemasterHarness harness = openOnWords(turnDuration);
+            harness.keys("+leftctrl enter -leftctrl wait-300 +leftctrl m -leftctrl wait-200");
+            List<Hint> hints = harness.hintMesh().hints();
+            List<Point> clickPoints = new ArrayList<>();
+            for (Hint pickedHint : List.of(hints.get(2), hints.get(7), hints.get(5))) {
+                harness.keys(pickedHint.keySequence().getFirst().name() + " wait-300");
+                Point hotspot = new Point(pickedHint.centerX(), pickedHint.centerY());
+                clickPoints.addAll(List.of(hotspot, hotspot));
+            }
+            harness.keys("enter wait-2500");
+            assertEquals(clickPoints, harness.leftButtonPoints(), turnDuration.toString());
+            assertEquals("idle-mode", harness.modeName(), turnDuration.toString());
+        }
+    }
+
+    @Test
+    void aDragOfEachPickToTheNextDropsOnTheNextPickWhateverTheFrame() throws IOException {
+        for (Duration turnDuration : turnDurations) {
+            MousemasterHarness harness = openOnWords(turnDuration);
+            harness.keys("+leftctrl +leftalt +leftshift enter -leftshift -leftalt -leftctrl " +
+                         "wait-300 +leftctrl m -leftctrl wait-200 +leftctrl e -leftctrl wait-200");
+            List<Hint> hints = harness.hintMesh().hints();
+            List<Point> hotspots = new ArrayList<>();
+            for (Hint pickedHint : List.of(hints.get(2), hints.get(7), hints.get(5))) {
+                harness.keys(pickedHint.keySequence().getFirst().name() + " wait-300");
+                hotspots.add(new Point(pickedHint.centerX(), pickedHint.centerY()));
+            }
+            harness.keys("enter wait-4000");
+            assertEquals(List.of(hotspots.get(0), hotspots.get(1), hotspots.get(1),
+                    hotspots.get(2)), harness.leftButtonPoints(), turnDuration.toString());
+            assertEquals("idle-mode", harness.modeName(), turnDuration.toString());
+        }
+    }
+
+    @Test
+    void shiftRScansAgainAndKeepsTheMovedHotspots() throws IOException {
+        MousemasterHarness harness = openOnWords(turnDurations.getFirst());
+        harness.keys("+leftctrl enter -leftctrl wait-300 leftarrow wait-100");
+        harness.setBlocks(IntStream.range(0, 4).mapToObj(column ->
+                MousemasterHarness.block(100 + column * 250, 100, "word" + column)).toList());
+        harness.keys("+leftshift r -leftshift wait-400");
+        List<Hint> hints = harness.hintMesh().hints();
+        assertEquals(4, hints.size());
+        Hint hint = hints.get(1);
+        harness.keys(hint.keySequence().getFirst().name() + " wait-600");
+        assertEquals(new Point(hint.elementRectangle().x(), hint.centerY()),
+                harness.leftButtonPoints().getFirst());
     }
 
 }
