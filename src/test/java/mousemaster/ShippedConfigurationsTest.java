@@ -196,6 +196,23 @@ class ShippedConfigurationsTest {
     }
 
     @Test
+    void theVimAccentOfNeruColorsTheBurstOfTheVimModesOnly() throws IOException {
+        List<String> properties =
+                new ArrayList<>(Files.readAllLines(Path.of("configuration/neru.properties")));
+        properties.add("color-alias.vimaccent=#FF8800");
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(properties),
+                List.of(MousemasterHarness.block(100, 100, "File Settings")));
+        harness.keys("+leftctrl +leftshift g -leftctrl +l wait-50");
+        assertNotEquals(Color.parse("#FF8800"),
+                harness.drawnIndicator().layerByName().get("indicator").fillColor());
+        harness.keys("-l -leftshift esc wait-600 " +
+                     vimModeOpenKeysByConfigurationName.get("neru") + " enter wait-50");
+        assertEquals(Color.parse("#FF8800"),
+                harness.drawnIndicator().layerByName().get("indicator").fillColor());
+    }
+
+    @Test
     void theHintModesOfNeruShowNoDot() throws IOException {
         MousemasterHarness harness = harness("neru", List.of());
         harness.keys("+leftctrl +leftshift g -leftshift -leftctrl wait-100");
