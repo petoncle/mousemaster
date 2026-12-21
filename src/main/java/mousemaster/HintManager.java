@@ -581,7 +581,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             commandFailed = true;
             return;
         }
-        moveTargetTo((start ? change.start() : change.end()).rectangle().center());
+        moveTargetTo((start ? change.start() : change.end()).cell().center());
     }
 
     public void moveTargetToLastSelectedHint() {
@@ -742,7 +742,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         List<TextCharacter> rangeCharacters = rangeCharacters();
         if (!rangeCharacters.isEmpty())
             moveTo((first ? rangeCharacters.getFirst() : rangeCharacters.getLast())
-                    .rectangle().center());
+                    .cell().center());
     }
 
     private void moveTargetToRangeCharacter(boolean first) {
@@ -754,9 +754,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         TextCharacter firstCharacter = rangeCharacters.getFirst();
         TextCharacter lastCharacter = rangeCharacters.getLast();
         if (rangeOtherEnd != null)
-            rangeOtherEnd = (first ? lastCharacter : firstCharacter).rectangle().center();
+            rangeOtherEnd = (first ? lastCharacter : firstCharacter).cell().center();
         moveTargetToCharacterCenter(
-                (first ? firstCharacter : lastCharacter).rectangle().center());
+                (first ? firstCharacter : lastCharacter).cell().center());
     }
 
     public void moveRangeToObject(TextObject textObject, boolean outer, int multiplier) {
@@ -906,7 +906,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (areaCharacters.isEmpty())
             return rangeOtherEnd;
         Point edgeCharacterCenter = (above ? areaCharacters.getFirst() :
-                areaCharacters.getLast()).rectangle().center();
+                areaCharacters.getLast()).cell().center();
         return rangeRectangleEnabled ? new Point(rangeOtherEnd.x(), edgeCharacterCenter.y()) :
                 edgeCharacterCenter;
     }
@@ -959,12 +959,12 @@ public class HintManager implements ModeListener, MousePositionListener {
             List<TextCharacter> keptLine = new ArrayList<>();
             for (TextCharacter candidate : candidateLine) {
                 TextCharacter character = movedCharacter(candidate, offset);
-                Rectangle characterRectangle = character.rectangle();
-                boolean partlyOut = above ? characterRectangle.y() < area.y() :
-                        characterRectangle.y() + characterRectangle.height() >
+                Rectangle characterCell = character.cell();
+                boolean partlyOut = above ? characterCell.y() < area.y() :
+                        characterCell.y() + characterCell.height() >
                         area.y() + area.height();
                 if (partlyOut && distanceFromOtherEnd(character, above) >
-                                 -characterRectangle.height() / 2d)
+                                 -characterCell.height() / 2d)
                     keptLine.add(character);
             }
             if (!keptLine.isEmpty())
@@ -974,12 +974,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private double distanceFromOtherEnd(TextCharacter character, boolean above) {
-        double characterY = character.rectangle().center().y();
+        double characterY = character.cell().center().y();
         return above ? characterY - rangeOtherEnd.y() : rangeOtherEnd.y() - characterY;
     }
 
     private boolean inRange(TextCharacter keptCharacter, boolean above) {
-        double characterX = keptCharacter.rectangle().center().x();
+        double characterX = keptCharacter.cell().center().x();
         double targetX = target().x();
         if (currentMode.hintMesh().rangeRectangleEnabled())
             return characterX >= Math.min(rangeOtherEnd.x(), targetX) &&
@@ -987,16 +987,16 @@ public class HintManager implements ModeListener, MousePositionListener {
                     characterX <= Math.max(rangeOtherEnd.x(), targetX));
         if (currentMode.hintMesh().rangeUnit() == TextObject.LINE ||
             distanceFromOtherEnd(keptCharacter, above) >=
-            keptCharacter.rectangle().height() / 2d)
+            keptCharacter.cell().height() / 2d)
             return true;
         return above ? characterX >= rangeOtherEnd.x() : characterX <= rangeOtherEnd.x();
     }
 
     private static TextCharacter movedCharacter(TextCharacter character, Offset offset) {
-        Rectangle rectangle = character.rectangle();
+        Rectangle cell = character.cell();
         return new TextCharacter(character.text(),
-                new Rectangle(rectangle.x() + offset.x(), rectangle.y() + offset.y(),
-                        rectangle.width(), rectangle.height()),
+                new Rectangle(cell.x() + offset.x(), cell.y() + offset.y(), cell.width(),
+                        cell.height()),
                 character.lineIndex(), character.longWordStart(), character.keyword(),
                 character.sentenceStart(), character.blockLeft() + offset.x(),
                 character.firstColumn(), character.lastColumn());
@@ -1015,7 +1015,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static List<Rectangle> lineRectangles(List<List<TextCharacter>> lines) {
         return lines.stream()
                     .map(line -> Rectangle.union(line.stream()
-                                                     .map(TextCharacter::rectangle)
+                                                     .map(TextCharacter::cell)
                                                      .toList()))
                     .toList();
     }
@@ -3386,7 +3386,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             default -> recognizedText.objectCharacters(TextObject.PARAGRAPH, target);
         };
         return unitCharacters.isEmpty() ? null : Rectangle.union(
-                unitCharacters.stream().map(TextCharacter::rectangle).toList());
+                unitCharacters.stream().map(TextCharacter::cell).toList());
     }
 
     private Rectangle uiHintArea(HintMeshConfiguration hintMeshConfiguration) {

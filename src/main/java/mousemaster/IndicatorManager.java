@@ -446,8 +446,8 @@ public class IndicatorManager implements ModeListener, ComboListener {
         List<TextCharacter> objectCharacters = hintManager.targetObjectCharacters(textObject);
         if (objectCharacters.isEmpty())
             return "";
-        Rectangle targetCharacterRectangle = HintManager.nearestCell(
-                objectCharacters.stream().map(TextCharacter::rectangle).toList(),
+        Rectangle targetCharacterCell = HintManager.nearestCell(
+                objectCharacters.stream().map(TextCharacter::cell).toList(),
                 hintManager.target());
         StringBuilder text = new StringBuilder();
         int lineIndex = objectCharacters.getFirst().lineIndex();
@@ -457,7 +457,7 @@ public class IndicatorManager implements ModeListener, ComboListener {
                 lineIndex = objectCharacter.lineIndex();
             }
             String characterText = htmlText(objectCharacter.text());
-            text.append(objectCharacter.rectangle().equals(targetCharacterRectangle) ?
+            text.append(objectCharacter.cell().equals(targetCharacterCell) ?
                     "<span class=target>" + characterText + "</span>" : characterText);
         }
         return text.toString();

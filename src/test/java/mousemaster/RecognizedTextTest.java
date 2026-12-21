@@ -43,8 +43,8 @@ class RecognizedTextTest {
 
     /** The column of each character, from its rectangle. */
     private static List<Integer> columns(TextChange change) {
-        return List.of(change.start().rectangle().x() / MousemasterHarness.columnWidth,
-                change.end().rectangle().x() / MousemasterHarness.columnWidth);
+        return List.of(change.start().cell().x() / MousemasterHarness.columnWidth,
+                change.end().cell().x() / MousemasterHarness.columnWidth);
     }
 
     @Test
@@ -148,7 +148,7 @@ class RecognizedTextTest {
                     Point point = new Point(x, y);
                     int nearestCharacterIndex = IntStream.range(0, characters.size()).boxed().min(
                             Comparator.comparingDouble(characterIndex ->
-                                    characters.get(characterIndex).rectangle()
+                                    characters.get(characterIndex).cell()
                                               .squaredDistanceTo(point.x(), point.y())))
                                                      .orElseThrow();
                     assertEquals(nearestCharacterIndex, text.nearestCharacterIndex(point),

@@ -29,7 +29,7 @@ public class RecognizedText {
      * A column is the median character width of the block, from its left edge. The first word of
      * a line starts at its column, and a blank of one column separates two words of a line.
      */
-    public record TextCharacter(String text, Rectangle rectangle, int lineIndex,
+    public record TextCharacter(String text, Rectangle cell, int lineIndex,
                                 boolean longWordStart, boolean keyword, boolean sentenceStart,
                                 int blockLeft, int firstColumn, int lastColumn) {
 
@@ -173,7 +173,7 @@ public class RecognizedText {
                 for (Word word : line) {
                     if (nextColumn > 1)
                         characters.add(new TextCharacter(" ",
-                                blankRectangle(characters.getLast().rectangle(),
+                                blankRectangle(characters.getLast().cell(),
                                         new Rectangle(word.characterRectangles().getFirst().x(),
                                                 lineCell.y(), 1, lineCell.height())),
                                 lineCount, false, false, false, blockLeft, nextColumn,
@@ -187,17 +187,17 @@ public class RecognizedText {
                         int codePoint = word.text().codePointAt(characterStart);
                         Rectangle characterRectangle =
                                 word.characterRectangles().get(characterIndex);
-                        Rectangle rectangle = new Rectangle(characterRectangle.x(),
+                        Rectangle cell = new Rectangle(characterRectangle.x(),
                                 lineCell.y(), characterRectangle.width(), lineCell.height());
                         int firstColumn = characterIndex > 0 ? nextColumn :
                                 nextColumn == 1 ? (int) Math.round(
-                                        (rectangle.x() - blockLeft) / columnWidth) + 1 :
+                                        (cell.x() - blockLeft) / columnWidth) + 1 :
                                         nextColumn + 1;
                         int lastColumn = firstColumn - 1 +
-                                (int) Math.max(1, Math.round(rectangle.width() / columnWidth));
+                                (int) Math.max(1, Math.round(cell.width() / columnWidth));
                         nextColumn = lastColumn + 1;
                         characters.add(new TextCharacter(
-                                word.text().substring(characterStart, characterEnd), rectangle,
+                                word.text().substring(characterStart, characterEnd), cell,
                                 lineCount, characterIndex == 0,
                                 keyword(codePoint),
                                 characterIndex == 0 && sentenceStart, blockLeft, firstColumn,
@@ -211,9 +211,9 @@ public class RecognizedText {
         }
         characterIndexesInCenterYOrder = IntStream.range(0, characters.size()).boxed().sorted(
                 Comparator.comparingDouble(characterIndex ->
-                        characters.get(characterIndex).rectangle().center().y())).toList();
+                        characters.get(characterIndex).cell().center().y())).toList();
         tallestCharacterHeight = characters.stream()
-                                           .mapToInt(character -> character.rectangle().height())
+                                           .mapToInt(character -> character.cell().height())
                                            .max()
                                            .orElse(0);
         for (int blockIndex = 0; blockIndex < blockStartCharacterIndexes.size();
@@ -222,7 +222,7 @@ public class RecognizedText {
                     blockStartCharacterIndexes.get(blockIndex),
                     blockIndex + 1 < blockStartCharacterIndexes.size() ?
                             blockStartCharacterIndexes.get(blockIndex + 1) :
-                            characters.size()).stream().map(TextCharacter::rectangle).toList()));
+                            characters.size()).stream().map(TextCharacter::cell).toList()));
         }
     }
 
@@ -283,7 +283,7 @@ public class RecognizedText {
 
     public List<TextCharacter> charactersIn(Rectangle area) {
         return characters.stream()
-                         .filter(character -> area.contains(character.rectangle()))
+                         .filter(character -> area.contains(character.cell()))
                          .toList();
     }
 
@@ -300,9 +300,9 @@ public class RecognizedText {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             if (!objectStart(textObject, characterIndex))
                 continue;
-            Rectangle first = characters.get(characterIndex).rectangle();
+            Rectangle first = characters.get(characterIndex).cell();
             Rectangle last = characters.get(objectEndCharacterIndex(textObject, characterIndex))
-                                       .rectangle();
+                                       .cell();
             elements.add(new UiElement(characters.get(characterIndex).emptyLine() ? first :
                     switch (ocrUnit) {
                         case CHARACTER, WORD, LONG_WORD, LINE -> new Rectangle(first.x(),
@@ -369,17 +369,17 @@ public class RecognizedText {
             Map<Integer, List<Rectangle>> rectanglesByLineIndex = new TreeMap<>();
             for (TextCharacter character : characters.subList(firstIndex, endIndex))
                 rectanglesByLineIndex.computeIfAbsent(character.lineIndex(),
-                        lineIndex -> new ArrayList<>()).add(character.rectangle());
+                        lineIndex -> new ArrayList<>()).add(character.cell());
             return rectanglesByLineIndex.values().stream().map(Rectangle::union).toList();
         }
         String text = matchText.text();
         int lineEnd = text.indexOf('\n', matchStartIndex);
         if (firstIndex < characters.size() &&
             (lineEnd == -1 || characterTextIndexes[firstIndex] <= lineEnd))
-            return List.of(characters.get(firstIndex).rectangle());
+            return List.of(characters.get(firstIndex).cell());
         if (firstIndex > 0 &&
             text.lastIndexOf('\n', matchStartIndex - 1) < characterTextIndexes[firstIndex - 1])
-            return List.of(characters.get(firstIndex - 1).rectangle());
+            return List.of(characters.get(firstIndex - 1).cell());
         return List.of();
     }
 
@@ -432,10 +432,10 @@ public class RecognizedText {
     /** A negative characterCount moves back. */
     public Rectangle movedCharacterRectangle(Rectangle cell, int characterCount) {
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
-            Point center = characters.get(characterIndex).rectangle().center();
+            Point center = characters.get(characterIndex).cell().center();
             if (cell.contains(center.x(), center.y()))
                 return characters.get(movedCharacterIndex(characterIndex,
-                        Math.abs(characterCount), characterCount > 0, true)).rectangle();
+                        Math.abs(characterCount), characterCount > 0, true)).cell();
         }
         return cell;
     }
@@ -447,15 +447,15 @@ public class RecognizedText {
     public Rectangle nextCharacterRectangle(Rectangle cell) {
         int lastCharacterIndex = -1;
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
-            Point center = characters.get(characterIndex).rectangle().center();
+            Point center = characters.get(characterIndex).cell().center();
             if (cell.contains(center.x(), center.y()))
                 lastCharacterIndex = characterIndex;
         }
         if (lastCharacterIndex == -1)
             return cell;
         if (nextCharacterInSameLine(lastCharacterIndex))
-            return characters.get(lastCharacterIndex + 1).rectangle();
-        Rectangle rectangle = characters.get(lastCharacterIndex).rectangle();
+            return characters.get(lastCharacterIndex + 1).cell();
+        Rectangle rectangle = characters.get(lastCharacterIndex).cell();
         return new Rectangle(rectangle.x() + rectangle.width(), rectangle.y(), rectangle.width(),
                 rectangle.height());
     }
@@ -478,7 +478,7 @@ public class RecognizedText {
             if (nextCharacterInSameLine(characterIndex))
                 continue;
             lineRectangles.add(Rectangle.union(characters.subList(lineStartCharacterIndex,
-                    characterIndex + 1).stream().map(TextCharacter::rectangle).toList()));
+                    characterIndex + 1).stream().map(TextCharacter::cell).toList()));
             lineStartCharacterIndex = characterIndex + 1;
         }
         return lineRectangles;
@@ -494,7 +494,7 @@ public class RecognizedText {
      */
     public Rectangle nudgedLineRectangle(Point point, boolean forward, double columnX) {
         int pointCharacterIndex = nearestCharacterIndex(point);
-        Rectangle character = characters.get(pointCharacterIndex).rectangle();
+        Rectangle character = characters.get(pointCharacterIndex).cell();
         Rectangle blockRectangle = blockRectangles.get(blockIndex(pointCharacterIndex));
         List<BlockLine> blockLines = new ArrayList<>();
         int lineStartCharacterIndex = 0;
@@ -502,7 +502,7 @@ public class RecognizedText {
             if (nextCharacterInSameLine(characterIndex))
                 continue;
             Rectangle lineRectangle = Rectangle.union(characters.subList(lineStartCharacterIndex,
-                    characterIndex + 1).stream().map(TextCharacter::rectangle).toList());
+                    characterIndex + 1).stream().map(TextCharacter::cell).toList());
             Rectangle lineBlockRectangle = blockRectangles.get(blockIndex(characterIndex));
             double centerY = lineRectangle.center().y();
             boolean onThatSide = forward ? centerY >= character.y() + character.height() :
@@ -945,7 +945,7 @@ public class RecognizedText {
     }
 
     public Rectangle nearestCharacterRectangle(Point point) {
-        return characters.get(nearestCharacterIndex(point)).rectangle();
+        return characters.get(nearestCharacterIndex(point)).cell();
     }
 
     /**
@@ -995,8 +995,8 @@ public class RecognizedText {
                 if (change == null)
                     continue;
                 double squaredDistance = Math.min(
-                        change.start().rectangle().squaredDistanceTo(point.x(), point.y()),
-                        change.end().rectangle().squaredDistanceTo(point.x(), point.y()));
+                        change.start().cell().squaredDistanceTo(point.x(), point.y()),
+                        change.end().cell().squaredDistanceTo(point.x(), point.y()));
                 if (squaredDistance < nearestSquaredDistance) {
                     nearestChange = change;
                     nearestSquaredDistance = squaredDistance;
@@ -1068,7 +1068,7 @@ public class RecognizedText {
     public int nearestCharacterIndex(Point point) {
         int startOrderIndex = firstIndexFailing(characterIndexesInCenterYOrder.size(),
                 orderIndex -> characters.get(characterIndexesInCenterYOrder.get(orderIndex))
-                                        .rectangle().center().y() < point.y());
+                                        .cell().center().y() < point.y());
         int nearestCharacterIndex = 0;
         double nearestSquaredDistance = Double.MAX_VALUE;
         for (int step : new int[]{1, -1}) {
@@ -1076,7 +1076,7 @@ public class RecognizedText {
                  orderIndex >= 0 && orderIndex < characterIndexesInCenterYOrder.size();
                  orderIndex += step) {
                 int characterIndex = characterIndexesInCenterYOrder.get(orderIndex);
-                Rectangle rectangle = characters.get(characterIndex).rectangle();
+                Rectangle rectangle = characters.get(characterIndex).cell();
                 double leastVerticalDistance = Math.abs(rectangle.center().y() - point.y()) -
                                                tallestCharacterHeight / 2d;
                 if (leastVerticalDistance > 0 &&
@@ -1138,7 +1138,7 @@ public class RecognizedText {
      */
     public RecognizedText nearbyText(Point point, int lineCount) {
         int characterIndex = nearestCharacterIndex(point);
-        Rectangle character = characters.get(characterIndex).rectangle();
+        Rectangle character = characters.get(characterIndex).cell();
         Rectangle block = blockRectangles.get(blockIndex(characterIndex));
         int distance = lineCount * character.height();
         Rectangle area = new Rectangle(block.x(), character.y() - distance, block.width(),
@@ -1339,7 +1339,7 @@ public class RecognizedText {
         List<Integer> startCharacterIndexes = new ArrayList<>();
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             TextCharacter character = characters.get(characterIndex);
-            Point center = character.rectangle().center();
+            Point center = character.cell().center();
             if (!area.contains(center.x(), center.y()) || !startCharacterIndexes.isEmpty() &&
                 characters.get(startCharacterIndexes.getLast()).lineIndex() ==
                 character.lineIndex())
@@ -1358,7 +1358,7 @@ public class RecognizedText {
         Rectangle nearestRectangle = null;
         double nearestSquaredDistance = Double.MAX_VALUE;
         for (TextCharacter character : characters) {
-            Rectangle rectangle = character.rectangle();
+            Rectangle rectangle = character.cell();
             if (!area.contains(rectangle.center().x(), rectangle.center().y()))
                 continue;
             double squaredDistance = rectangle.squaredDistanceTo(point.x(), point.y());
@@ -1404,7 +1404,7 @@ public class RecognizedText {
     private Point characterCenter(int characterIndex) {
         if (characterIndex < 0 || characterIndex >= characters.size())
             return null;
-        return characters.get(characterIndex).rectangle().center();
+        return characters.get(characterIndex).cell().center();
     }
 
     /** The characters between two objects, as the blank between two words, are one object. */
@@ -1433,12 +1433,12 @@ public class RecognizedText {
 
     public int linePitch(Point point) {
         int characterIndex = nearestCharacterIndex(point);
-        return characters.get(characterIndex).rectangle().height();
+        return characters.get(characterIndex).cell().height();
     }
 
     public double columnPitch(Point point) {
         int characterIndex = nearestCharacterIndex(point);
-        return (double) characters.get(characterIndex).rectangle().width() /
+        return (double) characters.get(characterIndex).cell().width() /
                columnWidth(characterIndex);
     }
 
@@ -1462,8 +1462,8 @@ public class RecognizedText {
                             objectStartCharacterIndex(unit, lastCharacterIndex) :
                             objectEndCharacterIndex(unit, lastCharacterIndex) + 1);
         Rectangle rangeRectangle =
-                Rectangle.union(List.of(characters.get(characterIndex).rectangle(),
-                        characters.get(otherCharacterIndex).rectangle()));
+                Rectangle.union(List.of(characters.get(characterIndex).cell(),
+                        characters.get(otherCharacterIndex).cell()));
         List<TextCharacter> rangeCharacters = new ArrayList<>();
         for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
             Rectangle block = blockRectangles.get(blockIndex);
@@ -1478,7 +1478,7 @@ public class RecognizedText {
                     blockStartCharacterIndexes.get(blockIndex + 1) : characters.size();
             for (TextCharacter character : characters.subList(
                     blockStartCharacterIndexes.get(blockIndex), blockEndIndex)) {
-                Point center = character.rectangle().center();
+                Point center = character.cell().center();
                 if (blockRangeRectangle.contains(center.x(), center.y()))
                     rangeCharacters.add(character);
             }
@@ -1786,15 +1786,15 @@ public class RecognizedText {
             leftColumns.set(blockColumnIndex,
                     Math.min(leftColumns.getLast(), line.getFirst().firstColumn()));
             rectangleLines.add(new RectangleLine(line, blockColumnIndex));
-            Rectangle lastCharacter = line.getLast().rectangle();
+            Rectangle lastCharacter = line.getLast().cell();
             right = Math.max(right, lastCharacter.x() + lastCharacter.width());
         }
         rectangleLines.sort(Comparator.comparingDouble(
-                line -> line.characters().getFirst().rectangle().center().y()));
+                line -> line.characters().getFirst().cell().center().y()));
         List<TreeMap<Integer, String>> rows = new ArrayList<>();
         double rowCenterY = 0;
         for (RectangleLine line : rectangleLines) {
-            Rectangle character = line.characters().getFirst().rectangle();
+            Rectangle character = line.characters().getFirst().cell();
             int blockColumnIndex = line.blockColumnIndex();
             if (rows.isEmpty() || rows.getLast().containsKey(blockColumnIndex) ||
                 character.center().y() - rowCenterY >
@@ -1861,8 +1861,8 @@ public class RecognizedText {
         int nearestCharacterIndex = blockStartCharacterIndexes.get(blockIndex);
         for (int characterIndex = nearestCharacterIndex + 1; characterIndex < blockEndIndex;
              characterIndex++)
-            if (Math.abs(characters.get(characterIndex).rectangle().center().y() - point.y()) <
-                Math.abs(characters.get(nearestCharacterIndex).rectangle().center().y() -
+            if (Math.abs(characters.get(characterIndex).cell().center().y() - point.y()) <
+                Math.abs(characters.get(nearestCharacterIndex).cell().center().y() -
                          point.y()))
                 nearestCharacterIndex = characterIndex;
         return characterCenter(forward ?
@@ -1924,11 +1924,11 @@ public class RecognizedText {
         List<TextCharacter> cellCharacters = new ArrayList<>();
         for (int orderIndex = firstIndexFailing(characterIndexesInCenterYOrder.size(),
                      index -> characters.get(characterIndexesInCenterYOrder.get(index))
-                                        .rectangle().center().y() < cell.y());
+                                        .cell().center().y() < cell.y());
              orderIndex < characterIndexesInCenterYOrder.size(); orderIndex++) {
             TextCharacter character =
                     characters.get(characterIndexesInCenterYOrder.get(orderIndex));
-            Point center = character.rectangle().center();
+            Point center = character.cell().center();
             if (center.y() >= cell.y() + cell.height())
                 break;
             if (cell.contains(center.x(), center.y()))
@@ -1937,11 +1937,11 @@ public class RecognizedText {
         if (cellCharacters.isEmpty())
             return point;
         for (TextCharacter character : cellCharacters)
-            if (character.rectangle().nearestPixel(point.x(), point.y()).equals(point))
-                return character.rectangle().center();
+            if (character.cell().nearestPixel(point.x(), point.y()).equals(point))
+                return character.cell().center();
         Map<Integer, Double> lineDistanceByLineIndex = new HashMap<>();
         for (TextCharacter character : cellCharacters) {
-            Rectangle rectangle = character.rectangle();
+            Rectangle rectangle = character.cell();
             lineDistanceByLineIndex.merge(character.lineIndex(), Math.abs(Math.clamp(point.y(),
                     rectangle.y(), rectangle.y() + rectangle.height()) - point.y()), Math::min);
         }
@@ -1950,9 +1950,9 @@ public class RecognizedText {
         return cellCharacters.stream()
                              .filter(character -> character.lineIndex() == nearestLineIndex)
                              .min(Comparator.comparingDouble(character ->
-                                     Math.abs(character.rectangle().center().x() - point.x())))
+                                     Math.abs(character.cell().center().x() - point.x())))
                              .orElseThrow()
-                             .rectangle()
+                             .cell()
                              .center();
     }
 
