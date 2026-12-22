@@ -31,6 +31,87 @@ class TextLineFinderTest {
     }
 
     @Test
+    void aQuoteOfTwoStrokesIsInTheLineOfTheWordAfterIt() {
+        fill(20, 20, 2, 6);
+        fill(24, 20, 2, 6);
+        for (int x = 28; x <= 70; x += 14)
+            letter(x, 20, 10, 16);
+        assertEquals(List.of(new Rectangle(20, 20, 60, 16)), linesFromTop());
+    }
+
+    @Test
+    void anOpeningQuoteInAMonospaceCellIsInTheLineOfTheWordAfterIt() {
+        fill(20, 20, 2, 6);
+        fill(24, 20, 2, 6);
+        for (int x = 32; x <= 74; x += 14)
+            letter(x, 20, 10, 16);
+        assertEquals(List.of(new Rectangle(20, 20, 64, 16)), linesFromTop());
+    }
+
+    @Test
+    void aQuoteAboveAWordOfXHeightLettersIsInItsLine() {
+        fill(20, 20, 2, 6);
+        fill(24, 20, 2, 6);
+        for (int x = 29; x <= 71; x += 14)
+            letter(x, 25, 10, 10);
+        assertEquals(List.of(new Rectangle(20, 20, 61, 15)), linesFromTop());
+    }
+
+    @Test
+    void aQuoteAfterAPeriodIsInTheLineOfTheWordBeforeIt() {
+        for (int x = 20; x <= 62; x += 14)
+            letter(x, 20, 10, 16);
+        fill(75, 33, 3, 3);
+        fill(86, 20, 2, 6);
+        fill(90, 20, 2, 6);
+        assertEquals(List.of(new Rectangle(20, 20, 72, 16)), linesFromTop());
+    }
+
+    @Test
+    void aLowQuoteIsInTheLineOfTheWordAfterIt() {
+        fill(20, 31, 2, 6);
+        fill(24, 31, 2, 6);
+        for (int x = 29; x <= 71; x += 14)
+            letter(x, 20, 10, 16);
+        assertEquals(List.of(new Rectangle(20, 20, 61, 17)), linesFromTop());
+    }
+
+    @Test
+    void aSmallIconBeforeAWordIsNotAQuote() {
+        fillRed(20, 20, 2, 6);
+        fillRed(24, 20, 2, 6);
+        for (int x = 32; x <= 74; x += 14)
+            letter(x, 20, 10, 16);
+        assertEquals(2, linesFromTop().size());
+    }
+
+    @Test
+    void twoNarrowStrokesLowBeforeAWordAreNotALowQuote() {
+        fill(20, 31, 2, 6);
+        fill(23, 31, 2, 6);
+        for (int x = 29; x <= 71; x += 14)
+            letter(x, 20, 10, 16);
+        assertEquals(2, linesFromTop().size());
+    }
+
+    @Test
+    void threeStrokesLowBeforeAWordAreNotALowQuote() {
+        fill(20, 31, 2, 6);
+        fill(24, 31, 2, 6);
+        fill(28, 31, 2, 6);
+        for (int x = 34; x <= 76; x += 14)
+            letter(x, 20, 10, 16);
+        assertEquals(2, linesFromTop().size());
+    }
+
+    @Test
+    void aBadgeHighOverAnIconIsNotAQuote() {
+        letter(20, 30, 18, 18);
+        letter(39, 16, 14, 14);
+        assertEquals(2, linesFromTop().size());
+    }
+
+    @Test
     void aLetterOfTheNextLineUnderALetterStaysInItsLine() {
         letter(20, 20, 10, 21);
         // Two touching letters, with the tall letter of the next line close under them.
@@ -326,6 +407,14 @@ class TextLineFinderTest {
             for (int column = x; column < x + highlightWidth; column++) {
                 rgb[(row * width + column) * 3 + 1] = (byte) 226;
                 rgb[(row * width + column) * 3 + 2] = (byte) 147;
+            }
+    }
+
+    private void fillRed(int x, int y, int fillWidth, int fillHeight) {
+        for (int row = y; row < y + fillHeight; row++)
+            for (int column = x; column < x + fillWidth; column++) {
+                rgb[(row * width + column) * 3 + 1] = 0;
+                rgb[(row * width + column) * 3 + 2] = 0;
             }
     }
 

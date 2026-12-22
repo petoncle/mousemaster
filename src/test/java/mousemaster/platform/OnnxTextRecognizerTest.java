@@ -209,6 +209,12 @@ class OnnxTextRecognizerTest {
         assertTrue(lines.containsAll(List.of("新規メッセージ", "返信")), lines.toString());
     }
 
+    /** Notes in a monospace font at 150%. */
+    @Test
+    void aLineWithASignAboveItsLettersStays() throws IOException {
+        assertTrue(words("quotes", 1, OcrEngine.FAST).containsAll(List.of("Thanks", "update.\"")));
+    }
+
     /** Paragraphs at 100% with no space between their rows. A line as tall as two rows reaches
      *  into the row above it, which is a line: that row is read one time only. */
     @Test

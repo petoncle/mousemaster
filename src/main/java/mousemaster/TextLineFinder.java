@@ -84,6 +84,9 @@ public final class TextLineFinder {
     /** An opening quote is close to its text, and a full-width colon has a gap on each side. */
     private static final double maximumLeftSignGapToLineHeightRatio = 0.15,
             maximumRightSignGapToLineHeightRatio = 0.6;
+    private static final double maximumEdgeSignRiseToLineHeightRatio = 0.6,
+            maximumLeftEdgeSignGapToLineHeightRatio = 0.4;
+    private static final int maximumBottomSignGlyphCount = 2;
     private static final int minimumLineWidth = 4;
     private static final double maximumTrimmedShorterLineYOverlapPercent = 0.5;
     private static final double minimumTwoRowToRowHeightRatio = 1.6;
@@ -181,7 +184,9 @@ public final class TextLineFinder {
         for (List<Glyph> row : joinedRows(rows))
             divideIntoLines(row, lines);
         lines = dividedNearLines(resolvedLines(dividedMultiRowLines(trimmedLines(lines))));
-        List<Rectangle> lineRectangles = lineRectanglesWithSigns(lines);
+        int medianGlyphHeight = glyphs.isEmpty() ? 0 : TextBlock.median(
+                glyphs.stream().map(glyph -> glyph.rectangle().height()).toList());
+        List<Rectangle> lineRectangles = lineRectanglesWithSigns(lines, marks, medianGlyphHeight);
         List<Rectangle> farMarks = new ArrayList<>();
         for (Rectangle mark : marks) {
             int nearLineIndex = nearLineIndex(mark, lineRectangles);
@@ -1009,6 +1014,10 @@ public final class TextLineFinder {
             int offBandGlyphCount = 0;
             for (Glyph glyph : glyphs) {
                 Rectangle glyphRectangle = glyph.rectangle();
+                // A sign, as a " of two strokes, stands above the band.
+                if (glyphRectangle.height() <=
+                    maximumSignSizeToLineHeightRatio * rectangle.height())
+                    continue;
                 int bandOverlap =
                         Math.min(bandBottom, glyphRectangle.y() + glyphRectangle.height()) -
                         Math.max(bandTop, glyphRectangle.y());
@@ -1396,20 +1405,45 @@ public final class TextLineFinder {
                 divideIntoLines(glyphs(rowPieces), lines);
     }
 
-    /** The rectangles of the lines, with each line of one small glyph joined to the line beside it:
-     *  the glyph is a sign, such as the 。 at the end of a Chinese sentence. */
-    private static List<Rectangle> lineRectanglesWithSigns(List<Line> lines) {
+    /** The rectangles of the lines, with each small line joined to the line beside it. The small
+     *  line is a sign, such as the 。 at the end of a Chinese sentence, a " of two strokes or a
+     *  low quote „. */
+    private List<Rectangle> lineRectanglesWithSigns(List<Line> lines,
+                                                    List<Rectangle> marks,
+                                                    int medianGlyphHeight) {
         List<Rectangle> lineRectangles =
                 new ArrayList<>(lines.stream().map(Line::rectangle).toList());
-        List<Rectangle> joinedSigns = new ArrayList<>();
-        for (Line line : lines) {
-            if (line.glyphs().size() > 1)
-                continue;
-            Rectangle sign = line.rectangle();
+        boolean[] lineIsRow = new boolean[lines.size()];
+        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++)
+            lineIsRow[lineIndex] = lines.get(lineIndex).isRow();
+        List<Rectangle> sortedMarks = new ArrayList<>(marks);
+        sortedMarks.sort(Comparator.comparingInt(Rectangle::x));
+        MarkLineFinder markLineFinder =
+                new MarkLineFinder(sortedMarks, List.copyOf(lineRectangles));
+        boolean[] joined = new boolean[lines.size()];
+        for (int signIndex = 0; signIndex < lines.size(); signIndex++) {
+            Rectangle sign = lineRectangles.get(signIndex);
+            int signGlyphCount = lines.get(signIndex).glyphs().size();
             int nearestIndex = -1, nearestGap = Integer.MAX_VALUE;
             for (int i = 0; i < lines.size(); i++) {
-                int gap = signGap(sign, lineRectangles.get(i));
-                if (lines.get(i).glyphs().size() > 1 && gap >= 0 && gap < nearestGap) {
+                if (joined[i])
+                    continue;
+                Rectangle lineRectangle = lineRectangles.get(i);
+                int gap = lines.get(i).glyphs().size() > 1 &&
+                          (signGlyphCount == 1 || standsAtTheTop(sign, lineRectangle)) ?
+                        signGap(sign, lineRectangle) : -1;
+                if (gap < 0 && i != signIndex && lineIsRow[i] &&
+                    isRowOfText(lineRectangle, medianGlyphHeight)) {
+                    // The lower dot of a colon is inside the line that grew with the upper dot.
+                    if (lineRectangle.contains(sign) &&
+                        Math.max(sign.width(), sign.height()) <=
+                        maximumSignSizeToLineHeightRatio * lines.get(i).rectangle().height())
+                        gap = 0;
+                    else
+                        gap = edgeSignGap(sign, lines.get(signIndex), lineRectangle, i,
+                                lines.get(i), markLineFinder);
+                }
+                if (gap >= 0 && gap < nearestGap) {
                     nearestGap = gap;
                     nearestIndex = i;
                 }
@@ -1417,11 +1451,19 @@ public final class TextLineFinder {
             if (nearestIndex >= 0) {
                 lineRectangles.set(nearestIndex,
                         Rectangle.union(List.of(lineRectangles.get(nearestIndex), sign)));
-                joinedSigns.add(sign);
+                joined[signIndex] = true;
             }
         }
-        lineRectangles.removeAll(joinedSigns);
-        return lineRectangles;
+        List<Rectangle> unjoinedLineRectangles = new ArrayList<>();
+        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++)
+            if (!joined[lineIndex])
+                unjoinedLineRectangles.add(lineRectangles.get(lineIndex));
+        return unjoinedLineRectangles;
+    }
+
+    /** A ", unlike icons beside a row of icons, stands at the top of a line of text. */
+    private static boolean standsAtTheTop(Rectangle sign, Rectangle line) {
+        return hasLineSize(line) && sign.y() <= line.y() + InkDetector.strokeWidth;
     }
 
     /**
@@ -1441,6 +1483,95 @@ public final class TextLineFinder {
                 sign.x() - (line.x() + line.width());
         return gap <= (signOnLeft ? maximumLeftSignGapToLineHeightRatio :
                 maximumRightSignGapToLineHeightRatio) * line.height() ? gap : -1;
+    }
+
+    /** A line far taller than the glyphs of the capture can be a picture. */
+    private static boolean isRowOfText(Rectangle line, int medianGlyphHeight) {
+        return hasLineSize(line) &&
+               line.height() <= maximumRowToMedianGlyphHeightRatio * medianGlyphHeight;
+    }
+
+    /** The lower dot of a colon is inside the line that grew with the upper dot. */
+    private static boolean isInside(Rectangle sign, Rectangle line, Rectangle foundLine) {
+        return line.contains(sign) && Math.max(sign.width(), sign.height()) <=
+                                      maximumSignSizeToLineHeightRatio * foundLine.height();
+    }
+
+    /** -1 if the sign is not a quote at the top of the line or a low quote at its bottom. */
+    private int edgeSignGap(Rectangle sign, Line signLine, Rectangle line, int lineIndex,
+                            Line foundLine, MarkLineFinder markLineFinder) {
+        int signGlyphCount = signLine.glyphs().size();
+        double middleY = line.y() + line.height() / 2d;
+        int signBottom = sign.y() + sign.height();
+        int limitHeight;
+        if (signBottom <= middleY) {
+            if (signBottom + sign.height() / 2d < line.y() ||
+                sign.y() < line.y() - maximumEdgeSignRiseToLineHeightRatio * line.height() ||
+                signGlyphCount > 1 && !standsAtTheTop(sign, line))
+                return -1;
+            limitHeight = Rectangle.union(List.of(sign, line)).height();
+        }
+        else if (sign.y() >= middleY && signGlyphCount <= maximumBottomSignGlyphCount &&
+                 (sign.x() > line.x() || sign.width() >= sign.height()) &&
+                 sign.y() + InkDetector.strokeWidth <= line.y() + line.height())
+            limitHeight = line.height();
+        else
+            return -1;
+        if (sign.height() > maximumSignSizeToLineHeightRatio * limitHeight ||
+            sign.width() > Math.min(limitHeight, line.width()))
+            return -1;
+        boolean signOnLeft = sign.x() < line.x();
+        int gap = signOnLeft ? line.x() - (sign.x() + sign.width()) :
+                sign.x() - markLineFinder.right(lineIndex, line, sign.x());
+        double maximumGap = (signOnLeft ? maximumLeftEdgeSignGapToLineHeightRatio :
+                maximumRightSignGapToLineHeightRatio) * limitHeight;
+        if (gap < 0 || gap > maximumGap)
+            return -1;
+        Glyph nearGlyph = foundLine.glyphs()
+                                   .stream()
+                                   .min(Comparator.comparingInt(glyph -> signOnLeft ?
+                                           glyph.rectangle().x() :
+                                           -(glyph.rectangle().x() + glyph.rectangle().width())))
+                                   .orElseThrow();
+        return TextBlock.colorDifference(averageInkColor(signLine.glyphs().getFirst()),
+                averageInkColor(nearGlyph)) <= inkColorTolerance ? gap : -1;
+    }
+
+    /** A mark joins a line as found, before the line takes in its signs. */
+    private static final class MarkLineFinder {
+
+        private final List<Rectangle> sortedMarks;
+        private final List<Rectangle> foundLineRectangles;
+        private final Integer[] lineIndexByMarkIndex;
+
+        private MarkLineFinder(List<Rectangle> sortedMarks, List<Rectangle> foundLineRectangles) {
+            this.sortedMarks = sortedMarks;
+            this.foundLineRectangles = foundLineRectangles;
+            lineIndexByMarkIndex = new Integer[sortedMarks.size()];
+        }
+
+        /** The right of the line with the marks before x that join it, as the period of "now.". */
+        private int right(int lineIndex, Rectangle line, int x) {
+            double maximumXDistance = maximumMarkXDistanceToLineHeightRatio * line.height();
+            double maximumYDistance = maximumMarkYDistanceToLineHeightRatio * line.height();
+            int lineRight = line.x() + line.width(), right = lineRight;
+            for (int i = RecognizedText.firstIndexFailing(sortedMarks.size(),
+                         index -> sortedMarks.get(index).x() < line.x());
+                 i < sortedMarks.size() && sortedMarks.get(i).x() <= lineRight + maximumXDistance;
+                 i++) {
+                Rectangle mark = sortedMarks.get(i);
+                if (mark.x() + mark.width() > x ||
+                    Math.max(line.y() - (mark.y() + mark.height()),
+                            mark.y() - (line.y() + line.height())) > maximumYDistance)
+                    continue;
+                if (lineIndexByMarkIndex[i] == null)
+                    lineIndexByMarkIndex[i] = nearLineIndex(mark, foundLineRectangles);
+                if (lineIndexByMarkIndex[i] < 0 || lineIndexByMarkIndex[i] == lineIndex)
+                    right = Math.max(right, mark.x() + mark.width());
+            }
+            return right;
+        }
+
     }
 
     private static boolean hasLineSize(Rectangle rectangle) {
