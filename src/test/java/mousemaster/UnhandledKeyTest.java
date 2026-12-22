@@ -77,8 +77,13 @@ class UnhandledKeyTest {
         keyboardManager.update(0);
     }
 
-    private void press(String keyName) {
-        keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
+    /** Returns whether the press is eaten. */
+    private boolean press(String keyName) {
+        return keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
+    }
+
+    private void release(String keyName) {
+        keyboardManager.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName(keyName)));
     }
 
     @Test
@@ -94,5 +99,47 @@ class UnhandledKeyTest {
         load("idle-mode.press.middle=+{*}-0");
         press("a");
         assertFalse(keyboardManager.pressingUnhandledKeyInCurrentMode());
+    }
+
+    @Test
+    void unhandledkeyIsThePressOfAKeyThatIsPartOfNoOtherCombo() {
+        load("idle-mode.press.left=+a", "idle-mode.press.middle=+unhandledkey");
+        press("a");
+        assertTrue(press("b"));
+        assertEquals(List.of(new Command.PressLeft(), new Command.PressMiddle()), ranCommands);
+    }
+
+    /** b is a precondition key of other-mode: such a key counts in a pressed precondition
+     *  while it is held. */
+    @Test
+    void theUnhandledKeyDoesNotCountInThePreconditionOfItsCombo() {
+        load("idle-mode.press.middle=_{leftalt} +unhandledkey",
+                "idle-mode.to.other-mode=+f8", "other-mode.press.left=_{b} +c");
+        press("leftalt");
+        press("b");
+        assertEquals(List.of(new Command.PressMiddle()), ranCommands);
+    }
+
+    @Test
+    void aKeyIsUnhandledUntilAComboOfUnhandledkeyMatchesIt() {
+        load("idle-mode.press.middle=_{leftalt} #unhandledkey");
+        press("b");
+        assertTrue(keyboardManager.pressingUnhandledKeyInCurrentMode());
+        release("b");
+        press("leftalt");
+        assertFalse(press("b"));
+        assertFalse(keyboardManager.pressingUnhandledKeyInCurrentMode());
+        assertEquals(List.of(new Command.PressMiddle()), ranCommands);
+    }
+
+    /** a is part of a combo of the mode: its release is not a release of unhandledkey. */
+    @Test
+    void theReleaseOfAnUnhandledPressIsAReleaseOfUnhandledkey() {
+        load("idle-mode.press.middle=#unhandledkey -unhandledkey", "idle-mode.press.left=#a");
+        press("b");
+        release("b");
+        press("a");
+        release("a");
+        assertEquals(List.of(new Command.PressMiddle(), new Command.PressLeft()), ranCommands);
     }
 }

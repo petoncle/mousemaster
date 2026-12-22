@@ -214,6 +214,10 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
         if (alias.name().equals(KeyAlias.CHARACTER_KEY))
             throw new IllegalArgumentException(KeyAlias.CHARACTER_KEY +
                                                " is a press that types a character, and not a key of a precondition");
+        if (alias.name().equals(KeyAlias.UNHANDLED_KEY))
+            throw new IllegalArgumentException(
+                    KeyAlias.UNHANDLED_KEY + " is the press of a key that is part of no other " +
+                    "combo of the mode, and not a key of a precondition");
         return Set.copyOf(alias.keys());
     }
 

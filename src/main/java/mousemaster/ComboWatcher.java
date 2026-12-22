@@ -55,6 +55,8 @@ public class ComboWatcher {
     private Set<Key> currentModeSequenceKeys = Set.of();
     private final Map<String, Set<Key>> comboKeysByModeName;
     private Set<Key> currentModeComboKeys = Set.of();
+    private final Map<String, ComboMap> unhandledKeyComboMapByModeName;
+    private ComboMap currentModeUnhandledKeyComboMap = new ComboMap(Map.of());
     private List<ModeListener> modeListeners;
     private List<ComboListener> comboListeners = List.of();
     private Mode baseMode;
@@ -118,6 +120,7 @@ public class ComboWatcher {
 
     private Set<Key> currentlyPressedCompletedComboKeys = new HashSet<>();
     private Set<Key> currentlyPressedComboKeys = new HashSet<>();
+    private Set<Key> currentlyPressedUnhandledKeys = new HashSet<>();
     private KeyEvent lastKeyEvent;
     /**
      * Last event time per key, used to find the last non-ignored event time
@@ -253,11 +256,13 @@ public class ComboWatcher {
         Map<String, Set<Key>> preconditionKeysByModeName = new HashMap<>();
         Map<String, Set<Key>> sequenceKeysByModeName = new HashMap<>();
         Map<String, Set<Key>> comboKeysByModeName = new HashMap<>();
+        Map<String, ComboMap> unhandledKeyComboMapByModeName = new HashMap<>();
         Set<Key> sequenceModifierKeys = new HashSet<>();
         for (Mode mode : modeMap.modes()) {
             Set<Key> keys = new HashSet<>();
             Set<Key> sequenceKeys = new HashSet<>();
             Set<Key> comboKeys = new HashSet<>();
+            Map<Combo, List<Command>> unhandledKeyCommandsByCombo = new HashMap<>();
             for (Combo combo : mode.comboMap().commandsByCombo().keySet()) {
                 keys.addAll(combo.precondition()
                                  .keyPrecondition()
@@ -268,16 +273,22 @@ public class ComboWatcher {
                 sequenceKeys.addAll(combo.sequence().allKeys());
                 sequenceModifierKeys.addAll(combo.sequence().modifierKeys());
                 comboKeys.addAll(combo.precondition().keyPrecondition().unpressedKeySet());
+                if (combo.sequence().aliasNames().contains(KeyAlias.UNHANDLED_KEY))
+                    unhandledKeyCommandsByCombo.put(combo,
+                            mode.comboMap().commandsByCombo().get(combo));
             }
             preconditionKeysByModeName.put(mode.name(), keys);
             sequenceKeysByModeName.put(mode.name(), sequenceKeys);
             comboKeys.addAll(keys);
             comboKeys.addAll(sequenceKeys);
             comboKeysByModeName.put(mode.name(), comboKeys);
+            unhandledKeyComboMapByModeName.put(mode.name(),
+                    new ComboMap(unhandledKeyCommandsByCombo));
         }
         this.pressedPreconditionKeysByModeName = preconditionKeysByModeName;
         this.sequenceKeysByModeName = sequenceKeysByModeName;
         this.comboKeysByModeName = comboKeysByModeName;
+        this.unhandledKeyComboMapByModeName = unhandledKeyComboMapByModeName;
         this.sequenceModifierKeys = sequenceModifierKeys;
         Set<Key> allPressedComboPreconditionKeys = new HashSet<>(pressedComboPreconditionKeys);
         preconditionKeysByModeName.values().forEach(allPressedComboPreconditionKeys::addAll);
@@ -908,9 +919,9 @@ public class ComboWatcher {
         }
         return matchTypedKeyEvent(event.isPress() ?
                 new KeyEvent.PressKeyEvent(event.time(), event.key(), modifiedTypedKey,
-                        typedText) :
+                        typedText, false) :
                 new KeyEvent.ReleaseKeyEvent(event.time(), event.key(), modifiedTypedKey,
-                        typedText));
+                        typedText, currentlyPressedUnhandledKeys.remove(event.key())));
     }
 
     /** A dead key types an empty text and waits for the text after it. */
@@ -1089,8 +1100,48 @@ public class ComboWatcher {
             if (trimIndex > 0)
                 preparationEvents.subList(0, trimIndex).clear();
         }
-        return new KeyEventMatch(event, activeApp,
-                matchCurrentMode(event, false, LogTrigger.KEY_EVENT, activeApp));
+        PassMatch firstPass = matchCurrentMode(event, false, LogTrigger.KEY_EVENT, activeApp);
+        boolean unhandledPress = event.isPress() && !virtualKeys.contains(event.key()) &&
+                                 !firstPass.processingSet().isPartOfComboSequence() &&
+                                 !leadingWaitProcessing(event).isIgnoredByLeadingWait() &&
+                                 !isCurrentModePressedPreconditionKey(event.key());
+        if (!unhandledPress || currentModeUnhandledKeyComboMap.commandsByCombo().isEmpty())
+            return new KeyEventMatch(event, activeApp, firstPass);
+        KeyEvent unhandledKeyEvent = new KeyEvent.PressKeyEvent(event.time(), event.key(),
+                event.modifiedTypedKey(), event.typedText(), true);
+        preparationEvents.set(preparationEvents.size() - 1, unhandledKeyEvent);
+        PassMatch unhandledKeyPass = matchCurrentMode(unhandledKeyEvent, false,
+                LogTrigger.UNHANDLED_KEY, activeApp);
+        if (unhandledKeyPass.processingSet().isPartOfComboSequence())
+            currentlyPressedUnhandledKeys.add(event.key());
+        firstPass.processingSet().processingByCombo().putAll(
+                unhandledKeyPass.processingSet().processingByCombo());
+        firstPass.processingSet().matchByCombo().putAll(
+                unhandledKeyPass.processingSet().matchByCombo());
+        List<Command> commands = new ArrayList<>(firstPass.completeCombosCommandsToRun());
+        commands.addAll(unhandledKeyPass.completeCombosCommandsToRun());
+        return new KeyEventMatch(unhandledKeyEvent, activeApp,
+                new PassMatch(firstPass.processingSet(), commands));
+    }
+
+    private PressKeyEventProcessing leadingWaitProcessing(KeyEvent pressEvent) {
+        boolean ignoredByLeadingWait = false;
+        boolean leadingWaitEatsEvents = false;
+        for (Combo combo : leadingWaitBeginTimeByCombo.keySet()) {
+            WaitComboMove waitMove =
+                    ((WaitMoveSet) combo.sequence().moveSets().getFirst()).waitMove();
+            // A key that a combo made only of a wait lets through is not part of that combo.
+            if (combo.sequence().allWaitMoveSets() && !waitMove.ignoredKeysEatEvents())
+                continue;
+            if (waitMove.matchesEvent(pressEvent)) {
+                ignoredByLeadingWait = true;
+                if (waitMove.ignoredKeysEatEvents())
+                    leadingWaitEatsEvents = true;
+            }
+        }
+        return ignoredByLeadingWait ?
+                PressKeyEventProcessing.ignoredByLeadingWait(leadingWaitEatsEvents) :
+                PressKeyEventProcessing.unhandled();
     }
 
     private boolean isPressedComboPreconditionKey(KeyEvent event) {
@@ -1139,24 +1190,11 @@ public class ComboWatcher {
                 clearLeadingWaitBeginTimesExceptIgnored(event);
                 combosBlockedFromRerunningCommand.removeIf(combo -> !combo.sequence().allWaitMoveSets());
             }
-            // Check if the event is ignored by a leading wait in any combo.
-            // Track whether at least one such wait eats events (+{...}).
-            boolean isIgnoredByLeadingWait = false;
-            boolean leadingWaitEatsEvents = false;
-            if (event.isPress()) {
-                for (Combo combo : leadingWaitBeginTimeByCombo.keySet()) {
-                    WaitComboMove waitMove = ((WaitMoveSet) combo.sequence().moveSets().getFirst()).waitMove();
-                    // A combo made only of a wait that lets the keys through uses no key.
-                    if (combo.sequence().allWaitMoveSets() && !waitMove.ignoredKeysEatEvents())
-                        continue;
-                    if (waitMove.matchesEvent(event)) {
-                        isIgnoredByLeadingWait = true;
-                        if (waitMove.ignoredKeysEatEvents())
-                            leadingWaitEatsEvents = true;
-                    }
-                }
-            }
-            if (event.isPress() && (isComboPreconditionKey(event) || isIgnoredByLeadingWait)) {
+            PressKeyEventProcessing waitProcessing = PressKeyEventProcessing.unhandled();
+            if (event.isPress())
+                waitProcessing = leadingWaitProcessing(event);
+            if (event.isPress() && (isComboPreconditionKey(event) ||
+                                    waitProcessing.isIgnoredByLeadingWait())) {
                 // We don't really need to know which combo(s) this is for, that is why
                 // we use dummyCombo instead. But it would be cleaner if we knew the combos.
                 PressKeyEventProcessing processing;
@@ -1164,8 +1202,8 @@ public class ComboWatcher {
                 // the key is specifically part of a leading wait's ignored set,
                 // so it should be treated as handled (not as an unrelated
                 // precondition key from another combo).
-                if (isIgnoredByLeadingWait)
-                    processing = PressKeyEventProcessing.ignoredByLeadingWait(leadingWaitEatsEvents);
+                if (waitProcessing.isIgnoredByLeadingWait())
+                    processing = waitProcessing;
                 else // isComboPreconditionKey must be true
                     processing = isPressedComboPreconditionKey(event) ?
                             PressKeyEventProcessing.partOfPressedComboPreconditionOnly() :
@@ -1199,6 +1237,7 @@ public class ComboWatcher {
 
         KEY_EVENT(null),
         SECOND_PASS("second pass in new mode"),
+        UNHANDLED_KEY("unhandled key"),
         MODE_SWITCHED("Mode switched"),
         MODE_TIMED_OUT("Mode timed out"),
         PRECONDITION_REFRESH("Precondition refresh");
@@ -1246,9 +1285,11 @@ public class ComboWatcher {
         long totalPreMatchNanos = 0;
         long totalPostMatchNanos = 0;
         Instant now = clock.now();
-        for (Map.Entry<Combo, List<Command>> entry : baseMode.comboMap()
-                                                             .commandsByCombo()
-                                                             .entrySet()) {
+        // The other combos of the mode already matched the press.
+        ComboMap comboMap = baseMode.comboMap();
+        if (event != null && event.isPress() && event.unhandled())
+            comboMap = currentModeUnhandledKeyComboMap;
+        for (Map.Entry<Combo, List<Command>> entry : comboMap.commandsByCombo().entrySet()) {
             // When a precondition key is pressed, and another key is pressed,
             // that other key should be processed only for combos that
             // contains the pressed precondition key.
@@ -2205,6 +2246,7 @@ public class ComboWatcher {
         currentlyPressedComboKeys.removeIf(key -> !virtualKeys.contains(key));
         modifiedTypedKeyByModifiedKey.clear();
         typedTextByKey.clear();
+        currentlyPressedUnhandledKeys.clear();
         waitingDeadKeyTable = null;
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMPOSING, false);
     }
@@ -2216,6 +2258,7 @@ public class ComboWatcher {
         currentlyPressedComboKeys.remove(comboPreparationBreakerKey);
         modifiedTypedKeyByModifiedKey.remove(comboPreparationBreakerKey);
         typedTextByKey.remove(comboPreparationBreakerKey);
+        currentlyPressedUnhandledKeys.remove(comboPreparationBreakerKey);
         refreshPreconditionOnlyMutations();
         notifyCombosRan();
     }
@@ -2246,6 +2289,8 @@ public class ComboWatcher {
                 pressedPreconditionKeysByModeName.getOrDefault(newMode.name(), Set.of());
         currentModeSequenceKeys = sequenceKeysByModeName.getOrDefault(newMode.name(), Set.of());
         currentModeComboKeys = comboKeysByModeName.getOrDefault(newMode.name(), Set.of());
+        currentModeUnhandledKeyComboMap = unhandledKeyComboMapByModeName.getOrDefault(
+                newMode.name(), new ComboMap(Map.of()));
         computePreconditionOnlyByPropertyPath();
         if (!refreshPreconditionOnlyMutations(activeApp))
             notifyMutatedMode();

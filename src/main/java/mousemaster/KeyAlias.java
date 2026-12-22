@@ -15,5 +15,6 @@ import java.util.List;
 public record KeyAlias(String name, List<Key> keys) {
 
     public static final String CHARACTER_KEY = "characterkey";
+    public static final String UNHANDLED_KEY = "unhandledkey";
 
 }

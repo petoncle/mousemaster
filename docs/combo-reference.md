@@ -333,6 +333,33 @@ the dead key: ^ then Shift+e types Ê. Another key that types no character cance
 While a dead key waits, `iscomposing` is pressed. In a mode that waits for one character,
 `^{iscomposing} +characterkey` completes at the character, not at the dead key.
 
+### The press of an unhandled key: `+unhandledkey`
+
+`unhandledkey` is a built-in alias: the press of a key that is not part of any other combo of
+the current mode. The release of that key is a release of `unhandledkey`.
+
+```
++unhandledkey                 press a key that is part of no other combo, and eat it
+#unhandledkey                 the same press, and the app gets the key
++a +unhandledkey              press a, then such a key
+#unhandledkey -unhandledkey   press such a key, then release it
+```
+
+A key that a combo matches as `unhandledkey` is part of that combo:
+[`mode-after-unhandled-key-press`](configuration-reference.md#other-mode-properties) does not
+switch the mode.
+
+In the output of a macro, `unhandledkey` is the key that you pressed:
+
+```properties
+normal-mode.macro.pressleftalt=_{leftalt} +unhandledkey -> +leftalt +unhandledkey
+```
+
+While `leftalt` is held, the app gets a press of `leftalt`, then the key.
+
+A configuration cannot declare an alias with this name. A precondition and a wait cannot have
+it, `*` cannot expand it, and `!` cannot negate it.
+
 ### Aliases in wait moves
 
 Aliases can be used in wait moves:

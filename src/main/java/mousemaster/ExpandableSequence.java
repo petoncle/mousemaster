@@ -249,12 +249,7 @@ public record ExpandableSequence(List<Set<ComboAliasMove>> moveSets) {
                     if (move.expand()) {
                         // Outside braces: expand alias into separate
                         // singleton MoveSets (sequential order).
-                        KeyAlias alias = aliases.get(move.aliasOrKeyName());
-                        if (alias == null)
-                            throw new IllegalArgumentException(
-                                    "Cannot expand non-alias: " +
-                                    move.aliasOrKeyName());
-                        for (Key key : alias.keys()) {
+                        for (Key key : expandedKeys(move.aliasOrKeyName(), aliases)) {
                             ComboAliasMove expanded = expandedMove(
                                     move, key.name());
                             moveSets.add(Set.of(expanded));
@@ -300,11 +295,7 @@ public record ExpandableSequence(List<Set<ComboAliasMove>> moveSets) {
         }
         List<ComboAliasMove> moves = new ArrayList<>();
         if (expand) {
-            KeyAlias alias = aliases.get(keyName);
-            if (alias == null)
-                throw new IllegalArgumentException(
-                        "Cannot expand non-alias: " + keyName);
-            for (Key key : alias.keys()) {
+            for (Key key : expandedKeys(keyName, aliases)) {
                 moves.add(new ComboAliasMove.TapComboAliasMove(
                         key.name(), duration, optionality, keyName));
             }
@@ -319,12 +310,18 @@ public record ExpandableSequence(List<Set<ComboAliasMove>> moveSets) {
     private static void expandAliasIntoMoves(ComboAliasMove move,
                                                Map<String, KeyAlias> aliases,
                                                Set<ComboAliasMove> moveSet) {
-        KeyAlias alias = aliases.get(move.aliasOrKeyName());
-        if (alias == null)
-            throw new IllegalArgumentException(
-                    "Cannot expand non-alias: " + move.aliasOrKeyName());
-        for (Key key : alias.keys())
+        for (Key key : expandedKeys(move.aliasOrKeyName(), aliases))
             moveSet.add(expandedMove(move, key.name()));
+    }
+
+    private static List<Key> expandedKeys(String aliasName, Map<String, KeyAlias> aliases) {
+        KeyAlias alias = aliases.get(aliasName);
+        if (alias == null)
+            throw new IllegalArgumentException("Cannot expand non-alias: " + aliasName);
+        if (aliasName.equals(KeyAlias.UNHANDLED_KEY))
+            throw new IllegalArgumentException(
+                    "Cannot expand " + aliasName + ": it has no list of keys");
+        return alias.keys();
     }
 
     private static ComboAliasMove expandedMove(ComboAliasMove move,
@@ -442,6 +439,10 @@ public record ExpandableSequence(List<Set<ComboAliasMove>> moveSets) {
                     case ComboAliasMove.WaitComboAliasMove wm ->
                             throw new IllegalStateException();
                 };
+                if (comboMove.negated() &&
+                    KeyAlias.UNHANDLED_KEY.equals(keyOrAlias.aliasName()))
+                    throw new IllegalArgumentException(
+                            KeyAlias.UNHANDLED_KEY + " cannot be negated");
                 if (aliasMove.optionality().isOptional()) {
                     optional.add(comboMove);
                     if (aliasMove.optionality() == Optionality.AT_LEAST_ONE)
@@ -488,6 +489,9 @@ public record ExpandableSequence(List<Set<ComboAliasMove>> moveSets) {
             Map<String, KeyAlias> aliases, KeyResolver keyResolver) {
         Set<Key> resolvedKeys = new HashSet<>();
         for (String keyAliasOrKeyName : waitAliasMove.keyAliasOrKeyNames()) {
+            if (keyAliasOrKeyName.equals(KeyAlias.UNHANDLED_KEY))
+                throw new IllegalArgumentException(
+                        KeyAlias.UNHANDLED_KEY + " is not a key of a wait");
             KeyAlias waitAlias = aliases.get(keyAliasOrKeyName);
             if (waitAlias != null)
                 resolvedKeys.addAll(waitAlias.keys());

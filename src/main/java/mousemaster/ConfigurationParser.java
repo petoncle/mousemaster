@@ -518,6 +518,10 @@ public class ConfigurationParser {
                 activeKeyboardLayout.characterKeys())) != null)
             throw new IllegalArgumentException("Key alias " + KeyAlias.CHARACTER_KEY +
                                                " is an alias of mousemaster");
+        if (keyAliases.put(KeyAlias.UNHANDLED_KEY,
+                new KeyAlias(KeyAlias.UNHANDLED_KEY, List.of())) != null)
+            throw new IllegalArgumentException("Key alias " + KeyAlias.UNHANDLED_KEY +
+                                               " is an alias of mousemaster");
         Map<String, AppAlias> appAliases = configurationAliases.appAliasByName;
         Set<String> allVariableNames = parseVariableNames(properties, keyAliases, keyResolver);
 
@@ -1978,6 +1982,11 @@ public class ConfigurationParser {
         }
         Set<String> aliasNamesUsedInOutput =
                 Macro.aliasNamesUsedInOutput(outputString, keyAliases.keySet());
+        if (aliasNamesUsedInOutput.contains(KeyAlias.UNHANDLED_KEY) &&
+            !comboAliasNameIntersection.contains(KeyAlias.UNHANDLED_KEY))
+            throw new IllegalArgumentException(
+                    KeyAlias.UNHANDLED_KEY + " cannot be used in the " + propertyType +
+                    " output because it is not used in the combo sequence");
         // For each output alias, store all its keys so that at runtime
         // pressed keys can be resolved (from precondition pressed keys).
         Map<String, List<Key>> outputAliasAllKeys = new HashMap<>();

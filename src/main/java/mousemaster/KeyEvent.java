@@ -17,6 +17,8 @@ public sealed interface KeyEvent {
     /** Null for a key that types no text, as with a ctrl held. */
     String typedText();
 
+    boolean unhandled();
+
     default boolean isPress() {
         return this instanceof PressKeyEvent;
     }
@@ -25,11 +27,11 @@ public sealed interface KeyEvent {
         return !isPress();
     }
 
-    record PressKeyEvent(Instant time, Key key, Key modifiedTypedKey, String typedText)
-            implements KeyEvent {
+    record PressKeyEvent(Instant time, Key key, Key modifiedTypedKey, String typedText,
+                         boolean unhandled) implements KeyEvent {
 
         public PressKeyEvent(Instant time, Key key) {
-            this(time, key, null, null);
+            this(time, key, null, null, false);
         }
 
         @Override
@@ -39,11 +41,11 @@ public sealed interface KeyEvent {
         }
     }
 
-    record ReleaseKeyEvent(Instant time, Key key, Key modifiedTypedKey, String typedText)
-            implements KeyEvent {
+    record ReleaseKeyEvent(Instant time, Key key, Key modifiedTypedKey, String typedText,
+                           boolean unhandled) implements KeyEvent {
 
         public ReleaseKeyEvent(Instant time, Key key) {
-            this(time, key, null, null);
+            this(time, key, null, null, false);
         }
 
         @Override

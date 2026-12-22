@@ -418,14 +418,14 @@ class ShippedConfigurationsTest {
 
     /**
      * The keys of each entry open a mode, and leftalt is still held. The app then gets leftalt
-     * just before a key that the mode does not use, and nothing at a key that the mode uses. The
-     * key comes after the jump of the mouse to the grid: a macro key waits for a jump.
+     * just before an unhandled key, and nothing at a key that is part of a combo of the mode.
+     * The key comes after the jump of the mouse to the grid: a macro key waits for a jump.
      */
     @Test
-    void theAppGetsTheHeldLeftAltOfAWarpdShortcutOnlyBeforeAKeyThatTheModeDoesNotUse()
+    void theAppGetsTheHeldLeftAltOfAWarpdShortcutOnlyBeforeAnUnhandledKey()
             throws IOException {
-        Map<String, List<String>> unusedKeysByModeKeys = Map.of(
-                "+leftalt c", List.of("tab", "b"),
+        Map<String, List<String>> unhandledKeysByModeKeys = Map.of(
+                "+leftalt c", List.of("tab", "b", "backspace"),
                 "+leftalt g", List.of("tab", "b"),
                 "+leftalt x", List.of("tab"),
                 "+leftalt l", List.of("tab"),
@@ -433,8 +433,8 @@ class ShippedConfigurationsTest {
                 "+leftalt v", List.of("tab", "w"),
                 "+leftalt h", List.of("tab", "b"),
                 "+leftalt +leftshift x -leftshift", List.of("tab"),
-                "+leftalt x esc", List.of("tab", "a"));
-        Map<String, List<String>> usedKeysByModeKeys = Map.of(
+                "+leftalt x esc", List.of("tab", "a", "esc"));
+        Map<String, List<String>> handledKeysByModeKeys = Map.of(
                 "+leftalt c", List.of("j", "esc"),
                 "+leftalt g", List.of("w", "esc"),
                 "+leftalt x", List.of("a", "esc", "backspace"),
@@ -445,8 +445,8 @@ class ShippedConfigurationsTest {
                 "+leftalt +leftshift x -leftshift", List.of("esc"),
                 "+leftalt x esc", List.of("x"));
         List<TextBlock> blocks = List.of(MousemasterHarness.block(100, 100, "File Settings"));
-        for (String modeKeys : unusedKeysByModeKeys.keySet()) {
-            for (String key : unusedKeysByModeKeys.get(modeKeys)) {
+        for (String modeKeys : unhandledKeysByModeKeys.keySet()) {
+            for (String key : unhandledKeysByModeKeys.get(modeKeys)) {
                 MousemasterHarness harness = harness("warpd", blocks);
                 harness.keys(modeKeys + " wait-100 +" + key + " wait-100");
                 String message = modeKeys + " " + key;
@@ -455,7 +455,7 @@ class ShippedConfigurationsTest {
                 harness.keys("-leftalt -" + key + " wait-100");
                 assertTrue(harness.appPressedKeys().isEmpty(), message);
             }
-            for (String key : usedKeysByModeKeys.get(modeKeys)) {
+            for (String key : handledKeysByModeKeys.get(modeKeys)) {
                 MousemasterHarness harness = harness("warpd", blocks);
                 harness.keys(modeKeys + " wait-100 +" + key + " wait-100 -leftalt -" + key +
                              " wait-100");

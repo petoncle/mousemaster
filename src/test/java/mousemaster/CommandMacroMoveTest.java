@@ -143,6 +143,32 @@ class CommandMacroMoveTest {
                 new RanCommand(new Command.PressRight(), Key.ofName("p"))), timeline);
     }
 
+    /** The combo Alt+C eats Alt, and Tab is part of no combo: the macro sends Alt then Tab to
+     *  the OS. */
+    @Test
+    void aMacroSendsTheUnhandledKeyOfItsCombo() {
+        load("idle-mode.press.middle=+leftalt +c",
+                "idle-mode.macro.pressleftalt=_{leftalt} +unhandledkey -> +leftalt +unhandledkey");
+        press("leftalt");
+        press("c");
+        press("tab");
+        update(0.01);
+        assertEquals(List.of(new RanCommand(new Command.PressMiddle(), Key.ofName("c")),
+                new ResolvedKeyMacroMove(Key.ofName("leftalt"), true, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("tab"), true, MacroMoveDestination.OS)),
+                timeline);
+    }
+
+    /** The combo eats A, and B after it is unhandledkey: the OS does not get A back. */
+    @Test
+    void anUnhandledKeyFollowsAKeyOfItsCombo() {
+        load("idle-mode.press.middle=+a +unhandledkey");
+        press("a");
+        press("b");
+        assertEquals(List.of(new RanCommand(new Command.PressMiddle(), Key.ofName("b"))),
+                timeline);
+    }
+
     /** The combo Ctrl+P+Q eats Ctrl, and the release of P clicks: the OS gets Ctrl back before the
      *  click. */
     @Test

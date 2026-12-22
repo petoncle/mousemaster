@@ -29,6 +29,8 @@ public record KeyOrAlias(Key key, KeyAlias alias) {
      * matches it, else null.
      */
     public Key matchedKey(KeyEvent event) {
+        if (alias != null && alias.name().equals(KeyAlias.UNHANDLED_KEY))
+            return event.unhandled() ? event.key() : null;
         if (alias != null && alias.name().equals(KeyAlias.CHARACTER_KEY) &&
             event.typedText() == null)
             return null;
