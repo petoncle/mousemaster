@@ -568,6 +568,42 @@ class EditSequenceTest {
         assertEquals("The  brown fox", edited(lines, 0, 4, "d e"));
     }
 
+    /** cw is ce: the blank after the word stays. */
+    @Test
+    void cwChangesToTheEndOfTheWordThenTypes() throws IOException {
+        assertEquals("The ab brown fox", edited(lines, 0, 4, "c w a b esc"));
+        assertEquals("The ab fox", edited(lines, 0, 4, "c 2 w a b esc"));
+    }
+
+    /** On a blank, the word is the blank: cw changes it, as in vim. */
+    @Test
+    void cwOnABlankChangesTheBlank() throws IOException {
+        assertEquals("Thezquick brown fox", edited(lines, 0, 3, "c w z esc"));
+    }
+
+    @Test
+    void ccChangesTheLineAndKeepsItsLineBreak() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("c c a b esc wait-300");
+        assertEquals(List.of("ab", "jumps over the dog"), harness.appLines());
+        assertEquals("The quick brown fox", harness.clipboardText());
+    }
+
+    @Test
+    void capitalCChangesToTheLineEnd() throws IOException {
+        assertEquals("The ab", edited(lines, 0, 4, "+leftshift c -leftshift a b esc"));
+    }
+
+    @Test
+    void capitalSChangesTheLine() throws IOException {
+        MousemasterHarness harness = open(page, 0, 4);
+        harness.keys("+leftshift s -leftshift a b esc wait-300");
+        assertEquals("ab", harness.appLines().getFirst());
+        harness = open(page, 0, 4);
+        harness.keys("2 +leftshift s -leftshift a b esc wait-300");
+        assertEquals(List.of("ab", page.get(2)), harness.appLines().subList(0, 2));
+    }
+
     /** dw from the s of jumps cuts s and the blank, as in vim. */
     @Test
     void periodRepeatsTheLastDelete() throws IOException {
@@ -617,6 +653,15 @@ class EditSequenceTest {
     }
 
     @Test
+    void theStatusShowsTheKeysOfAChangeThatWaits() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("c i");
+        assertEquals("<table cellpadding=3><tr><td>ci</table>", statusText(harness));
+        harness.keys("esc c f");
+        assertEquals("<table cellpadding=3><tr><td>cf</table>", statusText(harness));
+    }
+
+    @Test
     void dTakesTheMotionsThatSearch() throws IOException {
         assertEquals("The own fox", edited(lines, 0, 4, "d t o"));
         assertEquals("The wn fox", edited(lines, 0, 4, "d f o"));
@@ -630,6 +675,13 @@ class EditSequenceTest {
         harness.keys("d i p wait-300");
         assertEquals(List.of("", "eee fff"), harness.appLines());
         assertEquals("aaa bbb\nccc ddd\n", harness.clipboardText());
+    }
+
+    @Test
+    void periodRepeatsTheLastChangeWithItsText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("c w a b esc wait-300 j b . wait-300");
+        assertEquals(List.of("The ab brown fox", "ab over the dog"), harness.appLines());
     }
 
     @Test

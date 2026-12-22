@@ -1900,6 +1900,8 @@ object of the text:
   past the end gives the last character.
 - A point that finds no character does not move the target: `gap-start` outside a gap, or
   `first-gap` in a text with no gap.
+- On a blank that is in no object, the object is the blank, as for `move-range-to`: on the blank
+  of `foo bar`, `word-end` is the blank.
 - After `line-end`, `next-line-end` or `previous-line-end`, a vertical nudge goes to the last
   cell of each line.
 

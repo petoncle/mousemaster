@@ -848,7 +848,7 @@ public class RecognizedText {
         if (characters.isEmpty())
             return -1;
         int characterIndex = nearestCharacterIndex(point);
-        if (!inObject(textObject, characterIndex))
+        if (!inObject(textObject, characterIndex) && !characters.get(characterIndex).blank())
             return -1;
         return characterIndexAfterSteps(characterIndex, multiplier - 1,
                 nextCharacterIndex -> nextStartCharacterIndex(textObject, nextCharacterIndex));
