@@ -3048,6 +3048,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                viewportOrAreaText().atLineStart(target());
     }
 
+    public boolean targetOnEmptyLine() {
+        return !recognizedText.empty() &&
+               currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+               viewportOrAreaText().onEmptyLine(target());
+    }
+
     public boolean noMatch() {
         return overlayMatchPattern != null && overlayTextMatches().isEmpty();
     }

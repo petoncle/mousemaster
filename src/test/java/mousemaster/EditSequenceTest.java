@@ -688,13 +688,40 @@ class EditSequenceTest {
         assertEquals("The zquick brown fox", edited(lines, 0, 4, "r esc g i z esc"));
     }
 
-    /** vim does nothing there. Here x goes on the empty line: the line break stays. */
     @Test
-    void rOnAnEmptyLineKeepsItsLineBreak() throws IOException {
-        MousemasterHarness harness =
-                open(List.of("aa xx", "bb yy", "", "cc zz", "dd ww"), 2, 0);
-        harness.keys("r x wait-300");
-        assertEquals(List.of("aa xx", "bb yy", "x", "cc zz", "dd ww"), harness.appLines());
+    void anEditOfACharacterOnAnEmptyLineDoesNothing() throws IOException {
+        List<String> gapLines = List.of("aa xx", "bb yy", "", "cc zz", "dd ww");
+        for (String keys : List.of("x", "del", "+leftshift d -leftshift", "r x")) {
+            MousemasterHarness harness = open(gapLines, 2, 0);
+            harness.keys(keys + " wait-300");
+            assertEquals(gapLines, harness.appLines(), keys);
+            assertEquals(List.of(), harness.leftButtonPoints(), keys);
+        }
+    }
+
+    /** With an empty selection, the app would cut or copy the whole line. */
+    @Test
+    void aChangeOfAnEmptyLineOnlyStartsTheInsert() throws IOException {
+        List<String> gapLines = List.of("aa xx", "bb yy", "", "cc zz", "dd ww");
+        for (String keys : List.of("+leftshift c -leftshift", "c c", "+leftshift s -leftshift")) {
+            MousemasterHarness harness = open(gapLines, 2, 0);
+            harness.keys(keys + " z esc wait-300");
+            assertEquals(List.of("aa xx", "bb yy", "z", "cc zz", "dd ww"), harness.appLines(),
+                    keys);
+        }
+    }
+
+    /** As in vim: r takes the next key, and a count goes. */
+    @Test
+    void rAndACountOnAnEmptyLineTakeNoOtherKey() throws IOException {
+        List<String> gapLines = List.of("aa xx", "bb yy", "", "cc zz", "dd ww", "ee vv");
+        MousemasterHarness harness = open(gapLines, 2, 0);
+        harness.keys("r a wait-300");
+        assertEquals("vim-mode", harness.modeName());
+        harness = open(gapLines, 2, 0);
+        harness.keys("3 x wait-300 j wait-300");
+        assertEquals(gapLines, harness.appLines());
+        assertEquals(middle(3, 0), harness.target());
     }
 
     /** The target goes to the blank that replaces the line break. */

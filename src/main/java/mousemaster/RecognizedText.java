@@ -994,6 +994,10 @@ public class RecognizedText {
         return objectStartCharacterIndex(TextObject.LINE, characterIndex) == characterIndex;
     }
 
+    public boolean onEmptyLine(Point point) {
+        return !characters.isEmpty() && characters.get(nearestCharacterIndex(point)).emptyLine();
+    }
+
     public Rectangle nearestCharacterRectangle(Point point) {
         return characters.get(nearestCharacterIndex(point)).cell();
     }

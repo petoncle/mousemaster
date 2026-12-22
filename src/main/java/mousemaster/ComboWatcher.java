@@ -361,6 +361,8 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RANGE_LOST, hintManager.rangeLost());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_TARGET_AT_LINE_START,
                 hintManager.targetAtLineStart());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_TARGET_ON_EMPTY_LINE,
+                hintManager.targetOnEmptyLine());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING,
                 hintManager.overlayAreaMoving());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_HOTSPOTS_CENTERED,

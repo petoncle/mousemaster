@@ -42,6 +42,8 @@ public final class BuiltInVirtualKey {
             new Key("israngelost", null, null);
     public static final Key IS_TARGET_AT_LINE_START =
             new Key("istargetatlinestart", null, null);
+    public static final Key IS_TARGET_ON_EMPTY_LINE =
+            new Key("istargetonemptyline", null, null);
     public static final Key IS_OVERLAY_AREA_MOVING =
             new Key("isoverlayareamoving", null, null);
     public static final Key IS_HOTSPOTS_CENTERED =
@@ -86,7 +88,8 @@ public final class BuiltInVirtualKey {
                     IS_LEFT_MOUSE_PRESSED, IS_MIDDLE_MOUSE_PRESSED, IS_RIGHT_MOUSE_PRESSED,
                     IS_UNHANDLED_KEY_PRESSED, IS_OVERLAY_EMPTY, IS_SCANNING, IS_OVERLAY_STALE,
                     IS_SCAN_FAILED, IS_SCREEN_SETTLED, IS_COMMAND_FAILED, IS_CYCLE_WRAPPED,
-                    IS_RANGE_LOST, IS_TARGET_AT_LINE_START, IS_OVERLAY_AREA_MOVING,
+                    IS_RANGE_LOST, IS_TARGET_AT_LINE_START, IS_TARGET_ON_EMPTY_LINE,
+                    IS_OVERLAY_AREA_MOVING,
                     IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING, IS_MULTIPLYING, IS_COMMAND_RUNNING,
                     IS_MACRO_RUNNING, IS_RECORDING, IS_PLAYING, IS_KEY_REPEATING,
                     IS_OS_THEME_DARK, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY,
