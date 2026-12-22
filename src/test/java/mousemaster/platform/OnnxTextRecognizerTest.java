@@ -176,7 +176,8 @@ class OnnxTextRecognizerTest {
     }
 
     /** GitHub at 100%. The models read an icon as a Cyrillic с, another as a Greek Θ and another
-     *  as "ea". */
+     *  as "ea". Only the FAST model reads a character in the icons that it reads as "&" and as a
+     *  backtick. */
     @Test
     void anIconIsNotAWord() throws IOException {
         List<String> words = words("github", 1, OcrEngine.FAST);
@@ -185,7 +186,7 @@ class OnnxTextRecognizerTest {
         assertTrue(words.stream()
                         .noneMatch(word -> word.codePoints().anyMatch(codePoint ->
                                 iconLetterScripts.contains(Character.UnicodeScript.of(codePoint)))));
-        assertFalse(words.contains("ea"));
+        assertTrue(Collections.disjoint(words, List.of("ea", "&", "`")));
     }
 
     /** The FAST model reads three characters in some clouds of the picture. */

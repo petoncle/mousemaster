@@ -325,6 +325,11 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                               (bestLineTexts.get(index).characters().size() <=
                                                maxShortTextCharacterCount ?
                                                       minShortTextConfidence : minTextConfidence))
+                             .filter(index -> engine != OcrEngine.FAST ||
+                                              !isCharacterOfFastModelOnly(capture,
+                                                      lineRectangles.get(index),
+                                                      bestLineTexts.get(index), arrayPool,
+                                                      lineTextByKey))
                              .mapToObj(index -> words(capture, lineRectangles.get(index),
                                      bestLineTexts.get(index), casedTexts.get(index),
                                      votingLookAlikeByScriptByLetter, captureLetterScript,
@@ -338,6 +343,16 @@ public class OnnxTextRecognizer implements TextRecognizer {
         lastLineTextByKey = lineTextByKey;
         lastScriptGuessByWordKey = scriptGuessByWordKey;
         return blocks;
+    }
+
+    /** An icon can look like a character to the FAST model only. */
+    private boolean isCharacterOfFastModelOnly(DesktopCapture capture, Rectangle line,
+                                               LineText lineText, ArrayPool arrayPool,
+                                               Map<LineKey, LineText> lineTextByKey) {
+        return lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC &&
+               lineText.characters().size() == 1 &&
+               readLine(capture, line, pixels(capture, line), ScriptGroup.LATIN_CYRILLIC,
+                       OcrEngine.ACCURATE, arrayPool, lineTextByKey).characters().isEmpty();
     }
 
     private List<LineText> accurateLineTexts(DesktopCapture capture,
