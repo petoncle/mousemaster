@@ -275,6 +275,17 @@ class OperatorSequenceTest {
         assertEquals(List.of(new Point(40, 10), new Point(99, 10)), harness.leftButtonPoints());
     }
 
+    /** As in vim: Escape after the i of a text object ends y and its count. */
+    @Test
+    void escapeAfterAPrefixKeyEndsTheOperatorAndItsCount() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.setClipboardText("clipboard");
+        harness.keys("y 3 i esc wait-100");
+        assertEquals("vim-mode", harness.modeName());
+        harness.keys("y l wait-100");
+        assertEquals("q", harness.clipboardText());
+    }
+
     private static void assertCopiesNothing(List<String> lines, int lineIndex, int characterIndex,
                                             String keys) throws IOException {
         MousemasterHarness harness = open(lines, lineIndex, characterIndex);
