@@ -524,6 +524,72 @@ class TextLineFinderTest {
                 linesFromTop());
     }
 
+    @Test
+    void aCommaBetweenTwoDigitsIsInTheLineOfTheDigits() {
+        letter(20, 30, 9, 16);
+        // The comma overlaps the digits by less than half its height.
+        fill(32, 43, 3, 7);
+        letter(38, 30, 9, 16);
+        assertEquals(List.of(new Rectangle(20, 30, 27, 20)), linesFromTop());
+    }
+
+    @Test
+    void aCommaBetweenTwoWordsIsInTheLineOfTheWords() {
+        for (int x : new int[]{20, 31, 42})
+            letter(x, 34, 9, 14);
+        fill(54, 45, 3, 7);
+        for (int x : new int[]{62, 73})
+            letter(x, 34, 9, 14);
+        assertEquals(List.of(new Rectangle(20, 34, 62, 18)), linesFromTop());
+    }
+
+    @Test
+    void aFullWidthColonAfterALabelIsInTheLineOfTheLabel() {
+        for (int x = 20; x <= 62; x += 14)
+            letter(x, 30, 12, 13);
+        fill(81, 33, 2, 2);
+        fill(81, 38, 2, 2);
+        for (int x : new int[]{100, 114})
+            letter(x, 30, 12, 13);
+        assertEquals(new Rectangle(20, 30, 63, 13), linesFromTop().getFirst());
+    }
+
+    @Test
+    void aLoneDotAfterALabelIsNotInTheLineOfTheLabel() {
+        for (int x = 20; x <= 62; x += 14)
+            letter(x, 30, 12, 13);
+        fill(81, 35, 3, 3);
+        assertEquals(new Rectangle(20, 30, 54, 13), linesFromTop().getFirst());
+    }
+
+    @Test
+    void aCornerUnderAGapOfARowIsNotInTheRow() {
+        for (int x : new int[]{20, 34, 48})
+            letter(x, 30, 9, 16);
+        fill(29, 47, 5, 6);
+        assertEquals(new Rectangle(20, 30, 37, 16), linesFromTop().getFirst());
+    }
+
+    @Test
+    void theChevronOfAMenuIsNotInTheLineOfItsLabel() {
+        for (int x = 20; x <= 62; x += 14)
+            letter(x, 30, 12, 13);
+        for (int column = 0; column < 7; column++)
+            fill(81 + column, 35 + Math.min(column, 6 - column), 1, 1);
+        assertEquals(new Rectangle(20, 30, 54, 13), linesFromTop().getFirst());
+    }
+
+    @Test
+    void aColonBetweenTwoWordsIsASignOfItsOwn() {
+        for (int x = 20; x <= 62; x += 14)
+            letter(x, 30, 12, 13);
+        fill(81, 33, 4, 3);
+        fill(81, 38, 4, 3);
+        for (int x : new int[]{96, 110})
+            letter(x, 30, 12, 13);
+        assertEquals(new Rectangle(20, 30, 54, 13), linesFromTop().getFirst());
+    }
+
     private List<Rectangle> signs() {
         List<Rectangle> signRectangles = new ArrayList<>();
         TextLineFinder.lines(rgb, width, height, signRectangles, new ArrayList<>());

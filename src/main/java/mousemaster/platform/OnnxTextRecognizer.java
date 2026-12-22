@@ -1,5 +1,6 @@
 package mousemaster.platform;
 
+import mousemaster.ConnectedComponentFinder;
 import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
@@ -23,6 +24,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,6 +71,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** A class with a logit this far below the best adds under 1e-7 to the probabilities of a
      *  step, so the confidence leaves it out. */
     private static final float maxLogitDistance = 27;
+    private static final double maxDotWidthToLineHeightRatio = 0.3;
+    private static final double maxDotHeightToWidthRatio = 1.5;
+    private static final int ellipsisDotCount = 3;
     /** An underscore can be this far below the line of the text detection model. */
     private static final double maxUnderscoreDistanceToLineHeightRatio = 0.15;
     private static final double minUnreadInkToCharacterPitchRatio = 2.5;
@@ -1344,7 +1349,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     private static List<Word> textWords(DesktopCapture capture, Rectangle line,
-                                        LineText lineText, List<String> text) {
+                                        LineText readLineText, List<String> readText) {
+        LineText lineText = withInkDotCount(capture, line, readLineText, readText);
+        List<String> text = lineText.text();
         double[] centers = new double[text.size()];
         for (int index = 0; index < centers.length; index++) {
             int step = lineText.characters().get(index).step();
@@ -1448,6 +1455,96 @@ public class OnnxTextRecognizer implements TextRecognizer {
                block == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION ||
                block == Character.UnicodeBlock.KATAKANA ||
                block == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS;
+    }
+
+    /** The model can read two periods for the three dots of an ellipsis, or six. */
+    private static LineText withInkDotCount(DesktopCapture capture, Rectangle line,
+                                            LineText lineText, List<String> text) {
+        List<LineCharacter> characters = new ArrayList<>();
+        for (int index = 0; index < text.size(); index++) {
+            boolean periodRun = text.get(index).equals(".") || text.get(index).equals("…");
+            int end = index;
+            while (periodRun && end + 1 < text.size() &&
+                   (text.get(end + 1).equals(".") || text.get(end + 1).equals("…")))
+                end++;
+            List<Double> dotCenterXs = !periodRun ? null : inkDotCenterXs(capture, line,
+                    index == 0 ? null : stepCenterX(line, lineText, index - 1),
+                    end + 1 == text.size() ? null : stepCenterX(line, lineText, end + 1));
+            int readDotCount = 0;
+            for (int runIndex = index; runIndex <= end; runIndex++)
+                readDotCount += text.get(runIndex).equals("…") ? ellipsisDotCount : 1;
+            // A dot can touch the letter before it: only a run past an ellipsis loses periods.
+            boolean counted = dotCenterXs != null && dotCenterXs.size() >= 2 &&
+                              (dotCenterXs.size() > readDotCount ||
+                               dotCenterXs.size() < readDotCount &&
+                               readDotCount > ellipsisDotCount);
+            for (int runIndex = index; !counted && runIndex <= end; runIndex++) {
+                LineCharacter character = lineText.characters().get(runIndex);
+                characters.add(new LineCharacter(text.get(runIndex), character.step(),
+                        character.lookAlikeLogits(), character.candidateLetterByScript(),
+                        character.probability()));
+            }
+            for (int dot = 0; counted && dot < dotCenterXs.size(); dot++)
+                characters.add(new LineCharacter(".",
+                        (int) ((dotCenterXs.get(dot) - line.x()) / lineText.stepWidth()),
+                        new float[0], Map.of(), lineText.characters().get(index).probability()));
+            index = end;
+        }
+        return new LineText(lineText.scriptGroup(), lineText.engine(), characters,
+                lineText.stepWidth(), lineText.confidence());
+    }
+
+    private static double stepCenterX(Rectangle line, LineText lineText, int index) {
+        return line.x() + (lineText.characters().get(index).step() + 0.5) * lineText.stepWidth();
+    }
+
+    /** Null when ink other than dots is between the two centers. */
+    private static List<Double> inkDotCenterXs(DesktopCapture capture, Rectangle line,
+                                               Double fromCenterX, Double toCenterX) {
+        int fromX = fromCenterX == null ? line.x() : (int) Math.ceil(fromCenterX);
+        int toX = toCenterX == null ? line.x() + line.width() :
+                (int) Math.min(line.x() + line.width(), Math.floor(toCenterX) + 1);
+        int width = toX - fromX, height = line.height();
+        if (width <= 0)
+            return null;
+        int backgroundColor = TextBlock.backgroundColor(capture, line);
+        int words = (width + 63) >>> 6;
+        long[] ink = new long[words * height];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                if (!TextBlock.blankColumn(capture, new Rectangle(fromX + x, line.y() + y, 1, 1),
+                        fromX + x, backgroundColor))
+                    ink[y * words + (x >>> 6)] |= 1L << x;
+        List<Rectangle> pieces = ConnectedComponentFinder.boundingBoxes(ink, width, height, 1)
+                .stream()
+                .map(piece -> new Rectangle(fromX + piece.x(), line.y() + piece.y(),
+                        piece.width(), piece.height()))
+                .toList();
+        List<Rectangle> characterPieces = pieces.stream()
+                .filter(piece -> piece.x() == fromX && fromCenterX != null ||
+                                 piece.x() + piece.width() == toX && toCenterX != null)
+                .toList();
+        List<Rectangle> dots = new ArrayList<>();
+        for (Rectangle piece : pieces) {
+            if (characterPieces.contains(piece))
+                continue;
+            if (piece.width() > maxDotWidthToLineHeightRatio * height ||
+                piece.height() > maxDotHeightToWidthRatio * piece.width() + 1 ||
+                piece.y() < line.y() + height / 2d)
+                return null;
+            // The dot of ج in ج.م is in the box of its letter.
+            if (characterPieces.stream().noneMatch(characterPiece -> characterPiece.contains(
+                    piece.x() + piece.width() / 2, piece.y() + piece.height() / 2)))
+                dots.add(piece);
+        }
+        IntSummaryStatistics bottoms =
+                dots.stream().mapToInt(dot -> dot.y() + dot.height()).summaryStatistics();
+        IntSummaryStatistics heights =
+                dots.stream().mapToInt(Rectangle::height).summaryStatistics();
+        // A comma after a period is taller.
+        if (bottoms.getMax() - bottoms.getMin() > 1 || heights.getMax() - heights.getMin() > 1)
+            return null;
+        return dots.stream().map(dot -> dot.x() + dot.width() / 2d).sorted().toList();
     }
 
     /** The model reads "_" in some wide gaps between words. A gap has only the background color

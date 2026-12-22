@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -488,6 +489,39 @@ class OnnxTextRecognizerTest {
     void aJapaneseWordIsOneWord() throws IOException {
         List<String> words = words("word-gap-guards", 1, OcrEngine.FAST);
         assertTrue(words.containsAll(List.of("ユーティリティ", "アクセスを遮断しました")), words.toString());
+    }
+
+    /** Words that end with an ellipsis in four scripts at 12 and 13 px, at 150%. */
+    @Test
+    void anEllipsisHasThreePeriods() throws IOException {
+        List<String> words = words("ellipsis", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("配置扬声器...", "구성...", "검색...", "Speakers...",
+                "Search...", "Načítání...", "динаміки...", "Пошук...")), words.toString());
+    }
+
+    /** Abbreviations before a comma in Arial at 12 px, at 150%. */
+    @Test
+    void aPeriodBeforeACommaStaysOnePeriod() throws IOException {
+        List<String> words = words("dots-guard", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("k.,", "b.,", "enz.,", "usw.,")), words.toString());
+    }
+
+    /** Chinese and Japanese labels with a full-width colon, before a value, at 100%. */
+    @Test
+    void aFullWidthColonAfterALabelIsRead() throws IOException {
+        List<String> words = words("colons", 1, OcrEngine.FAST).stream()
+                                                .map(word -> Normalizer.normalize(word,
+                                                        Normalizer.Form.NFKC))
+                                                .toList();
+        assertTrue(words.containsAll(List.of("時脈來源:", "格式:", "クロックソース:")),
+                words.toString());
+    }
+
+    /** Sizes with a decimal comma in Calibri at 13 px, at 150%. */
+    @Test
+    void aDecimalCommaIsNoPeriod() throws IOException {
+        List<String> words = words("commas", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("2,4", "16,8", "0,3")), words.toString());
     }
 
     /** Persian sentences with Persian digits at 100%. */
