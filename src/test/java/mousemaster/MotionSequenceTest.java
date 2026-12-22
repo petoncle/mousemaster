@@ -1348,7 +1348,8 @@ class MotionSequenceTest {
     void theAppGetsCtrlOrShiftWithAKeyThatTheVimModeDoesNotUse() throws IOException {
         for (String presses : List.of("+leftctrl +tab", "+leftctrl +3", "+leftctrl +pagedown",
                 "+leftctrl +backspace", "+leftctrl +leftshift +tab", "+leftshift +leftctrl +tab",
-                "+leftshift +tab", "+rightshift +f4")) {
+                "+leftshift +tab", "+rightshift +f4", "+leftshift +home",
+                "+leftctrl +leftshift +3")) {
             MousemasterHarness harness = open(prose, 0, 4);
             harness.keys(presses);
             assertEquals(Arrays.stream(presses.split(" "))
