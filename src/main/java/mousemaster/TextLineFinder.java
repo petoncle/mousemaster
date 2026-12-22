@@ -1404,16 +1404,19 @@ public final class TextLineFinder {
     }
 
     private Rectangle inkRectangle(Rectangle slice) {
-        int left = slice.x() + slice.width(), top = slice.y() + slice.height();
+        int sliceRight = slice.x() + slice.width();
+        int left = sliceRight, top = slice.y() + slice.height();
         int right = slice.x(), bottom = slice.y();
         for (int y = slice.y(); y < slice.y() + slice.height(); y++)
-            for (int x = slice.x(); x < slice.x() + slice.width(); x++)
-                if (Dilation.isSet(ink, words, x, y)) {
-                    left = Math.min(left, x);
-                    top = Math.min(top, y);
-                    right = Math.max(right, x + 1);
-                    bottom = Math.max(bottom, y + 1);
-                }
+            for (int word = slice.x() >>> 6; word * 64 < sliceRight; word++) {
+                long bits = inkBits(y, word, slice.x(), sliceRight);
+                if (bits == 0)
+                    continue;
+                left = Math.min(left, word * 64 + Long.numberOfTrailingZeros(bits));
+                top = Math.min(top, y);
+                right = Math.max(right, word * 64 + 64 - Long.numberOfLeadingZeros(bits));
+                bottom = Math.max(bottom, y + 1);
+            }
         return new Rectangle(left, top, right - left, bottom - top);
     }
 
@@ -2019,16 +2022,18 @@ public final class TextLineFinder {
 
     private int inkCount(int y, int left, int right) {
         int count = 0;
-        int pixelRowStart = y * words;
-        for (int word = left >>> 6; word <= (right - 1) >>> 6; word++) {
-            long bits = ink[pixelRowStart + word];
-            if (word == left >>> 6)
-                bits &= -1L << (left & 63);
-            if (word == (right - 1) >>> 6 && (right & 63) != 0)
-                bits &= -1L >>> (64 - (right & 63));
-            count += Long.bitCount(bits);
-        }
+        for (int word = left >>> 6; word <= (right - 1) >>> 6; word++)
+            count += Long.bitCount(inkBits(y, word, left, right));
         return count;
+    }
+
+    private long inkBits(int y, int word, int left, int right) {
+        long bits = ink[y * words + word];
+        if (word == left >>> 6)
+            bits &= -1L << (left & 63);
+        if (word == (right - 1) >>> 6 && (right & 63) != 0)
+            bits &= -1L >>> (64 - (right & 63));
+        return bits;
     }
 
     private static <T> List<List<T>> groups(List<T> items, int[] parent) {
