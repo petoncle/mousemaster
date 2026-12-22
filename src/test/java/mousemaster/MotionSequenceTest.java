@@ -1397,7 +1397,7 @@ class MotionSequenceTest {
     @Test
     void theAppGetsNoLetterNoShiftNoCtrlAndNoAltGr() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
-        harness.keys("x +leftshift -leftshift +leftctrl -leftctrl +rightalt -rightalt tab");
+        harness.keys("h +leftshift -leftshift +leftctrl -leftctrl +rightalt -rightalt tab");
         assertEquals(List.of(Key.tab, Key.tab),
                 harness.passedKeyEvents().stream().map(KeyEvent::key).toList());
     }

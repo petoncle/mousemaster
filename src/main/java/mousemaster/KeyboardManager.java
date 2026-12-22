@@ -276,7 +276,8 @@ public class KeyboardManager {
      * the OS would get it between them. The keys that the key regurgitates go to the OS before
      * its commands run. While a macro waits, they go after the keys of the macro, and the
      * commands still run at once. A key event waits while a macro plays the moves of a
-     * parallel: its combos then see what all these moves did, such as a switch to another mode.
+     * parallel, settles, or waits for its commands. It also waits while a macro that another macro
+     * started waits for its turn. Its combos then see what the moves did, such as a mode switch.
      * It also waits during a hint build: else its combos could render the hints again in the
      * middle of the build. A press during a register play stops it and does nothing else.
      * Returns whether the platform eats the key event.
@@ -293,7 +294,7 @@ public class KeyboardManager {
             return true;
         }
         if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
-            !bufferedKeyEvents.isEmpty()) {
+            macroPlayer.waitingBeforeNextMoves() || !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
             bufferedKeyEvents.add(keyEvent);
             return true;
@@ -326,7 +327,7 @@ public class KeyboardManager {
                 hintManager.lastScanFoundNoElement();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
                !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
-               !registerPlayRunning()) {
+               !macroPlayer.waitingBeforeNextMoves() && !registerPlayRunning()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             if (!pressesDropped ||
                 keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key())) {

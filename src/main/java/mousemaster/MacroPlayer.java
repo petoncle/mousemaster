@@ -29,6 +29,7 @@ public class MacroPlayer {
     private final List<SubmittedMacro> macrosWaitingToSendToOs = new ArrayList<>();
     private SubmittedMacro macroSendingToOs;
     private final List<SubmittedMacro> macrosSendingNothingToOs = new ArrayList<>();
+    private int mousemasterKeyEventDepth;
     private final Set<Macro> playingMacros = new HashSet<>();
     private final Set<Key> keysPressedByMacro = new HashSet<>();
     /**
@@ -94,6 +95,7 @@ public class MacroPlayer {
         /** The parallel whose moves the first settle capture comes before. */
         private int firstSettleCaptureParallelIndex;
         private ScreenSettle screenSettle;
+        private final boolean firstPlayStartedByMacro;
 
         private boolean waitingForFirstSettleCapture() {
             return firstSettleCapture != null && !firstSettleCapture.done() &&
@@ -101,11 +103,12 @@ public class MacroPlayer {
         }
 
         private SubmittedMacro(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent,
-                               Instant waitEndTime) {
+                               Instant waitEndTime, boolean firstPlayStartedByMacro) {
             this.macro = macro;
             this.comboCompletingKeyEvent = comboCompletingKeyEvent;
             this.waitEndTime = waitEndTime;
             waitCheckTime = waitEndTime;
+            this.firstPlayStartedByMacro = firstPlayStartedByMacro;
         }
 
         public ResolvedMacroParallel currentParallel() {
@@ -128,7 +131,8 @@ public class MacroPlayer {
         comboWatcher.suspendMutatedModeNotification();
         List<SubmittedMacro> plays = new ArrayList<>();
         for (int playIndex = 0; playIndex < playCount; playIndex++)
-            plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent, clock.now()));
+            plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent, clock.now(),
+                    mousemasterKeyEventDepth > 0 && playIndex == 0));
         if (!sendsToOs(macro)) {
             macrosSendingNothingToOs.removeIf(
                     submittedMacro -> submittedMacro.macro.macro().equals(macro.macro()));
@@ -257,6 +261,21 @@ public class MacroPlayer {
         return macroSendingToOs != null && !macroSendingToOs.waitingMoves.isEmpty();
     }
 
+    /** The later plays of a count do not wait for their turn here: stop.macros can stop them. */
+    public boolean waitingBeforeNextMoves() {
+        return macrosWaitingToSendToOs.stream().anyMatch(
+                       submittedMacro -> submittedMacro.firstPlayStartedByMacro) ||
+               Stream.concat(Stream.ofNullable(macroSendingToOs),
+                             startedMacrosSendingNothingToOs().stream())
+                     .anyMatch(submittedMacro -> submittedMacro.waitingForCommands ||
+                                                 settling(submittedMacro));
+    }
+
+    private boolean settling(SubmittedMacro submittedMacro) {
+        return submittedMacro.currentIndex >= 0 && submittedMacro.currentParallel().settles() &&
+               clock.now().isBefore(submittedMacro.waitEndTime);
+    }
+
     private static boolean osMovesLeft(SubmittedMacro submittedMacro) {
         List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
         return Stream.concat(submittedMacro.waitingMoves.stream(),
@@ -346,10 +365,16 @@ public class MacroPlayer {
 
     /** The OS cannot get a virtual key. */
     private void playMousemasterKeyEvent(KeyEvent keyEvent) {
-        if (comboWatcher.isVirtualKey(keyEvent.key()))
-            comboWatcher.keyEvent(keyEvent);
-        else
-            keyboardManager.macroKeyEvent(keyEvent);
+        mousemasterKeyEventDepth++;
+        try {
+            if (comboWatcher.isVirtualKey(keyEvent.key()))
+                comboWatcher.keyEvent(keyEvent);
+            else
+                keyboardManager.macroKeyEvent(keyEvent);
+        }
+        finally {
+            mousemasterKeyEventDepth--;
+        }
     }
 
     public void keyPressedNotEaten(Key key) {
@@ -543,8 +568,7 @@ public class MacroPlayer {
     }
 
     private void updateSettle(SubmittedMacro submittedMacro) {
-        if (submittedMacro.currentIndex < 0 || !submittedMacro.currentParallel().settles() ||
-            !clock.now().isBefore(submittedMacro.waitEndTime))
+        if (!settling(submittedMacro))
             return;
         if (submittedMacro.screenSettle == null)
             submittedMacro.screenSettle =

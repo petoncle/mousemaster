@@ -783,6 +783,25 @@ class EditSequenceTest {
         assertEquals(middle(3, 0), harness.target());
     }
 
+    /** The paste puts the target on the y, and x cuts it. The click of p waits 50 ms. */
+    @Test
+    void aKeyTypedDuringThePasteOfPWaitsForIt() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("p wait-60 x wait-1000");
+        assertEquals("The qxuick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void ctrlCStopsTheLaterPastesOfACount() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("9 p wait-500 +leftctrl c -leftctrl wait-5000");
+        String line = harness.appLines().getFirst();
+        assertTrue(line.length() < lines.getFirst().length() + 9 * 2, line);
+        assertEquals("vim-mode", harness.modeName());
+    }
+
     /** A second click on the same point would be a double click. */
     @Test
     void aCountRepeatsTheKeysOfPAfterOneClick() throws IOException {

@@ -2544,6 +2544,12 @@ to the next `wait` of the macro. The OS gets a key that you press during a `wait
 that the macro sends after the wait. The combos of that key run at once: `stop.macros` can stop
 the macro.
 
+A key that you press waits while a macro waits for its commands or during a `settle`. It also
+waits while a macro that another macro started waits for its turn to send keys to the OS. Its
+combos then see what the macro changed: after a `settle` and a `scan`, the new text of the screen.
+Between the plays of a [count](#multiplier), a key does not wait: `stop.macros` stops the plays
+that are left.
+
 For the full output syntax, see [combo-reference.md](combo-reference.md#macro-output-syntax).
 
 ```properties
