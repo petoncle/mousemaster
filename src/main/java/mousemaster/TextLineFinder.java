@@ -4,10 +4,13 @@ import mousemaster.platform.DesktopCapture;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static mousemaster.platform.DesktopCapture.bytesPerPixel;
@@ -26,6 +29,7 @@ public final class TextLineFinder {
     private static final int minimumBorderHeight = 8;
     private static final double minimumBorderEdgeInkPercent = 0.6;
     private static final int borderThickness = 3;
+    private static final int maximumBorderPieceGap = 5;
     /** A run of touching Chinese characters looks like a border but inks its inside. */
     private static final double maximumBorderInnerInkPercent = 0.05;
     private static final int minimumPaneHeight = 12;
@@ -37,6 +41,7 @@ public final class TextLineFinder {
     private static final int backgroundEdgeRowCount = 1;
     private static final double minimumNarrowerPieceXOverlapPercent = 0.5;
     private static final double maximumStackedSizePercent = 0.6;
+    private static final int minimumStripAspectRatio = 15;
     private static final double maximumStackGapToLargerPieceHeightRatio = 0.3;
     private static final double maximumSmallerPieceYOverlapPercent = 0.5;
     private static final double maximumGlyphToTallestPieceHeightRatio = 2.6;
@@ -161,8 +166,11 @@ public final class TextLineFinder {
                 ConnectedComponentFinder.boundingBoxes(ink, width, height, 1);
         List<Rectangle> sortedComponents = new ArrayList<>(components);
         sortedComponents.sort(Comparator.comparingInt(Rectangle::x));
+        Set<Rectangle> dividedBorderPieces = dividedBorderPieces(sortedComponents);
         List<Rectangle> pieces = new ArrayList<>();
         for (Rectangle component : components) {
+            if (dividedBorderPieces.contains(component))
+                continue;
             if (isGlyphPiece(component, sortedComponents))
                 pieces.add(component);
             else if (component.height() <= maximumGlyphHeight &&
@@ -184,20 +192,22 @@ public final class TextLineFinder {
         for (List<Glyph> row : joinedRows(rows))
             divideIntoLines(row, lines);
         lines = dividedNearLines(resolvedLines(dividedMultiRowLines(trimmedLines(lines))));
+        List<Rectangle> sortedMarks = new ArrayList<>(marks);
+        sortedMarks.sort(Comparator.comparingInt(Rectangle::x));
+        lines = lines.stream()
+                     .map(line -> withoutBorderSides(line, sortedMarks))
+                     .filter(line -> line != null)
+                     .toList();
         int medianGlyphHeight = glyphs.isEmpty() ? 0 : TextBlock.median(
                 glyphs.stream().map(glyph -> glyph.rectangle().height()).toList());
-        List<Rectangle> lineRectangles = lineRectanglesWithSigns(lines, marks, medianGlyphHeight);
+        List<Rectangle> lineRectangles =
+                lineRectanglesWithSigns(lines, sortedMarks, medianGlyphHeight);
         List<Rectangle> farMarks = new ArrayList<>();
-        for (Rectangle mark : marks) {
-            int nearLineIndex = nearLineIndex(mark, lineRectangles);
-            if (nearLineIndex < 0)
-                farMarks.add(mark);
-            else
-                lineRectangles.set(nearLineIndex,
-                        Rectangle.union(List.of(lineRectangles.get(nearLineIndex), mark)));
-        }
         List<Rectangle> trimmedLineRectangles = trimmedLineRectangles(
-                lineRectangles.stream().filter(TextLineFinder::hasLineSize).toList());
+                lineRectanglesWithMarks(lineRectangles, marks, farMarks)
+                        .stream()
+                        .filter(TextLineFinder::hasLineSize)
+                        .toList());
         signRectangles.addAll(signRectanglesBetweenWords(farMarks, trimmedLineRectangles));
         lineDivisions.addAll(lineDivisions(trimmedLineRectangles));
         return trimmedLineRectangles;
@@ -229,6 +239,113 @@ public final class TextLineFinder {
     private static boolean isSeparator(Rectangle rectangle) {
         return rectangle.height() <= maximumSeparatorHeight &&
                rectangle.width() > minimumSeparatorAspectRatio * rectangle.height();
+    }
+
+    /** The ink detector misses the pale pixels of a rounded corner, which divides its border. */
+    private Set<Rectangle> dividedBorderPieces(List<Rectangle> sortedComponents) {
+        // The start of a rounded corner can make an edge taller than a separator.
+        List<Rectangle> borderEdges = sortedComponents.stream()
+                .filter(component -> component.height() < minimumGlyphHeight &&
+                                     component.width() >
+                                     minimumSeparatorAspectRatio * component.height())
+                .toList();
+        Set<Rectangle> dividedBorderPieces = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Rectangle topEdge : borderEdges) {
+            Rectangle bottomEdge = bottomBorderEdge(topEdge, borderEdges);
+            if (bottomEdge == null)
+                continue;
+            List<Rectangle> edges = List.of(topEdge, bottomEdge);
+            Rectangle edgeSpan = Rectangle.union(edges);
+            List<Rectangle> outerPieces =
+                    piecesLinkedTo(edges, piecesBeyondEdgeEnds(edgeSpan, sortedComponents));
+            if (outerPieces.isEmpty())
+                continue;
+            Rectangle border = Rectangle.union(List.of(edgeSpan, Rectangle.union(outerPieces)));
+            if (!isBorderAroundGlyphs(border, sortedComponents))
+                continue;
+            dividedBorderPieces.addAll(edges);
+            for (Rectangle outerPiece : outerPieces)
+                if (isSideOrCorner(outerPiece, border, edgeSpan))
+                    dividedBorderPieces.add(outerPiece);
+        }
+        return dividedBorderPieces;
+    }
+
+    /** Null if no edge under the top edge has the same ends. */
+    private static Rectangle bottomBorderEdge(Rectangle topEdge, List<Rectangle> borderEdges) {
+        Rectangle bottomEdge = null;
+        for (int i = RecognizedText.firstIndexFailing(borderEdges.size(),
+                     index -> borderEdges.get(index).x() < topEdge.x() - borderThickness);
+             i < borderEdges.size() && borderEdges.get(i).x() <= topEdge.x() + borderThickness;
+             i++) {
+            Rectangle edge = borderEdges.get(i);
+            int borderHeight = edge.y() + edge.height() - topEdge.y();
+            if (Math.abs(edge.x() + edge.width() - (topEdge.x() + topEdge.width())) <=
+                borderThickness &&
+                borderHeight >= minimumBorderHeight && borderHeight <= maximumGlyphHeight &&
+                (bottomEdge == null || edge.y() < bottomEdge.y()))
+                bottomEdge = edge;
+        }
+        return bottomEdge;
+    }
+
+    private static List<Rectangle> piecesBeyondEdgeEnds(Rectangle edgeSpan,
+                                                        List<Rectangle> sortedComponents) {
+        int reach = edgeSpan.height() / 2;
+        int edgeRight = edgeSpan.x() + edgeSpan.width();
+        List<Rectangle> pieces = new ArrayList<>();
+        for (int i = RecognizedText.firstIndexFailing(sortedComponents.size(),
+                     index -> sortedComponents.get(index).x() < edgeSpan.x() - reach);
+             i < sortedComponents.size() && sortedComponents.get(i).x() <= edgeRight + reach;
+             i++) {
+            Rectangle component = sortedComponents.get(i);
+            int componentRight = component.x() + component.width();
+            if ((componentRight <= edgeSpan.x() ||
+                 component.x() >= edgeRight && componentRight <= edgeRight + reach) &&
+                component.y() >= edgeSpan.y() &&
+                component.y() + component.height() <= edgeSpan.y() + edgeSpan.height())
+                pieces.add(component);
+        }
+        return pieces;
+    }
+
+    private static List<Rectangle> piecesLinkedTo(List<Rectangle> edges,
+                                                  List<Rectangle> pieces) {
+        List<Rectangle> linkedPieces = new ArrayList<>();
+        List<Rectangle> unlinkedPieces = new ArrayList<>(pieces);
+        List<Rectangle> newlyLinkedPieces = edges;
+        while (!newlyLinkedPieces.isEmpty()) {
+            List<Rectangle> linkingPieces = newlyLinkedPieces;
+            newlyLinkedPieces = new ArrayList<>();
+            for (Rectangle piece : List.copyOf(unlinkedPieces))
+                if (linkingPieces.stream().anyMatch(linkingPiece ->
+                        gapBetween(linkingPiece, piece) <= maximumBorderPieceGap)) {
+                    newlyLinkedPieces.add(piece);
+                    unlinkedPieces.remove(piece);
+                }
+            linkedPieces.addAll(newlyLinkedPieces);
+        }
+        return linkedPieces;
+    }
+
+    private static int gapBetween(Rectangle rectangle, Rectangle otherRectangle) {
+        int xGap = Math.max(otherRectangle.x() - (rectangle.x() + rectangle.width()),
+                rectangle.x() - (otherRectangle.x() + otherRectangle.width()));
+        int yGap = Math.max(otherRectangle.y() - (rectangle.y() + rectangle.height()),
+                rectangle.y() - (otherRectangle.y() + otherRectangle.height()));
+        return Math.max(xGap, yGap);
+    }
+
+    private static boolean isSideOrCorner(Rectangle piece, Rectangle border, Rectangle edgeSpan) {
+        int pieceRight = piece.x() + piece.width(), borderRight = border.x() + border.width();
+        boolean beforeEdges = pieceRight <= edgeSpan.x();
+        boolean side = piece.height() >= border.height() / 2 &&
+                       (beforeEdges ? piece.x() < border.x() + borderThickness :
+                               pieceRight > borderRight - borderThickness);
+        int cornerSize = borderThickness + (beforeEdges ? edgeSpan.x() - border.x() :
+                borderRight - (edgeSpan.x() + edgeSpan.width()));
+        return side || piece.y() + piece.height() <= border.y() + cornerSize ||
+               piece.y() >= border.y() + border.height() - cornerSize;
     }
 
     private boolean isBorderAroundGlyphs(Rectangle component, List<Rectangle> sortedComponents) {
@@ -475,6 +592,8 @@ public final class TextLineFinder {
                                        piece.width() < otherPiece.width();
                 Rectangle smallerPiece = pieceSmaller ? piece : otherPiece;
                 Rectangle largerPiece = pieceSmaller ? otherPiece : piece;
+                if (largerPiece.width() > minimumStripAspectRatio * largerPiece.height())
+                    continue;
                 if (smallerPiece.height() > maximumStackedSizePercent * largerPiece.height() &&
                     smallerPiece.width() > maximumStackedSizePercent * largerPiece.width())
                     continue;
@@ -530,8 +649,8 @@ public final class TextLineFinder {
      * and bottom of its glyphs, it overlaps most, so that a group cannot creep down a row one
      * descender at a time. A glyph about as tall as the core is part of the core. A glyph whose
      * body only is, as a letter with a letter of the next row stacked on it, joins by its body
-     * and leaves the core as it is. A glyph far taller than most starts a group only after the
-     * others.
+     * and leaves the core as it is. A glyph far taller than most, or a strip, starts a group only
+     * after the others.
      */
     private static List<List<Glyph>> glyphGroups(List<Glyph> glyphs) {
         if (glyphs.isEmpty())
@@ -547,7 +666,9 @@ public final class TextLineFinder {
             Rectangle glyphRectangle = glyph.rectangle();
             Rectangle body = glyph.body();
             boolean tall = glyphRectangle.height() >
-                           minimumTallGlyphToMedianGlyphHeightRatio * medianGlyphHeight;
+                           minimumTallGlyphToMedianGlyphHeightRatio * medianGlyphHeight ||
+                           glyphRectangle.width() >
+                           minimumStripAspectRatio * glyphRectangle.height();
             reachableGroups.removeIf(group -> group.right() +
                                               maximumJoinGapToTallerGlyphHeightRatio *
                                               maximumGlyphHeight < glyphRectangle.x());
@@ -1409,15 +1530,13 @@ public final class TextLineFinder {
      *  line is a sign, such as the 。 at the end of a Chinese sentence, a " of two strokes or a
      *  low quote „. */
     private List<Rectangle> lineRectanglesWithSigns(List<Line> lines,
-                                                    List<Rectangle> marks,
+                                                    List<Rectangle> sortedMarks,
                                                     int medianGlyphHeight) {
         List<Rectangle> lineRectangles =
                 new ArrayList<>(lines.stream().map(Line::rectangle).toList());
         boolean[] lineIsRow = new boolean[lines.size()];
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++)
             lineIsRow[lineIndex] = lines.get(lineIndex).isRow();
-        List<Rectangle> sortedMarks = new ArrayList<>(marks);
-        sortedMarks.sort(Comparator.comparingInt(Rectangle::x));
         MarkLineFinder markLineFinder =
                 new MarkLineFinder(sortedMarks, List.copyOf(lineRectangles));
         boolean[] joined = new boolean[lines.size()];
@@ -1578,6 +1697,198 @@ public final class TextLineFinder {
         return rectangle.width() >= minimumLineWidth &&
                rectangle.height() >= minimumGlyphHeight &&
                rectangle.height() <= maximumGlyphHeight;
+    }
+
+    /** Adds the marks near no line, and the corner marks of a border, to farMarks. */
+    private static List<Rectangle> lineRectanglesWithMarks(List<Rectangle> markFreeLineRectangles,
+                                                           List<Rectangle> marks,
+                                                           List<Rectangle> farMarks) {
+        List<Rectangle> lineRectangles = new ArrayList<>(markFreeLineRectangles);
+        List<List<Rectangle>> marksByLineIndex = markFreeLineRectangles.stream()
+                .<List<Rectangle>>map(lineRectangle -> new ArrayList<>())
+                .toList();
+        for (Rectangle mark : marks) {
+            int nearLineIndex = nearLineIndex(mark, lineRectangles);
+            if (nearLineIndex < 0)
+                farMarks.add(mark);
+            else {
+                lineRectangles.set(nearLineIndex,
+                        Rectangle.union(List.of(lineRectangles.get(nearLineIndex), mark)));
+                marksByLineIndex.get(nearLineIndex).add(mark);
+            }
+        }
+        boolean[] borderPieceLines = new boolean[lineRectangles.size()];
+        for (List<Integer> rowLineIndexes : rowLineIndexes(markFreeLineRectangles)) {
+            Rectangle row = Rectangle.union(
+                    rowLineIndexes.stream().map(markFreeLineRectangles::get).toList());
+            if (!hasBorderCornerMarks(row, marks) ||
+                hasOtherLineBeside(row, rowLineIndexes, markFreeLineRectangles))
+                continue;
+            for (int i = 0; i < lineRectangles.size(); i++)
+                if (isBorderPieceLine(markFreeLineRectangles.get(i), row))
+                    borderPieceLines[i] = true;
+            for (int i : rowLineIndexes) {
+                List<Rectangle> cornerMarks = marksByLineIndex.get(i).stream()
+                        .filter(mark -> mark.x() + mark.width() <= row.x() ||
+                                        mark.x() >= row.x() + row.width())
+                        .toList();
+                if (cornerMarks.isEmpty())
+                    continue;
+                List<Rectangle> keptRectangles = new ArrayList<>(marksByLineIndex.get(i));
+                keptRectangles.removeAll(cornerMarks);
+                keptRectangles.add(markFreeLineRectangles.get(i));
+                lineRectangles.set(i, Rectangle.union(keptRectangles));
+                farMarks.addAll(cornerMarks);
+            }
+        }
+        return IntStream.range(0, lineRectangles.size())
+                        .filter(i -> !borderPieceLines[i])
+                        .mapToObj(lineRectangles::get)
+                        .toList();
+    }
+
+    /** A line as thin as a border can be a side of it, and is in no row. */
+    private static List<List<Integer>> rowLineIndexes(List<Rectangle> lineRectangles) {
+        Integer[] sortedIndexes =
+                IntStream.range(0, lineRectangles.size())
+                         .filter(i -> lineRectangles.get(i).width() > borderThickness)
+                         .boxed()
+                         .toArray(Integer[]::new);
+        Arrays.sort(sortedIndexes, Comparator.comparingInt(i -> lineRectangles.get(i).x()));
+        int[] parent = IntStream.range(0, lineRectangles.size()).toArray();
+        for (int i = 0; i < sortedIndexes.length; i++) {
+            Rectangle lineRectangle = lineRectangles.get(sortedIndexes[i]);
+            for (int j = i + 1; j < sortedIndexes.length &&
+                                lineRectangles.get(sortedIndexes[j]).x() <=
+                                lineRectangle.x() + lineRectangle.width() +
+                                maximumWordGapToRowHeightRatio * lineRectangle.height(); j++)
+                if (inOneRow(lineRectangle, lineRectangles.get(sortedIndexes[j])))
+                    union(parent, sortedIndexes[i], sortedIndexes[j]);
+        }
+        return groups(IntStream.range(0, lineRectangles.size()).boxed().toList(), parent)
+                .stream()
+                .filter(row -> lineRectangles.get(row.getFirst()).width() > borderThickness)
+                .toList();
+    }
+
+    /** A border whose edges the ink detector misses leaves the marks of its corners. */
+    private static boolean hasBorderCornerMarks(Rectangle row, List<Rectangle> marks) {
+        if (row.height() < minimumBorderHeight)
+            return false;
+        List<Rectangle> leftMarks = new ArrayList<>(), rightMarks = new ArrayList<>();
+        int rowRight = row.x() + row.width(), rowBottom = row.y() + row.height();
+        for (Rectangle mark : marks) {
+            if (mark.y() + mark.height() < row.y() - row.height() ||
+                mark.y() > rowBottom + row.height())
+                continue;
+            if (mark.x() + mark.width() <= row.x() &&
+                mark.x() + mark.width() >= row.x() - row.height())
+                leftMarks.add(mark);
+            else if (mark.x() >= rowRight && mark.x() <= rowRight + row.height())
+                rightMarks.add(mark);
+        }
+        if (leftMarks.isEmpty() || rightMarks.isEmpty())
+            return false;
+        Comparator<Rectangle> byTop = Comparator.comparingInt(Rectangle::y);
+        Comparator<Rectangle> byBottom = Comparator.comparingInt(mark -> mark.y() + mark.height());
+        Rectangle leftTop = leftMarks.stream().min(byTop).orElseThrow();
+        Rectangle rightTop = rightMarks.stream().min(byTop).orElseThrow();
+        Rectangle leftBottom = leftMarks.stream().max(byBottom).orElseThrow();
+        Rectangle rightBottom = rightMarks.stream().max(byBottom).orElseThrow();
+        return isClearCorner(leftTop, row, true, true) &&
+               isClearCorner(rightTop, row, false, true) &&
+               Math.abs(leftTop.y() - rightTop.y()) <= InkDetector.strokeWidth ||
+               isClearCorner(leftBottom, row, true, false) &&
+               isClearCorner(rightBottom, row, false, false) &&
+               Math.abs(leftBottom.y() + leftBottom.height() -
+                        (rightBottom.y() + rightBottom.height())) <= InkDetector.strokeWidth;
+    }
+
+    /** The corner of a border stands off the row, and the piece of a small letter does not. */
+    private static boolean isClearCorner(Rectangle mark, Rectangle row, boolean onLeft,
+                                         boolean above) {
+        int rowBottom = row.y() + row.height(), markBottom = mark.y() + mark.height();
+        int yGap = above ? row.y() - markBottom : mark.y() - rowBottom;
+        int xGap = onLeft ? row.x() - (mark.x() + mark.width()) :
+                mark.x() - (row.x() + row.width());
+        return (above ? mark.y() < row.y() : markBottom > rowBottom) &&
+               (yGap > InkDetector.strokeWidth || xGap > InkDetector.strokeWidth);
+    }
+
+    /** With another line beside it, the marks beside the row are no corners of a border. */
+    private static boolean hasOtherLineBeside(Rectangle row, List<Integer> rowLineIndexes,
+                                              List<Rectangle> lineRectangles) {
+        return IntStream.range(0, lineRectangles.size())
+                        .anyMatch(i -> !rowLineIndexes.contains(i) &&
+                                       !isBorderPieceLine(lineRectangles.get(i), row) &&
+                                       isBeside(lineRectangles.get(i), row));
+    }
+
+    private static boolean isBorderPieceLine(Rectangle lineRectangle, Rectangle row) {
+        return isAtCorner(lineRectangle, row) ||
+               lineRectangle.width() <= borderThickness && isBeside(lineRectangle, row);
+    }
+
+    private static boolean isBeside(Rectangle rectangle, Rectangle row) {
+        int rowRight = row.x() + row.width(), right = rectangle.x() + rectangle.width();
+        int reach = row.height() + InkDetector.strokeWidth;
+        return rectangle.y() < row.y() + 2 * row.height() &&
+               rectangle.y() + rectangle.height() > row.y() - row.height() &&
+               (right >= row.x() - reach && rectangle.x() < row.x() ||
+                rectangle.x() <= rowRight + reach && right > rowRight);
+    }
+
+    private static boolean isAtCorner(Rectangle rectangle, Rectangle row) {
+        int rowRight = row.x() + row.width(), rowBottom = row.y() + row.height();
+        double centerY = rectangle.y() + rectangle.height() / 2d;
+        return rectangle.height() < row.height() &&
+               (rectangle.x() + rectangle.width() <= row.x() &&
+                rectangle.x() >= row.x() - row.height() ||
+                rectangle.x() >= rowRight &&
+                rectangle.x() + rectangle.width() <= rowRight + row.height()) &&
+               (centerY < row.y() || centerY >= rowBottom) &&
+               rectangle.y() >= row.y() - row.height() &&
+               rectangle.y() + rectangle.height() <= rowBottom + row.height();
+    }
+
+    /** Null if the line holds nothing but sides of borders. */
+    private static Line withoutBorderSides(Line line, List<Rectangle> sortedMarks) {
+        List<Glyph> glyphs = new ArrayList<>(line.glyphs());
+        glyphs.sort(Comparator.comparingInt(glyph -> glyph.rectangle().x()));
+        while (!glyphs.isEmpty() && isBorderSide(glyphs.getFirst().rectangle(), sortedMarks))
+            glyphs.removeFirst();
+        while (!glyphs.isEmpty() && isBorderSide(glyphs.getLast().rectangle(), sortedMarks))
+            glyphs.removeLast();
+        if (glyphs.isEmpty())
+            return null;
+        return glyphs.size() == line.glyphs().size() ? line : Line.of(glyphs);
+    }
+
+    private static boolean isBorderSide(Rectangle bar, List<Rectangle> sortedMarks) {
+        return bar.width() <= maximumBarWidth && bar.height() >= minimumBorderHeight &&
+               (hasCornerMarksBeside(bar, true, sortedMarks) ||
+                hasCornerMarksBeside(bar, false, sortedMarks));
+    }
+
+    private static boolean hasCornerMarksBeside(Rectangle bar, boolean onRight,
+                                                List<Rectangle> sortedMarks) {
+        int reach = bar.height() / 2;
+        int barRight = bar.x() + bar.width(), barBottom = bar.y() + bar.height();
+        int from = onRight ? barRight : bar.x() - reach, to = onRight ? barRight + reach : bar.x();
+        boolean markOver = false, markUnder = false;
+        for (int i = RecognizedText.firstIndexFailing(sortedMarks.size(),
+                     index -> sortedMarks.get(index).x() < from);
+             i < sortedMarks.size() && sortedMarks.get(i).x() < to; i++) {
+            Rectangle mark = sortedMarks.get(i);
+            if (mark.x() + mark.width() > to)
+                continue;
+            int markBottom = mark.y() + mark.height();
+            if (markBottom <= bar.y() + 1 && markBottom >= bar.y() - reach)
+                markOver = true;
+            if (mark.y() >= barBottom - 1 && mark.y() <= barBottom + reach)
+                markUnder = true;
+        }
+        return markOver && markUnder;
     }
 
     /** -1 if no line is near the mark. */

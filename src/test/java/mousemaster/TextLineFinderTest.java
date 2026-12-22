@@ -381,6 +381,113 @@ class TextLineFinderTest {
         assertEquals(List.of(), lineDivisions);
     }
 
+    @Test
+    void theEdgesAndSidesOfAButtonWhoseCornersFadedAreNotLetters() {
+        fill(26, 20, 148, 1);
+        fill(26, 50, 148, 1);
+        fill(20, 26, 1, 19);
+        fill(179, 26, 1, 19);
+        for (int x = 40; x <= 150; x += 11)
+            letter(x, 30, 9, 13);
+        assertEquals(List.of(new Rectangle(40, 30, 119, 13)), linesFromTop());
+    }
+
+    @Test
+    void theSidesOfAButtonWithoutEdgesAreNotLetters() {
+        fill(30, 26, 1, 19);
+        fill(168, 26, 1, 19);
+        for (int x : new int[]{31, 165})
+            for (int y : new int[]{23, 46})
+                fill(x, y, 2, 2);
+        for (int x = 40; x <= 150; x += 11)
+            letter(x, 30, 9, 13);
+        assertEquals(List.of(new Rectangle(40, 30, 119, 13)), linesFromTop());
+    }
+
+    @Test
+    void theCornersOfAButtonWithoutEdgesAndSidesDoNotJoinItsLabel() {
+        for (int x = 40; x <= 150; x += 11)
+            letter(x, 30, 9, 13);
+        for (int[] corner : new int[][]{{35, 25}, {33, 23}, {162, 25}, {164, 23},
+                                         {35, 46}, {33, 48}, {162, 46}, {164, 48}})
+            fill(corner[0], corner[1], 2, 2);
+        assertEquals(List.of(new Rectangle(40, 30, 119, 13)), linesFromTop());
+    }
+
+    @Test
+    void aLetterJustAfterTheEndsOfTwoRulesStaysInItsLine() {
+        fill(20, 20, 120, 1);
+        fill(20, 50, 120, 1);
+        for (int x = 30; x <= 118; x += 11)
+            letter(x, 30, 9, 13);
+        fill(143, 24, 2, 13);
+        assertTrue(linesFromTop().stream().anyMatch(line -> line.contains(143, 30)));
+    }
+
+    @Test
+    void aLetterFarAfterTheEndsOfTwoRulesStaysALetter() {
+        fill(20, 20, 120, 1);
+        fill(20, 60, 120, 1);
+        for (int x = 30; x <= 118; x += 11)
+            letter(x, 30, 9, 13);
+        letter(150, 24, 9, 13);
+        assertTrue(linesFromTop().stream().anyMatch(line -> line.contains(154, 30)));
+    }
+
+    @Test
+    void theQuotesAroundAWordAreInItsLine() {
+        for (int x = 40; x <= 150; x += 11)
+            letter(x, 30, 9, 13);
+        for (int x : new int[]{34, 37, 160, 163})
+            fill(x, 28, 2, 4);
+        assertEquals(List.of(new Rectangle(34, 28, 131, 15)), linesFromTop());
+    }
+
+    @Test
+    void theMarksBesideALineWithAnotherLineBesideItStayInTheLine() {
+        for (int x = 40; x <= 150; x += 11)
+            letter(x, 30, 9, 13);
+        for (int[] corner : new int[][]{{35, 25}, {33, 23}, {162, 25}, {164, 23},
+                                         {35, 46}, {33, 48}, {162, 46}, {164, 48}})
+            fill(corner[0], corner[1], 2, 2);
+        letter(172, 52, 9, 10);
+        letter(183, 52, 9, 10);
+        assertTrue(linesFromTop().getFirst().contains(33, 23));
+    }
+
+    @Test
+    void aRowOverAStripFarWiderThanTallIsALineOfItsOwn() {
+        fill(2, 49, 196, 2);
+        fill(2, 59, 196, 2);
+        fill(2, 49, 2, 12);
+        fill(196, 49, 2, 12);
+        for (int x = 20; x <= 146; x += 9)
+            letter(x, 40, 6, 6);
+        assertTrue(linesFromTop().contains(new Rectangle(20, 40, 132, 6)));
+    }
+
+    @Test
+    void aRowOnTheEdgeOfAStripFarWiderThanTallIsALineOfItsLetters() {
+        fill(2, 40, 196, 2);
+        fill(2, 40, 2, 12);
+        fill(196, 40, 2, 12);
+        for (int x = 20; x <= 104; x += 12)
+            letter(x, 47, 10, 10);
+        assertEquals(List.of(new Rectangle(20, 47, 94, 10)), linesFromTop());
+    }
+
+    @Test
+    void theAccentsOverAWordWhoseLettersTouchAreInItsLine() {
+        for (int x = 20; x <= 56; x += 12)
+            letter(x, 34, 10, 10);
+        for (int x = 72; x <= 180; x += 12)
+            letter(x, 34, 10, 10);
+        fill(72, 42, 118, 2);
+        for (int x = 75; x <= 183; x += 24)
+            fill(x, 26, 4, 6);
+        assertEquals(List.of(new Rectangle(20, 26, 170, 18)), linesFromTop());
+    }
+
     private List<Rectangle> signs() {
         List<Rectangle> signRectangles = new ArrayList<>();
         TextLineFinder.lines(rgb, width, height, signRectangles, new ArrayList<>());
