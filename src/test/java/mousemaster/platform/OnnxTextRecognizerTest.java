@@ -451,6 +451,45 @@ class OnnxTextRecognizerTest {
                 words.toString());
     }
 
+    @Test
+    void aNarrowSpaceThatTheModelDoesNotReadDividesTheWords() throws IOException {
+        List<String> words = words("word-gaps", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(
+                List.of("36", "KB", "2.4", "MB", "Smart", "TVS", "13", "min")), words.toString());
+    }
+
+    @Test
+    void aWordOfLetterSpacedCapitalsIsOneWord() throws IOException {
+        List<String> words = words("word-gap-guards", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("DIRECTOR", "WELCOME")), words.toString());
+    }
+
+    /** DIRECTOR at 13 px with 0.1 em of letter spacing. */
+    @Test
+    void aSmallWordOfLetterSpacedCapitalsIsOneWord() throws IOException {
+        assertEquals(List.of("DIRECTOR"), words("word-gap-small-capitals", 1, OcrEngine.FAST));
+    }
+
+    @Test
+    void aWordOfALineWithNarrowSpacesIsOneWord() throws IOException {
+        List<String> words = words("word-gap-guards", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("2.4", "MB", "fifty", "first", "flags")),
+                words.toString());
+    }
+
+    @Test
+    void aNumberIsOneWord() throws IOException {
+        List<String> words = words("word-gap-guards", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("1", "of", "11", "13", "min", "106,930")),
+                words.toString());
+    }
+
+    @Test
+    void aJapaneseWordIsOneWord() throws IOException {
+        List<String> words = words("word-gap-guards", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("ユーティリティ", "アクセスを遮断しました")), words.toString());
+    }
+
     /** Persian sentences with Persian digits at 100%. */
     @Test
     void aPersianLineHasPersianDigits() throws IOException {

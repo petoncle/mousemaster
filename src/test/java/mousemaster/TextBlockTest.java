@@ -10,7 +10,9 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextBlockTest {
 
@@ -234,7 +236,27 @@ class TextBlockTest {
                 characterRectangles(new Word("abcd", new Rectangle(0, 0, 36, 20), List.of())));
     }
 
-    /** The faint edge of the next glyph, just after the word: c keeps its rectangle. */
+    /** An i read with the width of an average letter, up to the ink of the words on each side. */
+    @Test
+    void aNarrowLetterHasTheRectangleOfItsInk() {
+        fill(Color.BLACK, 0, 2, 47, 16);
+        fill(Color.BLACK, 50, 2, 3, 16);
+        fill(Color.BLACK, 57, 2, 40, 16);
+        Word word = blockWord(new Word("i", new Rectangle(46, 0, 12, 20),
+                List.of(new Rectangle(50, 0, 3, 20))));
+        assertEquals(new Rectangle(50, 0, 3, 20), word.rectangle());
+    }
+
+    @Test
+    void aLetterThatTouchesTheNextWordStaysInTheWord() {
+        fill(Color.BLACK, 10, 2, 6, 16);
+        fill(Color.BLACK, 20, 2, 40, 16);
+        Rectangle wordRectangle = blockWord(new Word("ab", new Rectangle(10, 0, 18, 20),
+                List.of(new Rectangle(10, 0, 6, 20), new Rectangle(20, 0, 6, 20)))).rectangle();
+        assertTrue(wordRectangle.x() + wordRectangle.width() >= 26, wordRectangle.toString());
+    }
+
+    /** The faint edge of the next glyph, just after the word. */
     @Test
     void theFaintEdgeOfTheNextGlyphIsNoInkOfTheWord() {
         fill(Color.BLACK, 0, 2, 6, 16);
@@ -242,8 +264,8 @@ class TextBlockTest {
         fill(Color.BLACK, 16, 2, 6, 16);
         fill(new Color(192, 192, 192), 26, 2, 1, 16);
         Word word = blockWord(new Word("abc", new Rectangle(0, 0, 26, 20), List.of()));
-        assertEquals(new Rectangle(0, 0, 26, 20), word.rectangle());
-        assertEquals(new Rectangle(15, 0, 11, 20), word.characterRectangles().getLast());
+        assertEquals(new Rectangle(0, 0, 22, 20), word.rectangle());
+        assertEquals(new Rectangle(15, 0, 7, 20), word.characterRectangles().getLast());
     }
 
     /**
@@ -256,7 +278,7 @@ class TextBlockTest {
         fill(Color.BLACK, 10, 2, 6, 16);
         fill(Color.BLACK, 18, 2, 5, 16);
         assertEquals(List.of(new Rectangle(0, 0, 3, 20), new Rectangle(3, 0, 7, 20),
-                        new Rectangle(10, 0, 7, 20), new Rectangle(17, 0, 7, 20)),
+                        new Rectangle(10, 0, 7, 20), new Rectangle(17, 0, 6, 20)),
                 characterRectangles(new Word("X_De", new Rectangle(0, 0, 24, 20),
                         List.of(new Rectangle(2, 0, 2, 20), new Rectangle(6, 0, 1, 20),
                                 new Rectangle(12, 0, 2, 20), new Rectangle(20, 0, 1, 20)))));
@@ -300,6 +322,25 @@ class TextBlockTest {
         assertEquals(word.rectangle(), TextBlock.blocks(List.of(List.of(word)), capture)
                                                 .getFirst().lines().getFirst().getFirst()
                                                 .rectangle());
+    }
+
+    /** A faint gray column is blank, and a column with one dark pixel in its last row is not. */
+    @Test
+    void aColumnIsBlankWhenAllItsPixelsHaveTheBackgroundColor() {
+        fill(Color.BLACK, 2, 5, 2, 10);
+        fill(new Color(0xF0, 0xF0, 0xF0), 6, 5, 1, 10);
+        fill(new Color(0xC0, 0xC0, 0xC0), 8, 5, 1, 10);
+        fill(Color.BLACK, 12, 19, 1, 1);
+        assertArrayEquals(new boolean[]{true, true, false, false, true, true, true, true, false,
+                        true, true, true, false, true},
+                TextBlock.blankColumns(capture(), new Rectangle(0, 0, 14, 20)));
+    }
+
+    @Test
+    void theColumnsStartAtTheLeftOfTheRectangle() {
+        fill(Color.BLACK, 9, 4, 1, 4);
+        assertArrayEquals(new boolean[]{true, false, true},
+                TextBlock.blankColumns(capture(), new Rectangle(8, 2, 3, 10)));
     }
 
     private void fill(Color color, int x, int y, int width, int height) {

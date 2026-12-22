@@ -251,9 +251,17 @@ public record TextBlock(List<List<Word>> lines) {
         while (inkRight < toX &&
                columnContrasts[inkRight - fromX] > minInkContrasts[inkRight - fromX])
             inkRight++;
+        // The recognizer can give a narrow letter, such as i, the width of an average letter.
+        int[] ownInk = ownInk(columnContrasts, fromX, toX, inkLeft, inkRight,
+                word.characterRectangles().isEmpty() ? null : Rectangle.union(
+                        word.characterRectangles().stream()
+                            .map(characterRectangle -> scaledRectangle(characterRectangle, capture))
+                            .toList()));
+        inkLeft = ownInk[0];
+        inkRight = ownInk[1];
         Rectangle desktopInkRectangle = capture.desktopRectangle(inkLeft, 0, inkRight, 0);
-        int left = inkLeft < wordRectangle.x() ? desktopInkRectangle.x() : word.rectangle().x();
-        int right = inkRight > wordRight ?
+        int left = inkLeft != wordRectangle.x() ? desktopInkRectangle.x() : word.rectangle().x();
+        int right = inkRight != wordRight ?
                 desktopInkRectangle.x() + desktopInkRectangle.width() :
                 word.rectangle().x() + word.rectangle().width();
         Word reachingWord = new Word(word.text(), new Rectangle(left, word.rectangle().y(),
@@ -264,6 +272,32 @@ public record TextBlock(List<List<Word>> lines) {
                 characterRectangles(reachingWord, reachingWordRectangle,
                         ink(reachingWordRectangle, columnContrasts, fromX, minInkContrasts),
                         columnContrasts, fromX, capture));
+    }
+
+    /** The left and right of the ink, without the ink of the words on each side. */
+    private static int[] ownInk(int[] columnContrasts, int fromX, int toX, int left, int right,
+                                Rectangle charactersRectangle) {
+        List<int[]> runs = new ArrayList<>();
+        for (int x = left; x < right; x++) {
+            if (columnContrasts[x - fromX] <= backgroundColorTolerance)
+                continue;
+            if (!runs.isEmpty() && runs.getLast()[1] == x)
+                runs.getLast()[1] = x + 1;
+            else
+                runs.add(new int[]{x, x + 1});
+        }
+        if (runs.isEmpty())
+            return new int[]{left, right};
+        int firstRunIndex = 0, lastRunIndex = runs.size() - 1;
+        if (charactersRectangle != null) {
+            if (lastRunIndex > firstRunIndex && runs.get(lastRunIndex)[1] == toX &&
+                runs.get(lastRunIndex)[0] >= charactersRectangle.x() + charactersRectangle.width())
+                lastRunIndex--;
+            if (lastRunIndex > firstRunIndex && runs.get(firstRunIndex)[0] == fromX &&
+                runs.get(firstRunIndex)[1] <= charactersRectangle.x())
+                firstRunIndex++;
+        }
+        return new int[]{runs.get(firstRunIndex)[0], runs.get(lastRunIndex)[1]};
     }
 
     /**
@@ -588,6 +622,14 @@ public record TextBlock(List<List<Word>> lines) {
 
     public static int backgroundColor(DesktopCapture capture, Rectangle rectangle) {
         return medianColor(edgeColors(capture, rectangle));
+    }
+
+    public static boolean[] blankColumns(DesktopCapture capture, Rectangle rectangle) {
+        int backgroundColor = backgroundColor(capture, rectangle);
+        boolean[] blankColumns = new boolean[rectangle.width()];
+        for (int x = rectangle.x(); x < rectangle.x() + rectangle.width(); x++)
+            blankColumns[x - rectangle.x()] = blankColumn(capture, rectangle, x, backgroundColor);
+        return blankColumns;
     }
 
     /** Whether the column x of the rectangle has only its background color. */

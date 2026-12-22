@@ -139,6 +139,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final double allowedCenterDistanceToLineHeightRatio = 0.25;
     private static final double allowedHeightDifferenceToLineHeightRatio = 0.2;
     private static final double defaultCharacterWidthToLineHeightRatio = 0.5;
+    private static final double minWordGapToLineHeightRatio = 0.2;
+    private static final double minWordGapToLineHeightRatioWithoutSpaces = 0.25;
+    private static final double minWordGapToMedianSpaceRatio = 0.8;
+    private static final double letterGapPercentile = 0.75;
+    private static final int minWordGapToLetterGapRatio = 2;
+    /** A narrow letter, as I, has wide gaps but no longer pitch. */
+    private static final double minWordPitchToLetterPitchRatio = 1.2;
 
     /** The lines of the text detection model have these margins around their ink, and the text
      *  recognition models were trained on such lines. */
@@ -1344,11 +1351,12 @@ public class OnnxTextRecognizer implements TextRecognizer {
             centers[index] = line.x() + (step + 0.5) * lineText.stepWidth();
         }
         double characterWidth = characterWidth(text, centers, line);
+        boolean[] unreadSpaces = unreadSpaces(capture, line, text, centers);
         List<Word> words = new ArrayList<>();
         int start = -1;
         for (int index = 0; index <= text.size(); index++) {
             boolean space = index == text.size() || text.get(index).isBlank();
-            if (space && start >= 0) {
+            if ((space || unreadSpaces[index]) && start >= 0) {
                 double left = Math.max(line.x(), centers[start] - characterWidth / 2);
                 double right = Math.min(line.x() + line.width(),
                         centers[index - 1] + characterWidth / 2);
@@ -1362,10 +1370,84 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                         lineText.stepWidth())));
                 start = -1;
             }
-            else if (!space && start < 0)
+            if (!space && start < 0)
                 start = index;
         }
         return words;
+    }
+
+    /** Whether there is a space before each character that the model did not read, as in 36 KB. */
+    private static boolean[] unreadSpaces(DesktopCapture capture, Rectangle line,
+                                          List<String> text, double[] centers) {
+        boolean[] unreadSpaces = new boolean[text.size() + 1];
+        boolean[] blankColumns = TextBlock.blankColumns(capture, line);
+        int[] gaps = new int[text.size()];
+        List<Integer> letterGaps = new ArrayList<>(), spaceGaps = new ArrayList<>();
+        List<Double> letterPitches = new ArrayList<>();
+        for (int index = 1; index < text.size(); index++) {
+            int previous = text.get(index - 1).isBlank() ? index - 2 : index - 1;
+            if (text.get(index).isBlank() || previous < 0 || text.get(previous).isBlank())
+                continue;
+            int gap = widestBlankRun(blankColumns, line, centers[previous], centers[index]);
+            if (previous < index - 1) {
+                if (gap > 0)
+                    spaceGaps.add(gap);
+            }
+            else {
+                gaps[index] = gap;
+                letterGaps.add(gap);
+                letterPitches.add(centers[index] - centers[index - 1]);
+            }
+        }
+        if (letterGaps.isEmpty())
+            return unreadSpaces;
+        letterGaps.sort(null);
+        spaceGaps.sort(null);
+        letterPitches.sort(null);
+        double letterPitch = letterPitches.get((letterPitches.size() - 1) / 2);
+        int letterGap = letterGaps.get((int) (letterGapPercentile * (letterGaps.size() - 1)));
+        double minGap = spaceGaps.isEmpty() ?
+                minWordGapToLineHeightRatioWithoutSpaces * line.height() :
+                Math.max(minWordGapToLineHeightRatio * line.height(),
+                        minWordGapToMedianSpaceRatio * spaceGaps.get((spaceGaps.size() - 1) / 2));
+        for (int index = 1; index < text.size(); index++) {
+            int previousCodePoint = text.get(index - 1).codePointAt(0);
+            int codePoint = text.get(index).codePointAt(0);
+            // Han, kana and Hangul have wide gaps inside words, and so has a 1 beside a digit.
+            unreadSpaces[index] = gaps[index] > minWordGapToLetterGapRatio * letterGap &&
+                                  gaps[index] >= minGap &&
+                                  centers[index] - centers[index - 1] >=
+                                  minWordPitchToLetterPitchRatio * letterPitch &&
+                                  Character.isLetterOrDigit(previousCodePoint) &&
+                                  Character.isLetterOrDigit(codePoint) &&
+                                  !(hasCjkWidth(text.get(index - 1)) &&
+                                    hasCjkWidth(text.get(index))) &&
+                                  !(Character.isDigit(previousCodePoint) &&
+                                    Character.isDigit(codePoint));
+        }
+        return unreadSpaces;
+    }
+
+    private static int widestBlankRun(boolean[] blankColumns, Rectangle line, double leftCenter,
+                                      double rightCenter) {
+        int widestRun = 0, run = 0;
+        for (int x = (int) Math.ceil(leftCenter);
+             x <= (int) Math.floor(rightCenter) && x < line.x() + line.width(); x++) {
+            run = blankColumns[x - line.x()] ? run + 1 : 0;
+            widestRun = Math.max(widestRun, run);
+        }
+        return widestRun;
+    }
+
+    private static boolean hasCjkWidth(String character) {
+        int codePoint = character.codePointAt(0);
+        Character.UnicodeScript script = Character.UnicodeScript.of(codePoint);
+        Character.UnicodeBlock block = Character.UnicodeBlock.of(codePoint);
+        return ScriptGroup.CJK.letterScripts.contains(script) ||
+               ScriptGroup.KOREAN.letterScripts.contains(script) ||
+               block == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION ||
+               block == Character.UnicodeBlock.KATAKANA ||
+               block == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS;
     }
 
     /** The model reads "_" in some wide gaps between words. A gap has only the background color
