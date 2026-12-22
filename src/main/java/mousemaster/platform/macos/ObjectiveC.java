@@ -46,8 +46,15 @@ public interface ObjectiveC extends Library {
     Pointer objc_msgSend(Pointer receiver, Pointer selector, Pointer first, Pointer second,
                          Pointer third);
 
+    Pointer objc_msgSend(Pointer receiver, Pointer selector, Pointer first, Pointer second,
+                         Pointer third, Pointer fourth);
+
     Pointer objc_msgSend(Pointer receiver, Pointer selector,
                          CoreGraphics.CGRect.ByValue argument);
+
+    /** An NSRange argument is passed as its location and its length. */
+    Pointer objc_msgSend(Pointer receiver, Pointer selector, long location, long length,
+                         Pointer argument);
 
     @Structure.FieldOrder({"width", "height"})
     class CGSize extends Structure {
@@ -97,9 +104,17 @@ public interface ObjectiveC extends Library {
         void callback(Pointer block, Pointer first, Pointer second);
     }
 
+    interface NotificationHandler extends Callback {
+        void callback(Pointer block, Pointer notification);
+    }
+
     interface FrameOutput extends Callback {
         void callback(Pointer self, Pointer selector, Pointer stream, Pointer sampleBuffer,
                       long type);
+    }
+
+    interface StreamStopHandler extends Callback {
+        void callback(Pointer self, Pointer selector, Pointer stream, Pointer error);
     }
 
     interface ReturningBoolean extends Library {
@@ -132,5 +147,16 @@ public interface ObjectiveC extends Library {
 
     /** Held: a block or a callback collected while a framework still calls it crashes. */
     List<Object> blocks = new ArrayList<>();
+
+    static String errorMessage(Pointer error) {
+        Pointer utf8String = INSTANCE.sel_registerName("UTF8String");
+        Pointer description = INSTANCE.objc_msgSend(error,
+                INSTANCE.sel_registerName("localizedDescription"));
+        Pointer domain = INSTANCE.objc_msgSend(error, INSTANCE.sel_registerName("domain"));
+        long code = Pointer.nativeValue(
+                INSTANCE.objc_msgSend(error, INSTANCE.sel_registerName("code")));
+        return INSTANCE.objc_msgSend(description, utf8String).getString(0) + " (" +
+               INSTANCE.objc_msgSend(domain, utf8String).getString(0) + " " + code + ")";
+    }
 
 }

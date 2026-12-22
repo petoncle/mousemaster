@@ -3,13 +3,13 @@ package mousemaster.platform.windows;
 import mousemaster.*;
 
 import com.sun.jna.platform.win32.BaseTSD;
-import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.platform.win32.WinUser;
 import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.*;
 
 public class WindowsKeyboardController implements KeyboardController {
@@ -23,6 +23,16 @@ public class WindowsKeyboardController implements KeyboardController {
      * "MMKB" = mousemaster keyboard
      */
     public static final long MOUSEMASTER_INJECTED_EVENT_SIGNATURE = 0x4D4D4B42L;
+
+    /**
+     * Whether a key event of the keyboard hook comes from mousemaster. Windows adds key events
+     * without the signature to the key events of a SendInput: for example, the VK_LCONTROL of
+     * AltGr to a VK_RMENU.
+     */
+    static boolean injectedByMousemaster(boolean injected, long extraInfo) {
+        return injected && (extraInfo == MOUSEMASTER_INJECTED_EVENT_SIGNATURE ||
+                            WindowsInput.sendInputRunning());
+    }
 
     /**
      * https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input
@@ -88,7 +98,7 @@ public class WindowsKeyboardController implements KeyboardController {
     private int ticksWaitingForAcknowledgment;
 
     @Override
-    public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
+    public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
         boolean sendInputQueueWasEmpty = sendInputQueue.isEmpty();
         for (ResolvedMacroMove move : moves)
             sendInputQueue.add(new SendInputMove(move, startRepeat));
@@ -258,7 +268,8 @@ public class WindowsKeyboardController implements KeyboardController {
             return;
         durationUntilNextKeyPressRepeat -= delta;
         if (durationUntilNextKeyPressRepeat <= 0) {
-            sendInputMoves(List.of(new ResolvedKeyMacroMove(pressedKeyToRepeat, true, MacroMoveDestination.OS)), false);
+            sendMovesInOrder(List.of(new ResolvedKeyMacroMove(pressedKeyToRepeat, true,
+                    MacroMoveDestination.OS)), false);
             durationUntilNextKeyPressRepeat = keyPressRepeatInterval;
         }
     }
@@ -299,20 +310,21 @@ public class WindowsKeyboardController implements KeyboardController {
                                     m.key(), false, m.destination()));
                         }
                     }
-                    sendInputKeys(batch, sendInputMove.startRepeat());
+                    sendKeysInOrder(batch, sendInputMove.startRepeat());
                     return true;
                 }
                 case StringMacroMove stringMove -> {
                     // No acknowledgment needed for Unicode events.
-                    sendInputString(stringMove.string());
+                    sendStringInOrder(stringMove.string());
                     // Continue processing the next queued move.
                 }
+                case CommandMacroMove commandMove -> {}
             }
         }
         return false;
     }
 
-    private void sendInputKeys(List<ResolvedKeyMacroMove> moves, boolean triggerKeyRepeating) {
+    private void sendKeysInOrder(List<ResolvedKeyMacroMove> moves, boolean triggerKeyRepeating) {
 //        triggerKeyRepeating = false;
         // Send a press event for the key to regurgitate.
         WinUser.INPUT[] pInputs =
@@ -333,12 +345,8 @@ public class WindowsKeyboardController implements KeyboardController {
             if (move.press()) {
                 if (triggerKeyRepeating) {
                     pressedKeyToRepeat = move.key();
-                    // The OS delay is 0 (250 ms) to 3 (1 s), and the OS speed is 0 (2.5 repeats
-                    // each second) to 31 (30 repeats each second).
-                    durationUntilNextKeyPressRepeat =
-                            (systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) * 0.25;
-                    keyPressRepeatInterval = 1 / (2.5 +
-                            systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) * 27.5 / 31);
+                    durationUntilNextKeyPressRepeat = keyRepeatDelay().toNanos() / 1e9;
+                    keyPressRepeatInterval = keyRepeatInterval().toNanos() / 1e9;
                     repeatStartedDuringCurrentTick = true;
                 }
             }
@@ -381,19 +389,26 @@ public class WindowsKeyboardController implements KeyboardController {
         }
         moveWaitingForKeyboardHookCallbackAcknowledgment = moves.getLast();
         ticksWaitingForAcknowledgment = 0;
-        WinDef.DWORD sendInput =
-                User32.INSTANCE.SendInput(new WinDef.DWORD(moves.size()), pInputs,
-                        pInputs[0].size());
+        WindowsInput.sendInOrder(pInputs);
     }
 
-    private static int systemParameter(int action) {
-        WinDef.DWORD[] value = {new WinDef.DWORD(0)};
-        ExtendedUser32.INSTANCE.SystemParametersInfoA(new WinDef.UINT(action),
-                new WinDef.UINT(0), value, new WinDef.UINT(0));
-        return value[0].intValue();
+    /** SPI_GETKEYBOARDDELAY goes from 0 (250 ms) to 3 (1 s). */
+    @Override
+    public Duration keyRepeatDelay() {
+        return Duration.ofMillis(
+                (ExtendedUser32.systemParameter(ExtendedUser32.SPI_GETKEYBOARDDELAY) + 1) *
+                250L);
     }
 
-    public void sendInputString(String string) {
+    /** SPI_GETKEYBOARDSPEED goes from 0 (2.5 repeats each second) to 31 (30). */
+    @Override
+    public Duration keyRepeatInterval() {
+        return Duration.ofNanos((long) (1e9 /
+                (2.5 + ExtendedUser32.systemParameter(ExtendedUser32.SPI_GETKEYBOARDSPEED) *
+                       27.5 / 31)));
+    }
+
+    public void sendStringInOrder(String string) {
         logger.trace("Sending input string: " + string);
         int inputCount = string.length() * 2; // down + up per character
         WinUser.INPUT[] pInputs =
@@ -421,24 +436,24 @@ public class WindowsKeyboardController implements KeyboardController {
             pInputs[upIndex].input.ki.dwExtraInfo =
                     new BaseTSD.ULONG_PTR(MOUSEMASTER_INJECTED_EVENT_SIGNATURE);
         }
-        User32.INSTANCE.SendInput(new WinDef.DWORD(inputCount), pInputs,
-                pInputs[0].size());
+        WindowsInput.sendInOrder(pInputs);
     }
 
-    public void sendInputKeyRelease(int virtualKeyCode, boolean extendedKey) {
+    public void sendKeyInOrder(int virtualKeyCode, int scanCode, boolean release,
+                               boolean extendedKey) {
         WinUser.INPUT[] pInputs =
                 (WinUser.INPUT[]) new WinUser.INPUT().toArray(1);
         pInputs[0].type = new WinDef.DWORD(WinUser.INPUT.INPUT_KEYBOARD);
         pInputs[0].input.setType(WinUser.KEYBDINPUT.class);
         pInputs[0].input.ki.wVk = new WinDef.WORD(virtualKeyCode);
-        int flags = WinUser.KEYBDINPUT.KEYEVENTF_KEYUP;
+        pInputs[0].input.ki.wScan = new WinDef.WORD(scanCode);
+        int flags = release ? WinUser.KEYBDINPUT.KEYEVENTF_KEYUP : 0;
         if (extendedKey)
             flags |= WinUser.KEYBDINPUT.KEYEVENTF_EXTENDEDKEY;
         pInputs[0].input.ki.dwFlags = new WinDef.DWORD(flags);
         pInputs[0].input.ki.dwExtraInfo =
                 new BaseTSD.ULONG_PTR(MOUSEMASTER_INJECTED_EVENT_SIGNATURE);
-        User32.INSTANCE.SendInput(new WinDef.DWORD(1), pInputs,
-                pInputs[0].size());
+        WindowsInput.sendInOrder(pInputs);
     }
 
 }

@@ -2,36 +2,21 @@ package mousemaster;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public record Macro(String name, MacroSequence output,
                     Map<String, AliasRemap<Key>> aliasRemapByAliasName,
                     Map<String, List<Key>> outputAliasAllKeys) {
 
-    /**
-     * The moves before the first move that is not a virtual key move. Their state is applied in
-     * the command batch, before the combo's other commands.
-     */
-    public List<KeyMacroMove> leadingVirtualKeyMoves(Set<Key> virtualKeys) {
-        if (virtualKeys.isEmpty())
-            return List.of();
-        List<KeyMacroMove> moves = new ArrayList<>();
-        for (MacroMove move : output.parallels().getFirst().moves()) {
-            if (!(move instanceof KeyMacroMove keyMove) ||
-                keyMove.destination() != MacroMoveDestination.COMBO_WATCHER ||
-                keyMove.keyOrAlias().isAlias() ||
-                !virtualKeys.contains(keyMove.keyOrAlias().key()))
-                break;
-            moves.add(keyMove);
-        }
-        return moves;
+    public boolean sendsToOs() {
+        return moves().anyMatch(move -> move.destination() == MacroMoveDestination.OS);
     }
 
-    public boolean sendsToOs() {
-        return output.parallels().stream()
-                     .flatMap(parallel -> parallel.moves().stream())
-                     .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
+    public Stream<MacroMove> moves() {
+        return output.parallels().stream().flatMap(parallel -> parallel.moves().stream());
     }
 
     /**
@@ -40,13 +25,18 @@ public record Macro(String name, MacroSequence output,
      * - #key = press key, send to ComboWatcher
      * - ~key = release key, send to ComboWatcher
      * - key (no prefix) = shorthand for #key ~key (press+release to ComboWatcher)
+     * - key-N = shorthand for #key wait-N ~key
      * - wait-N = wait N milliseconds
+     * - settle-M = wait until the screen area changes and is still again, at most M milliseconds
+     * - settle-N-M = settle-M, but wait at least N milliseconds
      * - 'text' = send string to OS
+     * - @command = run the command, written as in a property after the mode name
      */
     public static Macro of(String name, String string,
                            Map<String, KeyAlias> keyAliases, KeyResolver keyResolver,
                            Map<String, AliasRemap<Key>> aliasRemapByAliasName,
-                           Map<String, List<Key>> outputAliasAllKeys) {
+                           Map<String, List<Key>> outputAliasAllKeys,
+                           Function<String, Command> parseCommand) {
         List<MacroParallel> parallels = new ArrayList<>();
         Duration parallelDuration;
         List<MacroMove> moves = new ArrayList<>();
@@ -56,26 +46,107 @@ public record Macro(String name, MacroSequence output,
                 moves.add(new StringMacroMove(parseUnicodeEscapes(content)));
                 continue;
             }
+            if (token.startsWith("@") && token.length() > 1) {
+                String commandName = token.substring(1);
+                moves.add(new CommandMacroMove(commandName, parseCommand.apply(commandName)));
+                continue;
+            }
             Matcher waitMatcher = Pattern.compile("wait-(\\d+)").matcher(token);
             if (waitMatcher.matches()) {
                 parallelDuration =
                         Duration.ofMillis(Integer.parseUnsignedInt(waitMatcher.group(1)));
-                parallels.add(new MacroParallel(moves, parallelDuration));
+                parallels.add(new MacroParallel(moves, null, parallelDuration));
                 moves = new ArrayList<>();
                 continue;
             }
+            Matcher settleMatcher = Pattern.compile("settle-(\\d+)(?:-(\\d+))?").matcher(token);
+            if (settleMatcher.matches()) {
+                Duration firstDuration =
+                        Duration.ofMillis(Integer.parseUnsignedInt(settleMatcher.group(1)));
+                parallels.add(settleMatcher.group(2) == null ?
+                        new MacroParallel(moves, Duration.ZERO, firstDuration) :
+                        new MacroParallel(moves, firstDuration, Duration.ofMillis(
+                                Integer.parseUnsignedInt(settleMatcher.group(2)))));
+                moves = new ArrayList<>();
+                continue;
+            }
+            Matcher heldTapMatcher = Pattern.compile("([^+\\-#~].*)-(\\d+)").matcher(token);
+            if (heldTapMatcher.matches()) {
+                String keyOrAliasName = heldTapMatcher.group(1);
+                moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false, true,
+                        MacroMoveDestination.MOUSEMASTER));
+                parallels.add(new MacroParallel(moves, null,
+                        Duration.ofMillis(Integer.parseUnsignedInt(heldTapMatcher.group(2)))));
+                moves = new ArrayList<>();
+                moves.add(parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, false,
+                        false, MacroMoveDestination.MOUSEMASTER));
+                continue;
+            }
             if (!token.matches("[+\\-#~].*")) {
-                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, true, MacroMoveDestination.COMBO_WATCHER));
-                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, false, MacroMoveDestination.COMBO_WATCHER));
+                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, true, MacroMoveDestination.MOUSEMASTER));
+                moves.add(parseKeyMacroMove(keyAliases, token, keyResolver, false, false, MacroMoveDestination.MOUSEMASTER));
             }
             else {
                 moves.add(parseKeyMacroMove(name, keyAliases, keyResolver, token));
             }
         }
         if (!moves.isEmpty())
-            parallels.add(new MacroParallel(moves, Duration.ZERO));
+            parallels.add(new MacroParallel(moves, null, Duration.ZERO));
         return new Macro(name, new MacroSequence(parallels), aliasRemapByAliasName,
                 outputAliasAllKeys);
+    }
+
+    public static String outputString(MacroSequence output) {
+        List<String> tokens = new ArrayList<>();
+        List<MacroParallel> parallels = output.parallels();
+        boolean releaseWritten = false;
+        for (int parallelIndex = 0; parallelIndex < parallels.size(); parallelIndex++) {
+            MacroParallel parallel = parallels.get(parallelIndex);
+            List<MacroMove> moves = parallel.moves();
+            List<MacroMove> nextParallelMoves = parallelIndex + 1 < parallels.size() ?
+                    parallels.get(parallelIndex + 1).moves() : List.of();
+            boolean heldTapWritten = false;
+            for (int moveIndex = releaseWritten ? 1 : 0; moveIndex < moves.size(); moveIndex++) {
+                MacroMove move = moves.get(moveIndex);
+                MacroMove nextMove = moveIndex + 1 < moves.size() ? moves.get(moveIndex + 1) : null;
+                if (move instanceof KeyMacroMove keyMove && isTap(keyMove, nextMove)) {
+                    tokens.add(keyMove.keyOrAlias().toString());
+                    moveIndex++;
+                }
+                else if (move instanceof KeyMacroMove keyMove && nextMove == null &&
+                         !parallel.settles() && !nextParallelMoves.isEmpty() &&
+                         isTap(keyMove, nextParallelMoves.getFirst())) {
+                    tokens.add(keyMove.keyOrAlias() + "-" + parallel.maxDuration().toMillis());
+                    heldTapWritten = true;
+                }
+                else
+                    tokens.add(switch (move) {
+                        case KeyMacroMove keyMove -> keyMove.toString();
+                        case StringMacroMove stringMove ->
+                                "'" + withUnicodeEscapes(stringMove.string()) + "'";
+                        case CommandMacroMove commandMove -> commandMove.toString();
+                    });
+            }
+            releaseWritten = heldTapWritten;
+            if (!heldTapWritten &&
+                (parallelIndex < parallels.size() - 1 || parallel.maxDuration().isPositive() ||
+                 parallel.settles()))
+                tokens.add(!parallel.settles() ? "wait-" + parallel.maxDuration().toMillis() :
+                           "settle-" + (parallel.minDuration().isPositive() ?
+                                   parallel.minDuration().toMillis() + "-" : "") +
+                           parallel.maxDuration().toMillis());
+        }
+        return String.join(" ", tokens);
+    }
+
+    private static boolean isTap(KeyMacroMove move, MacroMove nextMove) {
+        return nextMove instanceof KeyMacroMove nextKeyMove &&
+               move.destination() == MacroMoveDestination.MOUSEMASTER &&
+               nextKeyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
+               move.press() && !nextKeyMove.press() && !move.negated() &&
+               !nextKeyMove.negated() && nextKeyMove.keyOrAlias().equals(move.keyOrAlias()) &&
+               // A token that starts with ' is a string.
+               !move.keyOrAlias().toString().startsWith("'");
     }
 
     private static List<String> tokenize(String string) {
@@ -121,6 +192,21 @@ public record Macro(String name, MacroSequence output,
         return sb.toString();
     }
 
+    private static String withUnicodeEscapes(String string) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < string.length(); i++) {
+            char c = string.charAt(i);
+            boolean endsTheString = c == '\'';
+            boolean startsAnEscape =
+                    c == '\\' && i + 1 < string.length() && string.charAt(i + 1) == 'u';
+            if (endsTheString || startsAnEscape)
+                sb.append(String.format("\\u%04x", (int) c));
+            else
+                sb.append(c);
+        }
+        return sb.toString();
+    }
+
     private static KeyMacroMove parseKeyMacroMove(String name, Map<String, KeyAlias> keyAliases,
                                             KeyResolver keyResolver, String word) {
         Matcher moveMatcher = Pattern.compile("([+\\-#~])(!?)(.+)").matcher(word);
@@ -133,7 +219,7 @@ public record Macro(String name, MacroSequence output,
         boolean press = prefix.equals("+") || prefix.equals("#");
         MacroMoveDestination destination = (prefix.equals("+") || prefix.equals("-"))
                 ? MacroMoveDestination.OS
-                : MacroMoveDestination.COMBO_WATCHER;
+                : MacroMoveDestination.MOUSEMASTER;
         return parseKeyMacroMove(keyAliases, keyOrAliasName, keyResolver, negated,
                 press, destination);
     }
@@ -149,7 +235,7 @@ public record Macro(String name, MacroSequence output,
         else {
             if (keyResolver.isVirtual(keyOrAliasName))
                 // A virtual key has no OS side, so +/- and #/~ mean the same thing.
-                destination = MacroMoveDestination.COMBO_WATCHER;
+                destination = MacroMoveDestination.MOUSEMASTER;
             keyOrAlias = KeyOrAlias.ofKey(keyResolver.resolve(keyOrAliasName));
         }
         // A screen alias is a key alias of built-in keys, so an alias is checked key by key.
@@ -250,10 +336,12 @@ public record Macro(String name, MacroSequence output,
                         }
                     }
                     case StringMacroMove stringMove -> resolvedMoves.add(stringMove);
+                    case CommandMacroMove commandMove -> resolvedMoves.add(commandMove);
                 }
             }
             resolvedParallels.add(
-                    new ResolvedMacroParallel(resolvedMoves, parallel.duration()));
+                    new ResolvedMacroParallel(resolvedMoves, parallel.minDuration(),
+                            parallel.maxDuration()));
         }
         return new ResolvedMacro(name, new ResolvedMacroSequence(resolvedParallels));
     }

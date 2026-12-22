@@ -3,6 +3,7 @@ package mousemaster.platform;
 import mousemaster.Key;
 import mousemaster.ResolvedMacroMove;
 
+import java.time.Duration;
 import java.util.List;
 
 public interface KeyboardController {
@@ -11,7 +12,7 @@ public interface KeyboardController {
 
     void reset();
 
-    void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat);
+    void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat);
 
     void keyPressedNotEaten(Key key);
 
@@ -20,4 +21,8 @@ public interface KeyboardController {
     void recordEarlyReleaseForQueuedPress(Key key);
 
     void clearEarlyReleaseForQueuedPress(Key key);
+
+    Duration keyRepeatDelay();
+
+    Duration keyRepeatInterval();
 }

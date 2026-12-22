@@ -71,6 +71,13 @@ The layout above shows normal mode.
 - Suitable for multi-screen setups.
 - Exit with _esc_.
 
+## Vim Mode (_leftalt + v_)
+
+- Move a target over the text of the active window with vim keys. The mouse follows it.
+- See the [Vim mode guide](vim-mode.md) for the keys.
+- Switch to normal mode with _leftalt + c_. The mouse stays on the text.
+- Exit (to idle mode) with _esc_.
+
 ## Drag Mode (_v_ in normal mode)
 
 - Allow for selecting text and dragging objects around.

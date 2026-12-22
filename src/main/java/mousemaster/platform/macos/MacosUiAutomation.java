@@ -39,9 +39,9 @@ public class MacosUiAutomation implements UiAutomation {
         List<UiElement> elements = new ArrayList<>();
         List<Rectangle> covering = new ArrayList<>();
         for (MacosWindowList.OnScreenWindow window : MacosWindowList.onScreenWindows()) {
-            if (!window.bounds().intersection(area).isEmpty()) {
+            if (!window.rectangle().intersection(area).isEmpty()) {
                 for (Rectangle frame : MacosAccessibility.windowElementFrames(
-                        window.processId(), window.bounds())) {
+                        window.processId(), window.rectangle())) {
                     Rectangle cropped = frame.intersection(area);
                     if (cropped.width() <= 0 || cropped.height() <= 0 ||
                         covered(covering, cropped))
@@ -52,14 +52,14 @@ public class MacosUiAutomation implements UiAutomation {
                     elements.add(element);
                 }
             }
-            covering.add(window.bounds());
+            covering.add(window.rectangle());
         }
         return elements;
     }
 
-    private static boolean covered(List<Rectangle> covering, Rectangle element) {
-        for (Rectangle window : covering) {
-            if (window.intersection(element).equals(element))
+    private static boolean covered(List<Rectangle> covering, Rectangle elementRectangle) {
+        for (Rectangle windowRectangle : covering) {
+            if (windowRectangle.intersection(elementRectangle).equals(elementRectangle))
                 return true;
         }
         return false;

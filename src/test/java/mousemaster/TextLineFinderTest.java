@@ -1,0 +1,153 @@
+package mousemaster;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class TextLineFinderTest {
+
+    private static final int width = 200, height = 80;
+    private final byte[] rgb = new byte[width * height * 3];
+
+    TextLineFinderTest() {
+        Arrays.fill(rgb, (byte) 255);
+    }
+
+    @Test
+    void aMinusBeforeANumberIsInTheLineOfTheNumber() {
+        fill(50, 27, 12, 4);
+        for (int digit = 0; digit < 3; digit++)
+            fill(65 + 14 * digit, 16, 10, 26);
+        List<Rectangle> lines = TextLineFinder.lines(rgb, width, height);
+        assertEquals(1, lines.size());
+        assertEquals(50, lines.getFirst().x());
+    }
+
+    @Test
+    void aLetterOfTheNextLineUnderALetterStaysInItsLine() {
+        letter(20, 20, 10, 21);
+        // Two touching letters, with the tall letter of the next line close under them.
+        letter(32, 25, 32, 21);
+        letter(40, 52, 9, 13);
+        letter(66, 25, 30, 16);
+        letter(108, 19, 22, 22);
+        for (int x = 132; x <= 162; x += 15)
+            letter(x, 25, 13, 16);
+        for (int x : new int[]{18, 29, 51, 63, 75, 87, 99, 111})
+            letter(x, 55, 10, 10);
+        assertEquals(List.of(new Rectangle(20, 19, 155, 27), new Rectangle(18, 52, 103, 13)),
+                linesFromTop());
+    }
+
+    @Test
+    void aLetterOfTheNextLineUnderABracketStaysInItsLine() {
+        letter(20, 20, 10, 27);
+        for (int x = 32; x <= 102; x += 14)
+            letter(x, 29, 12, 15);
+        letter(116, 20, 10, 27);
+        letter(114, 55, 16, 12);
+        for (int x = 132; x <= 176; x += 11)
+            letter(x, 57, 9, 10);
+        assertEquals(List.of(new Rectangle(20, 21, 106, 26), new Rectangle(114, 55, 71, 12)),
+                linesFromTop());
+    }
+
+    @Test
+    void aButtonBeforeATextIsALineOfItsOwn() {
+        letter(20, 20, 36, 35);
+        fill(20, 53, 36, 2);
+        letter(26, 24, 27, 25);
+        fill(26, 47, 27, 2);
+        letter(31, 30, 14, 14);
+        letter(77, 31, 17, 13);
+        letter(95, 34, 8, 10);
+        letter(105, 31, 21, 13);
+        assertEquals(List.of(new Rectangle(20, 20, 36, 35), new Rectangle(77, 31, 49, 13)),
+                linesFromTop());
+    }
+
+    @Test
+    void aLetterUnderATallLetterAtALineEndStaysInTheLine() {
+        for (int x = 20; x <= 86; x += 11)
+            letter(x, 31, 9, 13);
+        fill(110, 22, 30, 2);
+        fill(138, 22, 2, 30);
+        letter(114, 31, 10, 13);
+        assertEquals(List.of(new Rectangle(110, 22, 30, 30), new Rectangle(20, 24, 120, 26)),
+                linesFromTop());
+    }
+
+    @Test
+    void aLetterThatTouchesTheEdgeOfAHighlightStaysInItsLine() {
+        for (int x = 20; x <= 64; x += 11)
+            letter(x, 31, 9, 13);
+        highlight(84, 26, 70, 23);
+        // The letters at the edges are taller than the letters between them, as in "Jonathan".
+        letter(84, 29, 9, 15);
+        letter(96, 34, 9, 10);
+        letter(108, 31, 9, 13);
+        letter(120, 34, 9, 10);
+        letter(132, 34, 9, 10);
+        letter(145, 29, 9, 15);
+        assertEquals(List.of(new Rectangle(20, 29, 134, 15)), linesFromTop());
+    }
+
+    @Test
+    void aBarAtTheEdgeOfAHighlightIsNotALetter() {
+        for (int x = 20; x <= 64; x += 11)
+            letter(x, 31, 9, 13);
+        highlight(84, 26, 70, 23);
+        fill(84, 26, 2, 23);
+        for (int x : new int[]{90, 102, 114, 126, 145})
+            letter(x, 31, 9, 13);
+        assertEquals(List.of(new Rectangle(20, 31, 134, 13)), linesFromTop());
+    }
+
+    @Test
+    void aPictureAtTheEdgeOfACardIsNotALetter() {
+        highlight(60, 10, 90, 44);
+        letter(66, 16, 24, 32);
+        for (int x : new int[]{96, 108, 120}) {
+            letter(x, 16, 9, 10);
+            letter(x, 36, 9, 10);
+        }
+        Rectangle picture = new Rectangle(140, 28, 10, 6);
+        fill(picture.x(), picture.y(), picture.width(), picture.height());
+        assertTrue(linesFromTop().stream()
+                                 .allMatch(line -> line.intersection(picture).isEmpty()));
+    }
+
+    private List<Rectangle> linesFromTop() {
+        return TextLineFinder.lines(rgb, width, height)
+                             .stream()
+                             .sorted(Comparator.comparingInt(Rectangle::y))
+                             .toList();
+    }
+
+    /** Thin strokes, as letters have: the inside of a large filled shape reads as background. */
+    private void letter(int x, int y, int letterWidth, int letterHeight) {
+        fill(x, y, 2, letterHeight);
+        fill(x + letterWidth - 2, y, 2, letterHeight);
+        fill(x, y, letterWidth, 2);
+    }
+
+    /** The yellow of a search highlight, with no border. */
+    private void highlight(int x, int y, int highlightWidth, int highlightHeight) {
+        for (int row = y; row < y + highlightHeight; row++)
+            for (int column = x; column < x + highlightWidth; column++) {
+                rgb[(row * width + column) * 3 + 1] = (byte) 226;
+                rgb[(row * width + column) * 3 + 2] = (byte) 147;
+            }
+    }
+
+    private void fill(int x, int y, int fillWidth, int fillHeight) {
+        for (int row = y; row < y + fillHeight; row++)
+            Arrays.fill(rgb, (row * width + x) * 3, (row * width + x + fillWidth) * 3, (byte) 0);
+    }
+
+}

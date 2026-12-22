@@ -25,7 +25,7 @@ class PreconditionOnlyMutationTest {
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");
         Clock clock = Instant::now;
@@ -43,14 +43,37 @@ class PreconditionOnlyMutationTest {
             }
         }
         HintManager hintManager =
-                new HintManager(Map.of(), null, null, null, null, noApp,
-                        new KeyRedactor(KeyRedaction.NONE), null) {
+                new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
+                        null, null, null, null, noApp,
+                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                        new AnimationPlayer(Map.of())) {
                     @Override
                     public boolean targetMoving() {
                         return false;
                     }
+
+                    @Override
+                    public boolean darkTheme() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean matchPatternEmpty() {
+                        return false;
+                    }
                 };
-        comboWatcher = new ComboWatcher(null, hintManager, noApp, null, clock,
+        CommandRunner commandRunner = new CommandRunner(null, null, null) {
+            @Override
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
+            public boolean macroRunning() {
+                return false;
+            }
+        };
+        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, clock,
                 unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),
@@ -113,6 +136,16 @@ class PreconditionOnlyMutationTest {
 
     private void setMouseAndKeyboardKeys(MouseState mouseState) {
         comboWatcher.updateBuiltInVirtualKeys(mouseState, new KeyboardState(null) {
+            @Override
+            public Set<String> recordingRegisterNames() {
+                return Set.of();
+            }
+
+            @Override
+            public boolean registerPlayRunning() {
+                return false;
+            }
+
             @Override
             public boolean pressingUnhandledKeyInCurrentMode() {
                 return false;

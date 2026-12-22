@@ -9,18 +9,25 @@ import io.qt.gui.QScreen;
 import mousemaster.Point;
 import mousemaster.ScreenManager;
 import mousemaster.platform.MouseController;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 public class MacosMouseController implements MouseController {
 
+    private static final Logger logger = LoggerFactory.getLogger(MacosMouseController.class);
+
     private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
     private static final Pointer doubleClickInterval =
             objectiveC.sel_registerName("doubleClickInterval");
+    private static final int ownProcessId = (int) ProcessHandle.current().pid();
 
     private final CoreGraphics coreGraphics = CoreGraphics.INSTANCE;
     private final Set<Integer> pressedButtons = new LinkedHashSet<>();
+    private final CoreGraphics.EventTapCallback moveHookCallback = this::moveHookCallback;
+    private final Pointer moveHook;
     private QPoint movedTo;
     private QPoint movedToPoint;
     private int lastPressedButton;
@@ -28,11 +35,51 @@ public class MacosMouseController implements MouseController {
     private long lastPressMillis;
     private int clickState;
 
+    public MacosMouseController() {
+        moveHook = coreGraphics.CGEventTapCreate(CoreGraphics.sessionEventTap,
+                CoreGraphics.headInsertEventTap, CoreGraphics.eventTapOptionListenOnly,
+                1L << CoreGraphics.mouseMoved | 1L << CoreGraphics.leftMouseDragged |
+                1L << CoreGraphics.rightMouseDragged | 1L << CoreGraphics.otherMouseDragged,
+                moveHookCallback, null);
+        if (moveHook == null) {
+            logger.info("Unable to see the moves of the pointer by the user and other apps");
+            return;
+        }
+        CoreFoundation coreFoundation = CoreFoundation.INSTANCE;
+        coreFoundation.CFRunLoopAddSource(coreFoundation.CFRunLoopGetMain(),
+                coreFoundation.CFMachPortCreateRunLoopSource(null, moveHook, 0),
+                CoreFoundation.runLoopCommonModes);
+    }
+
     /** The pointer only goes to whole points, every other pixel of a 2x screen: while it stays
      *  where mousemaster put it, it is on the pixel it was put on. */
     public QPoint findMousePosition() {
         QPoint position = QCursor.pos();
-        return position.equals(movedToPoint) ? movedTo : MacosScreens.pixelPoint(position);
+        return movedByOther(position) ? MacosScreens.pixelPoint(position) : movedTo;
+    }
+
+    /**
+     * A move event that mousemaster posted can reach macOS after a later warp, and take the
+     * pointer back for a moment. With the hook, only the moves of the user and of other apps
+     * count.
+     */
+    private boolean movedByOther(QPoint position) {
+        return movedToPoint == null || moveHook == null && !position.equals(movedToPoint);
+    }
+
+    /** Called on the loop thread, while Qt processes events. */
+    private Pointer moveHookCallback(Pointer proxy, int type, Pointer event, Pointer userInfo) {
+        boolean disabled = type == CoreGraphics.eventTapDisabledByTimeout ||
+                           type == CoreGraphics.eventTapDisabledByUserInput;
+        if (disabled)
+            coreGraphics.CGEventTapEnable(moveHook, true);
+        // A disabled hook can have missed a move.
+        if (disabled || coreGraphics.CGEventGetIntegerValueField(event,
+                CoreGraphics.eventSourceUnixProcessId) != ownProcessId) {
+            movedTo = null;
+            movedToPoint = null;
+        }
+        return event;
     }
 
     /**
@@ -151,7 +198,8 @@ public class MacosMouseController implements MouseController {
     }
 
     private void button(int type, int button, boolean press) {
-        QPoint position = QCursor.pos();
+        QPoint pointerPosition = QCursor.pos();
+        QPoint position = movedByOther(pointerPosition) ? pointerPosition : movedToPoint;
         if (press) {
             pressedButtons.add(button);
             long pressMillis = System.currentTimeMillis();
@@ -183,6 +231,16 @@ public class MacosMouseController implements MouseController {
     @Override
     public void wheelVerticallyBy(boolean forward, double delta) {
         wheelBy(forward ? -(int) delta : (int) delta, 0);
+    }
+
+    @Override
+    public int wheelScrollLineCount() {
+        return 0;
+    }
+
+    @Override
+    public boolean scrollUnitIsPixel() {
+        return true;
     }
 
     /** Wheel 1 is the vertical axis and wheel 2 the horizontal one, and both grow the

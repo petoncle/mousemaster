@@ -41,10 +41,12 @@ class HintCommandFromAWaitTest {
         ModeMap modeMap = configuration.modeMap();
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        HintManager hintManager = new HintManager(Map.of(), screenManager,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), null, () -> new App("test.exe"),
-                new KeyRedactor(KeyRedaction.NONE), null);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                new AnimationPlayer(Map.of()));
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
         for (Mode mode : modeMap.modes()) {
@@ -67,10 +69,11 @@ class HintCommandFromAWaitTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
                 switch (command) {
-                    case Command.SelectHintKey c -> hintManager.selectHintKey(eventKey);
+                    case Command.SelectHintKey c ->
+                            hintManager.selectHintKey(comboCompletingKeyEvent.key());
                     case Command.DeselectAllHintKeys c -> hintManager.deselectAllHintKeys();
                     case Command.SwitchMode switchMode ->
                             comboWatcher[0].modeChanged(modeMap.get(switchMode.modeName()));

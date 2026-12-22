@@ -63,12 +63,13 @@ active layout, so switching between UK QWERTY and FR AZERTY keeps every combo un
 
 ## The mode map
 
-Only idle and normal mode are pushed onto the mode history stack, so every transient mode's
-`to.previous-mode-from-history-stack` lands on one of those two.
+Most temporary modes return to idle or normal mode. [Vim mode](#vim-mode) has its own
+navigation and selection modes. When you exit, you return to idle mode.
 
 | Mode | What it is |
 |---|---|
 | `idle-mode` | keys belong to the applications; `rightalt`, `space`, `;` and modifier taps are leaders |
+| `vim-mode` / `vim-text-hint-mode` | navigate screen text / click a labeled word |
 | `normal-mode` | the pointer mode: movement, buttons, wheel, hints |
 | `normal-timeout4..1-mode` | a visible 4-3-2-1 countdown out of normal mode |
 | `typing-mode` | idle mode with the `space` leader disabled |
@@ -115,6 +116,18 @@ whichever key goes down first.
 
 **A tapped modifier** (`leftshift`, `leftctrl`, `leftalt`, `rightshift`, `rightctrl`) enters one-shot mode.
 
+## Vim mode
+
+This configuration scans the whole active screen. From idle or normal mode, use these shortcuts.
+
+| Keys | Action |
+|---|---|
+| Hold `;` and tap `Space` | Start [Vim mode](vim-mode.md) when you release `Space`. In normal mode, press `Space` within 500 ms of `;`. |
+| Hold `;` and press `,` | Show [text hints](vim-mode.md#text-hints). Type a label to click once and exit. |
+| Tap `/` twice quickly | Open [search](vim-mode.md#search). Release the first press within 250 ms. Press again within 250 ms of release. |
+
+Press **Right Ctrl** to exit directly to idle mode.
+
 ## One-shot modifiers
 
 Tap a modifier — do not hold it — and it applies to the next key, for up to two seconds. Taps stack.
@@ -140,17 +153,19 @@ coming, then replay it. Replayed input is dropped inside VirtualBox, and typing 
 sentence would fire the task-view macro.
 
 ```properties
-idle-mode.to.typing-mode=_{none | modifierkey} ^{space middlebutton} #typingkeys
+idle-mode.to.typing-mode=_{none | modifierkey} ^{space middlebutton} #typingkeyswithoutslash
 typing-mode.to=idle-mode.to
 typing-mode.to.typing-mode=none
 typing-mode.to.idle-mode=#!typingkeysandspaceandoneshotkeys | ^{typingkeys} wait-500
 ```
 
-Typing mode is idle mode *without* the `space` macros. Any letter, digit, punctuation, arrow, function
-key or `backspace` enters it; `^{space middlebutton}` leaves a leader sequence already in progress
-alone. `typing-mode.to=idle-mode.to` copies idle mode's transitions but not its macros, so `space` is an
-ordinary character with no delay. 500 ms after the last typing key, or immediately on any non-typing
-key, the leaders come back.
+Typing mode lets you type `Space` without triggering its shortcuts. Letters, digits, arrow keys
+and other keys in `typingkeyswithoutslash` start it unless you already hold `Space` or a middle
+button key. It inherits idle transitions but skips idle macros.
+
+In idle mode, `/` waits for a second tap to open [Vim search](#vim-mode). A single tap types `/`
+after the wait. In typing mode, `/` types immediately. Pause for 500 ms after typing to return
+to idle mode. A key outside `typingkeysandspaceandoneshotkeys` also ends typing mode.
 
 ## Normal mode
 
@@ -212,7 +227,7 @@ Middle click is special because `;` is also the surgical key:
 ```properties
 normal-mode.press.middle=+middlebutton-0-150 -middlebutton
 normal-mode.release.middle=+middlebutton-0-150 -middlebutton-1
-normal-mode.break-combo-preparation=+middlebutton-0-150 -middlebutton-1
+normal-mode.stop.combos=+middlebutton-0-150 -middlebutton-1
 normal-mode.to.surgical-mode=+;
 surgical-mode.press.middle=none
 ```
@@ -221,7 +236,7 @@ The `;` press enters surgical mode at once, where middle click is disabled. Rele
 `surgical-mode.to.normal-mode=-;` returns, where the combo preparation — still holding `+;` `-;` —
 completes both middle-click combos. So a **tap** of `;` is a middle click and a **hold** is surgical
 mode, with no timeout to sit through. The trailing `-1` makes `release.middle` a millisecond longer than
-`press.middle` so they fire in order, and `break-combo-preparation` stops them re-matching. `'` and `#`
+`press.middle` so they fire in order, and `stop.combos` stops them re-matching. `'` and `#`
 are middle click only.
 
 ### Wheel mode
@@ -305,7 +320,7 @@ normal-mode.to.position-history-mode=^{directionkey} +positionhistorykey-0
 position-history-mode.to.position-history-mode=-rightalt | +rightalt-500 | +positionhistoryhintkey | +positionhistoryhintkey-500
 ```
 
-Hold `m` and the saved positions appear as hints labeled `i j k l` (`max-size=16` over 4 keys: at most
+Hold `m` and the saved positions appear as hints labeled `i j k l` (`max-count=16` over 4 keys: at most
 two keystrokes). Release `m` to return. `^{directionkey}` keeps it from opening mid-movement.
 
 | While `m` is held | Effect |
@@ -383,9 +398,9 @@ branches all describe the dots look.
 `isnomove` is pressed on entry. Whether and where the pointer follows is two mutations:
 
 ```properties
-_recursive-hint-mode.overlay.mouse-follows=target \
+_recursive-hint-mode.mouse.follows=target \
   | _{isnomove} ^{islclick ismclick isrclick islongpresshintkey rightalt} -> none
-_recursive-hint-mode.overlay.target-follows=overlay-center \
+_recursive-hint-mode.target.follows=overlay-center \
   | ^{recursivehintwheel} _{isnomove rightalt} -> none \
   | _{isnomove islclick | isnomove ismclick | isnomove isrclick} ^{islongpresshintkey isnohintclick rightalt} -> none \
   | _{isnomove} ^{islclick ismclick isrclick islongpresshintkey rightalt} -> none
@@ -393,7 +408,7 @@ _recursive-hint-mode.overlay.target-follows=overlay-center \
 
 The three combinations differ in *when* they move:
 
-| `mouse-follows` | `target-follows` | On arriving at a level | On the final cell pick |
+| `mouse.follows` | `target.follows` | On arriving at a level | On the final cell pick |
 |---|---|---|---|
 | `target` | `overlay-center` | yes, to the region's center | yes, to the cell |
 | `target` | `none` | no | yes, to the cell |
@@ -402,9 +417,9 @@ The three combinations differ in *when* they move:
 Rightmost matching branch wins and the branches are mutually exclusive, so it reads as a decision
 table:
 
-- **plain drilling** → `mouse-follows=none`, so hover states and tooltips survive the
+- **plain drilling** → `mouse.follows=none`, so hover states and tooltips survive the
   narrowing.
-- **a click armed** → `target-follows=none`: no movement while drilling, the final
+- **a click armed** → `target.follows=none`: no movement while drilling, the final
   pick lands on the cell.
 - **`rightalt` held** → the same, since `rightalt` + a pick means "move there without clicking".
 - **anything else** — `isnomove` toggled off, a wheel key held, `islongpresshintkey` or `isnohintclick`
@@ -448,7 +463,7 @@ with no cell pick would land. From there:
 1. **Tap `space`** (third branch) → a click at the region center. `#{recursivehintkey}` ignores hint-key
    events inside the window so the combo survives a keypress handled elsewhere.
 2. **`space` then a hint key** (first branch) → the hint-key press clears `isnohintclick`, flipping
-   `target-follows` back to `none`; a virtual key pressed at the start of a macro's
+   `target.follows` back to `none`; a virtual key pressed at the start of a macro's
    output takes effect before the combo's other commands, so the pick already sees the new value.
    `space` must still be down and the key must arrive within 250 ms, or the long-press branch has fired.
 3. **Long-press `space`** (second branch) → at 250 ms the commit fires at the region center with no cell
@@ -484,7 +499,7 @@ cell-key taps drill to the destination, and a quick commit there releases it at 
 `^{hintandrecursivehintkey anybutton} wait-150` is "every key that could have committed is now up", one
 combo for every path. Its leading wait is measured from the last key event, so each tap restarts it —
 that is the window to tap the cell key again for a **double or triple click**. The same combo drives the
-seven `unset*` macros, `break-combo-preparation` and `save.position-history`, so "the click is
+seven `unset*` macros, `stop.combos` and `save.position-history`, so "the click is
 over" is stated once instead of per commit path. Note `anybutton` is the *keys*, not the mouse-button
 state, so a held button never blocks the return.
 
@@ -538,7 +553,7 @@ normal-mode.to.recursive-hint1-mode=+autodrilling
 normal-mode.macro.setmouseanchored=+autodrilling -> #mouseanchored
 _recursive-hint-mode.overlay.visible=true | _{autodrilling} -> false
 _recursive-hint-mode.macro.unsetmouseanchored=^{autodrilling} +recursivehintkey -> ~mouseanchored
-normal-mode.break-combo-preparation=+middlebutton-0-150 -middlebutton-1 | ^{leftalt} +fasttrackkey
+normal-mode.stop.combos=+middlebutton-0-150 -middlebutton-1 | ^{leftalt} +fasttrackkey
 ```
 
 The pointer is usually already near the element, so `7`, `8` and `9` open the grid pre-drilled to one
@@ -551,7 +566,7 @@ third, one ninth or one twenty-seventh of the screen, **centered on the cursor**
 - `mouseanchored` rewrites `area-center` from `last-selected-hint` to `mouse`, so each level
   recenters on the cursor. It survives into the destination and is released by the first *real* hint key
   press, so the grid stays on the cursor until you aim.
-- `break-combo-preparation` drops the `7`/`8`/`9` press. Without it that press is still the newest event
+- `stop.combos` drops the `7`/`8`/`9` press. Without it that press is still the newest event
   when the grid opens, and `7 8 9` are also `recursivehintwheel` there, so `start-wheel` would match it
   and the page would scroll. Only `SwitchMode` and the hint commands are suppressed on a mode-switch
   re-evaluation; a wheel command is not.
@@ -626,7 +641,7 @@ moving in the same instant, with no gap.
 
 Snap mode is the same region as a 1×1 grid: only the outer boundary exists, so a direction key throws
 the pointer to that edge or corner. Screen snap keeps the pointer where it is; window snap recenters
-it (`target-follows=overlay-center`), which makes `rightalt`+`;` the shortest way to say "put the pointer in this window".
+it (`target.follows=overlay-center`), which makes `rightalt`+`;` the shortest way to say "put the pointer in this window".
 
 `window-snap-mode.overlay.area-top-inset=15` keeps snapping up on the **title bar** rather than the
 invisible resize border above it. With a held `space` that is the whole window-drag workflow:
@@ -656,7 +671,7 @@ center-mouse-mode.overlay.visible=false
 center-mouse-mode.overlay.grid-cell-sizing=fit
 center-mouse-mode.overlay.grid-max-row-count=1
 center-mouse-mode.overlay.grid-max-column-count=1
-center-mouse-mode.overlay.target-follows=overlay-center
+center-mouse-mode.target.follows=overlay-center
 center-mouse-mode.to.previous-mode-from-history-stack=_{isidling} wait-0
 idle-mode.to.center-mouse-mode=^{nonexistingapp.exe}
 ```
@@ -675,12 +690,13 @@ the next frame.
 ```properties
 arrowbasekey-mode.macro.pressuparrow=^{leftbutton} _{none | arrowkeymodifier} +uparrowbasekey -> +uparrow
 arrowbasekey-mode.macro.releaseuparrow=-uparrowbasekey | _{uparrowbasekey} -middlebutton -> -uparrow
-arrowbasekey-mode.macro.pressenter=+leftbutton -leftbutton -> +enter
+arrowbasekey-mode.macro.pressenter=+leftbutton -leftbutton -> +enter -enter
 ```
 
-Hold `;` and `i j k l` become arrow keys, `space` becomes Enter. The arrows are pressed and held, not
-tapped, so OS auto-repeat works; the modifiers in `arrowkeymodifier` pass through, so Shift+arrow
-selects and Ctrl+arrow jumps by word.
+Hold `;` and press `i`, `j`, `k` or `l` to enter arrow mode. Keep holding `;`.
+Now `Space` sends Enter. Pressing `Space` first would open [Vim mode](#vim-mode).
+
+Hold an arrow key to repeat it. Shift selects text and Ctrl moves by word.
 
 The release macro's second branch, `_{uparrowbasekey} -middlebutton`, covers letting go of `;` *first* —
 without it, releasing the leader while a direction key was down would leave an arrow key stuck.

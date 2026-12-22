@@ -43,7 +43,7 @@ class KeyAliasCharacterTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
             }
         };
@@ -66,7 +66,7 @@ class KeyAliasCharacterTest {
     }
 
     private void tick(long millis) {
-        for (long elapsed = 0; elapsed < millis; elapsed += 10) {
+        for (long elapsedMillis = 0; elapsedMillis < millis; elapsedMillis += 10) {
             now = now.plusMillis(10);
             comboWatcher.update(0.01);
         }
@@ -77,6 +77,35 @@ class KeyAliasCharacterTest {
         load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
         press("rightshift");
         press("/");
+        assertEquals(PRESS, ranCommands);
+    }
+
+    /** Enter types no character, and Ctrl+V runs only its own line. */
+    @Test
+    void characterkeyIsAPressThatTypesACharacter() {
+        load("us-qwerty", "idle-mode.press.middle=+characterkey",
+                "idle-mode.press.left=_{leftctrl} +v");
+        for (String keyName : List.of("a", "9", "numpad9", "space", "enter")) {
+            press(keyName);
+            release(keyName);
+        }
+        press("leftshift");
+        press("9");
+        release("9");
+        release("leftshift");
+        press("leftctrl");
+        press("v");
+        assertEquals(List.of(new Command.PressMiddle(), new Command.PressMiddle(),
+                new Command.PressMiddle(), new Command.PressMiddle(),
+                new Command.PressMiddle(), new Command.PressLeft()), ranCommands);
+    }
+
+    @Test
+    void capslockDoesNotChangeTheKeysOfACombo() {
+        load("us-qwerty", "idle-mode.press.middle=+A");
+        comboWatcher.setCapslockOn(true);
+        press("leftshift");
+        press("a");
         assertEquals(PRESS, ranCommands);
     }
 
@@ -148,7 +177,7 @@ class KeyAliasCharacterTest {
     void altgrTypesTheCharacter() {
         load("de-qwertz", "key-alias.at.us-qwerty=@", "idle-mode.press.middle=+at");
         press("rightalt");
-        press("q");
+        press(Os.macos ? "l" : "q");
         assertEquals(PRESS, ranCommands);
     }
 

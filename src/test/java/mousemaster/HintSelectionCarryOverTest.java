@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +47,8 @@ class HintSelectionCarryOverTest {
                         shownHintMeshes.add((HintMesh) args[0]);
                     return null;
                 });
-        HintManager hintManager = new HintManager(Map.of(), screenManager,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 overlay, new UiAutomation() {
                     @Override
@@ -58,7 +60,8 @@ class HintSelectionCarryOverTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return found;
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         hintManager.completePendingUiHintQuery();
         List<Hint> hints = hintManager.hintMesh().hints();
@@ -89,7 +92,8 @@ class HintSelectionCarryOverTest {
                 List.of(new UiElement(new Rectangle(10, 10, 40, 20)), new UiElement(new Rectangle(500, 300, 40, 20)), new UiElement(new Rectangle(900, 700, 40, 20))));
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        HintManager hintManager = new HintManager(Map.of(), screenManager,
+        HintManager hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
@@ -102,7 +106,8 @@ class HintSelectionCarryOverTest {
                         queries.add(area);
                         return found;
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         hintManager.completePendingUiHintQuery();
         List<Hint> hints = hintManager.hintMesh().hints();
@@ -141,7 +146,7 @@ class HintSelectionCarryOverTest {
         HintManager hintManager = hintManager(configuration);
         hintManager.modeChanged(modeMap.get("grid-mode"));
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
-        hintManager.clearPositionHistory("position-history");
+        hintManager.clearPositionHistory("position-history", null);
         hintManager.completePendingUiHintQuery();
         assertEquals(3, hintManager.hintMesh().hints().size());
     }
@@ -155,7 +160,7 @@ class HintSelectionCarryOverTest {
                         ui-hint-mode.to.pick-mode=+x
                         ui-hint-mode.overlay.selection-keys=a b c
                         ui-hint-mode.overlay.type=ui-accessibility
-                        ui-hint-mode.overlay.mouse-follows=none
+                        ui-hint-mode.mouse.follows=none
                         ui-hint-mode.overlay.saved-hints=position-history
                         ui-hint-mode.save.position-history=+s
                         pick-mode.overlay=ui-hint-mode.overlay
@@ -171,7 +176,7 @@ class HintSelectionCarryOverTest {
                 hintManager.selectHintKey(key);
             // A mutation of the mode, such as one by an animation the selection starts.
             hintManager.modeChanged(modeMap.get("ui-hint-mode"));
-            hintManager.saveCurrentPosition("position-history");
+            hintManager.saveCurrentPosition("position-history", null);
             hintManager.modeChanged(modeMap.get("pick-mode"));
             hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         }
@@ -184,6 +189,8 @@ class HintSelectionCarryOverTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         return new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
@@ -195,7 +202,8 @@ class HintSelectionCarryOverTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return found;
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     @SuppressWarnings("unchecked")

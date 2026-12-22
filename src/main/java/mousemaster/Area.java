@@ -2,17 +2,25 @@ package mousemaster;
 
 public record Area(AreaSize size, AreaCenter center) {
 
+    public static final Area TARGET_CELL =
+            new Area(new AreaSize(AreaSizeSource.TARGET_CELL, 1, 1, 0, 0, 0, 0), null);
+    public static final Area ACTIVE_WINDOW =
+            new Area(new AreaSize(AreaSizeSource.ACTIVE_WINDOW, 1, 1, 0, 0, 0, 0), null);
+
     /** The center area-center sets, else the one of the area, which a mutation can change. */
     public AreaCenter centerOrDefault() {
         return center != null || size.source() == null ? center : defaultCenter(size.source());
     }
 
-    private static AreaCenter defaultCenter(AreaSizeSource source) {
+    static AreaCenter defaultCenter(AreaSizeSource source) {
         return switch (source) {
             case ACTIVE_SCREEN, ALL_SCREENS -> AreaCenter.ACTIVE_SCREEN_CENTER;
             case ACTIVE_WINDOW -> AreaCenter.ACTIVE_WINDOW_CENTER;
             case LAST_SELECTED_HINT_CELL -> AreaCenter.LAST_SELECTED_HINT;
             case LAST_OVERLAY_AREA -> AreaCenter.LAST_OVERLAY_AREA_CENTER;
+            case TARGET_CELL, TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH,
+                 TARGET_BLOCK, TARGET_MATCH, TARGET_MATCH_FRAGMENTS, MATCHES, MATCH_FRAGMENTS,
+                 MATCH_GAPS, RANGE, LAST_COPY -> AreaCenter.TARGET;
         };
     }
 

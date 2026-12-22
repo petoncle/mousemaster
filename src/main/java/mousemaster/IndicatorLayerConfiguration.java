@@ -1,26 +1,68 @@
 package mousemaster;
 
 import mousemaster.Area.AreaBuilder;
+import mousemaster.RecognizedText.TextObject;
 import mousemaster.IndicatorStroke.IndicatorStrokeBuilder;
 import mousemaster.Shadow.ShadowBuilder;
 
 import java.util.List;
+import java.util.Map;
 
 public record IndicatorLayerConfiguration(boolean enabled, int z,
                                           IndicatorShape shape, double size,
-                                          double aspectRatio, double borderRadius,
+                                          double aspectRatio, BorderRadius borderRadius,
                                           List<Point> points, double x, double y,
                                           double distance, double angle,
                                           double rotation, Color fillColor,
                                           double fillOpacity,
                                           IndicatorStroke stroke, Shadow shadow,
                                           String text, String fontName, double fontSize,
-                                          FontWeight fontWeight, String textStyleSheet,
+                                          FontWeight fontWeight,
+                                          FontVerticalAlignment fontVerticalAlignment,
+                                          String textStyleSheet,
+                                          Double textMaxWidth, TextEllipsis textEllipsis,
+                                          String textEllipsisText, int textCaretWidth,
                                           IndicatorPosition position,
                                           PositionAnchor positionAnchor,
                                           IndicatorPosition endPosition,
                                           PositionAnchor endPositionAnchor,
-                                          Area area, boolean follow) {
+                                          Area area, boolean follows) {
+
+    public static final Map<String, TextObject> textObjectByPlaceholder = Map.of(
+            "{targetcharacter}", TextObject.CHARACTER, "{targetword}", TextObject.WORD,
+            "{targetlongword}", TextObject.LONG_WORD, "{targetline}", TextObject.LINE,
+            "{targetsentence}", TextObject.SENTENCE);
+    public static final String multiplierPlaceholder = "{multiplier}";
+    public static final String fieldTextPlaceholder = "{fieldtext}";
+    public static final String fieldErrorPlaceholder = "{fielderror}";
+    public static final String fieldStartTag = "<span class=field>";
+    public static final String caretId = "caret";
+    public static final String caretStartTag = "<span id=" + caretId + ">";
+    public static final String matchIndexPlaceholder = "{matchindex}";
+    public static final String matchCountPlaceholder = "{matchcount}";
+    public static final String savedHintCountPlaceholder = "{savedhintcount}";
+    public static final String rangeSizePlaceholder = "{rangesize}";
+    public static final String recordingKeyPlaceholder = "{recordingkey}";
+    public static final String playKeyPlaceholder = "{playkey}";
+    public static final String playPercentPlaceholder = "{playpercent}";
+    public static final String copiedTextPlaceholder = "{copiedtext}";
+    public static final String openedTextKeyPlaceholder = "{openedtextkey}";
+
+    public static boolean isBuiltInPlaceholder(String placeholder) {
+        return textObjectByPlaceholder.containsKey(placeholder) ||
+               placeholder.equals(multiplierPlaceholder) ||
+               placeholder.equals(fieldTextPlaceholder) ||
+               placeholder.equals(fieldErrorPlaceholder) ||
+               placeholder.equals(matchIndexPlaceholder) ||
+               placeholder.equals(matchCountPlaceholder) ||
+               placeholder.equals(savedHintCountPlaceholder) ||
+               placeholder.equals(rangeSizePlaceholder) ||
+               placeholder.equals(recordingKeyPlaceholder) ||
+               placeholder.equals(playKeyPlaceholder) ||
+               placeholder.equals(playPercentPlaceholder) ||
+               placeholder.equals(copiedTextPlaceholder) ||
+               placeholder.equals(openedTextKeyPlaceholder);
+    }
 
     public List<IndicatorPosition> positions() {
         return endPosition == null ? List.of(position) : List.of(position, endPosition);
@@ -28,13 +70,21 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
 
     public boolean followMouse() {
         List<IndicatorPosition> positions = positions();
-        return follow && area.size().source() == null &&
+        return follows && area.size().source() == null &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.TARGET) &&
+               positions.stream().noneMatch(IndicatorPosition.targetCellPositions::contains) &&
+               positions.stream().noneMatch(IndicatorPosition.activeWindowCornerPositions::contains) &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.LAST_SELECTED_HINT) &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.ACTIVE_WINDOW_CENTER) &&
                !positions.contains(IndicatorPosition.PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER) &&
                positions.stream().noneMatch(
                        IndicatorPosition.PositionHistoryIndicatorPosition.class::isInstance);
+    }
+
+    /** Whether followMouse() reads the field at the path. */
+    public static boolean followMouseReads(List<String> fieldNames) {
+        return List.of(List.of("position"), List.of("endPosition"),
+                List.of("area", "size", "source"), List.of("follows")).contains(fieldNames);
     }
 
     public IndicatorLayerConfigurationBuilder builder() {
@@ -48,7 +98,7 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private Double size;
         private IndicatorShape shape;
         private Double aspectRatio;
-        private Double borderRadius;
+        private BorderRadius borderRadius;
         private List<Point> points;
         private Double x;
         private Double y;
@@ -63,13 +113,18 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
         private String fontName;
         private Double fontSize;
         private FontWeight fontWeight;
+        private FontVerticalAlignment fontVerticalAlignment;
         private String textStyleSheet;
+        private Double textMaxWidth;
+        private TextEllipsis textEllipsis;
+        private String textEllipsisText;
+        private Integer textCaretWidth;
         private IndicatorPosition position;
         private PositionAnchor positionAnchor;
         private IndicatorPosition endPosition;
         private PositionAnchor endPositionAnchor;
         private AreaBuilder area = new AreaBuilder();
-        private Boolean follow;
+        private Boolean follows;
 
         public IndicatorLayerConfigurationBuilder() {
         }
@@ -95,13 +150,18 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             this.fontName = layer.fontName;
             this.fontSize = layer.fontSize;
             this.fontWeight = layer.fontWeight;
+            this.fontVerticalAlignment = layer.fontVerticalAlignment;
             this.textStyleSheet = layer.textStyleSheet;
+            this.textMaxWidth = layer.textMaxWidth;
+            this.textEllipsis = layer.textEllipsis;
+            this.textEllipsisText = layer.textEllipsisText;
+            this.textCaretWidth = layer.textCaretWidth;
             this.position = layer.position;
             this.positionAnchor = layer.positionAnchor;
             this.endPosition = layer.endPosition;
             this.endPositionAnchor = layer.endPositionAnchor;
             this.area = layer.area.builder();
-            this.follow = layer.follow;
+            this.follows = layer.follows;
         }
 
         public IndicatorLayerConfigurationBuilder enabled(boolean enabled) {
@@ -149,12 +209,12 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return aspectRatio;
         }
 
-        public IndicatorLayerConfigurationBuilder borderRadius(double borderRadius) {
+        public IndicatorLayerConfigurationBuilder borderRadius(BorderRadius borderRadius) {
             this.borderRadius = borderRadius;
             return this;
         }
 
-        public Double borderRadius() {
+        public BorderRadius borderRadius() {
             return borderRadius;
         }
 
@@ -274,6 +334,16 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return fontWeight;
         }
 
+        public IndicatorLayerConfigurationBuilder fontVerticalAlignment(
+                FontVerticalAlignment fontVerticalAlignment) {
+            this.fontVerticalAlignment = fontVerticalAlignment;
+            return this;
+        }
+
+        public FontVerticalAlignment fontVerticalAlignment() {
+            return fontVerticalAlignment;
+        }
+
         public IndicatorLayerConfigurationBuilder textStyleSheet(String textStyleSheet) {
             this.textStyleSheet = textStyleSheet;
             return this;
@@ -281,6 +351,42 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
 
         public String textStyleSheet() {
             return textStyleSheet;
+        }
+
+        public IndicatorLayerConfigurationBuilder textMaxWidth(Double textMaxWidth) {
+            this.textMaxWidth = textMaxWidth;
+            return this;
+        }
+
+        public Double textMaxWidth() {
+            return textMaxWidth;
+        }
+
+        public IndicatorLayerConfigurationBuilder textEllipsis(TextEllipsis textEllipsis) {
+            this.textEllipsis = textEllipsis;
+            return this;
+        }
+
+        public TextEllipsis textEllipsis() {
+            return textEllipsis;
+        }
+
+        public IndicatorLayerConfigurationBuilder textEllipsisText(String textEllipsisText) {
+            this.textEllipsisText = textEllipsisText;
+            return this;
+        }
+
+        public String textEllipsisText() {
+            return textEllipsisText;
+        }
+
+        public IndicatorLayerConfigurationBuilder textCaretWidth(int textCaretWidth) {
+            this.textCaretWidth = textCaretWidth;
+            return this;
+        }
+
+        public Integer textCaretWidth() {
+            return textCaretWidth;
         }
 
         public IndicatorLayerConfigurationBuilder position(IndicatorPosition position) {
@@ -324,13 +430,13 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             return area;
         }
 
-        public IndicatorLayerConfigurationBuilder follow(boolean follow) {
-            this.follow = follow;
+        public IndicatorLayerConfigurationBuilder follows(boolean follows) {
+            this.follows = follows;
             return this;
         }
 
-        public Boolean follow() {
-            return follow;
+        public Boolean follows() {
+            return follows;
         }
 
         public void extend(IndicatorLayerConfigurationBuilder parent) {
@@ -354,21 +460,29 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
             if (fontName == null) fontName = parent.fontName;
             if (fontSize == null) fontSize = parent.fontSize;
             if (fontWeight == null) fontWeight = parent.fontWeight;
+            if (fontVerticalAlignment == null) fontVerticalAlignment = parent.fontVerticalAlignment;
             if (textStyleSheet == null) textStyleSheet = parent.textStyleSheet;
+            if (textMaxWidth == null) textMaxWidth = parent.textMaxWidth;
+            if (textEllipsis == null) textEllipsis = parent.textEllipsis;
+            if (textEllipsisText == null) textEllipsisText = parent.textEllipsisText;
+            if (textCaretWidth == null) textCaretWidth = parent.textCaretWidth;
             if (position == null) position = parent.position;
             if (positionAnchor == null) positionAnchor = parent.positionAnchor;
             if (endPosition == null) endPosition = parent.endPosition;
             if (endPositionAnchor == null) endPositionAnchor = parent.endPositionAnchor;
             area.extend(parent.area);
-            if (follow == null) follow = parent.follow;
+            if (follows == null) follows = parent.follows;
         }
 
         public IndicatorLayerConfiguration build() {
             return new IndicatorLayerConfiguration(enabled, z, shape, size, aspectRatio,
                     borderRadius, points, x, y, distance, angle, rotation, fillColor, fillOpacity,
                     stroke.build(), shadow.build(),
-                    text, fontName, fontSize, fontWeight, textStyleSheet, position,
-                    positionAnchor, endPosition, endPositionAnchor, area.build(), follow);
+                    text, fontName, fontSize, fontWeight, fontVerticalAlignment, textStyleSheet,
+                    textMaxWidth, textEllipsis,
+                    textEllipsisText, textCaretWidth,
+                    position,
+                    positionAnchor, endPosition, endPositionAnchor, area.build(), follows);
         }
     }
 }

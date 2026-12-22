@@ -1,5 +1,8 @@
 package mousemaster;
 
+import mousemaster.RecognizedText.BracketPair;
+import mousemaster.RecognizedText.TextObject;
+
 public sealed interface Command {
 
     record SwitchMode(String modeName) implements Command {}
@@ -65,10 +68,14 @@ public sealed interface Command {
     record MoveOverlayToAreaBelow() implements Command {}
     record MoveOverlayToAreaLeft() implements Command {}
     record MoveOverlayToAreaRight() implements Command {}
+    record Scan() implements Command {}
 
     record MoveToTarget() implements Command {}
     record MoveToLastSelectedHint() implements Command {}
     record MoveToOverlayCenter() implements Command {}
+    record MoveToFirstHint() implements Command {}
+    record MoveToRangeStart() implements Command {}
+    record MoveToRangeEnd() implements Command {}
     record MoveToCellCenter() implements Command {}
     record MoveToCellTop() implements Command {}
     record MoveToCellBottom() implements Command {}
@@ -76,13 +83,43 @@ public sealed interface Command {
     record MoveToCellRight() implements Command {}
 
     record MoveTargetToMouse() implements Command {}
+    record MoveTargetToChangeStart() implements Command {}
+    record MoveTargetToChangeEnd() implements Command {}
     record MoveTargetToLastSelectedHint() implements Command {}
     record MoveTargetToOverlayCenter() implements Command {}
+    record MoveTargetToFirstHint() implements Command {}
     record MoveTargetToCellCenter() implements Command {}
     record MoveTargetToCellTop() implements Command {}
     record MoveTargetToCellBottom() implements Command {}
     record MoveTargetToCellLeft() implements Command {}
     record MoveTargetToCellRight() implements Command {}
+    record MoveTargetToNextObjectStart(TextObject textObject) implements Command {}
+    record MoveTargetToPreviousObjectStart(TextObject textObject) implements Command {}
+    record MoveTargetToNextObjectEnd(TextObject textObject) implements Command {}
+    record MoveTargetToPreviousObjectEnd(TextObject textObject) implements Command {}
+    record MoveTargetToObjectStart(TextObject textObject) implements Command {}
+    record MoveTargetToObjectEnd(TextObject textObject) implements Command {}
+    record MoveTargetToObjectMiddle(TextObject textObject) implements Command {}
+    record MoveTargetToObjectColumn(TextObject textObject) implements Command {}
+    record MoveTargetToFirstObject(TextObject textObject) implements Command {}
+    record MoveTargetToMiddleObject(TextObject textObject) implements Command {}
+    record MoveTargetToLastObject(TextObject textObject) implements Command {}
+    record MoveTargetToMatchingBracket() implements Command {}
+    record MoveTargetToBracketOuterStart(BracketPair bracketPair) implements Command {}
+    record MoveTargetToBracketOuterEnd(BracketPair bracketPair) implements Command {}
+    record MoveTargetToRangeStart() implements Command {}
+    record MoveTargetToRangeEnd() implements Command {}
+
+    record MoveRangeToObject(TextObject textObject, boolean outer) implements Command {}
+    record MoveRangeToBracketPair(BracketPair bracketPair, boolean outer) implements Command {}
+    record MoveRangeToQuotes(String quote, boolean outer) implements Command {}
+    record MoveRangeToTag(boolean outer) implements Command {}
+    record MoveRangeToMatch(boolean forward) implements Command {}
+    record SwapRange() implements Command {}
+    record CopyRange() implements Command {}
+    record CopyRangePattern(boolean wholeWord) implements Command {}
+    record CopyObject(TextObject textObject) implements Command {}
+    record SwapRangeColumns() implements Command {}
 
     record NudgeUp() implements Command {}
     record NudgeDown() implements Command {}
@@ -99,12 +136,30 @@ public sealed interface Command {
     record NudgeHotspotsLeft() implements Command {}
     record NudgeHotspotsRight() implements Command {}
 
+    record NudgeWheelUp() implements Command {}
+    record NudgeWheelDown() implements Command {}
+    record NudgeWheelLeft() implements Command {}
+    record NudgeWheelRight() implements Command {}
+
+    record WheelToViewportCenter() implements Command {}
+    record WheelToViewportTop() implements Command {}
+    record WheelToViewportBottom() implements Command {}
+    record WheelToViewportLeft() implements Command {}
+    record WheelToViewportRight() implements Command {}
+
     record SavePosition(String positionHistoryName) implements Command {}
+    record SaveHints(String positionHistoryName) implements Command {}
     record UnsavePosition(String positionHistoryName) implements Command {}
     record ToggleSavePosition(String positionHistoryName) implements Command {}
     record ClearPositionHistory(String positionHistoryName) implements Command {}
     record CycleNextPosition(String positionHistoryName) implements Command {}
     record CyclePreviousPosition(String positionHistoryName) implements Command {}
+    record CycleNextHint() implements Command {}
+    record CyclePreviousHint() implements Command {}
+    record CycleNextPattern(String patternName) implements Command {}
+    record CyclePreviousPattern(String patternName) implements Command {}
+    record CycleFirstPattern(String patternName) implements Command {}
+    record CycleLastPattern(String patternName) implements Command {}
 
     record StartAnimation(String animationName) implements Command {}
     record StopAnimation(String animationName) implements Command {}
@@ -116,9 +171,9 @@ public sealed interface Command {
         }
     }
 
-    record BreakComboPreparation() implements Command {}
+    record StopCombos() implements Command {}
 
-    record BreakMacro() implements Command {}
+    record StopMacros() implements Command {}
 
     record StopCommands() implements Command {}
 
@@ -160,5 +215,51 @@ public sealed interface Command {
     record SetVariable(String variableName) implements Command {}
     record UnsetVariable(String variableName) implements Command {}
     record ResetVariables() implements Command {}
+
+    record WriteMultiplier() implements Command {}
+    record ClearMultiplier() implements Command {}
+
+    sealed interface FieldCommand extends Command {}
+
+    record WriteField() implements FieldCommand {}
+    record ClearField() implements FieldCommand {}
+    record MoveCaretToNextObjectStart(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToPreviousObjectStart(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToNextObjectEnd(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToPreviousObjectEnd(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToObjectStart(TextObject textObject) implements FieldCommand {}
+    record MoveCaretToObjectEnd(TextObject textObject) implements FieldCommand {}
+    record MoveFieldRangeToAll() implements FieldCommand {}
+    record DeleteFieldToNextObjectStart(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToPreviousObjectStart(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToNextObjectEnd(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToPreviousObjectEnd(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToObjectStart(TextObject textObject) implements FieldCommand {}
+    record DeleteFieldToObjectEnd(TextObject textObject) implements FieldCommand {}
+    record UndoField() implements FieldCommand {}
+    record RedoField() implements FieldCommand {}
+    record CopyField() implements FieldCommand {}
+    record CutField() implements FieldCommand {}
+    record PasteField() implements FieldCommand {}
+    record CompleteField() implements FieldCommand {}
+    record OpenRegister(String registerName) implements FieldCommand {}
+    record SaveRegister(String registerName) implements FieldCommand {}
+    record CycleNextFieldText(String fieldHistoryName) implements FieldCommand {}
+    record CyclePreviousFieldText(String fieldHistoryName) implements FieldCommand {}
+    record CycleNextCompletion(String fieldHistoryName) implements FieldCommand {}
+    record CyclePreviousCompletion(String fieldHistoryName) implements FieldCommand {}
+
+    record SaveFieldText(String fieldHistoryName) implements Command {}
+    record UnsaveFieldText(String fieldHistoryName) implements Command {}
+    record ToggleSaveFieldText(String fieldHistoryName) implements Command {}
+    record ClearFieldHistory(String fieldHistoryName) implements Command {}
+
+    record SetCopyDestinationTo(String registerName) implements Command {}
+    record SetPasteSourceTo(String registerName) implements Command {}
+    record StartRecording(String registerName) implements Command {}
+    record StopRecording(String registerName) implements Command {}
+    record CancelRecording(String registerName) implements Command {}
+    record PlayRegister(String registerName) implements Command {}
+    record ReplayRegister(String registerName) implements Command {}
 
 }

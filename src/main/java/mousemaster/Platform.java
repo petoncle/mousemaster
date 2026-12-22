@@ -1,5 +1,6 @@
 package mousemaster;
 
+import io.qt.gui.QGuiApplication;
 import mousemaster.KeyEvent.PressKeyEvent;
 import mousemaster.KeyEvent.ReleaseKeyEvent;
 import mousemaster.platform.ActiveAppFinder;
@@ -23,8 +24,7 @@ public interface Platform extends ModeListener {
     void sleep() throws InterruptedException;
 
     void reset(MouseManager mouseManager, KeyboardManager keyboardManager,
-               KeyRegurgitator keyRegurgitator, MacroPlayer macroPlayer,
-               KeyRedactor keyRedactor,
+               MacroPlayer macroPlayer, KeyRedactor keyRedactor,
                boolean logLastKeyEventsOnExit,
                ModeMap modeMap,
                ZoomManager zoomManager,
@@ -64,6 +64,13 @@ public interface Platform extends ModeListener {
     ActiveAppFinder activeAppFinder();
 
     Console console();
+
+    default String clipboardText() {
+        return QGuiApplication.clipboard().text();
+    }
+
+    /** Qt's clipboard loses the text when the process is killed. */
+    void setClipboardText(String text);
 
     /** A token is +key, -key, a bare key for a tap, or a number of milliseconds to wait. */
     default Thread startSimulationThread(String simulationKeyEvents,

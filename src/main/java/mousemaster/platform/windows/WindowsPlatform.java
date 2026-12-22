@@ -7,7 +7,6 @@ import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.*;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Console;
-import mousemaster.KeyRegurgitator;
 
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.Overlay;
@@ -22,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class WindowsPlatform implements Platform {
 
@@ -30,13 +30,12 @@ public class WindowsPlatform implements Platform {
     private static final long SLOW_HOOK_CALLBACK_MILLIS = 200;
     private static final long LATE_HOOK_EVENT_MILLIS = 100;
 
-    private final boolean keyRegurgitationEnabled;
     private final boolean ignoreInjectedEvents;
     private final WindowsKeyboardController keyboard = new WindowsKeyboardController();
     private final WindowsMouseController mouse = new WindowsMouseController(this::mousePositionSet);
     private final WindowsOverlay overlay = new WindowsOverlay(mouse);
     private final UiAutomation uiAutomation = new WindowsUiAutomation();
-    private final Vision vision = new Vision(overlay);
+    private final Vision vision = new Vision(overlay, WindowsOnnxTextRecognizer::textRecognizer);
     private final ActiveAppFinder activeAppFinder = new WindowsActiveAppFinder();
     private final Console console = new WindowsConsole();
     private final WindowsClock clock = new WindowsClock();
@@ -46,7 +45,6 @@ public class WindowsPlatform implements Platform {
 
     private MouseManager mouseManager;
     private KeyboardManager keyboardManager;
-    private KeyRegurgitator keyRegurgitator;
     private MacroPlayer macroPlayer;
     private KeyRedactor keyRedactor;
     private boolean logLastKeyEventsOnExit;
@@ -59,6 +57,9 @@ public class WindowsPlatform implements Platform {
     private WinUser.HHOOK keyboardHook;
     private WinUser.HHOOK mouseHook;
     private final BlockingQueue<WinDef.POINT> mousePositionQueue = new LinkedBlockingDeque<>();
+    private final AtomicBoolean mouseWheeled = new AtomicBoolean();
+    private final AtomicBoolean mouseButtonUsed = new AtomicBoolean();
+    private ClipboardWatcher clipboardWatcher;
     private WinDef.POINT lastMousePosition;
     private KeyEvent lastNotEatenKeyEvent;
     /**
@@ -92,9 +93,8 @@ public class WindowsPlatform implements Platform {
             Kernel32.INSTANCE.GetConsoleWindow() != null;
     private double consoleCheckTimer;
 
-    public WindowsPlatform(boolean multipleInstancesAllowed, boolean keyRegurgitationEnabled,
-                           boolean ignoreInjectedEvents, String simulationKeyEvents) {
-        this.keyRegurgitationEnabled = keyRegurgitationEnabled;
+    public WindowsPlatform(boolean multipleInstancesAllowed, boolean ignoreInjectedEvents,
+                           String simulationKeyEvents) {
         this.ignoreInjectedEvents = ignoreInjectedEvents;
         this.simulationKeyEvents = simulationKeyEvents;
         WindowsUiAccess.checkAndTryToGetUiAccess(); // Done before acquiring the single instance mutex.
@@ -118,6 +118,7 @@ public class WindowsPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         killProcessIfConsoleIsGone(delta);
+        updateCapslock();
         for (KeyEvent keyEvent; (keyEvent = keyEventQueue.poll()) != null;)
             keyEvent(keyEvent, 0);
         keyboard.update(delta);
@@ -135,7 +136,7 @@ public class WindowsPlatform implements Platform {
 
     @Override
     public void pumpEvents() {
-        while (User32.INSTANCE.PeekMessage(msg, null, 0, 0, 1)) {
+        while (User32.INSTANCE.PeekMessage(msg, null, 0, 0, ExtendedUser32.PM_REMOVE)) {
             User32.INSTANCE.TranslateMessage(msg);
             User32.INSTANCE.DispatchMessage(msg);
         }
@@ -152,28 +153,33 @@ public class WindowsPlatform implements Platform {
             mousePosition = mouse.tryFindMousePosition();
         else
             mousePosition = clippedToScreen(mousePosition);
+        // Before the listeners: the zoom that they compute is drawn at this position. Also when
+        // the mouse stays: the cursor can change its shape without moving (an arrow becomes a
+        // hand after a keyboard-driven move stops).
+        if (mousePosition != null)
+            overlay.setMousePosition(mousePosition);
         if (mousePosition != null &&
             (lastMousePosition == null || mousePosition.x != lastMousePosition.x ||
              mousePosition.y != lastMousePosition.y)) {
             lastMousePosition = mousePosition;
-            overlay.mouseMoved(mousePosition);
             for (MousePositionListener listener : mousePositionListeners) {
                 listener.mouseMoved(mousePosition.x, mousePosition.y);
             }
         }
-        else if (lastMousePosition != null) {
-            // Mouse position hasn't changed, but the cursor shape may have changed
-            // (e.g., arrow to hand after keyboard-driven movement stopped).
-            // Reposition the indicator with the updated cursor visual center.
-            overlay.mouseMoved(lastMousePosition);
-        }
+        if (mouseWheeled.getAndSet(false))
+            hintManager.mouseWheeled();
+        if (mouseButtonUsed.getAndSet(false))
+            hintManager.inputSentToApp();
+        clipboardWatcher.update(ExtendedUser32.INSTANCE.GetClipboardSequenceNumber(),
+                clock.now(), this::clipboardText);
         pumpEvents();
         // A frame is painted on the first iteration after its frame interval, so this sleep
         // sets how late a frame can be.
         long sleepMillis =
                 overlay.hintTransitionAnimating() || zoomManager.animating() ||
                 indicatorManager.animating() || hintManager.waitingForUiElements() ||
-                hintManager.hotspotsMoving() || overlay.hintMeshBuildPending() ? 1 : 10;
+                hintManager.hotspotsMoving() || overlay.hintMeshBuildPending() ||
+                macroPlayer.playingParallel() ? 1 : 10;
         long beforeTime = System.nanoTime();
         while (true) {
             long currentTime = System.nanoTime();
@@ -187,8 +193,7 @@ public class WindowsPlatform implements Platform {
 
     @Override
     public void reset(MouseManager mouseManager, KeyboardManager keyboardManager,
-                      KeyRegurgitator keyRegurgitator, MacroPlayer macroPlayer,
-                      KeyRedactor keyRedactor,
+                      MacroPlayer macroPlayer, KeyRedactor keyRedactor,
                       boolean logLastKeyEventsOnExit,
                       ModeMap newModeMap,
                       ZoomManager zoomManager,
@@ -206,7 +211,8 @@ public class WindowsPlatform implements Platform {
         }
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
-        this.keyRegurgitator = keyRegurgitator;
+        clipboardWatcher = new ClipboardWatcher(keyboardManager::clipboardTextNeeded,
+                keyboardManager::clipboardChanged);
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;
@@ -391,10 +397,10 @@ public class WindowsPlatform implements Platform {
         shutdown = true;
         // Null when the configuration failed to load.
         if (macroPlayer != null) {
-            macroPlayer.breakMacro();
+            macroPlayer.stopMacros();
             mouseManager.releaseAll();
         }
-        mouse.showCursor(); // Just in case we are shutting down while cursor is hidden.
+        mouse.shutdown();
         if (keyboardHookCallback != null) {
             boolean keyboardHookUnhooked =
                     User32.INSTANCE.UnhookWindowsHookEx(keyboardHook);
@@ -460,6 +466,23 @@ public class WindowsPlatform implements Platform {
         return console;
     }
 
+    @Override
+    public void setClipboardText(String text) {
+        if (!ExtendedUser32.INSTANCE.OpenClipboard(null)) {
+            logger.warn("Unable to open the clipboard (error " + Native.getLastError() + ")");
+            return;
+        }
+        ExtendedUser32.INSTANCE.EmptyClipboard();
+        Pointer memory = ExtendedKernel32.INSTANCE.GlobalAlloc(ExtendedKernel32.GMEM_MOVEABLE,
+                (text.length() + 1L) * Native.WCHAR_SIZE);
+        ExtendedKernel32.INSTANCE.GlobalLock(memory).setWideString(0, text);
+        ExtendedKernel32.INSTANCE.GlobalUnlock(memory);
+        ExtendedUser32.INSTANCE.SetClipboardData(ExtendedUser32.CF_UNICODETEXT, memory);
+        ExtendedUser32.INSTANCE.CloseClipboard();
+        clipboardWatcher.textCopiedByCommand(
+                ExtendedUser32.INSTANCE.GetClipboardSequenceNumber(), text);
+    }
+
     /**
      * A release is sometimes never received. Eating a press keeps it out of the key
      * state GetAsyncKeyState reads, so an eaten key always looks released and only not
@@ -520,8 +543,7 @@ public class WindowsPlatform implements Platform {
                             ", injecting release" +
                             ", last key events: " +
                             keyRedactor.keyEventAndEatens(keyboardManager.lastKeyEvents()));
-                keyboard.sendInputKeyRelease(
-                        virtualKey.virtualKeyCode,
+                keyboard.sendKeyInOrder(virtualKey.virtualKeyCode, 0, true,
                         extendedKeys.contains(key));
             }
         }
@@ -619,6 +641,10 @@ public class WindowsPlatform implements Platform {
                             return new WinDef.LRESULT(1);
                         }
                     }
+                    if (!injected && WindowsInput.hasWaitingInputs()) {
+                        sendCopyInOrder(info, wParam);
+                        return new WinDef.LRESULT(1);
+                    }
                     return ExtendedUser32.INSTANCE.CallNextHookEx(keyboardHook, nCode, wParam, info);
                 }
                 inKeyboardHookCallback = true;
@@ -626,6 +652,8 @@ public class WindowsPlatform implements Platform {
                 KeyEvent hookCallbackKeyEvent = null;
                 try {
                     boolean eaten = false;
+                    boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) ==
+                                       ExtendedUser32.LLKHF_INJECTED;
                     switch (wParam.intValue()) {
                         case WinUser.WM_KEYUP:
                         case WinUser.WM_KEYDOWN:
@@ -646,17 +674,15 @@ public class WindowsPlatform implements Platform {
                                                     info.scanCode == 0x21d;
                             KeyEvent keyEvent = buildKeyEvent(info, wParam, altgrLeftctrl);
                             hookCallbackKeyEvent = keyEvent;
-                            boolean injected = (info.flags & ExtendedUser32.LLKHF_INJECTED) == ExtendedUser32.LLKHF_INJECTED;
                             // mousemaster's own injected events (macros, regurgitation,
-                            // key repeat) are tagged with a dwExtraInfo signature. They
-                            // must never be fed back into combo/macro processing,
+                            // key repeat) must never be fed back into combo/macro processing,
                             // regardless of --ignore-injected-events: doing so would let
                             // a macro's output re-trigger combos and corrupt MacroPlayer's
                             // press/release bookkeeping.
-                            boolean mousemasterInjected = injected &&
-                                    info.dwExtraInfo != null &&
-                                    info.dwExtraInfo.longValue() ==
-                                    WindowsKeyboardController.MOUSEMASTER_INJECTED_EVENT_SIGNATURE;
+                            boolean mousemasterInjected =
+                                    WindowsKeyboardController.injectedByMousemaster(injected,
+                                            info.dwExtraInfo == null ? 0 :
+                                                    info.dwExtraInfo.longValue());
                             logKeyEvent(info, wParamString, keyEvent, injected, altgrLeftctrl);
                             keyboard.keyboardHookCallback(info, wParam, wParamString,
                                     keyEvent, injected, altgrLeftctrl);
@@ -703,6 +729,10 @@ public class WindowsPlatform implements Platform {
                     }
                     if (eaten)
                         return new WinDef.LRESULT(1);
+                    if (!injected && WindowsInput.hasWaitingInputs()) {
+                        sendCopyInOrder(info, wParam);
+                        return new WinDef.LRESULT(1);
+                    }
                     WinDef.LRESULT result =
                             ExtendedUser32.INSTANCE.CallNextHookEx(
                                     keyboardHook, nCode, wParam, info);
@@ -749,6 +779,20 @@ public class WindowsPlatform implements Platform {
         };
     }
 
+    /**
+     * Example: the hook eats Space, as the start of the combo +space +l. A click of mousemaster
+     * runs SendInput, and during it the user presses a. No combo can complete now, so Space must
+     * go to the apps again, but it waits in the queue until the SendInput of the click returns.
+     * If the hook passed a, the apps would get "a ". So the hook eats a and queues a copy of it
+     * behind Space: the apps get " a".
+     */
+    private void sendCopyInOrder(WinUser.KBDLLHOOKSTRUCT info, WinDef.WPARAM wParam) {
+        keyboard.sendKeyInOrder(info.vkCode, info.scanCode & 0xFF,
+                wParam.intValue() == WinUser.WM_KEYUP ||
+                wParam.intValue() == WinUser.WM_SYSKEYUP,
+                (info.flags & 1) == 1);
+    }
+
     private void trackNotEatenKey(KeyEvent keyEvent) {
         if (keyEvent.isPress())
             currentlyPressedNotEatenKeys.add(keyEvent.key());
@@ -774,11 +818,18 @@ public class WindowsPlatform implements Platform {
         return release ? new ReleaseKeyEvent(time, key) : new PressKeyEvent(time, key);
     }
 
+    /** In the hook, the press that toggles Caps Lock still reads the old state. */
+    private void updateCapslock() {
+        keyboardManager.setCapslockOn((ExtendedUser32.INSTANCE.GetKeyState(
+                WindowsVirtualKey.VK_CAPITAL.virtualKeyCode) & 1) != 0);
+    }
+
     private boolean keyEvent(KeyEvent keyEvent, int infoFlags) {
         if (!keyEvent.isPress())
             currentlyPressedNotEatenKeys.remove(keyEvent.key());
-        KeyboardManager.EatAndRegurgitates eatAndRegurgitates = keyboardManager.keyEvent(keyEvent);
-        if (keyEvent.isPress() && !eatAndRegurgitates.mustBeEaten()) {
+        updateCapslock();
+        boolean eaten = keyboardManager.keyEvent(keyEvent);
+        if (keyEvent.isPress() && !eaten) {
             currentlyPressedNotEatenKeys.add(keyEvent.key());
         }
         boolean keyEventIsExtendedKey = (infoFlags & 1) == 1;
@@ -787,23 +838,7 @@ public class WindowsPlatform implements Platform {
             // This is a simple way to keep that knowledge, which we might need later (regurgitation).
             // Another way could be to hardcode the virtual codes corresponding to extended keys.
             extendedKeys.add(keyEvent.key());
-        boolean eventKeyReleasedByRegurgitation = false;
-        if (keyRegurgitationEnabled && !eatAndRegurgitates.regurgitates().isEmpty()) {
-            for (KeyboardManager.Regurgitate regurgitate : eatAndRegurgitates.regurgitates()) {
-                if (regurgitate.alsoRelease() &&
-                    regurgitate.key().equals(keyEvent.key()) && keyEvent.isRelease()) {
-                    eventKeyReleasedByRegurgitation = true;
-                }
-                keyRegurgitator.regurgitate(regurgitate);
-                if (!regurgitate.alsoRelease()) {
-                    // Press-only regurgitation: the key is now visible to the OS,
-                    // so track it as not-eaten for stuck-key diagnostics.
-                    currentlyPressedNotEatenKeys.add(regurgitate.key());
-                }
-            }
-        }
-        // Eat the user key release if regurgitation is going to later generate a release.
-        return eatAndRegurgitates.mustBeEaten() || eventKeyReleasedByRegurgitation;
+        return eaten;
     }
 
     /**
@@ -894,6 +929,11 @@ public class WindowsPlatform implements Platform {
         if (nCode >= 0) {
             WinDef.POINT mousePosition = info.pt;
             mousePositionQueue.add(mousePosition);
+            if ((wParam.intValue() == ExtendedUser32.WM_MOUSEWHEEL ||
+                 wParam.intValue() == ExtendedUser32.WM_MOUSEHWHEEL) &&
+                info.dwExtraInfo.longValue() !=
+                WindowsKeyboardController.MOUSEMASTER_INJECTED_EVENT_SIGNATURE)
+                mouseWheeled.set(true);
             if ((info.flags & ExtendedUser32.LLMHF_INJECTED) ==
                 ExtendedUser32.LLMHF_INJECTED) {
                 // SendInput from another app (or from mousemaster).
@@ -901,6 +941,9 @@ public class WindowsPlatform implements Platform {
             else {
                 int WM_MOUSEMOVE = 0x0200;
                 if (wParam.intValue() != WM_MOUSEMOVE) {
+                    if (wParam.intValue() != ExtendedUser32.WM_MOUSEWHEEL &&
+                        wParam.intValue() != ExtendedUser32.WM_MOUSEHWHEEL)
+                        mouseButtonUsed.set(true);
                     // This is racy, but regurgitating from the event loop (where
                     // mousePositionQueue is consumed) is too late and a shift click
                     // cannot be done if shift is the key being eaten.
@@ -908,6 +951,10 @@ public class WindowsPlatform implements Platform {
                         logger.info(
                                 "Regurgitating pressed keys because physical mouse buttons are being used");
                         keyboardManager.regurgitatePressedKeys();
+                    }
+                    if (WindowsInput.hasWaitingInputs()) {
+                        mouse.sendCopyInOrder(wParam.intValue(), info.mouseData);
+                        return new WinDef.LRESULT(1);
                     }
                 }
             }
@@ -917,14 +964,18 @@ public class WindowsPlatform implements Platform {
 
     public void mousePositionSet(WinDef.POINT mousePosition) {
         mousePositionQueue.add(mousePosition);
+        // Now and not at the end of the iteration: the indicator of this iteration is drawn here.
+        overlay.setMousePosition(mousePosition);
     }
 
     /** The mouse hook reports a move past the screen edge before Windows clips the cursor. */
     private static WinDef.POINT clippedToScreen(WinDef.POINT mousePosition) {
-        Rectangle screen = WindowsScreen.findActiveScreen(mousePosition).rectangle();
+        Rectangle screenRectangle = WindowsScreen.findActiveScreen(mousePosition).rectangle();
         return new WinDef.POINT(
-                Math.clamp(mousePosition.x, screen.x(), screen.x() + screen.width() - 1),
-                Math.clamp(mousePosition.y, screen.y(), screen.y() + screen.height() - 1));
+                Math.clamp(mousePosition.x, screenRectangle.x(),
+                        screenRectangle.x() + screenRectangle.width() - 1),
+                Math.clamp(mousePosition.y, screenRectangle.y(),
+                        screenRectangle.y() + screenRectangle.height() - 1));
     }
 
     @Override

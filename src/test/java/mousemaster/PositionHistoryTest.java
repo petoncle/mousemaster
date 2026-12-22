@@ -2,6 +2,7 @@ package mousemaster;
 
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
+import mousemaster.PositionHistory.SavedPosition;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -116,15 +117,13 @@ public class PositionHistoryTest {
     void maxSizeAndIsolationArePerPositionHistory() throws IOException {
         Configuration configuration = parse(twoHistories + browserHints + """
                 position-history.isolation=none
-                browser-position-history.max-size=4
+                browser-position-history.max-count=4
                 browser-position-history.isolation=active-app
                 """);
         assertEquals(Map.of("position-history",
-                        new PositionHistoryConfiguration(16,
-                                PositionHistoryIsolation.NONE),
+                        new HistoryConfiguration(16, Isolation.NONE, false, true),
                         "browser-position-history",
-                        new PositionHistoryConfiguration(4,
-                                PositionHistoryIsolation.ACTIVE_APP)),
+                        new HistoryConfiguration(4, Isolation.ACTIVE_APP, false, true)),
                 configuration.positionHistoryConfigurationByName());
     }
 
@@ -133,11 +132,16 @@ public class PositionHistoryTest {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         HintManager hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager,
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
+                screenManager,
                 new MouseManager(screenManager, null),
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
-                        new Class<?>[] {Overlay.class}, (proxy, method, args) -> null),
-                null, () -> activeApp[0], new KeyRedactor(KeyRedaction.NONE), null);
+                        new Class<?>[] {Overlay.class},
+                        (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null),
+                null, () -> activeApp[0], new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                new AnimationPlayer(Map.of()));
         hintManager.modeChanged(configuration.modeMap().get(Mode.IDLE_MODE_NAME));
         return hintManager;
     }
@@ -151,7 +155,18 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("notepad.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, hintManager, () -> activeApp[0], null, Instant::now,
+                new ComboWatcher(new CommandRunner(null, null, null) {
+                    @Override
+                    public boolean commandRunning() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean macroRunning() {
+                        return false;
+                    }
+                }, hintManager, () -> activeApp[0], null,
+                        Instant::now,
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
@@ -168,6 +183,16 @@ public class PositionHistoryTest {
                             (proxy, method, args) -> null))),
                     new KeyboardState(null) {
                         @Override
+                        public Set<String> recordingRegisterNames() {
+                            return Set.of();
+                        }
+
+                        @Override
+                        public boolean registerPlayRunning() {
+                            return false;
+                        }
+
+                        @Override
                         public boolean pressingUnhandledKeyInCurrentMode() {
                             return false;
                         }
@@ -176,10 +201,10 @@ public class PositionHistoryTest {
         tick.run();
         assertEquals(20, size(comboWatcher));
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("drag-position-history");
+        hintManager.saveCurrentPosition("drag-position-history", null);
         tick.run();
         assertEquals(10, size(comboWatcher));
-        hintManager.unsaveCurrentPosition("drag-position-history");
+        hintManager.unsaveCurrentPosition("drag-position-history", null);
         tick.run();
         assertEquals(20, size(comboWatcher));
     }
@@ -193,14 +218,17 @@ public class PositionHistoryTest {
         Configuration configuration = parse("idle-mode.toggle-save.drag-position-history=+f1\n");
         assertTrue(commands(configuration, "idle-mode").contains(
                 new Command.ToggleSavePosition("drag-position-history")));
-        HintManager hintManager = hintManager(configuration, new App[] {new App("notepad.exe")});
+        App[] activeApp = {new App("notepad.exe")};
+        HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.toggleSaveCurrentPosition("drag-position-history");
+        hintManager.toggleSaveCurrentPosition("drag-position-history", null);
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("drag-position-history").positions());
-        hintManager.toggleSaveCurrentPosition("drag-position-history");
+                hintManager.positionHistory("drag-position-history", () -> activeApp[0], null)
+                           .positions());
+        hintManager.toggleSaveCurrentPosition("drag-position-history", null);
         assertEquals(List.of(),
-                hintManager.positionHistory("drag-position-history").positions());
+                hintManager.positionHistory("drag-position-history", () -> activeApp[0], null)
+                           .positions());
     }
 
     @Test
@@ -210,26 +238,30 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("chrome.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         activeApp[0] = new App("firefox.exe");
         hintManager.mouseMoved(20, 20);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         assertEquals(List.of(new Point(20, 20)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
+                           .positions());
         activeApp[0] = new App("chrome.exe");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
+                           .positions());
     }
 
     @Test
     void anActiveAppIsolatedPositionHistorySavesWhileNoActiveAppIsFound() throws IOException {
         Configuration configuration = parse(twoHistories + browserHints +
                                             "browser-position-history.isolation=active-app\n");
-        HintManager hintManager = hintManager(configuration, new App[] {null});
+        App[] activeApp = {null};
+        HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
+                           .positions());
     }
 
     @Test
@@ -239,13 +271,15 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("chrome.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         activeApp[0] = new App("firefox.exe");
         assertEquals(List.of(),
-                hintManager.positionHistory("position-history").positions());
+                hintManager.positionHistory("position-history", () -> activeApp[0], null)
+                           .positions());
         activeApp[0] = new App("chrome.exe");
         assertEquals(List.of(new Point(10, 10)),
-                hintManager.positionHistory("position-history").positions());
+                hintManager.positionHistory("position-history", () -> activeApp[0], null)
+                           .positions());
     }
 
     @Test
@@ -254,12 +288,13 @@ public class PositionHistoryTest {
         App[] activeApp = {new App("chrome.exe")};
         HintManager hintManager = hintManager(configuration, activeApp);
         hintManager.mouseMoved(10, 10);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         activeApp[0] = new App("firefox.exe");
         hintManager.mouseMoved(20, 20);
-        hintManager.saveCurrentPosition("browser-position-history");
+        hintManager.saveCurrentPosition("browser-position-history", null);
         assertEquals(List.of(new Point(10, 10), new Point(20, 20)),
-                hintManager.positionHistory("browser-position-history").positions());
+                hintManager.positionHistory("browser-position-history", () -> activeApp[0], null)
+                           .positions());
     }
 
     @Test
@@ -298,7 +333,7 @@ public class PositionHistoryTest {
         IllegalArgumentException exception =
                 assertThrows(IllegalArgumentException.class, () -> parse(
                         twoHistories + browserHints +
-                        "browsre-position-history.max-size=4\n"));
+                        "browsre-position-history.max-count=4\n"));
         assertTrue(exception.getMessage().contains("undefined position history"),
                 exception.getMessage());
     }
@@ -309,7 +344,7 @@ public class PositionHistoryTest {
                 assertThrows(IllegalArgumentException.class, () -> parse(
                         twoHistories + browserHints +
                         "max-position-history-size=4\n"));
-        assertTrue(exception.getMessage().contains("position-history.max-size"),
+        assertTrue(exception.getMessage().contains("position-history.max-count"),
                 exception.getMessage());
     }
 
@@ -323,19 +358,36 @@ public class PositionHistoryTest {
 
     @Test
     void afterAnUnsaveTheNextPositionIsTheFirstAndThePreviousOneTheLast() {
-        Point first = new Point(10, 10);
-        Point second = new Point(20, 20);
-        Point third = new Point(30, 30);
-        PositionHistory positionHistory = new PositionHistory(new PositionHistoryKey(
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        SavedPosition third = savedPosition(30, 30);
+        PositionHistory positionHistory = new PositionHistory(new HistoryKey(
                 "position-history",
-                new PositionHistoryIsolationKey.NonePositionHistoryIsolationKey()), 10);
-        positionHistory.save(first, null);
-        positionHistory.save(second, null);
-        positionHistory.save(third, null);
-        positionHistory.unsave(third);
+                new HistoryIsolationKey.NoneHistoryIsolationKey()),
+                new HistoryConfiguration(10, Isolation.NONE, false, true));
+        positionHistory.save(first);
+        positionHistory.save(second);
+        positionHistory.save(third);
+        positionHistory.unsave(third.point());
         assertEquals(second, positionHistory.cycle(-1, third));
-        positionHistory.unsave(second);
+        positionHistory.unsave(second.point());
         assertEquals(first, positionHistory.cycle(1, second));
+    }
+
+    @Test
+    void aCycleFromTheLastPositionToTheFirstOneWraps() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = new PositionHistory(new HistoryKey(
+                "position-history",
+                new HistoryIsolationKey.NoneHistoryIsolationKey()),
+                new HistoryConfiguration(10, Isolation.NONE, false, true));
+        positionHistory.save(first);
+        positionHistory.save(second);
+        assertEquals(first, positionHistory.cycle(1, second));
+        assertTrue(positionHistory.lastCycleWrapped());
+        assertEquals(second, positionHistory.cycle(1, first));
+        assertFalse(positionHistory.lastCycleWrapped());
     }
 
     @Test
@@ -355,6 +407,113 @@ public class PositionHistoryTest {
                 new Command.CyclePreviousPosition("browser-position-history"));
         assertTrue(commands(configuration, "idle-mode").containsAll(commands));
         assertTrue(commands(configuration, "_other-mode").containsAll(commands));
+    }
+
+    private static PositionHistory positionHistoryWithoutCycleWrap() {
+        return new PositionHistory(new HistoryKey("position-history",
+                new HistoryIsolationKey.NoneHistoryIsolationKey()),
+                new HistoryConfiguration(3, Isolation.NONE, false, false));
+    }
+
+    @Test
+    void withoutCycleWrapACycleBackFromTheEndSavesWhereItStartsAndComesBackToIt() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(first);
+        assertEquals(first, positionHistory.cycle(-1, second));
+        assertNull(positionHistory.cycle(-1, first));
+        assertEquals(second, positionHistory.cycle(1, first));
+        assertNull(positionHistory.cycle(1, second));
+        assertEquals(List.of(first.point(), second.point()), positionHistory.positions());
+    }
+
+    @Test
+    void withoutCycleWrapACycleBackInTheMiddleSavesNothing() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(first);
+        positionHistory.save(second);
+        assertEquals(second, positionHistory.cycle(-1, savedPosition(30, 30)));
+        assertEquals(first, positionHistory.cycle(-1, savedPosition(40, 40)));
+        assertEquals(List.of(first.point(), second.point(), new Point(30, 30)),
+                positionHistory.positions());
+    }
+
+    @Test
+    void withoutCycleWrapASaveOfAPositionMovesItToTheEnd() {
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(savedPosition(10, 10));
+        positionHistory.save(savedPosition(20, 20));
+        positionHistory.save(savedPosition(10.4, 10));
+        assertEquals(List.of(new Point(20, 20), new Point(10.4, 10)),
+                positionHistory.positions());
+    }
+
+    @Test
+    void withoutCycleWrapTwoPositionsAPixelApartAreBothKept() {
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(savedPosition(10, 10));
+        positionHistory.save(savedPosition(11, 10));
+        assertEquals(List.of(new Point(10, 10), new Point(11, 10)), positionHistory.positions());
+    }
+
+    @Test
+    void aCyclePastTheEndMovesNothing() {
+        SavedPosition first = savedPosition(10, 10);
+        SavedPosition second = savedPosition(20, 20);
+        PositionHistory positionHistory = positionHistoryWithoutCycleWrap();
+        positionHistory.save(first);
+        positionHistory.save(second);
+        assertNull(positionHistory.cycle(-3, second));
+        assertEquals(first, positionHistory.cycle(-1, second));
+    }
+
+    @Test
+    void aCommandOfAMacroDefinesItsHistory() throws IOException {
+        Configuration configuration = parse("""
+                idle-mode.macro.mark=+f1 -> @save.mark-position-history
+                mark-position-history.max-count=1
+                """);
+        assertEquals(Set.of("mark-position-history"),
+                configuration.positionHistoryConfigurationByName().keySet());
+    }
+
+    private static final String markHistory = """
+            idle-mode.save.mark-position-history=+f1
+            mark-position-history.isolation=combo-completing-key
+            """;
+
+    @Test
+    void theOverlayTheIndicatorAndTheIsEmptyKeyCannotUseAHistoryWithAListForEachKey() {
+        assertEquals("Invalid definition of hint-mode: its overlay or its indicator has the " +
+                     "positions of mark-position-history, which has " +
+                     "isolation=combo-completing-key",
+                parseError("""
+                        idle-mode.to.hint-mode=+f2
+                        hint-mode.overlay.type=mark-position-history
+                        hint-mode.overlay.selection-keys=a b c
+                        """));
+        assertEquals("Invalid definition of idle-mode: its overlay or its indicator has the " +
+                     "positions of mark-position-history, which has " +
+                     "isolation=combo-completing-key",
+                parseError("""
+                        idle-mode.indicator.enabled=true
+                        idle-mode.indicator.position=mark-position-history
+                        """));
+        assertEquals("Invalid key ismarkpositionhistoryempty: mark-position-history has " +
+                     "isolation=combo-completing-key",
+                parseError("idle-mode.press.left=_{ismarkpositionhistoryempty} +f2\n"));
+    }
+
+    private static String parseError(String properties) {
+        return assertThrows(IllegalArgumentException.class,
+                () -> parse(markHistory + properties)).getMessage();
+    }
+
+    private static SavedPosition savedPosition(double x, double y) {
+        return new SavedPosition(new Point(x, y), null, null);
     }
 
 }

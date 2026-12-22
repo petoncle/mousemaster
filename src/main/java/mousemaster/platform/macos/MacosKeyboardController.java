@@ -14,6 +14,7 @@ import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,11 @@ public class MacosKeyboardController implements KeyboardController {
 
     private static final Logger logger =
             LoggerFactory.getLogger(MacosKeyboardController.class);
+
+    private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
+    private static final Pointer keyRepeatDelay = objectiveC.sel_registerName("keyRepeatDelay");
+    private static final Pointer keyRepeatInterval =
+            objectiveC.sel_registerName("keyRepeatInterval");
 
     public KeyboardLayout activeKeyboardLayout;
     public KeyRedactor keyRedactor;
@@ -39,7 +45,7 @@ public class MacosKeyboardController implements KeyboardController {
 
     /** The OS repeats a key that the virtual keyboard holds. */
     @Override
-    public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
+    public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
         sendInputQueue.addAll(moves);
     }
 
@@ -70,7 +76,23 @@ public class MacosKeyboardController implements KeyboardController {
     }
 
     @Override
+    public Duration keyRepeatDelay() {
+        return Duration.ofNanos((long) (ObjectiveC.ReturningDouble.INSTANCE.objc_msgSend(
+                objectiveC.objc_getClass("NSEvent"), keyRepeatDelay) * 1e9));
+    }
+
+    @Override
+    public Duration keyRepeatInterval() {
+        return Duration.ofNanos((long) (ObjectiveC.ReturningDouble.INSTANCE.objc_msgSend(
+                objectiveC.objc_getClass("NSEvent"), keyRepeatInterval) * 1e9));
+    }
+
+    @Override
     public void update(double delta) {
+        sendQueuedMoves();
+    }
+
+    public void sendQueuedMoves() {
         for (ResolvedMacroMove move : sendInputQueue)
             send(move);
         sendInputQueue.clear();
@@ -111,21 +133,28 @@ public class MacosKeyboardController implements KeyboardController {
         CoreFoundation.INSTANCE.CFRelease(event);
     }
 
+    /** CGEventSourceFlagsState gives the state up to 20 ms after IOHIDSetModifierLockState. */
+    public boolean capslockOn() {
+        byte[] state = new byte[1];
+        return IOKit.INSTANCE.IOHIDGetModifierLockState(hidSystemConnect(),
+                IOKit.capslockStateSelector, state) == 0 && state[0] != 0;
+    }
+
     /**
      * The state the caps lock usage would set if the keyboard it came from had a led, which
      * only the physical keyboard has. Releasing it changes nothing, as on a real keyboard.
      */
-    private boolean setCapsLock(boolean press) {
+    private boolean setCapslock(boolean press) {
         int connect = hidSystemConnect();
         if (connect == 0)
             return false;
         byte[] state = new byte[1];
         if (!press || IOKit.INSTANCE.IOHIDGetModifierLockState(connect,
-                IOKit.capsLockStateSelector, state) != 0)
+                IOKit.capslockStateSelector, state) != 0)
             return true;
         logger.debug("Turning caps lock " + (state[0] == 0 ? "on" : "off"));
         int result = IOKit.INSTANCE.IOHIDSetModifierLockState(connect,
-                IOKit.capsLockStateSelector, (byte) (state[0] == 0 ? 1 : 0));
+                IOKit.capslockStateSelector, (byte) (state[0] == 0 ? 1 : 0));
         if (result != 0)
             logger.debug("Unable to set the caps lock state, IOHIDSetModifierLockState " +
                          "returned " + result);
@@ -155,7 +184,7 @@ public class MacosKeyboardController implements KeyboardController {
     }
 
     public void send(Key key, boolean press) {
-        if (key.equals(Key.capslock) && setCapsLock(press))
+        if (key.equals(Key.capslock) && setCapslock(press))
             return;
         MacosHidUsage hidUsage =
                 MacosHidUsage.hidUsageFromKey(key, activeKeyboardLayout);

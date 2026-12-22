@@ -58,8 +58,8 @@ public class WindowsMain {
             }).start();
         }
         Platform platform = createPlatform(options.multipleInstancesAllowed(),
-                options.keyRegurgitationEnabled(), options.pauseOnError(),
-                options.ignoreInjectedEvents(), options.simulationKeyEvents());
+                options.pauseOnError(), options.ignoreInjectedEvents(),
+                options.simulationKeyEvents());
         logger.info("mousemaster v" + version + " (" + commitId + ")");
         if (platform == null)
             return;
@@ -67,8 +67,11 @@ public class WindowsMain {
             Native.setCallbackExceptionHandler((c, e) ->
                     MousemasterApplication.shutdownAfterException(e, platform, true,
                             options.pauseOnError()));
+            Thread.setDefaultUncaughtExceptionHandler((thread, e) ->
+                    MousemasterApplication.shutdownAfterException(e, platform, false,
+                            options.pauseOnError()));
             new Mousemaster(options.configurationPath(), platform,
-                    options.preWarmHints()).run();
+                    options.preWarmHints(), options.keyRegurgitationEnabled()).run();
         } catch (Throwable e) {
             MousemasterApplication.shutdownAfterException(e, platform, false,
                     options.pauseOnError());
@@ -76,13 +79,12 @@ public class WindowsMain {
     }
 
     private static Platform createPlatform(boolean multipleInstancesAllowed,
-                                           boolean keyRegurgitationEnabled,
                                            boolean pauseOnError,
                                            boolean ignoreInjectedEvents,
                                            String simulationKeyEvents) {
         try {
-            return new WindowsPlatform(multipleInstancesAllowed, keyRegurgitationEnabled,
-                    ignoreInjectedEvents, simulationKeyEvents);
+            return new WindowsPlatform(multipleInstancesAllowed, ignoreInjectedEvents,
+                    simulationKeyEvents);
         } catch (Exception e) {
             MousemasterApplication.shutdownAfterException(e, null, false, pauseOnError);
         }

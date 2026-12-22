@@ -34,6 +34,8 @@
         <mainClass>mousemaster.platform.windows.WindowsMain</mainClass>
         <jna.version>5.13.0</jna.version> <!-- Check https://www.graalvm.org/latest/reference-manual/native-image/metadata/ -->
         <qtjambi.version>6.8.2</qtjambi.version>
+        <argLine/>
+        <skipOnnxTextRecognizerLibrary>true</skipOnnxTextRecognizerLibrary>
     </properties>
     <dependencies>
         <dependency>
@@ -77,11 +79,24 @@
             <artifactId>jsoup</artifactId>
             <version>1.24.1</version>
         </dependency>
+        <!-- anyascii turns the text of any script into ASCII letters for the searches. -->
+        <dependency>
+            <groupId>com.anyascii</groupId>
+            <artifactId>anyascii</artifactId>
+            <version>0.3.3</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.11.4</version>
             <scope>test</scope>
+        </dependency>
+        <!-- The @CEntryPoint annotations of OnnxTextRecognizerEntryPoints. -->
+        <dependency>
+            <groupId>org.graalvm.sdk</groupId>
+            <artifactId>nativeimage</artifactId>
+            <version>25.4.4.1.1</version>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 
@@ -114,8 +129,10 @@
                             resource, so the compiled resource is handed to the linker. See
                             windows/versioninfo/mousemaster.rc. The profiles come from an
                             instrumented build: a session of use, and vision scans of the test
-                            screens. -->
+                            screens. GraalVM builds for x86-64-v3 by default, which a processor
+                            without AVX2 cannot run (issue #2). -->
                             <buildArgs>
+                                <buildArg>-march=compatibility</buildArg>
                                 <buildArg>-H:NativeLinkerOption=${project.build.directory}/mousemaster.res</buildArg>
                                 <buildArg>--pgo=${project.basedir}/windows/pgo/session.iprof.gz,${project.basedir}/windows/pgo/vision.iprof.gz</buildArg>
                             </buildArgs>
@@ -162,12 +179,59 @@
                                     </target>
                                 </configuration>
                             </execution>
+                            <execution>
+                                <id>compress-onnx-text-recognizer-library</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipOnnxTextRecognizerLibrary}</skip>
+                                    <target>
+                                        <gzip src="${project.build.directory}/onnx-text-recognizer.dll"
+                                              destfile="${project.build.outputDirectory}/onnx-text-recognizer.dll.gz"/>
+                                    </target>
+                                </configuration>
+                            </execution>
                         </executions>
                     </plugin>
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
                         <executions>
+                            <!-- The library of WindowsOnnxTextRecognizer. The configuration in
+                            the classes is for the executable, so the library leaves it out. The
+                            paths of the configuration files have backslashes on Windows, and the
+                            Java launcher expands a star: the patterns use dots and pluses. The
+                            library links each class at build time: a class that needs a dependency
+                            fails the build. -->
+                            <execution>
+                                <id>build-onnx-text-recognizer-library</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipOnnxTextRecognizerLibrary}</skip>
+                                    <executable>${java.home}/bin/native-image.cmd</executable>
+                                    <arguments>
+                                        <argument>--shared</argument>
+                                        <argument>-march=x86-64-v3</argument>
+                                        <argument>--link-at-build-time</argument>
+                                        <argument>--initialize-at-build-time=mousemaster.Os</argument>
+                                        <argument>--pgo=${project.basedir}/windows/pgo/onnx-text-recognizer.iprof.gz</argument>
+                                        <argument>--add-modules</argument>
+                                        <argument>jdk.incubator.vector</argument>
+                                        <argument>--exclude-config</argument>
+                                        <argument>.+classes</argument>
+                                        <argument>META-INF.native-image..+</argument>
+                                        <argument>-cp</argument>
+                                        <argument>${project.build.outputDirectory}</argument>
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/onnx-text-recognizer</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
                             <execution>
                                 <id>compile-versioninfo</id>
                                 <phase>prepare-package</phase>
@@ -215,6 +279,9 @@
         </profile>
         <profile>
             <id>native</id>
+            <properties>
+                <skipOnnxTextRecognizerLibrary>false</skipOnnxTextRecognizerLibrary>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -310,6 +377,8 @@
                                     <excludes>
                                         <exclude>**/*.gz</exclude> <!-- Exclude compressed resources from filtering. -->
                                         <exclude>licenses/**</exclude> <!-- Exclude license texts from filtering. -->
+                                        <exclude>**/*.onnx</exclude> <!-- Exclude models from filtering. -->
+                                        <exclude>**/*.bin</exclude> <!-- Exclude the context model from filtering. -->
                                     </excludes>
                                 </resource>
                             </resources>
@@ -333,9 +402,12 @@
                         </goals>
                         <configuration>
                             <target>
-                                <gzip src="${project.build.outputDirectory}/keyboard-layouts.json"
-                                      destfile="${project.build.outputDirectory}/keyboard-layouts.json.gz"/>
-                                <delete file="${project.build.outputDirectory}/keyboard-layouts.json"/>
+                                <gzip src="${project.build.outputDirectory}/windows-keyboard-layouts.json"
+                                      destfile="${project.build.outputDirectory}/windows-keyboard-layouts.json.gz"/>
+                                <delete file="${project.build.outputDirectory}/windows-keyboard-layouts.json"/>
+                                <gzip src="${project.build.outputDirectory}/macos-keyboard-layouts.json"
+                                      destfile="${project.build.outputDirectory}/macos-keyboard-layouts.json.gz"/>
+                                <delete file="${project.build.outputDirectory}/macos-keyboard-layouts.json"/>
                             </target>
                         </configuration>
                     </execution>
@@ -355,6 +427,8 @@
                         <configuration>
                             <executable>java</executable>
                             <arguments>
+                                <argument>--add-modules</argument>
+                                <argument>jdk.incubator.vector</argument>
                                 <argument>-classpath</argument>
                                 <classpath/>
                                 <argument>${mainClass}</argument>
@@ -385,6 +459,18 @@
                 <configuration>
                     <source>${maven.compiler.source}</source>
                     <target>${maven.compiler.source}</target>
+                    <compilerArgs>
+                        <arg>--add-modules</arg>
+                        <arg>jdk.incubator.vector</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>--add-modules jdk.incubator.vector ${argLine}</argLine>
                 </configuration>
             </plugin>
 

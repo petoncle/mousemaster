@@ -17,8 +17,8 @@ class ComboWatcherRetainTest {
             new ComboMoveDuration(Duration.ZERO, null);
 
     static final KeyResolver identityKeyResolver = new KeyResolver(
-            new KeyboardLayout("test", "test", "test", "test", null, List.of()),
-            new KeyboardLayout("test", "test", "test", "test", null, List.of()), Set.of(),
+            new KeyboardLayout("test", "test", "test", "test", null, false, List.of()),
+            new KeyboardLayout("test", "test", "test", "test", null, false, List.of()), Set.of(),
             Set.of(), Set.of());
 
     static final ComboPrecondition emptyPrecondition = new ComboPrecondition(
@@ -39,8 +39,8 @@ class ComboWatcherRetainTest {
                     parseSequence(comboString));
             map.put(combo, List.of());
         }
-        Mode mode = new Mode("test-mode", false, null,
-                new ComboMap(map), null, null, null, null, null, null, null, null, null,
+        Mode mode = new Mode("test-mode", false, null, null, false, null, null, List.of(), false,
+                null, new ComboMap(map), null, null, null, null, null, null, null, null, null,
                 Map.of());
         return new ModeMap(Set.of(mode));
     }

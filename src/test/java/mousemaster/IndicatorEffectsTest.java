@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.IndicatorPosition.PositionHistoryIndicatorPosition;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
@@ -10,7 +11,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,11 +33,13 @@ class IndicatorEffectsTest {
     private IndicatorConfiguration drawnIndicator;
     private boolean hidden;
     private final List<Set<String>> anchored = new ArrayList<>();
+    private Map<String, LayerAnchor> drawnLayerAnchorByLayerName = Map.of();
+    private int anchorCount;
 
     @SuppressWarnings("unchecked")
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         modeMap = configuration.modeMap();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
         for (Mode mode : modeMap.modes())
@@ -43,30 +48,58 @@ class IndicatorEffectsTest {
                                                     .keyPrecondition()
                                                     .pressedKeyPrecondition()
                                                     .allKeys());
+        Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(
                 Overlay.class.getClassLoader(), new Class<?>[] {Overlay.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("setIndicator")) {
-                        drawnIndicator = (IndicatorConfiguration) args[0];
+                        IndicatorSnapshot snapshot = (IndicatorSnapshot) args[0];
+                        Set<String> layerNames =
+                                new HashSet<>(snapshot.layerAnchorByLayerName().keySet());
+                        layerNames.removeIf(layerName ->
+                                snapshot.layerAnchorByLayerName().get(layerName).equals(
+                                        drawnLayerAnchorByLayerName.get(layerName)));
+                        anchored.add(layerNames);
+                        drawnLayerAnchorByLayerName = snapshot.layerAnchorByLayerName();
+                        drawnIndicator = snapshot.indicator(animationPlayer.updateTime());
                         hidden = false;
-                        anchored.add((Set<String>) args[2]);
                     }
+                    else if (method.getName().equals("layerAnchor"))
+                        return new LayerAnchor(new Rectangle(anchorCount++, 0, 1, 1),
+                                new Point(0, 0), screen, Set.of(screen),
+                                (Map<IndicatorPosition, List<Point>>) args[0],
+                                (Map<Area, List<Rectangle>>) args[1],
+                                (Map<Point, HintRectangles>) args[2]);
                     else if (method.getName().equals("hideIndicator")) {
                         drawnIndicator = null;
                         hidden = true;
                     }
-                    return null;
+                    return method.getReturnType() == boolean.class ? false : null;
                 });
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
+        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager,
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)), overlay,
                 proxy(UiAutomation.class), () -> new App("test.exe"),
-                new KeyRedactor(KeyRedaction.NONE), null);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now, animationPlayer);
         CommandRunner commandRunner = new CommandRunner(null, null, null) {
             @Override
             public boolean mouseJumping() {
+                return false;
+            }
+
+            @Override
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
+            public boolean macroRunning() {
                 return false;
             }
         };
@@ -75,11 +108,12 @@ class IndicatorEffectsTest {
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
-        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         commandRunner.setAnimationPlayer(animationPlayer);
         indicatorManager = new IndicatorManager(overlay, animationPlayer, hintManager,
-                () -> new App("test.exe"));
+                () -> new App("test.exe"), comboWatcher::multiplier, () -> null,
+                () -> null, () -> 0);
         comboWatcher.setModeListeners(List.of(hintManager, indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
     }
 
@@ -98,11 +132,21 @@ class IndicatorEffectsTest {
 
     private void tick(double delta) {
         now = now.plusNanos((long) (delta * 1e9));
-        animationPlayer.update(delta);
+        animationPlayer.update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
         comboWatcher.update(delta);
         comboWatcher.updateBuiltInVirtualKeys(
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
                 new KeyboardState(null) {
+                    @Override
+                    public Set<String> recordingRegisterNames() {
+                        return Set.of();
+                    }
+
+                    @Override
+                    public boolean registerPlayRunning() {
+                        return false;
+                    }
+
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
@@ -117,11 +161,11 @@ class IndicatorEffectsTest {
                 "idle-mode.indicator.position=position-history",
                 "idle-mode.indicator.end-position=position-history");
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertTrue(hidden);
         hintManager.mouseMoved(200, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertFalse(hidden);
     }
@@ -133,9 +177,23 @@ class IndicatorEffectsTest {
         tick(0);
         assertTrue(hidden);
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         tick(0);
         assertFalse(hidden);
+    }
+
+    @Test
+    void aLayerThatDoesNotFollowIsAnchoredAtTheFirstPositionOfItsPositionHistory() {
+        load("idle-mode.save.position-history=+f1", "idle-mode.indicator.enabled=true",
+                "idle-mode.history-indicator.position=position-history",
+                "idle-mode.history-indicator.follows=false");
+        tick(0);
+        hintManager.mouseMoved(100, 100);
+        hintManager.saveCurrentPosition("position-history", null);
+        tick(0);
+        assertEquals(List.of(new Point(100, 100)),
+                drawnLayerAnchorByLayerName.get("history-indicator").pointsByPosition().get(
+                        new PositionHistoryIndicatorPosition("position-history")));
     }
 
     @Test
@@ -171,10 +229,10 @@ class IndicatorEffectsTest {
     @Test
     void aLayerThatDoesNotFollowStaysWhereWhatItsPositionsNameWasWhenItWasEnabled() {
         load("idle-mode.target-indicator.position=target",
-                "idle-mode.target-indicator.follow=false",
+                "idle-mode.target-indicator.follows=false",
                 "idle-mode.line-indicator.position=mouse",
                 "idle-mode.line-indicator.end-position=target",
-                "idle-mode.line-indicator.follow=false");
+                "idle-mode.line-indicator.follows=false");
         tick(0);
         assertEquals(Set.of("target-indicator", "line-indicator"), newlyAnchored());
         hintManager.mouseMoved(300, 300);

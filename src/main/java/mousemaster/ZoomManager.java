@@ -2,7 +2,7 @@ package mousemaster;
 
 import mousemaster.platform.Overlay;
 
-public class ZoomManager implements ModeListener {
+public class ZoomManager implements ModeListener, MousePositionListener {
 
     private final ScreenManager screenManager;
     private final HintManager hintManager;
@@ -87,24 +87,21 @@ public class ZoomManager implements ModeListener {
         hintMeshHidden = newMode.hintMesh().enabled() && hintMesh != null &&
                          hintMesh.visible();
         if (hintMeshHidden)
-            overlay.hideHintMesh();
+            overlay.hideHintMesh(false);
         overlay.setZoom(zoom());
+    }
+
+    /** A zoom on the mouse follows it here, not at the next update. The overlay draws the
+     *  zoomed indicator at the position that the listeners get. */
+    @Override
+    public void mouseMoved(int x, int y) {
+        if (!animating && endCenter != null)
+            followCenter();
     }
 
     public void update(double delta) {
         if (!animating) {
-            if (!endCenter.isMouseOrTarget())
-                return;
-            Point centerPoint = hintManager.areaCenterPoint(endCenter);
-            if (centerX.value() == centerPoint.x() && centerY.value() == centerPoint.y())
-                return;
-            Screen screen = screenManager.nearestScreenContaining(centerPoint.x(),
-                    centerPoint.y());
-            percent.jumpTo(currentMode.zoom().percent(hintManager.lastSelectedHintCell(),
-                    screen.rectangle()));
-            centerX.jumpTo(centerPoint.x());
-            centerY.jumpTo(centerPoint.y());
-            overlay.setZoom(zoom());
+            followCenter();
             return;
         }
         percent.update(delta);
@@ -116,6 +113,21 @@ public class ZoomManager implements ModeListener {
         overlay.setZoom(zoom());
         if (!transitioning())
             settle();
+    }
+
+    private void followCenter() {
+        if (!endCenter.isMouseOrTarget())
+            return;
+        Point centerPoint = hintManager.areaCenterPoint(endCenter);
+        if (centerX.value() == centerPoint.x() && centerY.value() == centerPoint.y())
+            return;
+        Screen screen = screenManager.nearestScreenContaining(centerPoint.x(),
+                centerPoint.y());
+        percent.jumpTo(currentMode.zoom().percent(hintManager.lastSelectedHintCell(),
+                screen.rectangle()));
+        centerX.jumpTo(centerPoint.x());
+        centerY.jumpTo(centerPoint.y());
+        overlay.setZoom(zoom());
     }
 
     private boolean transitioning() {

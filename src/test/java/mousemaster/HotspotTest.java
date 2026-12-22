@@ -72,6 +72,8 @@ class HotspotTest {
                             return null;
                         }));
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager,
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
@@ -92,7 +94,8 @@ class HotspotTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return CompletableFuture.completedFuture(uiElements);
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     private void switchMode(String modeName) {
@@ -188,14 +191,14 @@ class HotspotTest {
         screenScale = 2;
         start("hint-mode.hotspots.nudge-distance=4\n");
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsRight();
-        hintManager.nudgeHotspotsRight();
-        hintManager.nudgeHotspotsUp();
+        hintManager.nudgeHotspotsRight(1);
+        hintManager.nudgeHotspotsRight(1);
+        hintManager.nudgeHotspotsUp(1);
         assertEquals(new Point(216, 117), shownHotspot("a"));
         assertFalse(hintManager.hotspotsCentered());
-        hintManager.nudgeHotspotsLeft();
-        hintManager.nudgeHotspotsLeft();
-        hintManager.nudgeHotspotsDown();
+        hintManager.nudgeHotspotsLeft(1);
+        hintManager.nudgeHotspotsLeft(1);
+        hintManager.nudgeHotspotsDown(1);
         assertTrue(hintManager.hotspotsCentered());
     }
 
@@ -204,7 +207,7 @@ class HotspotTest {
         screenScale = 1.25;
         start("hint-mode.hotspots.nudge-distance=2\n");
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         assertEquals(new Point(203, 125), shownHotspot("a"));
     }
 
@@ -212,7 +215,7 @@ class HotspotTest {
     void aModeWithoutHintsUndoesTheNudges() throws IOException {
         start("");
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         assertEquals(new Point(201, 125), shownHotspot("a"));
         switchMode("idle-mode");
         assertTrue(hintManager.hotspotsCentered());
@@ -228,7 +231,7 @@ class HotspotTest {
                 grid-mode.overlay.selection-keys=a b
                 """);
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         switchMode("grid-mode");
         assertTrue(hintManager.hotspotsCentered());
     }
@@ -239,7 +242,7 @@ class HotspotTest {
         switchMode("idle-mode");
         mouseManager.modeChanged(modeMap.get("hint-mode"));
         hintManager.modeChanged(modeMap.get("hint-mode"));
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         hintManager.completePendingUiHintQuery();
         assertEquals(new Point(201, 125), shownHotspot("a"));
     }
@@ -248,7 +251,7 @@ class HotspotTest {
     void aNudgeInAModeWithoutHintsMovesNoHotspot() throws IOException {
         start("");
         switchMode("idle-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         switchMode("hint-mode");
         assertEquals(Map.of(), shownHintMesh.hotspotByKeySequence());
     }
@@ -277,17 +280,17 @@ class HotspotTest {
                 hint-mode.hotspots.nudge-distance=99
                 """);
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         select("a");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("pick-mode");
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsLeft();
-        hintManager.nudgeHotspotsLeft();
+        hintManager.nudgeHotspotsLeft(1);
+        hintManager.nudgeHotspotsLeft(1);
         assertEquals(new Point(299, 125), shownHotspot("a"));
         assertEquals(new Point(451, 550), shownHotspot("b"));
         assertEquals(List.of(shownHintMesh.hints().getFirst()), shownHintMesh.savedHints());
-        hintManager.unsaveCurrentPosition("pick-position-history");
+        hintManager.unsaveCurrentPosition("pick-position-history", null);
         assertEquals(new Point(101, 125), shownHotspot("a"));
     }
 
@@ -298,7 +301,7 @@ class HotspotTest {
                 hint-mode.hotspots.nudge-distance=25
                 """);
         switchMode("hint-mode");
-        hintManager.nudgeHotspotsDown();
+        hintManager.nudgeHotspotsDown(1);
         assertEquals(Set.of(List.of(Key.ofName("a")), List.of(Key.ofName("b"))),
                 shownHintMesh.hotspotByKeySequence().keySet());
         assertEquals(new Point(200, 125), shownHotspot("a"));
@@ -312,7 +315,7 @@ class HotspotTest {
                 """);
         switchMode("hint-mode");
         select("a");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("pick-mode");
         switchMode("hint-mode");
         assertEquals(List.of(shownHintMesh.hints().getFirst()), shownHintMesh.savedHints());
@@ -332,22 +335,22 @@ class HotspotTest {
         screenScale = 2;
         start("""
                 hint-mode.mouse.nudge-distance=3
-                pick-mode.overlay.mouse-follows=none
+                pick-mode.mouse.follows=none
                 pick-mode.target.nudge-distance=5
                 """);
         hintManager.mouseMoved(100, 100);
         switchMode("hint-mode");
-        hintManager.nudgeRight();
-        hintManager.nudgeDown();
-        hintManager.nudgeLeft();
-        hintManager.nudgeUp();
-        hintManager.nudgeTargetDown();
+        hintManager.nudgeRight(1);
+        hintManager.nudgeDown(1);
+        hintManager.nudgeLeft(1);
+        hintManager.nudgeUp(1);
+        hintManager.nudgeTargetDown(1);
         assertEquals(List.of(106, 100, 106, 106, 100, 106, 100, 100, 100, 106), mousePositions);
         switchMode("pick-mode");
-        hintManager.nudgeTargetLeft();
-        hintManager.nudgeTargetUp();
+        hintManager.nudgeTargetLeft(1);
+        hintManager.nudgeTargetUp(1);
         assertEquals(new Point(90, 96), hintManager.target());
-        hintManager.nudgeTargetRight();
+        hintManager.nudgeTargetRight(1);
         assertEquals(new Point(100, 96), hintManager.target());
         assertEquals(10, mousePositions.size());
     }
@@ -358,8 +361,8 @@ class HotspotTest {
         start("");
         hintManager.mouseMoved(100, 100);
         switchMode("hint-mode");
-        hintManager.nudgeRight();
-        hintManager.nudgeLeft();
+        hintManager.nudgeRight(1);
+        hintManager.nudgeLeft(1);
         assertEquals(List.of(102, 100, 100, 100), mousePositions);
     }
 
@@ -369,10 +372,10 @@ class HotspotTest {
         hintManager.mouseMoved(100, 100);
         switchMode("hint-mode");
         assertTrue(hintManager.hotspotsCentered());
-        hintManager.nudgeRight();
-        hintManager.nudgeTargetDown();
+        hintManager.nudgeRight(1);
+        hintManager.nudgeTargetDown(1);
         assertEquals(List.of(101, 100, 101, 101), mousePositions);
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         assertEquals(new Point(201, 125), shownHotspot("a"));
     }
 
@@ -399,9 +402,9 @@ class HotspotTest {
                 """);
         hintManager.mouseMoved(300, 300);
         switchMode("idle-mode");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("history-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         assertEquals(Map.of(), shownHintMesh.hotspotByKeySequence());
         select("a");
         assertEquals(List.of(300, 300), mousePositions);
@@ -430,11 +433,11 @@ class HotspotTest {
                 """);
         hintManager.mouseMoved(300, 300);
         switchMode("idle-mode");
-        hintManager.saveCurrentPosition("pick-position-history");
+        hintManager.saveCurrentPosition("pick-position-history", null);
         switchMode("history-mode");
         select("a");
         int shownHintMeshCount = shownHintMeshes.size();
-        hintManager.nudgeHotspotsLeft();
+        hintManager.nudgeHotspotsLeft(1);
         assertEquals(shownHintMeshCount, shownHintMeshes.size());
     }
 
@@ -443,7 +446,7 @@ class HotspotTest {
         start("pick-mode.zoom.center=mouse\n");
         switchMode("hint-mode");
         switchMode("pick-mode");
-        hintManager.nudgeHotspotsLeft();
+        hintManager.nudgeHotspotsLeft(1);
         assertEquals(new Point(199, 125), shownHotspot("a"));
     }
 
@@ -466,7 +469,7 @@ class HotspotTest {
                 """);
         hintManager.mouseMoved(960, 540);
         switchMode("grid-mode");
-        hintManager.nudgeHotspotsRight();
+        hintManager.nudgeHotspotsRight(1);
         select("b");
         assertEquals(List.of(1443, 540), mousePositions);
     }
@@ -599,7 +602,7 @@ class HotspotTest {
     @Test
     void anArrowPressedWhileTheTargetMovesJoinsTheMove() throws IOException {
         start("""
-                hint-mode.overlay.mouse-follows=none
+                hint-mode.mouse.follows=none
                 hint-mode.target.initial-velocity=100
                 hint-mode.target.max-velocity=100
                 hint-mode.target.deceleration=0
@@ -673,8 +676,8 @@ class HotspotTest {
         down("rightarrow");
         hintManager.update(1);
         up("rightarrow");
-        assertEquals(new Point(1920, 125), shownHotspot("a"));
-        assertEquals(new Point(1920, 550), shownHotspot("b"));
+        assertEquals(new Point(1919, 125), shownHotspot("a"));
+        assertEquals(new Point(1919, 550), shownHotspot("b"));
         press("leftarrow");
         assertEquals(new Point(920, 125), shownHotspot("a"));
         assertEquals(new Point(1270, 550), shownHotspot("b"));
@@ -695,11 +698,21 @@ class HotspotTest {
         }
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
-            public void run(Command command, Key eventKey) {
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
+            public boolean macroRunning() {
+                return false;
+            }
+
+            @Override
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
                 else
-                    super.run(command, eventKey);
+                    super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"),
@@ -720,6 +733,16 @@ class HotspotTest {
     private void down(String keyName) {
         comboWatcher.updateBuiltInVirtualKeys(new MouseState(mouseManager),
                 new KeyboardState(null) {
+                    @Override
+                    public Set<String> recordingRegisterNames() {
+                        return Set.of();
+                    }
+
+                    @Override
+                    public boolean registerPlayRunning() {
+                        return false;
+                    }
+
                     @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;

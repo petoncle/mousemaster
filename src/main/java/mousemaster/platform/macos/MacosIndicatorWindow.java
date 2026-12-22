@@ -40,11 +40,11 @@ final class MacosIndicatorWindow extends TransparentWindow {
             return;
         Rectangle screenRectangle = screen.rectangle();
         double scale = screen.scale();
-        int left = (int) Math.floor((dirty.x() - screenRectangle.x()) / scale);
-        int top = (int) Math.floor((dirty.y() - screenRectangle.y()) / scale);
-        int right = (int) Math.ceil((dirty.x() + dirty.width() - screenRectangle.x()) / scale);
-        int bottom = (int) Math.ceil((dirty.y() + dirty.height() - screenRectangle.y()) / scale);
-        update(left, top, right - left, bottom - top);
+        Rectangle dirtyInPoints = Rectangle.covering((dirty.x() - screenRectangle.x()) / scale,
+                (dirty.y() - screenRectangle.y()) / scale, dirty.width() / scale,
+                dirty.height() / scale);
+        update(dirtyInPoints.x(), dirtyInPoints.y(), dirtyInPoints.width(),
+                dirtyInPoints.height());
     }
 
     @Override

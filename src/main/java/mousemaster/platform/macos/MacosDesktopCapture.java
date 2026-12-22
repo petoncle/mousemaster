@@ -6,8 +6,13 @@ import com.sun.jna.Pointer;
 import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,10 +20,14 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
-/** One stream per display covering it whole: the frame it delivered last is that display
- *  until it delivers another. */
+/** One stream per display, covering it whole. The frame it delivered last is that display until
+ *  it delivers another. Each frame tells the rectangles that it changed. */
 final class MacosDesktopCapture {
+
+    private static final Logger logger = LoggerFactory.getLogger(MacosDesktopCapture.class);
 
     private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
     private static final Pointer alloc = objectiveC.sel_registerName("alloc");
@@ -29,6 +38,11 @@ final class MacosDesktopCapture {
     private static final Pointer frame = objectiveC.sel_registerName("frame");
     private static final Duration maxWait = Duration.ofSeconds(5);
     private static final long bgraPixelFormat = 0x42475241;
+    private static final String screenCaptureKitPath =
+            "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit";
+    /** The key of the rectangles that a frame changed, in its attachments. */
+    private static final Pointer dirtyRectsKey = NativeLibrary.getInstance(screenCaptureKitPath)
+            .getGlobalVariableAddress("SCStreamFrameInfoDirtyRects").getPointer(0);
 
     private static final AtomicReference<CompletableFuture<Pointer>> completion =
             new AtomicReference<>();
@@ -37,20 +51,27 @@ final class MacosDesktopCapture {
             new ConcurrentHashMap<>();
     private static Pointer outputClass;
 
-    private final Rectangle bounds;
-    private final AtomicReference<Pointer> latest = new AtomicReference<>();
-    private Pointer stream;
+    private final Rectangle captureRectangle;
+    private final DesktopChanges desktopChanges;
+    private final Pointer frameDispatchQueue =
+            Libc.INSTANCE.dispatch_queue_create("mousemaster.capture", null);
+    private final Lock latestLock = new ReentrantLock();
+    private Pointer latest;
+    private final AtomicReference<Pointer> stream = new AtomicReference<>();
     private Pointer streamOutput;
-    private Rectangle displayBounds;
+    private Rectangle displayRectangle;
+    /** A stream that starts while its display is watched watches it from its start. */
+    private volatile boolean watched;
 
-    MacosDesktopCapture(Rectangle bounds) {
-        this.bounds = bounds;
+    MacosDesktopCapture(Rectangle captureRectangle, DesktopChanges desktopChanges) {
+        this.captureRectangle = captureRectangle;
+        this.desktopChanges = desktopChanges;
     }
 
-    /** Always serves the bounds it was made for: the display it settled on may be another. */
-    boolean covers(Rectangle bounds) {
-        return this.bounds.equals(bounds)
-               || displayBounds != null && displayBounds.contains(bounds);
+    /** Always serves the capture rectangle it was made for, whatever display it settled on. */
+    boolean covers(Rectangle captureRectangle) {
+        return this.captureRectangle.equals(captureRectangle)
+               || displayRectangle != null && displayRectangle.contains(captureRectangle);
     }
 
     /** ScreenCaptureKit reports the display in points, the desktop is in pixels. */
@@ -59,14 +80,27 @@ final class MacosDesktopCapture {
                 (int) Math.round(frame.width), (int) Math.round(frame.height));
     }
 
-    private static final ObjectiveC.BlockHandler handler = (block, first, second) -> {
-        if (first != null)
-            CoreFoundation.INSTANCE.CFRetain(first);
+    private static final ObjectiveC.BlockHandler contentHandler = (block, content, error) -> {
         CompletableFuture<Pointer> answer = completion.get();
-        if (answer != null)
-            answer.complete(first);
+        if (content == null)
+            answer.completeExceptionally(
+                    new IllegalStateException(ObjectiveC.errorMessage(error)));
+        else if (!answer.complete(CoreFoundation.INSTANCE.CFRetain(content)))
+            CoreFoundation.INSTANCE.CFRelease(content);
     };
-    private static final Pointer handlerBlock = ObjectiveC.block(handler);
+    private static final Pointer contentBlock = ObjectiveC.block(contentHandler);
+
+    private static final ObjectiveC.BlockHandler startHandler = (block, error, unused) -> {
+        if (error != null)
+            logger.warn("Desktop capture failed to start: " + ObjectiveC.errorMessage(error));
+    };
+    private static final Pointer startBlock = ObjectiveC.block(startHandler);
+
+    private static final ObjectiveC.StreamStopHandler stopHandler =
+            (self, selector, ofStream, error) -> {
+                logger.debug("Desktop capture stopped: " + ObjectiveC.errorMessage(error));
+                capturesByOutput.get(self).releaseStream();
+            };
 
     private static final ObjectiveC.FrameOutput frameOutput =
             (self, selector, ofStream, sampleBuffer, type) -> {
@@ -75,42 +109,111 @@ final class MacosDesktopCapture {
                 if (pixelBuffer == null)
                     return;
                 MacosDesktopCapture capture = capturesByOutput.get(self);
-                if (capture == null)
+                if (capture == null || !ofStream.equals(capture.stream.get()))
                     return;
-                Pointer dropped = capture.latest.getAndSet(
-                        CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
-                if (dropped != null)
-                    CoreFoundation.INSTANCE.CFRelease(dropped);
+                capture.replaceLatest(CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
+                if (capture.watched)
+                    capture.desktopChanges.add(capture.changedRectangles(sampleBuffer));
             };
 
-    byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    /** The rectangles of the desktop that the frame changed: the whole display when the frame
+     *  does not tell them. */
+    private List<Rectangle> changedRectangles(Pointer sampleBuffer) {
+        Pointer attachments =
+                CoreMedia.INSTANCE.CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, false);
+        Pointer dirtyRects = attachments == null ? null :
+                CoreFoundation.INSTANCE.CFDictionaryGetValue(
+                        CoreFoundation.INSTANCE.CFArrayGetValueAtIndex(attachments, 0),
+                        dirtyRectsKey);
+        if (dirtyRects == null)
+            return List.of(displayRectangle);
+        List<Rectangle> rectangles = new ArrayList<>();
+        CoreGraphics.CGRect rect = new CoreGraphics.CGRect();
+        for (long index = 0; index < CoreFoundation.INSTANCE.CFArrayGetCount(dirtyRects);
+             index++) {
+            if (!CoreGraphics.INSTANCE.CGRectMakeWithDictionaryRepresentation(
+                    CoreFoundation.INSTANCE.CFArrayGetValueAtIndex(dirtyRects, index), rect))
+                return List.of(displayRectangle);
+            rectangles.add(Rectangle.covering(displayRectangle.x() + rect.x,
+                    displayRectangle.y() + rect.y, rect.width, rect.height));
+        }
+        return rectangles;
+    }
+
+    void watch() {
+        watched = true;
+        if (stream.get() != null)
+            desktopChanges.watch(displayRectangle);
+    }
+
+    void unwatch() {
+        watched = false;
+        if (stream.get() != null)
+            desktopChanges.unwatch(displayRectangle);
+    }
+
+    byte[] capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         startStreaming();
         Pointer pixelBuffer = awaitFrame();
-        if (pixelBuffer == null)
-            throw new IllegalStateException("no frame of " + bounds);
+        if (pixelBuffer == null) {
+            releaseStream();
+            throw new IllegalStateException("no frame of " + captureRectangle);
+        }
         try {
-            return rgb(pixelBuffer, bounds, scaledWidth, scaledHeight);
+            return rgb(pixelBuffer, captureRectangle, scaledWidth, scaledHeight);
         }
         finally {
             CoreFoundation.INSTANCE.CFRelease(pixelBuffer);
         }
     }
 
-    private void startStreaming() {
-        if (stream != null)
-            return;
-        NativeLibrary.getInstance(
-                "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit");
-        Pointer content = awaitCompletion(objectiveC.objc_getClass("SCShareableContent"),
-                objectiveC.sel_registerName("getShareableContentWithCompletionHandler:"));
-        if (content == null)
-            throw new IllegalStateException("no shareable content");
+    private void replaceLatest(Pointer pixelBuffer) {
+        Pointer dropped;
+        latestLock.lock();
         try {
-            QPoint center = new QPoint((int) bounds.center().x(), (int) bounds.center().y());
+            dropped = latest;
+            latest = pixelBuffer;
+        }
+        finally {
+            latestLock.unlock();
+        }
+        if (dropped != null)
+            CoreFoundation.INSTANCE.CFRelease(dropped);
+    }
+
+    private Pointer retainLatest() {
+        latestLock.lock();
+        try {
+            return latest == null ? null : CoreFoundation.INSTANCE.CFRetain(latest);
+        }
+        finally {
+            latestLock.unlock();
+        }
+    }
+
+    private void releaseStream() {
+        Pointer oldStream = stream.getAndSet(null);
+        if (oldStream == null)
+            return;
+        desktopChanges.unwatch(displayRectangle);
+        objectiveC.objc_msgSend(oldStream,
+                objectiveC.sel_registerName("stopCaptureWithCompletionHandler:"),
+                (Pointer) null);
+        CoreFoundation.INSTANCE.CFRelease(oldStream);
+        replaceLatest(null);
+    }
+
+    private void startStreaming() {
+        if (stream.get() != null)
+            return;
+        Pointer content = shareableContent();
+        try {
+            QPoint center = new QPoint((int) captureRectangle.center().x(),
+                    (int) captureRectangle.center().y());
             Pointer display = displayContaining(content, center);
             if (display == null)
-                throw new IllegalStateException("no display contains " + bounds);
-            displayBounds = MacosScreens.findActiveScreen(center).rectangle();
+                throw new IllegalStateException("no display contains " + captureRectangle);
+            displayRectangle = MacosScreens.findActiveScreen(center).rectangle();
             Pointer filter = objectiveC.objc_msgSend(
                     objectiveC.objc_msgSend(objectiveC.objc_getClass("SCContentFilter"),
                             alloc),
@@ -122,37 +225,41 @@ final class MacosDesktopCapture {
             Pointer configuration = objectiveC.objc_msgSend(objectiveC.objc_msgSend(
                     objectiveC.objc_getClass("SCStreamConfiguration"), alloc), init);
             objectiveC.objc_msgSend(configuration,
-                    objectiveC.sel_registerName("setWidth:"), (long) displayBounds.width());
+                    objectiveC.sel_registerName("setWidth:"), (long) displayRectangle.width());
             objectiveC.objc_msgSend(configuration,
-                    objectiveC.sel_registerName("setHeight:"), (long) displayBounds.height());
+                    objectiveC.sel_registerName("setHeight:"), (long) displayRectangle.height());
             // Left alone the frames come planar, which only a layer can take.
             objectiveC.objc_msgSend(configuration,
                     objectiveC.sel_registerName("setPixelFormat:"), bgraPixelFormat);
             // Left alone the pointer is in the frames, and vision detects it as an element.
             objectiveC.objc_msgSend(configuration,
                     objectiveC.sel_registerName("setShowsCursor:"), 0);
-            stream = objectiveC.objc_msgSend(
+            Pointer output = streamOutput();
+            Pointer newStream = objectiveC.objc_msgSend(
                     objectiveC.objc_msgSend(objectiveC.objc_getClass("SCStream"), alloc),
                     objectiveC.sel_registerName("initWithFilter:configuration:delegate:"),
-                    filter, configuration, null);
-            if (stream == null)
-                throw new IllegalStateException("no stream of " + bounds);
-            ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(stream,
+                    filter, configuration, output);
+            CoreFoundation.INSTANCE.CFRelease(filter);
+            CoreFoundation.INSTANCE.CFRelease(configuration);
+            if (newStream == null)
+                throw new IllegalStateException("no stream of " + captureRectangle);
+            stream.set(newStream);
+            ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(newStream,
                     objectiveC.sel_registerName(
                             "addStreamOutput:type:sampleHandlerQueue:error:"),
-                    streamOutput(), 0,
-                    Libc.INSTANCE.dispatch_queue_create("mousemaster.capture", null),
-                    null);
-            objectiveC.objc_msgSend(stream,
+                    output, 0, frameDispatchQueue, null);
+            objectiveC.objc_msgSend(newStream,
                     objectiveC.sel_registerName("startCaptureWithCompletionHandler:"),
-                    handlerBlock);
+                    startBlock);
+            if (watched)
+                desktopChanges.watch(displayRectangle);
         }
         finally {
             CoreFoundation.INSTANCE.CFRelease(content);
         }
     }
 
-    /** The stream hands its frames to an instance of a class registered once. */
+    /** The stream hands its frames and stop events to an instance of a class registered once. */
     private Pointer streamOutput() {
         if (streamOutput != null)
             return streamOutput;
@@ -162,10 +269,16 @@ final class MacosDesktopCapture {
             objectiveC.class_addMethod(outputClass,
                     objectiveC.sel_registerName("stream:didOutputSampleBuffer:ofType:"),
                     CallbackReference.getFunctionPointer(frameOutput), "v@:@@q");
+            objectiveC.class_addMethod(outputClass,
+                    objectiveC.sel_registerName("stream:didStopWithError:"),
+                    CallbackReference.getFunctionPointer(stopHandler), "v@:@@");
             objectiveC.class_addProtocol(outputClass,
                     objectiveC.objc_getProtocol("SCStreamOutput"));
+            objectiveC.class_addProtocol(outputClass,
+                    objectiveC.objc_getProtocol("SCStreamDelegate"));
             objectiveC.objc_registerClassPair(outputClass);
             ObjectiveC.blocks.add(frameOutput);
+            ObjectiveC.blocks.add(stopHandler);
         }
         streamOutput =
                 objectiveC.objc_msgSend(objectiveC.objc_msgSend(outputClass, alloc), init);
@@ -176,8 +289,8 @@ final class MacosDesktopCapture {
     private Pointer awaitFrame() {
         long deadline = System.currentTimeMillis() + maxWait.toMillis();
         Pointer pixelBuffer;
-        while ((pixelBuffer = latest.get()) == null) {
-            if (System.currentTimeMillis() > deadline)
+        while ((pixelBuffer = retainLatest()) == null) {
+            if (stream.get() == null || System.currentTimeMillis() > deadline)
                 return null;
             try {
                 Thread.sleep(5);
@@ -187,22 +300,29 @@ final class MacosDesktopCapture {
                 return null;
             }
         }
-        return CoreFoundation.INSTANCE.CFRetain(pixelBuffer);
+        return pixelBuffer;
     }
 
-    private static Pointer awaitCompletion(Pointer receiver, Pointer selector) {
+    private static Pointer shareableContent() {
         CompletableFuture<Pointer> answer = new CompletableFuture<>();
         completion.set(answer);
-        objectiveC.objc_msgSend(receiver, selector, handlerBlock);
+        objectiveC.objc_msgSend(objectiveC.objc_getClass("SCShareableContent"),
+                objectiveC.sel_registerName("getShareableContentWithCompletionHandler:"),
+                contentBlock);
         try {
             return answer.get(maxWait.toMillis(), TimeUnit.MILLISECONDS);
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return null;
+            throw new IllegalStateException("no shareable content", e);
         }
-        catch (ExecutionException | TimeoutException e) {
-            return null;
+        catch (ExecutionException e) {
+            throw new IllegalStateException(
+                    "no shareable content: " + e.getCause().getMessage());
+        }
+        catch (TimeoutException e) {
+            throw new IllegalStateException(
+                    "no shareable content after " + maxWait.toMillis() + " ms");
         }
     }
 
@@ -243,7 +363,7 @@ final class MacosDesktopCapture {
         return first;
     }
 
-    private byte[] rgb(Pointer pixelBuffer, Rectangle bounds, int scaledWidth,
+    private byte[] rgb(Pointer pixelBuffer, Rectangle captureRectangle, int scaledWidth,
                        int scaledHeight) {
         CoreVideo coreVideo = CoreVideo.INSTANCE;
         coreVideo.CVPixelBufferLockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);
@@ -255,9 +375,9 @@ final class MacosDesktopCapture {
                             pixels.read((long) y * rowPitch + x * 4L, band,
                                     (y - fromY) * width * 4, width * 4);
                     },
-                    new Rectangle(bounds.x() - displayBounds.x(),
-                            bounds.y() - displayBounds.y(), bounds.width(),
-                            bounds.height()), scaledWidth, scaledHeight);
+                    new Rectangle(captureRectangle.x() - displayRectangle.x(),
+                            captureRectangle.y() - displayRectangle.y(), captureRectangle.width(),
+                            captureRectangle.height()), scaledWidth, scaledHeight);
         }
         finally {
             coreVideo.CVPixelBufferUnlockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);

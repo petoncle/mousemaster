@@ -33,3 +33,11 @@ build/
 .vscode/
 
 notes.txt
+
+### Language pages rendered by CaptureCorpus ###
+src/test/resources/vision/language-*
+!src/test/resources/vision/language-*.html
+
+### Screens of real websites and apps, written by CaptureWebsiteCorpus and CaptureAppCorpus ###
+src/test/resources/vision/heldout-*
+src/test/resources/vision/development-*

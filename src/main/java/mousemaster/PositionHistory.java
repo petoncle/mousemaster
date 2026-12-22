@@ -4,105 +4,249 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class PositionHistory {
 
     private static final Logger logger = LoggerFactory.getLogger(PositionHistory.class);
 
-    private final PositionHistoryKey key;
-    private final int maxSize;
-    private final List<Point> positions = new ArrayList<>();
     /**
-     * Used for deterministic hint key sequences.
+     * hintCell is the cell of the hint the position was saved at (see {@link HintRectangles}),
+     * null if it was not saved at a hint. textFollowState is null if the position follows no text.
      */
-    private final Map<Point, Integer> idByPosition = new HashMap<>();
+    public record SavedPosition(Point point, Rectangle hintCell, TextFollowState textFollowState) {
+
+        /**
+         * True when the two are one place: at most half of a line apart in the same text, or on the
+         * same pixel without a text.
+         */
+        boolean near(SavedPosition other) {
+            double maxPixelCount = textFollowState == null ? 0.5 :
+                    textFollowState.nearbyText.linePitch(textFollowState.nearbyTextPoint) / 2d;
+            return inSameText(other) &&
+                   Math.abs(point.x() - other.point.x()) <= maxPixelCount &&
+                   Math.abs(point.y() - other.point.y()) <= maxPixelCount;
+        }
+
+        /** Two places can have the same point, as the same line of the window in two tabs. */
+        boolean inSameText(SavedPosition other) {
+            return textFollowState == null || other.textFollowState == null ?
+                    textFollowState == other.textFollowState :
+                    textFollowState.lastFollowedText == other.textFollowState.lastFollowedText;
+        }
+
+        /**
+         * Finds the lines around the position in text, and returns where the position is then. Null
+         * if text does not have these lines. If it has them twice, the point tells which ones
+         * to take, when text is lastFollowedText.
+         */
+        Point pointIn(RecognizedText text, Rectangle area) {
+            Point nearbyTextPoint = textFollowState.nearbyTextPoint;
+            Offset expectedOffset = textFollowState.lastFollowedText != text ? null : new Offset(
+                    (int) Math.round(point.x() - nearbyTextPoint.x()),
+                    (int) Math.round(point.y() - nearbyTextPoint.y()));
+            Offset offset =
+                    textFollowState.nearbyText.offsetOfAllWordsIn(text, area, expectedOffset);
+            return offset == null ? null : new Point(nearbyTextPoint.x() + offset.x(),
+                    nearbyTextPoint.y() + offset.y());
+        }
+
+        /**
+         * The position after a scan, whose text is newText: see moveWithText. The point moves too
+         * if the position is in movedTextRectangle, or if an earlier scroll moved it out of there.
+         */
+        SavedPosition positionAfterScan(RecognizedText newText, Offset textOffset,
+                                        Rectangle movedTextRectangle) {
+            Rectangle viewport = textFollowState.viewport;
+            boolean moved = movedTextRectangle != null &&
+                            (viewport == null || viewport.contains(point.x(), point.y()) ?
+                                    movedTextRectangle.contains(point.x(), point.y()) :
+                                    !movedTextRectangle.intersection(viewport).isEmpty());
+            return new SavedPosition(
+                    moved ? new Point(point.x() + textOffset.x(), point.y() + textOffset.y()) :
+                            point,
+                    hintCell,
+                    new TextFollowState(textFollowState.nearbyText,
+                            textFollowState.nearbyTextPoint, newText,
+                            moved ? movedTextRectangle : viewport));
+        }
+
+    }
+
     /**
-     * The cells of the hints the positions were saved at: see {@link HintRectangles}.
+     * What a position needs to stay on its text when the text moves.
+     * nearbyText has the lines around the position at its save, when it was at nearbyTextPoint.
+     * lastFollowedText is the last text that the position followed, with its point moved as far as
+     * the words that are also in the text before. A text without these words, as after a switch to
+     * another tab, changes neither of them. viewport is the area that scrolls the position, null
+     * before its first scroll.
      */
-    private final Map<Point, Rectangle> hintCellByPosition = new HashMap<>();
+    public record TextFollowState(RecognizedText nearbyText, Point nearbyTextPoint,
+                                  RecognizedText lastFollowedText, Rectangle viewport) {
+    }
+
+    private final HistoryKey key;
+    private final HistoryConfiguration configuration;
+    private final List<SavedPosition> savedPositions = new ArrayList<>();
+    /**
+     * The index of the position of the last cycle. Without cycle-wrap-enabled, a save puts it after
+     * the last position.
+     */
     private int cycleIndex = 0;
     private boolean cycleBetweenLastAndFirst;
+    /**
+     * Null before the first cycle. A scroll to it goes on after a save or a clear, which can remove
+     * it from savedPositions.
+     */
+    private SavedPosition lastCycledPosition;
+    private boolean lastCycleWrapped;
 
-    public PositionHistory(PositionHistoryKey key, int maxSize) {
+    public PositionHistory(HistoryKey key, HistoryConfiguration configuration) {
         this.key = key;
-        this.maxSize = maxSize;
+        this.configuration = configuration;
+    }
+
+    public HistoryConfiguration configuration() {
+        return configuration;
+    }
+
+    public List<SavedPosition> savedPositions() {
+        return savedPositions;
     }
 
     public List<Point> positions() {
-        return positions;
+        return savedPositions.stream().map(SavedPosition::point).toList();
     }
 
-    public int id(Point position) {
-        return idByPosition.get(position);
+    public List<Rectangle> hintCells() {
+        return savedPositions.stream()
+                             .map(SavedPosition::hintCell)
+                             .filter(Objects::nonNull)
+                             .toList();
     }
 
     /**
-     * The cell of the hint the position was saved at, null if it was not saved at a hint.
+     * Without cycle-wrap-enabled, each place is in the history once: a new save of it puts it at
+     * the end.
      */
-    public Rectangle hintCell(Point position) {
-        return hintCellByPosition.get(position);
-    }
-
-    public Collection<Rectangle> hintCells() {
-        return hintCellByPosition.values();
-    }
-
-    public void save(Point position, Rectangle hintCell) {
-        if (positions.contains(position))
+    public void save(SavedPosition savedPosition) {
+        if (!configuration.cycleWrapEnabled())
+            savedPositions.removeIf(savedPosition::near);
+        else if (savedPositions.stream().anyMatch(
+                other -> other.point().equals(savedPosition.point()) &&
+                         other.inSameText(savedPosition)))
             return;
-        if (positions.size() == maxSize)
-            unsave(positions.getFirst());
-        idByPosition.put(position, positions.size());
-        positions.add(position);
-        if (hintCell != null)
-            hintCellByPosition.put(position, hintCell);
-        cycleIndex = positions.size() - 1;
+        if (savedPositions.size() == configuration.maxCount())
+            savedPositions.removeFirst();
+        savedPositions.add(savedPosition);
+        cycleIndex = configuration.cycleWrapEnabled() ? savedPositions.size() - 1 :
+                savedPositions.size();
         cycleBetweenLastAndFirst = false;
-        logger.debug("Saved position (" + position.x() + ", " + position.y() + ") to " +
-                     key);
+        logger.debug("Saved position (" + savedPosition.point().x() + ", " +
+                     savedPosition.point().y() + ") to " + key);
     }
 
     public void unsave(Point position) {
-        if (!positions.remove(position))
+        if (!savedPositions.removeIf(
+                savedPosition -> savedPosition.point().equals(position)))
             return;
-        int id = idByPosition.remove(position);
-        hintCellByPosition.remove(position);
-        idByPosition.replaceAll(
-                (otherPosition, otherId) -> otherId < id ? otherId : otherId - 1);
+        cycleIndex = Math.min(cycleIndex, savedPositions.size());
         cycleBetweenLastAndFirst = true;
     }
 
     public void clear() {
-        positions.clear();
-        idByPosition.clear();
-        hintCellByPosition.clear();
+        savedPositions.clear();
         cycleIndex = 0;
         logger.debug("Reset " + key);
     }
 
     /**
-     * The position to cycle to, null if there is none.
+     * The position that the cycle goes to, null if there is none.
+     * Without cycle-wrap-enabled, a cycle back from the end also saves from, the place that it
+     * leaves: a cycle forward can then return to it.
      */
-    public Point cycle(int offset, Point from) {
-        if (positions.isEmpty())
+    public SavedPosition cycle(int offset, SavedPosition from) {
+        lastCycleWrapped = false;
+        if (!configuration.cycleWrapEnabled()) {
+            if (offset < 0 && cycleIndex == savedPositions.size()) {
+                save(from);
+                cycleIndex = savedPositions.size() - 1;
+            }
+            int newCycleIndex = cycleIndex + offset;
+            if (newCycleIndex < 0 || newCycleIndex >= savedPositions.size())
+                return null;
+            cycleIndex = newCycleIndex;
+            lastCycledPosition = savedPositions.get(cycleIndex);
+            return lastCycledPosition;
+        }
+        if (savedPositions.isEmpty())
             return null;
         if (cycleBetweenLastAndFirst)
-            cycleIndex = offset > 0 ? -1 : positions.size();
+            cycleIndex = offset > 0 ? -1 : savedPositions.size();
         cycleBetweenLastAndFirst = false;
-        for (int positionIndex = 0; positionIndex < positions.size(); positionIndex++) {
-            Point position = positions.get(positionIndex);
-            if (Math.round(position.x()) == Math.round(from.x()) &&
-                Math.round(position.y()) == Math.round(from.y())) {
+        for (int positionIndex = 0; positionIndex < savedPositions.size(); positionIndex++) {
+            Point point = savedPositions.get(positionIndex).point();
+            if (Math.round(point.x()) == Math.round(from.point().x()) &&
+                Math.round(point.y()) == Math.round(from.point().y())) {
                 cycleIndex = positionIndex;
                 break;
             }
         }
-        cycleIndex = (cycleIndex + offset + positions.size()) % positions.size();
-        return positions.get(cycleIndex);
+        int newCycleIndex = cycleIndex + offset;
+        lastCycleWrapped = newCycleIndex < 0 || newCycleIndex >= savedPositions.size();
+        cycleIndex = Math.floorMod(newCycleIndex, savedPositions.size());
+        lastCycledPosition = savedPositions.get(cycleIndex);
+        return lastCycledPosition;
+    }
+
+    public SavedPosition lastCycledPosition() {
+        return lastCycledPosition;
+    }
+
+    public boolean lastCycleWrapped() {
+        return lastCycleWrapped;
+    }
+
+    /** The last cycled position is at that point in newText. Its viewport is not known. */
+    public void moveLastCycledPosition(RecognizedText newText, Point point) {
+        TextFollowState textFollowState = lastCycledPosition.textFollowState();
+        SavedPosition movedPosition = new SavedPosition(point, lastCycledPosition.hintCell(),
+                new TextFollowState(textFollowState.nearbyText(),
+                        textFollowState.nearbyTextPoint(), newText, null));
+        savedPositions.replaceAll(savedPosition ->
+                savedPosition.equals(lastCycledPosition) ? movedPosition : savedPosition);
+        lastCycledPosition = movedPosition;
+    }
+
+    /** The lastFollowedText of each position that follows its text. */
+    public Set<RecognizedText> lastFollowedTexts() {
+        return Stream.concat(savedPositions.stream(), Stream.ofNullable(lastCycledPosition))
+                     .map(SavedPosition::textFollowState)
+                     .filter(Objects::nonNull)
+                     .map(TextFollowState::lastFollowedText)
+                     .collect(Collectors.toSet());
+    }
+
+    /**
+     * After a scan, whose text is newText, moves each position whose lastFollowedText is text.
+     * textOffset is how far the words moved from text to newText. Only the words in
+     * movedTextRectangle moved: not those of a tab bar above a page that scrolls. It is null when
+     * no words moved.
+     */
+    public void moveWithText(RecognizedText text, RecognizedText newText, Offset textOffset,
+                             Rectangle movedTextRectangle) {
+        UnaryOperator<SavedPosition> move = savedPosition ->
+                savedPosition.textFollowState() == null ||
+                savedPosition.textFollowState().lastFollowedText() != text ? savedPosition :
+                        savedPosition.positionAfterScan(newText, textOffset, movedTextRectangle);
+        savedPositions.replaceAll(move);
+        if (lastCycledPosition != null)
+            lastCycledPosition = move.apply(lastCycledPosition);
     }
 
 }

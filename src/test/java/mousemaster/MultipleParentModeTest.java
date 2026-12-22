@@ -11,7 +11,7 @@ class MultipleParentModeTest {
 
     private static Mode mode(String modeName, String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get(modeName);
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get(modeName);
     }
 
     private static List<String> macroNames(Mode mode) {

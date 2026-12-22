@@ -1,0 +1,287 @@
+package mousemaster.platform;
+
+import mousemaster.HintMeshType.OcrEngine;
+import mousemaster.MousemasterApplication;
+import mousemaster.Point;
+import mousemaster.RecognizedText;
+import mousemaster.Rectangle;
+import mousemaster.TextBlock;
+import mousemaster.platform.TextRecognizer.Word;
+import org.junit.jupiter.api.Test;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class OnnxTextRecognizerTest {
+
+    private static final Path visionDirectory = Path.of("src/test/resources/vision");
+
+    private final TextRecognizer recognizer =
+            new OnnxTextRecognizer(MousemasterApplication::resourceStream);
+
+    @Test
+    void eachEngineGivesAWordItsBoxInDesktopCoordinates() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(recognizer.recognize(
+                                       List.of(capture(visionDirectory.resolve("hn.png"), 2)),
+                                       null, engine)
+                               .blocks()
+                               .stream()
+                               .flatMap(block -> block.lines().stream())
+                               .flatMap(List::stream)
+                               .anyMatch(word -> word.text().equals("News") &&
+                                                 word.rectangle().contains(624, 61)),
+                       engine.name());
+    }
+
+    /** The rectangle of a line grows around its text and stops at the edges of the capture. The
+     *  bottom edge of this page goes through its last line. */
+    @Test
+    void eachWordIsInsideItsCapture() throws IOException {
+        DesktopCapture capture = capture(visionDirectory.resolve("github.png"), 2);
+        for (TextBlock block :
+                recognizer.recognize(List.of(capture), null, OcrEngine.ACCURATE).blocks())
+            for (List<Word> line : block.lines())
+                for (Word word : line)
+                    assertEquals(word.rectangle(), word.rectangle().intersection(capture.rectangle()));
+    }
+
+    /** The words of a line are in their order on the screen, from the left. */
+    @Test
+    void eachLineIsReadInItsScript() throws IOException {
+        List<String> lines = new ArrayList<>();
+        for (TextBlock block : recognizer.recognize(
+                List.of(capture(visionDirectory.resolve("scripts.png"), 2)), null,
+                OcrEngine.ACCURATE).blocks())
+            for (List<Word> line : block.lines())
+                lines.add(String.join(" ", line.stream().map(Word::text).toList()));
+        assertEquals(List.of("The quick brown fox jumps over the lazy dog.",
+                "我们今天去公园散步，天气很好。", "東京は日本の首都です。ひらがなとカタカナ。",
+                "오늘은 날씨가 정말 좋습니다.", "Съешь же ещё этих мягких французских булок.",
+                "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
+    }
+
+    private List<String> words(String page, int downscale, OcrEngine engine) throws IOException {
+        return recognizer.recognize(
+                                 List.of(capture(visionDirectory.resolve(page + ".png"), downscale)),
+                                 null, engine)
+                         .blocks()
+                         .stream()
+                         .flatMap(block -> block.lines().stream())
+                         .flatMap(List::stream)
+                         .map(Word::text)
+                         .toList();
+    }
+
+    @Test
+    void aCodeNameKeepsItsCapitalI() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("code-light-150", 1, engine).contains("lastIndex(List<String>"),
+                    engine.name());
+    }
+
+    /** The FAST Latin model reads a lone brace as a semicolon and the quote mark of a pull quote
+     *  as ϵ. */
+    @Test
+    void anUnsureLatinLineIsReadByTheAccurateLatinModelToo() throws IOException {
+        for (String page : List.of("code-dark-200", "code-light-200"))
+            assertEquals(3, Collections.frequency(words(page, 1, OcrEngine.FAST), "}"), page);
+        for (String page : List.of("article-dark-150", "article-light-150"))
+            assertTrue(words(page, 1, OcrEngine.FAST).contains("“"), page);
+    }
+
+    /** The font of the page draws I and l the same. */
+    @Test
+    void theCharactersAroundAnIOrAnLTellThemApart() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("ui-light-200", 1, engine).containsAll(List.of("All", "I've")),
+                    engine.name());
+    }
+
+    /** The text recognition model reads the first letter of Ім’я as the Latin I. */
+    @Test
+    void aCyrillicWordKeepsItsCyrillicI() throws IOException {
+        assertTrue(words("ukrainian", 1, OcrEngine.ACCURATE).contains("Ім’я"));
+    }
+
+    /** A list of files on a screen at 300%. The icon of a file is taller than its name, and the
+     *  text detection model puts both in one box. */
+    @Test
+    void aWordBesideATallIconKeepsItsThinLetters() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("playlist", 2, engine).contains("Blood"), engine.name());
+    }
+
+    /** The 。 is small and has a gap before it. */
+    @Test
+    void aChineseSentenceKeepsItsFullStop() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("scripts-light-150", 1, engine).contains(
+                    "我们今天去公园散步，天气很好。"), engine.name());
+    }
+
+    /** The script model gives 下書き to Korean. */
+    @Test
+    void aShortJapaneseLabelIsReadAmongJapaneseLines() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("sidebar", 1, engine).contains("下書き"), engine.name());
+    }
+
+    /** The script model gives the line of Talk to another script than Latin. */
+    @Test
+    void aLatinLineOfAnotherScriptGroupIsReadByTheLatinModel() throws IOException {
+        assertTrue(words("article-dark-200", 1, OcrEngine.ACCURATE).contains("Talk"));
+    }
+
+    /** A PDF of justified text at 200%. The model reads _ in some of its wide gaps. */
+    @Test
+    void aWideGapBetweenWordsIsASpace() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("justified", 1, engine).stream().noneMatch(word -> word.contains("_")),
+                    engine.name());
+    }
+
+    /** LibreOffice Calc at 200%. The FAST model reads the lone 3 of a row number as a
+     *  Cyrillic з. */
+    @Test
+    void aLoneDigitIsReadAsADigit() throws IOException {
+        assertTrue(words("calc", 1, OcrEngine.FAST).containsAll(
+                List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")));
+    }
+
+    /** An English line with a Russian and a Chinese word, drawn by Java in Dialog at 26 px. */
+    @Test
+    void aChineseWordInALatinLineIsReadInChinese() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("mixed-scripts", 1, engine).contains("深圳)."), engine.name());
+    }
+
+    @Test
+    void aCyrillicWordInALatinLineIsReadInCyrillic() throws IOException {
+        assertTrue(words("mixed-scripts", 1, OcrEngine.ACCURATE).contains("Борис,"));
+    }
+
+    /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
+    @Test
+    void anUnderscoreBelowItsLineIsKept() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertTrue(words("underscores", 1, engine).containsAll(
+                    List.of("user_id", "order_items")), engine.name());
+    }
+
+    /** The data-block elements of blocks.html, in their order. */
+    private static List<Rectangle> htmlBlocks() throws IOException {
+        List<Rectangle> htmlBlocks = new ArrayList<>();
+        for (String row : Files.readAllLines(
+                visionDirectory.resolve("blocks-blocks.tsv"))) {
+            String[] parts = row.split("\t");
+            int x = Integer.parseInt(parts[0]), y = Integer.parseInt(parts[1]);
+            htmlBlocks.add(new Rectangle(x, y, Integer.parseInt(parts[2]) - x,
+                    Integer.parseInt(parts[3]) - y));
+        }
+        return htmlBlocks;
+    }
+
+    @Test
+    void theBlocksOfAPageAreItsHtmlBlocksInOrder() throws IOException {
+        List<Rectangle> htmlBlocks = htmlBlocks();
+        List<Set<Integer>> htmlBlockIndexesOfBlocks = new ArrayList<>();
+        for (TextBlock block : recognizer.recognize(
+                List.of(capture(visionDirectory.resolve("blocks.png"), 2)), null,
+                OcrEngine.ACCURATE).blocks()) {
+            Set<Integer> htmlBlockIndexes = new TreeSet<>();
+            for (List<Word> line : block.lines())
+                for (Word word : line)
+                    for (int htmlBlockIndex = 0; htmlBlockIndex < htmlBlocks.size();
+                         htmlBlockIndex++)
+                        if (htmlBlocks.get(htmlBlockIndex).contains(
+                                word.rectangle().center().x(), word.rectangle().center().y()))
+                            htmlBlockIndexes.add(htmlBlockIndex);
+            if (!htmlBlockIndexes.isEmpty())
+                htmlBlockIndexesOfBlocks.add(htmlBlockIndexes);
+        }
+        assertEquals(IntStream.range(0, htmlBlocks.size()).mapToObj(Set::of).toList(),
+                htmlBlockIndexesOfBlocks);
+    }
+
+    @Test
+    void fewerThan2PercentOfTheCharacterCentersOfThePagesAreOutsideTheirCharacter()
+            throws IOException {
+        int characterCount = 0, offCharacterCount = 0;
+        for (String page : List.of("characters", "blocks")) {
+            List<String[]> pageCharacters = Files.readAllLines(
+                    visionDirectory.resolve(page + "-characters.tsv")).stream()
+                                                 .map(row -> row.split("\t", -1))
+                                                 .toList();
+            DesktopCapture capture = capture(visionDirectory.resolve(page + ".png"), 2);
+            for (TextBlock block :
+                    recognizer.recognize(List.of(capture), null, OcrEngine.ACCURATE).blocks()) {
+                for (List<Word> line : block.lines()) {
+                    for (Word word : line) {
+                        List<String[]> wordCharacters = new ArrayList<>();
+                        for (String[] pageCharacter : pageCharacters)
+                            if (word.rectangle().contains(
+                                    (Integer.parseInt(pageCharacter[0]) +
+                                     Integer.parseInt(pageCharacter[2])) / 2.0,
+                                    (Integer.parseInt(pageCharacter[1]) +
+                                     Integer.parseInt(pageCharacter[3])) / 2.0))
+                                wordCharacters.add(pageCharacter);
+                        wordCharacters.sort(
+                                Comparator.comparingInt(wordCharacter -> Integer.parseInt(
+                                        wordCharacter[0])));
+                        if (!word.text().equals(String.join("", wordCharacters.stream()
+                                .map(wordCharacter -> wordCharacter[4]).toList())) ||
+                            wordCharacters.size() != word.characterRectangles().size())
+                            continue;
+                        for (int characterIndex = 0; characterIndex < wordCharacters.size();
+                             characterIndex++) {
+                            double centerX = word.characterRectangles()
+                                                 .get(characterIndex).center().x();
+                            String[] wordCharacter = wordCharacters.get(characterIndex);
+                            characterCount++;
+                            if (centerX < Integer.parseInt(wordCharacter[0]) ||
+                                centerX >= Integer.parseInt(wordCharacter[2]))
+                                offCharacterCount++;
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(offCharacterCount * 50 < characterCount,
+                offCharacterCount + " of " + characterCount);
+    }
+
+    /** Scaled down as Vision does: by 2 for a screen at 300%, not for a screen at 100%. */
+    static DesktopCapture capture(Path file, int downscale) throws IOException {
+        BufferedImage source = ImageIO.read(file.toFile());
+        int width = source.getWidth(), height = source.getHeight();
+        int[] argb = source.getRGB(0, 0, width, height, null, 0, width);
+        Rectangle rectangle = new Rectangle(0, 0, width, height);
+        int scaledWidth = Math.ceilDiv(width, downscale);
+        int scaledHeight = Math.ceilDiv(height, downscale);
+        byte[] rgb = DesktopCapture.boxDownscaledRgb((x, bandWidth, fromY, toY, band) -> {
+            for (int y = fromY, i = 0; y < toY; y++)
+                for (int column = x; column < x + bandWidth; column++) {
+                    int pixel = argb[y * width + column];
+                    band[i++] = (byte) pixel;
+                    band[i++] = (byte) (pixel >> 8);
+                    band[i++] = (byte) (pixel >> 16);
+                    band[i++] = (byte) (pixel >> 24);
+                }
+        }, rectangle, scaledWidth, scaledHeight);
+        return new DesktopCapture(rectangle, rgb, scaledWidth, scaledHeight);
+    }
+
+}

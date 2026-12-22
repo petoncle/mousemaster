@@ -18,7 +18,7 @@ From any app, a hotkey activates a tool:
 | `Ctrl+Alt+Shift+Enter` | Drag Tool: what to grab, then where to drop it                   |
 | `Ctrl+\`               | Sticky Hints Tool                                                |
 
-The hints mark what computer vision finds on every screen. All labels have the same length, and the labels of the first hint keys (`j f k d l s a …`) go near the center of the active window. A hotkey pressed in a tool changes the tool without a new scan.
+The hints mark what computer vision finds on every screen. All labels have the same length, and the labels of the first hint keys (`j f k d l s a …`) go near the center of the active window. A hotkey pressed in a tool changes the tool without a new scan. Only the Text Selection Tool can scan again: it starts with the denser vision hints, so that more words have their own label.
 
 While a tool is active, every key but Print Screen goes to mousemaster. A toast at the bottom left names each change.
 

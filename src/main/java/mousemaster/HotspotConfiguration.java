@@ -21,6 +21,7 @@ public record HotspotConfiguration(double cellXPercent, double cellYPercent,
             return this;
         }
 
+
         public Double cellXPercent() {
             return cellXPercent;
         }
@@ -28,6 +29,7 @@ public record HotspotConfiguration(double cellXPercent, double cellYPercent,
         public Double cellYPercent() {
             return cellYPercent;
         }
+
 
         public MovementConfigurationBuilder movement() {
             return movement;

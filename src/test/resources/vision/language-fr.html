@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>fr</title>
+<style>
+  :root { --background: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+          --accent: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #0d1117; --panel: #151b23; --text: #e6edf3; --muted: #9198a1; --line: #30363d;
+            --accent: #1f6feb; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 14px system-ui, sans-serif; }
+  nav { display: flex; gap: 22px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .frame { display: flex; }
+  aside { width: 230px; height: 650px; background: var(--panel); border-inline-end: 1px solid var(--line); }
+  aside div { padding: 7px 18px; }
+  aside .selected { background: var(--accent); color: #ffffff; }
+  main { padding: 12px 22px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 6px; padding: 5px 12px; }
+  table { border-collapse: collapse; width: 640px; margin-bottom: 18px; }
+  th { text-align: start; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 10px;
+       border-bottom: 1px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .dialog { position: absolute; top: 96px; inset-inline-end: 28px; width: 330px; padding: 16px;
+            border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .dialog b { display: block; font-size: 15px; margin-bottom: 8px; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .dialog div { display: flex; gap: 8px; justify-content: flex-end; }
+  .dialog .primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  article { width: 640px; font-size: 16px; line-height: 1.6; }
+  article p { margin: 0 0 10px; }
+  footer { position: absolute; bottom: 0; inset-inline: 0; display: flex; gap: 24px; padding: 5px 16px;
+           border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body data-characters>
+<nav><span>Fichier</span><span>Édition</span><span>Affichage</span><span>Fenêtre</span><span>Aide</span></nav>
+<div class="frame">
+  <aside>
+    <div class="selected">Boîte de réception</div>
+    <div>Suivis</div>
+    <div>Envoyés</div>
+    <div>Brouillons</div>
+    <div>Archives</div>
+    <div>Corbeille</div>
+    <div>Réglages</div>
+  </aside>
+  <main>
+    <div class="toolbar"><button>Nouveau message</button><button>Répondre</button><button>Transférer</button><button>Supprimer</button><button>Rechercher</button></div>
+    <table>
+    <tr><th>Nom</th><th>Date de modification</th><th>Taille</th></tr>
+    <tr><td>Rapport annuel 2025.pdf</td><td>12 mars 2025</td><td>2,4 Mo</td></tr>
+    <tr><td>Photos du voyage</td><td>Il y a 3 jours</td><td>148 Mo</td></tr>
+    <tr><td>Notes de réunion.docx</td><td>Hier à 14:30</td><td>36 Ko</td></tr>
+    </table>
+    <article>
+      <p>Demain matin, le temps sera ensoleillé, avec de légères pluies prévues l’après-midi. Le conseil municipal a approuvé un nouveau budget pour les bibliothèques et les parcs. Veuillez vérifier vos réglages avant d’installer la mise à jour.</p>
+      <p>Portez ce vieux whisky au juge blond qui fume.</p>
+    </article>
+  </main>
+</div>
+<div class="dialog">
+  <b>Voulez-vous enregistrer les modifications apportées à « Notes de réunion » ?</b>
+  <p>Vos modifications seront perdues si vous ne les enregistrez pas.</p>
+  <div><button>Annuler</button><button>Ne pas enregistrer</button><button class="primary">Enregistrer</button></div>
+</div>
+<footer><span>3 éléments sélectionnés</span><span>Dernière mise à jour il y a 5 minutes</span></footer>
+</body>
+</html>

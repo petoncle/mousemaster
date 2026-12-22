@@ -30,14 +30,17 @@ public class Mousemaster {
     private KeyboardLayout activeKeyboardLayout;
     private KeyboardLayout forcedActiveKeyboardLayout;
     private final boolean preWarmHints;
+    private final boolean keyRegurgitationEnabled;
     private boolean logToFileEnabledByConfiguration;
     private boolean consoleHiddenByConfiguration;
 
-    public Mousemaster(Path configurationPath, Platform platform, boolean preWarmHints)
+    public Mousemaster(Path configurationPath, Platform platform, boolean preWarmHints,
+                       boolean keyRegurgitationEnabled)
             throws IOException {
         this.configurationPath = configurationPath;
         this.platform = platform;
         this.preWarmHints = preWarmHints;
+        this.keyRegurgitationEnabled = keyRegurgitationEnabled;
         this.activeKeyboardLayout = platform.activeKeyboardLayout();
         QtManager.initialize();
         loadConfiguration(true);
@@ -55,7 +58,7 @@ public class Mousemaster {
             long deltaNanos = iterationBeginTime - previousIterationBeginTime;
             previousIterationBeginTime = iterationBeginTime;
             double delta = deltaNanos / 1e9d;
-            animationPlayer.update(delta);
+            animationPlayer.update(iterationBeginTime);
             long timeBeforeOp = iterationBeginTime;
             long pumpEventsNanos = 0;
             updateConfiguration(watchService);
@@ -171,28 +174,39 @@ public class Mousemaster {
     }
 
     private void tryLoadConfiguration(boolean reReadFile) {
+        Configuration previousConfiguration = configuration;
+        List<String> previousConfigurationProperties = configurationProperties;
         try {
             loadConfiguration(reReadFile);
         } catch (Exception e) {
-            logger.error(
-                    "Unable to load configuration file " + configurationPath, e);
+            logger.error("Unable to load configuration file " + configurationPath +
+                         ": the previous configuration keeps running", e);
+            if (configuration == previousConfiguration)
+                return;
+            // Past its parse, the new configuration replaced parts of the previous one.
+            configurationProperties = previousConfigurationProperties;
+            try {
+                loadConfiguration(false);
+            } catch (Exception previousConfigurationException) {
+                logger.error("Unable to load the previous configuration again",
+                        previousConfigurationException);
+            }
         }
     }
 
     private void loadConfiguration(boolean readFile) throws IOException {
         boolean reload = configuration != null;
+        List<String> properties = configurationProperties;
         if (readFile) {
-            List<String> properties;
             try (BufferedReader reader = Files.newBufferedReader(configurationPath,
                     StandardCharsets.UTF_8)) {
                 properties = PropertiesReader.readPropertiesFile(reader);
             }
             if (properties.equals(configurationProperties))
                 return;
-            configurationProperties = properties;
         }
-        configuration =
-                ConfigurationParser.parse(configurationProperties, activeKeyboardLayout);
+        configuration = ConfigurationParser.parse(properties, activeKeyboardLayout);
+        configurationProperties = properties;
         // User can override the layout. When active layout is dvorak, Windows HKL only
         // gives the language identifier, which is 0409. But it is missing the other part
         // of the layout identifier (00010409).
@@ -229,11 +243,16 @@ public class Mousemaster {
         mouseManager = new MouseManager(screenManager, platform.mouse());
         MouseState mouseState = new MouseState(mouseManager);
         KeyRedactor keyRedactor = new KeyRedactor(configuration.keyRedaction());
+        platform.overlay().unwatchDesktop();
+        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.fieldHistoryConfigurationByName(),
+                        configuration.registerConfigurationByName(),
+                        configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
-                        keyRedactor, platform.vision());
+                        keyRedactor, platform.vision(), platform.clock(), animationPlayer);
         commandRunner = new CommandRunner(mouseManager, hintManager, platform);
         Set<Key> unpressedComboPreconditionKeys = new HashSet<>();
         Set<Key> pressedComboPreconditionKeys = new HashSet<>();
@@ -259,16 +278,21 @@ public class Mousemaster {
                         configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),
                         configuration.activeKeyboardLayout());
         KeyRegurgitator keyRegurgitator =
-                new KeyRegurgitator(platform.keyboard(), keyRedactor);
+                new KeyRegurgitator(platform.keyboard(), keyRedactor, keyRegurgitationEnabled);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager, keyRegurgitator,
+                new KeyRepeat(comboWatcher, commandRunner, hintManager, platform.keyboard(),
+                        platform.clock()),
                 platform.clock());
-        macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, keyboardManager,
+        macroPlayer = new MacroPlayer(platform.clock(), comboWatcher, hintManager, keyboardManager,
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
+        keyboardManager.setMacroOutputParser(configuration.macroOutputParser());
+        hintManager.setMacroOutputParser(configuration.macroOutputParser());
         KeyboardState keyboardState = new KeyboardState(keyboardManager);
-        animationPlayer = new AnimationPlayer(configuration.animationConfigurationByName());
         indicatorManager = new IndicatorManager(platform.overlay(), animationPlayer, hintManager,
-                comboWatcher::lastActiveApp);
+                comboWatcher::lastActiveApp, comboWatcher::multiplier,
+                keyboardManager::perKeyRecordingKey, keyboardManager::registerPlayKey,
+                keyboardManager::registerPlayPercent);
         zoomManager = new ZoomManager(screenManager, hintManager, platform.overlay());
         // ComboWatcher is the sole broadcaster to ModeListeners: it broadcasts
         // on mode switch (delegated from ModeController) and on mode mutation.
@@ -278,6 +302,7 @@ public class Mousemaster {
         comboWatcher.setModeListeners(
                 List.of(platform, mouseManager, hintManager, zoomManager,
                         indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         if (modeController != null)
             modeController.showCursor();
         modeController =
@@ -288,16 +313,19 @@ public class Mousemaster {
         commandRunner.setModeController(modeController);
         keyboardManager.setModeController(modeController);
         commandRunner.setMacroPlayer(macroPlayer);
+        commandRunner.setKeyboardManager(keyboardManager);
+        keyboardManager.setCommandRunner(commandRunner);
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);
         modeController.switchMode(Mode.IDLE_MODE_NAME);
-        platform.reset(mouseManager, keyboardManager, keyRegurgitator, macroPlayer,
+        platform.reset(mouseManager, keyboardManager, macroPlayer,
                 keyRedactor, configuration.logLastKeyEventsOnExit(),
                 configuration.modeMap(),
                 zoomManager,
                 indicatorManager,
                 hintManager,
-                List.of(mouseManager, hintManager, screenManager), activeKeyboardLayout);
+                List.of(mouseManager, hintManager, screenManager, zoomManager),
+                activeKeyboardLayout);
         if (preWarmHints)
             hintManager.preWarmHintMeshes(configuration.modeMap());
         // Last, so the detector does not compete with the mesh pre-warm for cores.

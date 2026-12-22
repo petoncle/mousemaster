@@ -1,7 +1,11 @@
 package mousemaster;
 
+import mousemaster.HintMeshType.OcrEngine;
+import mousemaster.HintMeshType.OcrUnit;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
+import mousemaster.platform.TextRecognizer;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.slf4j.Logger;
@@ -15,13 +19,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -57,6 +65,20 @@ public class Vision {
     private static final String dumpPath = System.getProperty("vision.dump");
 
     private final Overlay overlay;
+    /** Called at the first text scan: the models of a text recognizer take time and memory. */
+    private final Supplier<TextRecognizer> createTextRecognizer;
+    private TextRecognizer textRecognizer;
+    private RecognizedText recognizedText = new RecognizedText(List.of());
+    private List<Future<DesktopCapture>> lastStartedCaptures = List.of();
+
+    /** Its frame number is the last frame number of the desktop before its captures. */
+    private record TextScan(List<Rectangle> scanRectangles,
+                            Map<Rectangle, Future<DesktopCapture>> captureByRectangle,
+                            Locale language, OcrEngine engine, long frameNumber,
+                            Future<RecognizedText> text) {
+    }
+
+    private TextScan lastTextScan;
     private final ExecutorService detectExecutor =
             Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "vision-detect");
@@ -64,47 +86,208 @@ public class Vision {
                 return thread;
             });
 
-    public Vision(Overlay overlay) {
+    public Vision(Overlay overlay, Supplier<TextRecognizer> createTextRecognizer) {
         this.overlay = overlay;
+        this.createTextRecognizer = createTextRecognizer;
     }
 
     public Future<List<UiElement>> startFindElements(Set<Screen> screens,
-                                                     Rectangle area, int density,
-                                                     double minSize) {
-        List<Supplier<List<UiElement>>> detections = new ArrayList<>();
+                                                     List<Rectangle> scanRectangles,
+                                                     int density, double minSize) {
+        Rectangle area = Rectangle.union(scanRectangles);
+        Map<Screen, Future<DesktopCapture>> captureByScreen = new LinkedHashMap<>();
         for (Screen screen : screens) {
-            Rectangle part = area.intersection(screen.rectangle());
-            if (part.isEmpty())
+            Rectangle captureRectangle = area.intersection(screen.rectangle());
+            if (captureRectangle.isEmpty())
                 continue;
             double downscale = Math.max(1, screen.scale());
-            DesktopCapture capture;
-            try {
-                capture = overlay.captureDesktop(part,
-                        Math.max(1, (int) Math.ceil(part.width() / downscale)),
-                        Math.max(1, (int) Math.ceil(part.height() / downscale)));
-            }
-            catch (Throwable e) {
-                logger.warn("Desktop capture failed, no vision hints on that screen", e);
-                continue;
-            }
-            detections.add(() -> findElements(capture, screen.scale(), density, minSize));
+            captureByScreen.put(screen, overlay.startDesktopCapture(captureRectangle,
+                    Math.max(1, (int) Math.ceil(captureRectangle.width() / downscale)),
+                    Math.max(1, (int) Math.ceil(captureRectangle.height() / downscale))));
         }
-        if (detections.isEmpty())
+        lastStartedCaptures = List.copyOf(captureByScreen.values());
+        if (captureByScreen.isEmpty())
             return CompletableFuture.completedFuture(List.of());
         return detectExecutor.submit(() -> {
             long begin = System.nanoTime();
             List<UiElement> elements = new ArrayList<>();
-            for (Supplier<List<UiElement>> detection : detections)
-                elements.addAll(detection.get());
+            for (Screen screen : captureByScreen.keySet()) {
+                try {
+                    for (UiElement element : findElements(captureByScreen.get(screen).get(),
+                            screen.scale(), density, minSize))
+                        if (scanRectangles.stream().anyMatch(scanRectangle ->
+                                scanRectangle.contains(element.centerX(), element.centerY())))
+                            elements.add(element);
+                }
+                catch (ExecutionException e) {
+                    logger.warn("Desktop capture failed, no vision hints on that screen",
+                            e.getCause());
+                }
+            }
             logger.debug("Vision found " + elements.size() + " elements on " +
-                         detections.size() + " screen(s) in " +
+                         captureByScreen.size() + " screen(s) in " +
                          (System.nanoTime() - begin) / 1_000_000 + "ms");
             return elements;
         });
     }
 
+    /** Text at 150% of its size or more reads as well at a lower resolution, in less time. */
+    static int textDownscale(double screenScale) {
+        return Math.max(1, (int) (screenScale / 1.5));
+    }
+
+    /** The elements of the unit in the text of the scan rectangles. The text is that of the last
+     *  scan when startTextScan can reuse it, or else of a new scan. */
+    public Future<List<UiElement>> startReadText(Set<Screen> screens,
+                                                 List<Rectangle> scanRectangles,
+                                                 OcrUnit ocrUnit, Locale ocrLanguage,
+                                                 OcrEngine ocrEngine) {
+        long begin = System.nanoTime();
+        TextScan scan = startTextScan(screens, scanRectangles, ocrLanguage, ocrEngine);
+        lastStartedCaptures = List.copyOf(scan.captureByRectangle().values());
+        return detectExecutor.submit(() -> {
+            try {
+                recognizedText = scan.text().get();
+            }
+            catch (ExecutionException e) {
+                recognizedText = new RecognizedText(List.of());
+                throw e;
+            }
+            List<UiElement> elements = recognizedText.elements(ocrUnit);
+            logger.debug("Read " + elements.size() + " text elements on " +
+                         scan.captureByRectangle().size() + " screen(s) in " +
+                         (System.nanoTime() - begin) / 1_000_000 + "ms");
+            return elements;
+        });
+    }
+
+    /** Scans the text of the scan rectangles unless startTextScan can reuse the last scan, so
+     *  that a later startReadText of the scan rectangles takes the text. */
+    public void startBackgroundScan(Set<Screen> screens, List<Rectangle> scanRectangles,
+                                    Locale ocrLanguage, OcrEngine ocrEngine) {
+        startTextScan(screens, scanRectangles, ocrLanguage, ocrEngine);
+    }
+
+    /**
+     * The last scan, or else a new scan. The last scan must not have failed and must have
+     * the same scan rectangles and capture rectangles, with the same language and engine. The
+     * desktop must not have changed in the scan rectangles after the frame number of the last
+     * scan. Else, the new captures must have the pixels of the last captures.
+     */
+    private TextScan startTextScan(Set<Screen> screens, List<Rectangle> scanRectangles,
+                                   Locale ocrLanguage, OcrEngine ocrEngine) {
+        Rectangle area = Rectangle.union(scanRectangles);
+        Set<Rectangle> captureRectangles =
+                screens.stream()
+                       .map(screen -> area.intersection(screen.rectangle()))
+                       .filter(captureRectangle -> !captureRectangle.isEmpty())
+                       .collect(Collectors.toSet());
+        overlay.reportDesktopChanges();
+        DesktopChanges desktopChanges = overlay.desktopChanges();
+        TextScan lastScan = lastTextScan;
+        boolean lastScanReusable = lastScan != null &&
+                                   lastScan.text().state() != Future.State.FAILED &&
+                                   Objects.equals(lastScan.language(), ocrLanguage) &&
+                                   lastScan.engine() == ocrEngine &&
+                                   lastScan.scanRectangles().equals(scanRectangles) &&
+                                   captureRectangles.equals(capturedRectangles(lastScan));
+        if (lastScanReusable &&
+            !desktopChanges.changedAfter(lastScan.frameNumber(), scanRectangles, screens))
+            return lastScan;
+        long frameNumber = desktopChanges.lastFrameNumber();
+        Map<Rectangle, Future<DesktopCapture>> captureByRectangle = new LinkedHashMap<>();
+        for (Screen screen : screens) {
+            Rectangle captureRectangle = area.intersection(screen.rectangle());
+            if (captureRectangle.isEmpty())
+                continue;
+            int downscale = textDownscale(screen.scale());
+            captureByRectangle.put(captureRectangle, overlay.startDesktopCapture(captureRectangle,
+                    Math.ceilDiv(captureRectangle.width(), downscale),
+                    Math.ceilDiv(captureRectangle.height(), downscale)));
+        }
+        TextScan reusableScan = lastScanReusable ? lastScan : null;
+        lastTextScan = new TextScan(scanRectangles, captureByRectangle, ocrLanguage, ocrEngine,
+                frameNumber, detectExecutor.submit(() -> {
+                    List<DesktopCapture> captures = captures(captureByRectangle);
+                    if (reusableScan != null &&
+                        samePixels(captures, captures(reusableScan.captureByRectangle())))
+                        return reusableScan.text().get();
+                    // A capture also has the windows around the scan rectangles: a word of
+                    // theirs would join a line of the scan rectangles.
+                    return recognize(captures.stream()
+                                             .map(capture -> capture.withBlackOutside(
+                                                     scanRectangles))
+                                             .toList(), ocrLanguage, ocrEngine);
+                }));
+        return lastTextScan;
+    }
+
+    private static List<DesktopCapture> captures(
+            Map<Rectangle, Future<DesktopCapture>> captureByRectangle)
+            throws InterruptedException {
+        List<DesktopCapture> captures = new ArrayList<>();
+        for (Future<DesktopCapture> capture : captureByRectangle.values()) {
+            try {
+                captures.add(capture.get());
+            }
+            catch (ExecutionException e) {
+                logger.warn("Desktop capture failed, no text hints on that screen",
+                        e.getCause());
+            }
+        }
+        return captures;
+    }
+
+    private static Set<Rectangle> capturedRectangles(TextScan scan) {
+        return scan.captureByRectangle()
+                   .entrySet()
+                   .stream()
+                   .filter(entry -> entry.getValue().state() != Future.State.FAILED)
+                   .map(Map.Entry::getKey)
+                   .collect(Collectors.toSet());
+    }
+
+    private RecognizedText recognize(List<DesktopCapture> captures, Locale ocrLanguage,
+                                     OcrEngine ocrEngine) {
+        long begin = System.nanoTime();
+        if (textRecognizer == null)
+            textRecognizer = createTextRecognizer.get();
+        RecognizedText text = textRecognizer.recognize(captures, ocrLanguage, ocrEngine);
+        logger.debug("Recognized the text of " + captures.size() + " capture(s) in " +
+                     (System.nanoTime() - begin) / 1_000_000 + "ms");
+        return text;
+    }
+
+    /** Whether each capture has the pixels of the other capture of its rectangle. */
+    private static boolean samePixels(List<DesktopCapture> captures,
+                                      List<DesktopCapture> otherCaptures) {
+        if (captures.size() != otherCaptures.size())
+            return false;
+        Map<Rectangle, DesktopCapture> otherCaptureByRectangle = otherCaptures.stream()
+                .collect(Collectors.toMap(DesktopCapture::rectangle, capture -> capture));
+        for (DesktopCapture capture : captures) {
+            DesktopCapture otherCapture = otherCaptureByRectangle.get(capture.rectangle());
+            if (capture.scaledWidth() != otherCapture.scaledWidth() ||
+                capture.scaledHeight() != otherCapture.scaledHeight() ||
+                !Arrays.equals(capture.scaledRgb(), otherCapture.scaledRgb()))
+                return false;
+        }
+        return true;
+    }
+
+    public RecognizedText recognizedText() {
+        return recognizedText;
+    }
+
+    public List<DesktopCapture> lastCaptures() {
+        return lastStartedCaptures.stream()
+                                  .filter(capture -> capture.state() == Future.State.SUCCESS)
+                                  .map(Future::resultNow)
+                                  .toList();
+    }
+
     public void preWarm(Screen screen, int density) {
-        startFindElements(Set.of(screen), screen.rectangle(), density, 0);
+        startFindElements(Set.of(screen), List.of(screen.rectangle()), density, 0);
     }
 
     List<UiElement> findElements(DesktopCapture capture, double scale, int density,
@@ -140,40 +323,42 @@ public class Vision {
                     InkDetector.ink(capture.scaledRgb(), width, height), boxes, width,
                     height);
         // Greedy suppression keeps whichever element comes first, so order by area.
-        boxes.sort(Comparator.comparingLong(box -> -area(box)));
-        Rectangle bounds = capture.bounds();
-        double screenScaleX = (double) bounds.width() / width;
-        double screenScaleY = (double) bounds.height() / height;
+        boxes.sort(Comparator.comparingLong(box -> -box.area()));
+        Rectangle captureRectangle = capture.rectangle();
+        double screenScaleX = (double) captureRectangle.width() / width;
+        double screenScaleY = (double) captureRectangle.height() / height;
         List<UiElement> elements = new ArrayList<>(boxes.size());
         List<UiElement> trimmedElements = new ArrayList<>(boxes.size());
         for (Rectangle box : boxes) {
             if (Math.min(box.width() * screenScaleX, box.height() * screenScaleY)
                 < minSize * scale)
                 continue;
-            UiElement element = element(box, bounds, screenScaleX, screenScaleY);
+            UiElement element = element(box, captureRectangle, screenScaleX, screenScaleY);
             if (!UiAutomation.isTooCloseToExistingUiElements(elements, element.centerX(),
                     element.centerY(), scale)) {
                 elements.add(element);
                 trimmedElements.add(element(trimmed(capture.scaledRgb(), width, height, box),
-                        bounds, screenScaleX, screenScaleY));
+                        captureRectangle, screenScaleX, screenScaleY));
             }
         }
         return trimmedElements;
     }
 
-    private static UiElement element(Rectangle box, Rectangle bounds, double screenScaleX,
+    private static UiElement element(Rectangle box, Rectangle captureRectangle, double screenScaleX,
                                      double screenScaleY) {
-        int left = bounds.x() + (int) Math.round(box.x() * screenScaleX);
-        int top = bounds.y() + (int) Math.round(box.y() * screenScaleY);
-        int right = bounds.x() + (int) Math.round((box.x() + box.width()) * screenScaleX);
-        int bottom = bounds.y() + (int) Math.round((box.y() + box.height()) * screenScaleY);
+        int left = captureRectangle.x() + (int) Math.round(box.x() * screenScaleX);
+        int top = captureRectangle.y() + (int) Math.round(box.y() * screenScaleY);
+        int right = captureRectangle.x() +
+                    (int) Math.round((box.x() + box.width()) * screenScaleX);
+        int bottom = captureRectangle.y() +
+                     (int) Math.round((box.y() + box.height()) * screenScaleY);
         return new UiElement(new Rectangle(left, top, right - left, bottom - top));
     }
 
     /** A pane, a box around other boxes, hides nothing. */
     private static void addUncontained(List<Rectangle> boxes, List<Rectangle> others) {
-        List<Rectangle> sortedBoxes = boxes.stream().sorted(Comparator.comparingLong(Vision::area))
-                                           .toList();
+        List<Rectangle> sortedBoxes =
+                boxes.stream().sorted(Comparator.comparingLong(Rectangle::area)).toList();
         Map<Rectangle, Boolean> isPaneByBox = new HashMap<>();
         for (Rectangle other : others)
             if (boxes.stream().noneMatch(box -> box.contains(other)
@@ -183,16 +368,12 @@ public class Vision {
 
     private static boolean isPane(Rectangle box, List<Rectangle> sortedBoxes) {
         for (Rectangle sortedBox : sortedBoxes) {
-            if (area(sortedBox) > area(box))
+            if (sortedBox.area() > box.area())
                 return false;
             if (sortedBox != box && box.contains(sortedBox))
                 return true;
         }
         return false;
-    }
-
-    private static long area(Rectangle box) {
-        return (long) box.width() * box.height();
     }
 
     /** What the ink splits into once cut apart: one hint each. */
@@ -235,7 +416,7 @@ public class Vision {
                     region.y() + verticalDilation,
                     region.width() - 2 * edgeDilation,
                     region.height() - 2 * verticalDilation);
-            if (midpoint > 0 && area(inside) > maximumLightElementPixels)
+            if (midpoint > 0 && inside.area() > maximumLightElementPixels)
                 continue;
             if (!isTargetShaped((int) (inside.width() * scale),
                     (int) (inside.height() * scale)))
@@ -342,11 +523,12 @@ public class Vision {
         return false;
     }
 
-    /** The box parted at each gap between ink of two colours. */
+    /** The box parted at each gap between ink of two colors. */
     private static List<Rectangle> inkParts(byte[] rgb, int width, Rectangle box,
                                             int background) {
         int[] inks = new int[box.width()];
         int[] distances = new int[box.width()];
+        int[] rows = new int[box.width()];
         for (int y = box.y(); y < box.y() + box.height(); y++) {
             for (int column = 0; column < box.width(); column++) {
                 int color = color(rgb, width, box.x() + column, y);
@@ -354,11 +536,13 @@ public class Vision {
                 if (distance > distances[column]) {
                     inks[column] = color;
                     distances[column] = distance;
+                    rows[column] = y;
                 }
             }
         }
         List<Rectangle> parts = new ArrayList<>();
         int left = 0, right = -1, ink = 0;
+        double[] stroke = null;
         for (int column = 0; column < box.width(); column++) {
             if (distances[column] <= InkDetector.inkThreshold)
                 continue;
@@ -367,15 +551,18 @@ public class Vision {
                    && distances[column + 1] > InkDetector.inkThreshold)
                 if (distances[++column] > distances[farthest])
                     farthest = column;
+            double[] runStroke = stroke(rgb, width, box, background, box.x() + farthest,
+                    rows[farthest]);
             if (right < 0)
                 left = runLeft;
-            else if (!sameInk(background, ink, inks[farthest])) {
+            else if (!sameInk(background, ink, inks[farthest], stroke, runStroke)) {
                 parts.add(new Rectangle(box.x() + left, box.y(), right - left + 1,
                         box.height()));
                 left = runLeft;
             }
             right = column;
             ink = inks[farthest];
+            stroke = runStroke;
         }
         if (parts.isEmpty())
             return List.of(box);
@@ -383,18 +570,42 @@ public class Vision {
         return parts;
     }
 
-    private static boolean sameInk(int background, int ink, int otherInk) {
-        double dot = 0, length = 0, otherLength = 0;
-        for (int shift = 0; shift <= 16; shift += 8) {
+    /** The ink summed along the row of the pixel, up to the background on each side:
+     *  across a stroke, the colored fringes of subpixel text add up to the color of the text. */
+    private static double[] stroke(byte[] rgb, int width, Rectangle box, int background,
+                                   int x, int y) {
+        int left = x, right = x;
+        while (left > box.x() && isInk(distance(color(rgb, width, left - 1, y), background)))
+            left--;
+        while (right < box.x() + box.width() - 1
+               && isInk(distance(color(rgb, width, right + 1, y), background)))
+            right++;
+        double[] stroke = new double[3];
+        for (int strokeX = left; strokeX <= right; strokeX++) {
+            int color = color(rgb, width, strokeX, y);
+            for (int shift = 0, channel = 0; shift <= 16; shift += 8, channel++)
+                stroke[channel] += (color >> shift & 0xff) - (background >> shift & 0xff);
+        }
+        return stroke;
+    }
+
+    /** The strokes give the direction of the ink from the background, the farthest pixels
+     *  its length. */
+    private static boolean sameInk(int background, int ink, int otherInk, double[] stroke,
+                                   double[] otherStroke) {
+        double dot = 0, strokeLength = 0, otherStrokeLength = 0, length = 0, otherLength = 0;
+        for (int shift = 0, index = 0; shift <= 16; shift += 8, index++) {
             int channel = (ink >> shift & 0xff) - (background >> shift & 0xff);
             int otherChannel = (otherInk >> shift & 0xff) - (background >> shift & 0xff);
-            dot += channel * otherChannel;
+            dot += stroke[index] * otherStroke[index];
+            strokeLength += stroke[index] * stroke[index];
+            otherStrokeLength += otherStroke[index] * otherStroke[index];
             length += channel * channel;
             otherLength += otherChannel * otherChannel;
         }
         length = Math.sqrt(length);
         otherLength = Math.sqrt(otherLength);
-        return dot >= minimumInkCosine * length * otherLength
+        return dot >= minimumInkCosine * Math.sqrt(strokeLength * otherStrokeLength)
                && Math.min(length, otherLength)
                   >= minimumInkLengthRatio * Math.max(length, otherLength);
     }
@@ -412,8 +623,10 @@ public class Vision {
                && (long) width * height >= minimumBoundedArea;
     }
 
-    /** A box straddling unrelated content has corners of its own at every outset: -1. */
+    /** A box straddling unrelated content has corners of its own at every outset and ink on
+     *  every ring around it: -1. */
     private static int cornerBackground(byte[] rgb, int width, int height, Rectangle box) {
+        int background = -1;
         for (int outset : cornerOutsets) {
             int x0 = box.x() - outset;
             int x1 = box.x() + box.width() + outset;
@@ -427,8 +640,28 @@ public class Vision {
                 for (int other = corner + 1; other < corners.length; other++)
                     if (corners[corner] == corners[other])
                         return corners[corner];
+            int top = y0 - outset;
+            int bottom = y1 + outset;
+            if (background >= 0 || outset == 0 || top < 0 || bottom >= height)
+                continue;
+            if (!crossesInk(rgb, width, x0, top, x1, top)
+                && !crossesInk(rgb, width, x0, bottom, x1, bottom)
+                && !crossesInk(rgb, width, x0, top, x0, bottom)
+                && !crossesInk(rgb, width, x1, top, x1, bottom))
+                background = corners[0];
         }
-        return -1;
+        return background;
+    }
+
+    private static boolean crossesInk(byte[] rgb, int width, int left, int top, int right,
+                                      int bottom) {
+        int dx = right > left ? 1 : 0;
+        int dy = bottom > top ? 1 : 0;
+        for (int x = left, y = top; x != right || y != bottom; x += dx, y += dy)
+            if (isInk(distance(color(rgb, width, x, y),
+                    color(rgb, width, x + dx, y + dy))))
+                return true;
+        return false;
     }
 
     private static int color(byte[] rgb, int width, int x, int y) {

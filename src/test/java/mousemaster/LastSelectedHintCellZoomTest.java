@@ -7,6 +7,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,13 +35,19 @@ class LastSelectedHintCellZoomTest {
             zoom-hint-mode.to.deeper-zoom-hint-mode=+a
             zoom-hint-mode.to.click-mode=+leftalt
             zoom-hint-mode.hint=screen-hint-mode.hint
+            zoom-hint-mode.mouse=screen-hint-mode.mouse
+            zoom-hint-mode.target=screen-hint-mode.target
             zoom-hint-mode.hint.area-center=last-selected-hint
             zoom-hint-mode.zoom.center=last-selected-hint
             zoom-hint-mode.zoom.area-size-source=last-selected-hint-cell
             click-mode.hint=zoom-hint-mode.hint
+            click-mode.mouse=zoom-hint-mode.mouse
+            click-mode.target=zoom-hint-mode.target
             click-mode.zoom=zoom-hint-mode.zoom
             deeper-zoom-hint-mode.to.zoom-hint-mode=+backspace
             deeper-zoom-hint-mode.hint=zoom-hint-mode.hint
+            deeper-zoom-hint-mode.mouse=zoom-hint-mode.mouse
+            deeper-zoom-hint-mode.target=zoom-hint-mode.target
             deeper-zoom-hint-mode.hint.selection-keys=e f g h
             deeper-zoom-hint-mode.zoom=zoom-hint-mode.zoom
             """;
@@ -50,6 +57,7 @@ class LastSelectedHintCellZoomTest {
     private ZoomManager zoomManager;
     private Zoom zoom;
     private boolean hintMatchAnimationStopped;
+    private Boolean lastHideAnimated;
 
     @Test
     void zoomsIntoTheCellSelectedInThePreviousMode() throws IOException {
@@ -147,6 +155,17 @@ class LastSelectedHintCellZoomTest {
         assertFalse(hintMatchAnimationStopped);
     }
 
+    /** The hints are laid out for the end of the zoom, so they do not match the image while it
+     *  moves. */
+    @Test
+    void aZoomThatMovesHidesTheHintsWithoutAFade() throws IOException {
+        start("zoom-hint-mode.zoom.transition-enabled=true");
+        switchMode("screen-hint-mode");
+        selectBottomRightHint();
+        switchMode("zoom-hint-mode");
+        assertEquals(false, lastHideAnimated);
+    }
+
     private void start(String extraProperties) throws IOException {
         modeMap = ConfigurationParser.parse(PropertiesReader.readPropertiesFile(
                 new BufferedReader(new StringReader(configuration + extraProperties))),
@@ -159,10 +178,14 @@ class LastSelectedHintCellZoomTest {
                         zoom = (Zoom) args[0];
                     else if (method.getName().equals("stopHintMatchAnimation"))
                         hintMatchAnimationStopped = true;
+                    else if (method.getName().equals("hideHintMesh"))
+                        lastHideAnimated = (Boolean) args[0];
                     return method.getName().equals("canZoom") ? true : null;
                 });
-        hintManager = new HintManager(Map.of(), screenManager, null, overlay, null, null,
-                new KeyRedactor(KeyRedaction.NONE), null);
+        hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
+                screenManager, null, overlay,
+                null, null, new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                new AnimationPlayer(Map.of()));
         zoomManager = new ZoomManager(screenManager, hintManager, overlay);
     }
 

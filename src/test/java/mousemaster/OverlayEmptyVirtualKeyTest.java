@@ -49,24 +49,38 @@ class OverlayEmptyVirtualKeyTest {
         queries.addAll(List.of(uiElementQueries));
         Configuration configuration =
                 ConfigurationParser.parse(CONFIGURATION.lines().toList(),
-                        KeyboardLayout.keyboardLayout("00000409", null));
+                        KeyboardLayout.keyboardLayoutFromName("00000409"));
         modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
         hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager,
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
+                screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 overlay(), uiAutomation(), noApp,
-                new KeyRedactor(KeyRedaction.NONE), null);
+                new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                new AnimationPlayer(Map.of()));
         CommandRunner commandRunner = new CommandRunner(null, hintManager, null) {
+            @Override
+            public boolean commandRunning() {
+                return false;
+            }
+
+            @Override
+            public boolean macroRunning() {
+                return false;
+            }
+
             @Override
             public boolean mouseJumping() {
                 return false;
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
             }
         };
@@ -106,6 +120,16 @@ class OverlayEmptyVirtualKeyTest {
                 new MouseState(new MouseManager(null, proxy(MouseController.class))),
                 new KeyboardState(null) {
                     @Override
+                    public Set<String> recordingRegisterNames() {
+                        return Set.of();
+                    }
+
+                    @Override
+                    public boolean registerPlayRunning() {
+                        return false;
+                    }
+
+                    @Override
                     public boolean pressingUnhandledKeyInCurrentMode() {
                         return false;
                     }
@@ -131,7 +155,7 @@ class OverlayEmptyVirtualKeyTest {
         return (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
                     overlayCalls.add(method.getName());
-                    return null;
+                    return method.getReturnType() == boolean.class ? false : null;
                 });
     }
 

@@ -158,7 +158,7 @@ public class UiHintAreaTest {
     private static HintManager hintManager(List<Rectangle> areas) {
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        return new HintManager(Map.of(), screenManager,
+        return new HintManager(Map.of(), Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
@@ -171,7 +171,8 @@ public class UiHintAreaTest {
                         areas.add(area);
                         return CompletableFuture.completedFuture(List.of());
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     @Test
@@ -196,7 +197,7 @@ public class UiHintAreaTest {
                         "idle-mode.hint.type=ui",
                         "idle-mode.hint.selection-keys=a b c d",
                         "idle-mode.hint.area=active-window | _{isidling} -> all-screens"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =
                 new ComboWatcher(null, null, () -> new App("test.exe"), null, Instant::now,
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),

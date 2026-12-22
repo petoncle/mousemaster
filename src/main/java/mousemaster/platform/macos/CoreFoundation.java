@@ -24,22 +24,39 @@ public interface CoreFoundation extends Library {
 
     boolean CFNumberGetValue(Pointer number, int type, int[] value);
 
+    Pointer CFNumberCreate(Pointer allocator, int type, int[] value);
+
+    Pointer CFArrayCreate(Pointer allocator, Pointer[] values, long count, Pointer callBacks);
+
     long CFArrayGetCount(Pointer array);
 
     Pointer CFArrayGetValueAtIndex(Pointer array, long index);
 
     boolean CFStringGetCString(Pointer string, byte[] buffer, long size, int encoding);
 
+    long CFStringGetLength(Pointer string);
+
+    long CFStringGetTypeID();
+
+    long CFGetTypeID(Pointer ref);
+
+    boolean CFEqual(Pointer ref, Pointer otherRef);
+
     Pointer CFDataGetBytePtr(Pointer data);
 
-    /** kCFPreferencesAnyHost is a global variable, not a function. */
-    Pointer anyHost = NativeLibrary.getInstance("CoreFoundation")
-                                   .getGlobalVariableAddress("kCFPreferencesAnyHost")
-                                   .getPointer(0);
+    Pointer CFDataCreate(Pointer allocator, byte[] bytes, long length);
 
-    Pointer booleanTrue = NativeLibrary.getInstance("CoreFoundation")
-                                       .getGlobalVariableAddress("kCFBooleanTrue")
-                                       .getPointer(0);
+    /** Global variables, not functions. */
+    NativeLibrary library = NativeLibrary.getInstance("CoreFoundation");
+
+    Pointer anyHost = library.getGlobalVariableAddress("kCFPreferencesAnyHost").getPointer(0);
+
+    Pointer booleanTrue = library.getGlobalVariableAddress("kCFBooleanTrue").getPointer(0);
+
+    Pointer typeArrayCallBacks = library.getGlobalVariableAddress("kCFTypeArrayCallBacks");
+
+    Pointer runLoopCommonModes =
+            library.getGlobalVariableAddress("kCFRunLoopCommonModes").getPointer(0);
 
     /**
      * Reading another user's preference: running as root, the current user is root, whose
@@ -50,6 +67,14 @@ public interface CoreFoundation extends Library {
 
     Pointer CFRetain(Pointer ref);
 
+    long CFHash(Pointer ref);
+
     void CFRelease(Pointer ref);
+
+    Pointer CFMachPortCreateRunLoopSource(Pointer allocator, Pointer port, long order);
+
+    Pointer CFRunLoopGetMain();
+
+    void CFRunLoopAddSource(Pointer runLoop, Pointer source, Pointer mode);
 
 }

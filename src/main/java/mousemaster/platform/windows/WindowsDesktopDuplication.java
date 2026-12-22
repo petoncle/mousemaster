@@ -102,7 +102,7 @@ final class WindowsDesktopDuplication {
     private Pointer device;
     private Pointer context;
     private Pointer duplication;
-    private Rectangle outputBounds;
+    private Rectangle outputRectangle;
     private int format;
     private float sdrWhiteLevel;
     private boolean copied;
@@ -118,8 +118,8 @@ final class WindowsDesktopDuplication {
     }
 
     /** The output the duplication covers, in desktop coordinates. */
-    Rectangle outputBounds() {
-        return outputBounds;
+    Rectangle outputRectangle() {
+        return outputRectangle;
     }
 
     int format() {
@@ -136,14 +136,14 @@ final class WindowsDesktopDuplication {
         copied = false;
     }
 
-    boolean ensureInitialized(Rectangle bounds) {
+    boolean ensureInitialized(Rectangle captureRectangle) {
         if (unavailable || System.nanoTime() < retryAtNanos)
             return false;
         try {
-            if (duplication != null && !outputBounds.contains(bounds))
+            if (duplication != null && !outputRectangle.contains(captureRectangle))
                 releaseDuplication();
             if (duplication == null)
-                initialize(bounds);
+                initialize(captureRectangle);
             return true;
         }
         catch (Throwable e) {
@@ -160,8 +160,8 @@ final class WindowsDesktopDuplication {
     }
 
     /** False means the screen has not changed and destination still holds the last frame. */
-    boolean copyFrameInto(Rectangle bounds, Pointer destination) {
-        if (!ensureInitialized(bounds))
+    boolean copyFrameInto(Rectangle captureRectangle, Pointer destination) {
+        if (!ensureInitialized(captureRectangle))
             return false;
         try {
             PointerByReference resourceOut = new PointerByReference();
@@ -192,12 +192,12 @@ final class WindowsDesktopDuplication {
         }
     }
 
-    /** The adapter and output whose desktop coordinates cover bounds. */
-    record Output(Pointer adapter, Pointer output, Rectangle bounds, String deviceName,
+    /** The adapter and output whose desktop coordinates cover the capture rectangle. */
+    record Output(Pointer adapter, Pointer output, Rectangle rectangle, String deviceName,
                   Pointer monitor) {
     }
 
-    static Output findOutputCovering(Rectangle bounds) {
+    static Output findOutputCovering(Rectangle captureRectangle) {
         PointerByReference factoryOut = new PointerByReference();
         check(Dxgi.INSTANCE.CreateDXGIFactory1(IID_IDXGIFactory1, factoryOut),
                 "CreateDXGIFactory1");
@@ -208,10 +208,10 @@ final class WindowsDesktopDuplication {
                 HRESULT hr = call(factory, IDXGIFACTORY1_ENUMADAPTERS1, adapterIndex,
                         adapterOut);
                 if (hr.intValue() == DXGI_ERROR_NOT_FOUND)
-                    throw new IllegalStateException("no output covers " + bounds);
+                    throw new IllegalStateException("no output covers " + captureRectangle);
                 check(hr, "EnumAdapters1");
                 Pointer adapter = adapterOut.getValue();
-                Output found = findOutput(adapter, bounds);
+                Output found = findOutput(adapter, captureRectangle);
                 if (found != null)
                     return found;
                 release(adapter);
@@ -222,11 +222,11 @@ final class WindowsDesktopDuplication {
         }
     }
 
-    private void initialize(Rectangle bounds) {
-        Output found = findOutputCovering(bounds);
+    private void initialize(Rectangle captureRectangle) {
+        Output found = findOutputCovering(captureRectangle);
         Pointer adapter = found.adapter();
         Pointer output = found.output();
-        outputBounds = found.bounds();
+        outputRectangle = found.rectangle();
         try {
             createDevice(adapter);
             Duplication outputDuplication = duplicateOutput(found, device);
@@ -260,7 +260,7 @@ final class WindowsDesktopDuplication {
             desc.read();
             float sdrWhiteLevel = desc.format == DXGI_FORMAT_R16G16B16A16_FLOAT ?
                     sdrWhiteLevel(found.deviceName()) : 1;
-            logger.debug("Initialized Desktop Duplication on " + found.bounds() +
+            logger.debug("Initialized Desktop Duplication on " + found.rectangle() +
                          " (format " + desc.format + ", SDR white level " +
                          sdrWhiteLevel + ")");
             return new Duplication(duplication, desc.format, sdrWhiteLevel);
@@ -324,8 +324,8 @@ final class WindowsDesktopDuplication {
         return packet;
     }
 
-    /** The adapter's output covering bounds, or null. */
-    private static Output findOutput(Pointer adapter, Rectangle bounds) {
+    /** The adapter's output covering the capture rectangle, or null. */
+    private static Output findOutput(Pointer adapter, Rectangle captureRectangle) {
         for (int outputIndex = 0; ; outputIndex++) {
             PointerByReference outputOut = new PointerByReference();
             HRESULT hr = call(adapter, IDXGIADAPTER_ENUMOUTPUTS, outputIndex, outputOut);
@@ -342,7 +342,7 @@ final class WindowsDesktopDuplication {
             if (desc.attachedToDesktop != 0 &&
                 (desc.rotation == DXGI_MODE_ROTATION_IDENTITY ||
                  desc.rotation == DXGI_MODE_ROTATION_UNSPECIFIED) &&
-                rectangle.contains(bounds)) {
+                rectangle.contains(captureRectangle)) {
                 return new Output(adapter, output, rectangle,
                         Native.toString(desc.deviceName), desc.monitor);
             }
@@ -365,7 +365,7 @@ final class WindowsDesktopDuplication {
     void releaseDuplication() {
         release(duplication);
         duplication = null;
-        outputBounds = null;
+        outputRectangle = null;
         copied = false;
         // The device goes with it: it can only duplicate an output of the adapter it was
         // created on, and the next output may be on another one.

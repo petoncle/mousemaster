@@ -10,10 +10,14 @@ import static org.junit.jupiter.api.Assertions.*;
 /** The deprecated grid properties are rewritten as hint properties. */
 class DeprecatedGridTest {
 
-    private static HintMeshConfiguration hint(String modeName, String... lines) {
+    private static Mode mode(String modeName, String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                                          KeyboardLayout.keyboardLayout("00000409", null))
-                                  .modeMap().get(modeName).hintMesh();
+                                          KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                  .modeMap().get(modeName);
+    }
+
+    private static HintMeshConfiguration hint(String modeName, String... lines) {
+        return mode(modeName, lines).hintMesh();
     }
 
     private static HintGridShape layout(HintMeshConfiguration hint) {
@@ -27,12 +31,13 @@ class DeprecatedGridTest {
 
     @Test
     void aGridModeKeepsTheGridDefaults() {
-        HintMeshConfiguration hint = hint("grid-mode", "idle-mode.to.grid-mode=+g",
+        Mode mode = mode("grid-mode", "idle-mode.to.grid-mode=+g",
                 "grid-mode.grid.area=active-window");
+        HintMeshConfiguration hint = mode.hintMesh();
         assertTrue(hint.enabled());
         assertFalse(hint.visible());
-        assertFalse(hint.mouseFollowsTarget());
-        assertFalse(hint.targetFollowsOverlayCenter());
+        assertEquals(Follows.NONE, mode.mouse().follows());
+        assertEquals(Follows.NONE, mode.target().follows());
         assertEquals(AreaSizeSource.ACTIVE_WINDOW,
                 hint.type().area().size().source());
         assertEquals(HintCellSizing.HintCellSizingType.FIT, layout(hint).cellSizing().type());
@@ -48,16 +53,17 @@ class DeprecatedGridTest {
 
     @Test
     void theGridPropertiesBecomeHintProperties() {
-        HintMeshConfiguration hint = hint("grid-mode", "idle-mode.to.grid-mode=+g",
+        Mode mode = mode("grid-mode", "idle-mode.to.grid-mode=+g",
                 "grid-mode.grid.row-count=1",
                 "grid-mode.grid.column-count=3",
                 "grid-mode.grid.line-visible=true",
                 "grid-mode.grid.line-color=#00FF00",
                 "grid-mode.grid.background-opacity=0",
                 "grid-mode.grid.synchronization=mouse-follows-grid-center");
+        HintMeshConfiguration hint = mode.hintMesh();
         assertTrue(hint.visible());
-        assertTrue(hint.mouseFollowsTarget());
-        assertTrue(hint.targetFollowsOverlayCenter());
+        assertEquals(Follows.TARGET, mode.mouse().follows());
+        assertEquals(Follows.OVERLAY_CENTER, mode.target().follows());
         assertEquals(1, layout(hint).maxRowCount());
         assertEquals(3, layout(hint).maxColumnCount());
         assertEquals(Color.parse("#00FF00"), style(hint).boxBorderColor());

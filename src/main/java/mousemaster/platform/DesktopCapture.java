@@ -3,11 +3,15 @@ package mousemaster.platform;
 import mousemaster.Rectangle;
 import mousemaster.qt.ImageChunks;
 
+import java.util.List;
+
 /**
  * @param scaledRgb the capture scaled for the detection model, three bytes per pixel
  */
-public record DesktopCapture(Rectangle bounds, byte[] scaledRgb,
+public record DesktopCapture(Rectangle rectangle, byte[] scaledRgb,
                              int scaledWidth, int scaledHeight) {
+
+    public static final int bytesPerPixel = 3;
 
     /** The pixels of a captured frame, read where the frame is. */
     public interface BgraRows {
@@ -17,21 +21,21 @@ public record DesktopCapture(Rectangle bounds, byte[] scaledRgb,
     }
 
     /** Averages each source block of the captured rows into one rgb pixel. */
-    public static byte[] boxDownscaledRgb(BgraRows rows, Rectangle bounds,
+    public static byte[] boxDownscaledRgb(BgraRows rows, Rectangle rectangle,
                                           int scaledWidth, int scaledHeight) {
-        byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
+        byte[] rgb = new byte[scaledWidth * scaledHeight * bytesPerPixel];
         int[] columns = new int[scaledWidth + 1];
         for (int scaledX = 0; scaledX <= scaledWidth; scaledX++)
-            columns[scaledX] = scaledX * bounds.width() / scaledWidth;
-        int bandPitch = bounds.width() * 4;
-        int maxBandHeight = (bounds.height() + scaledHeight - 1) / scaledHeight;
-        ImageChunks.overRange(scaledHeight, bounds.width() * maxBandHeight, (from, to) -> {
+            columns[scaledX] = scaledX * rectangle.width() / scaledWidth;
+        int bandPitch = rectangle.width() * 4;
+        int maxBandHeight = (rectangle.height() + scaledHeight - 1) / scaledHeight;
+        ImageChunks.overRange(scaledHeight, rectangle.width() * maxBandHeight, (from, to) -> {
             byte[] band = new byte[maxBandHeight * bandPitch];
             for (int scaledY = from; scaledY < to; scaledY++) {
-                int fromY = bounds.y() + scaledY * bounds.height() / scaledHeight;
+                int fromY = rectangle.y() + scaledY * rectangle.height() / scaledHeight;
                 int bandHeight = Math.max(1,
-                        bounds.y() + (scaledY + 1) * bounds.height() / scaledHeight - fromY);
-                rows.read(bounds.x(), bounds.width(), fromY, fromY + bandHeight, band);
+                        rectangle.y() + (scaledY + 1) * rectangle.height() / scaledHeight - fromY);
+                rows.read(rectangle.x(), rectangle.width(), fromY, fromY + bandHeight, band);
                 for (int scaledX = 0; scaledX < scaledWidth; scaledX++) {
                     int fromX = columns[scaledX];
                     int toX = Math.max(fromX + 1, columns[scaledX + 1]);
@@ -61,7 +65,7 @@ public record DesktopCapture(Rectangle bounds, byte[] scaledRgb,
                     }
                     // A division by multiplication, exact for any sum under 2^32 / samples.
                     long inverse = (1L << 32) / (bandHeight * (toX - fromX)) + 1;
-                    int scaledPixel = (scaledY * scaledWidth + scaledX) * 3;
+                    int scaledPixel = (scaledY * scaledWidth + scaledX) * bytesPerPixel;
                     rgb[scaledPixel] = (byte) (red * inverse >>> 32);
                     rgb[scaledPixel + 1] = (byte) (green * inverse >>> 32);
                     rgb[scaledPixel + 2] = (byte) (blue * inverse >>> 32);
@@ -69,6 +73,41 @@ public record DesktopCapture(Rectangle bounds, byte[] scaledRgb,
             }
         });
         return rgb;
+    }
+
+    public DesktopCapture withBlackOutside(List<Rectangle> keptRectangles) {
+        if (keptRectangles.stream().anyMatch(keptRectangle -> keptRectangle.contains(rectangle)))
+            return this;
+        byte[] keptRgb = new byte[scaledRgb.length];
+        for (Rectangle keptRectangle : keptRectangles) {
+            Rectangle keptRectangleInCapture = keptRectangle.intersection(rectangle);
+            if (keptRectangleInCapture.isEmpty())
+                continue;
+            int fromX = (keptRectangleInCapture.x() - rectangle.x()) * scaledWidth /
+                        rectangle.width();
+            int toX = Math.ceilDiv((keptRectangleInCapture.x() + keptRectangleInCapture.width() -
+                                    rectangle.x()) * scaledWidth, rectangle.width());
+            int fromY = (keptRectangleInCapture.y() - rectangle.y()) * scaledHeight /
+                        rectangle.height();
+            int toY = Math.ceilDiv((keptRectangleInCapture.y() + keptRectangleInCapture.height() -
+                                    rectangle.y()) * scaledHeight, rectangle.height());
+            for (int y = fromY; y < toY; y++) {
+                int rowStart = (y * scaledWidth + fromX) * bytesPerPixel;
+                System.arraycopy(scaledRgb, rowStart, keptRgb, rowStart,
+                        (toX - fromX) * bytesPerPixel);
+            }
+        }
+        return new DesktopCapture(rectangle, keptRgb, scaledWidth, scaledHeight);
+    }
+
+    /** The rectangle on the desktop of the area of the scaled pixels. */
+    public Rectangle desktopRectangle(double left, double top, double right, double bottom) {
+        double xRatio = (double) rectangle.width() / scaledWidth;
+        double yRatio = (double) rectangle.height() / scaledHeight;
+        int x = (int) Math.floor(rectangle.x() + left * xRatio);
+        int y = (int) Math.floor(rectangle.y() + top * yRatio);
+        return new Rectangle(x, y, (int) Math.ceil(rectangle.x() + right * xRatio) - x,
+                (int) Math.ceil(rectangle.y() + bottom * yRatio) - y);
     }
 
 }

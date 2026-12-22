@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -83,7 +84,7 @@ public class LabelLengthTest {
         Future<List<UiElement>> found = CompletableFuture.completedFuture(elements);
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        return new HintManager(Map.of(), screenManager,
+        return new HintManager(Map.of(), Map.of(), Map.of(), Map.of(), screenManager,
                 new MouseManager(screenManager, proxy(MouseController.class)),
                 proxy(Overlay.class), new UiAutomation() {
                     @Override
@@ -95,7 +96,8 @@ public class LabelLengthTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return found;
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     @SuppressWarnings("unchecked")

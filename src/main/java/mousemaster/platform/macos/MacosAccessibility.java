@@ -3,7 +3,6 @@ package mousemaster.platform.macos;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
-import io.qt.core.QPoint;
 import mousemaster.Rectangle;
 
 import java.util.ArrayList;
@@ -34,6 +33,7 @@ public final class MacosAccessibility {
     private static final Pointer childrenAttribute = string("AXChildren");
     private static final Pointer roleAttribute = string("AXRole");
     private static final Pointer windowsAttribute = string("AXWindows");
+    private static final Pointer fullScreenAttribute = string("AXFullScreen");
     private static final Pointer enhancedUserInterfaceAttribute =
             string("AXEnhancedUserInterface");
 
@@ -52,7 +52,7 @@ public final class MacosAccessibility {
     private MacosAccessibility() {
     }
 
-    private static Pointer string(String value) {
+    static Pointer string(String value) {
         return coreFoundation.CFStringCreateWithCString(null, value,
                 CoreFoundation.utf8Encoding);
     }
@@ -101,15 +101,41 @@ public final class MacosAccessibility {
         }
     }
 
-    public static Rectangle focusedWindowFrame() {
-        Pointer window = focusedWindow();
-        if (window == null)
+    /** Null when the application has no focused window. */
+    static MacosFocusedWindow readFocusedWindow(int processId) {
+        Pointer axApplication =
+                applicationServices.AXUIElementCreateApplication(processId);
+        if (axApplication == null)
             return null;
         try {
-            return frame(window);
+            Pointer window = copy(axApplication, focusedWindowAttribute);
+            if (window == null)
+                return null;
+            try {
+                int[] windowId = new int[1];
+                if (applicationServices._AXUIElementGetWindow(window, windowId) != 0)
+                    windowId[0] = 0;
+                return new MacosFocusedWindow(processId, coreFoundation.CFHash(window),
+                        frame(window), windowId[0], fullScreen(window));
+            }
+            finally {
+                coreFoundation.CFRelease(window);
+            }
         }
         finally {
-            coreFoundation.CFRelease(window);
+            coreFoundation.CFRelease(axApplication);
+        }
+    }
+
+    private static boolean fullScreen(Pointer window) {
+        Pointer fullScreen = copy(window, fullScreenAttribute);
+        if (fullScreen == null)
+            return false;
+        try {
+            return coreFoundation.CFBooleanGetValue(fullScreen);
+        }
+        finally {
+            coreFoundation.CFRelease(fullScreen);
         }
     }
 
@@ -239,11 +265,7 @@ public final class MacosAccessibility {
         double[] size = value(element, sizeAttribute, ApplicationServices.cgSizeType);
         if (position == null || size == null)
             return null;
-        QPoint topLeft = MacosScreens.pixelPoint(
-                new QPoint((int) position[0], (int) position[1]));
-        double scale = MacosScreens.findActiveScreen(topLeft).scale();
-        return new Rectangle(topLeft.x(), topLeft.y(),
-                (int) Math.round(size[0] * scale), (int) Math.round(size[1] * scale));
+        return MacosScreens.pixelRectangle(position[0], position[1], size[0], size[1]);
     }
 
     private static String role(Pointer element) {
@@ -264,13 +286,13 @@ public final class MacosAccessibility {
                 CoreFoundation.utf8Encoding) ? Native.toString(buffer) : "";
     }
 
-    private static Pointer copy(Pointer element, Pointer attribute) {
+    static Pointer copy(Pointer element, Pointer attribute) {
         PointerByReference value = new PointerByReference();
         return applicationServices.AXUIElementCopyAttributeValue(element, attribute,
                 value) == 0 ? value.getValue() : null;
     }
 
-    private static double[] value(Pointer element, Pointer attribute, int type) {
+    static double[] value(Pointer element, Pointer attribute, int type) {
         Pointer value = copy(element, attribute);
         if (value == null)
             return null;

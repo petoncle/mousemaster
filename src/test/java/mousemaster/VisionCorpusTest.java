@@ -67,7 +67,7 @@ public class VisionCorpusTest {
                 rgb[i++] = (byte) (pixel >> 8);
                 rgb[i++] = (byte) pixel;
             }
-        return new Vision(null).findElements(new DesktopCapture(
+        return new Vision(null, null).findElements(new DesktopCapture(
                 new Rectangle(0, 0, source.getWidth(), source.getHeight()), rgb, width,
                 height), scale, density, 0);
     }

@@ -1,12 +1,12 @@
 package mousemaster.platform.macos;
 
+import mousemaster.ClipboardWatcher;
 import mousemaster.Clock;
 import mousemaster.Key;
 import mousemaster.KeyEvent;
 import mousemaster.KeyRedactor;
 import mousemaster.KeyEvent.PressKeyEvent;
 import mousemaster.KeyEvent.ReleaseKeyEvent;
-import mousemaster.KeyRegurgitator;
 import mousemaster.Screen;
 import mousemaster.KeyboardLayout;
 import mousemaster.HintMeshConfiguration;
@@ -26,9 +26,11 @@ import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Console;
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.MouseController;
+import mousemaster.platform.OnnxTextRecognizer;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
 import com.sun.jna.Native;
+import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import mousemaster.Vision;
 import io.qt.core.QPoint;
@@ -43,6 +45,8 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -55,11 +59,13 @@ public class MacosPlatform implements Platform {
     private static final Logger logger = LoggerFactory.getLogger(MacosPlatform.class);
 
     private static final ObjectiveC objectiveC = ObjectiveC.INSTANCE;
+    private static final int ownProcessId = (int) ProcessHandle.current().pid();
 
     private final MacosKeyboardController keyboard = new MacosKeyboardController();
     private final MacosMouseController mouse = new MacosMouseController();
     private final MacosOverlay overlay = new MacosOverlay(mouse);
-    private final Vision vision = new Vision(overlay);
+    private final Vision vision = new Vision(overlay,
+            () -> new OnnxTextRecognizer(MousemasterApplication::resourceStream));
     private final MacosUiAutomation uiAutomation = new MacosUiAutomation();
     private final MacosActiveAppFinder activeAppFinder = new MacosActiveAppFinder();
     private final MacosConsole console = new MacosConsole();
@@ -69,17 +75,18 @@ public class MacosPlatform implements Platform {
     private final Clock clock =
             () -> clockBase.plusNanos(System.nanoTime() - clockBaseNanos);
 
-    private final boolean keyRegurgitationEnabled;
+    private final boolean ignoreInjectedEvents;
     private final String grabbedDeviceProduct;
     private final String simulationKeyEvents;
     /** wait_key blocks on its own thread, so events are handed to the loop thread. */
     private final LinkedBlockingDeque<KeyEvent> keyEventQueue = new LinkedBlockingDeque<>();
+    private final ArrayDeque<KeyEvent> injectedKeyEventQueue = new ArrayDeque<>();
+    private final Set<Key> injectedPressedModifierKeys = new HashSet<>();
     /** An event no key maps to, a media key for instance, which is passed on as it is. */
     private final LinkedBlockingDeque<Driverkit.DKEvent> unmappedEventQueue =
             new LinkedBlockingDeque<>();
     private MouseManager mouseManager;
     private KeyboardManager keyboardManager;
-    private KeyRegurgitator keyRegurgitator;
     private MacroPlayer macroPlayer;
     private KeyRedactor keyRedactor;
     private boolean logLastKeyEventsOnExit;
@@ -89,12 +96,16 @@ public class MacosPlatform implements Platform {
     private IndicatorManager indicatorManager;
     private HintManager hintManager;
     private QPoint lastMousePosition;
+    private ClipboardWatcher clipboardWatcher;
     private boolean wasPressingPhysicalButton;
     private Pointer autoreleasePool = objectiveC.objc_autoreleasePoolPush();
     private boolean grabPaused;
     private double grabPausedCheckTimer;
     private volatile boolean regrabbed;
     private Thread hidThread;
+    private Pointer injectedKeyHook;
+    private CoreGraphics.EventTapCallback injectedKeyHookCallback;
+    private double injectedKeyHookCheckTimer;
     private Thread simulationThread;
     private volatile boolean grabbed;
     /** Read by the hid thread, which regrabs a released library if it misses the write. */
@@ -104,9 +115,9 @@ public class MacosPlatform implements Platform {
     private FileChannel singleInstanceChannel;
 
     /** A null grabbedDeviceProduct grabs every keyboard but Karabiner's own devices. */
-    public MacosPlatform(boolean multipleInstancesAllowed, boolean keyRegurgitationEnabled,
+    public MacosPlatform(boolean multipleInstancesAllowed, boolean ignoreInjectedEvents,
                          String grabbedDeviceProduct, String simulationKeyEvents) {
-        this.keyRegurgitationEnabled = keyRegurgitationEnabled;
+        this.ignoreInjectedEvents = ignoreInjectedEvents;
         this.grabbedDeviceProduct = grabbedDeviceProduct;
         this.simulationKeyEvents = simulationKeyEvents;
         // Before grabbing: a second instance would take the device and fail on that instead.
@@ -136,6 +147,7 @@ public class MacosPlatform implements Platform {
             sleepMillis(100);
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
         handleTerminationSignals();
+        handleApplicationTermination();
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */
@@ -152,6 +164,22 @@ public class MacosPlatform implements Platform {
         Signal.handle(new Signal("TERM"), handler);
     }
 
+    /** AppKit ends a quit with exit, which destroys Qt under its running threads. */
+    private void handleApplicationTermination() {
+        ObjectiveC.NotificationHandler handler = (block, notification) -> {
+            logger.info("macOS requested a quit");
+            killProcess(0);
+        };
+        objectiveC.objc_msgSend(
+                objectiveC.objc_msgSend(objectiveC.objc_getClass("NSNotificationCenter"),
+                        objectiveC.sel_registerName("defaultCenter")),
+                objectiveC.sel_registerName("addObserverForName:object:queue:usingBlock:"),
+                NativeLibrary.getInstance("AppKit")
+                             .getGlobalVariableAddress("NSApplicationWillTerminateNotification")
+                             .getPointer(0),
+                null, null, ObjectiveC.block(handler));
+    }
+
     @Override
     public void update(double delta) {
         if (restartProcessRequested)
@@ -159,10 +187,14 @@ public class MacosPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         updateGrabPaused(delta);
+        updateInjectedKeyHook(delta);
+        updateCapslock();
         for (Driverkit.DKEvent unmapped; (unmapped = unmappedEventQueue.poll()) != null;)
             Driverkit.INSTANCE.send_key(unmapped);
         for (KeyEvent keyEvent; (keyEvent = keyEventQueue.poll()) != null;)
-            keyEvent(keyEvent);
+            keyEvent(keyEvent, false);
+        for (KeyEvent keyEvent; (keyEvent = injectedKeyEventQueue.poll()) != null;)
+            keyEvent(keyEvent, true);
         keyboard.update(delta);
         overlay.update(delta);
     }
@@ -171,6 +203,7 @@ public class MacosPlatform implements Platform {
         if (regrabbed) {
             regrabbed = false;
             grabPaused = false;
+            injectedPressedModifierKeys.clear();
             keyboardManager.reset();
         }
         grabPausedCheckTimer -= delta;
@@ -188,20 +221,41 @@ public class MacosPlatform implements Platform {
         keyboardManager.reset();
     }
 
-    private void keyEvent(KeyEvent keyEvent) {
-        // Whatever was already queued when the keyboard was released still has to reach the os.
-        if (grabPaused) {
-            keyboard.send(keyEvent.key(), keyEvent.isPress());
+    /** The Accessibility permission can come after the start. */
+    private void updateInjectedKeyHook(double delta) {
+        if (ignoreInjectedEvents || injectedKeyHook != null)
             return;
+        injectedKeyHookCheckTimer -= delta;
+        if (injectedKeyHookCheckTimer > 0)
+            return;
+        injectedKeyHookCheckTimer = 0.2d;
+        if (!ApplicationServices.INSTANCE.AXIsProcessTrusted())
+            return;
+        installInjectedKeyHook();
+        if (injectedKeyHook != null)
+            logger.info("Reading the keys that other apps send");
+    }
+
+    /** The press that toggles Caps Lock still reads the old state: the key reaches macOS after. */
+    private void updateCapslock() {
+        keyboardManager.setCapslockOn(keyboard.capslockOn());
+    }
+
+    private void keyEvent(KeyEvent keyEvent, boolean injected) {
+        // Whatever was already queued when the keyboard was released still has to reach the os.
+        if (!grabPaused) {
+            updateCapslock();
+            if (keyboardManager.keyEvent(keyEvent))
+                return;
         }
-        KeyboardManager.EatAndRegurgitates eatAndRegurgitates =
-                keyboardManager.keyEvent(keyEvent);
-        if (keyRegurgitationEnabled) {
-            for (KeyboardManager.Regurgitate regurgitate : eatAndRegurgitates.regurgitates())
-                keyRegurgitator.regurgitate(regurgitate);
-        }
-        if (!eatAndRegurgitates.mustBeEaten())
-            keyboard.send(keyEvent.key(), keyEvent.isPress());
+        // First the keys that the macros of this event queued: the Ctrl of Ctrl+Tab before the Tab.
+        keyboard.sendQueuedMoves();
+        keyboard.send(keyEvent.key(), keyEvent.isPress());
+        // Released at once: macOS repeats a key that the sink holds, and the app that
+        // posted this key already sends its own repeats.
+        if (injected && keyEvent.isPress() &&
+            !MacosHidUsage.flagMaskByModifierKey.containsKey(keyEvent.key()))
+            keyboard.send(keyEvent.key(), false);
     }
 
     @Override
@@ -229,10 +283,14 @@ public class MacosPlatform implements Platform {
             keyboardManager.regurgitatePressedKeys();
         }
         wasPressingPhysicalButton = pressingPhysicalButton;
+        clipboardWatcher.update(pasteboardChangeCount(), clock.now(), this::clipboardText);
+        // Qt draws what the iteration changed now, instead of after the wait.
+        QtManager.processEvents();
         long sleepMillis =
                 overlay.hintTransitionAnimating() || zoomManager.animating() ||
                 indicatorManager.animating() || hintManager.waitingForUiElements() ||
-                hintManager.hotspotsMoving() || overlay.hintMeshBuildPending() ? 1 : 10;
+                hintManager.hotspotsMoving() || overlay.hintMeshBuildPending() ||
+                macroPlayer.playingParallel() ? 1 : 10;
         KeyEvent keyEvent = keyEventQueue.poll(sleepMillis, TimeUnit.MILLISECONDS);
         if (keyEvent != null)
             keyEventQueue.addFirst(keyEvent);
@@ -242,8 +300,7 @@ public class MacosPlatform implements Platform {
 
     @Override
     public void reset(MouseManager mouseManager, KeyboardManager keyboardManager,
-                      KeyRegurgitator keyRegurgitator, MacroPlayer macroPlayer,
-                      KeyRedactor keyRedactor,
+                      MacroPlayer macroPlayer, KeyRedactor keyRedactor,
                       boolean logLastKeyEventsOnExit,
                       ModeMap newModeMap, ZoomManager zoomManager,
                IndicatorManager indicatorManager,
@@ -254,7 +311,8 @@ public class MacosPlatform implements Platform {
         MacosWindow.makeAccessoryApplication();
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
-        this.keyRegurgitator = keyRegurgitator;
+        clipboardWatcher = new ClipboardWatcher(keyboardManager::clipboardTextNeeded,
+                keyboardManager::clipboardChanged);
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;
@@ -288,6 +346,12 @@ public class MacosPlatform implements Platform {
         overlay.setMessagePump(QtManager::processEvents);
         if (hidThread == null)
             startHidThread();
+        if (injectedKeyHookCallback == null && !ignoreInjectedEvents) {
+            installInjectedKeyHook();
+            if (injectedKeyHook == null)
+                logger.info("Unable to read the keys that other apps send, mousemaster needs " +
+                            "the Accessibility permission");
+        }
         if (simulationKeyEvents != null && simulationThread == null)
             simulationThread = startSimulationThread(simulationKeyEvents, keyEventQueue::add);
     }
@@ -354,6 +418,88 @@ public class MacosPlatform implements Platform {
         }
     }
 
+    private void installInjectedKeyHook() {
+        injectedKeyHookCallback = this::injectedKeyHookCallback;
+        injectedKeyHook = CoreGraphics.INSTANCE.CGEventTapCreate(CoreGraphics.sessionEventTap,
+                CoreGraphics.headInsertEventTap, CoreGraphics.eventTapOptionDefault,
+                1L << CoreGraphics.keyDown | 1L << CoreGraphics.keyUp |
+                1L << CoreGraphics.flagsChanged, injectedKeyHookCallback, null);
+        if (injectedKeyHook == null)
+            return;
+        CoreFoundation coreFoundation = CoreFoundation.INSTANCE;
+        coreFoundation.CFRunLoopAddSource(coreFoundation.CFRunLoopGetMain(),
+                coreFoundation.CFMachPortCreateRunLoopSource(null, injectedKeyHook, 0),
+                CoreFoundation.runLoopCommonModes);
+    }
+
+    /** Called on the loop thread, while Qt processes events. */
+    private Pointer injectedKeyHookCallback(Pointer proxy, int type, Pointer event,
+                                            Pointer userInfo) {
+        if (type == CoreGraphics.eventTapDisabledByTimeout ||
+            type == CoreGraphics.eventTapDisabledByUserInput) {
+            CoreGraphics.INSTANCE.CGEventTapEnable(injectedKeyHook, true);
+            return event;
+        }
+        long sourceProcessId = CoreGraphics.INSTANCE.CGEventGetIntegerValueField(event,
+                CoreGraphics.eventSourceUnixProcessId);
+        // The events of a keyboard, the sink included, have process 0.
+        if (grabPaused || sourceProcessId == 0 || sourceProcessId == ownProcessId)
+            return event;
+        int virtualKeyCode = (int) CoreGraphics.INSTANCE.CGEventGetIntegerValueField(event,
+                CoreGraphics.keyboardEventKeycode);
+        Key key = MacosHidUsage.keyFromVirtualKeyCode(virtualKeyCode,
+                keyboard.activeKeyboardLayout);
+        // Caps lock sets its flag for the lock state in some apps: its event passes as it is.
+        if (key == null || type == CoreGraphics.flagsChanged &&
+                           !MacosHidUsage.flagMaskByModifierKey.containsKey(key))
+            return event;
+        long flags = CoreGraphics.INSTANCE.CGEventGetFlags(event);
+        // An app that types text sets the characters of the event, whatever its key:
+        // such an event passes as it is.
+        if (type != CoreGraphics.flagsChanged &&
+            charactersDifferFromKey(event, virtualKeyCode, flags))
+            return event;
+        boolean press;
+        if (type == CoreGraphics.flagsChanged) {
+            // A modifier does not repeat: the event after its press is its release, whatever
+            // its flags say.
+            press = !injectedPressedModifierKeys.contains(key) &&
+                    MacosHidUsage.isModifierFlagSet(key, flags);
+            if (press)
+                injectedPressedModifierKeys.add(key);
+            else
+                injectedPressedModifierKeys.remove(key);
+        }
+        else
+            press = type == CoreGraphics.keyDown;
+        Instant time = clock.now();
+        injectedKeyEventQueue.add(press ? new PressKeyEvent(time, key) :
+                new ReleaseKeyEvent(time, key));
+        return null;
+    }
+
+    private static boolean charactersDifferFromKey(Pointer event, int virtualKeyCode,
+                                                   long flags) {
+        // An app types text without command or control.
+        if ((flags & (CoreGraphics.eventFlagMaskCommand |
+                      CoreGraphics.eventFlagMaskControl)) != 0)
+            return false;
+        int modifierKeyState = 0;
+        if ((flags & CoreGraphics.eventFlagMaskShift) != 0)
+            modifierKeyState |= Carbon.shiftKeyState;
+        if ((flags & CoreGraphics.eventFlagMaskAlphaShift) != 0)
+            modifierKeyState |= Carbon.alphaLockKeyState;
+        if ((flags & CoreGraphics.eventFlagMaskAlternate) != 0)
+            modifierKeyState |= Carbon.optionKeyState;
+        String typed = MacosKeyboardLayoutFinder.typedCharacters(virtualKeyCode,
+                modifierKeyState);
+        long[] length = new long[1];
+        char[] characters = new char[8];
+        CoreGraphics.INSTANCE.CGEventKeyboardGetUnicodeString(event, characters.length,
+                length, characters);
+        return typed != null && !typed.equals(new String(characters, 0, (int) length[0]));
+    }
+
     /** The same name Windows gives the single instance mutex. */
     private static final String singleInstanceName =
             "e133df8f8434f57e65f4276f6fc761ab356687b3";
@@ -378,7 +524,7 @@ public class MacosPlatform implements Platform {
         shutdown = true;
         // Null when the configuration failed to load.
         if (macroPlayer != null) {
-            macroPlayer.breakMacro();
+            macroPlayer.stopMacros();
             mouseManager.releaseAll();
         }
         if (grabbed) {
@@ -473,6 +619,29 @@ public class MacosPlatform implements Platform {
     @Override
     public Console console() {
         return console;
+    }
+
+    @Override
+    public void setClipboardText(String text) {
+        Pointer pasteboard = generalPasteboard();
+        objectiveC.objc_msgSend(pasteboard, objectiveC.sel_registerName("clearContents"));
+        Pointer string = MacosAccessibility.string(text);
+        objectiveC.objc_msgSend(pasteboard, objectiveC.sel_registerName("setString:forType:"),
+                string, NativeLibrary.getInstance("AppKit")
+                                     .getGlobalVariableAddress("NSPasteboardTypeString")
+                                     .getPointer(0));
+        CoreFoundation.INSTANCE.CFRelease(string);
+        clipboardWatcher.textCopiedByCommand(pasteboardChangeCount(), text);
+    }
+
+    private long pasteboardChangeCount() {
+        return Pointer.nativeValue(objectiveC.objc_msgSend(generalPasteboard(),
+                objectiveC.sel_registerName("changeCount")));
+    }
+
+    private Pointer generalPasteboard() {
+        return objectiveC.objc_msgSend(objectiveC.objc_getClass("NSPasteboard"),
+                objectiveC.sel_registerName("generalPasteboard"));
     }
 
     @Override

@@ -459,7 +459,7 @@ public record ExpandableSequence(List<Set<ComboAliasMove>> moveSets) {
         for (Key key : sequenceKeys) {
             ModifiedKeyPress modifiedKeyPress = keyResolver.modifiedKeyPressFromTypedKey(key);
             if (modifiedKeyPress != null)
-                modifierKeys.addAll(modifiedKeyPress.modifierKeys());
+                modifiedKeyPress.modifierKeySets().forEach(modifierKeys::addAll);
         }
         modifierKeys.removeAll(sequenceKeys);
         return new ComboSequence(List.copyOf(resolvedMoveSets), Set.copyOf(modifierKeys));

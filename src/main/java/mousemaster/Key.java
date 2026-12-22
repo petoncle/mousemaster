@@ -89,6 +89,7 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
     public static final Key asterisk = new Key("asterisk", null, "*");
     public static final Key lessthan = new Key("lessthan", null, "<");
     public static final Key greaterthan = new Key("greaterthan", null, ">");
+    public static final Key backtick = new Key("backtick", null, "`");
 
     public static final Set<Key> keyboardLayoutIndependentKeys = Set.of(
             // @formatter:off
@@ -165,6 +166,13 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
             // @formatter:on
     );
 
+    public static final Set<Key> numpadDigitKeys = Set.of(
+            // @formatter:off
+            numpad0, numpad1, numpad2, numpad3, numpad4,
+            numpad5, numpad6, numpad7, numpad8, numpad9
+            // @formatter:on
+    );
+
     private static final Set<Key> characterTypingNamedKeys = Set.of(
             // @formatter:off
             space, tab, enter,
@@ -189,7 +197,8 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
             questionmark,
             asterisk,
             lessthan,
-            greaterthan
+            greaterthan,
+            backtick
             // @formatter:on
     );
 

@@ -28,7 +28,7 @@ start_mousemaster() { # $1=output file, $2=simulation key events
             --log-level=debug --pause-on-error=false > "$1" 2>&1 &
     else
         sudo -E env QT_ENABLE_HIGHDPI_SCALING=0 "$JAVA" -XstartOnFirstThread \
-            --enable-native-access=ALL-UNNAMED \
+            --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector \
             -Djava.library.path="$QT_LIB" \
             -cp "target/classes:target/test-classes:$(cat cp.txt)" \
             mousemaster.platform.macos.MacosMain \

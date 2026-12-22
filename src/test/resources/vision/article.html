@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Article</title>
+<style>
+  :root { --background: #ffffff; --panel: #f8f9fa; --text: #202122; --muted: #54595d;
+          --faint: #8a8a8a; --link: #3366cc; --line: #c8ccd1; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #101418; --panel: #1b1f23; --text: #eaecf0; --muted: #a2a9b1;
+            --faint: #72777d; --link: #88a3e8; --line: #3a3f45; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 14px "Segoe UI", system-ui, sans-serif; }
+  a { color: var(--link); }
+  .header { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 20px;
+            border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .site { font: 22px Georgia, serif; margin-right: 24px; }
+  .header .search { margin-left: auto; width: 240px; padding: 5px 8px; color: var(--muted);
+                    border: 1px solid var(--line); }
+  .body { display: flex; }
+  .navigation { width: 150px; padding: 12px 20px; background: var(--panel); line-height: 24px;
+                font-size: 13px; height: 647px; white-space: nowrap; }
+  .navigation .header2 { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .content { flex: 1; padding: 6px 28px; }
+  h1 { font: 28px Georgia, serif; margin: 6px 0 2px; border-bottom: 1px solid var(--line); }
+  .edited { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  p { margin: 6px 0; line-height: 20px; }
+  h2 { font: 20px Georgia, serif; margin: 10px 0 4px; }
+  .serif { font: 16px/23px Georgia, serif; }
+  .small { font: 12px Arial, sans-serif; }
+  .columns { display: flex; gap: 32px; margin-top: 8px; }
+  table { border-collapse: collapse; font-size: 13px; }
+  td, th { border: 1px solid var(--line); padding: 3px 10px; text-align: left; }
+  th { background: var(--panel); }
+  ol { margin: 0; line-height: 21px; }
+  .caption { font-size: 11px; color: var(--faint); margin-top: 6px; }
+  .quote { font: italic 32px Georgia, serif; margin-top: 10px; }
+</style>
+</head>
+<body data-characters>
+<div class="header"><span class="site">The Reference</span><span>Article</span><span>Talk</span>
+  <span>Read</span><span>Edit</span><span>View history</span><span class="search">Search The Reference</span></div>
+<div class="body">
+  <div class="navigation">Main page<br>Contents<br>Current events<br>Random article<br>About<br>Help
+    <div class="header2">Tools</div>What links here<br>Related changes<br>Print version<br>Cite this page</div>
+  <div class="content">
+    <h1>Optical character recognition</h1>
+    <div class="edited">Last edited on 21 November 2026, at 14:05 (UTC)</div>
+    <p><b>Optical character recognition</b> (<b>OCR</b>) is the conversion of images of typed or printed
+      text into <a href="#">machine-encoded text</a>, from a scanned document, a photo or a
+      <i>screenshot</i>. Early systems from 1974 read one font only; modern ones read about 80
+      languages, e.g. English, French and Japanese.</p>
+    <h2>Methods</h2>
+    <p class="serif">A detector finds the lines, and a recognizer reads each line. The CTC loss lets
+      a network learn without the position of each letter. I think a 2-layer LSTM is enough for x and y.</p>
+    <p class="small">See also: handwriting recognition, No. 7 in § 4.2 (p. 12), support@example.com and
+      https://example.com/docs/ocr?lang=en&amp;v=2 for the full list of 1,024 symbols.</p>
+    <div class="columns">
+      <table>
+        <tr><th>Engine</th><th>Year</th><th>Accuracy</th><th>Time</th></tr>
+        <tr><td>Reader A</td><td>2019</td><td>98.2%</td><td>1,204 ms</td></tr>
+        <tr><td>Reader B</td><td>2023</td><td>96.75%</td><td>87 ms</td></tr>
+        <tr><td>Reader C</td><td>2026</td><td>99.1%</td><td>412 ms</td></tr>
+      </table>
+      <ol><li>Detection of the text lines</li><li>Recognition of each line</li>
+        <li>Correction with a lexicon</li></ol>
+      <div>Price: $1,299.00 or €45/month<br>Date: 25/11/2026, 2026-11-25T08:46:00Z<br>
+        Formula: y = 2x + 1, so x = 3 gives y = 7</div>
+    </div>
+    <div class="caption">Figure 2: a scan at 300 dpi, then the same page at 72 dpi (gray text, small size).</div>
+    <div class="quote">“A picture of text is not text.”</div>
+  </div>
+</div>
+</body>
+</html>

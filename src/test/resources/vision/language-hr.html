@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="hr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>hr</title>
+<style>
+  :root { --background: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+          --accent: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #0d1117; --panel: #151b23; --text: #e6edf3; --muted: #9198a1; --line: #30363d;
+            --accent: #1f6feb; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 14px system-ui, sans-serif; }
+  nav { display: flex; gap: 22px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .frame { display: flex; }
+  aside { width: 230px; height: 650px; background: var(--panel); border-inline-end: 1px solid var(--line); }
+  aside div { padding: 7px 18px; }
+  aside .selected { background: var(--accent); color: #ffffff; }
+  main { padding: 12px 22px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 6px; padding: 5px 12px; }
+  table { border-collapse: collapse; width: 640px; margin-bottom: 18px; }
+  th { text-align: start; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 10px;
+       border-bottom: 1px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .dialog { position: absolute; top: 96px; inset-inline-end: 28px; width: 330px; padding: 16px;
+            border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .dialog b { display: block; font-size: 15px; margin-bottom: 8px; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .dialog div { display: flex; gap: 8px; justify-content: flex-end; }
+  .dialog .primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  article { width: 640px; font-size: 16px; line-height: 1.6; }
+  article p { margin: 0 0 10px; }
+  footer { position: absolute; bottom: 0; inset-inline: 0; display: flex; gap: 24px; padding: 5px 16px;
+           border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body data-characters>
+<nav><span>Datoteka</span><span>Uredi</span><span>Prikaz</span><span>Prozor</span><span>Pomoć</span></nav>
+<div class="frame">
+  <aside>
+    <div class="selected">Ulazna pošta</div>
+    <div>Označeno zvjezdicom</div>
+    <div>Poslano</div>
+    <div>Skice</div>
+    <div>Arhiva</div>
+    <div>Smeće</div>
+    <div>Postavke</div>
+  </aside>
+  <main>
+    <div class="toolbar"><button>Nova poruka</button><button>Odgovori</button><button>Proslijedi</button><button>Izbriši</button><button>Pretraži</button></div>
+    <table>
+    <tr><th>Naziv</th><th>Datum izmjene</th><th>Veličina</th></tr>
+    <tr><td>Godišnje izvješće 2025.pdf</td><td>12. ožujka 2025.</td><td>2,4 MB</td></tr>
+    <tr><td>Fotografije s putovanja</td><td>prije 3 dana</td><td>148 MB</td></tr>
+    <tr><td>Bilješke sa sastanka.docx</td><td>Jučer u 14:30</td><td>36 KB</td></tr>
+    </table>
+    <article>
+      <p>Sutra ujutro bit će sunčano, a poslijepodne se očekuje slaba kiša. Gradsko vijeće odobrilo je novi proračun za javne knjižnice i parkove. Prije instalacije ažuriranja provjerite postavke.</p>
+      <p>Gojazni đačić s biciklom drži hmelj i finu vatu u džepu nošnje.</p>
+    </article>
+  </main>
+</div>
+<div class="dialog">
+  <b>Spremiti promjene u dokumentu „Bilješke sa sastanka”?</b>
+  <p>Ako ih ne spremite, promjene će se izgubiti.</p>
+  <div><button>Odustani</button><button>Ne spremaj</button><button class="primary">Spremi</button></div>
+</div>
+<footer><span>Odabrane 3 stavke</span><span>Zadnje ažuriranje prije 5 minuta</span></footer>
+</body>
+</html>

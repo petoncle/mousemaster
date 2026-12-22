@@ -2,9 +2,12 @@ package mousemaster;
 
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -15,8 +18,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * A macro that only presses and releases virtual keys waits on its own clock: several play at
- * once, pressing one again starts it over, and a reset releases the keys it pressed.
+ * A macro that only presses and releases virtual keys does not wait for its turn: several play
+ * at once, pressing one again starts it over, and a reset releases the keys it pressed.
  */
 class VirtualKeyMacroTest {
 
@@ -27,7 +30,7 @@ class VirtualKeyMacroTest {
 
     private void load(String... lines) {
         Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
         for (Mode mode : modeMap.modes())
@@ -43,11 +46,11 @@ class VirtualKeyMacroTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
-                else if (command instanceof Command.BreakMacro)
-                    macroPlayer.breakMacro();
+                else if (command instanceof Command.StopMacros)
+                    macroPlayer.stopMacros();
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null,
@@ -60,13 +63,26 @@ class VirtualKeyMacroTest {
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("sendInputMoves"))
+                    if (method.getName().equals("sendMovesInOrder"))
                         sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
                     return null;
                 });
-        KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, null,
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), Instant::now);
-        macroPlayer = new MacroPlayer(Instant::now, comboWatcher, keyboardManager, keyboard,
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
+        HintManager hintManager = new HintManager(
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(),
+                configuration.patternConfigurationByName(),
+                null, null, overlay, null, null,
+                null, null, Instant::now, new AnimationPlayer(Map.of()));
+        KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, hintManager,
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, Instant::now),
+                Instant::now);
+        macroPlayer = new MacroPlayer(Instant::now, comboWatcher, hintManager,
+                keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
@@ -83,7 +99,8 @@ class VirtualKeyMacroTest {
     }
 
     private void submit(String macroName) {
-        macroPlayer.submit(macroByName.get(macroName).resolve(new AliasResolution(Map.of())));
+        macroPlayer.submit(macroByName.get(macroName).resolve(new AliasResolution(Map.of())),
+                null, 1);
     }
 
     private Color color() {
@@ -214,27 +231,29 @@ class VirtualKeyMacroTest {
     }
 
     @Test
-    void breakMacroReleasesTheKeysThatTheMacroInProgressPressedInMousemaster() {
+    void stopMacrosReleasesTheKeysThatTheMacroInProgressPressedInMousemaster() {
         load("virtual-keys=flag",
                 "idle-mode.macro.x=+f1 -> +leftshift #flag wait-1000 ~flag -leftshift",
                 "idle-mode.indicator.fill-color=#FF0000 | _{flag} -> #00FF00");
         submit("x");
         macroPlayer.update(0.01);
         assertEquals(Color.parse("#00FF00"), color());
-        macroPlayer.breakMacro();
+        macroPlayer.stopMacros();
         assertEquals(Color.parse("#FF0000"), color());
         assertEquals(List.of(osMove(Key.leftshift, true), osMove(Key.leftshift, false)),
                 sentMoves);
     }
 
     @Test
-    void aMacroWhoseOwnKeyRunsBreakMacroPlaysNoMoreMove() {
-        load("idle-mode.macro.x=+f6 -> f7 +leftshift wait-100 -leftshift",
-                "idle-mode.break-macro=+f7");
-        submit("x");
-        macroPlayer.update(0.01);
-        macroPlayer.update(0.2);
-        assertEquals(List.of(), sentMoves);
+    void aMacroThatSwitchesToIdleModeWithItsOwnKeyPlaysOn() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                List.of("idle-mode.stop.commands=+isenteringmode",
+                "idle-mode.macro.x=+f6 -> f13 wait-100 esc +esc -esc",
+                "idle-mode.to.other-mode=+f13", "other-mode.to.idle-mode=+esc"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        harness.keys("+f6 wait-200");
+        assertEquals(List.of(osMove(Key.esc, true), osMove(Key.esc, false)),
+                harness.sentMacroMoves());
     }
 
     private static ResolvedKeyMacroMove osMove(Key key, boolean press) {

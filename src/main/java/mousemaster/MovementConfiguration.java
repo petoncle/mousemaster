@@ -4,7 +4,9 @@ import mousemaster.VelocityConfiguration.VelocityConfigurationBuilder;
 
 public record MovementConfiguration(VelocityConfiguration velocity,
                                     boolean smoothJumpEnabled, double smoothJumpVelocity,
-                                    double nudgeDistance) {
+                                    double nudgeDistance, NudgeUnit nudgeUnit,
+                                    boolean nudgeScrollsAtLastCell,
+                                    boolean nudgeLeavesBlockAtLastCell, Follows follows) {
 
     public static class MovementConfigurationBuilder {
 
@@ -12,6 +14,10 @@ public record MovementConfiguration(VelocityConfiguration velocity,
         private Boolean smoothJumpEnabled;
         private Double smoothJumpVelocity;
         private Double nudgeDistance;
+        private NudgeUnit nudgeUnit;
+        private Boolean nudgeScrollsAtLastCell;
+        private Boolean nudgeLeavesBlockAtLastCell;
+        private Follows follows;
 
         public VelocityConfigurationBuilder velocity() {
             return velocity;
@@ -32,6 +38,39 @@ public record MovementConfiguration(VelocityConfiguration velocity,
             return this;
         }
 
+        public MovementConfigurationBuilder nudgeUnit(NudgeUnit nudgeUnit) {
+            this.nudgeUnit = nudgeUnit;
+            return this;
+        }
+
+        public MovementConfigurationBuilder nudgeScrollsAtLastCell(Boolean nudgeScrollsAtLastCell) {
+            this.nudgeScrollsAtLastCell = nudgeScrollsAtLastCell;
+            return this;
+        }
+
+        public Boolean nudgeScrollsAtLastCell() {
+            return nudgeScrollsAtLastCell;
+        }
+
+        public MovementConfigurationBuilder nudgeLeavesBlockAtLastCell(
+                Boolean nudgeLeavesBlockAtLastCell) {
+            this.nudgeLeavesBlockAtLastCell = nudgeLeavesBlockAtLastCell;
+            return this;
+        }
+
+        public Boolean nudgeLeavesBlockAtLastCell() {
+            return nudgeLeavesBlockAtLastCell;
+        }
+
+        public MovementConfigurationBuilder follows(Follows follows) {
+            this.follows = follows;
+            return this;
+        }
+
+        public Follows follows() {
+            return follows;
+        }
+
         public Double smoothJumpVelocity() {
             return smoothJumpVelocity;
         }
@@ -44,9 +83,14 @@ public record MovementConfiguration(VelocityConfiguration velocity,
             return nudgeDistance;
         }
 
+        public NudgeUnit nudgeUnit() {
+            return nudgeUnit;
+        }
+
         public MovementConfiguration build() {
             return new MovementConfiguration(velocity.build(), smoothJumpEnabled,
-                    smoothJumpVelocity, nudgeDistance);
+                    smoothJumpVelocity, nudgeDistance, nudgeUnit, nudgeScrollsAtLastCell,
+                    nudgeLeavesBlockAtLastCell, follows);
         }
     }
 }

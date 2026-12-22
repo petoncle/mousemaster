@@ -3,6 +3,7 @@ package mousemaster.platform.windows;
 import mousemaster.*;
 
 import com.sun.jna.Native;
+import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinNT;
 import com.sun.jna.win32.StdCallLibrary;
@@ -23,6 +24,14 @@ public interface ExtendedKernel32 extends StdCallLibrary {
     int GetCurrentDirectoryW(int nBufferLength, char[] lpBuffer);
 
     boolean SetConsoleCtrlHandler(PhandlerRoutine handlerRoutine, boolean add);
+
+    int GMEM_MOVEABLE = 0x0002;
+
+    Pointer GlobalAlloc(int uFlags, long dwBytes);
+
+    Pointer GlobalLock(Pointer hMem);
+
+    boolean GlobalUnlock(Pointer hMem);
 
     interface PhandlerRoutine extends StdCallCallback {
         boolean callback(int dwCtrlType);

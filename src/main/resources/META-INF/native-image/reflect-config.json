@@ -133,6 +133,10 @@
   "methods":[{"name":"<init>","parameterTypes":[] }]
 },
 {
+  "name":"com.sun.jna.platform.win32.BaseTSD$SIZE_T",
+  "methods":[{"name":"<init>","parameterTypes":[] }]
+},
+{
   "name":"com.sun.jna.platform.win32.BaseTSD$ULONG_PTR",
   "methods":[{"name":"<init>","parameterTypes":[] }]
 },
@@ -505,6 +509,10 @@
   "methods":[{"name":"initialize","parameterTypes":[] }]
 },
 {
+  "name":"io.qt.gui.QClipboard",
+  "fields":[{"name":"changed"}, {"name":"dataChanged"}, {"name":"findBufferChanged"}, {"name":"selectionChanged"}]
+},
+{
   "name":"io.qt.gui.QGuiApplication",
   "fields":[{"name":"applicationDisplayNameChanged"}, {"name":"applicationStateChanged"}, {"name":"commitDataRequest"}, {"name":"focusObjectChanged"}, {"name":"focusWindowChanged"}, {"name":"fontChanged"}, {"name":"fontDatabaseChanged"}, {"name":"lastWindowClosed"}, {"name":"layoutDirectionChanged"}, {"name":"paletteChanged"}, {"name":"primaryScreenChanged"}, {"name":"saveStateRequest"}, {"name":"screenAdded"}, {"name":"screenRemoved"}]
 },
@@ -515,6 +523,10 @@
 {
   "name":"io.qt.gui.QScreen",
   "fields":[{"name":"availableGeometryChanged"}, {"name":"geometryChanged"}, {"name":"logicalDotsPerInchChanged"}, {"name":"orientationChanged"}, {"name":"physicalDotsPerInchChanged"}, {"name":"physicalSizeChanged"}, {"name":"primaryOrientationChanged"}, {"name":"refreshRateChanged"}, {"name":"virtualGeometryChanged"}]
+},
+{
+  "name":"io.qt.gui.QStyleHints",
+  "fields":[{"name":"colorSchemeChanged"}, {"name":"contextMenuTriggerChanged"}, {"name":"cursorFlashTimeChanged"}, {"name":"keyboardInputIntervalChanged"}, {"name":"mouseDoubleClickIntervalChanged"}, {"name":"mousePressAndHoldIntervalChanged"}, {"name":"mouseQuickSelectionThresholdChanged"}, {"name":"showShortcutsInContextMenusChanged"}, {"name":"startDragDistanceChanged"}, {"name":"startDragTimeChanged"}, {"name":"tabFocusBehaviorChanged"}, {"name":"useHoverEffectsChanged"}, {"name":"wheelScrollLinesChanged"}]
 },
 {
   "name":"io.qt.gui.QtJambi_LibraryUtilities",
@@ -805,7 +817,7 @@
 {
   "name":"mousemaster.HintMeshConfiguration",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["boolean","boolean","boolean","boolean","boolean","mousemaster.HintMeshType","mousemaster.ScreenFilterMap","mousemaster.ScreenFilterMap","java.lang.String","java.lang.String","boolean","int"] }, {"name":"eatUnusedSelectionKeys","parameterTypes":[] }, {"name":"enabled","parameterTypes":[] }, {"name":"excludeFromCapture","parameterTypes":[] }, {"name":"keysByFilter","parameterTypes":[] }, {"name":"modeAfterSelection","parameterTypes":[] }, {"name":"mouseFollowsTarget","parameterTypes":[] }, {"name":"targetFollowsOverlayCenter","parameterTypes":[] }, {"name":"styleByFilter","parameterTypes":[] }, {"name":"type","parameterTypes":[] }, {"name":"visible","parameterTypes":[] }, {"name":"savedPositionHistory","parameterTypes":[] }, {"name":"z","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["boolean","boolean","boolean","mousemaster.HintMeshType","mousemaster.ScreenFilterMap","mousemaster.ScreenFilterMap","java.lang.String","java.lang.String","boolean","java.lang.String","mousemaster.HintFilter","boolean","boolean","int"] }, {"name":"eatUnusedSelectionKeys","parameterTypes":[] }, {"name":"matchPattern","parameterTypes":[] }, {"name":"filter","parameterTypes":[] }, {"name":"cycleWrapEnabled","parameterTypes":[] }, {"name":"bufferKeyEventsUntilScan","parameterTypes":[] }, {"name":"enabled","parameterTypes":[] }, {"name":"excludeFromCapture","parameterTypes":[] }, {"name":"keysByFilter","parameterTypes":[] }, {"name":"modeAfterSelection","parameterTypes":[] }, {"name":"mouseFollowsTarget","parameterTypes":[] }, {"name":"targetFollowsOverlayCenter","parameterTypes":[] }, {"name":"styleByFilter","parameterTypes":[] }, {"name":"type","parameterTypes":[] }, {"name":"visible","parameterTypes":[] }, {"name":"savedPositionHistory","parameterTypes":[] }, {"name":"z","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.HintMeshKeys",
@@ -820,7 +832,7 @@
 {
   "name":"mousemaster.HintMeshType",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["mousemaster.HintMeshType$HintMeshTypeType","mousemaster.Area","mousemaster.ScreenFilterMap","mousemaster.UiHintOrder","mousemaster.LabelLength","int","double","java.lang.String"] }, {"name":"area","parameterTypes":[] }, {"name":"density","parameterTypes":[] }, {"name":"gridShapeByFilter","parameterTypes":[] }, {"name":"labelLength","parameterTypes":[] }, {"name":"minSize","parameterTypes":[] }, {"name":"order","parameterTypes":[] }, {"name":"positionHistoryName","parameterTypes":[] }, {"name":"type","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["mousemaster.HintMeshType$HintMeshTypeType","mousemaster.Area","mousemaster.ScreenFilterMap","mousemaster.UiHintOrder","mousemaster.LabelLength","int","double","mousemaster.HintMeshType$OcrUnit","mousemaster.HintMeshType$BoxCenter","java.util.Locale","mousemaster.HintMeshType$OcrEngine","java.lang.String"] }, {"name":"area","parameterTypes":[] }, {"name":"density","parameterTypes":[] }, {"name":"gridShapeByFilter","parameterTypes":[] }, {"name":"labelLength","parameterTypes":[] }, {"name":"minSize","parameterTypes":[] }, {"name":"order","parameterTypes":[] }, {"name":"positionHistoryName","parameterTypes":[] }, {"name":"unit","parameterTypes":[] }, {"name":"boxCenter","parameterTypes":[] }, {"name":"language","parameterTypes":[] }, {"name":"engine","parameterTypes":[] }, {"name":"type","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.HotspotConfiguration",
@@ -849,9 +861,18 @@
   "methods":[{"name":"<init>","parameterTypes":[] }]
 },
 {
+  "name":"mousemaster.KeyboardLayout$KeyText",
+  "allDeclaredFields":true,
+  "methods":[{"name":"<init>","parameterTypes":["java.lang.String","java.util.Map"] }, {"name":"deadKeyTable","parameterTypes":[] }, {"name":"text","parameterTypes":[] }]
+},
+{
   "name":"mousemaster.KeyboardLayout$KeyboardLayoutKey",
   "allDeclaredFields":true,
-  "methods":[{"name":"<init>","parameterTypes":["int","mousemaster.platform.windows.WindowsVirtualKey","mousemaster.Key","java.lang.String","java.lang.String","java.lang.String","java.lang.String"] }, {"name":"altgrText","parameterTypes":[] }, {"name":"key","parameterTypes":[] }, {"name":"name","parameterTypes":[] }, {"name":"scanCode","parameterTypes":[] }, {"name":"shiftText","parameterTypes":[] }, {"name":"text","parameterTypes":[] }, {"name":"virtualKey","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["int","mousemaster.platform.windows.WindowsVirtualKey","mousemaster.Key","java.util.Map","java.lang.String"] }, {"name":"key","parameterTypes":[] }, {"name":"keyTextByModifierState","parameterTypes":[] }, {"name":"name","parameterTypes":[] }, {"name":"scanCode","parameterTypes":[] }, {"name":"virtualKey","parameterTypes":[] }]
+},
+{
+  "name":"mousemaster.KeyboardLayout$ModifierState",
+  "allDeclaredFields":true
 },
 {
   "name":"mousemaster.Mode",
@@ -866,7 +887,7 @@
 {
   "name":"mousemaster.MovementConfiguration",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration","boolean","double","double"] }, {"name":"smoothJumpEnabled","parameterTypes":[] }, {"name":"smoothJumpVelocity","parameterTypes":[] }, {"name":"nudgeDistance","parameterTypes":[] }, {"name":"velocity","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration","boolean","double","double","mousemaster.NudgeUnit","boolean"] }, {"name":"nudgeScrollsAtLastCell","parameterTypes":[] }, {"name":"smoothJumpEnabled","parameterTypes":[] }, {"name":"smoothJumpVelocity","parameterTypes":[] }, {"name":"nudgeDistance","parameterTypes":[] }, {"name":"nudgeUnit","parameterTypes":[] }, {"name":"velocity","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.QtJambi_LibraryUtilities"
@@ -892,7 +913,7 @@
 {
   "name":"mousemaster.Wheel",
   "allRecordComponents":true,
-  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration"] }, {"name":"velocity","parameterTypes":[] }]
+  "methods":[{"name":"<init>","parameterTypes":["mousemaster.VelocityConfiguration","double","mousemaster.NudgeUnit"] }, {"name":"nudgeDistance","parameterTypes":[] }, {"name":"nudgeUnit","parameterTypes":[] }, {"name":"velocity","parameterTypes":[] }]
 },
 {
   "name":"mousemaster.ZoomAreaSize",

@@ -1,0 +1,464 @@
+package mousemaster;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The keys of the vim mode that edit a text field: the insert keys, after which the keys go to
+ * the app until Escape, put, and undo and redo.
+ */
+class EditSequenceTest {
+
+    private static final List<String> lines = List.of(
+            "The quick brown fox",
+            "jumps over the dog");
+    /** An undo changes one line of the page. That is a small change, so no key waits. */
+    private static final List<String> page = List.of(
+            "The quick brown fox",
+            "jumps over the dog",
+            "and the cat sleeps",
+            "on the warm mat now",
+            "while the bird sings",
+            "a song in the tree",
+            "near the old house",
+            "by the long road",
+            "under the blue sky",
+            "of a summer day",
+            "that ends in rain",
+            "over the green hill");
+    private static final String undoKeys =
+            Os.macos ? "+leftwin +z -z -leftwin" : "+leftctrl +z -z -leftctrl";
+    private static final String redoKeys =
+            Os.macos ? "+leftwin +leftshift +z -z -leftshift -leftwin" :
+                    "+leftctrl +y -y -leftctrl";
+
+    @Test
+    void iTypesBeforeTheCharacterOfTheTarget() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x y wait-100");
+        assertEquals("The xyquick brown fox", harness.appLines().getFirst());
+    }
+
+    /** The left edge of the cell of the character: between it and the character before it. */
+    @Test
+    void iClicksBeforeTheCharacterOfTheTarget() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100");
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
+        harness = open(lines, 1, 0);
+        harness.keys("i wait-100");
+        assertEquals(List.of(new Point(0, 30), new Point(0, 30)), harness.leftButtonPoints());
+    }
+
+    @Test
+    void theKeysOfAComeFiftyMillisecondsAfterItsClick() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a wait-30");
+        assertFalse(harness.appKeyPresses().contains(Key.ofName("rightarrow")));
+        harness.keys("wait-40");
+        assertTrue(harness.appKeyPresses().contains(Key.ofName("rightarrow")));
+    }
+
+    /** j moves only the target: the caret of the app stays after the y. */
+    @Test
+    void giTypesWhereTheCaretOfTheAppIs() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x y wait-100 esc wait-200 j g i z wait-100");
+        assertEquals("The xyzquick brown fox", harness.appLines().getFirst());
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
+    }
+
+    @Test
+    void escapeGoesBackToTheVimModeWithTheTargetOnTheLastTypedCharacter() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x y wait-100 esc wait-200");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(0, 5), harness.target());
+    }
+
+    /** After the insert, the target is on the x. j puts it on the space after jumps. */
+    @Test
+    void periodRepeatsTheLastInsert() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a wait-100 x esc wait-200 j . wait-300");
+        assertEquals("jumps xover the dog", harness.appLines().get(1));
+    }
+
+    /** gi types at the caret of the app, after the x: . does it again, with the g. */
+    @Test
+    void periodRepeatsAnInsertThatAPrefixStarted() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x wait-100 esc wait-200 j g i y wait-100 esc wait-200 j . wait-300");
+        assertEquals("The xyyquick brown fox", harness.appLines().get(0));
+        assertEquals("jumps over the dog", harness.appLines().get(1));
+    }
+
+    @Test
+    void aMacroRecordingAndTheInsertRecordingRunTogether() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("q a i wait-100 x esc wait-200 q");
+        assertEquals("i x esc", harness.registerText("vim-recording-register", Key.ofName("a")));
+        assertEquals("i x esc", harness.registerText("vim-insert-register", null));
+    }
+
+    /** j puts the target on the s of jumps, and each insert leaves it on its x. */
+    @Test
+    void aCountBeforeThePeriodRepeatsTheInsertThatManyTimes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100 x esc wait-200 j 2 . wait-500");
+        assertEquals("jumpxxs over the dog", harness.appLines().get(1));
+    }
+
+    @Test
+    void escapeWithNoTypedKeyLeavesTheTargetAtTheClick() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100 esc wait-200");
+        assertEquals(new Point(40, 10), harness.target());
+    }
+
+    /** j waits for the scan of Escape, then goes down from the x. */
+    @Test
+    void jRightAfterEscapeGoesDownFromTheLastTypedCharacter() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100 x esc j wait-300");
+        assertEquals(middle(1, 4), harness.target());
+    }
+
+    /** The app shows another page: its whole text is the change. */
+    @Test
+    void escapeAfterTheAppReplacedTheTextPutsTheTargetOnTheEndOfTheNewText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i wait-100");
+        harness.showApp(List.of("Another page"));
+        harness.keys("esc wait-200");
+        assertEquals(middle(0, 11), harness.target());
+    }
+
+    /** a goes after the q: the x ends line 0, and the y starts line 1. */
+    @Test
+    void escapeAfterALineBreakPutsTheTargetOnTheLastTypedCharacter() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a wait-100 x enter y wait-100 esc wait-200");
+        assertEquals(List.of("The qx", "yuick brown fox"), harness.appLines().subList(0, 2));
+        assertEquals(middle(1, 0), harness.target());
+    }
+
+    /** Two scans of The quick show no change. Then the scan before shows The quick, and the last
+     *  one Thexyz quick. */
+    @Test
+    void changeStartAndChangeEndGoToTheFirstAndTheLastNewCharacter() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.to.text-mode=+t",
+                        "text-mode.overlay.type=ui-ocr",
+                        "text-mode.scan=+s",
+                        "text-mode.move-target-to.change-start=+a",
+                        "text-mode.move-target-to.change-end=+e")), List.of());
+        harness.showApp(List.of("The quick"));
+        harness.keys("t wait-100 s wait-100 +e wait-50");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_COMMAND_FAILED));
+        harness.keys("-e");
+        harness.showApp(List.of("Thexyz quick"));
+        harness.keys("s wait-100 a wait-50");
+        assertEquals(middle(0, 3), harness.target());
+        harness.keys("e wait-50");
+        assertEquals(middle(0, 5), harness.target());
+    }
+
+    /** The backspaces remove the x and the space before it: the e of The is before them. */
+    @Test
+    void afterABackspaceTheTargetGoesToTheCharacterBeforeTheRemovedText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x backspace backspace wait-100 esc wait-200");
+        assertEquals("Thequick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 2), harness.target());
+    }
+
+    @Test
+    void aKeyRightAfterEscapeWaitsForTheScan() throws IOException {
+        MousemasterHarness fastHarness = open(lines, 0, 4);
+        fastHarness.keys("i x wait-100 esc j wait-200");
+        MousemasterHarness slowHarness = open(lines, 0, 4);
+        slowHarness.keys("i x wait-100 esc wait-200 j wait-200");
+        assertEquals(slowHarness.target(), fastHarness.target());
+    }
+
+    @Test
+    void aKeyRightAfterEscapeIsDroppedWhenTheScanFindsNoText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x wait-100");
+        harness.setBlocks(List.of());
+        harness.keys("esc j wait-200");
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aFirstScanWithNoTextKeepsTheModeAndSaysSoUntilAScanFindsText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x wait-100");
+        harness.setBlocks(List.of());
+        harness.keys("esc wait-200");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("<table cellpadding=3><tr><td>found no text</table>", statusText(harness));
+        harness.setBlocks(List.of(MousemasterHarness.block(0, 0, "The xquick brown fox")));
+        harness.keys("+leftctrl l -leftctrl wait-200");
+        assertEquals("<table cellpadding=3><tr><td></table>", statusText(harness));
+    }
+
+    private static String statusText(MousemasterHarness harness) {
+        return harness.drawnIndicator().layerByName().get("status-indicator").text();
+    }
+
+    @Test
+    void insertIsI() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("insert x wait-100");
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aTypesAfterTheCharacterOfTheTarget() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a x wait-100");
+        assertEquals("The qxuick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aKeyTypedRightAfterAGoesAfterTheKeysOfA() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("a x");
+        harness.keys("wait-100");
+        assertEquals("The qxuick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void capitalITypesAtTheLineStartAndCapitalAAtTheLineEnd() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftshift i -leftshift z wait-100 esc wait-200");
+        assertEquals("zThe quick brown fox", harness.appLines().getFirst());
+        harness.keys("+leftshift a -leftshift z wait-100");
+        assertEquals("zThe quick brown foxz", harness.appLines().getFirst());
+    }
+
+    @Test
+    void oOpensALineBelow() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("o z wait-100");
+        assertEquals(List.of("The quick brown fox", "z", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    @Test
+    void capitalOOpensALineAbove() throws IOException {
+        MousemasterHarness harness = open(lines, 1, 4);
+        harness.keys("+leftshift o -leftshift y wait-100");
+        assertEquals(List.of("The quick brown fox", "y", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    @Test
+    void ctrlWDeletesTheWordBeforeTheCaret() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i f o o space b a r space +leftctrl w -leftctrl z wait-100");
+        assertEquals("The foo zquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void ctrlWDeletesTheTextBeforeTheClickToo() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 6);
+        harness.keys("i +leftctrl w -leftctrl wait-100");
+        assertEquals("The ick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void ctrlUDeletesTheTextBeforeTheCaretOnTheLine() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x y +leftctrl u -leftctrl z wait-100");
+        assertEquals("zquick brown fox", harness.appLines().getFirst());
+    }
+
+    /** The app gets a Backspace without Ctrl, and the next Ctrl+H too. */
+    @Test
+    void ctrlHDeletesTheCharacterBeforeTheCaret() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i x y z +leftctrl h h -leftctrl wait-100");
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void pPutsTheClipboardAfterTheCharacterOfTheCursorThenScansTheText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("p wait-200");
+        assertEquals("The qxyuick brown fox", harness.appLines().getFirst());
+        assertEquals(1, scanCount(harness));
+    }
+
+    @Test
+    void capitalPPutsTheClipboardBeforeTheCharacterOfTheCursor() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("+leftshift p -leftshift wait-200");
+        assertEquals("The xyquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void aCountPutsTheClipboardThatManyTimesThenScansOnce() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("3 p wait-450");
+        assertEquals("The qxyxyxyuick brown fox", harness.appLines().getFirst());
+        assertEquals(1, scanCount(harness));
+    }
+
+    /** Below the last line too. */
+    @Test
+    void pPutsLinesBelowTheLineOfTheCursor() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("new line\n");
+        harness.keys("p wait-200");
+        assertEquals(List.of("The quick brown fox", "new line", "jumps over the dog"),
+                harness.appLines());
+        harness = open(lines, 1, 4);
+        harness.setClipboardText("new line\n");
+        harness.keys("p wait-200");
+        assertEquals(List.of("The quick brown fox", "jumps over the dog", "new line"),
+                harness.appLines());
+    }
+
+    /** Above the first line too. */
+    @Test
+    void capitalPPutsLinesAboveTheLineOfTheCursor() throws IOException {
+        MousemasterHarness harness = open(lines, 1, 4);
+        harness.setClipboardText("new line\n");
+        harness.keys("+leftshift p -leftshift wait-200");
+        assertEquals(List.of("The quick brown fox", "new line", "jumps over the dog"),
+                harness.appLines());
+        harness = open(lines, 0, 4);
+        harness.setClipboardText("new line\n");
+        harness.keys("+leftshift p -leftshift wait-200");
+        assertEquals(List.of("new line", "The quick brown fox", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    /** The app gives the new line the indent of the line above: the put line keeps its own. */
+    @Test
+    void aPutLineReplacesTheIndentThatTheAppAdds() throws IOException {
+        MousemasterHarness harness = open(List.of("    indented line", "next"), 0, 6);
+        harness.setClipboardText("  put line\n");
+        harness.keys("p wait-200");
+        assertEquals(List.of("    indented line", "  put line", "next"), harness.appLines());
+    }
+
+    /** yy sets the clipboard, and p comes before the platform reports the change. */
+    @Test
+    void yyThenPPutsTheLineBelow() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("y y p wait-200");
+        assertEquals(List.of("The quick brown fox", "The quick brown fox",
+                "jumps over the dog"), harness.appLines());
+    }
+
+    /** The platform reads the clipboard only for a mode whose combos use isclipboardlines. */
+    @Test
+    void theVimModeNeedsTheTextOfTheClipboardAndTheIdleModeDoesNot() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        assertTrue(harness.clipboardTextNeeded());
+        harness.keys("esc wait-100");
+        assertEquals("idle-mode", harness.modeName());
+        assertFalse(harness.clipboardTextNeeded());
+    }
+
+    @Test
+    void uSendsTheUndoKeysOfTheAppThenScansTheText() throws IOException {
+        MousemasterHarness harness = openAfterThreePuts();
+        int scanCount = scanCount(harness);
+        harness.keys("u wait-300");
+        assertEquals(osMoves(undoKeys), harness.sentMacroMoves());
+        assertEquals("The qxyxyuick brown fox", harness.appLines().getFirst());
+        assertEquals(scanCount + 1, scanCount(harness));
+    }
+
+    @Test
+    void aCountSendsTheUndoKeysThatManyTimesAndScansOnce() throws IOException {
+        MousemasterHarness harness = openAfterThreePuts();
+        int scanCount = scanCount(harness);
+        harness.keys("3 u wait-300");
+        assertEquals(osMoves(undoKeys + " " + undoKeys + " " + undoKeys),
+                harness.sentMacroMoves());
+        assertEquals(page.getFirst(), harness.appLines().getFirst());
+        assertEquals(scanCount + 1, scanCount(harness));
+    }
+
+    /** The screen is still only after the second undo. */
+    @Test
+    void twoUndosInARowScanOnce() throws IOException {
+        MousemasterHarness harness = openAfterThreePuts();
+        int scanCount = scanCount(harness);
+        harness.keys("u wait-40 u wait-300");
+        assertEquals(scanCount + 1, scanCount(harness));
+    }
+
+    /** The wait after the undo ends after 500 ms. */
+    @Test
+    void anUndoThatChangesNothingInTheAppDoesNotScan() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("u wait-600");
+        assertEquals(0, scanCount(harness));
+    }
+
+    private static MousemasterHarness openAfterThreePuts() throws IOException {
+        MousemasterHarness harness = open(page, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("3 p wait-450");
+        harness.sentMacroMoves().clear();
+        return harness;
+    }
+
+    @Test
+    void ctrlRAndGPlusRedoAndGMinusUndoes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.sentMacroMoves().clear();
+        harness.keys("+leftctrl r -leftctrl wait-200 g plus wait-200 g minus wait-200");
+        assertEquals(osMoves(redoKeys + " " + redoKeys + " " + undoKeys),
+                harness.sentMacroMoves());
+    }
+
+    private static int scanCount(MousemasterHarness harness) {
+        return Collections.frequency(harness.ranCommands(), new Command.Scan());
+    }
+
+    private static List<ResolvedKeyMacroMove> osMoves(String moves) {
+        return Arrays.stream(moves.split(" "))
+                     .map(move -> new ResolvedKeyMacroMove(Key.ofName(move.substring(1)),
+                             move.startsWith("+"), MacroMoveDestination.OS))
+                     .toList();
+    }
+
+    private static MousemasterHarness open(List<String> appLines, int lineIndex, int column)
+            throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of());
+        harness.showApp(appLines);
+        Point middle = middle(lineIndex, column);
+        harness.moveMouse((int) middle.x(), (int) middle.y());
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        return harness;
+    }
+
+    private static Point middle(int lineIndex, int column) {
+        return new Point(column * MousemasterHarness.columnWidth +
+                         MousemasterHarness.columnWidth / 2,
+                lineIndex * MousemasterHarness.lineHeight + MousemasterHarness.lineHeight / 2);
+    }
+
+}

@@ -1,12 +1,16 @@
 package mousemaster;
 
+import mousemaster.BorderRadius.CornerRadius;
 import mousemaster.IndicatorPosition.PointIndicatorPosition;
 import mousemaster.IndicatorPosition.PositionHistoryIndicatorPosition;
 import mousemaster.renderer.IndicatorRenderer;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,7 +19,7 @@ class IndicatorLayerTest {
 
     private static Configuration parse(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
     }
 
     private static IndicatorLayerConfiguration layer(Mode mode, String layerName) {
@@ -61,14 +65,14 @@ class IndicatorLayerTest {
     @Test
     void aLayerFollowsTheMouseUnlessItIsAnchored() {
         Mode mode = parse("idle-mode.indicator.size=40",
-                "idle-mode.ripple-indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME);
+                "idle-mode.ripple-indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME);
         assertTrue(layer(mode, "indicator").followMouse());
         assertFalse(layer(mode, "ripple-indicator").followMouse());
     }
 
     @Test
     void followMouseIsFollow() {
-        assertEquals(parse("idle-mode.indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME),
+        assertEquals(parse("idle-mode.indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME),
                 parse("idle-mode.indicator.follow-mouse=false").modeMap()
                                                                .get(Mode.IDLE_MODE_NAME));
     }
@@ -156,7 +160,7 @@ class IndicatorLayerTest {
                 "idle-mode.path-indicator.points=0,0 10,0 5,8").modeMap().get(Mode.IDLE_MODE_NAME);
         assertEquals(IndicatorShape.RECTANGLE, layer(mode, "indicator").shape());
         assertEquals(2, layer(mode, "indicator").aspectRatio());
-        assertEquals(4, layer(mode, "indicator").borderRadius());
+        assertEquals(BorderRadius.of(4), layer(mode, "indicator").borderRadius());
         assertEquals(IndicatorShape.PATH, layer(mode, "path-indicator").shape());
         assertEquals(List.of(new Point(0, 0), new Point(10, 0), new Point(5, 8)),
                 layer(mode, "path-indicator").points());
@@ -167,6 +171,42 @@ class IndicatorLayerTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> parse("idle-mode.indicator.edge-count=6"));
         assertTrue(e.getMessage().contains("shape"), e.getMessage());
+    }
+
+    @Test
+    void aRectangleHasTheRadiusOfEachCornerInTheOrderOfCss() {
+        CornerRadius zero = new CornerRadius(0, false);
+        CornerRadius one = new CornerRadius(1, false);
+        CornerRadius two = new CornerRadius(2, false);
+        CornerRadius three = new CornerRadius(3, false);
+        CornerRadius activeWindow = new CornerRadius(0, true);
+        assertEquals(List.of(one, two, one, two), cornerRadii("1 2"));
+        assertEquals(List.of(one, two, three, two), cornerRadii("1 2 3"));
+        assertEquals(List.of(zero, zero, activeWindow, activeWindow),
+                cornerRadii("0 0 active-window active-window"));
+        assertThrows(IllegalArgumentException.class, () -> cornerRadii("1 2 3 0 1"));
+    }
+
+    private static List<CornerRadius> cornerRadii(String borderRadius) {
+        return layer(parse("idle-mode.indicator.border-radius=" + borderRadius).modeMap()
+                .get(Mode.IDLE_MODE_NAME), "indicator").borderRadius().cornerRadii();
+    }
+
+    /** A radius of 0 is a window with square corners, as a maximized one. */
+    @Test
+    void anActiveWindowCornerHasTheRadiusOfTheCornersOfTheActiveWindow() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(
+                List.of("idle-mode.indicator.border-radius=4 4 active-window active-window"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        for (double windowRadius : new double[]{8, 0}) {
+            harness.setActiveWindowCornerRadius(windowRadius);
+            harness.keys("wait-16");
+            assertEquals(List.of(new CornerRadius(4, false), new CornerRadius(4, false),
+                            new CornerRadius(windowRadius, true),
+                            new CornerRadius(windowRadius, true)),
+                    harness.drawnIndicator().layerByName().get("indicator").borderRadius()
+                           .cornerRadii(), "" + windowRadius);
+        }
     }
 
     @Test
@@ -220,6 +260,25 @@ class IndicatorLayerTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> parse("idle-mode.indicator.text={exit}  exit"));
         assertTrue(e.getMessage().contains("exit is not a key alias"), e.getMessage());
+    }
+
+    @Test
+    void onlyAnIndicatorLayerHasTheAreasOfTheMatches() {
+        for (String area : List.of("target-match", "target-match-fragments", "matches",
+                "match-fragments", "match-gaps"))
+            assertThrows(IllegalArgumentException.class,
+                    () -> parse("idle-mode.overlay.area=" + area));
+    }
+
+    @Test
+    void aKeyAliasCannotHaveTheNameOfABuiltInPlaceholder() {
+        for (String name : List.of("multiplier", "fieldtext", "matchindex", "matchcount",
+                "targetword")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> parse("key-alias." + name + "=a"));
+            assertTrue(e.getMessage().contains("{" + name + "} is a placeholder"),
+                    e.getMessage());
+        }
     }
 
     @Test
@@ -280,11 +339,12 @@ class IndicatorLayerTest {
     @Test
     void anIndicatorSplitsIntoTheLayersThatFollowTheMouseAndTheOthers() {
         IndicatorConfiguration indicator = parse("idle-mode.indicator.enabled=true",
-                "idle-mode.sheet-indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME)
+                "idle-mode.sheet-indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME)
                                                               .indicator();
         assertTrue(indicator.layerByName().get("indicator").followMouse());
         assertEquals(List.of(Set.of("sheet-indicator")),
-                layerNames(IndicatorRenderer.anchoredLayers(indicator, List.of(), Set.of())));
+                layerNames(IndicatorRenderer.anchoredLayers(indicator, List.of(), Map.of(),
+                        Map.of())));
     }
 
     @Test
@@ -294,7 +354,7 @@ class IndicatorLayerTest {
                 "idle-mode.screen-indicator.position=active-screen-center",
                 "idle-mode.text-indicator.text=a",
                 "idle-mode.line-indicator.end-position=mouse-top-left",
-                "idle-mode.still-indicator.follow=false").modeMap().get(Mode.IDLE_MODE_NAME)
+                "idle-mode.still-indicator.follows=false").modeMap().get(Mode.IDLE_MODE_NAME)
                                                          .indicator();
         assertEquals(Set.of("indicator"),
                 IndicatorRenderer.cursorLayers(indicator).layerByName().keySet());
@@ -302,30 +362,37 @@ class IndicatorLayerTest {
 
     @Test
     void theLayersThatChangedAreDrawnApartFromTheOthersInZOrder() {
-        List<String> lines = List.of("idle-mode.a-indicator.follow=false",
-                "idle-mode.b-indicator.follow=false", "idle-mode.b-indicator.z=1",
-                "idle-mode.c-indicator.follow=false", "idle-mode.c-indicator.z=2");
+        List<String> lines = List.of("idle-mode.a-indicator.follows=false",
+                "idle-mode.b-indicator.follows=false", "idle-mode.b-indicator.z=1",
+                "idle-mode.c-indicator.follows=false", "idle-mode.c-indicator.z=2");
         IndicatorConfiguration indicator = parse(lines.toArray(String[]::new)).modeMap()
                 .get(Mode.IDLE_MODE_NAME).indicator();
         List<IndicatorConfiguration> current =
-                IndicatorRenderer.anchoredLayers(indicator, List.of(), Set.of());
+                IndicatorRenderer.anchoredLayers(indicator, List.of(), Map.of(), Map.of());
         assertEquals(List.of(Set.of("a-indicator", "b-indicator", "c-indicator")),
                 layerNames(current));
         assertEquals(List.of(Set.of("a-indicator", "b-indicator", "c-indicator")),
-                layerNames(IndicatorRenderer.anchoredLayers(indicator, current, Set.of())));
+                layerNames(IndicatorRenderer.anchoredLayers(indicator, current, Map.of(),
+                        Map.of())));
         List<String> changedLines = new ArrayList<>(lines);
         changedLines.add("idle-mode.b-indicator.size=40");
         IndicatorConfiguration changed = parse(changedLines.toArray(String[]::new)).modeMap()
                 .get(Mode.IDLE_MODE_NAME).indicator();
         List<IndicatorConfiguration> split =
-                IndicatorRenderer.anchoredLayers(changed, current, Set.of());
+                IndicatorRenderer.anchoredLayers(changed, current, Map.of(), Map.of());
         assertEquals(List.of(Set.of("a-indicator"), Set.of("b-indicator"), Set.of("c-indicator")),
                 layerNames(split));
         assertEquals(List.of(Set.of("a-indicator"), Set.of("b-indicator"), Set.of("c-indicator")),
-                layerNames(IndicatorRenderer.anchoredLayers(changed, split, Set.of())));
+                layerNames(IndicatorRenderer.anchoredLayers(changed, split, Map.of(),
+                        Map.of())));
+        Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
+        LayerAnchor anchor = new LayerAnchor(
+                new Rectangle(500, 500, 32, 32), new Point(4, 4), screen, Set.of(screen),
+                Map.of(), Map.of(), Map.of());
         assertEquals(List.of(Set.of("a-indicator", "b-indicator"), Set.of("c-indicator")),
                 layerNames(IndicatorRenderer.anchoredLayers(indicator, current,
-                        Set.of("a-indicator", "b-indicator"))));
+                        Map.of("a-indicator", anchor, "b-indicator", anchor),
+                        Map.of())));
     }
 
     private static List<Set<String>> layerNames(List<IndicatorConfiguration> indicators) {

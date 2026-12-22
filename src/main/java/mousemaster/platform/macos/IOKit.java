@@ -14,7 +14,7 @@ public interface IOKit extends Library {
     IOKit INSTANCE = Native.load("IOKit", IOKit.class);
 
     int paramConnectType = 1;
-    int capsLockStateSelector = 1;
+    int capslockStateSelector = 1;
 
     Pointer IOServiceMatching(String name);
 

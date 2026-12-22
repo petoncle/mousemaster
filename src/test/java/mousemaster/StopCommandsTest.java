@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,8 +54,11 @@ class StopCommandsTest {
                 }));
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
-                () -> new App("test.exe"), keyRedactor, null);
+                () -> new App("test.exe"), keyRedactor, null, Instant::now,
+                new AnimationPlayer(Map.of()));
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
@@ -77,13 +81,16 @@ class StopCommandsTest {
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("sendInputMoves"))
+                    if (method.getName().equals("sendMovesInOrder"))
                         sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
                     return null;
                 });
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
-                new KeyRegurgitator(keyboard, keyRedactor), () -> now);
-        macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
+                new KeyRegurgitator(keyboard, keyRedactor, true),
+                new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
+                () -> now);
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
+                keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         AnimationPlayer animationPlayer =
@@ -104,7 +111,7 @@ class StopCommandsTest {
     @SuppressWarnings("unchecked")
     private static <T> T proxy(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
-                (proxy, method, args) -> null);
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
     }
 
     private void tick() {
@@ -225,7 +232,7 @@ class StopCommandsTest {
         properties.add("idle-mode.to.grid-mode=+g");
         properties.add("grid-mode.to.idle-mode=+esc");
         return ConfigurationParser.parse(properties,
-                                          KeyboardLayout.keyboardLayout("00000409", null))
+                                          KeyboardLayout.keyboardLayoutFromName("00000409"))
                                   .modeMap().get(modeName);
     }
 

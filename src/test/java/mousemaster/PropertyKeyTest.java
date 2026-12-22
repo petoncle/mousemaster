@@ -14,7 +14,7 @@ class PropertyKeyTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> ConfigurationParser.parse(List.of("idle-mode.to.normal-mode=+a",
                                 "normal-mode.to.idle-mode=+b", "normal.to.idle-mode=+q"),
-                        KeyboardLayout.keyboardLayout("00000409", null)));
+                        KeyboardLayout.keyboardLayoutFromName("00000409")));
         assertTrue(e.getMessage().contains("normal.to.idle-mode"), e.getMessage());
     }
 
@@ -22,7 +22,7 @@ class PropertyKeyTest {
     void anUnknownCommandSuffixIsRejected() {
         assertThrows(IllegalArgumentException.class,
                 () -> ConfigurationParser.parse(List.of("idle-mode.press.foo=+a"),
-                        KeyboardLayout.keyboardLayout("00000409", null)));
+                        KeyboardLayout.keyboardLayoutFromName("00000409")));
     }
 
     @Test
@@ -30,7 +30,7 @@ class PropertyKeyTest {
         assertThrows(IllegalArgumentException.class,
                 () -> ConfigurationParser.parse(List.of("logging.level=bogus",
                                 "idle-mode.indicator.enabled=true"),
-                        KeyboardLayout.keyboardLayout("00000409", null)));
+                        KeyboardLayout.keyboardLayoutFromName("00000409")));
     }
 
 }

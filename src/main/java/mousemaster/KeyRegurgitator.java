@@ -11,23 +11,23 @@ public class KeyRegurgitator {
     private static final Logger logger = LoggerFactory.getLogger(KeyRegurgitator.class);
     private final KeyboardController keyboard;
     private final KeyRedactor keyRedactor;
+    private final boolean enabled;
 
-    public KeyRegurgitator(KeyboardController keyboard, KeyRedactor keyRedactor) {
+    public KeyRegurgitator(KeyboardController keyboard, KeyRedactor keyRedactor,
+                           boolean enabled) {
         this.keyboard = keyboard;
         this.keyRedactor = keyRedactor;
+        this.enabled = enabled;
     }
 
-    public void regurgitate(KeyboardManager.Regurgitate regurgitate) {
-        logger.debug("Regurgitating +" + keyRedactor.key(regurgitate.key()) +
-                     (regurgitate.alsoRelease() ?
-                             " -" + keyRedactor.key(regurgitate.key()) : ""));
-        Key key = regurgitate.key();
-        keyboard.sendInputMoves(
-                !regurgitate.alsoRelease()
-                        ? List.of(new ResolvedKeyMacroMove(key, true, MacroMoveDestination.OS))
-                        : List.of(new ResolvedKeyMacroMove(key, true, MacroMoveDestination.OS),
-                        new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS)),
-                false);
+    public void regurgitate(List<KeyEvent> keyEvents) {
+        if (!enabled || keyEvents.isEmpty())
+            return;
+        logger.debug("Regurgitating " + keyEvents.stream().map(keyRedactor::event).toList());
+        keyboard.sendMovesInOrder(keyEvents.stream()
+                .<ResolvedMacroMove>map(keyEvent -> new ResolvedKeyMacroMove(keyEvent.key(),
+                        keyEvent.isPress(), MacroMoveDestination.OS))
+                .toList(), false);
     }
 
 }

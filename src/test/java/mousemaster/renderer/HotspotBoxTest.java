@@ -154,7 +154,7 @@ class HotspotBoxTest {
                                      .toList();
         painter.dispose();
         image.dispose();
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();
         QtManager.processEvents();
@@ -300,7 +300,7 @@ class HotspotBoxTest {
                 new Point(2510, 220))).build(), Set.of(screen, otherScreen));
         for (BufferLayeredWindow layeredWindow : layeredWindows)
             assertEquals(0, layeredWindow.pixels.getInt(4 * (300 * 1920 + 380)));
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();
     }
@@ -330,7 +330,7 @@ class HotspotBoxTest {
         show(hintMeshRenderer, hintMesh.hints(List.of(hint, otherHint)).build(), Set.of(screen));
         paintCount[0] = 0;
         show(hintMeshRenderer, hintMesh.hints(List.of(hint)).build(), Set.of(screen));
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         QApplication.processEvents();
         assertEquals(0, paintCount[0]);
         for (TransparentWindow window : hintMeshRenderer.windows())
@@ -360,7 +360,7 @@ class HotspotBoxTest {
                 .build(), Set.of(screen));
         assertEquals(0xFF0000FF, layeredWindows.getFirst().pixels.getInt(4 * (220 * 1920 + 300)));
         assertTrue(hintMeshRenderer.windows().iterator().next().showsNothing());
-        hintMeshRenderer.hideHintMesh();
+        hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
             window.disposeLater();
     }

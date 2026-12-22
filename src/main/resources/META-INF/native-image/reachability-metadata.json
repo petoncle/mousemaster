@@ -518,6 +518,15 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.win32.BaseTSD$SIZE_T",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.sun.jna.platform.win32.BaseTSD$ULONG_PTR",
       "methods": [
         {
@@ -2360,6 +2369,18 @@
       ]
     },
     {
+      "type": "io.qt.core.QStringList",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.core.QThread",
       "jniAccessible": true,
       "fields": [
@@ -2540,7 +2561,41 @@
     },
     {
       "type": "io.qt.gui.QBrush",
-      "jniAccessible": true
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QClipboard",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "changed"
+        },
+        {
+          "name": "dataChanged"
+        },
+        {
+          "name": "findBufferChanged"
+        },
+        {
+          "name": "selectionChanged"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
     },
     {
       "type": "io.qt.gui.QColor",
@@ -2560,6 +2615,30 @@
     },
     {
       "type": "io.qt.gui.QFont",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QFontMetrics",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QGlyphRun",
       "jniAccessible": true,
       "methods": [
         {
@@ -2719,6 +2798,18 @@
       ]
     },
     {
+      "type": "io.qt.gui.QPalette",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QPdfWriter",
       "jniAccessible": true
     },
@@ -2824,6 +2915,59 @@
       ]
     },
     {
+      "type": "io.qt.gui.QStyleHints",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "colorSchemeChanged"
+        },
+        {
+          "name": "contextMenuTriggerChanged"
+        },
+        {
+          "name": "cursorFlashTimeChanged"
+        },
+        {
+          "name": "keyboardInputIntervalChanged"
+        },
+        {
+          "name": "mouseDoubleClickIntervalChanged"
+        },
+        {
+          "name": "mousePressAndHoldIntervalChanged"
+        },
+        {
+          "name": "mouseQuickSelectionThresholdChanged"
+        },
+        {
+          "name": "showShortcutsInContextMenusChanged"
+        },
+        {
+          "name": "startDragDistanceChanged"
+        },
+        {
+          "name": "startDragTimeChanged"
+        },
+        {
+          "name": "tabFocusBehaviorChanged"
+        },
+        {
+          "name": "useHoverEffectsChanged"
+        },
+        {
+          "name": "wheelScrollLinesChanged"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QSurface",
       "jniAccessible": true
     },
@@ -2842,6 +2986,42 @@
         },
         {
           "name": "updateBlock"
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextBlock",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextBlock$iterator",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextCharFormat",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
         }
       ]
     },
@@ -2878,6 +3058,46 @@
         },
         {
           "name": "undoCommandAdded"
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextFormat",
+      "jniAccessible": true
+    },
+    {
+      "type": "io.qt.gui.QTextFragment",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextLayout",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QTextLine",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
         }
       ]
     },
@@ -6309,6 +6529,31 @@
       ]
     },
     {
+      "type": "mousemaster.KeyRepeatConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "java.time.Duration",
+            "java.time.Duration"
+          ]
+        },
+        {
+          "name": "delay",
+          "parameterTypes": []
+        },
+        {
+          "name": "enabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "interval",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "mousemaster.HideCursor",
       "methods": [
         {
@@ -6522,19 +6767,45 @@
             "boolean",
             "boolean",
             "boolean",
-            "boolean",
-            "boolean",
             "mousemaster.HintMeshType",
             "mousemaster.ScreenFilterMap",
             "mousemaster.ScreenFilterMap",
             "java.lang.String",
             "java.lang.String",
             "boolean",
+            "java.lang.String",
+            "mousemaster.HintFilter",
+            "boolean",
+            "boolean",
+            "boolean",
+            "mousemaster.RecognizedText$TextObject",
+            "boolean",
+            "boolean",
             "int"
           ]
         },
         {
           "name": "eatUnusedSelectionKeys",
+          "parameterTypes": []
+        },
+        {
+          "name": "bufferKeyEventsUntilScan",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeUnit",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeRectangleEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "rangeEndIncluded",
           "parameterTypes": []
         },
         {
@@ -6554,14 +6825,6 @@
           "parameterTypes": []
         },
         {
-          "name": "mouseFollowsTarget",
-          "parameterTypes": []
-        },
-        {
-          "name": "targetFollowsOverlayCenter",
-          "parameterTypes": []
-        },
-        {
           "name": "styleByFilter",
           "parameterTypes": []
         },
@@ -6577,6 +6840,19 @@
           "name": "savedPositionHistory",
           "parameterTypes": []
         },
+        {
+          "name": "matchPattern",
+          "parameterTypes": []
+        },
+        {
+          "name": "filter",
+          "parameterTypes": []
+        },
+        {
+          "name": "cycleWrapEnabled",
+          "parameterTypes": []
+        },
+
         {
           "name": "z",
           "parameterTypes": []
@@ -6996,6 +7272,10 @@
             "mousemaster.LabelLength",
             "int",
             "double",
+            "mousemaster.HintMeshType$OcrUnit",
+            "mousemaster.HintMeshType$BoxCenter",
+            "java.util.Locale",
+            "mousemaster.HintMeshType$OcrEngine",
             "java.lang.String"
           ]
         },
@@ -7028,6 +7308,22 @@
           "parameterTypes": []
         },
         {
+          "name": "unit",
+          "parameterTypes": []
+        },
+        {
+          "name": "boxCenter",
+          "parameterTypes": []
+        },
+        {
+          "name": "language",
+          "parameterTypes": []
+        },
+        {
+          "name": "engine",
+          "parameterTypes": []
+        },
+        {
           "name": "positionHistoryName",
           "parameterTypes": []
         }
@@ -7048,6 +7344,7 @@
           "name": "cellXPercent",
           "parameterTypes": []
         },
+
         {
           "name": "cellYPercent",
           "parameterTypes": []
@@ -7094,7 +7391,7 @@
             "mousemaster.IndicatorShape",
             "double",
             "double",
-            "double",
+            "mousemaster.BorderRadius",
             "java.util.List",
             "double",
             "double",
@@ -7109,7 +7406,12 @@
             "java.lang.String",
             "double",
             "mousemaster.FontWeight",
+            "mousemaster.FontVerticalAlignment",
             "java.lang.String",
+            "java.lang.Double",
+            "mousemaster.TextEllipsis",
+            "java.lang.String",
+            "int",
             "mousemaster.IndicatorPosition",
             "mousemaster.PositionAnchor",
             "mousemaster.IndicatorPosition",
@@ -7147,7 +7449,7 @@
           "parameterTypes": []
         },
         {
-          "name": "follow",
+          "name": "follows",
           "parameterTypes": []
         },
         {
@@ -7160,6 +7462,10 @@
         },
         {
           "name": "fontWeight",
+          "parameterTypes": []
+        },
+        {
+          "name": "fontVerticalAlignment",
           "parameterTypes": []
         },
         {
@@ -7196,6 +7502,22 @@
         },
         {
           "name": "textStyleSheet",
+          "parameterTypes": []
+        },
+        {
+          "name": "textMaxWidth",
+          "parameterTypes": []
+        },
+        {
+          "name": "textEllipsis",
+          "parameterTypes": []
+        },
+        {
+          "name": "textEllipsisText",
+          "parameterTypes": []
+        },
+        {
+          "name": "textCaretWidth",
           "parameterTypes": []
         },
         {
@@ -7243,7 +7565,8 @@
             "double",
             "double",
             "double",
-            "mousemaster.StrokeCap"
+            "mousemaster.StrokeCap",
+            "java.util.Set"
           ]
         },
         {
@@ -7268,6 +7591,10 @@
         },
         {
           "name": "dashOffset",
+          "parameterTypes": []
+        },
+        {
+          "name": "edges",
           "parameterTypes": []
         },
         {
@@ -7300,6 +7627,27 @@
       ]
     },
     {
+      "type": "mousemaster.KeyboardLayout$KeyText",
+      "allDeclaredFields": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "deadKeyTable",
+          "parameterTypes": []
+        },
+        {
+          "name": "text",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "mousemaster.KeyboardLayout$KeyboardLayoutKey",
       "allDeclaredFields": true,
       "methods": [
@@ -7309,18 +7657,16 @@
             "int",
             "mousemaster.platform.windows.WindowsVirtualKey",
             "mousemaster.Key",
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String",
+            "java.util.Map",
             "java.lang.String"
           ]
         },
         {
-          "name": "altgrText",
+          "name": "key",
           "parameterTypes": []
         },
         {
-          "name": "key",
+          "name": "keyTextByModifierState",
           "parameterTypes": []
         },
         {
@@ -7332,18 +7678,14 @@
           "parameterTypes": []
         },
         {
-          "name": "shiftText",
-          "parameterTypes": []
-        },
-        {
-          "name": "text",
-          "parameterTypes": []
-        },
-        {
           "name": "virtualKey",
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "mousemaster.KeyboardLayout$ModifierState",
+      "allDeclaredFields": true
     },
     {
       "type": "mousemaster.Mode",
@@ -7354,6 +7696,13 @@
             "java.lang.String",
             "boolean",
             "java.lang.String",
+            "java.lang.String",
+            "boolean",
+            "mousemaster.FieldSyntax",
+            "java.lang.String",
+            "java.util.List",
+            "boolean",
+            "mousemaster.KeyRepeatConfiguration",
             "mousemaster.ComboMap",
             "mousemaster.MovementConfiguration",
             "mousemaster.MovementConfiguration",
@@ -7369,6 +7718,22 @@
         },
         {
           "name": "comboMap",
+          "parameterTypes": []
+        },
+        {
+          "name": "fieldCaretText",
+          "parameterTypes": []
+        },
+        {
+          "name": "fieldRangeEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "fieldRegister",
+          "parameterTypes": []
+        },
+        {
+          "name": "fieldSyntax",
           "parameterTypes": []
         },
         {
@@ -7388,11 +7753,23 @@
           "parameterTypes": []
         },
         {
+          "name": "keepIdleWaitsInRecording",
+          "parameterTypes": []
+        },
+        {
+          "name": "keyRepeat",
+          "parameterTypes": []
+        },
+        {
           "name": "modeAfterUnhandledKeyPress",
           "parameterTypes": []
         },
         {
           "name": "mouse",
+          "parameterTypes": []
+        },
+        {
+          "name": "multiplierKeys",
           "parameterTypes": []
         },
         {
@@ -7464,11 +7841,31 @@
             "mousemaster.VelocityConfiguration",
             "boolean",
             "double",
-            "double"
+            "double",
+            "mousemaster.NudgeUnit",
+            "boolean",
+            "boolean",
+            "mousemaster.Follows"
           ]
         },
         {
+          "name": "follows",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeScrollsAtLastCell",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeLeavesBlockAtLastCell",
+          "parameterTypes": []
+        },
+        {
           "name": "nudgeDistance",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeUnit",
           "parameterTypes": []
         },
         {
@@ -7622,8 +8019,18 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.VelocityConfiguration"
+            "mousemaster.VelocityConfiguration",
+            "double",
+            "mousemaster.NudgeUnit"
           ]
+        },
+        {
+          "name": "nudgeDistance",
+          "parameterTypes": []
+        },
+        {
+          "name": "nudgeUnit",
+          "parameterTypes": []
         },
         {
           "name": "velocity",
@@ -7745,6 +8152,20 @@
       ]
     },
     {
+      "type": "mousemaster.platform.macos.CoreGraphics$EventTapCallback",
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "int",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
       "type": "mousemaster.platform.macos.Driverkit$DKEvent",
       "fields": [
         {
@@ -7817,6 +8238,32 @@
             "com.sun.jna.Pointer",
             "com.sun.jna.Pointer",
             "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mousemaster.platform.macos.ObjectiveC$NotificationHandler",
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mousemaster.platform.macos.ObjectiveC$StreamStopHandler",
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
           ]
         }
       ]
@@ -8503,6 +8950,13 @@
     {
       "type": {
         "proxy": [
+          "mousemaster.platform.macos.SkyLight"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
           "mousemaster.platform.macos.CoreFoundation"
         ]
       }
@@ -8658,6 +9112,20 @@
       "type": {
         "proxy": [
           "mousemaster.platform.windows.WindowsDesktopDuplication$Dxgi"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.windows.WindowsOnnxTextRecognizer$OnnxTextRecognizerDll"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.windows.Imm32"
         ]
       }
     },

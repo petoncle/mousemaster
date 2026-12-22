@@ -100,7 +100,7 @@ final class WindowsZoomRenderer {
     private Pointer swapChain, renderTargetView;
     private Pointer sampleTexture, shaderResourceView, sampler, constantBuffer;
     private Pointer vertexShader, pixelShader;
-    private Rectangle outputBounds;
+    private Rectangle outputRectangle;
     private Rectangle windowBounds;
     private WinDef.HWND hwnd;
     /** The device the resources above belong to. */
@@ -129,7 +129,7 @@ final class WindowsZoomRenderer {
             this.hwnd = hwnd;
             windowBounds = screenRectangle;
             device = duplication.device();
-            outputBounds = duplication.outputBounds();
+            outputRectangle = duplication.outputRectangle();
             createSwapChain(screenRectangle);
             createPipeline();
             logger.debug("Initialized the zoom renderer on " + screenRectangle);
@@ -153,7 +153,7 @@ final class WindowsZoomRenderer {
         if (unavailable || swapChain == null)
             return false;
         try {
-            boolean copied = duplication.copyFrameInto(outputBounds, sampleTexture);
+            boolean copied = duplication.copyFrameInto(outputRectangle, sampleTexture);
             sampled |= copied;
             // The texture holds nothing until a frame has landed, and an unchanged screen
             // seen through an unchanged zoom is already on the screen.
@@ -175,14 +175,14 @@ final class WindowsZoomRenderer {
     }
 
     private void draw(Zoom zoom) {
-        int width = outputBounds.width();
-        int height = outputBounds.height();
+        int width = outputRectangle.width();
+        int height = outputRectangle.height();
         float sourceWidth = (float) (width / zoom.percent());
         float sourceHeight = (float) (height / zoom.percent());
         // Unclamped: hints and the indicator are placed from the same center, so shifting
         // the view near a screen edge would disagree with them.
-        float left = (float) (zoom.center().x() - outputBounds.x()) - sourceWidth / 2;
-        float top = (float) (zoom.center().y() - outputBounds.y()) - sourceHeight / 2;
+        float left = (float) (zoom.center().x() - outputRectangle.x()) - sourceWidth / 2;
+        float top = (float) (zoom.center().y() - outputRectangle.y()) - sourceHeight / 2;
         Memory constants = new Memory(32);
         constants.setFloat(0, left / width);
         constants.setFloat(4, top / height);
@@ -258,8 +258,8 @@ final class WindowsZoomRenderer {
         // The duplicated texture is not bindable as a shader resource, hence this copy.
         WindowsDesktopDuplication.Texture2DDesc texture =
                 new WindowsDesktopDuplication.Texture2DDesc();
-        texture.width = outputBounds.width();
-        texture.height = outputBounds.height();
+        texture.width = outputRectangle.width();
+        texture.height = outputRectangle.height();
         texture.mipLevels = 1;
         texture.arraySize = 1;
         texture.format = duplication.format() == DXGI_FORMAT_R16G16B16A16_FLOAT ?
@@ -339,7 +339,7 @@ final class WindowsZoomRenderer {
         vertexShader = null;
         release(pixelShader);
         pixelShader = null;
-        outputBounds = null;
+        outputRectangle = null;
         windowBounds = null;
         hwnd = null;
         device = null;

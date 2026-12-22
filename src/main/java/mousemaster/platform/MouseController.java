@@ -26,6 +26,10 @@ public interface MouseController {
 
     void wheelVerticallyBy(boolean forward, double delta);
 
+    int wheelScrollLineCount();
+
+    boolean scrollUnitIsPixel();
+
     void showCursor();
 
     void hideCursor();

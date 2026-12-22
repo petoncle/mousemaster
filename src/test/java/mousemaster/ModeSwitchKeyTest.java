@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,13 +56,17 @@ class ModeSwitchKeyTest {
                 });
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         HintManager hintManager = new HintManager(
-                configuration.positionHistoryConfigurationByName(), screenManager, mouseManager,
-                overlay, null, () -> new App("test.exe"), keyRedactor, null);
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
+                screenManager, mouseManager, overlay, null,
+                () -> new App("test.exe"), keyRedactor, null, Instant::now,
+                new AnimationPlayer(Map.of()));
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
-                super.run(command, eventKey);
+                super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
@@ -74,15 +79,20 @@ class ModeSwitchKeyTest {
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> null);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
-                new KeyRegurgitator(keyboard, keyRedactor), () -> now);
-        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager,
+                new KeyRegurgitator(keyboard, keyRedactor, true),
+                new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
+                () -> now);
+        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
+                keyboardManager,
                 keyboard, keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         AnimationPlayer animationPlayer =
                 new AnimationPlayer(configuration.animationConfigurationByName());
         IndicatorManager indicatorManager = new IndicatorManager(overlay, animationPlayer,
-                hintManager, comboWatcher::lastActiveApp);
+                hintManager, comboWatcher::lastActiveApp, comboWatcher::multiplier, () -> null,
+                () -> null, () -> 0);
         comboWatcher.setModeListeners(List.of(mouseManager, hintManager, indicatorManager));
+        comboWatcher.setComboListeners(List.of(indicatorManager));
         modeController = new ModeController(modeMap, mouseManager,
                 new MouseState(mouseManager), new KeyboardState(keyboardManager), hintManager,
                 comboWatcher, animationPlayer);
@@ -146,6 +156,38 @@ class ModeSwitchKeyTest {
     }
 
     @Test
+    void theModeThatAnIsenteringmodeComboSwitchesToRunsItsOwn() {
+        load("idle-mode.to.other-mode=+f8", "other-mode.to.third-mode=+isenteringmode",
+                "other-mode.press.left=+isleavingmode",
+                "third-mode.press.right=+isenteringmode");
+        press("f8");
+        assertEquals(List.of(new Command.SwitchMode("other-mode"),
+                new Command.SwitchMode("third-mode"), new Command.PressLeft(),
+                new Command.PressRight()), ranCommands);
+    }
+
+    @Test
+    void aModeThatEndsWhenItStartsIsNotDrawn() {
+        load("idle-mode.to.other-mode=+f8", "other-mode.to.third-mode=+isenteringmode",
+                "virtual-key.started=released",
+                "other-mode.macro.start=+isenteringmode -> #started",
+                "other-mode.indicator.enabled=true", "third-mode.indicator.enabled=true",
+                "third-mode.indicator.size=20");
+        tap("f8");
+        assertEquals(List.of(true), drawnEnabled);
+    }
+
+    @Test
+    void twoModesThatSwitchToEachOtherWhenTheyStartDoNotBlockTheKeys() {
+        load("idle-mode.to.other-mode=+f8", "other-mode.to.third-mode=+isenteringmode",
+                "third-mode.to.other-mode=+isenteringmode",
+                "other-mode.press.left=+a", "third-mode.press.left=+a");
+        tap("f8");
+        tap("a");
+        assertTrue(ranCommands.contains(new Command.PressLeft()));
+    }
+
+    @Test
     void isleavingmodeRunsInTheModeThatEndsBeforeTheModeEntered() {
         load("idle-mode.to.other-mode=+f8", "other-mode.to.idle-mode=+f9",
                 "other-mode.press.left=+isleavingmode",
@@ -165,10 +207,10 @@ class ModeSwitchKeyTest {
         tap("f8");
         assertEquals(List.of(new Command.SwitchMode("other-mode"), new Command.PressLeft(),
                 new Command.PressLeft()), ranCommands);
-        load(toOtherMode, otherModeCombos, "idle-mode.break-combo-preparation=+isleavingmode");
+        load(toOtherMode, otherModeCombos, "idle-mode.stop.combos=+isleavingmode");
         tap("f8");
         assertEquals(List.of(new Command.SwitchMode("other-mode"),
-                new Command.BreakComboPreparation()), ranCommands);
+                new Command.StopCombos()), ranCommands);
     }
 
     @Test

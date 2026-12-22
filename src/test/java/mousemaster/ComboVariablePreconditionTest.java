@@ -18,8 +18,8 @@ class ComboVariablePreconditionTest {
             new ComboMoveDuration(Duration.ZERO, null);
 
     static final KeyResolver identityKeyResolver = new KeyResolver(
-            new KeyboardLayout("test", "test", "test", "test", null, List.of()),
-            new KeyboardLayout("test", "test", "test", "test", null, List.of()), Set.of(),
+            new KeyboardLayout("test", "test", "test", "test", null, false, List.of()),
+            new KeyboardLayout("test", "test", "test", "test", null, false, List.of()), Set.of(),
             Set.of(), Set.of());
 
     private static List<Combo> parse(String comboString, Set<String> allVariableNames) {
@@ -33,7 +33,7 @@ class ComboVariablePreconditionTest {
         return combos.getFirst();
     }
 
-    // --- Variable block ---
+    // --- Variable precondition ---
 
     @Test
     void singleVariable() {
@@ -114,7 +114,25 @@ class ComboVariablePreconditionTest {
         assertTrue(combo.sequence().isEmpty());
     }
 
-    // --- Variable block combined with key block ---
+    // --- Variable precondition combined with key precondition ---
+
+    @Test
+    void twoPressedKeyPreconditionsHoldAsOne() {
+        assertEquals(parseSingle("_{leftshift leftctrl} +a", Set.of()).precondition(),
+                parseSingle("_{leftshift} _{leftctrl} +a", Set.of()).precondition());
+    }
+
+    @Test
+    void twoPressedKeyPreconditionsCombineTheirAlternatives() {
+        assertEquals(parseSingle("_{a c | b c} +x", Set.of()).precondition(),
+                parseSingle("_{a | b} _{c} +x", Set.of()).precondition());
+    }
+
+    @Test
+    void twoUnpressedKeyPreconditionsHoldAsOne() {
+        assertEquals(parseSingle("^{a b} +x", Set.of()).precondition(),
+                parseSingle("^{a} ^{b} +x", Set.of()).precondition());
+    }
 
     @Test
     void separateVariableAndKeyBlocks() {
@@ -151,7 +169,7 @@ class ComboVariablePreconditionTest {
                 combo.precondition().keyPrecondition().unpressedKeySet());
     }
 
-    // --- Key block without variables (backward compatibility) ---
+    // --- Key precondition without variables (backward compatibility) ---
 
     @Test
     void noVariablesDefined() {
@@ -203,10 +221,12 @@ class ComboVariablePreconditionTest {
     }
 
     @Test
-    void multipleVariableBlocksThrows() {
-        assertThrows(IllegalArgumentException.class,
-                () -> parseSingle("_{is3level} _{islclick | ismclick | isrclick} +a",
-                        Set.of("is3level", "islclick", "ismclick", "isrclick")));
+    void twoVariablePreconditionsCombineTheirAlternatives() {
+        Set<String> variableNames = Set.of("is3level", "islclick", "ismclick", "isrclick");
+        assertEquals(parseSingle("_{is3level islclick | is3level ismclick | is3level isrclick} +a",
+                        variableNames).precondition(),
+                parseSingle("_{is3level} _{islclick | ismclick | isrclick} +a", variableNames)
+                        .precondition());
     }
 
 }

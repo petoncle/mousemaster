@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-TW" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>zh-Hant</title>
+<style>
+  :root { --background: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+          --accent: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --background: #0d1117; --panel: #151b23; --text: #e6edf3; --muted: #9198a1; --line: #30363d;
+            --accent: #1f6feb; }
+  }
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--background);
+         color: var(--text); font: 14px system-ui, sans-serif; }
+  nav { display: flex; gap: 22px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .frame { display: flex; }
+  aside { width: 230px; height: 650px; background: var(--panel); border-inline-end: 1px solid var(--line); }
+  aside div { padding: 7px 18px; }
+  aside .selected { background: var(--accent); color: #ffffff; }
+  main { padding: 12px 22px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 6px; padding: 5px 12px; }
+  table { border-collapse: collapse; width: 640px; margin-bottom: 18px; }
+  th { text-align: start; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 10px;
+       border-bottom: 1px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .dialog { position: absolute; top: 96px; inset-inline-end: 28px; width: 330px; padding: 16px;
+            border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .dialog b { display: block; font-size: 15px; margin-bottom: 8px; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .dialog div { display: flex; gap: 8px; justify-content: flex-end; }
+  .dialog .primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  article { width: 640px; font-size: 16px; line-height: 1.6; }
+  article p { margin: 0 0 10px; }
+  footer { position: absolute; bottom: 0; inset-inline: 0; display: flex; gap: 24px; padding: 5px 16px;
+           border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body data-characters>
+<nav><span>檔案</span><span>編輯</span><span>顯示方式</span><span>視窗</span><span>輔助說明</span></nav>
+<div class="frame">
+  <aside>
+    <div class="selected">收件匣</div>
+    <div>已加星號</div>
+    <div>寄件備份</div>
+    <div>草稿</div>
+    <div>封存</div>
+    <div>垃圾桶</div>
+    <div>設定</div>
+  </aside>
+  <main>
+    <div class="toolbar"><button>新郵件</button><button>回覆</button><button>轉寄</button><button>刪除</button><button>搜尋</button></div>
+    <table>
+    <tr><th>名稱</th><th>修改日期</th><th>大小</th></tr>
+    <tr><td>2025年度報告.pdf</td><td>2025年3月12日</td><td>2.4 MB</td></tr>
+    <tr><td>旅行照片</td><td>3天前</td><td>148 MB</td></tr>
+    <tr><td>會議記錄.docx</td><td>昨天 14:30</td><td>36 KB</td></tr>
+    </table>
+    <article>
+      <p>明天上午天氣晴朗，下午預計有小雨。市議會批准了公共圖書館和公園的新預算。安裝更新之前，請先檢查你的設定。</p>
+      <p>這個週末我們打算和朋友一起去爬山，順便看看秋天的紅葉。</p>
+    </article>
+  </main>
+</div>
+<div class="dialog">
+  <b>是否要儲存對「會議記錄」所做的變更？</b>
+  <p>如果不儲存，你的變更將會遺失。</p>
+  <div><button>取消</button><button>不儲存</button><button class="primary">儲存</button></div>
+</div>
+<footer><span>已選取 3 個項目</span><span>5 分鐘前更新</span></footer>
+</body>
+</html>

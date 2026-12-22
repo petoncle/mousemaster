@@ -7,9 +7,11 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,7 +40,7 @@ class PreWarmScreensTest {
                                         .toList();
         }
         Configuration configuration = ConfigurationParser.parse(properties,
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         Set<Screen> screenSet = new LinkedHashSet<>(List.of(screens));
         ScreenManager screenManager = new ScreenManager(() -> screenSet);
         List<HintMesh> preWarmed = new ArrayList<>();
@@ -51,8 +53,12 @@ class PreWarmScreensTest {
                 });
         HintManager hintManager =
                 new HintManager(configuration.positionHistoryConfigurationByName(),
+                        configuration.fieldHistoryConfigurationByName(),
+                        configuration.registerConfigurationByName(),
+                        configuration.patternConfigurationByName(),
                         screenManager, null, overlay, null, () -> new App("test.exe"),
-                        new KeyRedactor(KeyRedaction.NONE), null);
+                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                        new AnimationPlayer(Map.of()));
         hintManager.preWarmHintMeshes(configuration.modeMap());
         return preWarmed;
     }

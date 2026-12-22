@@ -1,5 +1,6 @@
 package mousemaster.renderer;
 
+import io.qt.core.Qt;
 import io.qt.gui.QImage;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
@@ -82,7 +83,11 @@ class SavedHintTest {
                                             .styleByFilter())
                 .build();
         Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
-        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(TransparentWindow::new, null, () -> {
+        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(() -> {
+            TransparentWindow window = new TransparentWindow();
+            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            return window;
+        }, null, () -> {
         });
         hintMeshRenderer.preWarmHintMesh(hintMesh,
                 new Zoom(1, screen.rectangle().center(), screen.rectangle()), Set.of(screen));

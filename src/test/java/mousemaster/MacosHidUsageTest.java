@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.platform.macos.CoreGraphics;
 import mousemaster.platform.macos.MacosHidUsage;
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MacosHidUsageTest {
 
@@ -27,7 +30,7 @@ class MacosHidUsageTest {
 
     @Test
     void theKeypadEnterIsNotEnter() {
-        KeyboardLayout usQwerty = KeyboardLayout.keyboardLayout("00000409", null);
+        KeyboardLayout usQwerty = KeyboardLayout.keyboardLayoutFromName("00000409");
         assertEquals(Key.enter,
                 MacosHidUsage.keyFromHidEvent(MacosHidUsage.keyboardPage, 0x28, usQwerty));
         assertEquals(Key.numpadenter,
@@ -35,6 +38,26 @@ class MacosHidUsageTest {
         assertEquals(MacosHidUsage.enter, MacosHidUsage.hidUsageFromKey(Key.enter, usQwerty));
         assertEquals(MacosHidUsage.numpadenter,
                 MacosHidUsage.hidUsageFromKey(Key.numpadenter, usQwerty));
+        // kVK_ANSI_KeypadEnter.
+        assertEquals(Key.numpadenter, MacosHidUsage.keyFromVirtualKeyCode(0x4C, usQwerty));
+    }
+
+    /** 0x0C is kVK_ANSI_Q, the key right of tab. */
+    @Test
+    void aVirtualKeyCodeFollowsTheLayout() {
+        KeyboardLayout frAzerty = KeyboardLayout.keyboardLayout("0000040C", null);
+        assertEquals(Key.ofName("a"), MacosHidUsage.keyFromVirtualKeyCode(0x0C, frAzerty));
+    }
+
+    /** 0x2 is the bit of the left shift, and 0x4 the bit of the right shift. */
+    @Test
+    void aModifierIsSetWithOnlyTheBitOfEitherSide() {
+        assertTrue(MacosHidUsage.isModifierFlagSet(Key.leftshift,
+                CoreGraphics.eventFlagMaskShift));
+        assertFalse(MacosHidUsage.isModifierFlagSet(Key.leftshift,
+                CoreGraphics.eventFlagMaskShift | 0x4L));
+        assertTrue(MacosHidUsage.isModifierFlagSet(Key.leftshift,
+                CoreGraphics.eventFlagMaskShift | 0x2L | 0x4L));
     }
 
 }

@@ -1,10 +1,11 @@
 package mousemaster;
 
-import mousemaster.KeyboardManager.EatAndRegurgitates;
-import mousemaster.KeyboardManager.Regurgitate;
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,7 +46,7 @@ class TypedKeyKeyboardTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
             }
         };
@@ -67,7 +68,7 @@ class TypedKeyKeyboardTest {
             }
 
             @Override
-            public void sendInputMoves(List<ResolvedMacroMove> moves, boolean startRepeat) {
+            public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
                 sentMoves.addAll(moves);
             }
 
@@ -86,27 +87,53 @@ class TypedKeyKeyboardTest {
             @Override
             public void clearEarlyReleaseForQueuedPress(Key key) {
             }
+
+            @Override
+            public Duration keyRepeatDelay() {
+                return null;
+            }
+
+            @Override
+            public Duration keyRepeatInterval() {
+                return null;
+            }
         };
-        keyboardManager = new KeyboardManager(comboWatcher, null,
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), () -> now);
-        macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager, keyboard,
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
+        HintManager hintManager = new HintManager(
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(),
+                configuration.patternConfigurationByName(),
+                null, null, overlay, null, null,
+                null, null, Instant::now, new AnimationPlayer(Map.of()));
+        keyboardManager = new KeyboardManager(comboWatcher, hintManager,
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
+                () -> now);
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
+                keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
         keyboardManager.update(0);
     }
 
-    private EatAndRegurgitates press(String keyName) {
+    private boolean press(String keyName) {
         return keyboardManager.keyEvent(new KeyEvent.PressKeyEvent(now, Key.ofName(keyName)));
+    }
+
+    private boolean release(String keyName) {
+        return keyboardManager.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.ofName(keyName)));
     }
 
     @Test
     void shiftIsPassedThroughWithoutRegurgitatingTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
-        assertTrue(press("a").mustBeEaten());
-        EatAndRegurgitates shift = press("leftshift");
-        assertFalse(shift.mustBeEaten());
-        assertEquals(List.of(), shift.regurgitates());
-        assertTrue(press("/").mustBeEaten());
+        assertTrue(press("a"));
+        assertFalse(press("leftshift"));
+        assertEquals(List.of(), sentMoves);
+        assertTrue(press("/"));
         assertEquals(List.of(new Command.PressMiddle()), ranCommands);
     }
 
@@ -124,6 +151,26 @@ class TypedKeyKeyboardTest {
         assertTrue(keyboardManager.pressingUnhandledKeyInCurrentMode());
     }
 
+    /** On the macOS layout U.S., Shift+Option+2 types €. */
+    @Test
+    void aComboOnACharacterTypedWithShiftAndAltgrCompletesOnTheKeyPressedWithBoth() {
+        load("forced-active-keyboard-layout=en-t-k0-osx", "idle-mode.press.middle=+€");
+        press("leftshift");
+        press("leftalt");
+        assertTrue(press("2"));
+        assertEquals(List.of(new Command.PressMiddle()), ranCommands);
+    }
+
+    @Test
+    void aKeyPressedWithShiftAndAltgrIsTheCharacterForAPrecondition() {
+        load("forced-active-keyboard-layout=en-t-k0-osx", "idle-mode.press.middle=_{€} +b");
+        press("leftshift");
+        press("leftalt");
+        press("2");
+        press("b");
+        assertEquals(List.of(new Command.PressMiddle()), ranCommands);
+    }
+
     @Test
     void theCharacterIsNotAnUnhandledKeyForAPrecondition() {
         load("idle-mode.press.middle=_{questionmark} +b");
@@ -136,13 +183,35 @@ class TypedKeyKeyboardTest {
     void anotherKeyRegurgitatesTheKeyBeforeIt() {
         load("idle-mode.press.middle=+a +questionmark");
         press("a");
-        assertEquals(List.of(new Regurgitate(Key.ofName("a"), false)),
-                press("b").regurgitates());
+        press("b");
+        assertEquals(List.of(new ResolvedKeyMacroMove(Key.ofName("a"), true,
+                MacroMoveDestination.OS)), sentMoves);
+    }
+
+    /** A key event that is not eaten reaches the OS before the regurgitated keys. */
+    @Test
+    void aRegurgitatedKeyGoesToTheOsBeforeItsRelease() {
+        load("idle-mode.press.middle=+leftwin +a");
+        assertTrue(press("leftwin"));
+        assertTrue(release("leftwin"));
+        assertEquals("[+leftwin, -leftwin]", sentMoves.toString());
     }
 
     @Test
     void aMacroTypesTheCharacterWithShift() {
         load("idle-mode.macro.question=+f1 -> +questionmark -questionmark");
+        assertEquals("[+leftshift, +/, -/, -leftshift]", sentMovesOfTheMacro());
+    }
+
+    @Test
+    void aMacroTypesTheCharacterWithShiftAndAltgr() {
+        load("forced-active-keyboard-layout=en-t-k0-osx", "idle-mode.macro.euro=+f1 -> +€ -€");
+        assertEquals("[+leftshift, +rightalt, +2, -2, -rightalt, -leftshift]",
+                sentMovesOfTheMacro());
+    }
+
+    /** The moves that the macro of idle-mode sends. */
+    private String sentMovesOfTheMacro() {
         Macro macro = modeMap.get(Mode.IDLE_MODE_NAME)
                              .comboMap()
                              .commandsByCombo()
@@ -152,9 +221,10 @@ class TypedKeyKeyboardTest {
                              .map(command -> ((Command.MacroCommand) command).macro())
                              .findFirst()
                              .orElseThrow();
-        macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())));
-        macroPlayer.update(0.01);
-        assertEquals("[+leftshift, +/, -/, -leftshift]", sentMoves.toString());
+        macroPlayer.submit(macro.resolve(new AliasResolution(Map.of())), null, 1);
+        for (int updateIndex = 0; updateIndex < 5; updateIndex++)
+            macroPlayer.update(0.01);
+        return sentMoves.toString();
     }
 
 }

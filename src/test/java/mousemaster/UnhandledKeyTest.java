@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,7 +38,7 @@ class UnhandledKeyTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 ranCommands.add(command);
             }
         };
@@ -51,9 +53,22 @@ class UnhandledKeyTest {
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> null);
-        keyboardManager = new KeyboardManager(comboWatcher, null,
-                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE)), () -> now);
-        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, keyboardManager,
+        Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
+                new Class<?>[] {Overlay.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
+        HintManager hintManager = new HintManager(
+                configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(),
+                configuration.patternConfigurationByName(),
+                null, null, overlay, null, null,
+                null, null, Instant::now, new AnimationPlayer(Map.of()));
+        keyboardManager = new KeyboardManager(comboWatcher, hintManager,
+                new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
+                new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
+                () -> now);
+        MacroPlayer macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
+                keyboardManager,
                 keyboard, new KeyRedactor(KeyRedaction.NONE),
                 configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);

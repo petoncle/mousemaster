@@ -22,7 +22,7 @@ class ModeSwitchMutationTest {
                         "one-mode.to.two-mode=+f3",
                         "two-mode=_base-mode",
                         "other-value-mode.text-indicator.text= | +isidling -> other"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ComboWatcher comboWatcher = comboWatcher(configuration);
         comboWatcher.modeChanged(modeMap.get("one-mode"));
@@ -45,7 +45,7 @@ class ModeSwitchMutationTest {
                         "one-mode.to.two-mode=+f3",
                         "two-mode.overlay.selection-keys=a b",
                         "two-mode.overlay.type=grid | +isidling -> ui-accessibility"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ComboWatcher comboWatcher = comboWatcher(configuration);
         comboWatcher.modeChanged(modeMap.get("one-mode"));
@@ -64,7 +64,7 @@ class ModeSwitchMutationTest {
                         "one-mode.macro.setheld=+f2-250 -> #held",
                         "one-mode.to.two-mode=+f2-250",
                         "two-mode.to.idle-mode=+f3"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher = comboWatcher(configuration);
         comboWatcher.modeChanged(configuration.modeMap().get("one-mode"));
         notifiedModes.clear();
@@ -77,6 +77,7 @@ class ModeSwitchMutationTest {
     private final List<String> notifiedModes = new ArrayList<>();
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
     private ComboWatcher comboWatcher;
+    private MacroPlayer macroPlayer;
 
     private ComboWatcher comboWatcher(Configuration configuration) {
         ModeMap modeMap = configuration.modeMap();
@@ -87,19 +88,26 @@ class ModeSwitchMutationTest {
             }
 
             @Override
-            public void run(Command command, Key eventKey) {
+            public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
                 if (command instanceof Command.SwitchMode switchMode)
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
+                else if (command instanceof Command.MacroCommand(Macro macro,
+                        AliasResolution aliasResolution))
+                    macroPlayer.submit(macro.resolve(aliasResolution), comboCompletingKeyEvent, 1);
             }
         };
         comboWatcher =
-                new ComboWatcher(commandRunner, new HintManager(Map.of(), null, null, null, null,
-                        () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null),
+                new ComboWatcher(commandRunner, new HintManager(Map.of(), Map.of(), Map.of(),
+                        Map.of(), null, null, null, null, () -> new App("test.exe"),
+                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
+                        new AnimationPlayer(Map.of())),
                         () -> new App("test.exe"), null, () -> now, Set.of(), Set.of(),
                         new KeyRedactor(KeyRedaction.NONE), modeMap,
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
                         configuration.initiallyPressedVirtualKeys(),
                         configuration.activeKeyboardLayout());
+        macroPlayer = new MacroPlayer(() -> now, comboWatcher, null, null, null,
+                new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());
         comboWatcher.setModeListeners(List.of(new ModeListener() {
             @Override
             public void modeChanged(Mode newMode) {

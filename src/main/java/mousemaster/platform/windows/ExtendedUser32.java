@@ -17,6 +17,11 @@ public interface ExtendedUser32 extends User32 {
     ExtendedUser32 INSTANCE =
             Native.load("user32", ExtendedUser32.class, W32APIOptions.DEFAULT_OPTIONS);
 
+    boolean IsZoomed(HWND hWnd);
+
+    /** True when the window is snapped. */
+    boolean IsWindowArranged(HWND hWnd);
+
     int WS_EX_NOACTIVATE = 0x08000000;
     int WS_EX_TOOLWINDOW = 0x00000080;
     int WS_EX_LAYERED = 0x00080000;
@@ -32,7 +37,19 @@ public interface ExtendedUser32 extends User32 {
     int MOUSEEVENTF_MIDDLEDOWN = 0x0020;
     int MOUSEEVENTF_MIDDLEUP = 0x0040;
     int MOUSEEVENTF_WHEEL = 0x0800;
+    int WM_MOUSEWHEEL = 0x020A;
+    int WM_MOUSEHWHEEL = 0x020E;
     int MOUSEEVENTF_HWHEEL = 0x01000;
+    int MOUSEEVENTF_XDOWN = 0x0080;
+    int MOUSEEVENTF_XUP = 0x0100;
+    int WM_LBUTTONDOWN = 0x0201;
+    int WM_LBUTTONUP = 0x0202;
+    int WM_RBUTTONDOWN = 0x0204;
+    int WM_RBUTTONUP = 0x0205;
+    int WM_MBUTTONDOWN = 0x0207;
+    int WM_MBUTTONUP = 0x0208;
+    int WM_XBUTTONDOWN = 0x020B;
+    int WM_XBUTTONUP = 0x020C;
 
     int LLKHF_INJECTED = 0x00000010;
     int LLMHF_INJECTED = 0x00000001;
@@ -64,6 +81,8 @@ public interface ExtendedUser32 extends User32 {
 
     LRESULT CallNextHookEx(HHOOK hhk, int nCode, WPARAM wParam, WinUser.KBDLLHOOKSTRUCT lParam);
     LRESULT CallNextHookEx(HHOOK hhk, int nCode, WPARAM wParam, WinUser.MSLLHOOKSTRUCT lParam);
+
+    short GetKeyState(int nVirtKey);
 
     boolean UpdateLayeredWindowIndirect(HWND hwnd, UPDATELAYEREDWINDOWINFO info);
 
@@ -130,8 +149,15 @@ public interface ExtendedUser32 extends User32 {
 
     boolean SystemParametersInfoA(UINT uiAction, UINT uiParam, Object pvParam, UINT fWinIni);
 
+    static int systemParameter(int action) {
+        WinDef.DWORD[] value = {new WinDef.DWORD(0)};
+        INSTANCE.SystemParametersInfoA(new UINT(action), new UINT(0), value, new UINT(0));
+        return value[0].intValue();
+    }
+
     int SPI_SETCURSORS = 0x0057;
     int SPI_GETMOUSESPEED = 0x0070;
+    int SPI_GETWHEELSCROLLLINES = 0x0068;
     int SPI_SETMOUSESPEED = 0x0071;
     int SPI_GETKEYBOARDSPEED = 0x000A;
     int SPI_GETKEYBOARDDELAY = 0x0016;
@@ -167,6 +193,11 @@ public interface ExtendedUser32 extends User32 {
     int WDA_NONE = 0x00000000;
     int WDA_EXCLUDEFROMCAPTURE = 0x00000011;
 
+    int MsgWaitForMultipleObjects(int nCount, HANDLE[] pHandles, boolean fWaitAll,
+                                  int dwMilliseconds, int dwWakeMask);
+    int QS_ALLINPUT = 0x04FF;
+    int PM_REMOVE = 1;
+
     boolean DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon,
                        int cxWidth, int cyWidth, int istepIfAniCur,
                        WinDef.HBRUSH hbrFlickerFreeDraw, int diFlags);
@@ -184,5 +215,12 @@ public interface ExtendedUser32 extends User32 {
     int DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1;
     int DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO = 9;
     int DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL = 11;
+
+    boolean OpenClipboard(HWND hWndNewOwner);
+    boolean EmptyClipboard();
+    Pointer SetClipboardData(int uFormat, Pointer hMem);
+    boolean CloseClipboard();
+    int GetClipboardSequenceNumber();
+    int CF_UNICODETEXT = 13;
 
 }

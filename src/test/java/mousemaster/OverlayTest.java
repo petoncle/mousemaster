@@ -13,7 +13,7 @@ class OverlayTest {
 
     private static HintMeshConfiguration overlay(String modeName, String... lines) {
         return ConfigurationParser.parse(List.of(lines),
-                                          KeyboardLayout.keyboardLayout("00000409", null))
+                                          KeyboardLayout.keyboardLayoutFromName("00000409"))
                                   .modeMap().get(modeName).hintMesh();
     }
 
@@ -103,7 +103,7 @@ class OverlayTest {
         Mode mode = ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.background-border-thickness=3",
                         "grid-mode.overlay.background-border-opacity=0 | _{isidling} -> 1"),
-                KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode");
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("grid-mode");
         HintMeshStyle style = mode.hintMesh().styleByFilter().map().values().iterator().next();
         assertEquals(3, style.backgroundBorderThickness());
         assertEquals(Color.parse("#FFFFFF"), style.backgroundBorderColor());
@@ -122,25 +122,29 @@ class OverlayTest {
     void mouseFollowsTargetAndTargetFollowsOverlayCenterAreMouseFollowsAndTargetFollows() {
         assertEquals(
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
-                        "grid-mode.overlay.mouse-follows=target | _{leftctrl} -> none",
-                        "grid-mode.overlay.target-follows=overlay-center | _{leftctrl} -> none"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"),
+                        "grid-mode.mouse.follows=target | _{leftctrl} -> none",
+                        "grid-mode.target.follows=overlay-center | _{leftctrl} -> none"),
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"),
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.mouse-follows-target=true | _{leftctrl} -> false",
                         "grid-mode.overlay.target-follows-overlay-center=true | _{leftctrl} -> false"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"));
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"));
     }
 
     @Test
     void mouseMovementIsMouseFollowsAndTargetFollows() {
         assertEquals(
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
-                        "grid-mode.overlay.mouse-follows=target | _{leftctrl} -> none",
-                        "grid-mode.overlay.target-follows=overlay-center | _{leftctrl} -> none"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"),
+                        "grid-mode.mouse.follows=target | _{leftctrl} -> none",
+                        "grid-mode.target.follows=overlay-center | _{leftctrl} -> none"),
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"),
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.mouse-movement=mouse-follows-hint-grid-center | _{leftctrl} -> no-movement"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"));
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"));
     }
 
     @Test
@@ -150,12 +154,14 @@ class OverlayTest {
                         "grid-mode.overlay.area-center=active-screen-center",
                         "grid-mode.zoom.center=active-screen-center",
                         "grid-mode.indicator.position=active-screen-center"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"),
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"),
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.area-center=screen-center",
                         "grid-mode.zoom.center=screen-center",
                         "grid-mode.indicator.position=screen-center"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"));
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"));
     }
 
     @Test
@@ -169,7 +175,8 @@ class OverlayTest {
                         "grid-mode.zoom.transition-enabled=true",
                         "grid-mode.zoom.transition-easing=smoothstep",
                         "grid-mode.zoom.transition-duration-millis=300"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"),
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"),
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.transition-animation-enabled=false",
                         "grid-mode.overlay.transition-animation-duration-millis=200",
@@ -178,7 +185,8 @@ class OverlayTest {
                         "grid-mode.zoom.animation-enabled=true",
                         "grid-mode.zoom.animation-easing=smoothstep",
                         "grid-mode.zoom.animation-duration-millis=300"),
-                        KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode"));
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("grid-mode"));
     }
 
     @Test
@@ -186,7 +194,7 @@ class OverlayTest {
         Mode mode = ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
                         "grid-mode.overlay.transition-easing=smoothstep",
                         "grid-mode.overlay.fade-easing=2"),
-                KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode");
+                KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("grid-mode");
         HintMeshStyle style = mode.hintMesh().styleByFilter().map().values().iterator().next();
         assertEquals(new Easing.Smoothstep(), style.transition().easing());
         assertEquals(new Easing.Polynomial(2), style.fade().easing());
@@ -202,7 +210,7 @@ class OverlayTest {
                             "grid-mode.overlay.ui-order=" + point,
                             "grid-mode.zoom.center=" + point,
                             "grid-mode.indicator.position=" + point),
-                    KeyboardLayout.keyboardLayout("00000409", null)).modeMap().get("grid-mode");
+                    KeyboardLayout.keyboardLayoutFromName("00000409")).modeMap().get("grid-mode");
             assertEquals(mode.hintMesh().type().area().center(), mode.zoom().center());
             assertEquals(mode.hintMesh().type().area().center(),
                     mode.hintMesh().type().order().center());
@@ -242,7 +250,7 @@ class OverlayTest {
         List<String> allLines = new ArrayList<>(List.of(lines));
         allLines.add("idle-mode.overlay.selection-keys=a b c d");
         Configuration configuration = ConfigurationParser.parse(allLines,
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =
                 new ComboWatcher(null, null, () -> new App("test.exe"), null, Instant::now,
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),

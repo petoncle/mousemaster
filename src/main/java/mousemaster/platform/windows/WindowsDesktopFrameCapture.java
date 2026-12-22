@@ -19,9 +19,10 @@ import static mousemaster.platform.windows.WindowsDesktopDuplication.S_OK;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * Captures the desktop of an output, read back to the CPU. Any failure closes the capture and
@@ -34,8 +35,8 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
 
     private static final int D3D_DRIVER_TYPE_UNKNOWN = 0;
 
-    private static final ExecutorService captureThread =
-            Executors.newSingleThreadExecutor(runnable -> {
+    static final ScheduledExecutorService captureThread =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
                 Thread thread = new Thread(() -> {
                     Ole32.INSTANCE.CoInitializeEx(Pointer.NULL, Ole32.COINIT_MULTITHREADED);
                     runnable.run();
@@ -51,49 +52,53 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
     int format;
     /** The sRGB byte of each FP16 channel value. */
     byte[] srgbByHalf;
-    private final Rectangle bounds;
-    private Rectangle outputBounds;
+    private final Rectangle captureRectangle;
+    private Rectangle outputRectangle;
     private boolean unavailable;
 
-    WindowsDesktopFrameCapture(Rectangle bounds) {
-        this.bounds = bounds;
+    WindowsDesktopFrameCapture(Rectangle captureRectangle) {
+        this.captureRectangle = captureRectangle;
     }
 
     /** The desktop coordinates of the output being captured. */
-    Rectangle outputBounds() {
-        return outputBounds;
+    Rectangle outputRectangle() {
+        return outputRectangle;
     }
 
-    /** Before the first capture the output is unknown, so the bounds asked for stand in. */
-    boolean covers(Rectangle bounds) {
-        return outputBounds == null ? this.bounds.equals(bounds)
-                                    : outputBounds.contains(bounds);
+    /** Before the first capture the output is unknown, so the capture rectangle stands in. */
+    boolean covers(Rectangle captureRectangle) {
+        return outputRectangle == null ? this.captureRectangle.equals(captureRectangle)
+                                    : outputRectangle.contains(captureRectangle);
     }
 
-    /**
-     * Returns the desktop inside bounds with the window changes made before the call, scaled as
-     * DesktopCapture.boxDownscaledRgb does, or null if the capture is unavailable (the
-     * caller should then fall back). Reinitializes transparently after a failure, such as the
-     * desktop switching.
-     */
-    byte[] capture(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    /** Completes capturedRgb with the window changes made before the call. */
+    void startCapture(Rectangle captureRectangle, int scaledWidth, int scaledHeight,
+                      CompletableFuture<byte[]> capturedRgb) {
         if (unavailable)
+            capturedRgb.complete(null);
+        else if (outputRectangle == null)
+            // The first capture waits, so that covers() knows the output.
+            capturedRgb.complete(onCaptureThread(
+                    () -> capture(captureRectangle, scaledWidth, scaledHeight)));
+        else
+            captureThread.execute(() -> capturedRgb.complete(
+                    capture(captureRectangle, scaledWidth, scaledHeight)));
+    }
+
+    private byte[] capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
+        try {
+            if (device == null)
+                initialize();
+            return acquire(new Rectangle(captureRectangle.x() - outputRectangle.x(),
+                    captureRectangle.y() - outputRectangle.y(), captureRectangle.width(),
+                    captureRectangle.height()), scaledWidth, scaledHeight);
+        }
+        catch (Throwable e) {
+            logger.debug(getClass().getSimpleName() + " failed, falling back: " +
+                         e.getMessage());
+            close();
             return null;
-        return onCaptureThread(() -> {
-            try {
-                if (device == null)
-                    initialize();
-                return acquire(new Rectangle(bounds.x() - outputBounds.x(),
-                        bounds.y() - outputBounds.y(), bounds.width(), bounds.height()),
-                        scaledWidth, scaledHeight);
-            }
-            catch (Throwable e) {
-                logger.debug(getClass().getSimpleName() + " failed, falling back: " +
-                             e.getMessage());
-                close();
-                return null;
-            }
-        });
+        }
     }
 
     /** COM refuses the calls of Windows Graphics Capture from the keyboard hook. */
@@ -108,8 +113,8 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
 
     private void initialize() {
         WindowsDesktopDuplication.Output found =
-                WindowsDesktopDuplication.findOutputCovering(bounds);
-        outputBounds = found.bounds();
+                WindowsDesktopDuplication.findOutputCovering(captureRectangle);
+        outputRectangle = found.rectangle();
         try {
             createDevice(found.adapter());
             initialize(found);
@@ -122,8 +127,8 @@ abstract class WindowsDesktopFrameCapture implements AutoCloseable {
 
     abstract void initialize(WindowsDesktopDuplication.Output output);
 
-    /** Bounds are in the coordinates of the output's own frame. */
-    abstract byte[] acquire(Rectangle bounds, int scaledWidth, int scaledHeight);
+    /** The capture rectangle is in the coordinates of the output's own frame. */
+    abstract byte[] acquire(Rectangle captureRectangle, int scaledWidth, int scaledHeight);
 
     void setFormat(int format, float sdrWhiteLevel) {
         this.format = format;

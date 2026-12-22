@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public class MacroPlayer {
 
@@ -18,13 +19,15 @@ public class MacroPlayer {
 
     private final Clock clock;
     private final ComboWatcher comboWatcher;
+    private final HintManager hintManager;
     private final KeyboardManager keyboardManager;
     private final KeyboardController keyboard;
     private final KeyRedactor keyRedactor;
     private final KeyboardLayout activeKeyboardLayout;
-    private final List<ResolvedMacro> macrosToExecute = new ArrayList<>();
-    private MacroInProgress macroInProgress;
-    private final List<MacroInProgress> virtualKeyMacrosInProgress = new ArrayList<>();
+    private final List<SubmittedMacro> macrosWaitingToSendToOs = new ArrayList<>();
+    private SubmittedMacro macroSendingToOs;
+    private final List<SubmittedMacro> macrosSendingNothingToOs = new ArrayList<>();
+    private final Set<String> playingMacroNames = new HashSet<>();
     private final Set<Key> keysPressedByMacro = new HashSet<>();
     /**
      * Used to prevent keyReleasedNotEaten from removing a key that was just pressed
@@ -42,8 +45,8 @@ public class MacroPlayer {
     private final Set<Key> earlyReleasedKeys = new HashSet<>();
     /**
      * Keys that a macro has released to the OS since the user's not-eaten press.
-     * isPressedKeyNotEaten returns true for a key the user is holding and that was
-     * not eaten (or was regurgitated). But if a macro later released that key,
+     * osHasPress returns true for a key that the user holds and whose press the OS
+     * got. But if a macro later released that key,
      * it is no longer pressed at the OS level. This set tracks such releases so
      * that a subsequent macro press is not incorrectly treated as a noop.
      */
@@ -56,26 +59,45 @@ public class MacroPlayer {
      */
     private final Set<Key> deferredUserReleases = new HashSet<>();
 
-    public MacroPlayer(Clock clock, ComboWatcher comboWatcher,
+    public MacroPlayer(Clock clock, ComboWatcher comboWatcher, HintManager hintManager,
                        KeyboardManager keyboardManager, KeyboardController keyboard,
                        KeyRedactor keyRedactor, KeyboardLayout activeKeyboardLayout) {
         this.clock = clock;
         this.comboWatcher = comboWatcher;
+        this.hintManager = hintManager;
         this.keyboardManager = keyboardManager;
         this.keyboard = keyboard;
         this.keyRedactor = keyRedactor;
         this.activeKeyboardLayout = activeKeyboardLayout;
     }
 
-    private static class MacroInProgress {
+    private static class SubmittedMacro {
         private final ResolvedMacro macro;
+        private final KeyEvent comboCompletingKeyEvent;
         private int currentIndex = -1;
         private double remainingWait;
         private boolean advanced;
-        private final Set<Key> comboWatcherPressedKeys = new HashSet<>();
+        /**
+         * The moves of the current parallel that wait for a jump, or for the next update after
+         * a move to the OS: when Ctrl+V and Backspace come in one SendInput, Notepad on
+         * Windows 11 can do the Backspace first.
+         */
+        private List<ResolvedMacroMove> waitingMoves = List.of();
+        /** The moves after a command wait for its scrolls and its scans to end. */
+        private boolean waitingForCommands;
+        private final Set<Key> mousemasterPressedKeys = new HashSet<>();
+        /** The OS gets them after the macro's moves to the OS. */
+        private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
+        private WaitCapture firstSettleCapture;
+        private ScreenSettle screenSettle;
 
-        private MacroInProgress(ResolvedMacro macro) {
+        private boolean waitingForFirstSettleCapture() {
+            return firstSettleCapture != null && !firstSettleCapture.done();
+        }
+
+        private SubmittedMacro(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent) {
             this.macro = macro;
+            this.comboCompletingKeyEvent = comboCompletingKeyEvent;
         }
 
         public ResolvedMacroParallel currentParallel() {
@@ -83,90 +105,233 @@ public class MacroPlayer {
         }
     }
 
-    public void submit(ResolvedMacro macro) {
-        // A macro that only presses and releases virtual keys sends nothing to the OS, so it
-        // waits on its own clock instead of taking a turn: the others are not held back by it,
-        // and pressing the same one again starts it over.
-        if (allVirtualKeyMoves(macro)) {
-            virtualKeyMacrosInProgress.removeIf(
-                    inProgress -> inProgress.macro.name().equals(macro.name()));
-            virtualKeyMacrosInProgress.add(new MacroInProgress(macro));
-            return;
+    /** Plays the moves before the first wait now: they can complete combos and run commands
+     *  before this returns. A key of mousemaster waits for the end of the key event that
+     *  submits the macro. */
+    public void submit(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent, int playCount) {
+        // A macro that sends nothing to the OS does not wait for its turn and does not hold back
+        // the others. Its plays follow one another. Pressing it again starts it over.
+        // A macro that restarts itself plays again at the next update.
+        comboWatcher.suspendMutatedModeNotification();
+        List<SubmittedMacro> plays = new ArrayList<>();
+        for (int playIndex = 0; playIndex < playCount; playIndex++)
+            plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent));
+        if (!sendsToOs(macro)) {
+            macrosSendingNothingToOs.removeIf(
+                    submittedMacro -> submittedMacro.macro.name().equals(macro.name()));
+            macrosSendingNothingToOs.addAll(plays);
+            SubmittedMacro started = plays.getFirst();
+            if (!playingMacroNames.contains(macro.name()) && !playDueParallels(started, true))
+                macrosSendingNothingToOs.remove(started);
         }
-        macrosToExecute.add(macro);
-        // Execute the first parallel immediately (without waiting for the next update tick)
-        // if it contains only OS-destination key moves. ComboWatcher-destination moves are
-        // deferred because the combo watcher state may not be fully settled yet.
-        tryExecuteFirstParallelImmediately();
+        else {
+            macrosWaitingToSendToOs.addAll(plays);
+            if (macroSendingToOs == null) {
+                startNextMacro();
+                playDueParallels(macroSendingToOs, false);
+                // Its moves can stop it with stop.macros.
+                if (macroSendingToOs != null &&
+                    macroSendingToOs.currentIndex ==
+                    macroSendingToOs.macro.output().parallels().size() - 1 &&
+                    macroSendingToOs.remainingWait <= 0 &&
+                    macroSendingToOs.waitingMoves.isEmpty()) {
+                    macroSendingToOs = null;
+                    processDeferredReleases();
+                }
+            }
+        }
+        comboWatcher.resumeMutatedModeNotification();
     }
 
-    private static boolean allVirtualKeyMoves(ResolvedMacro macro) {
+    private static boolean sendsToOs(ResolvedMacro macro) {
         return macro.output()
                     .parallels()
                     .stream()
                     .flatMap(parallel -> parallel.moves().stream())
-                    .allMatch(move -> move instanceof ResolvedKeyMacroMove keyMove &&
-                                      keyMove.destination() ==
-                                      MacroMoveDestination.COMBO_WATCHER);
+                    .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
     }
 
-    private void tryExecuteFirstParallelImmediately() {
-        if (macroInProgress != null)
+    private List<SubmittedMacro> startedMacrosSendingNothingToOs() {
+        Set<String> macroNames = new HashSet<>();
+        return macrosSendingNothingToOs.stream()
+                                       .filter(submittedMacro -> macroNames.add(
+                                               submittedMacro.macro.name()))
+                                       .toList();
+    }
+
+    private void startNextMacro() {
+        if (macroSendingToOs != null || macrosWaitingToSendToOs.isEmpty())
             return;
-        ResolvedMacro macro = macrosToExecute.getFirst();
-        ResolvedMacroParallel firstParallel = macro.output().parallels().getFirst();
+        macroSendingToOs = macrosWaitingToSendToOs.removeFirst();
+        ResolvedMacroParallel firstParallel = macroSendingToOs.macro.output().parallels().getFirst();
         if (firstParallel.moves().isEmpty())
-            return;
-        boolean allOsMoves = firstParallel.moves().stream().allMatch(
-                move -> move instanceof StringMacroMove ||
-                        (move instanceof ResolvedKeyMacroMove keyMove &&
-                         keyMove.destination() == MacroMoveDestination.OS));
-        if (!allOsMoves)
-            return;
-        macroInProgress = new MacroInProgress(macrosToExecute.removeFirst());
-        macroInProgress.currentIndex = 0;
-        macroInProgress.remainingWait = firstParallel.duration().toNanos() / 1e9;
-        logger.debug("Executing macro parallel immediately: " + firstParallel);
-        executeParallel(macroInProgress, firstParallel);
-        if (macroInProgress.currentIndex ==
-            macroInProgress.macro.output().parallels().size() - 1) {
-            macroInProgress = null;
-            processDeferredReleases();
-        }
+            macroSendingToOs.remainingWait = firstParallel.maxDuration().toNanos() / 1e9;
     }
 
-    public boolean macroInProgress() {
-        return macroInProgress != null;
+    public boolean macroSendingToOs() {
+        return macroSendingToOs != null;
     }
 
-    public void breakMacro() {
-        if (!keysPressedByMacro.isEmpty()) {
-            List<ResolvedMacroMove> releases = new ArrayList<>();
-            for (Key key : keysPressedByMacro)
-                releases.add(new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS));
-            keyboard.sendInputMoves(releases, false);
+    public boolean playing(ResolvedMacro macro) {
+        return submittedMacros().anyMatch(submittedMacro -> submittedMacro.macro == macro);
+    }
+
+    public boolean playing() {
+        return macroSendingToOs != null || !macrosWaitingToSendToOs.isEmpty() ||
+               !macrosSendingNothingToOs.isEmpty();
+    }
+
+    public boolean playingWithoutHolding(Key key) {
+        return submittedMacros().anyMatch(
+                submittedMacro -> !submittedMacro.mousemasterPressedKeys.contains(key));
+    }
+
+    /** The plays of the macro that did not end, in the order that they play. */
+    private List<SubmittedMacro> remainingPlays(ResolvedMacro macro) {
+        return submittedMacros().filter(submittedMacro -> submittedMacro.macro == macro).toList();
+    }
+
+    private Stream<SubmittedMacro> submittedMacros() {
+        return Stream.of(Stream.ofNullable(macroSendingToOs), macrosSendingNothingToOs.stream(),
+                         macrosWaitingToSendToOs.stream())
+                     .flatMap(submittedMacros -> submittedMacros);
+    }
+
+    /** The part of the playCount plays of the macro that is done: the part of their waits. */
+    public double playPercent(ResolvedMacro macro, int playCount) {
+        List<SubmittedMacro> remainingPlays = remainingPlays(macro);
+        if (remainingPlays.isEmpty())
+            return 1;
+        return (playCount - remainingPlays.size() + playedPercent(remainingPlays.getFirst())) /
+               playCount;
+    }
+
+    /** The part of the waits of the macro that is done, or of its parallels if it has no wait. */
+    private static double playedPercent(SubmittedMacro submittedMacro) {
+        List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
+        double duration = 0;
+        double playedDuration = 0;
+        for (int parallelIndex = 0; parallelIndex < parallels.size(); parallelIndex++) {
+            double wait = parallels.get(parallelIndex).maxDuration().toNanos() / 1e9;
+            duration += wait;
+            if (parallelIndex < submittedMacro.currentIndex)
+                playedDuration += wait;
+            else if (parallelIndex == submittedMacro.currentIndex)
+                playedDuration += Math.clamp(wait - submittedMacro.remainingWait, 0, wait);
         }
+        if (duration == 0)
+            return (submittedMacro.currentIndex + 1) / (double) parallels.size();
+        return playedDuration / duration;
+    }
+
+    public void stop(ResolvedMacro macro) {
+        for (SubmittedMacro submittedMacro : remainingPlays(macro))
+            stop(submittedMacro);
+    }
+
+    /** A macro waits before moves to the OS, or waits for its turn. */
+    public boolean osMovesWaiting() {
+        return !macrosWaitingToSendToOs.isEmpty() ||
+               macroSendingToOs != null && osMovesLeft(macroSendingToOs);
+    }
+
+    /** A macro plays the moves of a parallel in more than one update. */
+    public boolean playingParallel() {
+        return macroSendingToOs != null && !macroSendingToOs.waitingMoves.isEmpty();
+    }
+
+    private static boolean osMovesLeft(SubmittedMacro submittedMacro) {
+        List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
+        return Stream.concat(submittedMacro.waitingMoves.stream(),
+                             parallels.subList(submittedMacro.currentIndex + 1, parallels.size())
+                                      .stream()
+                                      .flatMap(parallel -> parallel.moves().stream()))
+                     .anyMatch(move -> move.destination() == MacroMoveDestination.OS);
+    }
+
+    /** keyEventsForOs go after the macro that is the last to send moves to the OS. */
+    public void deferKeyEventsForOs(List<KeyEvent> keyEventsForOs) {
+        (macrosWaitingToSendToOs.isEmpty() ? macroSendingToOs : macrosWaitingToSendToOs.getLast())
+                .deferredKeyEventsForOs.addAll(keyEventsForOs);
+    }
+
+    private void sendPlayedMovesToOs(List<ResolvedMacroMove> osMoves) {
+        keyboard.sendMovesInOrder(osMoves, true);
+        keyboardManager.macroMovesSentToOs(osMoves);
+    }
+
+    private void sendDeferredKeyEventsForOs(SubmittedMacro submittedMacro) {
+        if (submittedMacro.deferredKeyEventsForOs.isEmpty())
+            return;
+        logger.debug("Sending the keys that waited for the macro");
+        keyboardManager.sendKeyEventsForOsInOrder(
+                List.copyOf(submittedMacro.deferredKeyEventsForOs));
+        submittedMacro.deferredKeyEventsForOs.clear();
+    }
+
+    public void stopMacros() {
+        releaseKeysPressedByMacro();
         reset();
     }
 
     /** A macro that stops plays no more move, and the keys it pressed in mousemaster are
-     *  released. */
+     *  released. The keys of the user that waited for it go to the OS. */
     public void reset() {
+        if (macroSendingToOs != null)
+            sendDeferredKeyEventsForOs(macroSendingToOs);
+        for (SubmittedMacro submittedMacro : macrosWaitingToSendToOs)
+            sendDeferredKeyEventsForOs(submittedMacro);
         Set<Key> stoppedMacroKeys = new LinkedHashSet<>();
-        for (MacroInProgress inProgress : virtualKeyMacrosInProgress)
-            stoppedMacroKeys.addAll(inProgress.comboWatcherPressedKeys);
-        if (macroInProgress != null)
-            stoppedMacroKeys.addAll(macroInProgress.comboWatcherPressedKeys);
-        virtualKeyMacrosInProgress.clear();
-        macrosToExecute.clear();
-        macroInProgress = null;
+        for (SubmittedMacro submittedMacro : macrosSendingNothingToOs)
+            stoppedMacroKeys.addAll(submittedMacro.mousemasterPressedKeys);
+        if (macroSendingToOs != null)
+            stoppedMacroKeys.addAll(macroSendingToOs.mousemasterPressedKeys);
+        macrosSendingNothingToOs.clear();
+        macrosWaitingToSendToOs.clear();
+        macroSendingToOs = null;
+        clearKeysPressedByMacro();
+        for (Key key : stoppedMacroKeys)
+            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
+    }
+
+    /** A macro stops as stop.macros stops it, and the other macros continue: when its command
+     *  fails, or when a key of the keyboard stops a register play. */
+    private void stop(SubmittedMacro submittedMacro) {
+        if (submittedMacro == macroSendingToOs) {
+            releaseKeysPressedByMacro();
+            clearKeysPressedByMacro();
+            macroSendingToOs = null;
+        }
+        macrosWaitingToSendToOs.remove(submittedMacro);
+        macrosSendingNothingToOs.remove(submittedMacro);
+        sendDeferredKeyEventsForOs(submittedMacro);
+        for (Key key : List.copyOf(submittedMacro.mousemasterPressedKeys))
+            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
+    }
+
+    private void releaseKeysPressedByMacro() {
+        if (keysPressedByMacro.isEmpty())
+            return;
+        List<ResolvedMacroMove> releases = new ArrayList<>();
+        for (Key key : keysPressedByMacro)
+            releases.add(new ResolvedKeyMacroMove(key, false, MacroMoveDestination.OS));
+        keyboard.sendMovesInOrder(releases, false);
+    }
+
+    private void clearKeysPressedByMacro() {
         keysPressedByMacro.clear();
         keysPressedByMacroDuringCurrentTick.clear();
         earlyReleasedKeys.clear();
         macroReleasedKeys.clear();
         deferredUserReleases.clear();
-        for (Key key : stoppedMacroKeys)
-            comboWatcher.keyEvent(new ReleaseKeyEvent(clock.now(), key));
+    }
+
+    /** The OS cannot get a virtual key. */
+    private void playMousemasterKeyEvent(KeyEvent keyEvent) {
+        if (comboWatcher.isVirtualKey(keyEvent.key()))
+            comboWatcher.keyEvent(keyEvent);
+        else
+            keyboardManager.macroKeyEvent(keyEvent);
     }
 
     public void keyPressedNotEaten(Key key) {
@@ -226,17 +391,17 @@ public class MacroPlayer {
         if (!releases.isEmpty()) {
             logger.debug("Processing deferred user releases: " +
                          keyRedactor.moves(releases));
-            keyboard.sendInputMoves(releases, false);
+            keyboard.sendMovesInOrder(releases, false);
         }
     }
 
     public void recordEarlyRelease(Key key) {
         keyboard.recordEarlyReleaseForQueuedPress(key);
-        if (macroInProgress == null)
+        if (macroSendingToOs == null)
             return;
-        for (int i = macroInProgress.currentIndex + 1;
-             i < macroInProgress.macro.output().parallels().size(); i++) {
-            for (ResolvedMacroMove move : macroInProgress.macro.output()
+        for (int i = macroSendingToOs.currentIndex + 1;
+             i < macroSendingToOs.macro.output().parallels().size(); i++) {
+            for (ResolvedMacroMove move : macroSendingToOs.macro.output()
                                                                .parallels()
                                                                .get(i)
                                                                .moves()) {
@@ -262,53 +427,149 @@ public class MacroPlayer {
     public void update(double delta) {
         // A played move can complete a combo, which can submit a macro.
         comboWatcher.suspendMutatedModeNotification();
-        for (MacroInProgress inProgress : List.copyOf(virtualKeyMacrosInProgress))
-            if (!advance(inProgress, delta, true))
-                virtualKeyMacrosInProgress.remove(inProgress);
-        comboWatcher.resumeMutatedModeNotification();
-        if (macroInProgress == null && !macrosToExecute.isEmpty()) {
-            macroInProgress = new MacroInProgress(macrosToExecute.removeFirst());
-            ResolvedMacroParallel firstParallel = macroInProgress.macro.output().parallels().getFirst();
-            if (firstParallel.moves().isEmpty())
-                macroInProgress.remainingWait = firstParallel.duration().toNanos() / 1e9;
-        }
-        if (macroInProgress == null)
-            return;
-        if (!advance(macroInProgress, delta, false)) {
-            macroInProgress = null;
+        for (SubmittedMacro submittedMacro : startedMacrosSendingNothingToOs())
+            if (!advance(submittedMacro, delta, true))
+                macrosSendingNothingToOs.remove(submittedMacro);
+        startNextMacro();
+        if (macroSendingToOs != null && !advance(macroSendingToOs, delta, false)) {
+            macroSendingToOs = null;
             processDeferredReleases();
         }
-    }
-
-    /** Plays the parallel the wait was for, and returns false once there is none left. */
-    private boolean advance(MacroInProgress inProgress, double delta,
-                            boolean playElapsedParallels) {
-        // The delta of the update that plays a macro's first parallel elapsed before the
-        // macro was submitted, so the wait that parallel starts does not pay for it.
-        if (inProgress.advanced)
-            inProgress.remainingWait -= delta;
-        else
-            inProgress.advanced = true;
-        do {
-            if (inProgress.remainingWait > 0)
-                return true;
-            if (inProgress.currentIndex ==
-                inProgress.macro.output().parallels().size() - 1)
-                return false;
-            inProgress.currentIndex++;
-            ResolvedMacroParallel parallel = inProgress.currentParallel();
-            double wait = parallel.duration().toNanos() / 1e9;
-            inProgress.remainingWait =
-                    playElapsedParallels ? inProgress.remainingWait + wait : wait;
-            logger.debug("Executing macro parallel: " + parallel);
-            if (!parallel.moves().isEmpty())
-                executeParallel(inProgress, parallel);
-        } while (playElapsedParallels);
-        return true;
+        comboWatcher.resumeMutatedModeNotification();
     }
 
     /**
-     * The move of a key typed with a modifier key becomes the moves of the modifier key and
+     * Plays the moves that waited at a key of mousemaster for the end of a key event, and those
+     * that waited for the commands before them to end. A failed command stops its macro.
+     */
+    public void playWaitingMoves(boolean commandFailed) {
+        comboWatcher.suspendMutatedModeNotification();
+        List<SubmittedMacro> startedMacros = new ArrayList<>(startedMacrosSendingNothingToOs());
+        if (macroSendingToOs != null)
+            startedMacros.add(macroSendingToOs);
+        for (SubmittedMacro submittedMacro : startedMacros) {
+            if (submittedMacro.waitingForFirstSettleCapture())
+                continue;
+            if (submittedMacro.waitingForCommands) {
+                if (commandsRunning())
+                    continue;
+                submittedMacro.waitingForCommands = false;
+                if (commandFailed) {
+                    stop(submittedMacro);
+                    continue;
+                }
+            }
+            else if (submittedMacro.waitingMoves.isEmpty() ||
+                     !isMousemasterKeyMove(submittedMacro.waitingMoves.getFirst()))
+                continue;
+            playMoves(submittedMacro, submittedMacro.waitingMoves);
+        }
+        comboWatcher.resumeMutatedModeNotification();
+    }
+
+    /**
+     * A nudge of the wheel and a scan end on their own, and a position cycle or a wheel-to that
+     * waits for them goes on at their end. A move, a press and a wheel run until a stop: a macro
+     * does not wait for them.
+     */
+    private boolean commandsRunning() {
+        return hintManager.wheelNudging() || hintManager.waitingForUiElements();
+    }
+
+    private boolean isMousemasterKeyMove(ResolvedMacroMove move) {
+        return move instanceof ResolvedKeyMacroMove keyMove &&
+               keyMove.destination() == MacroMoveDestination.MOUSEMASTER &&
+               !comboWatcher.isVirtualKey(keyMove.key());
+    }
+
+    private boolean advance(SubmittedMacro submittedMacro, double delta,
+                            boolean playElapsedParallels) {
+        if (comboWatcher.waitingForJump() || submittedMacro.waitingForCommands ||
+            submittedMacro.waitingForFirstSettleCapture())
+            return true;
+        if (!submittedMacro.waitingMoves.isEmpty()) {
+            playMoves(submittedMacro, submittedMacro.waitingMoves);
+            // The wait of the parallel starts after its last move.
+            submittedMacro.advanced = true;
+            return !stopped(submittedMacro);
+        }
+        // Part of the first update's delta passed before the macro started: its first wait
+        // does not count it.
+        if (submittedMacro.advanced)
+            submittedMacro.remainingWait -= delta;
+        else
+            submittedMacro.advanced = true;
+        updateSettle(submittedMacro);
+        return playDueParallels(submittedMacro, playElapsedParallels);
+    }
+
+    private void updateSettle(SubmittedMacro submittedMacro) {
+        if (submittedMacro.currentIndex < 0 || !submittedMacro.currentParallel().settles() ||
+            submittedMacro.remainingWait <= 0)
+            return;
+        if (submittedMacro.screenSettle == null)
+            submittedMacro.screenSettle =
+                    new ScreenSettle(submittedMacro.firstSettleCapture == null ? null :
+                                     submittedMacro.firstSettleCapture.desktopCapture(),
+                                     clock.now(),
+                                     submittedMacro.currentParallel().minDuration());
+        hintManager.updateScreenSettle(submittedMacro.screenSettle);
+        if (submittedMacro.screenSettle.stillTime() != null)
+            submittedMacro.remainingWait = 0;
+    }
+
+    private static boolean settlesBeforeNextMoves(SubmittedMacro submittedMacro) {
+        List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
+        for (int index = submittedMacro.currentIndex; index < parallels.size(); index++) {
+            if (parallels.get(index).settles())
+                return true;
+            if (index + 1 < parallels.size() && !parallels.get(index + 1).moves().isEmpty())
+                return false;
+        }
+        return false;
+    }
+
+    /** Plays the parallel the wait was for, and returns false once there is none left. */
+    private boolean playDueParallels(SubmittedMacro submittedMacro, boolean playElapsedParallels) {
+        playingMacroNames.add(submittedMacro.macro.name());
+        boolean parallelLeft = true;
+        do {
+            if (submittedMacro.remainingWait > 0 || comboWatcher.waitingForJump())
+                break;
+            if (submittedMacro.currentIndex ==
+                submittedMacro.macro.output().parallels().size() - 1) {
+                parallelLeft = false;
+                break;
+            }
+            submittedMacro.currentIndex++;
+            ResolvedMacroParallel parallel = submittedMacro.currentParallel();
+            submittedMacro.screenSettle = null;
+            double wait = parallel.maxDuration().toNanos() / 1e9;
+            submittedMacro.remainingWait =
+                    playElapsedParallels ? submittedMacro.remainingWait + wait : wait;
+            logger.debug("Playing macro parallel: " + parallel);
+            List<ResolvedMacroMove> moves = expandTypedKeyMoves(parallel.moves());
+            if (!moves.isEmpty() && settlesBeforeNextMoves(submittedMacro))
+                submittedMacro.firstSettleCapture =
+                        new WaitCapture(hintManager.startScreenSettleCapture(), clock.now());
+            if (submittedMacro.waitingForFirstSettleCapture()) {
+                submittedMacro.waitingMoves = moves;
+                break;
+            }
+            playMoves(submittedMacro, moves);
+            if (stopped(submittedMacro)) {
+                parallelLeft = false;
+                break;
+            }
+            if (!submittedMacro.waitingMoves.isEmpty() || submittedMacro.waitingForCommands)
+                break;
+        } while (playElapsedParallels);
+        playingMacroNames.remove(submittedMacro.macro.name());
+        return parallelLeft;
+    }
+
+    /**
+     * The move of a key typed with modifier keys becomes the moves of the modifier keys and
      * of the modified key: +questionmark is +leftshift +/ on us-qwerty.
      */
     private List<ResolvedMacroMove> expandTypedKeyMoves(List<ResolvedMacroMove> moves) {
@@ -325,30 +586,73 @@ public class MacroPlayer {
                 expandedMoves.add(move);
                 continue;
             }
-            ResolvedKeyMacroMove modifierKeyMove = new ResolvedKeyMacroMove(
-                    modifiedKeyPress.modifierKeys().contains(Key.leftshift) ? Key.leftshift :
-                            Key.rightalt, keyMove.press(), MacroMoveDestination.OS);
+            List<ResolvedKeyMacroMove> modifierKeyMoves = new ArrayList<>();
+            for (Set<Key> modifierKeySet : modifiedKeyPress.modifierKeySets())
+                modifierKeyMoves.add(new ResolvedKeyMacroMove(
+                        modifierKeySet.contains(Key.leftshift) ? Key.leftshift : Key.rightalt,
+                        keyMove.press(), MacroMoveDestination.OS));
             ResolvedKeyMacroMove modifiedKeyMove = new ResolvedKeyMacroMove(
                     modifiedKeyPress.modifiedKey(), keyMove.press(), MacroMoveDestination.OS);
             if (keyMove.press()) {
-                expandedMoves.add(modifierKeyMove);
+                expandedMoves.addAll(modifierKeyMoves);
                 expandedMoves.add(modifiedKeyMove);
             }
             else {
                 expandedMoves.add(modifiedKeyMove);
-                expandedMoves.add(modifierKeyMove);
+                expandedMoves.addAll(modifierKeyMoves.reversed());
             }
         }
         return expandedMoves;
     }
 
-    private void executeParallel(MacroInProgress inProgress, ResolvedMacroParallel parallel) {
-        // Batch OS moves (key moves and string moves).
+    private boolean stopped(SubmittedMacro submittedMacro) {
+        return submittedMacro != macroSendingToOs &&
+               !macrosSendingNothingToOs.contains(submittedMacro);
+    }
+
+    private void playMoves(SubmittedMacro submittedMacro, List<ResolvedMacroMove> moves) {
+        submittedMacro.waitingMoves = List.of();
+        // A tap that replaces a press goes in one SendInput.
         List<ResolvedMacroMove> osMoves = new ArrayList<>();
-        for (ResolvedMacroMove move : expandTypedKeyMoves(parallel.moves())) {
+        boolean osMovesSent = false;
+        for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
+            ResolvedMacroMove move = moves.get(moveIndex);
+            // As a key of the keyboard, a key waits for the moves to the OS of another macro.
+            if (isMousemasterKeyMove(move) &&
+                (keyboardManager.waitingForHints() || keyboardManager.handlingKeyEvent() ||
+                 comboWatcher.waitingForJump() ||
+                 keyboardManager.registerPlayWaitingForScan() ||
+                 submittedMacro != macroSendingToOs && osMovesWaiting())) {
+                if (!osMoves.isEmpty())
+                    sendPlayedMovesToOs(osMoves);
+                submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
+                return;
+            }
+            if (move.destination() == MacroMoveDestination.OS &&
+                (comboWatcher.waitingForJump() || osMovesSent || !osMoves.isEmpty())) {
+                if (!osMoves.isEmpty())
+                    sendPlayedMovesToOs(osMoves);
+                submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
+                return;
+            }
             switch (move) {
                 case StringMacroMove stringMove -> {
                     osMoves.add(stringMove);
+                }
+                case CommandMacroMove commandMove -> {
+                    if (!osMoves.isEmpty()) {
+                        sendPlayedMovesToOs(osMoves);
+                        osMoves.clear();
+                        osMovesSent = true;
+                    }
+                    if (!comboWatcher.runMacroCommand(commandMove.command(),
+                            submittedMacro.comboCompletingKeyEvent))
+                        stop(submittedMacro);
+                    else if (commandsRunning()) {
+                        submittedMacro.waitingForCommands = true;
+                        submittedMacro.waitingMoves = moves.subList(moveIndex + 1, moves.size());
+                        return;
+                    }
                 }
                 case ResolvedKeyMacroMove keyMove -> {
                     if (keyMove.destination() == MacroMoveDestination.OS) {
@@ -377,7 +681,7 @@ public class MacroPlayer {
                             // Macro-press is noop if user already has the key pressed at OS level.
                             // Not noop if a macro released the key since the user's not-eaten press.
                             boolean macroPressIsNoop =
-                                    keyboardManager.isPressedKeyNotEaten(keyMove.key()) &&
+                                    keyboardManager.osHasPress(keyMove.key()) &&
                                     !macroReleasedKeys.contains(keyMove.key());
                             macroReleasedKeys.remove(keyMove.key());
                             if (!macroPressIsNoop &&
@@ -402,7 +706,7 @@ public class MacroPlayer {
                             // keysPressedByMacro is kept in sync by keyReleasedNotEaten().
                             boolean macroReleaseIsNoop =
                                     !keysPressedByMacro.contains(keyMove.key()) &&
-                                    !keyboardManager.isPressedKeyNotEaten(keyMove.key());
+                                    !keyboardManager.osHasPress(keyMove.key());
                             keysPressedByMacro.remove(keyMove.key());
                             if (!macroReleaseIsNoop) {
                                 osMoves.add(keyMove);
@@ -411,30 +715,39 @@ public class MacroPlayer {
                         }
                     }
                     else {
-                        // Flush any pending OS moves before sending to ComboWatcher.
+                        // Flush any pending OS moves before sending to mousemaster.
                         if (!osMoves.isEmpty()) {
-                            keyboard.sendInputMoves(osMoves, true);
+                            sendPlayedMovesToOs(osMoves);
                             osMoves.clear();
+                            osMovesSent = true;
                         }
-                        if (keyMove.press())
-                            inProgress.comboWatcherPressedKeys.add(keyMove.key());
-                        else
-                            inProgress.comboWatcherPressedKeys.remove(keyMove.key());
                         KeyEvent event = keyMove.press()
                                 ? new PressKeyEvent(clock.now(), keyMove.key())
                                 : new ReleaseKeyEvent(clock.now(), keyMove.key());
-                        comboWatcher.keyEvent(event);
-                        if (inProgress != macroInProgress &&
-                            !virtualKeyMacrosInProgress.contains(inProgress))
+                        playMousemasterKeyEvent(event);
+                        // A press that stops its macro is released once it is processed.
+                        if (stopped(submittedMacro)) {
+                            if (keyMove.press())
+                                playMousemasterKeyEvent(
+                                        new ReleaseKeyEvent(clock.now(), keyMove.key()));
                             return;
+                        }
+                        if (keyMove.press())
+                            submittedMacro.mousemasterPressedKeys.add(keyMove.key());
+                        else
+                            submittedMacro.mousemasterPressedKeys.remove(keyMove.key());
                     }
                 }
             }
+            if (stopped(submittedMacro))
+                return;
         }
         // Flush remaining OS moves.
         if (!osMoves.isEmpty()) {
-            keyboard.sendInputMoves(osMoves, true);
+            sendPlayedMovesToOs(osMoves);
         }
+        if (!osMovesLeft(submittedMacro))
+            sendDeferredKeyEventsForOs(submittedMacro);
     }
 
 }

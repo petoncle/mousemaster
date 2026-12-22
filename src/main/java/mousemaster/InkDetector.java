@@ -2,6 +2,8 @@ package mousemaster;
 
 import java.util.stream.IntStream;
 
+import static mousemaster.platform.DesktopCapture.bytesPerPixel;
+
 /**
  * Content against background: a channel far enough from the median of a window around it,
  * that median kept as the window slides after Huang, Yang and Tang. Per channel, so a
@@ -28,48 +30,98 @@ public class InkDetector {
     public static long[] ink(byte[] rgb, int width, int height) {
         int words = Dilation.words(width);
         long[] ink = new long[words * height];
-        byte[] backgrounds = new byte[rgb.length];
-        IntStream.range(0, (height + backgroundRows - 1) / backgroundRows)
-                 .parallel().forEach(band -> {
+        int bandCount = (height + backgroundRows - 1) / backgroundRows;
+        byte[] backgrounds = new byte[bandCount * width * bytesPerPixel];
+        long[] slideChanges = slideChanges(rgb, width, height);
+        IntStream.range(0, bandCount).parallel().forEach(band -> {
             int y = band * backgroundRows;
             int top = Math.max(0, y - backgroundRadius);
             int bottom = Math.min(height - 1, y + backgroundRadius);
             Background[] backgroundByChannel =
                     {new Background(), new Background(), new Background()};
+            long[] windowSlideChanges = new long[words];
+            for (int windowY = top; windowY <= bottom; windowY += backgroundStep)
+                for (int word = 0; word < words; word++)
+                    windowSlideChanges[word] |=
+                            slideChanges[windowY / backgroundStep * words + word];
             for (int x = 0; x <= Math.min(width - 1, backgroundRadius); x++)
                 for (int windowY = top; windowY <= bottom; windowY += backgroundStep)
-                    count(backgroundByChannel, rgb, (windowY * width + x) * 3, 1);
+                    count(backgroundByChannel, rgb, (windowY * width + x) * bytesPerPixel, 1);
             for (int x = 0; x < width; x++) {
-                for (int channel = 0; channel < 3; channel++) {
+                for (int channel = 0; channel < bytesPerPixel; channel++) {
                     int median = backgroundByChannel[channel].median();
+                    backgrounds[(band * width + x) * bytesPerPixel + channel] = (byte) median;
                     for (int row = y; row < Math.min(height, y + backgroundRows);
                          row++) {
-                        int shared = row * width + x;
-                        backgrounds[shared * 3 + channel] = (byte) median;
-                        if (Math.abs((rgb[shared * 3 + channel] & 0xff) - value(median)) >
-                            inkThreshold)
+                        if (Math.abs((rgb[(row * width + x) * bytesPerPixel + channel] & 0xff) -
+                                     value(median)) > inkThreshold)
                             Dilation.set(ink, words, x, row);
                     }
                 }
                 int leaving = x - backgroundRadius;
                 int entering = x + backgroundRadius + 1;
+                if (leaving >= 0 && entering < width) {
+                    if (Dilation.isSet(windowSlideChanges, words, x, 0))
+                        for (int windowY = top; windowY <= bottom; windowY += backgroundStep)
+                            if (Dilation.isSet(slideChanges, words, x,
+                                    windowY / backgroundStep))
+                                slide(backgroundByChannel, rgb,
+                                        (windowY * width + leaving) * bytesPerPixel,
+                                        (windowY * width + entering) * bytesPerPixel);
+                    continue;
+                }
                 for (int windowY = top; windowY <= bottom; windowY += backgroundStep) {
                     if (leaving >= 0)
-                        count(backgroundByChannel, rgb, (windowY * width + leaving) * 3,
-                                -1);
+                        count(backgroundByChannel, rgb,
+                                (windowY * width + leaving) * bytesPerPixel, -1);
                     if (entering < width)
-                        count(backgroundByChannel, rgb, (windowY * width + entering) * 3,
-                                1);
+                        count(backgroundByChannel, rgb,
+                                (windowY * width + entering) * bytesPerPixel, 1);
                 }
             }
         });
-        addBackgroundEdges(backgrounds, width, height, ink);
+        addBackgroundEdges(backgrounds, bandCount, width, height, ink);
         return ink;
+    }
+
+    /** A mask of the rows that the windows take. A bit marks each column where the window, sliding
+     *  to the next column, changes a level of the row. Without the bit, the slide keeps the counts
+     *  of the row. */
+    private static long[] slideChanges(byte[] rgb, int width, int height) {
+        int words = Dilation.words(width);
+        int windowRowCount = (height + backgroundStep - 1) / backgroundStep;
+        long[] slideChanges = new long[windowRowCount * words];
+        IntStream.range(0, windowRowCount).parallel().forEach(windowRow -> {
+            for (int x = backgroundRadius; x + backgroundRadius + 1 < width; x++) {
+                int leavingIndex = (windowRow * backgroundStep * width + x - backgroundRadius) *
+                                   bytesPerPixel;
+                int enteringIndex = leavingIndex + (2 * backgroundRadius + 1) * bytesPerPixel;
+                for (int channel = 0; channel < bytesPerPixel; channel++)
+                    if (level(rgb[leavingIndex + channel]) !=
+                        level(rgb[enteringIndex + channel])) {
+                        Dilation.set(slideChanges, words, x, windowRow);
+                        break;
+                    }
+            }
+        });
+        return slideChanges;
+    }
+
+    /** Moves the window off the leaving pixel and onto the entering pixel of a row, at their
+     *  indexes in rgb. */
+    private static void slide(Background[] backgroundByChannel, byte[] rgb, int leavingIndex,
+                              int enteringIndex) {
+        for (int channel = 0; channel < bytesPerPixel; channel++) {
+            int leavingLevel = level(rgb[leavingIndex + channel]);
+            int enteringLevel = level(rgb[enteringIndex + channel]);
+            if (leavingLevel != enteringLevel)
+                backgroundByChannel[channel].replace(leavingLevel, enteringLevel);
+        }
     }
 
     private static void count(Background[] backgroundByChannel, byte[] rgb, int pixel,
                               int delta) {
-        for (int channel = 0; channel < 3; channel++)
+        for (int channel = 0; channel < bytesPerPixel; channel++)
             backgroundByChannel[channel].count(level(rgb[pixel + channel]), delta);
     }
 
@@ -80,6 +132,15 @@ public class InkDetector {
         private int median;
         private int below;
         private int count;
+
+        private void replace(int leavingLevel, int enteringLevel) {
+            histogram[leavingLevel]--;
+            histogram[enteringLevel]++;
+            if (leavingLevel < median)
+                below--;
+            if (enteringLevel < median)
+                below++;
+        }
 
         private void count(int level, int delta) {
             histogram[level] += delta;
@@ -105,25 +166,35 @@ public class InkDetector {
         return (level * 256 + 128) / channelLevels;
     }
 
-    private static void addBackgroundEdges(byte[] backgrounds, int width, int height,
-                                           long[] ink) {
+    /** The rows of a band share its background: only its last row can have another
+     *  background below it. */
+    private static void addBackgroundEdges(byte[] backgrounds, int bandCount, int width,
+                                           int height, long[] ink) {
         int step = inkThreshold * channelLevels / 256;
         int words = Dilation.words(width);
-        IntStream.range(0, height).parallel().forEach(y -> {
+        IntStream.range(0, bandCount).parallel().forEach(band -> {
+            int bandTop = band * backgroundRows;
+            int bandEnd = Math.min(height, bandTop + backgroundRows);
             for (int x = 0; x < width; x++) {
-                int pixel = y * width + x;
-                if (!Dilation.isSet(ink, words, x, y) &&
-                    (x + 1 < width && changes(backgrounds, pixel, pixel + 1, step) ||
-                     y + 1 < height && changes(backgrounds, pixel, pixel + width, step)))
-                    Dilation.set(ink, words, x, y);
+                int backgroundIndex = band * width + x;
+                boolean changesRight = x + 1 < width &&
+                                       changes(backgrounds, backgroundIndex,
+                                               backgroundIndex + 1, step);
+                boolean changesBelow = band + 1 < bandCount &&
+                                       changes(backgrounds, backgroundIndex,
+                                               backgroundIndex + width, step);
+                for (int y = bandTop; y < bandEnd; y++)
+                    if (changesRight || changesBelow && y == bandEnd - 1)
+                        Dilation.set(ink, words, x, y);
             }
         });
     }
 
-    private static boolean changes(byte[] backgrounds, int pixel, int neighbor, int step) {
-        for (int channel = 0; channel < 3; channel++)
-            if (Math.abs(backgrounds[pixel * 3 + channel] -
-                         backgrounds[neighbor * 3 + channel]) > step)
+    private static boolean changes(byte[] backgrounds, int backgroundIndex,
+                                   int neighborBackgroundIndex, int step) {
+        for (int channel = 0; channel < bytesPerPixel; channel++)
+            if (Math.abs(backgrounds[backgroundIndex * bytesPerPixel + channel] -
+                         backgrounds[neighborBackgroundIndex * bytesPerPixel + channel]) > step)
                 return true;
         return false;
     }

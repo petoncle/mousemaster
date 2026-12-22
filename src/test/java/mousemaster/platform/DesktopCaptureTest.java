@@ -3,6 +3,8 @@ package mousemaster.platform;
 import mousemaster.Rectangle;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -20,17 +22,17 @@ class DesktopCaptureTest {
     }
 
     /** Each scaled pixel is the floor of the average of its source block. */
-    private static byte[] averagedRgb(byte[] bgra, Rectangle bounds, int scaledWidth,
+    private static byte[] averagedRgb(byte[] bgra, Rectangle captureRectangle, int scaledWidth,
                                       int scaledHeight) {
         byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
         for (int scaledY = 0; scaledY < scaledHeight; scaledY++) {
-            int fromY = bounds.y() + scaledY * bounds.height() / scaledHeight;
-            int toY = Math.max(fromY + 1,
-                    bounds.y() + (scaledY + 1) * bounds.height() / scaledHeight);
+            int fromY = captureRectangle.y() + scaledY * captureRectangle.height() / scaledHeight;
+            int toY = Math.max(fromY + 1, captureRectangle.y() +
+                    (scaledY + 1) * captureRectangle.height() / scaledHeight);
             for (int scaledX = 0; scaledX < scaledWidth; scaledX++) {
-                int fromX = bounds.x() + scaledX * bounds.width() / scaledWidth;
-                int toX = Math.max(fromX + 1,
-                        bounds.x() + (scaledX + 1) * bounds.width() / scaledWidth);
+                int fromX = captureRectangle.x() + scaledX * captureRectangle.width() / scaledWidth;
+                int toX = Math.max(fromX + 1, captureRectangle.x() +
+                        (scaledX + 1) * captureRectangle.width() / scaledWidth);
                 int[] sums = new int[3];
                 for (int y = fromY; y < toY; y++)
                     for (int x = fromX; x < toX; x++)
@@ -45,14 +47,15 @@ class DesktopCaptureTest {
         return rgb;
     }
 
-    private static void assertAveraged(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    private static void assertAveraged(Rectangle captureRectangle, int scaledWidth,
+                                       int scaledHeight) {
         byte[] bgra = frame();
-        assertArrayEquals(averagedRgb(bgra, bounds, scaledWidth, scaledHeight),
+        assertArrayEquals(averagedRgb(bgra, captureRectangle, scaledWidth, scaledHeight),
                 DesktopCapture.boxDownscaledRgb((x, width, fromY, toY, band) -> {
                     for (int y = fromY; y < toY; y++)
                         System.arraycopy(bgra, y * rowPitch + x * 4, band,
                                 (y - fromY) * width * 4, width * 4);
-                }, bounds, scaledWidth, scaledHeight));
+                }, captureRectangle, scaledWidth, scaledHeight));
     }
 
     @Test
@@ -73,5 +76,16 @@ class DesktopCaptureTest {
     @Test
     void moreScaledPixelsThanSourcePixels() {
         assertAveraged(new Rectangle(3, 2, 5, 4), 12, 9);
+    }
+
+    @Test
+    void aCaptureWithBlackOutsideRectanglesKeepsEachScaledPixelThatOneOverlaps() {
+        byte[] rgb = new byte[4 * 2 * DesktopCapture.bytesPerPixel];
+        Arrays.fill(rgb, (byte) 7);
+        DesktopCapture capture = new DesktopCapture(new Rectangle(10, 20, 8, 4), rgb, 4, 2);
+        byte[] keptRgb = {0, 0, 0, 7, 7, 7, 7, 7, 7, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0, 7, 7, 7, 0, 0, 0};
+        assertArrayEquals(keptRgb, capture.withBlackOutside(List.of(
+                new Rectangle(13, 20, 2, 2), new Rectangle(14, 22, 2, 2))).scaledRgb());
     }
 }

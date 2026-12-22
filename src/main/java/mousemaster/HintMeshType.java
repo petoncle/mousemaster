@@ -3,12 +3,14 @@ package mousemaster;
 import mousemaster.HintGridShape.HintGridShapeBuilder;
 import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
 
+import java.util.Locale;
 import java.util.function.Function;
 
 public record HintMeshType(HintMeshTypeType type, Area area,
                            ScreenFilterMap<HintGridShape> gridShapeByFilter,
                            UiHintOrder order, LabelLength labelLength, int density,
-                           double minSize, String positionHistoryName) {
+                           double minSize, OcrUnit unit, BoxCenter boxCenter, Locale language,
+                           OcrEngine engine, String positionHistoryName) {
 
     public HintGridShape shape(ScreenFilter filter) {
         HintGridShape shape = gridShapeByFilter.get(filter);
@@ -20,7 +22,29 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
     public enum HintMeshTypeType {
 
-        GRID, POSITION_HISTORY, UI_ACCESSIBILITY, UI_VISION
+        GRID, POSITION_HISTORY, UI_ACCESSIBILITY, UI_VISION, UI_OCR;
+
+        public boolean isUiHint() {
+            return this == UI_ACCESSIBILITY || this == UI_VISION || this == UI_OCR;
+        }
+
+    }
+
+    public enum OcrUnit {
+
+        CHARACTER, WORD, LONG_WORD, LINE, BLOCK
+
+    }
+
+    public enum BoxCenter {
+
+        CELL_CENTER, NEXT_CHARACTER
+
+    }
+
+    public enum OcrEngine {
+
+        ACCURATE, FAST
 
     }
 
@@ -31,7 +55,8 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         public HintMeshType apply(HintMeshType hintMeshType) {
             return new HintMeshType(type, hintMeshType.area, hintMeshType.gridShapeByFilter,
                     hintMeshType.order, hintMeshType.labelLength, hintMeshType.density,
-                    hintMeshType.minSize,
+                    hintMeshType.minSize, hintMeshType.unit, hintMeshType.boxCenter,
+                    hintMeshType.language, hintMeshType.engine,
                     positionHistoryName == null ? hintMeshType.positionHistoryName :
                             positionHistoryName);
         }
@@ -47,6 +72,10 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         private LabelLength labelLength;
         private Integer visionDensity;
         private Double visionMinSize;
+        private OcrUnit ocrUnit;
+        private BoxCenter boxCenter;
+        private Locale ocrLanguage;
+        private OcrEngine ocrEngine;
         private String positionHistoryName;
         private final ScreenFilterMapBuilder<HintGridShapeBuilder, HintGridShape>
                 gridShapeByFilter;
@@ -78,6 +107,42 @@ public record HintMeshType(HintMeshTypeType type, Area area,
 
         public HintMeshTypeBuilder visionMinSize(Double visionMinSize) {
             this.visionMinSize = visionMinSize;
+            return this;
+        }
+
+        public OcrUnit ocrUnit() {
+            return ocrUnit;
+        }
+
+        public HintMeshTypeBuilder ocrUnit(OcrUnit ocrUnit) {
+            this.ocrUnit = ocrUnit;
+            return this;
+        }
+
+        public BoxCenter boxCenter() {
+            return boxCenter;
+        }
+
+        public HintMeshTypeBuilder boxCenter(BoxCenter boxCenter) {
+            this.boxCenter = boxCenter;
+            return this;
+        }
+
+        public Locale ocrLanguage() {
+            return ocrLanguage;
+        }
+
+        public HintMeshTypeBuilder ocrLanguage(Locale ocrLanguage) {
+            this.ocrLanguage = ocrLanguage;
+            return this;
+        }
+
+        public OcrEngine ocrEngine() {
+            return ocrEngine;
+        }
+
+        public HintMeshTypeBuilder ocrEngine(OcrEngine ocrEngine) {
+            this.ocrEngine = ocrEngine;
             return this;
         }
 
@@ -123,9 +188,16 @@ public record HintMeshType(HintMeshTypeType type, Area area,
         }
 
         public HintMeshType build() {
+            if (uiOrder == UiHintOrder.READING && type != HintMeshTypeType.UI_OCR)
+                throw new IllegalArgumentException("Invalid overlay.ui-order=reading: " +
+                                                   "only a ui-ocr overlay has a reading order");
+            if (boxCenter == BoxCenter.NEXT_CHARACTER && type != HintMeshTypeType.UI_OCR)
+                throw new IllegalArgumentException("Invalid overlay.box-center=next-character: " +
+                                                   "only a ui-ocr overlay has characters");
             return new HintMeshType(type, area.build(),
                     gridShapeByFilter.build(HintGridShapeBuilder::build), uiOrder,
-                    labelLength, visionDensity, visionMinSize, positionHistoryName);
+                    labelLength, visionDensity, visionMinSize, ocrUnit, boxCenter,
+                    ocrLanguage, ocrEngine, positionHistoryName);
         }
     }
 

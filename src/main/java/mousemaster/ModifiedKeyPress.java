@@ -1,10 +1,11 @@
 package mousemaster;
 
+import java.util.List;
 import java.util.Set;
 
 /**
- * Pressing the modified key while one of the modifier keys is held types the typed key: on
+ * Pressing the modified key while a key of each modifier key set is held types the typed key: on
  * us-qwerty, / with leftshift or rightshift types ?.
  */
-public record ModifiedKeyPress(Key modifiedKey, Set<Key> modifierKeys, Key typedKey) {
+public record ModifiedKeyPress(Key modifiedKey, List<Set<Key>> modifierKeySets, Key typedKey) {
 }

@@ -76,6 +76,7 @@ public class KeyRedactor {
                     new ResolvedKeyMacroMove(key(keyMove.key()), keyMove.press(),
                             keyMove.destination());
             case StringMacroMove stringMove -> stringMove;
+            case CommandMacroMove commandMove -> commandMove;
         };
     }
 

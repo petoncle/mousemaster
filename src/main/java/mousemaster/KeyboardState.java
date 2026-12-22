@@ -1,5 +1,7 @@
 package mousemaster;
 
+import java.util.Set;
+
 public class KeyboardState {
 
     private final KeyboardManager keyboardManager;
@@ -19,5 +21,13 @@ public class KeyboardState {
 
     public boolean pollUnhandledKeyJustPressedInCurrentMode() {
         return keyboardManager.pollUnhandledKeyJustPressedInCurrentMode();
+    }
+
+    public Set<String> recordingRegisterNames() {
+        return keyboardManager.recordingRegisterNames();
+    }
+
+    public boolean registerPlayRunning() {
+        return keyboardManager.registerPlayRunning();
     }
 }

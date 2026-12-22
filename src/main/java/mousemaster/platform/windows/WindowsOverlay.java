@@ -11,6 +11,10 @@ import io.qt.widgets.QApplication;
 import mousemaster.*;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.windows.WindowsIndicatorLoop.IndicatorDraw;
+import mousemaster.platform.windows.WindowsIndicatorLoop.IndicatorWindowChange;
+import mousemaster.platform.windows.WindowsIndicatorLoop.PendingShow;
+import mousemaster.platform.DesktopChanges;
 import mousemaster.qt.*;
 import mousemaster.renderer.*;
 import org.slf4j.Logger;
@@ -18,7 +22,8 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.*;
-import java.util.stream.IntStream;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.nio.ByteBuffer;
 
 public class WindowsOverlay implements Overlay {
@@ -28,35 +33,22 @@ public class WindowsOverlay implements Overlay {
     private static final Duration ZOOM_IDLE_RELEASE = Duration.ofSeconds(30);
 
     private final WindowsMouseController mouse;
-    private IndicatorRenderer followingIndicatorRenderer;
-    private final List<IndicatorRenderer> followingIndicatorRenderers = new ArrayList<>();
-    private final List<WindowsLayeredWindow> followingIndicatorWindows = new ArrayList<>();
-    private final List<IndicatorRenderer> anchoredIndicatorRenderers = new ArrayList<>();
-    private final List<WindowsLayeredWindow> anchoredIndicatorWindows = new ArrayList<>();
+    private final WindowOrder windowOrder = new WindowOrder();
+    private final WindowsIndicatorLoop indicatorLoop;
     private final List<WindowsLayeredWindow> hintMeshLayeredWindows = new ArrayList<>();
     private final Set<TransparentWindow> hintMeshWindowsShowingNothing = new HashSet<>();
     private final Map<TransparentWindow, Double> opacityByInvisibleHintMeshWindow =
             new HashMap<>();
-    private List<WindowsLayeredWindow> unsentLayeredWindows = List.of();
-    /** After a mode change, the hint mesh layered windows go out with the indicator, drawn
-     *  last. */
+    private List<WindowsLayeredWindow> layeredWindowsToShow = List.of();
+    private PendingShow pendingShow;
+    private IndicatorWindowChange indicatorWindowChange;
+    /** After a mode change, the hint mesh layered windows show with the indicator, which
+     *  draws last. */
     private boolean indicatorDrawPending;
-    private final Map<IndicatorLayerCopyKey, IndicatorRenderer>
-            anchoredIndicatorRendererByCopyKey = new LinkedHashMap<>();
-    private Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey = Map.of();
-    private List<IndicatorRenderer.WindowLayerGroup> currentWindowLayerGroups = List.of();
-    private List<WindowsLayeredWindow> indicatorWindowsAboveOverlay = List.of();
-    private List<WindowsLayeredWindow> indicatorWindowsBelowOverlay = List.of();
-    private Map<WindowsLayeredWindow, Set<String>> layerNamesByIndicatorWindow = Map.of();
-    private boolean compositorWaitPending;
-    private boolean indicatorIsCursor;
+    private boolean dwmFlushNeeded;
+    private boolean dwmFlushed;
     private boolean indicatorExcludedFromCapture;
     private boolean hintMeshExcludedFromCapture;
-    private IndicatorConfiguration currentCursorIndicator;
-    private double currentCursorScale;
-    private boolean currentIncludeOriginalCursor;
-    private boolean currentCursorAnimating;
-    private boolean mousePositionMissing;
     /** Owns no QWidget, so it can be created eagerly (no QtJambi native-load ordering). */
     private final HintMeshRenderer hintMeshRenderer;
     private WinDef.HWND zoomHwnd;
@@ -64,8 +56,20 @@ public class WindowsOverlay implements Overlay {
     private WindowsZoomRenderer zoomRenderer;
     /** Reused across vision captures; created on first use. */
     private final List<WindowsDesktopFrameCapture> desktopCaptures = new ArrayList<>();
+    private final List<PendingCapture> pendingCaptures = new ArrayList<>();
+    /** Two capture intervals of the screen waits: their captures keep capturing true, since each
+     *  change of the capture exclusion makes the windows flicker. */
+    private static final Duration capturingEndDelay =
+            StillScreenWait.captureInterval.multipliedBy(2);
+    private long lastCaptureStartNanos;
+    private boolean capturing;
+    private boolean desktopWatched;
+    private final DesktopChanges desktopChanges = new DesktopChanges();
     private WindowsDesktopDuplication zoomDuplication;
     private Zoom currentZoom;
+    /** The position the mouse position listeners got last: a zoom on the mouse is computed
+     *  at it. */
+    private WinDef.POINT mousePosition;
     private boolean zoomWindowShowing;
     private double zoomIdleTimer;
     private double zoomFrameWait;
@@ -73,6 +77,7 @@ public class WindowsOverlay implements Overlay {
 
     public WindowsOverlay(WindowsMouseController mouse) {
         this.mouse = mouse;
+        indicatorLoop = new WindowsIndicatorLoop(mouse, windowOrder);
         hintMeshRenderer = new HintMeshRenderer(this::createStyledHintMeshWindow,
                 this::createHintMeshLayeredWindow, this::hintMeshEndAnimationEndedCallback);
     }
@@ -89,17 +94,24 @@ public class WindowsOverlay implements Overlay {
     }
 
     private void hintMeshEndAnimationEndedCallback() {
-        hideHintMesh();
+        hideHintMesh(true);
     }
 
     @Override
     public void runPendingHintMeshWork() {
         hintMeshRenderer.runPendingWork();
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
     public void update(double delta) {
+        completeDoneCaptures();
+        if (capturing && pendingCaptures.isEmpty() &&
+            System.nanoTime() - lastCaptureStartNanos >= capturingEndDelay.toNanos()) {
+            capturing = false;
+            if (currentZoom == null)
+                updateCaptureExclusions();
+        }
         hintMeshRenderer.update(delta);
         indicatorDrawPending = false;
         runPendingHintMeshWork();
@@ -146,7 +158,7 @@ public class WindowsOverlay implements Overlay {
             // screen would show what it last held, the final frame of the previous zoom.
             Dwmapi.INSTANCE.DwmFlush();
             setWindowCloaked(zoomHwnd, false);
-            setWindowTopmost(zoomHwnd);
+            WindowOrder.setWindowTopmost(zoomHwnd);
             setTopmost();
         }
     }
@@ -160,13 +172,111 @@ public class WindowsOverlay implements Overlay {
     public Rectangle activeWindowRectangle() {
         WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
         // https://stackoverflow.com/a/65605845
-        WinDef.RECT excludeShadow = windowRectExcludingShadow(foregroundWindow);
-        Rectangle window = new Rectangle(excludeShadow.left, excludeShadow.top,
-                excludeShadow.right - excludeShadow.left,
-                excludeShadow.bottom - excludeShadow.top);
-        if (window.isEmpty())
+        Rectangle windowRectangle = rectangle(windowRectExcludingShadow(foregroundWindow));
+        if (windowRectangle.isEmpty())
             return WindowsScreen.findActiveScreen(mouse.findMousePosition()).rectangle();
-        return window;
+        return windowRectangle;
+    }
+
+    @Override
+    public List<Rectangle> activeWindowPopupRectangles() {
+        WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
+        if (foregroundWindow == null)
+            return List.of();
+        return popups(foregroundWindow).stream()
+                                       .map(popup -> rectangle(windowRectExcludingShadow(popup)))
+                                       // A visible popup can have no size.
+                                       .filter(rectangle -> !rectangle.isEmpty())
+                                       .toList();
+    }
+
+    /**
+     * A menu is a window of the thread of its window. Chromium- and Gecko-based browsers share a
+     * UI thread across their windows: a popup that the window does not own, on a monitor that
+     * the window does not cover, is one of another browser window.
+     */
+    static List<WinDef.HWND> popups(WinDef.HWND window) {
+        int threadId = User32.INSTANCE.GetWindowThreadProcessId(window, null);
+        long windowKey = Pointer.nativeValue(window.getPointer());
+        Set<Long> windowMonitors = monitorsIntersectingWindow(window);
+        List<WinDef.HWND> popups = new ArrayList<>();
+        ExtendedUser32.INSTANCE.EnumThreadWindows(threadId, (hwnd, data) -> {
+            if (Pointer.nativeValue(hwnd.getPointer()) != windowKey &&
+                User32.INSTANCE.IsWindowVisible(hwnd) &&
+                isPopupOf(hwnd, windowKey, windowMonitors))
+                popups.add(hwnd);
+            return true;
+        }, null);
+        return popups;
+    }
+
+    private static Set<Long> monitorsIntersectingWindow(WinDef.HWND hwnd) {
+        // GetWindowRect includes the invisible resize border, which for a maximized window
+        // hangs over the neighboring monitors.
+        WinDef.RECT windowRect = windowRectExcludingShadow(hwnd);
+        Set<Long> monitors = new HashSet<>();
+        User32.INSTANCE.EnumDisplayMonitors(null, windowRect,
+                (hMonitor, hdcMonitor, lprcMonitor, dwData) -> {
+                    monitors.add(Pointer.nativeValue(hMonitor.getPointer()));
+                    return 1;
+                }, null);
+        return monitors;
+    }
+
+    private static boolean isPopupOf(WinDef.HWND hwnd, long windowKey,
+                                     Set<Long> windowMonitors) {
+        // Another browser window is not a popup.
+        if ((User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_STYLE) &
+             WinUser.WS_POPUP) == 0)
+            return false;
+        // Owned popups (menus, dropdowns, dialogs anchored to the focused window)
+        // are kept regardless of which monitor they land on.
+        WinDef.HWND owner = User32.INSTANCE.GetWindow(hwnd, new WinDef.DWORD(User32.GW_OWNER));
+        if (owner != null &&
+            Pointer.nativeValue(owner.getPointer()) == windowKey)
+            return true;
+        WinDef.RECT rect = new WinDef.RECT();
+        if (!User32.INSTANCE.GetWindowRect(hwnd, rect))
+            return false;
+        WinUser.HMONITOR monitor = User32.INSTANCE.MonitorFromRect(rect,
+                WinUser.MONITOR_DEFAULTTONULL);
+        if (monitor == null)
+            return false;
+        return windowMonitors.contains(Pointer.nativeValue(monitor.getPointer()));
+    }
+
+    static Rectangle rectangle(WinDef.RECT rect) {
+        return new Rectangle(rect.left, rect.top, rect.right - rect.left,
+                rect.bottom - rect.top);
+    }
+
+    /** Windows 11 rounds a window that is neither maximized nor snapped: 8, or 4 for small
+     *  corners. By default, a window with no caption and no sizing border, as in full screen,
+     *  has square corners. Windows 10 has no corner preference. */
+    @Override
+    public double activeWindowCornerRadius() {
+        WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
+        IntByReference cornerPreference = new IntByReference();
+        if (foregroundWindow == null ||
+            Dwmapi.INSTANCE.DwmGetWindowAttribute(foregroundWindow,
+                    Dwmapi.DWMWA_WINDOW_CORNER_PREFERENCE, cornerPreference, 4) != 0 ||
+            ExtendedUser32.INSTANCE.IsZoomed(foregroundWindow) ||
+            ExtendedUser32.INSTANCE.IsWindowArranged(foregroundWindow))
+            return 0;
+        int style = User32.INSTANCE.GetWindowLong(foregroundWindow, WinUser.GWL_STYLE);
+        return switch (cornerPreference.getValue()) {
+            case Dwmapi.DWMWCP_DONOTROUND -> 0;
+            case Dwmapi.DWMWCP_ROUND -> 8;
+            case Dwmapi.DWMWCP_ROUNDSMALL -> 4;
+            default -> (style & WinUser.WS_CAPTION) == WinUser.WS_CAPTION ||
+                       (style & WinUser.WS_THICKFRAME) != 0 ? 8 : 0;
+        };
+    }
+
+    @Override
+    public long activeWindowId() {
+        WinDef.HWND foregroundWindow = User32.INSTANCE.GetForegroundWindow();
+        return foregroundWindow == null ? 0 : Pointer.nativeValue(foregroundWindow.getPointer());
     }
 
     static WinDef.RECT windowRectExcludingShadow(WinDef.HWND hwnd) {
@@ -187,57 +297,10 @@ public class WindowsOverlay implements Overlay {
     }
 
     private void enforceTopmost() {
-        List<WinDef.HWND> hwnds = new ArrayList<>();
-        // First in the hwnds list means drawn on top.
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindowsAboveOverlay)
-            hwnds.add(indicatorWindow.hwnd());
-        hwnds.addAll(hintMeshHwnds());
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindowsBelowOverlay)
-            hwnds.add(indicatorWindow.hwnd());
-        if (zoomHwnd != null)
-            hwnds.add(zoomHwnd);
         for (WinDef.HWND hwnd : hintMeshHwnds())
             setWindowCloaked(hwnd, !hintMeshRenderer.showing());
-        if (hwnds.isEmpty())
-            return;
-        if (currentZoom != null) {
-            // During zoom, use relative positioning to maintain z-order.
-            // Avoid SetWindowPos(hwnd, HWND_TOPMOST) which causes a DWM
-            // recomposition glitch visible as a brief indicator flicker.
-            for (int i = 1; i < hwnds.size(); i++)
-                User32.INSTANCE.SetWindowPos(hwnds.get(i), hwnds.get(i - 1),
-                        0, 0, 0, 0,
-                        WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE | WinUser.SWP_NOACTIVATE);
-            return;
-        }
-        setWindowTopmost(hwnds.getFirst());
-        boolean allOtherWindowsAreBelowInOrder = true;
-        for (int windowIndex = 0; windowIndex < hwnds.size() - 1; windowIndex++) {
-            if (topmost(hwnds.get(windowIndex + 1)) && hwnds.get(windowIndex + 1)
-                     .equals(windowBelow(hwnds.get(windowIndex), hwnds)))
-                continue;
-            allOtherWindowsAreBelowInOrder = false;
-            break;
-        }
-        if (allOtherWindowsAreBelowInOrder)
-            return;
-        for (int windowIndex = hwnds.size() - 1; windowIndex >= 0; windowIndex--)
-            setWindowTopmost(hwnds.get(windowIndex));
-    }
-
-    /** Our hidden IME window sits directly above the overlay that owns it. */
-    private WinDef.HWND windowBelow(WinDef.HWND hwnd, List<WinDef.HWND> hwnds) {
-        WinDef.HWND nextHwnd = hwnd;
-        do {
-            nextHwnd = User32.INSTANCE.GetWindow(nextHwnd,
-                    new WinDef.DWORD(User32.GW_HWNDNEXT));
-        } while (nextHwnd != null && !hwnds.contains(nextHwnd));
-        return nextHwnd;
-    }
-
-    private void setWindowTopmost(WinDef.HWND hwnd) {
-        User32.INSTANCE.SetWindowPos(hwnd, ExtendedUser32.HWND_TOPMOST, 0, 0, 0, 0,
-                WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE | WinUser.SWP_NOACTIVATE);
+        windowOrder.setHintMeshAndZoomHwnds(hintMeshHwnds(), zoomHwnd, currentZoom != null);
+        indicatorLoop.requestTopmost();
     }
 
     private static void setWindowCloaked(WinDef.HWND hwnd, boolean cloaked) {
@@ -247,134 +310,67 @@ public class WindowsOverlay implements Overlay {
                 new IntByReference(cloaked ? 1 : 0), 4);
     }
 
-    private static boolean topmost(WinDef.HWND hwnd) {
-        return (User32.INSTANCE.GetWindowLongPtr(hwnd, WinUser.GWL_EXSTYLE).longValue() &
-                User32.WS_EX_TOPMOST) != 0;
-    }
-
-
-    private void moveAndResizeIndicatorWindow() {
-        moveAndResizeIndicatorWindow(mouse.findMousePosition());
-    }
-
-    private void moveAndResizeIndicatorWindow(WinDef.POINT mousePosition) {
-        showIndicator(currentWindowLayerGroups, indicatorByCopyKey, Set.of(), Map.of(),
-                Map.of(), Map.of(), mousePosition);
-    }
-
-    /**
-     * The anchored layers and the copies of a window layer group are drawn in one window: when
-     * IndicatorRenderer.anchoredLayers splits the anchored layers into more window images, a
-     * layer leaves one window image and enters another in the same update.
-     */
-    private void showIndicator(
-            List<IndicatorRenderer.WindowLayerGroup> windowLayerGroups,
-            Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
-            Set<String> layerNamesToAnchor,
-            Map<IndicatorPosition, List<Point>> pointsByPosition,
-            Map<Area, Rectangle> rectangleByArea,
-            Map<Point, HintRectangles> hintRectanglesByPoint, WinDef.POINT mousePosition) {
-        Set<Screen> screens = WindowsScreen.findScreens();
-        List<WindowsLayeredWindow> windows = new ArrayList<>();
-        List<List<IndicatorRenderer.WindowImage>> windowImages = new ArrayList<>();
-        Map<WindowsLayeredWindow, Set<String>> layerNamesByWindow = new HashMap<>();
-        List<WindowsLayeredWindow> windowsAboveOverlay = new ArrayList<>();
-        List<WindowsLayeredWindow> windowsBelowOverlay = new ArrayList<>();
-        int followingIndex = 0;
-        int anchoredIndex = 0;
-        int runIndex = 0;
-        for (IndicatorRenderer.WindowLayerGroup windowLayerGroup : windowLayerGroups) {
-            WindowsLayeredWindow window = windowLayerGroup.followMouse() ?
-                    indicatorWindow(followingIndicatorWindows, followingIndex, false) :
-                    indicatorWindow(anchoredIndicatorWindows, anchoredIndex++, true);
-            List<IndicatorRenderer.WindowImage> images = new ArrayList<>();
-            Set<String> layerNames = new HashSet<>();
-            for (IndicatorLayerCopyKey copyKey : windowLayerGroup.copyKeys()) {
-                images.add(windowImage(anchoredIndicatorRendererByCopyKey.get(copyKey),
-                        indicatorByCopyKey.get(copyKey), Set.of(), Map.of(), Map.of(),
-                        Map.of(), mousePosition, screens));
-                layerNames.add(copyKey.layerName());
-            }
-            for (IndicatorConfiguration indicator : windowLayerGroup.indicators()) {
-                images.add(windowLayerGroup.followMouse() ?
-                        windowImage(followingIndicatorRenderer(followingIndex++), indicator,
-                                Set.of(), Map.of(), Map.of(), Map.of(), mousePosition,
-                                screens) :
-                        windowImage(anchoredIndicatorRenderer(runIndex++), indicator,
-                                layerNamesToAnchor, pointsByPosition, rectangleByArea,
-                                hintRectanglesByPoint, mousePosition, screens));
-                layerNames.addAll(indicator.layerByName().keySet());
-            }
-            windows.add(window);
-            windowImages.add(images);
-            layerNamesByWindow.put(window, layerNames);
-            (windowLayerGroup.belowOverlay() ? windowsBelowOverlay : windowsAboveOverlay)
-                    .addFirst(window);
-        }
-        // A layer that goes to another window reaches it before it leaves this one.
-        List<WindowsLayeredWindow> changedWindows = new ArrayList<>();
-        for (boolean receivesLayer : List.of(true, false))
-            for (int index = 0; index < windows.size(); index++)
-                if (receivesLayer != layerNamesByIndicatorWindow
-                        .getOrDefault(windows.get(index), Set.of())
-                        .containsAll(layerNamesByWindow.get(windows.get(index))) &&
-                    windows.get(index).draw(windowImages.get(index)))
-                    changedWindows.add(windows.get(index));
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-            if (!windows.contains(indicatorWindow) && indicatorWindow.draw(List.of()))
-                changedWindows.add(indicatorWindow);
-        boolean orderChanged = !windowsAboveOverlay.equals(indicatorWindowsAboveOverlay) ||
-                               !windowsBelowOverlay.equals(indicatorWindowsBelowOverlay);
-        indicatorWindowsAboveOverlay = windowsAboveOverlay;
-        indicatorWindowsBelowOverlay = windowsBelowOverlay;
-        layerNamesByIndicatorWindow = layerNamesByWindow;
-        currentWindowLayerGroups = windowLayerGroups;
-        this.indicatorByCopyKey = indicatorByCopyKey;
-        sendLayeredWindows(changedWindows, orderChanged);
-    }
-
-    /** What goes out right after DwmFlush shows in one frame, so slow work goes before it. */
-    private void sendLayeredWindows(List<WindowsLayeredWindow> changedWindows,
-                                    boolean orderChanged) {
+    /** What shows right after DwmFlush reaches the screen in one frame: slow work runs
+     *  before it. */
+    private void showLayeredWindowsTogether() {
         indicatorDrawPending = false;
-        List<WindowsLayeredWindow> windows = new ArrayList<>(changedWindows);
-        hintMeshLayeredWindows.stream().filter(WindowsLayeredWindow::changed).forEach(windows::add);
-        if (orderChanged)
-            setTopmost();
-        windows.forEach(WindowsLayeredWindow::sendHidden);
-        unsentLayeredWindows = windows;
-        compositorWaitPending = !windows.isEmpty();
+        dwmFlushed = false;
+        List<WindowsLayeredWindow> windows =
+                hintMeshLayeredWindows.stream().filter(WindowsLayeredWindow::changed).toList();
+        windows.forEach(WindowsLayeredWindow::preload);
+        layeredWindowsToShow = windows;
+        dwmFlushNeeded = !windows.isEmpty();
+        if (!windows.isEmpty())
+            awaitIndicatorDraw();
         // Qt shows a widget with a paint request that it sends later.
         QApplication.sendPostedEvents(null, QEvent.Type.UpdateLater);
         for (TransparentWindow window : hintMeshRenderer.windows())
             QApplication.sendPostedEvents(window, QEvent.Type.UpdateRequest);
-        if (orderChanged || !opacityByInvisibleHintMeshWindow.isEmpty())
-            waitForCompositorIfPending();
-        compositorWaitPending = false;
-        sendUnsentLayeredWindows();
+        boolean indicatorOrderChanged = indicatorWindowChange != null &&
+                                        indicatorWindowChange.orderChanged();
+        if (indicatorOrderChanged || !opacityByInvisibleHintMeshWindow.isEmpty())
+            dwmFlushIfNeeded();
+        dwmFlushNeeded = false;
+        showLayeredWindows();
     }
 
-    private void sendUnsentLayeredWindows() {
+    private void awaitIndicatorDraw() {
+        if (pendingShow == null || indicatorWindowChange != null)
+            return;
+        indicatorWindowChange = pendingShow.indicatorWindowChange().join();
+        dwmFlushNeeded |= indicatorWindowChange.windowsChanged();
+    }
+
+    private void showLayeredWindows() {
         opacityByInvisibleHintMeshWindow.forEach(TransparentWindow::setWindowOpacity);
         opacityByInvisibleHintMeshWindow.clear();
-        unsentLayeredWindows.forEach(WindowsLayeredWindow::send);
-        unsentLayeredWindows = List.of();
+        if (pendingShow != null) {
+            pendingShow.dwmFlushed().complete(dwmFlushed);
+            pendingShow = null;
+            indicatorWindowChange = null;
+        }
+        layeredWindowsToShow.forEach(WindowsLayeredWindow::show);
+        layeredWindowsToShow = List.of();
     }
 
     private void beforeHintMeshWindowPaint(TransparentWindow window) {
+        awaitIndicatorDraw();
         boolean showedNothing = hintMeshWindowsShowingNothing.contains(window);
         boolean showsNothing = window.showsNothing();
         if (showsNothing)
             hintMeshWindowsShowingNothing.add(window);
         else
             hintMeshWindowsShowingNothing.remove(window);
-        if (compositorWaitPending && showedNothing && !showsNothing) {
+        if (dwmFlushNeeded && showedNothing && !showsNothing) {
             makeInvisible(window);
             return;
         }
-        waitForCompositorIfPending();
-        if (!unsentLayeredWindows.isEmpty() && !showedNothing && showsNothing) {
-            sendUnsentLayeredWindows();
+        dwmFlushIfNeeded();
+        boolean layeredWindowsWaiting = !layeredWindowsToShow.isEmpty() ||
+                                       indicatorWindowChange != null &&
+                                       indicatorWindowChange.windowsChanged();
+        if (layeredWindowsWaiting && !showedNothing && showsNothing) {
+            showLayeredWindows();
             makeInvisible(window);
         }
     }
@@ -384,80 +380,33 @@ public class WindowsOverlay implements Overlay {
         window.setWindowOpacity(0);
     }
 
-    private void sendHintMeshLayeredWindows() {
+    private void showHintMeshLayeredWindows() {
         if (!indicatorDrawPending &&
             hintMeshLayeredWindows.stream().anyMatch(WindowsLayeredWindow::changed))
-            sendLayeredWindows(List.of(), false);
+            showLayeredWindowsTogether();
     }
 
     void modeChanged() {
         indicatorDrawPending = true;
     }
 
-    private void waitForCompositorIfPending() {
-        if (!compositorWaitPending)
+    private void dwmFlushIfNeeded() {
+        if (!dwmFlushNeeded)
             return;
-        compositorWaitPending = false;
+        dwmFlushNeeded = false;
         Dwmapi.INSTANCE.DwmFlush();
-    }
-
-    private WindowsLayeredWindow indicatorWindow(List<WindowsLayeredWindow> windows,
-                                                   int index, boolean grows) {
-        while (windows.size() <= index)
-            windows.add(createLayeredWindow(grows, indicatorExcludedFromCapture));
-        return windows.get(index);
-    }
-
-    private IndicatorRenderer followingIndicatorRenderer(int index) {
-        while (followingIndicatorRenderers.size() <= index)
-            followingIndicatorRenderers.add(new IndicatorRenderer(followingIndicatorRenderer));
-        return followingIndicatorRenderers.get(index);
-    }
-
-    private IndicatorRenderer anchoredIndicatorRenderer(int index) {
-        while (anchoredIndicatorRenderers.size() <= index)
-            anchoredIndicatorRenderers.add(new IndicatorRenderer(followingIndicatorRenderer));
-        return anchoredIndicatorRenderers.get(index);
-    }
-
-    private IndicatorRenderer.WindowImage windowImage(
-            IndicatorRenderer renderer, IndicatorConfiguration indicator,
-            Set<String> layerNamesToAnchor, Map<IndicatorPosition, List<Point>> pointsByPosition,
-            Map<Area, Rectangle> rectangleByArea,
-            Map<Point, HintRectangles> hintRectanglesByPoint, WinDef.POINT mousePosition,
-            Set<Screen> screens) {
-        Screen activeScreen = ScreenManager.nearestScreenContaining(screens, mousePosition.x,
-                mousePosition.y);
-        return renderer.renderWindowImage(indicator, layerNamesToAnchor,
-                pointsByPosition, rectangleByArea, hintRectanglesByPoint,
-                mouseRectangle(mousePosition, activeScreen),
-                cursorVisualCenter(activeScreen),
-                screens, currentZoom,
-                hintMeshRenderer.lastSelectedHintColors());
-    }
-
-    private List<WindowsLayeredWindow> indicatorWindows() {
-        List<WindowsLayeredWindow> indicatorWindows =
-                new ArrayList<>(followingIndicatorWindows);
-        indicatorWindows.addAll(anchoredIndicatorWindows);
-        return indicatorWindows;
-    }
-
-    private WindowsLayeredWindow createLayeredWindow(boolean grows,
-                                                    boolean excludedFromCapture) {
-        WindowsLayeredWindow window = new WindowsLayeredWindow(grows);
-        applyOverlayExStyles(window.hwnd());
-        applyCaptureExclusion(window.hwnd(), currentZoom != null || excludedFromCapture);
-        window.draw(List.of());
-        window.send();
-        return window;
+        dwmFlushed = true;
     }
 
     private LayeredWindow createHintMeshLayeredWindow() {
-        WindowsLayeredWindow layeredWindow =
-                createLayeredWindow(false, hintMeshExcludedFromCapture);
+        WindowsLayeredWindow layeredWindow = new WindowsLayeredWindow(false);
+        applyOverlayExStyles(layeredWindow.hwnd());
+        applyCaptureExclusion(layeredWindow.hwnd(),
+                captureExclusion(hintMeshExcludedFromCapture));
+        layeredWindow.draw(List.of(), List.of());
+        layeredWindow.show();
         layeredWindow.clear();
-        layeredWindow.send();
+        layeredWindow.show();
         hintMeshLayeredWindows.add(layeredWindow);
         return layeredWindow;
     }
@@ -472,30 +421,7 @@ public class WindowsOverlay implements Overlay {
         return hwnds;
     }
 
-    /** The cursor's bounding rectangle (position + size) at the given mouse position. */
-    private Rectangle mouseRectangle(WinDef.POINT mousePosition, Screen activeScreen) {
-        WindowsMouseController.MouseSize mouseSize = mouse.mouseSize();
-        double cursorScale = WindowsMouseController.cursorScale(activeScreen);
-        return new Rectangle(mousePosition.x, mousePosition.y,
-                (int) Math.round(mouseSize.width() * cursorScale),
-                (int) Math.round(mouseSize.height() * cursorScale));
-    }
-
-    private Point cursorVisualCenter(Screen activeScreen) {
-        Point visualCenter = mouse.cursorVisualCenter();
-        double cursorScale = WindowsMouseController.cursorScale(activeScreen);
-        return new Point(visualCenter.x() * cursorScale, visualCenter.y() * cursorScale);
-    }
-
-    private void createIndicatorWindows() {
-        followingIndicatorRenderer = new IndicatorRenderer();
-        followingIndicatorRenderers.add(followingIndicatorRenderer);
-        followingIndicatorWindows.add(createLayeredWindow(false, indicatorExcludedFromCapture));
-        anchoredIndicatorWindows.add(createLayeredWindow(true, indicatorExcludedFromCapture));
-        setTopmost();
-    }
-
-    private void applyOverlayExStyles(WinDef.HWND hwnd) {
+    static void applyOverlayExStyles(WinDef.HWND hwnd) {
         long currentStyle =
                 User32.INSTANCE.GetWindowLongPtr(hwnd, WinUser.GWL_EXSTYLE)
                                .longValue();
@@ -505,9 +431,8 @@ public class WindowsOverlay implements Overlay {
                         ExtendedUser32.WS_EX_LAYERED | ExtendedUser32.WS_EX_TRANSPARENT;
         User32.INSTANCE.SetWindowLongPtr(hwnd, WinUser.GWL_EXSTYLE,
                 new Pointer(newStyle));
-        applyCaptureExclusion(hwnd, currentZoom != null);
         // enforceTopmost skips windows that are not showing.
-        setWindowTopmost(hwnd);
+        WindowOrder.setWindowTopmost(hwnd);
     }
 
     /** The window factory the renderer uses: a styled, transparent, click-through window. */
@@ -516,7 +441,7 @@ public class WindowsOverlay implements Overlay {
         window.setBeforePaint(() -> beforeHintMeshWindowPaint(window));
         hintMeshWindowsShowingNothing.add(window);
         applyOverlayExStyles(hwnd(window));
-        applyCaptureExclusion(hwnd(window), currentZoom != null || hintMeshExcludedFromCapture);
+        applyCaptureExclusion(hwnd(window), captureExclusion(hintMeshExcludedFromCapture));
         setWindowCloaked(hwnd(window), true);
         return window;
     }
@@ -530,12 +455,7 @@ public class WindowsOverlay implements Overlay {
         // windows already shown.
         hintMeshRenderer.windows().forEach(TransparentWindow::show);
         preWarmZoomWindow();
-        if (followingIndicatorRenderer != null)
-            return;
-        long before = System.nanoTime();
-        createIndicatorWindows();
-        logger.debug("Pre-warmed the indicator window in " +
-                    (long) ((System.nanoTime() - before) / 1e6) + "ms");
+        indicatorLoop.start();
     }
 
     /** A full-screen window appearing for the first time makes Windows rearrange how it
@@ -583,97 +503,53 @@ public class WindowsOverlay implements Overlay {
     }
 
     @Override
-    public void setIndicator(IndicatorConfiguration indicator,
-                             Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
-                             Set<String> layerNamesToAnchor,
-                             Map<IndicatorPosition, List<Point>> pointsByPosition,
-                             Map<Area, Rectangle> rectangleByArea,
-                             Map<Point, HintRectangles> hintRectanglesByPoint,
-                             int overlayZ, boolean animating,
-                             boolean includeOriginalCursor) {
-        Objects.requireNonNull(indicator);
-        indicatorDrawPending = false;
-        if (followingIndicatorRenderer == null)
-            createIndicatorWindows();
-        if (indicator.excludeFromCapture() != indicatorExcludedFromCapture) {
-            indicatorExcludedFromCapture = indicator.excludeFromCapture();
-            for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-                applyCaptureExclusion(indicatorWindow.hwnd(),
-                        currentZoom != null || indicatorExcludedFromCapture);
-        }
-        IndicatorConfiguration cursorIndicator = IndicatorRenderer.cursorLayers(indicator);
-        boolean renderAsCursor = cursorIndicator.renderAsCursor() && cursorIndicator.enabled();
-        Map<String, IndicatorLayerConfiguration> layerByName =
-                new LinkedHashMap<>(indicator.layerByName());
-        if (renderAsCursor)
-            layerByName.keySet().removeAll(cursorIndicator.layerByName().keySet());
-        List<IndicatorRenderer.WindowLayerGroup> windowLayerGroups =
-                IndicatorRenderer.windowLayerGroups(new IndicatorConfiguration(
-                                indicator.renderAsCursor(), indicator.excludeFromCapture(),
-                                layerByName), indicatorByCopyKey, currentWindowLayerGroups,
-                        layerNamesToAnchor, overlayZ);
-        if (!renderAsCursor && !indicatorIsCursor &&
-            windowLayerGroups.equals(currentWindowLayerGroups) && indicatorByCopyKey.isEmpty() &&
-            this.indicatorByCopyKey.isEmpty() && layerNamesToAnchor.isEmpty()) {
-            sendHintMeshLayeredWindows();
+    public void setIndicator(IndicatorSnapshot snapshot) {
+        setIndicatorDraw(snapshot);
+    }
+
+    @Override
+    public void hideIndicator() {
+        setIndicatorDraw(null);
+    }
+
+    /** A draw that looks the same as the latest one changes no frame: the indicator thread
+     *  reads the time and the mouse itself. */
+    private void setIndicatorDraw(IndicatorSnapshot snapshot) {
+        IndicatorDraw indicatorDraw = new IndicatorDraw(snapshot, currentZoom, mousePosition,
+                hintMeshRenderer.lastSelectedHintColors(), null);
+        IndicatorDraw latestIndicatorDraw = indicatorLoop.latestIndicatorDraw();
+        if (latestIndicatorDraw != null && indicatorDraw.looksTheSameAs(latestIndicatorDraw)) {
+            if (indicatorDrawPending)
+                showLayeredWindowsTogether();
             return;
         }
-        if (mouse.tryFindMousePosition() == null) {
-            if (!mousePositionMissing)
-                logger.warn("Unable to find mouse position for indicator");
-            mousePositionMissing = true;
-            sendHintMeshLayeredWindows();
-            return;
+        if (snapshot != null) {
+            indicatorExcludedFromCapture =
+                    snapshot.indicator(System.nanoTime()).excludeFromCapture();
+            indicatorLoop.setExcludedFromCapture(captureExclusion(indicatorExcludedFromCapture));
         }
-        mousePositionMissing = false;
-        WinDef.POINT mousePosition = mouse.findMousePosition();
-        for (IndicatorLayerCopyKey copyKey : indicatorByCopyKey.keySet())
-            if (!this.indicatorByCopyKey.containsKey(copyKey))
-                anchoredIndicatorRendererByCopyKey
-                        .computeIfAbsent(copyKey, copyKey_ -> new IndicatorRenderer())
-                        .anchor(copyKey.layerName(), followingIndicatorRenderer);
-        showIndicator(windowLayerGroups, new LinkedHashMap<>(indicatorByCopyKey),
-                layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
-                mousePosition);
-        if (renderAsCursor)
-            setIndicatorCursor(cursorIndicator, animating, includeOriginalCursor,
-                    mousePosition);
-        if (!renderAsCursor && indicatorIsCursor) {
-            // The cursor changes on the next refresh, the window once it is composited.
-            Dwmapi.INSTANCE.DwmFlush();
-            mouse.showCursor();
-            indicatorIsCursor = false;
-            currentCursorIndicator = null;
+        if (indicatorDrawPending) {
+            pendingShow = new PendingShow(new CompletableFuture<>(), new CompletableFuture<>());
+            indicatorDraw = new IndicatorDraw(snapshot, currentZoom, mousePosition,
+                    indicatorDraw.lastSelectedHintColors(), pendingShow);
         }
+        indicatorLoop.setIndicatorDraw(indicatorDraw);
+        if (pendingShow != null)
+            showLayeredWindowsTogether();
+    }
+
+    @Override
+    public LayerAnchor layerAnchor(
+            Map<IndicatorPosition, List<Point>> pointsByPosition,
+            Map<Area, List<Rectangle>> rectanglesByArea,
+            Map<Point, HintRectangles> hintRectanglesByPoint) {
+        return indicatorLoop.layerAnchor(pointsByPosition, rectanglesByArea,
+                hintRectanglesByPoint);
     }
 
     @Override
     public Rectangle hintBoxRectangle(Hint hint) {
         return hintMeshRenderer.hintBoxRectangle(hint);
-    }
-
-    private void setIndicatorCursor(IndicatorConfiguration indicator, boolean animating,
-                                    boolean includeOriginalCursor,
-                                    WinDef.POINT mousePosition) {
-        Screen activeScreen = WindowsScreen.findActiveScreen(mousePosition);
-        double scale = activeScreen.scale() / WindowsMouseController.cursorScale(activeScreen);
-        if (indicatorIsCursor && indicator.equals(currentCursorIndicator) &&
-            scale == currentCursorScale &&
-            includeOriginalCursor == currentIncludeOriginalCursor &&
-            animating == currentCursorAnimating)
-            return;
-        IndicatorRenderer.IndicatorImage image =
-                followingIndicatorRenderer.renderCursorImage(indicator, scale,
-                        hintMeshRenderer.lastSelectedHintColors(),
-                        mouseRectangle(mousePosition, activeScreen),
-                        cursorVisualCenter(activeScreen), activeScreen);
-        mouse.setIndicatorCursor(image.argb(), image.width(), image.height(),
-                includeOriginalCursor, !animating);
-        indicatorIsCursor = true;
-        currentCursorIndicator = indicator;
-        currentCursorScale = scale;
-        currentIncludeOriginalCursor = includeOriginalCursor;
-        currentCursorAnimating = animating;
     }
 
     @Override
@@ -720,8 +596,10 @@ public class WindowsOverlay implements Overlay {
             updateCaptureExclusions();
             zoomDuplication.releaseDuplication();
         }
-        if (followingIndicatorRenderer != null)
-            moveAndResizeIndicatorWindow();
+        IndicatorDraw indicatorDraw = indicatorLoop.latestIndicatorDraw();
+        if (indicatorDraw != null)
+            indicatorLoop.setIndicatorDraw(new IndicatorDraw(indicatorDraw.snapshot(), currentZoom,
+                    mousePosition, hintMeshRenderer.lastSelectedHintColors(), null));
         if (hintMeshRenderer.showing()) {
             for (TransparentWindow window : hintMeshRenderer.windows())
                 User32.INSTANCE.InvalidateRect(hwnd(window), null, true);
@@ -729,39 +607,21 @@ public class WindowsOverlay implements Overlay {
         updateZoomWindow(0);
     }
 
-    /**
-     * Keeps the overlays out of the duplicated frame, which would otherwise magnify them.
-     * This hides them from every capture, not just ours, so it is cleared with the zoom.
-     * Each call makes the windows it touches flicker: never call it per frame.
-     */
-    private static void applyCaptureExclusion(WinDef.HWND hwnd, boolean excluded) {
+    /** This hides the window from every capture, not just ours, and each call makes it flicker. */
+    static void applyCaptureExclusion(WinDef.HWND hwnd, boolean excluded) {
         ExtendedUser32.INSTANCE.SetWindowDisplayAffinity(hwnd,
                 excluded ? ExtendedUser32.WDA_EXCLUDEFROMCAPTURE : ExtendedUser32.WDA_NONE);
     }
 
     private void updateCaptureExclusions() {
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-            applyCaptureExclusion(indicatorWindow.hwnd(),
-                    currentZoom != null || indicatorExcludedFromCapture);
-        for (WinDef.HWND hwnd : hintMeshHwnds())
-            applyCaptureExclusion(hwnd, currentZoom != null || hintMeshExcludedFromCapture);
+        indicatorLoop.setExcludedFromCapture(captureExclusion(indicatorExcludedFromCapture));
+        if (!hintMeshExcludedFromCapture)
+            for (WinDef.HWND hwnd : hintMeshHwnds())
+                applyCaptureExclusion(hwnd, captureExclusion(hintMeshExcludedFromCapture));
     }
 
-    @Override
-    public void hideIndicator() {
-        if (indicatorIsCursor) {
-            mouse.showCursor();
-            indicatorIsCursor = false;
-            currentCursorIndicator = null;
-        }
-        List<WindowsLayeredWindow> changedWindows = new ArrayList<>();
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-            if (indicatorWindow.draw(List.of()))
-                changedWindows.add(indicatorWindow);
-        sendLayeredWindows(changedWindows, false);
-        indicatorByCopyKey = Map.of();
-        currentWindowLayerGroups = List.of();
-        layerNamesByIndicatorWindow = Map.of();
+    private boolean captureExclusion(boolean excludedFromCapture) {
+        return currentZoom != null || excludedFromCapture || capturing;
     }
 
     /**
@@ -771,13 +631,13 @@ public class WindowsOverlay implements Overlay {
     @Override
     public void animateHintMatch(Hint hint) {
         hintMeshRenderer.animateHintMatch(hint, WindowsScreen.findScreens());
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
     public void stopHintMatchAnimation() {
         hintMeshRenderer.stopHintMatchAnimation();
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
@@ -790,19 +650,19 @@ public class WindowsOverlay implements Overlay {
         if (hintMesh.excludeFromCapture() != hintMeshExcludedFromCapture) {
             hintMeshExcludedFromCapture = hintMesh.excludeFromCapture();
             for (WinDef.HWND hwnd : hintMeshHwnds())
-                applyCaptureExclusion(hwnd, currentZoom != null || hintMeshExcludedFromCapture);
+                applyCaptureExclusion(hwnd, captureExclusion(hintMeshExcludedFromCapture));
         }
         boolean wasShowing = hintMeshRenderer.showing();
         hintMeshRenderer.setHintMesh(hintMesh, zoom, animate, WindowsScreen.findScreens());
         if (!wasShowing)
             setTopmost();
-        sendHintMeshLayeredWindows();
+        showHintMeshLayeredWindows();
     }
 
     @Override
-    public void hideHintMesh() {
-        hintMeshRenderer.hideHintMesh();
-        sendHintMeshLayeredWindows();
+    public void hideHintMesh(boolean animate) {
+        hintMeshRenderer.hideHintMesh(animate);
+        showHintMeshLayeredWindows();
     }
 
     @Override
@@ -815,105 +675,140 @@ public class WindowsOverlay implements Overlay {
         return hintMeshRenderer.buildPending();
     }
 
-    void mouseMoved(WinDef.POINT mousePosition) {
-        if (indicatorIsCursor) {
-            // The OS moves the cursor; only re-install when the scale of the image changes or a
-            // color depends on where it is.
-            Screen activeScreen = WindowsScreen.findActiveScreen(mousePosition);
-            double scale = activeScreen.scale() / WindowsMouseController.cursorScale(activeScreen);
-            boolean scaleChanged = scale != currentCursorScale;
-            if (currentCursorIndicator != null && (scaleChanged ||
-                    !IndicatorRenderer.looksTheSameAnywhere(currentCursorIndicator,
-                            hintMeshRenderer.lastSelectedHintColors()))) {
-                IndicatorRenderer.IndicatorImage image =
-                        followingIndicatorRenderer.renderCursorImage(
-                                currentCursorIndicator, scale,
-                                hintMeshRenderer.lastSelectedHintColors(),
-                                mouseRectangle(mousePosition, activeScreen),
-                                cursorVisualCenter(activeScreen), activeScreen);
-                mouse.setIndicatorCursor(image.argb(), image.width(), image.height(),
-                        currentIncludeOriginalCursor, scaleChanged);
-                currentCursorScale = scale;
-            }
-            if (currentWindowLayerGroups.stream()
-                                        .noneMatch(IndicatorRenderer.WindowLayerGroup::followMouse))
-                return;
-        }
-        if (followingIndicatorRenderer == null)
-             return;
-        // During zoom, currentZoom still has the previous frame's zoom center
-        // (it will be updated right after by ZoomManager in WindowsPlatform.sleep).
-        // Positioning here would use that stale center, causing a brief
-        // mispositioning until setZoom() corrects it.
-        if (currentZoom != null)
-            return;
-        moveAndResizeIndicatorWindow(mousePosition);
-    }
-
-
-    /**
-     * Captures the desktop inside bounds and downscales it for detection, leaving the overlays
-     * that are on screen out of the frame. Runs on the Qt main thread.
-     */
     @Override
-    public DesktopCapture captureDesktop(Rectangle bounds, int scaledWidth,
+    public boolean hintMeshBuildRunning() {
+        return hintMeshRenderer.buildRunning();
+    }
+
+    void setMousePosition(WinDef.POINT mousePosition) {
+        this.mousePosition = mousePosition;
+        indicatorLoop.setMousePosition(mousePosition);
+    }
+
+
+    private record PendingCapture(Rectangle captureRectangle, int scaledWidth, int scaledHeight,
+                                  WindowsDesktopFrameCapture frameCapture,
+                                  CompletableFuture<byte[]> capturedRgb,
+                                  CompletableFuture<DesktopCapture> capture) {
+    }
+
+    @Override
+    public Future<DesktopCapture> startDesktopCapture(Rectangle captureRectangle, int scaledWidth,
+                                                      int scaledHeight) {
+        return startPendingCapture(captureRectangle, scaledWidth, scaledHeight).capture();
+    }
+
+    @Override
+    public DesktopCapture captureDesktop(Rectangle captureRectangle, int scaledWidth,
                                          int scaledHeight) {
-        boolean conceal = currentZoom == null;
-        if (conceal)
-            setOverlaysExcludedFromCapture(true);
-        try {
-            WindowsDesktopFrameCapture capture = captureCovering(bounds);
-            byte[] capturedRgb = capturedRgb(capture, bounds, scaledWidth, scaledHeight);
-            byte[] scaledBytes = capturedRgb != null ? capturedRgb
-                    : qtGrabbedRgb(bounds, scaledWidth, scaledHeight);
-            logger.debug("Captured desktop " + bounds.width() + "x" + bounds.height() + " via " +
-                         (capturedRgb != null ? capture.getClass().getSimpleName() : "Qt"));
-            return new DesktopCapture(bounds, scaledBytes, scaledWidth, scaledHeight);
-        }
-        finally {
-            if (conceal)
-                setOverlaysExcludedFromCapture(false);
-        }
+        PendingCapture pendingCapture =
+                startPendingCapture(captureRectangle, scaledWidth, scaledHeight);
+        pendingCapture.capturedRgb().join();
+        completeDoneCaptures();
+        return pendingCapture.capture().join();
     }
 
-    private void setOverlaysExcludedFromCapture(boolean excluded) {
-        if (hintMeshRenderer.showing())
-            for (WinDef.HWND hwnd : hintMeshHwnds())
-                applyCaptureExclusion(hwnd, excluded || hintMeshExcludedFromCapture);
-        for (WindowsLayeredWindow indicatorWindow : indicatorWindows())
-            applyCaptureExclusion(indicatorWindow.hwnd(),
-                    excluded || indicatorExcludedFromCapture);
+    private PendingCapture startPendingCapture(Rectangle captureRectangle, int scaledWidth,
+                                               int scaledHeight) {
+        PendingCapture pendingCapture = new PendingCapture(captureRectangle, scaledWidth,
+                scaledHeight, captureCovering(captureRectangle), new CompletableFuture<>(),
+                new CompletableFuture<>());
+        pendingCaptures.add(pendingCapture);
+        lastCaptureStartNanos = System.nanoTime();
+        if (!capturing) {
+            capturing = true;
+            if (currentZoom == null)
+                updateCaptureExclusions();
+        }
+        pendingCapture.frameCapture().startCapture(captureRectangle, scaledWidth, scaledHeight,
+                pendingCapture.capturedRgb());
+        return pendingCapture;
     }
 
-    private WindowsDesktopFrameCapture captureCovering(Rectangle bounds) {
+    private void completeDoneCaptures() {
+        List<PendingCapture> doneCaptures =
+                pendingCaptures.stream()
+                               .filter(pendingCapture -> pendingCapture.capturedRgb().isDone())
+                               .toList();
+        if (doneCaptures.isEmpty())
+            return;
+        for (PendingCapture doneCapture : doneCaptures) {
+            Rectangle captureRectangle = doneCapture.captureRectangle();
+            byte[] capturedRgb = doneCapture.capturedRgb().join();
+            String source = capturedRgb != null ?
+                    doneCapture.frameCapture().getClass().getSimpleName() : "Qt";
+            try {
+                byte[] scaledBytes = capturedRgb != null ? capturedRgb
+                        : qtGrabbedRgb(captureRectangle, doneCapture.scaledWidth(),
+                                doneCapture.scaledHeight());
+                logger.debug("Captured desktop " + captureRectangle.width() + "x" +
+                             captureRectangle.height() + " via " + source);
+                doneCapture.capture().complete(new DesktopCapture(captureRectangle, scaledBytes,
+                        doneCapture.scaledWidth(), doneCapture.scaledHeight()));
+            }
+            catch (Throwable e) {
+                doneCapture.capture().completeExceptionally(e);
+            }
+        }
+        pendingCaptures.removeAll(doneCaptures);
+    }
+
+    @Override
+    public DesktopChanges desktopChanges() {
+        return desktopChanges;
+    }
+
+    @Override
+    public void reportDesktopChanges() {
         for (WindowsDesktopFrameCapture capture : desktopCaptures)
-            if (capture.covers(bounds))
+            if (capture instanceof WindowsGraphicsCapture graphicsCapture)
+                graphicsCapture.reportChanges();
+    }
+
+    /** Watches the output of each capture, and of each later capture until unwatchDesktop. */
+    @Override
+    public void watchDesktop() {
+        desktopWatched = true;
+        for (WindowsDesktopFrameCapture capture : desktopCaptures)
+            if (capture instanceof WindowsGraphicsCapture graphicsCapture)
+                graphicsCapture.watch();
+    }
+
+    @Override
+    public void unwatchDesktop() {
+        desktopWatched = false;
+        for (WindowsDesktopFrameCapture capture : desktopCaptures)
+            if (capture instanceof WindowsGraphicsCapture graphicsCapture)
+                graphicsCapture.unwatch();
+    }
+
+    @Override
+    public boolean capturedOverlayShowing() {
+        return currentZoom == null &&
+               (hintMeshRenderer.showing() && !hintMeshExcludedFromCapture ||
+                !indicatorExcludedFromCapture && indicatorLoop.windowOnScreen());
+    }
+
+    private WindowsDesktopFrameCapture captureCovering(Rectangle captureRectangle) {
+        for (WindowsDesktopFrameCapture capture : desktopCaptures)
+            if (capture.covers(captureRectangle))
                 return capture;
         WindowsDesktopFrameCapture capture = WindowsGraphicsCapture.supported() ?
-                new WindowsGraphicsCapture(bounds) : new WindowsDesktopDuplicationCapture(bounds);
+                new WindowsGraphicsCapture(captureRectangle, desktopChanges) :
+                new WindowsDesktopDuplicationCapture(captureRectangle);
         desktopCaptures.add(capture);
+        if (desktopWatched && capture instanceof WindowsGraphicsCapture graphicsCapture)
+            graphicsCapture.watch();
         return capture;
     }
 
-    /** The capture scaled, or null to fall back to the Qt grab. */
-    private byte[] capturedRgb(WindowsDesktopFrameCapture capture, Rectangle bounds,
-                               int scaledWidth, int scaledHeight) {
-        try {
-            return capture.capture(bounds, scaledWidth, scaledHeight);
-        }
-        catch (Throwable e) {
-            // Never let a capture failure break a hint: fall back to the Qt grab.
-            logger.debug("Desktop capture failed, using Qt: " + e.getMessage());
-            return null;
-        }
-    }
 
-
-    /** Qt grab of the desktop under bounds, with our windows WDA-excluded. */
-    private byte[] qtGrabbedRgb(Rectangle bounds, int scaledWidth, int scaledHeight) {
+    /** Qt grab of the desktop under the capture rectangle, with our windows WDA-excluded. */
+    private byte[] qtGrabbedRgb(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         Dwmapi.INSTANCE.DwmFlush();
         QPixmap capture = QApplication.primaryScreen().grabWindow(
-                0, bounds.x(), bounds.y(), bounds.width(), bounds.height());
+                0, captureRectangle.x(), captureRectangle.y(), captureRectangle.width(),
+                captureRectangle.height());
         QImage image = capture.toImage();
         capture.dispose();
         QImage smallImage = image.scaled(scaledWidth, scaledHeight,

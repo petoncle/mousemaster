@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -60,6 +61,8 @@ class GridCommandTest {
                             return null;
                         }));
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
+                configuration.fieldHistoryConfigurationByName(),
+                configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager,
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
@@ -79,7 +82,8 @@ class GridCommandTest {
                     public Future<List<UiElement>> startFindUiElementsInArea(Rectangle area) {
                         return CompletableFuture.completedFuture(uiElements);
                     }
-                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null);
+                }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
+                        Instant::now, new AnimationPlayer(Map.of()));
     }
 
     private void switchMode(String modeName) {
@@ -126,7 +130,7 @@ class GridCommandTest {
         switchMode("grid-mode");
         hintManager.moveOverlayToAreaRight();
         hintManager.moveOverlayToAreaRight();
-        assertEquals(List.of(960, 540, 1920, 540), mousePositions);
+        assertEquals(List.of(960, 540, 1919, 540), mousePositions);
     }
 
     @Test
@@ -158,6 +162,21 @@ class GridCommandTest {
         hintManager.moveTargetToCellLeft();
         hintManager.moveTargetToCellCenter();
         assertEquals(List.of(959, 100, 1919, 100, 960, 100, 1440, 270), mousePositions);
+    }
+
+    @Test
+    void theTopEdgeOfACellIsInThatCell() throws IOException {
+        start("""
+                grid-mode.hint.grid-max-row-count=2
+                grid-mode.hint.grid-max-column-count=2
+                """);
+        hintManager.mouseMoved(100, 100);
+        switchMode("grid-mode");
+        hintManager.moveTargetToCellBottom();
+        hintManager.moveTargetToCellBottom();
+        hintManager.moveTargetToCellTop();
+        hintManager.moveTargetToCellRight();
+        assertEquals(List.of(100, 539, 100, 1079, 100, 540, 959, 540), mousePositions);
     }
 
     @Test
@@ -251,9 +270,9 @@ class GridCommandTest {
                 """);
         switchMode("idle-mode");
         hintManager.mouseMoved(100, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         hintManager.mouseMoved(1500, 100);
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         switchMode("saved-mode");
         assertEquals(2, hintManager.hintMesh().hints().size());
         hintManager.shrinkOverlayLeft();
@@ -323,7 +342,7 @@ class GridCommandTest {
                 grid-mode.overlay.area-width-percent=0.5
                 grid-mode.overlay.area-height-percent=0.25
                 grid-mode.overlay.area-center=target
-                grid-mode.overlay.mouse-follows=none
+                grid-mode.mouse.follows=none
                 grid-mode.overlay.grid-max-row-count=1
                 grid-mode.overlay.grid-max-column-count=1
                 """);
@@ -338,7 +357,7 @@ class GridCommandTest {
     void aGridCenteredOnTheTargetIsBuiltOnTheMouseItFollowsAgain() throws IOException {
         start("""
                 grid-mode.to.stopped-mode=+s
-                stopped-mode.overlay.mouse-follows=none
+                stopped-mode.mouse.follows=none
                 grid-mode.overlay.area-width-percent=0.5
                 grid-mode.overlay.area-height-percent=0.25
                 grid-mode.overlay.area-center=target
@@ -446,7 +465,7 @@ class GridCommandTest {
                 grid-mode.overlay.area-height-percent=0.5
                 grid-mode.overlay.area-top-inset=100
                 grid-mode.overlay.area-center=mouse
-                grid-mode.overlay.target-follows=overlay-center
+                grid-mode.target.follows=overlay-center
                 grid-mode.overlay.grid-max-row-count=1
                 grid-mode.overlay.grid-max-column-count=1
                 """);
@@ -462,7 +481,7 @@ class GridCommandTest {
     @Test
     void aGridCenteredOnTheTargetDoesNotStopTheTargetMove() throws IOException {
         start("""
-                grid-mode.overlay.mouse-follows=none
+                grid-mode.mouse.follows=none
                 grid-mode.overlay.area-center=target
                 grid-mode.target.initial-velocity=1000
                 grid-mode.target.max-velocity=1000
@@ -580,7 +599,7 @@ class GridCommandTest {
     @Test
     void withNoMovementAMoveMovesTheTargetAndNotTheMouse() throws IOException {
         start("""
-                grid-mode.overlay.mouse-follows=none
+                grid-mode.mouse.follows=none
                 grid-mode.target.initial-velocity=1000
                 grid-mode.target.max-velocity=1000
                 grid-mode.target.deceleration=0
@@ -618,7 +637,7 @@ class GridCommandTest {
                 grid-mode.mouse.deceleration=0
                 grid-mode.to.other-grid-mode=+o
                 other-grid-mode.to.idle-mode=+esc
-                other-grid-mode.overlay.mouse-follows=none
+                other-grid-mode.mouse.follows=none
                 """);
         switchMode("grid-mode");
         hintManager.startMoveTargetRight();
@@ -631,7 +650,7 @@ class GridCommandTest {
     @Test
     void aMoveOfTheTargetStopsWhenTheMouseFollowsTheTarget() throws IOException {
         start("""
-                grid-mode.overlay.mouse-follows=none
+                grid-mode.mouse.follows=none
                 grid-mode.target.initial-velocity=1000
                 grid-mode.target.max-velocity=1000
                 grid-mode.to.other-grid-mode=+o
@@ -650,7 +669,7 @@ class GridCommandTest {
     void aMoveOfTheTargetIsScaledAsAMoveOfTheMouseIs() throws IOException {
         screenScale = 3;
         start("""
-                grid-mode.overlay.mouse-follows=none
+                grid-mode.mouse.follows=none
                 grid-mode.target.initial-velocity=100
                 grid-mode.target.max-velocity=100
                 """);
@@ -721,12 +740,12 @@ class GridCommandTest {
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
         hintManager.moveTargetToCellRight();
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         hintManager.moveTargetToCellRight();
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         assertEquals(List.of(new Point(959, 100), new Point(1919, 100)),
-                hintManager.positionHistory("position-history").positions());
-        hintManager.cyclePosition("position-history", 1);
+                hintManager.positionHistory("position-history", () -> null, null).positions());
+        hintManager.cyclePosition("position-history", null, true, 1);
         assertEquals(new Point(959, 100), hintManager.target());
         assertEquals(List.of(), mousePositions);
     }
@@ -745,16 +764,35 @@ class GridCommandTest {
                 """);
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         assertEquals(List.of(), hintManager.hintMesh().savedHints());
         hintManager.selectHintKey(Key.ofName("a"));
-        hintManager.saveCurrentPosition("position-history");
+        hintManager.saveCurrentPosition("position-history", null);
         switchMode("idle-mode");
         switchMode("grid-mode");
         assertEquals(List.of(List.of(Key.ofName("a"))), hintManager.hintMesh()
                 .savedHints().stream().map(Hint::keySequence).toList());
         assertEquals(GradientColor.parse("#FF0000"), modeMap.get("grid-mode").hintMesh()
                 .styleByFilter().get(ScreenFilter.AnyScreenFilter.ANY_SCREEN_FILTER).savedBoxColor());
+    }
+
+    @Test
+    void aDeselectShowsTheSaveThatFollowedTheSelection() throws IOException {
+        start("""
+                grid-mode.hint.saved-hints=position-history
+                grid-mode.hint.selection-keys=a b c d
+                grid-mode.hint.grid-max-row-count=2
+                grid-mode.hint.grid-max-column-count=2
+                grid-mode.hint.mouse-movement=no-movement
+                grid-mode.save.position-history=+s
+                """);
+        hintManager.mouseMoved(100, 100);
+        switchMode("grid-mode");
+        hintManager.selectHintKey(Key.ofName("a"));
+        hintManager.saveCurrentPosition("position-history", null);
+        hintManager.deselectAllHintKeys();
+        assertEquals(List.of(List.of(Key.ofName("a"))), hintManager.hintMesh()
+                .savedHints().stream().map(Hint::keySequence).toList());
     }
 
     @Test
@@ -876,6 +914,25 @@ class GridCommandTest {
     }
 
     @Test
+    void aSwitchThatChangesOnlyWhatTheTargetFollowsMovesTheTarget() throws IOException {
+        start("""
+                grid-mode.mouse.follows=none
+                grid-mode.overlay.grid-max-row-count=1
+                grid-mode.overlay.grid-max-column-count=1
+                grid-mode.to.center-mode=+c
+                center-mode.to.idle-mode=+esc
+                center-mode.overlay=grid-mode.overlay
+                center-mode.mouse=grid-mode.mouse
+                center-mode.target.follows=overlay-center
+                """);
+        hintManager.mouseMoved(100, 100);
+        switchMode("grid-mode");
+        assertEquals(new Point(100, 100), hintManager.target());
+        switchMode("center-mode");
+        assertEquals(new Point(960, 540), hintManager.target());
+    }
+
+    @Test
     void theTargetStaysWhereItIsFromOneNoMovementModeToAnother() throws IOException {
         start("""
                 grid-mode.hint.grid-max-row-count=2
@@ -884,6 +941,8 @@ class GridCommandTest {
                 grid-mode.to.other-grid-mode=+o
                 other-grid-mode.to.idle-mode=+esc
                 other-grid-mode.hint=grid-mode.hint
+                other-grid-mode.mouse=grid-mode.mouse
+                other-grid-mode.target=grid-mode.target
                 """);
         hintManager.mouseMoved(100, 100);
         switchMode("grid-mode");

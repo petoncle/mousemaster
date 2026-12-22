@@ -9,6 +9,7 @@ import io.qt.gui.QColor;
 import io.qt.gui.QFont;
 import io.qt.gui.QFontDatabase;
 import io.qt.gui.QFontMetrics;
+import io.qt.gui.QFontMetricsF;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPainterPath;
@@ -28,6 +29,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Builds Qt font styles from the cross-platform hint font model.
@@ -36,7 +38,7 @@ public final class QtHintFont {
 
     private static final Logger logger = LoggerFactory.getLogger(QtHintFont.class);
 
-    private static final Set<String> missingFonts = new HashSet<>();
+    private static final Set<String> missingFonts = ConcurrentHashMap.newKeySet();
 
     public static final boolean gdiFontEngine =
             Os.windows;
@@ -56,6 +58,8 @@ public final class QtHintFont {
             tightBoundsByTextByMetrics = new IdentityHashMap<>();
     private static final Map<QFontMetrics, Map<String, Ink>> inkByTextByMetrics =
             new IdentityHashMap<>();
+    private static final Map<QFontMetrics, Map<String, Double>>
+            horizontalAdvanceByTextByMetrics = new IdentityHashMap<>();
 
     /** The ink bounds of the text, kept once measured: ~100us a query under the GDI font engine. */
     public static Rectangle tightBounds(QFontMetrics metrics, String text) {
@@ -99,6 +103,19 @@ public final class QtHintFont {
 
     }
 
+    /** Unlike {@link QFontMetrics#horizontalAdvance}, not rounded to a whole point. */
+    public static double horizontalAdvance(QFontMetrics metrics, String text) {
+        return horizontalAdvanceByTextByMetrics.computeIfAbsent(metrics, m -> new HashMap<>())
+                                               .computeIfAbsent(text, t -> {
+                                                   QFontMetricsF fractionalMetrics =
+                                                           new QFontMetricsF(metrics);
+                                                   double horizontalAdvance =
+                                                           fractionalMetrics.horizontalAdvance(t);
+                                                   fractionalMetrics.dispose();
+                                                   return horizontalAdvance;
+                                               });
+    }
+
     private static final Map<QFontMetrics, Double> capHeightByMetrics = new IdentityHashMap<>();
 
     /**
@@ -107,30 +124,36 @@ public final class QtHintFont {
      * moves the rasterized cap line off the outline's by a fraction of a pixel.
      */
     public static double capHeight(QFontMetrics metrics, double devicePixelRatio) {
-        return capHeightByMetrics.computeIfAbsent(metrics, m -> {
-            int baseline = (int) Math.ceil(m.ascent() * devicePixelRatio);
-            QImage image = new QImage((int) Math.ceil(m.maxWidth() * devicePixelRatio), baseline,
-                    QImage.Format.Format_ARGB32_Premultiplied);
-            image.setDevicePixelRatio(devicePixelRatio);
-            image.fill(0);
-            QPainter painter = new QPainter(image);
-            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, true);
-            painter.setFont(fontByMetrics.get(m));
-            painter.setPen(new QColor(255, 255, 255));
-            painter.drawText(new QPointF(0, baseline / devicePixelRatio), "H");
-            painter.end();
-            double capHeight = 0;
-            for (int y = 0; y < baseline && capHeight == 0; y++) {
-                int alpha = 0;
-                for (int x = 0; x < image.width(); x++)
-                    alpha = Math.max(alpha, image.pixel(x, y) >>> 24);
-                if (alpha != 0)
-                    capHeight = (baseline - y - 1 + alpha / 255d) / devicePixelRatio;
-            }
-            painter.dispose();
-            image.dispose();
-            return capHeight;
-        });
+        return capHeightByMetrics.computeIfAbsent(metrics,
+                m -> rasterizedCapHeight(fontByMetrics.get(m), devicePixelRatio));
+    }
+
+    /** The {@link #capHeight} of any font, measured at each call. */
+    public static double rasterizedCapHeight(QFont font, double devicePixelRatio) {
+        QFontMetrics metrics = new QFontMetrics(font);
+        int baseline = (int) Math.ceil(metrics.ascent() * devicePixelRatio);
+        QImage image = new QImage((int) Math.ceil(metrics.maxWidth() * devicePixelRatio), baseline,
+                QImage.Format.Format_ARGB32_Premultiplied);
+        metrics.dispose();
+        image.setDevicePixelRatio(devicePixelRatio);
+        image.fill(0);
+        QPainter painter = new QPainter(image);
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, true);
+        painter.setFont(font);
+        painter.setPen(new QColor(255, 255, 255));
+        painter.drawText(new QPointF(0, baseline / devicePixelRatio), "H");
+        painter.end();
+        double capHeight = 0;
+        for (int y = 0; y < baseline && capHeight == 0; y++) {
+            int alpha = 0;
+            for (int x = 0; x < image.width(); x++)
+                alpha = Math.max(alpha, image.pixel(x, y) >>> 24);
+            if (alpha != 0)
+                capHeight = (baseline - y - 1 + alpha / 255d) / devicePixelRatio;
+        }
+        painter.dispose();
+        image.dispose();
+        return capHeight;
     }
 
     private static final Map<QFontMetrics, Integer> glyphPositionsPerPixelByMetrics =
@@ -198,6 +221,7 @@ public final class QtHintFont {
         textPathsByMetrics.clear();
         tightBoundsByTextByMetrics.clear();
         inkByTextByMetrics.clear();
+        horizontalAdvanceByTextByMetrics.clear();
     }
 
     /** Adds the text's glyph outline to {@code path}, baseline origin at (x, y). Outlines are kept

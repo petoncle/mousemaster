@@ -2,20 +2,42 @@ package mousemaster;
 
 import mousemaster.HintMesh.HintMeshBuilder;
 import mousemaster.HintMeshType.HintMeshTypeType;
-import mousemaster.PositionHistoryIsolationKey.ActiveAppPositionHistoryIsolationKey;
-import mousemaster.PositionHistoryIsolationKey.NonePositionHistoryIsolationKey;
+import mousemaster.HintMeshType.OcrUnit;
+import mousemaster.HintMeshType.BoxCenter;
+import mousemaster.HistoryIsolationKey.ActiveAppHistoryIsolationKey;
+import mousemaster.HistoryIsolationKey.ComboCompletingKeyHistoryIsolationKey;
+import mousemaster.HistoryIsolationKey.NoneHistoryIsolationKey;
+import mousemaster.PositionHistory.SavedPosition;
+import mousemaster.PositionHistory.TextFollowState;
+import mousemaster.RecognizedText.BracketPair;
+import mousemaster.RecognizedText.Range;
+import mousemaster.RecognizedText.TextChange;
+import mousemaster.RecognizedText.TextCharacter;
+import mousemaster.RecognizedText.TextMatch;
+import mousemaster.WheelNudge.NotchRounding;
+import mousemaster.RecognizedText.TextObject;
+import mousemaster.WheelNudge.WheelRatio;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class HintManager implements ModeListener, MousePositionListener {
 
@@ -28,18 +50,46 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final ActiveAppFinder activeAppFinder;
     private final KeyRedactor keyRedactor;
     private final Vision vision;
+    private final Clock clock;
     private ModeController modeController;
+    private final AnimationPlayer animationPlayer;
     private HintMesh hintMesh;
+    private CellCache cellCache;
     private Point drawnAreaCenterPoint;
     private ScreenFilter screenFilter;
     private final Map<HintMeshKey, HintMeshState> hintMeshStates = new HashMap<>();
     private boolean hintJustSelected = false;
     private int mouseX, mouseY;
+    private Point lastVerticalNudgePoint;
+    private double verticalNudgeColumnX;
+    private boolean commandFailed;
+    private boolean cycleWrapped;
+    /** overlayAreaMoving asks the OS for the active window at each frame. */
+    private boolean overlayAreaMovingTracked;
+    private boolean overlayAreaMoving;
+    private Rectangle lastUpdateOverlayArea;
+    private long lastUpdateActiveWindowId;
     private Mode currentMode;
     private Zoom currentZoom;
     private PositionHistory currentPositionHistory;
-    private final Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName;
-    private final Map<PositionHistoryKey, PositionHistory> positionHistoryByKey =
+    private final Map<String, HistoryConfiguration> positionHistoryConfigurationByName;
+    private final Map<String, HistoryConfiguration> fieldHistoryConfigurationByName;
+    private final Map<String, RegisterConfiguration> registerConfigurationByName;
+    private final Map<String, String> textByRegisterName = new HashMap<>();
+    private final Map<String, Map<Key, String>> textByKeyByRegisterName = new HashMap<>();
+    private final Map<String, PatternConfiguration> patternConfigurationByName;
+    private String copyDestinationRegister = clipboardRegister;
+    private String pasteSourceRegister = clipboardRegister;
+    private OpenedText openedText;
+    private MacroOutputParser macroOutputParser;
+    private FieldCheck lastFieldCheck;
+    private String fieldRegister;
+    private FieldText fieldText;
+    private final List<FieldText> fieldUndoSteps = new ArrayList<>();
+    private final List<FieldText> fieldRedoSteps = new ArrayList<>();
+    private boolean lastFieldCommandWasWrite;
+    private final Map<HistoryKey, FieldHistory> fieldHistoryByKey = new HashMap<>();
+    private final Map<HistoryKey, PositionHistory> positionHistoryByKey =
             new HashMap<>();
     private Point lastSelectedHotspot;
     private Rectangle lastSelectedHintCell;
@@ -52,6 +102,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** The area of the overlay the current mode was entered from, unzoomed. */
     private Rectangle lastOverlayArea;
     private Point detachedTarget;
+    private Point matchCycleStartPoint;
     private final Mover targetMover = new Mover();
     private final Mover hotspotMover = new Mover();
     private double cellXPercent = 0.5;
@@ -59,6 +110,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private double hotspotXOffset;
     private double hotspotYOffset;
     private double hotspotFrameDelta;
+    private double overlayAreaFrameDelta;
 
     private record CellGridLevel(String modeName, Rectangle cell, Point hotspot, Rectangle area) {
     }
@@ -67,15 +119,95 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private record PendingUiHintQuery(
             Future<List<UiElement>> future,
+            /** A capture starts two turns late. First the combos get isscanning. Then the layers
+             *  that isscanning shows are drawn. */
+            int turnsBeforeStart,
             HintMeshConfiguration hintMeshConfiguration,
             Zoom zoom,
-            ScreenFilter screenFilter) {
+            ScreenFilter screenFilter,
+            boolean afterWheel,
+            boolean overlayStale) {
     }
 
     private PendingUiHintQuery pendingUiHintQuery;
     private List<UiElement> lastUiElements = List.of();
+    private RecognizedText recognizedText = new RecognizedText(List.of());
+    private PatternConfiguration overlayPattern;
+    /** Null while the overlay matches no text. */
+    private MatchPattern overlayMatchPattern;
+    private List<TextMatch> overlayMatchPatternTextMatches = List.of();
     private Point uiElementQueryOrderPoint;
     private Rectangle uiElementQueryArea;
+    private Area lastScannedArea;
+    private Instant desktopWatchEndTime;
+    /** Null when the area of the last text scan comes from the target text, or from a command. */
+    private BackgroundScanWait backgroundScanWait;
+    private Future<DesktopCapture> lastScanBandCapture = CompletableFuture.completedFuture(null);
+    private Future<DesktopCapture> lastScanThumbnailCapture =
+            CompletableFuture.completedFuture(null);
+    /** A vision or OCR scan has its own captures of the area. */
+    private Future<DesktopCapture> lastAccessibilityScanCapture =
+            CompletableFuture.completedFuture(null);
+    private StillScreenWait stillScreenWait;
+    /** The next scan reads the text that the wheel event moved. */
+    private boolean screenSettledAfterWheel;
+    private Rectangle stillScreenWaitArea;
+    private ScreenChangeWait screenChangeWait;
+    private Rectangle screenChangeWaitArea;
+    private long lastSentButtonEventCount;
+    /** The second nudge of a wheel-to starts from the offset of the first. */
+    private Offset nudgeTextOffset;
+    private Rectangle lastScrolledViewport;
+    private long lastScrolledViewportWindowId;
+    private Rectangle lastScrolledViewportWindowRectangle;
+    private String copiedText = "";
+    private List<Rectangle> lastCopyLineRectangles = List.of();
+    private Point rangeOtherEnd;
+    private List<List<TextCharacter>> rangeKeptLines = List.of();
+    /** The text around the other end of the range, when a scroll moved it out of the area. */
+    private TextFollowState rangeOtherEndTextFollowState;
+    private boolean rangeLost;
+    private RecognizedText viewportText;
+    private boolean firstScanOfMode;
+    private RecognizedText previousRecognizedText = new RecognizedText(List.of());
+    private boolean scanFailed;
+    private final Map<App, WheelRatio> wheelRatioByApp = new HashMap<>();
+    private WheelNudge wheelNudge;
+    private boolean lastScrollUnmeasured;
+
+    private record RemainingNudge(MovementConfiguration movement, boolean movesTarget,
+                                  boolean horizontal, boolean forward, long cellCount) {
+    }
+
+    private RemainingNudge remainingNudge;
+    private Direction textEndDirection;
+    private Rectangle textEndViewport;
+
+    /** A wheel-to that waits for the nudge that finds the viewport. */
+    private record PendingWheelTo(boolean horizontal, double viewportPart, int multiplier,
+                                  RecognizedText textBefore) {
+    }
+
+    private PendingWheelTo pendingWheelTo;
+    /** The nudge that found the viewport, while its wheel-to starts. */
+    private WheelNudge viewportNudge;
+
+    /** The scroll of a wheel-to can show a new edge of the viewport. */
+    private record PendingWheelToCheck(boolean horizontal, double viewportPart) {
+    }
+
+    private PendingWheelToCheck pendingWheelToCheck;
+
+    /**
+     * A cycle that waits for the scan after its scroll. If it fails, the target goes back to from.
+     * distanceBeforeScroll is how many pixels the position was from the middle of the viewport,
+     * across plus down, before the scroll.
+     */
+    private record PendingPositionCycle(PositionHistory positionHistory, Point from,
+                                        double distanceBeforeScroll) {
+    }
+
+    private PendingPositionCycle pendingPositionCycle;
 
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
@@ -98,12 +230,21 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public HintManager(
-            Map<String, PositionHistoryConfiguration> positionHistoryConfigurationByName,
+            Map<String, HistoryConfiguration> positionHistoryConfigurationByName,
+            Map<String, HistoryConfiguration> fieldHistoryConfigurationByName,
+            Map<String, RegisterConfiguration> registerConfigurationByName,
+            Map<String, PatternConfiguration> patternConfigurationByName,
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
             UiAutomation uiAutomation, ActiveAppFinder activeAppFinder,
-            KeyRedactor keyRedactor, Vision vision) {
+            KeyRedactor keyRedactor, Vision vision, Clock clock,
+            AnimationPlayer animationPlayer) {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
+        this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
+        this.registerConfigurationByName = registerConfigurationByName;
+        registerConfigurationByName.forEach(
+                (registerName, register) -> textByRegisterName.put(registerName, register.text()));
+        this.patternConfigurationByName = patternConfigurationByName;
         this.screenManager = screenManager;
         this.mouseManager = mouseManager;
         this.overlay = overlay;
@@ -111,6 +252,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         this.activeAppFinder = activeAppFinder;
         this.keyRedactor = keyRedactor;
         this.vision = vision;
+        this.clock = clock;
+        this.animationPlayer = animationPlayer;
     }
 
     public void setModeController(ModeController modeController) {
@@ -121,6 +264,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static final int minPreWarmedHintCount = 100;
     private static final int preWarmedUiElementCount = 500;
     private static final double maxBandGapUnzoomed = 6;
+    private static final int maxFieldUndoStepCount = 100;
+    private static final double allowedWheelNudgeErrorLinePitchPercent = 0.5;
+    private static final double maxRangeScrollViewportPercent = 0.75;
+    private static final int savedPositionNearbyLineCount = 3;
+    private static final String clipboardRegister = "clipboard-register";
+    private static final Duration desktopWatchDuration = Duration.ofMinutes(10);
+    private static final Duration maxWaitDurationToFindViewport = Duration.ofMillis(250);
 
     /** Builds and caches the meshes that are slow to build. */
     public void preWarmHintMeshes(ModeMap modeMap) {
@@ -237,8 +387,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!configuration.enabled() || !configuration.visible())
             return false;
         HintMeshType type = configuration.type();
-        if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-            type.type() == HintMeshTypeType.UI_VISION)
+        if (type.type().isUiHint())
             return true;
         if (type.type() != HintMeshTypeType.GRID)
             return false;
@@ -282,6 +431,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTo(overlayCenter);
     }
 
+    public void moveToFirstHint(int multiplier) {
+        Point firstHintHotspot = firstHintHotspot(multiplier);
+        if (firstHintHotspot == null)
+            return;
+        moveTo(firstHintHotspot);
+    }
+
     public void moveToCellCenter() {
         moveToNearestCell(nearestCellCenter(new Point(mouseX, mouseY)));
     }
@@ -302,25 +458,28 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveToNearestCellEdge(true, true);
     }
 
-    public void nudgeUp() {
-        nudge(false, false);
+    public void nudgeUp(int multiplier) {
+        nudge(false, false, multiplier);
     }
 
-    public void nudgeDown() {
-        nudge(false, true);
+    public void nudgeDown(int multiplier) {
+        nudge(false, true, multiplier);
     }
 
-    public void nudgeLeft() {
-        nudge(true, false);
+    public void nudgeLeft(int multiplier) {
+        nudge(true, false, multiplier);
     }
 
-    public void nudgeRight() {
-        nudge(true, true);
+    public void nudgeRight(int multiplier) {
+        nudge(true, true, multiplier);
     }
 
-    private void nudge(boolean horizontal, boolean forward) {
-        moveTo(nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse().nudgeDistance(),
-                horizontal, forward));
+    private void nudge(boolean horizontal, boolean forward, int multiplier) {
+        NudgedPoint nudged = nudgedPoint(new Point(mouseX, mouseY), currentMode.mouse(),
+                horizontal, forward, multiplier);
+        moveTo(nudged.point());
+        scrollAtLastCell(new RemainingNudge(currentMode.mouse(), false, horizontal, forward,
+                nudged.remainingCellCount()), nudged.viewportMayEnd());
     }
 
     public void shrinkOverlayUp() {
@@ -342,7 +501,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void shrinkOverlay(boolean horizontal, boolean forward) {
         Rectangle area = overlayArea();
         if (area == null || pendingUiHintQuery != null ||
-            currentMode.hintMesh().targetFollowsOverlayCenter() &&
+            currentMode.target().follows() == Follows.OVERLAY_CENTER &&
             mouseManager.jumping(horizontal, forward))
             return;
         areaOverride = new Rectangle(
@@ -372,7 +531,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void moveOverlayToArea(boolean horizontal, boolean forward) {
         Rectangle area = overlayArea();
         if (area == null || pendingUiHintQuery != null ||
-            currentMode.hintMesh().targetFollowsOverlayCenter() &&
+            currentMode.target().follows() == Follows.OVERLAY_CENTER &&
             mouseManager.jumping(horizontal, forward))
             return;
         int direction = forward ? 1 : -1;
@@ -384,8 +543,42 @@ public class HintManager implements ModeListener, MousePositionListener {
         modeChanged(currentMode);
     }
 
+    public void scan() {
+        scan(screenSettledAfterWheel);
+    }
+
+    private void scan(boolean afterWheel) {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        if (!showsUiHints(hintMeshConfiguration))
+            return;
+        if (pendingUiHintQuery != null && pendingUiHintQuery.future() != null)
+            pendingUiHintQuery.future().cancel(false);
+        pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter,
+                afterWheel, afterWheel || screenChangeWait != null && screenChangeWait.moved());
+        screenChangeWait = null;
+        screenSettledAfterWheel = false;
+    }
+
     public void moveTargetToMouse() {
         moveTargetTo(new Point(mouseX, mouseY));
+    }
+
+    public void moveTargetToChangeStart() {
+        moveTargetToChange(true);
+    }
+
+    public void moveTargetToChangeEnd() {
+        moveTargetToChange(false);
+    }
+
+    /** The change is from the text of the scan before the last one to the text of the last one. */
+    private void moveTargetToChange(boolean start) {
+        TextChange change = previousRecognizedText.nearestChange(recognizedText, target());
+        if (change == null) {
+            commandFailed = true;
+            return;
+        }
+        moveTargetTo((start ? change.start() : change.end()).rectangle().center());
     }
 
     public void moveTargetToLastSelectedHint() {
@@ -399,6 +592,32 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (overlayCenter == null)
             return;
         moveTargetTo(overlayCenter);
+    }
+
+    public void moveTargetToFirstHint(int multiplier) {
+        Point firstHintHotspot = firstHintHotspot(multiplier);
+        if (firstHintHotspot == null)
+            commandFailed = true;
+        else
+            moveTargetTo(firstHintHotspot);
+    }
+
+    /**
+     * The hotspot of the n-th hint that the typed selection keys keep, or of the last one. Null
+     * without such a hint.
+     */
+    private Point firstHintHotspot(int multiplier) {
+        if (hintMesh == null)
+            return null;
+        List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
+        List<Rectangle> cells = hintMesh.hints().stream()
+                .filter(hint -> hasCell(hint) && hint.startsWith(selectedKeySequence))
+                .map(hint -> unzoomedHintCell(hint, currentZoom))
+                .toList();
+        if (cells.isEmpty())
+            return null;
+        Rectangle cell = cells.get(Math.min(Math.max(1, multiplier), cells.size()) - 1);
+        return hotspotByCell(List.of(cell)).get(cell);
     }
 
     public void moveTargetToCellCenter() {
@@ -421,34 +640,580 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToNearestCellEdge(true, true);
     }
 
-    public void nudgeTargetUp() {
-        nudgeTarget(false, false);
+    public void moveTargetToNextObjectStart(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().nextObjectStartCenter(textObject, target(), multiplier));
     }
 
-    public void nudgeTargetDown() {
-        nudgeTarget(false, true);
+    public void moveTargetToPreviousObjectStart(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().previousObjectStartCenter(textObject, target(), multiplier));
     }
 
-    public void nudgeTargetLeft() {
-        nudgeTarget(true, false);
+    public void moveTargetToNextObjectEnd(TextObject textObject, int multiplier) {
+        moveTargetToObjectEndCenter(textObject,
+                viewportOrAreaText().nextObjectEndCenter(textObject, target(), multiplier));
     }
 
-    public void nudgeTargetRight() {
-        nudgeTarget(true, true);
+    public void moveTargetToPreviousObjectEnd(TextObject textObject, int multiplier) {
+        moveTargetToObjectEndCenter(textObject,
+                viewportOrAreaText().previousObjectEndCenter(textObject, target(), multiplier));
     }
 
-    private void nudgeTarget(boolean horizontal, boolean forward) {
-        MovementConfiguration movement = currentMode.hintMesh().mouseFollowsTarget() ?
+    public void moveTargetToObjectStart(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().objectStartCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToObjectEnd(TextObject textObject, int multiplier) {
+        moveTargetToObjectEndCenter(textObject,
+                viewportOrAreaText().objectEndCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToObjectMiddle(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().objectMiddleCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToObjectColumn(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().objectColumnCenter(textObject, target(), multiplier));
+    }
+
+    public void moveTargetToFirstObject(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().firstObjectCenter(textObject, multiplier));
+    }
+
+    public void moveTargetToMiddleObject(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().middleObjectCenter(textObject, multiplier));
+    }
+
+    public void moveTargetToLastObject(TextObject textObject, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().lastObjectCenter(textObject, multiplier));
+    }
+
+    private void moveTargetToObjectEndCenter(TextObject textObject, Point objectEndCenter) {
+        moveTargetToCharacterCenter(objectEndCenter);
+        if (textObject == TextObject.LINE && objectEndCenter != null)
+            keepVerticalNudgeColumn(objectEndCenter, Integer.MAX_VALUE);
+    }
+
+    public void moveTargetToMatchingBracket() {
+        moveTargetToCharacterCenter(viewportOrAreaText().matchingBracketCenter(target()));
+    }
+
+    public void moveTargetToBracketOuterStart(BracketPair bracketPair, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().bracketOuterStartCenter(bracketPair, target(), multiplier));
+    }
+
+    public void moveTargetToBracketOuterEnd(BracketPair bracketPair, int multiplier) {
+        moveTargetToCharacterCenter(
+                viewportOrAreaText().bracketOuterEndCenter(bracketPair, target(), multiplier));
+    }
+
+    public void moveTargetToRangeStart() {
+        moveTargetToRangeCharacter(true);
+    }
+
+    public void moveTargetToRangeEnd() {
+        moveTargetToRangeCharacter(false);
+    }
+
+    public void moveToRangeStart() {
+        moveToRangeCharacter(true);
+    }
+
+    public void moveToRangeEnd() {
+        moveToRangeCharacter(false);
+    }
+
+    private void moveToRangeCharacter(boolean first) {
+        if (mouseFollowsTarget(currentMode)) {
+            moveTargetToRangeCharacter(first);
+            return;
+        }
+        List<TextCharacter> rangeCharacters = rangeCharacters();
+        if (!rangeCharacters.isEmpty())
+            moveTo((first ? rangeCharacters.getFirst() : rangeCharacters.getLast())
+                    .rectangle().center());
+    }
+
+    private void moveTargetToRangeCharacter(boolean first) {
+        List<TextCharacter> rangeCharacters = rangeCharacters();
+        if (rangeCharacters.isEmpty()) {
+            moveTargetToCharacterCenter(null);
+            return;
+        }
+        TextCharacter firstCharacter = rangeCharacters.getFirst();
+        TextCharacter lastCharacter = rangeCharacters.getLast();
+        if (rangeOtherEnd != null)
+            rangeOtherEnd = (first ? lastCharacter : firstCharacter).rectangle().center();
+        moveTargetToCharacterCenter(
+                (first ? firstCharacter : lastCharacter).rectangle().center());
+    }
+
+    public void moveRangeToObject(TextObject textObject, boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.objectRange(textObject, outer, target(), otherEnd, multiplier), otherEnd);
+    }
+
+    public void moveRangeToBracketPair(BracketPair bracketPair, boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.bracketRange(bracketPair, outer, target(), otherEnd, multiplier),
+                otherEnd);
+    }
+
+    public void moveRangeToQuotes(String quote, boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.quoteRange(quote, outer, target(), otherEnd, multiplier), otherEnd);
+    }
+
+    public void moveRangeToTag(boolean outer, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = viewportOrAreaText();
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        moveRangeTo(text.tagRange(outer, target(), otherEnd, multiplier), otherEnd);
+    }
+
+    public void moveRangeToMatch(boolean forward, int multiplier) {
+        if (rangeOtherEnd == null)
+            return;
+        RecognizedText text = recognizedText;
+        Point otherEnd = rangeOtherEndInArea(text, currentMode.hintMesh().rangeRectangleEnabled());
+        List<TextMatch> matches = overlayTextMatches();
+        moveRangeTo(matches.isEmpty() ? null :
+                text.matchRange(matches, forward, target(), otherEnd, multiplier,
+                        overlayPattern.cycleWrapEnabled()), otherEnd);
+    }
+
+    private void moveRangeTo(Range range, Point otherEnd) {
+        if (range != null && !range.otherEnd().equals(otherEnd)) {
+            rangeOtherEnd = range.otherEnd();
+            rangeKeptLines = List.of();
+        }
+        moveTargetToCharacterCenter(range == null ? null : range.target());
+    }
+
+    public void swapRange() {
+        if (rangeOtherEnd == null)
+            return;
+        Point target = target();
+        moveTargetTo(rangeOtherEnd);
+        rangeOtherEnd = target;
+    }
+
+    public void swapRangeColumns() {
+        if (rangeOtherEnd == null)
+            return;
+        Point target = target();
+        moveTargetTo(new Point(rangeOtherEnd.x(), target.y()));
+        rangeOtherEnd = new Point(target.x(), rangeOtherEnd.y());
+    }
+
+    public void copyRange(Platform platform) {
+        String rangeText = rangeText();
+        if (rangeText != null)
+            copy(rangeText, rangeLineRectangles(), platform);
+    }
+
+    public void copyRangePattern(boolean wholeWord, Platform platform) {
+        String rangeText = rangeText();
+        if (rangeText != null)
+            copy(MatchPattern.literalRegularExpression(rangeText, wholeWord),
+                    rangeLineRectangles(), platform);
+    }
+
+    /** The object at the target, or at the last character of the target match. */
+    public void copyObject(TextObject textObject, Platform platform) {
+        if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
+            return;
+        Rectangle lastMatchCell =
+                targetMatch().map(match -> match.matchCells().getLast()).orElse(null);
+        Point point = lastMatchCell == null ? target() : recognizedText.cellCharacterCenter(
+                lastMatchCell, new Point(cellCoordinate(lastMatchCell, 1, true),
+                        cellCoordinate(lastMatchCell, 0.5, false)));
+        List<List<TextCharacter>> lines = lines(viewportOrAreaText().rangeCharacters(point,
+                point, textObject, false, true, false));
+        if (!lines.isEmpty())
+            copy(RecognizedText.rangeText(lines, textObject, false), lineRectangles(lines),
+                    platform);
+    }
+
+    /** Null without text in the range. */
+    private String rangeText() {
+        List<List<TextCharacter>> rangeLines = rangeLines();
+        if (rangeLines.isEmpty())
+            return null;
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        return RecognizedText.rangeText(rangeLines, hintMeshConfiguration.rangeUnit(),
+                hintMeshConfiguration.rangeRectangleEnabled());
+    }
+
+    private void copy(String text, List<Rectangle> lineRectangles, Platform platform) {
+        copiedText = text;
+        lastCopyLineRectangles = lineRectangles;
+        if (copyDestinationRegister.equals(clipboardRegister))
+            platform.setClipboardText(text);
+        else
+            setRegisterText(copyDestinationRegister, null, text);
+    }
+
+    public String copiedText() {
+        return copiedText;
+    }
+
+    private List<TextCharacter> rangeCharacters() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
+            return List.of();
+        boolean rangeRectangleEnabled = hintMeshConfiguration.rangeRectangleEnabled();
+        RecognizedText text = viewportOrAreaText();
+        Point target = target();
+        return text.rangeCharacters(target,
+                rangeOtherEnd == null ? target : rangeOtherEndInArea(text, rangeRectangleEnabled),
+                hintMeshConfiguration.rangeUnit(), rangeRectangleEnabled,
+                hintMeshConfiguration.rangeEndIncluded(), rectangleReachesLineEnd());
+    }
+
+    private boolean rectangleReachesLineEnd() {
+        return target().equals(lastVerticalNudgePoint) &&
+               verticalNudgeColumnX == Integer.MAX_VALUE;
+    }
+
+    private Point rangeOtherEndInArea(RecognizedText text, boolean rangeRectangleEnabled) {
+        Rectangle area = viewportOrArea();
+        boolean above = rangeOtherEnd.y() < area.y();
+        if (!above && rangeOtherEnd.y() < area.y() + area.height())
+            return rangeOtherEnd;
+        List<TextCharacter> areaCharacters = text.charactersIn(area);
+        if (areaCharacters.isEmpty())
+            return rangeOtherEnd;
+        Point edgeCharacterCenter = (above ? areaCharacters.getFirst() :
+                areaCharacters.getLast()).rectangle().center();
+        return rangeRectangleEnabled ? new Point(rangeOtherEnd.x(), edgeCharacterCenter.y()) :
+                edgeCharacterCenter;
+    }
+
+    /** The lines that a scroll moved out of the area are on the side of the other end. */
+    private List<List<TextCharacter>> rangeLines() {
+        List<List<TextCharacter>> rangeLines = new ArrayList<>(lines(rangeCharacters()));
+        if (rangeKeptLines.isEmpty())
+            return rangeLines;
+        boolean above = rangeOtherEnd.y() < viewportOrArea().y();
+        List<List<TextCharacter>> keptLines = rangeKeptLines.stream()
+                .map(line -> line.stream().filter(character -> inRange(character, above)).toList())
+                .filter(line -> !line.isEmpty())
+                .toList();
+        rangeLines.addAll(above ? 0 : rangeLines.size(), keptLines);
+        return rangeLines;
+    }
+
+    private static List<List<TextCharacter>> lines(List<TextCharacter> characters) {
+        Map<Integer, List<TextCharacter>> charactersByLineIndex = new LinkedHashMap<>();
+        for (TextCharacter character : characters)
+            charactersByLineIndex.computeIfAbsent(character.lineIndex(),
+                    lineIndex -> new ArrayList<>()).add(character);
+        return List.copyOf(charactersByLineIndex.values());
+    }
+
+    private void keepRangeText(RecognizedText previousText, Offset offset) {
+        Point previousRangeOtherEnd = rangeOtherEnd;
+        rangeOtherEnd = new Point(rangeOtherEnd.x() + offset.x(),
+                rangeOtherEnd.y() + offset.y());
+        Rectangle area = viewportOrArea();
+        boolean above = rangeOtherEnd.y() < area.y();
+        boolean below = rangeOtherEnd.y() >= area.y() + area.height();
+        if (!above && !below) {
+            rangeKeptLines = List.of();
+            return;
+        }
+        if (rangeKeptLines.isEmpty()) {
+            RecognizedText previousAreaText = previousText.textIn(area);
+            rangeOtherEndTextFollowState = new TextFollowState(
+                    (previousAreaText.empty() ? previousText : previousAreaText)
+                            .nearbyText(previousRangeOtherEnd, savedPositionNearbyLineCount),
+                    previousRangeOtherEnd, previousText, area);
+        }
+        List<List<TextCharacter>> candidateLines =
+                new ArrayList<>(lines(previousText.charactersIn(area)));
+        candidateLines.addAll(above ? 0 : candidateLines.size(), rangeKeptLines);
+        List<List<TextCharacter>> keptLines = new ArrayList<>();
+        for (List<TextCharacter> candidateLine : candidateLines) {
+            List<TextCharacter> keptLine = new ArrayList<>();
+            for (TextCharacter candidate : candidateLine) {
+                TextCharacter character = movedCharacter(candidate, offset);
+                Rectangle characterRectangle = character.rectangle();
+                boolean partlyOut = above ? characterRectangle.y() < area.y() :
+                        characterRectangle.y() + characterRectangle.height() >
+                        area.y() + area.height();
+                if (partlyOut && distanceFromOtherEnd(character, above) >
+                                 -characterRectangle.height() / 2d)
+                    keptLine.add(character);
+            }
+            if (!keptLine.isEmpty())
+                keptLines.add(keptLine);
+        }
+        rangeKeptLines = keptLines;
+    }
+
+    private double distanceFromOtherEnd(TextCharacter character, boolean above) {
+        double characterY = character.rectangle().center().y();
+        return above ? characterY - rangeOtherEnd.y() : rangeOtherEnd.y() - characterY;
+    }
+
+    private boolean inRange(TextCharacter keptCharacter, boolean above) {
+        double characterX = keptCharacter.rectangle().center().x();
+        double targetX = target().x();
+        if (currentMode.hintMesh().rangeRectangleEnabled())
+            return characterX >= Math.min(rangeOtherEnd.x(), targetX) &&
+                   (rectangleReachesLineEnd() ||
+                    characterX <= Math.max(rangeOtherEnd.x(), targetX));
+        if (currentMode.hintMesh().rangeUnit() == TextObject.LINE ||
+            distanceFromOtherEnd(keptCharacter, above) >=
+            keptCharacter.rectangle().height() / 2d)
+            return true;
+        return above ? characterX >= rangeOtherEnd.x() : characterX <= rangeOtherEnd.x();
+    }
+
+    private static TextCharacter movedCharacter(TextCharacter character, Offset offset) {
+        Rectangle rectangle = character.rectangle();
+        return new TextCharacter(character.text(),
+                new Rectangle(rectangle.x() + offset.x(), rectangle.y() + offset.y(),
+                        rectangle.width(), rectangle.height()),
+                character.lineIndex(), character.longWordStart(), character.keyword(),
+                character.sentenceStart(), character.blockLeft() + offset.x(),
+                character.firstColumn(), character.lastColumn());
+    }
+
+    private void loseRange() {
+        rangeOtherEnd = target();
+        rangeKeptLines = List.of();
+        rangeLost = true;
+    }
+
+    private List<Rectangle> rangeLineRectangles() {
+        return lineRectangles(lines(rangeCharacters()));
+    }
+
+    private static List<Rectangle> lineRectangles(List<List<TextCharacter>> lines) {
+        return lines.stream()
+                    .map(line -> Rectangle.union(line.stream()
+                                                     .map(TextCharacter::rectangle)
+                                                     .toList()))
+                    .toList();
+    }
+
+    private void moveTargetToCharacterCenter(Point characterCenter) {
+        if (currentMode.hintMesh().type().type() != HintMeshTypeType.UI_OCR)
+            return;
+        if (characterCenter == null)
+            commandFailed = true;
+        else
+            moveTargetTo(characterCenter);
+    }
+
+    public void nudgeTargetUp(int multiplier) {
+        nudgeTarget(false, false, multiplier);
+    }
+
+    public void nudgeTargetDown(int multiplier) {
+        nudgeTarget(false, true, multiplier);
+    }
+
+    public void nudgeTargetLeft(int multiplier) {
+        nudgeTarget(true, false, multiplier);
+    }
+
+    public void nudgeTargetRight(int multiplier) {
+        nudgeTarget(true, true, multiplier);
+    }
+
+    private void nudgeTarget(boolean horizontal, boolean forward, int multiplier) {
+        MovementConfiguration movement = mouseFollowsTarget(currentMode) ?
                 currentMode.mouse() : currentMode.target();
-        moveTargetTo(nudgedPoint(target(), movement.nudgeDistance(), horizontal, forward));
+        NudgedPoint nudged = nudgedPoint(target(), movement, horizontal, forward, multiplier);
+        moveTargetTo(nudged.point());
+        scrollAtLastCell(new RemainingNudge(movement, true, horizontal, forward,
+                nudged.remainingCellCount()), nudged.viewportMayEnd());
     }
 
-    private Point nudgedPoint(Point point, double nudgeDistance, boolean horizontal,
-                              boolean forward) {
-        long distance = (forward ? 1 : -1) * Math.round(nudgeDistance *
-                screenManager.nearestScreenContaining(point.x(), point.y()).scale());
-        return screenManager.movedPoint(point, horizontal ? distance : 0,
-                horizontal ? 0 : distance);
+    private record NudgedPoint(Point point, long remainingCellCount, boolean viewportMayEnd) {
+    }
+
+    private NudgedPoint nudgedPoint(Point point, MovementConfiguration movement,
+                                    boolean horizontal, boolean forward, int multiplier) {
+        long nudgeCount = Math.max(1, multiplier);
+        if (movement.nudgeUnit() == NudgeUnit.CELL)
+            return cellNudgedPoint(point, nudgeCount * (long) movement.nudgeDistance(),
+                    movement.nudgeLeavesBlockAtLastCell(),
+                    horizontal, forward, nudgeScrolls(movement, horizontal));
+        double distance;
+        if (movement.nudgeUnit() == NudgeUnit.AREA) {
+            Rectangle area = overlayArea();
+            if (area == null) {
+                commandFailed = true;
+                return new NudgedPoint(point, 0, false);
+            }
+            distance = movement.nudgeDistance() * (horizontal ? area.width() : area.height());
+        }
+        else
+            distance = movement.nudgeDistance() *
+                       screenManager.nearestScreenContaining(point.x(), point.y()).scale();
+        long signedDistance = (forward ? 1 : -1) * Math.round(nudgeCount * distance);
+        return new NudgedPoint(screenManager.movedPoint(point, horizontal ? signedDistance : 0,
+                horizontal ? 0 : signedDistance), 0, false);
+    }
+
+    private NudgedPoint cellNudgedPoint(Point point, long cellCount, boolean leavesBlockAtLastCell,
+                                        boolean horizontal, boolean forward,
+                                        boolean stopsWhereViewportMayEnd) {
+        List<Rectangle> cells = cells();
+        if (cells == null || cells.isEmpty()) {
+            commandFailed = true;
+            return new NudgedPoint(point, 0, false);
+        }
+        Rectangle cell = nearestCell(cells, point);
+        if (horizontal && currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+            currentMode.hintMesh().type().unit() == OcrUnit.CHARACTER) {
+            Point lineCharacterCenter =
+                    viewportOrAreaText().lineCharacterCenter(point, cellCount, forward);
+            if (lineCharacterCenter == null && leavesBlockAtLastCell)
+                lineCharacterCenter =
+                        viewportOrAreaText().nudgedBlockLineCharacterCenter(point, forward);
+            if (lineCharacterCenter == null) {
+                commandFailed = true;
+                return new NudgedPoint(cell.center(), 0, false);
+            }
+            return new NudgedPoint(lineCharacterCenter, 0, false);
+        }
+        double columnX = point.equals(lastVerticalNudgePoint) ? verticalNudgeColumnX : point.x();
+        long movedCellCount = 0;
+        boolean viewportMayEnd = false;
+        while (movedCellCount < cellCount) {
+            Rectangle nextCell = nextCell(cells, cell, horizontal, forward,
+                    new Point(columnX, point.y()));
+            viewportMayEnd = stopsWhereViewportMayEnd && nextCell != null &&
+                             viewportMayEndBetween(cell, nextCell, columnX);
+            if (nextCell == null || viewportMayEnd)
+                break;
+            cell = nextCell;
+            movedCellCount++;
+        }
+        if (movedCellCount == 0) {
+            commandFailed = true;
+            return new NudgedPoint(point, cellCount, viewportMayEnd);
+        }
+        Point nudgedPoint = cellHotspot(cell, cell.center(), screenManager.screens(),
+                currentMode.hintMesh().type());
+        if (!horizontal)
+            keepVerticalNudgeColumn(nudgedPoint, columnX);
+        return new NudgedPoint(nudgedPoint, cellCount - movedCellCount, viewportMayEnd);
+    }
+
+    private boolean viewportMayEndBetween(Rectangle cell, Rectangle nextCell, double columnX) {
+        if (viewport() != null || currentMode.hintMesh().type().unit() == OcrUnit.BLOCK)
+            return false;
+        Point cellCenter = cell.center();
+        Rectangle windowRectangle = overlay.activeWindowRectangle();
+        return recognizedText.viewportMayEndBetween(cellCenter, nextCell.center(), columnX,
+                windowRectangle.contains(cellCenter.x(), cellCenter.y()) ? windowRectangle :
+                        uiElementQueryArea);
+    }
+
+    private void keepVerticalNudgeColumn(Point point, double columnX) {
+        lastVerticalNudgePoint = new Point(Math.round(point.x()), Math.round(point.y()));
+        verticalNudgeColumnX = columnX;
+    }
+
+    private Rectangle nextCell(List<Rectangle> cells, Rectangle cell, boolean horizontal,
+                               boolean forward, Point seriesStart) {
+        if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+            currentMode.hintMesh().type().unit() == OcrUnit.BLOCK) {
+            Rectangle block = recognizedText.nudgedBlockRectangle(cell, seriesStart,
+                    horizontal, forward);
+            return block == null ? null : nearestCell(cells, block.center());
+        }
+        if (currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR) {
+            RecognizedText text = viewportOrAreaText();
+            if (text.empty())
+                return null;
+            Rectangle line = horizontal ?
+                    nearestCell(text.lineRectangles(), cell.center()) :
+                    text.nudgedLineRectangle(cell.center(), forward, seriesStart.x());
+            if (line == null)
+                return null;
+            Predicate<Rectangle> inLine =
+                    candidate -> line.contains(candidate.center().x(), candidate.center().y());
+            return horizontal ? nextCellInRow(cells, cell, forward, inLine) :
+                    cellNearestToColumn(cells, seriesStart.x(), inLine);
+        }
+        if (horizontal)
+            return nextCellInRow(cells, cell, forward, candidate -> inRow(candidate, cell));
+        Rectangle rowCell = nextRowCell(cells, cell, forward);
+        return rowCell == null ? null :
+                cellNearestToColumn(cells, seriesStart.x(),
+                        candidate -> inRow(candidate, rowCell));
+    }
+
+    private static Rectangle nextRowCell(List<Rectangle> cells, Rectangle cell, boolean forward) {
+        Rectangle rowCell = null;
+        double rowDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = (forward ? 1 : -1) * (candidate.center().y() - cell.center().y());
+            if (distance > 0 && distance < rowDistance && !inRow(candidate, cell)) {
+                rowCell = candidate;
+                rowDistance = distance;
+            }
+        }
+        return rowCell;
+    }
+
+    private static Rectangle nextCellInRow(List<Rectangle> cells, Rectangle cell,
+                                           boolean forward, Predicate<Rectangle> inRow) {
+        Rectangle nextCell = null;
+        double nextDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = (forward ? 1 : -1) * (candidate.center().x() - cell.center().x());
+            if (distance > 0 && distance < nextDistance && inRow.test(candidate)) {
+                nextCell = candidate;
+                nextDistance = distance;
+            }
+        }
+        return nextCell;
+    }
+
+    private static Rectangle cellNearestToColumn(List<Rectangle> cells, double columnX,
+                                                 Predicate<Rectangle> inRow) {
+        Rectangle nearestCell = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (Rectangle candidate : cells) {
+            double distance = Math.abs(Math.clamp(columnX, candidate.x(),
+                    candidate.x() + candidate.width()) - columnX);
+            if (distance < nearestDistance && inRow.test(candidate)) {
+                nearestCell = candidate;
+                nearestDistance = distance;
+            }
+        }
+        return nearestCell;
+    }
+
+    private static boolean inRow(Rectangle cell, Rectangle rowCell) {
+        double centerY = cell.center().y();
+        return centerY >= rowCell.y() && centerY < rowCell.y() + rowCell.height();
     }
 
     public boolean hotspotsCentered() {
@@ -456,20 +1221,20 @@ public class HintManager implements ModeListener, MousePositionListener {
                hotspotYOffset == 0;
     }
 
-    public void nudgeHotspotsUp() {
-        nudgeHotspots(false, false);
+    public void nudgeHotspotsUp(int multiplier) {
+        nudgeHotspots(false, false, multiplier);
     }
 
-    public void nudgeHotspotsDown() {
-        nudgeHotspots(false, true);
+    public void nudgeHotspotsDown(int multiplier) {
+        nudgeHotspots(false, true, multiplier);
     }
 
-    public void nudgeHotspotsLeft() {
-        nudgeHotspots(true, false);
+    public void nudgeHotspotsLeft(int multiplier) {
+        nudgeHotspots(true, false, multiplier);
     }
 
-    public void nudgeHotspotsRight() {
-        nudgeHotspots(true, true);
+    public void nudgeHotspotsRight(int multiplier) {
+        nudgeHotspots(true, true, multiplier);
     }
 
     public void startMoveHotspotsUp() {
@@ -513,8 +1278,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         hotspotMover.stopMoves();
     }
 
-    private void nudgeHotspots(boolean horizontal, boolean forward) {
-        double distance = (forward ? 1 : -1) * currentMode.hotspots().movement().nudgeDistance();
+    private void nudgeHotspots(boolean horizontal, boolean forward, int multiplier) {
+        double distance = (forward ? 1 : -1) * Math.max(1, multiplier) *
+                          currentMode.hotspots().movement().nudgeDistance();
         moveHotspots(horizontal ? distance : 0, horizontal ? 0 : distance);
     }
 
@@ -553,28 +1319,28 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void startMoveTargetUp() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveUp();
         else
             targetMover.startMoveUp();
     }
 
     public void startMoveTargetDown() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveDown();
         else
             targetMover.startMoveDown();
     }
 
     public void startMoveTargetLeft() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveLeft();
         else
             targetMover.startMoveLeft();
     }
 
     public void startMoveTargetRight() {
-        if (currentMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(currentMode))
             mouseManager.startMoveRight();
         else
             targetMover.startMoveRight();
@@ -609,11 +1375,20 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean targetMoving() {
-        return currentMode.hintMesh().mouseFollowsTarget() ? mouseManager.moving() :
+        return mouseFollowsTarget(currentMode) ? mouseManager.moving() :
                 targetMover.moving();
     }
 
     public void update(double delta) {
+        if (mouseManager.wheeling())
+            mouseWheeled();
+        long sentButtonEventCount = mouseManager.sentButtonEventCount();
+        if (sentButtonEventCount != lastSentButtonEventCount) {
+            lastSentButtonEventCount = sentButtonEventCount;
+            inputSentToApp();
+        }
+        updateStillScreenWait();
+        updateScreenChangeWait();
         Point move = targetMover.move(delta);
         if (move != null) {
             double scale = screenManager.nearestScreenContaining(detachedTarget.x(),
@@ -628,7 +1403,18 @@ public class HintManager implements ModeListener, MousePositionListener {
             if (hotspotMove != null)
                 moveHotspots(hotspotMove.x(), hotspotMove.y());
         }
+        updateBackgroundScan();
         centerGridOnAreaCenterPoint();
+        if (!overlayAreaMovingTracked)
+            return;
+        overlayAreaFrameDelta += delta;
+        if (overlayAreaFrameDelta >= Mousemaster.FRAME_INTERVAL) {
+            overlayAreaFrameDelta = 0;
+            boolean overlayAreaMoved = overlayAreaMoving;
+            updateOverlayAreaMoving();
+            if (overlayAreaMoved && !overlayAreaMoving)
+                startScreenChangeWait();
+        }
     }
 
     private void moveToNearestCellEdge(boolean horizontal, boolean forward) {
@@ -638,7 +1424,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveTargetToNearestCellEdge(boolean horizontal, boolean forward) {
-        if (currentMode.hintMesh().mouseFollowsTarget() &&
+        if (mouseFollowsTarget(currentMode) &&
             mouseManager.jumping(horizontal, forward))
             return;
         moveTargetToNearestCell(nearestCellEdge(target(), horizontal, forward));
@@ -682,15 +1468,23 @@ public class HintManager implements ModeListener, MousePositionListener {
         List<Rectangle> cells = cells();
         if (cells == null || cells.isEmpty())
             return null;
-        return cells.stream()
-                    .min(Comparator.comparingDouble((Rectangle cell) -> {
-                                       Point nearestPixel = cell.nearestPixel(from.x(), from.y());
-                                       return Math.hypot(nearestPixel.x() - from.x(),
-                                               nearestPixel.y() - from.y());
-                                   })
-                                   .thenComparingLong(cell -> (long) cell.width() * cell.height()))
-                    .orElseThrow()
-                    .center();
+        return nearestCell(cells, from).center();
+    }
+
+    static Rectangle nearestCell(List<Rectangle> cells, Point from) {
+        Rectangle nearestCell = null;
+        double nearestSquaredDistance = Double.MAX_VALUE;
+        for (Rectangle cell : cells) {
+            double squaredDistance = cell.squaredDistanceTo(from.x(), from.y());
+            if (squaredDistance < nearestSquaredDistance ||
+                squaredDistance == nearestSquaredDistance &&
+                (long) cell.width() * cell.height() <
+                (long) nearestCell.width() * nearestCell.height()) {
+                nearestCell = cell;
+                nearestSquaredDistance = squaredDistance;
+            }
+        }
+        return nearestCell;
     }
 
     private static double cellCoordinate(double coordinate, int start, int length) {
@@ -722,7 +1516,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private Point nearestScreenPoint(double x, double y) {
-        return screenManager.nearestScreenContaining(x, y).rectangle().nearestPoint(x, y);
+        return screenManager.nearestScreenContaining(x, y).rectangle().nearestPixel(x, y);
     }
 
     private static Optional<Point> nearestCellEdge(List<Rectangle> cells, Point from,
@@ -758,12 +1552,16 @@ public class HintManager implements ModeListener, MousePositionListener {
     private List<Rectangle> cells() {
         if (hintMesh == null)
             return null;
-        List<Rectangle> cells = hintMesh.hints()
-                                        .stream()
-                                        .filter(hint -> hint.cellWidth() > 0 ||
-                                                        hint.elementRectangle() != null)
-                                        .map(hint -> unzoomedHintCell(hint, currentZoom))
-                                        .toList();
+        if (cellCache == null || cellCache.hintMesh() != hintMesh ||
+            cellCache.zoom() != currentZoom)
+            cellCache = new CellCache(hintMesh, currentZoom,
+                    hintMesh.hints()
+                            .stream()
+                            .filter(hint -> hint.cellWidth() > 0 ||
+                                            hint.elementRectangle() != null)
+                            .map(hint -> unzoomedHintCell(hint, currentZoom))
+                            .toList());
+        List<Rectangle> cells = cellCache.cells();
         AreaCenter center = currentMode.hintMesh().type().area().centerOrDefault();
         if (currentMode.hintMesh().type().type() != HintMeshTypeType.GRID ||
             !center.isMouseOrTarget())
@@ -775,6 +1573,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .map(cell -> new Rectangle(cell.x() + deltaX, cell.y() + deltaY,
                             cell.width(), cell.height()))
                     .toList();
+    }
+
+    private record CellCache(HintMesh hintMesh, Zoom zoom, List<Rectangle> cells) {
     }
 
     @Override
@@ -790,17 +1591,36 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     @Override
     public void modeChanged(Mode newMode) {
+        if (!Objects.equals(newMode.fieldRegister(), fieldRegister))
+            setFieldRegister(newMode.fieldRegister());
+        overlayPattern = patternConfiguration(newMode.hintMesh());
+        MatchPattern newOverlayMatchPattern = matchPattern(newMode.hintMesh());
+        if (!Objects.equals(newOverlayMatchPattern, overlayMatchPattern))
+            setOverlayMatchPattern(newOverlayMatchPattern);
         boolean hintWasJustSelected = hintJustSelected;
         boolean sameMode =
                 currentMode != null && newMode.name().equals(currentMode.name());
-        if (!sameMode)
+        if (!sameMode) {
             lastOverlayArea = overlayArea();
-        if (newMode.hintMesh().mouseFollowsTarget())
+            overlayAreaMovingTracked = showsUiHints(newMode.hintMesh()) || modeUsesKey(newMode,
+                    BuiltInVirtualKey.IS_OVERLAY_AREA_MOVING);
+            overlayAreaMoving = false;
+            lastUpdateOverlayArea = null;
+        }
+        if (mouseFollowsTarget(newMode))
             detachedTarget = null;
         else if (detachedTarget == null)
             detachedTarget = new Point(mouseX, mouseY);
+        if (!sameMode)
+            matchCycleStartPoint = target();
+        if (!newMode.hintMesh().rangeEnabled()) {
+            rangeOtherEnd = null;
+            rangeKeptLines = List.of();
+        }
+        else if (rangeOtherEnd == null)
+            rangeOtherEnd = target();
         targetMover.modeChanged(newMode.target());
-        if (newMode.hintMesh().mouseFollowsTarget())
+        if (mouseFollowsTarget(newMode))
             targetMover.stopMoves();
         HintMeshConfiguration hintMeshConfiguration = newMode.hintMesh();
         boolean sameHintMeshType = currentMode != null &&
@@ -828,14 +1648,23 @@ public class HintManager implements ModeListener, MousePositionListener {
                                              currentMode.hintMesh().type()) &&
                                      sameUiElementQueryArea;
         if (pendingUiHintQuery != null && !sameUiElementQuery) {
-            pendingUiHintQuery.future().cancel(false);
+            if (pendingUiHintQuery.future() != null)
+                pendingUiHintQuery.future().cancel(false);
             pendingUiHintQuery = null;
+        }
+        if (!sameUiElementQuery && currentMode != null && showsUiHints(currentMode.hintMesh())) {
+            stillScreenWait = null;
+            screenChangeWait = null;
+            screenSettledAfterWheel = false;
+            scanFailed = false;
+            stopWheelNudge();
         }
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.POSITION_HISTORY) {
             currentPositionHistory =
-                    positionHistory(hintMeshConfiguration.type().positionHistoryName());
+                    positionHistory(hintMeshConfiguration.type().positionHistoryName(),
+                            activeAppFinder::activeApp, null);
             if (currentPositionHistory.positions().isEmpty())
-                savePosition(currentPositionHistory, target());
+                currentPositionHistory.save(targetPosition(currentPositionHistory));
         }
         ScreenFilter newScreenFilter = screenFilter(hintMeshConfiguration);
         List<Key> selectionKeys =
@@ -921,36 +1750,39 @@ public class HintManager implements ModeListener, MousePositionListener {
             currentMode = newMode;
             hintMeshStates.clear();
             hintMesh = null;
-            overlay.hideHintMesh();
+            overlay.hideHintMesh(true);
             return;
         }
         if (!hintMeshConfiguration.visible()) {
             // This makes the behavior of the hint different depending on whether it is visible.
             // An alternative would be a setting like hint.reset-selected-key-sequence-history-after-selection=true.
             hintMeshStates.clear();
-            hintMesh = null;
-            overlay.hideHintMesh();
+            // A pending query replaces the hints when it completes.
+            if (pendingUiHintQuery == null)
+                hintMesh = null;
+            overlay.hideHintMesh(true);
         }
         Zoom newZoom = zoom(newMode);
         HintMesh newHintMesh;
-        if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-            hintMeshConfiguration.type().type() == HintMeshTypeType.UI_VISION) {
+        if (hintMeshConfiguration.type().type().isUiHint()) {
             // Do not recompute the elements when the new mode looks for the same ones, or comes
             // back to the hints it showed with them.
             HintMeshState hintMeshState = sameUiElementQuery ? null : hintMeshStates.get(
                     new HintMeshKey(hintMeshConfiguration.type(), selectionKeys, newMode.zoom()));
             boolean backToShownHints = hintMeshState != null && sameUiElementQueryArea &&
                     buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
-                            newScreenFilter, lastUiElements, uiElementQueryArea,
-                            uiElementQueryOrderPoint, screenManager.activeScreen())
+                            newScreenFilter, hintUiElements(hintMeshConfiguration),
+                            uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
+                            screenManager.activeScreen())
                             .hints().equals(hintMeshState.hintMesh.hints());
             if (!sameUiElementQuery && !backToShownHints) {
                 AreaCenter orderCenter = hintMeshConfiguration.type().order().center();
                 uiElementQueryOrderPoint = orderCenter == null ? null :
                         areaCenterPoint(orderCenter);
-                pendingUiHintQuery = new PendingUiHintQuery(
-                        startUiElementQuery(hintMeshConfiguration.type()),
-                        hintMeshConfiguration, newZoom, newScreenFilter);
+                pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, newZoom,
+                        newScreenFilter, false, false);
+                firstScanOfMode = true;
+                scanFailed = false;
                 currentMode = newMode;
                 currentZoom = newZoom;
                 screenFilter = newScreenFilter;
@@ -962,14 +1794,17 @@ public class HintManager implements ModeListener, MousePositionListener {
                 screenFilter = newScreenFilter;
                 // Future unchanged.
                 pendingUiHintQuery = new PendingUiHintQuery(pendingUiHintQuery.future,
-                        hintMeshConfiguration, newZoom, newScreenFilter);
+                        pendingUiHintQuery.turnsBeforeStart, hintMeshConfiguration, newZoom,
+                        newScreenFilter, pendingUiHintQuery.afterWheel,
+                        pendingUiHintQuery.overlayStale);
                 // completePendingUiHintQuery() will use the new mode's configuration/zoom/screenFilter.
                 return;
             }
             else {
                 newHintMesh = buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
-                        newScreenFilter, lastUiElements, uiElementQueryArea,
-                        uiElementQueryOrderPoint, screenManager.activeScreen());
+                        newScreenFilter, hintUiElements(hintMeshConfiguration),
+                        uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
+                        screenManager.activeScreen());
             }
         }
         else {
@@ -989,19 +1824,28 @@ public class HintManager implements ModeListener, MousePositionListener {
         return new Zoom(percent, zoomCenterPoint, screenRectangle);
     }
 
-    private void showHintMesh(Mode newMode, HintMesh newHintMesh, ScreenFilter newScreenFilter,
-                              Zoom newZoom, boolean animate) {
+    /** False when these hints and settings already show. */
+    private boolean showHintMesh(Mode newMode, HintMesh newHintMesh, ScreenFilter newScreenFilter,
+                                 Zoom newZoom, boolean animate) {
         boolean hintMeshUnchanged =
                 newHintMesh.equals(hintMesh) && newZoom.equals(currentZoom);
         boolean hintMeshConfigurationUnchanged = currentMode != null &&
                 newMode.hintMesh().equals(currentMode.hintMesh());
+        boolean followsUnchanged = currentMode != null &&
+                newMode.mouse().follows() == currentMode.mouse().follows() &&
+                newMode.target().follows() == currentMode.target().follows();
         currentMode = newMode;
         currentZoom = newZoom;
         screenFilter = newScreenFilter;
-        if (hintMeshUnchanged && hintMeshConfigurationUnchanged)
-            return;
+        if (hintMeshUnchanged && hintMeshConfigurationUnchanged && followsUnchanged)
+            return false;
         activateHintMesh(newMode, newHintMesh, newMode.hintMesh(), newScreenFilter, newZoom,
                 hintMeshUnchanged, animate);
+        return true;
+    }
+
+    private static boolean mouseFollowsTarget(Mode mode) {
+        return mode.mouse().follows() == Follows.TARGET;
     }
 
     private void activateHintMesh(Mode newMode, HintMesh newHintMesh,
@@ -1018,16 +1862,18 @@ public class HintManager implements ModeListener, MousePositionListener {
         drawnAreaCenterPoint = areaCenterPoint(center);
         if (!hintMeshUnchanged) {
             if (hintMesh.hints().isEmpty())
-                overlay.hideHintMesh();
+                overlay.hideHintMesh(true);
             else
                 overlay.setHintMesh(hintMesh, newZoom, animate);
         }
         boolean gridFollowsTarget =
                 hintMeshConfiguration.type().type() == HintMeshTypeType.GRID &&
                 (center == AreaCenter.TARGET ||
-                 center == AreaCenter.MOUSE && hintMeshConfiguration.mouseFollowsTarget());
-        if (hintMeshConfiguration.targetFollowsOverlayCenter() && !gridFollowsTarget)
+                 center == AreaCenter.MOUSE && mouseFollowsTarget(newMode));
+        if (newMode.target().follows() == Follows.OVERLAY_CENTER &&
+            !gridFollowsTarget)
             moveTargetToOverlayCenter();
+        moveTargetToFollowedMatch(newMode.target().follows());
     }
 
     private static Rectangle hintCenterBounds(List<Hint> hints, Zoom zoom) {
@@ -1080,53 +1926,913 @@ public class HintManager implements ModeListener, MousePositionListener {
                             .isEmpty());
     }
 
+    public boolean hintMeshBuildRunning() {
+        return overlay.hintMeshBuildRunning();
+    }
+
     public boolean waitingForUiElements() {
         return pendingUiHintQuery != null;
     }
 
+    public List<TextCharacter> targetObjectCharacters(TextObject textObject) {
+        return recognizedText.objectCharacters(textObject, target());
+    }
+
+    public boolean rangeLost() {
+        return rangeLost;
+    }
+
+    public void resetRangeLost() {
+        rangeLost = false;
+    }
+
+    public boolean commandFailed() {
+        return commandFailed;
+    }
+
+    public void resetCommandFailed() {
+        commandFailed = false;
+    }
+
+    public boolean cycleWrapped() {
+        return cycleWrapped;
+    }
+
+    public void resetCycleWrapped() {
+        cycleWrapped = false;
+    }
+
+    /** A command of the key event that failed before these commands stays failed. */
+    public boolean commandsFail(Runnable commands) {
+        boolean earlierCommandFailed = commandFailed;
+        commandFailed = false;
+        commands.run();
+        boolean failed = commandFailed;
+        commandFailed |= earlierCommandFailed;
+        return failed;
+    }
+
+    public boolean darkTheme() {
+        return overlay.darkTheme();
+    }
+
+    public boolean overlayAreaMoving() {
+        return overlayAreaMoving;
+    }
+
+    private static boolean modeUsesKey(Mode mode, Key key) {
+        for (Combo combo : mode.comboMap().commandsByCombo().keySet()) {
+            ComboPrecondition.ComboKeyPrecondition keyPrecondition =
+                    combo.precondition().keyPrecondition();
+            if (combo.sequence().allKeys().contains(key) ||
+                keyPrecondition.pressedKeyPrecondition().allKeys().contains(key) ||
+                keyPrecondition.unpressedKeySet().contains(key))
+                return true;
+        }
+        return false;
+    }
+
+    private void updateOverlayAreaMoving() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        if (!hintMeshConfiguration.enabled()) {
+            overlayAreaMoving = false;
+            lastUpdateOverlayArea = null;
+            return;
+        }
+        Area area = hintMeshConfiguration.type().area();
+        Rectangle overlayArea = areaOverride != null ? areaOverride : areaRectangle(area);
+        long activeWindowId = area.size().source() == AreaSizeSource.ACTIVE_WINDOW ?
+                overlay.activeWindowId() : 0;
+        overlayAreaMoving = lastUpdateOverlayArea != null &&
+                            (!overlayArea.equals(lastUpdateOverlayArea) ||
+                             activeWindowId != lastUpdateActiveWindowId);
+        lastUpdateOverlayArea = overlayArea;
+        lastUpdateActiveWindowId = activeWindowId;
+    }
+
     public boolean hintMeshEmpty() {
         return pendingUiHintQuery == null && hintMesh != null &&
-               hintMesh.hints().isEmpty();
+               (hintsOnMatches(currentMode.hintMesh()) ? recognizedText.empty() :
+                       hintMesh.hints().isEmpty());
     }
 
     public void completePendingUiHintQuery() {
-        if (pendingUiHintQuery == null || !pendingUiHintQuery.future().isDone())
+        if (pendingUiHintQuery == null)
+            return;
+        if (pendingUiHintQuery.turnsBeforeStart() > 0) {
+            int turnsBeforeStart = pendingUiHintQuery.turnsBeforeStart() - 1;
+            pendingUiHintQuery = new PendingUiHintQuery(turnsBeforeStart > 0 ? null :
+                    startUiElementQuery(pendingUiHintQuery.hintMeshConfiguration().type()),
+                    turnsBeforeStart, pendingUiHintQuery.hintMeshConfiguration(),
+                    pendingUiHintQuery.zoom(), pendingUiHintQuery.screenFilter(),
+                    pendingUiHintQuery.afterWheel(), pendingUiHintQuery.overlayStale());
+            return;
+        }
+        if (!pendingUiHintQuery.future().isDone())
             return;
         PendingUiHintQuery pending = pendingUiHintQuery;
         pendingUiHintQuery = null;
+        boolean scannedAfterWheel = pending.afterWheel();
+        boolean firstScan = firstScanOfMode;
+        firstScanOfMode = false;
+        if (!scannedAfterWheel)
+            textEndDirection = null;
         List<UiElement> uiElements;
         try {
             uiElements = pending.future().get();
         }
         catch (ExecutionException e) {
             logger.warn("UI element query failed", e.getCause());
-            return;
+            uiElements = List.of();
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return;
         }
+        HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
+        scanFailed =
+                uiElements.isEmpty() && !firstScan && showsUiHints(hintMeshConfiguration);
+        if (scanFailed) {
+            if (scannedAfterWheel)
+                stopWheelNudge();
+            return;
+        }
         lastUiElements = uiElements;
+        if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
+            RecognizedText previousText = recognizedText;
+            recognizedText = vision.recognizedText();
+            previousRecognizedText = previousText;
+            viewportText = null;
+            if (!firstScan) {
+                boolean nudgeScan = wheelNudge != null && scannedAfterWheel;
+                Offset offset = nudgeScan ?
+                        previousText.areaOffsetIn(recognizedText, viewportOrArea(),
+                                wheelNudge.expectedTextOffset()) :
+                        previousText.offsetIn(recognizedText, target(), uiElementQueryArea);
+                if (offset != null && scannedAfterWheel)
+                    updateLastScrolledViewport(previousText, offset);
+                moveSavedPositionsWithText(previousText, nudgeScan, offset, scannedAfterWheel);
+                if (rangeOtherEnd != null && offset == null)
+                    loseRange();
+                else if (rangeOtherEnd != null)
+                    keepRangeText(previousText, offset);
+                if (nudgeScan) {
+                    if (offset != null)
+                        nudgeTextOffset = nudgeTextOffset.plus(offset);
+                    advanceWheelNudge(offset);
+                }
+                else if (offset != null) {
+                    Follows targetFollows = currentMode.target().follows();
+                    if (targetFollows == Follows.TEXT)
+                        moveTargetBy(offset);
+                    else if (targetFollows == Follows.PAGE && scannedAfterWheel)
+                        followPage(offset.y() == 0, offset.y() < 0, false, offset);
+                }
+            }
+            else
+                moveSavedPositionsWithText(previousText, false, null, false);
+            setOverlayMatchPattern(matchPattern(currentMode.hintMesh()));
+        }
         // The query found other elements, which get other hints.
         if (hintMesh != null)
             hintMesh = hintMesh.builder().selectedKeySequence(List.of()).build();
-        HintMeshConfiguration hintMeshConfiguration = pending.hintMeshConfiguration();
         ScreenFilter screenFilter = pending.screenFilter();
         ZoomConfiguration zoom = currentMode.zoom();
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration,
                 zoom, pending.zoom(), screenFilter,
-                uiElements, uiElementQueryArea, uiElementQueryOrderPoint,
-                screenManager.activeScreen());
+                hintUiElements(hintMeshConfiguration), uiHintArea(hintMeshConfiguration),
+                uiElementQueryOrderPoint, screenManager.activeScreen());
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
+        runRemainingNudge();
+        runPendingWheelToCheck();
+        runPendingWheelTo();
+        runPendingPositionCycle();
+    }
+
+    private void runRemainingNudge() {
+        if (wheelNudge != null || pendingUiHintQuery != null || remainingNudge == null)
+            return;
+        RemainingNudge nudge = remainingNudge;
+        remainingNudge = null;
+        Point start = nudge.movesTarget() ? target() : new Point(mouseX, mouseY);
+        NudgedPoint nudged =
+                cellNudgedPoint(start, nudge.cellCount(),
+                        nudge.movement().nudgeLeavesBlockAtLastCell(), nudge.horizontal(),
+                        nudge.forward(), false);
+        if (nudge.movesTarget())
+            moveTargetTo(nudged.point());
+        else
+            moveTo(nudged.point());
+        scrollAtLastCell(new RemainingNudge(nudge.movement(), nudge.movesTarget(),
+                nudge.horizontal(), nudge.forward(), nudged.remainingCellCount()), false);
+    }
+
+    private boolean nudgeScrolls(MovementConfiguration movement, boolean horizontal) {
+        return !horizontal && readsText(currentMode.hintMesh()) &&
+               currentMode.target().follows() == Follows.TEXT &&
+               movement.nudgeScrollsAtLastCell();
+    }
+
+    private void scrollAtLastCell(RemainingNudge nudge, boolean viewportMayEnd) {
+        if (nudge.cellCount() == 0 || !nudgeScrolls(nudge.movement(), nudge.horizontal()))
+            return;
+        if (viewportMayEnd)
+            findViewportWithNotch(nudge.forward());
+        else {
+            if (Direction.of(false, nudge.forward()) == textEndDirection &&
+                Objects.equals(viewport(), textEndViewport))
+                return;
+            nudgeWheel(false, nudge.forward(), 1);
+            if (wheelNudge == null)
+                return;
+        }
+        commandFailed = false;
+        remainingNudge = nudge;
+    }
+
+    /** A notch moves the text of any app that can scroll. */
+    private void findViewportWithNotch(boolean forward) {
+        moveMouseToDetachedTarget();
+        mouseManager.wheelBy(false, forward, WheelNudge.notchUnitCount);
+        waitAfterWheelEvent(maxWaitDurationToFindViewport);
+    }
+
+    public void mouseWheeled() {
+        waitAfterWheelEvent(StillScreenWait.maxWaitDuration);
+    }
+
+    private void waitAfterWheelEvent(Duration maxWaitDurationBeforeMove) {
+        textEndDirection = null;
+        if (wheelNudge != null)
+            wheelNudge.stopMeasuring();
+        startStillScreenWait(maxWaitDurationBeforeMove);
+    }
+
+    private void startStillScreenWait(Duration maxWaitDurationBeforeMove) {
+        if (!showsUiHints(currentMode.hintMesh()) || uiElementQueryArea == null)
+            return;
+        screenChangeWait = null;
+        screenSettledAfterWheel = false;
+        if (stillScreenWait != null)
+            stillScreenWait.restart(clock.now());
+        else {
+            stillScreenWaitArea = uiElementQueryArea;
+            stillScreenWait = new StillScreenWait(
+                    lastScanBandCapture.state() == Future.State.SUCCESS ?
+                            lastScanBandCapture.resultNow() : null,
+                    clock.now(), maxWaitDurationBeforeMove);
+        }
+    }
+
+    public void nudgeWheelUp(int multiplier) {
+        nudgeWheel(false, false, multiplier);
+    }
+
+    public void nudgeWheelDown(int multiplier) {
+        nudgeWheel(false, true, multiplier);
+    }
+
+    public void nudgeWheelLeft(int multiplier) {
+        nudgeWheel(true, false, multiplier);
+    }
+
+    public void nudgeWheelRight(int multiplier) {
+        nudgeWheel(true, true, multiplier);
+    }
+
+    public void wheelToViewportCenter(int multiplier) {
+        wheelTo(false, 0.5, multiplier);
+    }
+
+    public void wheelToViewportTop(int multiplier) {
+        wheelTo(false, 0, multiplier);
+    }
+
+    public void wheelToViewportBottom(int multiplier) {
+        wheelTo(false, 1, multiplier);
+    }
+
+    public void wheelToViewportLeft() {
+        wheelTo(true, 0, 0);
+    }
+
+    public void wheelToViewportRight() {
+        wheelTo(true, 1, 0);
+    }
+
+    /**
+     * Scrolls the line of the target, or its character for a horizontal scroll, to that part of
+     * the viewport: 0 is the top or the left edge, and 1 the bottom or the right edge. With a
+     * multiplier n, the target first goes to line n of the viewport.
+     */
+    private void wheelTo(boolean horizontal, double viewportPart, int multiplier) {
+        if (!readsText(currentMode.hintMesh()) || recognizedText.empty()) {
+            commandFailed = true;
+            return;
+        }
+        Rectangle viewport = viewport();
+        if (viewport == null) {
+            findViewport(horizontal, viewportPart, multiplier);
+            return;
+        }
+        if (multiplier > 0)
+            moveTargetTo(recognizedText.characterCenterInLine(viewport, multiplier - 1,
+                    recognizedText.lineCharacterIndex(target())));
+        wheelToViewportPart(horizontal, viewportPart, recognizedText,
+                wheelToPixelCount(recognizedText, target(), horizontal, viewportPart, viewport));
+        if (wheelNudge != null)
+            checkWheelToAfterNudge(horizontal, viewportPart);
+    }
+
+    /**
+     * The target moves only after the check: its text can be out of the viewport, where a wheel
+     * event does not scroll it back.
+     */
+    private void checkWheelToAfterNudge(boolean horizontal, double viewportPart) {
+        if (wheelNudge.targetFollows() != Follows.TEXT)
+            return;
+        wheelNudge.setTargetFollows(Follows.NONE);
+        pendingWheelToCheck = new PendingWheelToCheck(horizontal, viewportPart);
+    }
+
+    private void wheelToViewportPart(boolean horizontal, double viewportPart, RecognizedText text,
+                                     double pixelCount) {
+        boolean forward = pixelCount > 0;
+        double allowedErrorPixelCount =
+                text.linePitch(target()) * allowedWheelNudgeErrorLinePitchPercent;
+        // A whole notch can be several lines: it never scrolls the target out of the viewport.
+        NotchRounding notchRounding = viewportPart == 0.5 ? NotchRounding.NEAREST :
+                viewportPart == 0 == forward ? NotchRounding.DOWN : NotchRounding.UP;
+        WheelRatio ratio = wheelRatioByApp.get(activeAppFinder.activeApp());
+        // With the center between two notches, a second wheel-to would go to the other one.
+        double allowedCenterErrorPixelCount =
+                notchRounding == NotchRounding.NEAREST ? allowedErrorPixelCount : 0;
+        if (Math.abs(pixelCount) <= allowedErrorPixelCount || ratio != null &&
+            ratio.unitCount(Math.abs(pixelCount) - allowedCenterErrorPixelCount, notchRounding,
+                    allowedErrorPixelCount) == 0)
+            return;
+        wheelBy(horizontal, forward, Math.abs(pixelCount), notchRounding);
+    }
+
+    /**
+     * A scroll of one line toward the place, with no move of the target: its scan gives the
+     * viewport. The target stays on the text from before that scroll until the wheel-to ends.
+     */
+    private void findViewport(boolean horizontal, double viewportPart, int multiplier) {
+        RecognizedText textBefore = recognizedText;
+        wheelBy(horizontal,
+                wheelToPixelCount(textBefore, target(), horizontal, viewportPart,
+                        overlayArea()) >= 0,
+                horizontal ? textBefore.columnPitch(target()) : textBefore.linePitch(target()),
+                NotchRounding.NEAREST);
+        wheelNudge.setTargetFollows(Follows.NONE);
+        pendingWheelTo = new PendingWheelTo(horizontal, viewportPart, multiplier, textBefore);
+    }
+
+    private void runPendingWheelToCheck() {
+        if (wheelNudge != null || pendingUiHintQuery != null || pendingWheelToCheck == null)
+            return;
+        PendingWheelToCheck pending = pendingWheelToCheck;
+        pendingWheelToCheck = null;
+        Rectangle viewport = viewport();
+        Offset scrolledTextOffset = nudgeTextOffset;
+        if (viewport != null)
+            wheelToViewportPart(pending.horizontal(), pending.viewportPart(), recognizedText,
+                    wheelToPixelCount(recognizedText,
+                            new Point(target().x() + scrolledTextOffset.x(),
+                                    target().y() + scrolledTextOffset.y()),
+                            pending.horizontal(), pending.viewportPart(), viewport));
+        if (wheelNudge != null)
+            nudgeTextOffset = scrolledTextOffset;
+        else
+            moveTargetBy(scrolledTextOffset);
+    }
+
+    private void runPendingWheelTo() {
+        if (wheelNudge != null || pendingUiHintQuery != null || pendingWheelTo == null)
+            return;
+        PendingWheelTo pending = pendingWheelTo;
+        pendingWheelTo = null;
+        Rectangle viewport = viewport();
+        if (viewport == null) {
+            viewportNudge = null;
+            commandFailed = true;
+            return;
+        }
+        RecognizedText textBefore = pending.textBefore();
+        Offset scrolledTextOffset = nudgeTextOffset;
+        if (pending.multiplier() > 0)
+            moveTargetTo(textBefore.characterCenterInLine(viewport, pending.multiplier() - 1,
+                    textBefore.lineCharacterIndex(target())));
+        double pixelCount = wheelToPixelCount(textBefore, target(), pending.horizontal(),
+                pending.viewportPart(), viewport) +
+                            (pending.horizontal() ? scrolledTextOffset.x() :
+                                    scrolledTextOffset.y());
+        wheelToViewportPart(pending.horizontal(), pending.viewportPart(), textBefore, pixelCount);
+        viewportNudge = null;
+        if (wheelNudge != null) {
+            nudgeTextOffset = scrolledTextOffset;
+            checkWheelToAfterNudge(pending.horizontal(), pending.viewportPart());
+        }
+        else if (currentMode.target().follows() == Follows.TEXT)
+            moveTargetBy(scrolledTextOffset);
+    }
+
+    /** The pixels from the line or the character of the target to its place in the viewport. */
+    private double wheelToPixelCount(RecognizedText text, Point target, boolean horizontal,
+                                     double viewportPart, Rectangle viewport) {
+        Rectangle textRectangle = text.nearestCharacterRectangle(target, viewport);
+        if (textRectangle == null)
+            textRectangle = text.nearestCharacterRectangle(target);
+        Point textCenter = textRectangle.center();
+        boolean targetTextRead = horizontal ?
+                textRectangle.contains(target.x(), textCenter.y()) :
+                textRectangle.contains(textCenter.x(), target.y());
+        if (!targetTextRead)
+            // The scan did not read the line of the target, as a } alone on its line.
+            textRectangle = new Rectangle((int) target.x(),
+                    (int) (target.y() - textRectangle.height() / 2), 1, textRectangle.height());
+        return horizontal ?
+                textRectangle.x() + viewportPart * textRectangle.width() - viewport.x() -
+                viewportPart * viewport.width() :
+                textRectangle.y() + viewportPart * textRectangle.height() - viewport.y() -
+                viewportPart * viewport.height();
+    }
+
+    private void nudgeWheel(boolean horizontal, boolean forward, int multiplier) {
+        Double pixelCount = wheelNudgePixelCount(horizontal, forward);
+        if (pixelCount == null) {
+            commandFailed = true;
+            return;
+        }
+        wheelBy(horizontal, forward, Math.max(1, multiplier) * pixelCount,
+                NotchRounding.NEAREST);
+    }
+
+    private void wheelBy(boolean horizontal, boolean forward, double askedPixelCount,
+                         NotchRounding notchRounding) {
+        textEndDirection = null;
+        if (wheelNudge != null && wheelNudge.horizontal() == horizontal &&
+            wheelNudge.forward() == forward) {
+            int unitCount = wheelNudge.addDistance(askedPixelCount);
+            if (unitCount != 0)
+                sendScrollUnits(unitCount);
+            return;
+        }
+        moveMouseToDetachedTarget();
+        boolean textStale = readsText(currentMode.hintMesh()) &&
+                            (overlayStale() || scanFailed);
+        boolean measured = wheelNudge == null && !textStale;
+        App app = activeAppFinder.activeApp();
+        WheelRatio ratio = wheelRatioByApp.getOrDefault(app,
+                mouseManager.scrollUnitIsPixel() ?
+                        new WheelRatio(1, false, Integer.MAX_VALUE) : null);
+        double linePitch = readsText(currentMode.hintMesh()) && !recognizedText.empty() ?
+                recognizedText.linePitch(target()) : 0;
+        WheelRatio unconfirmedRatio =
+                viewportNudge != null && viewportNudge.forward() == forward ?
+                        viewportNudge.unconfirmedRatio() : null;
+        wheelNudge = new WheelNudge(horizontal, forward, app, overlay.activeWindowRectangle(),
+                currentMode.target().follows(), askedPixelCount, ratio, unconfirmedRatio,
+                mouseManager.wheelScrollLineCount() * linePitch / WheelNudge.notchUnitCount,
+                linePitch * allowedWheelNudgeErrorLinePitchPercent, notchRounding);
+        if (!measured)
+            wheelNudge.stopMeasuring();
+        nudgeTextOffset = new Offset(0, 0);
+        remainingNudge = null;
+        pendingWheelTo = null;
+        pendingWheelToCheck = null;
+        pendingPositionCycle = null;
+        sendScrollUnits(wheelNudge.start());
+    }
+
+    private void moveMouseToDetachedTarget() {
+        if (mouseFollowsTarget(currentMode))
+            return;
+        Point target = target();
+        mouseX = (int) Math.round(target.x());
+        mouseY = (int) Math.round(target.y());
+        Rectangle viewport = viewport();
+        if (viewport != null && !recognizedText.empty()) {
+            // The viewport can end in the middle of a line: the mouse stays one line inside.
+            int inset = Math.min(recognizedText.linePitch(target), viewport.height() / 2);
+            mouseY = Math.clamp(mouseY, viewport.y() + inset,
+                    viewport.y() + viewport.height() - inset);
+        }
+        mouseManager.moveImmediatelyTo(mouseX, mouseY);
+    }
+
+    private Double wheelNudgePixelCount(boolean horizontal, boolean forward) {
+        Wheel wheel = currentMode.wheel();
+        Point target = target();
+        if (wheel.nudgeUnit() == NudgeUnit.PIXEL)
+            return wheel.nudgeDistance() *
+                   screenManager.nearestScreenContaining(target.x(), target.y()).scale();
+        if (!readsCapture(currentMode.hintMesh()))
+            return null;
+        if (wheel.nudgeUnit() == NudgeUnit.AREA) {
+            Rectangle area = overlayArea();
+            return area == null ? null :
+                    wheel.nudgeDistance() * (horizontal ? area.width() : area.height());
+        }
+        if (horizontal && readsText(currentMode.hintMesh()) &&
+            currentMode.hintMesh().type().unit() == OcrUnit.CHARACTER)
+            return recognizedText.empty() ? null :
+                    wheel.nudgeDistance() * recognizedText.columnPitch(target);
+        List<Rectangle> cells = cells();
+        if (cells == null || cells.isEmpty())
+            return null;
+        Rectangle cell = nearestCell(cells, target);
+        Rectangle nextCell = nextCell(cells, cell, horizontal, forward, target);
+        if (nextCell == null)
+            nextCell = nextCell(cells, cell, horizontal, !forward, target);
+        if (nextCell == null)
+            return null;
+        return wheel.nudgeDistance() *
+               Math.abs(horizontal ? nextCell.x() - cell.x() : nextCell.y() - cell.y());
+    }
+
+    /** Units added to a scroll that the window capture still measures are measured with it. */
+    private void sendScrollUnits(int unitCount) {
+        boolean readsText = readsText(currentMode.hintMesh());
+        boolean scrollMeasured = !readsText && stillScreenWait != null;
+        DesktopCapture windowBand = null;
+        Rectangle window = wheelNudge.windowRectangle();
+        if (!readsText && !scrollMeasured) {
+            wheelNudge.setWindowCapture(capture(window, window.width(), window.height()));
+            windowBand = captureBand(window);
+        }
+        mouseManager.wheelBy(wheelNudge.horizontal(), unitCount > 0 == wheelNudge.forward(),
+                Math.abs(unitCount));
+        if (readsText)
+            startStillScreenWait(StillScreenWait.maxWaitDuration);
+        else if (scrollMeasured)
+            stillScreenWait.restart(clock.now());
+        else {
+            screenChangeWait = null;
+            screenSettledAfterWheel = false;
+            stillScreenWaitArea = window;
+            stillScreenWait =
+                    new StillScreenWait(windowBand, clock.now(), StillScreenWait.maxWaitDuration);
+        }
+    }
+
+    private DesktopCapture capture(Rectangle rectangle, int scaledWidth, int scaledHeight) {
+        try {
+            return overlay.captureDesktop(rectangle, scaledWidth, scaledHeight);
+        }
+        catch (RuntimeException e) {
+            logger.warn("Desktop capture failed", e);
+            return null;
+        }
+    }
+
+    private Offset windowTextOffset() {
+        Rectangle window = wheelNudge.windowRectangle();
+        DesktopCapture capture = capture(window, window.width(), window.height());
+        if (capture == null || wheelNudge.windowCapture() == null)
+            return null;
+        return StillScreenWait.offset(wheelNudge.windowCapture(), capture,
+                wheelNudge.horizontal());
+    }
+
+    private void advanceWheelNudge(Offset textOffset) {
+        Double scrolledPixelCount = null;
+        if (textOffset != null) {
+            int textOffsetPixelCount = wheelNudge.horizontal() ? textOffset.x() : textOffset.y();
+            scrolledPixelCount = (double) (wheelNudge.forward() ? -textOffsetPixelCount :
+                    textOffsetPixelCount);
+        }
+        Offset expectedTextOffset = wheelNudge.expectedTextOffset();
+        int unitCount = wheelNudge.advance(scrolledPixelCount);
+        if (textOffset == null && expectedTextOffset != null) {
+            // A scroll of the whole viewport leaves no text to measure. Two in a row can mean a
+            // wrong ratio: the next nudge in the app measures it again.
+            if (lastScrollUnmeasured)
+                wheelRatioByApp.remove(wheelNudge.app());
+            nudgeTextOffset = nudgeTextOffset.plus(expectedTextOffset);
+        }
+        else if (wheelNudge.confirmedRatio() != null)
+            wheelRatioByApp.put(wheelNudge.app(), wheelNudge.confirmedRatio());
+        lastScrollUnmeasured = textOffset == null;
+        boolean viewportFound =
+                pendingWheelTo != null && scrolledPixelCount != null && scrolledPixelCount != 0;
+        if (unitCount != 0 && !viewportFound)
+            sendScrollUnits(unitCount);
+        else {
+            if (remainingNudge != null && wheelNudge.scrolledNothing()) {
+                textEndDirection = Direction.of(wheelNudge.horizontal(), wheelNudge.forward());
+                textEndViewport = viewport();
+            }
+            if (readsText(currentMode.hintMesh()))
+                moveTargetAfterWheelNudge();
+            if (pendingWheelToCheck != null &&
+                (scrolledPixelCount == null || scrolledPixelCount == 0)) {
+                pendingWheelToCheck = null;
+                moveTargetBy(nudgeTextOffset);
+            }
+            if (viewportFound)
+                viewportNudge = wheelNudge;
+            wheelNudge = null;
+            if (!readsText(currentMode.hintMesh()) && showsUiHints(currentMode.hintMesh()) &&
+                areaChangedSinceScan())
+                screenSettledAfterWheel = true;
+        }
+    }
+
+    /**
+     * With text, the target moves with its text. With wheel, it moves the rest. With page, it
+     * goes to an edge of the viewport.
+     */
+    private void moveTargetAfterWheelNudge() {
+        int unscrolledPixelCount = (int) Math.round(wheelNudge.unscrolledPixelCount());
+        int targetPixelCount = wheelNudge.forward() ? unscrolledPixelCount : -unscrolledPixelCount;
+        switch (wheelNudge.targetFollows()) {
+            case TEXT -> moveTargetBy(nudgeTextOffset);
+            case WHEEL -> moveTargetBy(wheelNudge.horizontal() ? new Offset(targetPixelCount, 0) :
+                    new Offset(0, targetPixelCount));
+            case PAGE -> followPage(wheelNudge.horizontal(), wheelNudge.forward(),
+                    wheelNudge.scrolledNothing(), nudgeTextOffset);
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * After a scroll down, the first line of the viewport, and after a scroll up, its last line.
+     * The last line when a scroll down moved nothing. A scroll up that moved nothing keeps the
+     * target, and a scroll left or right keeps it on its text.
+     */
+    private void followPage(boolean horizontal, boolean forward, boolean scrolledNothing,
+                            Offset textOffset) {
+        if (horizontal) {
+            moveTargetBy(textOffset);
+            return;
+        }
+        Rectangle viewport = viewport();
+        if (viewport != null && (forward || !scrolledNothing))
+            moveTargetTo(recognizedText.characterCenterInLine(viewport,
+                    forward && !scrolledNothing ? 0 : Integer.MAX_VALUE, 0));
+    }
+
+    /** A blank line at an edge of the viewport is not in the text that moved: the rectangle keeps
+     *  its size of the scrolls before, unless text that did not move is in it. */
+    private void updateLastScrolledViewport(RecognizedText previousText, Offset offset) {
+        Rectangle movedTextRectangle = previousText.movedTextRectangle(recognizedText, offset);
+        if (movedTextRectangle == null)
+            return;
+        Rectangle newViewport = movedTextRectangle.intersection(uiElementQueryArea);
+        if (windowUnchangedSinceScroll()) {
+            Rectangle largerRectangle =
+                    Rectangle.union(List.of(newViewport, lastScrolledViewport));
+            if (!previousText.unmovedWordIn(recognizedText, largerRectangle, newViewport))
+                newViewport = largerRectangle;
+        }
+        lastScrolledViewport = newViewport;
+        lastScrolledViewportWindowId = overlay.activeWindowId();
+        lastScrolledViewportWindowRectangle = overlay.activeWindowRectangle();
+    }
+
+    /** False before the first scroll, and when the active window is another, moved or resized. */
+    private boolean windowUnchangedSinceScroll() {
+        return lastScrolledViewport != null &&
+               lastScrolledViewportWindowId == overlay.activeWindowId() &&
+               lastScrolledViewportWindowRectangle.equals(overlay.activeWindowRectangle());
+    }
+
+    /** Null when the target is not in it: a window can have more than one panel that scrolls. */
+    private Rectangle viewport() {
+        Point target = target();
+        return windowUnchangedSinceScroll() &&
+               lastScrolledViewport.contains(target.x(), target.y()) ? lastScrolledViewport : null;
+    }
+
+    private Rectangle viewportOrArea() {
+        return Objects.requireNonNullElse(viewport(), uiElementQueryArea);
+    }
+
+    private RecognizedText viewportOrAreaText() {
+        Rectangle viewport = viewport();
+        if (viewport == null)
+            return recognizedText;
+        if (viewportText == null)
+            viewportText = recognizedText.textIn(viewport);
+        return viewportText;
+    }
+
+    private void stopWheelNudge() {
+        wheelNudge = null;
+        remainingNudge = null;
+        pendingWheelTo = null;
+        pendingWheelToCheck = null;
+        commandFailed |= pendingPositionCycle != null;
+        pendingPositionCycle = null;
+    }
+
+    private static boolean readsText(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.enabled() &&
+               hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR;
+    }
+
+    public boolean overlayStale() {
+        return (stillScreenWait != null || screenSettledAfterWheel ||
+                screenChangeWait != null && screenChangeWait.moved() ||
+                pendingUiHintQuery != null && pendingUiHintQuery.overlayStale()) &&
+               showsUiHints(currentMode.hintMesh());
+    }
+
+    public boolean screenSettled() {
+        return screenSettledAfterWheel || screenChangeWait != null && screenChangeWait.settled();
+    }
+
+    public void inputSentToApp() {
+        startScreenChangeWait();
+    }
+
+    public Future<DesktopCapture> startScreenSettleCapture() {
+        return startThumbnailCapture(screenSettleArea());
+    }
+
+    public void updateScreenSettle(ScreenSettle screenSettle) {
+        screenSettle.addDoneCapture();
+        // Captures cost frames of the animation, such as the click burst.
+        if (animationPlayer.finiteAnimationRunning())
+            screenSettle.restart(clock.now());
+        else if (screenSettle.captureDue(clock.now()))
+            screenSettle.setRunningCapture(
+                    new WaitCapture(startScreenSettleCapture(), clock.now()));
+    }
+
+    private Rectangle screenSettleArea() {
+        return hintMesh != null && hintMesh.area() != null ?
+                currentZoom.unzoomedRectangle(hintMesh.area()) :
+                screenManager.activeScreen().rectangle();
+    }
+
+    private void startScreenChangeWait() {
+        if (currentMode == null || !showsUiHints(currentMode.hintMesh()) ||
+            uiElementQueryArea == null || stillScreenWait != null)
+            return;
+        if (screenChangeWait != null)
+            screenChangeWait.restart(clock.now());
+        else {
+            screenChangeWaitArea = uiElementQueryArea;
+            screenChangeWait = new ScreenChangeWait(
+                    lastScanThumbnailCapture.state() == Future.State.SUCCESS ?
+                            lastScanThumbnailCapture.resultNow() : null, clock.now());
+        }
+    }
+
+    private void updateScreenChangeWait() {
+        if (screenChangeWait == null)
+            return;
+        // Captures cost frames of the animation, such as the click burst.
+        if (animationPlayer.finiteAnimationRunning()) {
+            screenChangeWait.restart(clock.now());
+            return;
+        }
+        if (screenChangeWait.addDoneCapture() == ScreenChangeWait.State.UNCHANGED) {
+            screenChangeWait = null;
+            return;
+        }
+        if (screenChangeWait.captureDue(clock.now()))
+            screenChangeWait.setRunningCapture(new WaitCapture(
+                    startThumbnailCapture(screenChangeWaitArea), clock.now()));
+    }
+
+    public boolean wheelNudging() {
+        return wheelNudge != null;
+    }
+
+    public boolean scanFailed() {
+        return scanFailed;
+    }
+
+    public boolean lastScanFoundNoElement() {
+        return scanFailed || lastUiElements.isEmpty();
+    }
+
+    public boolean bufferingKeyEvents() {
+        return (overlayStale() || firstScanOfMode && pendingUiHintQuery != null) &&
+               !mouseManager.wheeling() && currentMode.hintMesh().bufferKeyEventsUntilScan();
+    }
+
+    private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.enabled() && capturesTheScreen(hintMeshConfiguration.type());
+    }
+
+    private static boolean showsUiHints(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.enabled() && hintMeshConfiguration.type().type().isUiHint();
+    }
+
+    private void updateStillScreenWait() {
+        if (stillScreenWait == null)
+            return;
+        StillScreenWait.State state = stillScreenWait.addDoneCapture();
+        if (state == StillScreenWait.State.WAITING) {
+            if (stillScreenWait.captureDue(clock.now()))
+                stillScreenWait.setRunningCapture(new WaitCapture(
+                        startBandCapture(stillScreenWaitArea), clock.now()));
+            return;
+        }
+        stillScreenWait = null;
+        if (wheelNudge != null && !readsText(currentMode.hintMesh()))
+            advanceWheelNudge(state == StillScreenWait.State.UNCHANGED ? new Offset(0, 0) :
+                    windowTextOffset());
+        else if (state == StillScreenWait.State.MOVED || areaChangedSinceScan()) {
+            // These commands end with the new text.
+            boolean measuredScrollRunning = wheelNudge != null || remainingNudge != null;
+            if (measuredScrollRunning)
+                scanAfterWheel();
+            else
+                screenSettledAfterWheel = true;
+        }
+        else if (wheelNudge != null)
+            advanceWheelNudge(new Offset(0, 0));
+        runRemainingNudge();
+        runPendingWheelTo();
+        runPendingPositionCycle();
+    }
+
+    private void scanAfterWheel() {
+        scan(true);
+    }
+
+    private DesktopCapture captureBand(Rectangle area) {
+        Rectangle bandRectangle = StillScreenWait.bandRectangle(area);
+        int downscale = textDownscale(area);
+        return capture(bandRectangle, Math.ceilDiv(bandRectangle.width(), downscale),
+                Math.ceilDiv(bandRectangle.height(), downscale));
+    }
+
+    private Future<DesktopCapture> startThumbnailCapture(Rectangle area) {
+        int downscale = thumbnailDownscale(area);
+        return overlay.startDesktopCapture(area, Math.ceilDiv(area.width(), downscale),
+                Math.ceilDiv(area.height(), downscale));
+    }
+
+    private int thumbnailDownscale(Rectangle area) {
+        return textDownscale(area) * ScreenChangeWait.thumbnailDownscale;
+    }
+
+    private Future<DesktopCapture> startBandCapture(Rectangle area) {
+        Rectangle bandRectangle = StillScreenWait.bandRectangle(area);
+        int downscale = textDownscale(area);
+        return overlay.startDesktopCapture(bandRectangle,
+                Math.ceilDiv(bandRectangle.width(), downscale),
+                Math.ceilDiv(bandRectangle.height(), downscale));
+    }
+
+    private int textDownscale(Rectangle area) {
+        Point center = area.center();
+        return Vision.textDownscale(
+                screenManager.nearestScreenContaining(center.x(), center.y()).scale());
+    }
+
+    private boolean areaChangedSinceScan() {
+        List<DesktopCapture> scanCaptures = capturesTheScreen(currentMode.hintMesh().type()) ?
+                vision.lastCaptures() :
+                lastAccessibilityScanCapture.state() == Future.State.SUCCESS ?
+                        Stream.ofNullable(lastAccessibilityScanCapture.resultNow()).toList() :
+                        List.of();
+        for (DesktopCapture capture : scanCaptures) {
+            DesktopCapture newCapture = capture(capture.rectangle(), capture.scaledWidth(),
+                    capture.scaledHeight());
+            if (newCapture == null || StillScreenWait.anyChunkChanged(capture, newCapture))
+                return true;
+        }
+        return false;
+    }
+
+    /** A target whose text left the viewport, or the area, goes to the nearest character there. */
+    private void moveTargetBy(Offset offset) {
+        Point target = target();
+        Rectangle area = viewportOrArea();
+        if (offset.equals(new Offset(0, 0)) || !area.contains(target.x(), target.y()))
+            return;
+        Point newTarget = new Point(target.x() + offset.x(), target.y() + offset.y());
+        if (!area.contains(newTarget.x(), newTarget.y())) {
+            Rectangle character = recognizedText.nearestCharacterRectangle(newTarget, area);
+            if (character == null) {
+                logger.debug("No character in " + area + " for the target that moved to " +
+                             newTarget);
+                return;
+            }
+            newTarget = character.center();
+        }
+        moveTargetTo(newTarget);
+        if (target.equals(lastVerticalNudgePoint))
+            keepVerticalNudgeColumn(target(), verticalNudgeColumnX == Integer.MAX_VALUE ?
+                    Integer.MAX_VALUE : verticalNudgeColumnX + offset.x());
     }
 
     private ScreenFilter screenFilter(HintMeshConfiguration hintMeshConfiguration) {
         HintMeshType type = hintMeshConfiguration.type();
         return switch (type.type()) {
             case GRID, UI_ACCESSIBILITY -> screenFilter(type.area());
-            case UI_VISION -> {
+            case UI_VISION, UI_OCR -> {
                 Point center = areaRectangle(type.area()).center();
                 yield ScreenFilter.of(
                         screenManager.nearestScreenContaining(center.x(), center.y()));
@@ -1141,8 +2847,10 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private ScreenFilter screenFilter(Area area) {
         return switch (area.size().source()) {
-            case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA ->
-                    ScreenFilter.of(screenManager.activeScreen());
+            case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
+                 TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
+                 TARGET_MATCH, TARGET_MATCH_FRAGMENTS, MATCHES, MATCH_FRAGMENTS, MATCH_GAPS,
+                 RANGE, LAST_COPY -> ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
             case ACTIVE_WINDOW -> activeWindowScreenFilter();
@@ -1155,9 +2863,14 @@ public class HintManager implements ModeListener, MousePositionListener {
                 areaCenter.x(), areaCenter.y()));
     }
 
-    private static boolean sameUiElementQuery(HintMeshType type, HintMeshType currentType) {
-        if (type.type() != currentType.type() || !type.area().equals(currentType.area()) ||
-            type.order().center() != currentType.order().center())
+    private boolean sameUiElementQuery(HintMeshType type, HintMeshType currentType) {
+        if (type.type() != currentType.type() ||
+            !Objects.equals(scannedArea(type.area()), scannedArea(currentType.area())))
+            return false;
+        if (type.type() == HintMeshTypeType.UI_OCR)
+            return Objects.equals(type.language(), currentType.language()) &&
+                   type.engine() == currentType.engine();
+        if (type.order().center() != currentType.order().center())
             return false;
         if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY)
             return true;
@@ -1166,29 +2879,598 @@ public class HintManager implements ModeListener, MousePositionListener {
                type.minSize() == currentType.minSize();
     }
 
+    private List<UiElement> hintUiElements(HintMeshConfiguration hintMeshConfiguration) {
+        if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
+            return lastUiElements;
+        List<UiElement> elements = hintsOnMatches(hintMeshConfiguration) ?
+                textMatches(patternConfiguration(hintMeshConfiguration)).stream()
+                        .map(textMatch -> new UiElement(textMatch.matchCells().getFirst()))
+                        .toList() :
+                recognizedText.elements(hintMeshConfiguration.type().unit());
+        Area area = hintMeshConfiguration.type().area();
+        return isTargetText(area.size().source()) ?
+                elementsIn(elements, areaRectangle(area)) : elements;
+    }
+
+    private static List<UiElement> elementsIn(List<UiElement> elements, Rectangle area) {
+        return elements.stream()
+                       .filter(element -> area.contains(element.centerX(), element.centerY()))
+                       .toList();
+    }
+
+    /** No label starts with a key whose character continues a match: that key types into the
+     *  field of the current mode. Without a current mode, no field gets the keys. */
+    private List<Key> labelStartKeys(HintMeshConfiguration hintMeshConfiguration,
+                                     List<Key> selectionKeys) {
+        PatternConfiguration pattern = patternConfiguration(hintMeshConfiguration);
+        if (hintMeshConfiguration.filter() != HintFilter.MATCHES ||
+            hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR || pattern == null ||
+            currentMode == null || !pattern.register().equals(currentMode.fieldRegister()))
+            return selectionKeys;
+        MatchPattern hintMatchPattern = matchPattern(pattern);
+        if (hintMatchPattern == null)
+            return List.of();
+        return selectionKeys.stream().filter(key -> {
+            String typedCharacter = key.equals(Key.space) ? " " : key.character();
+            return typedCharacter == null || !recognizedText.hasMatch(new MatchPattern(
+                    hintMatchPattern.pattern() + typedCharacter, hintMatchPattern.matchCase(),
+                    hintMatchPattern.matchSyntax()));
+        }).toList();
+    }
+
+    private boolean hintsOnMatches(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.filter() == HintFilter.MATCHES &&
+               hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR;
+    }
+
+    private MatchPattern matchPattern(HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR ? null :
+                matchPattern(patternConfiguration(hintMeshConfiguration));
+    }
+
+    /** Null for a pattern with no text. */
+    private MatchPattern matchPattern(PatternConfiguration pattern) {
+        String text = pattern == null ? "" : registerText(pattern.register());
+        return text.isEmpty() ? null :
+                new MatchPattern(text, pattern.matchCase(), pattern.syntax());
+    }
+
+    private PatternConfiguration patternConfiguration(
+            HintMeshConfiguration hintMeshConfiguration) {
+        return hintMeshConfiguration.matchPattern() == null ? null :
+                patternConfigurationByName.get(hintMeshConfiguration.matchPattern());
+    }
+
+    private List<TextMatch> textMatches(PatternConfiguration pattern) {
+        MatchPattern patternMatchPattern = matchPattern(pattern);
+        if (patternMatchPattern == null)
+            return List.of();
+        List<TextMatch> patternTextMatches = patternMatchPattern.equals(overlayMatchPattern) ?
+                overlayMatchPatternTextMatches : recognizedText.textMatches(patternMatchPattern);
+        if (pattern.area() == null)
+            return patternTextMatches;
+        Rectangle area = areaRectangle(pattern.area());
+        return patternTextMatches.stream()
+                                 .filter(textMatch -> area.contains(
+                                         textMatch.matchCells().getFirst().center().x(),
+                                         textMatch.matchCells().getFirst().center().y()))
+                                 .toList();
+    }
+
+    private List<TextMatch> overlayTextMatches() {
+        return overlayMatchPattern == null ? List.of() : textMatches(overlayPattern);
+    }
+
+    private void setOverlayMatchPattern(MatchPattern newOverlayMatchPattern) {
+        overlayMatchPattern = newOverlayMatchPattern;
+        overlayMatchPatternTextMatches = newOverlayMatchPattern == null ? List.of() :
+                recognizedText.textMatches(newOverlayMatchPattern);
+    }
+
+    public boolean matchPatternEmpty() {
+        return matchRegisterText(currentMode.hintMesh()).isEmpty();
+    }
+
+    public boolean targetAtLineStart() {
+        return !recognizedText.empty() &&
+               currentMode.hintMesh().type().type() == HintMeshTypeType.UI_OCR &&
+               viewportOrAreaText().atLineStart(target());
+    }
+
+    public boolean noMatch() {
+        return overlayMatchPattern != null && overlayTextMatches().isEmpty();
+    }
+
+    public int matchCount() {
+        return overlayTextMatches().size();
+    }
+
+    public int savedHintCount() {
+        return hintMesh == null ? 0 : hintMesh.savedHints().size();
+    }
+
+    /** -1 without a target match. The right edge of a match is not in it: matches can touch. */
+    public int targetMatchIndex() {
+        Point target = target();
+        List<TextMatch> matches = overlayTextMatches();
+        for (int matchIndex = 0; matchIndex < matches.size(); matchIndex++)
+            for (Rectangle matchCell : matches.get(matchIndex).matchCells())
+                if (target.x() >= matchCell.x() &&
+                    target.x() < matchCell.x() + matchCell.width() &&
+                    target.y() >= matchCell.y() &&
+                    target.y() < matchCell.y() + matchCell.height())
+                    return matchIndex;
+        return -1;
+    }
+
+    private String matchRegisterText(HintMeshConfiguration hintMeshConfiguration) {
+        PatternConfiguration pattern = patternConfiguration(hintMeshConfiguration);
+        return pattern == null ? "" : registerText(pattern.register());
+    }
+
+    private String registerText(String registerName) {
+        return registerName == null ? "" : textByRegisterName.getOrDefault(registerName, "");
+    }
+
+    public String registerText(String registerName, Key comboCompletingKey) {
+        if (!comboCompletingKeyIsolated(registerName))
+            return registerText(registerName);
+        return textByKeyByRegisterName.getOrDefault(registerName, Map.of())
+                                      .getOrDefault(comboCompletingKey, "");
+    }
+
+    public boolean comboCompletingKeyIsolated(String registerName) {
+        RegisterConfiguration register = registerConfigurationByName.get(registerName);
+        return register != null && register.isolation() == Isolation.COMBO_COMPLETING_KEY;
+    }
+
+    public void writeField(String typedText) {
+        if (fieldText == null || typedText.isEmpty())
+            return;
+        setFieldText(fieldText.write(typedText), !lastFieldCommandWasWrite);
+        lastFieldCommandWasWrite = true;
+    }
+
+    public void clearField() {
+        if (fieldText != null)
+            setFieldText(new FieldText("", 0, 0), true);
+    }
+
+    public void moveCaretTo(TextObject textObject, ToIntFunction<FieldText> pointIndex) {
+        if (fieldText != null)
+            setFieldText(fieldText.moveCaretTo(pointIndex.applyAsInt(fieldText), textObject,
+                    currentMode.fieldRangeEnabled()), true);
+    }
+
+    public void moveFieldRangeToAll() {
+        if (fieldText != null)
+            setFieldText(new FieldText(fieldText.text(), fieldText.text().length(), 0), true);
+    }
+
+    public void deleteFieldTo(ToIntFunction<FieldText> pointIndex) {
+        if (fieldText != null)
+            setFieldText(fieldText.deleteTo(pointIndex.applyAsInt(fieldText)), true);
+    }
+
+    public void setCopyDestinationTo(String registerName) {
+        copyDestinationRegister = registerName;
+    }
+
+    public void setPasteSourceTo(String registerName) {
+        pasteSourceRegister = registerName;
+    }
+
+    /** The text of a register that the field has a copy of: save writes the field back into
+     *  it. comboCompletingKey is the key of that text, with combo-completing-key. */
+    private record OpenedText(String registerName, Key comboCompletingKey) {
+    }
+
+    /** As the open of a file in an editor, the copy has no undo step. */
+    public void openRegister(String registerName, Key comboCompletingKey, Platform platform) {
+        if (fieldText == null)
+            return;
+        Key key = comboCompletingKeyIsolated(registerName) ? comboCompletingKey : null;
+        String text = fieldLine(registerName.equals(clipboardRegister) ?
+                platform.clipboardText() : registerText(registerName, key));
+        setFieldText(new FieldText(text, text.length(), text.length()), false);
+        fieldUndoSteps.clear();
+        fieldRedoSteps.clear();
+        openedText = new OpenedText(registerName, key);
+    }
+
+    /** A register with combo-completing-key gets the text under the key of the opened text:
+     *  if the field did not open that register, it does not change. An empty text is not
+     *  saved. */
+    public void saveRegister(String registerName, Platform platform) {
+        if (fieldText == null || fieldText.text().isEmpty())
+            return;
+        if (registerName.equals(clipboardRegister))
+            platform.setClipboardText(fieldText.text());
+        else if (!comboCompletingKeyIsolated(registerName))
+            setRegisterText(registerName, null, fieldText.text());
+        else if (openedText != null && openedText.registerName().equals(registerName))
+            setRegisterText(registerName, openedText.comboCompletingKey(), fieldText.text());
+    }
+
+    public Key openedTextKey() {
+        return openedText == null ? null : openedText.comboCompletingKey();
+    }
+
+    public void copyField(Platform platform) {
+        if (fieldText == null || fieldText.text().isEmpty())
+            return;
+        String rangeText = fieldText.rangeText();
+        copy(rangeText.isEmpty() ? fieldText.text() : rangeText, List.of(), platform);
+    }
+
+    public void cutField(Platform platform) {
+        copyField(platform);
+        if (fieldText == null)
+            return;
+        setFieldText(fieldText.rangeText().isEmpty() ? new FieldText("", 0, 0) :
+                fieldText.write(""), true);
+    }
+
+    public void pasteField(Platform platform) {
+        if (fieldText == null)
+            return;
+        String pasteSourceText = pasteSourceText(platform);
+        if (!pasteSourceText.isEmpty())
+            setFieldText(fieldText.write(pasteSourceText), true);
+    }
+
+    public void completeField(Platform platform) {
+        if (fieldText == null)
+            return;
+        String pasteSourceText = pasteSourceText(platform);
+        if (!pasteSourceText.isEmpty())
+            setFieldText(fieldText.complete(pasteSourceText), true);
+    }
+
+    private String pasteSourceText(Platform platform) {
+        return fieldLine(pasteSourceRegister.equals(clipboardRegister) ?
+                platform.clipboardText() : registerText(pasteSourceRegister));
+    }
+
+    /** The field is one line. */
+    private static String fieldLine(String text) {
+        return text.replaceFirst("\\R\\z", "").replaceAll("\\R", " ");
+    }
+
+    public void setRegisterText(String registerName, Key comboCompletingKey, String text) {
+        if (comboCompletingKeyIsolated(registerName))
+            textByKeyByRegisterName.computeIfAbsent(registerName, name -> new HashMap<>())
+                                   .put(comboCompletingKey, text);
+        else if (registerName.equals(fieldRegister))
+            setFieldText(new FieldText(text, text.length(), text.length()), true);
+        else
+            updateRegisterText(registerName, text);
+    }
+
+    public FieldText fieldText() {
+        return fieldText;
+    }
+
+    public String fieldCaretText() {
+        return currentMode.fieldCaretText();
+    }
+
+    public String rangeSize() {
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        List<TextCharacter> characters = hintMeshConfiguration.rangeEnabled() ?
+                rangeCharacters() : List.of();
+        if (characters.isEmpty())
+            return "";
+        long lineCount = characters.stream().mapToInt(TextCharacter::lineIndex).distinct().count();
+        int columnCount =
+                characters.stream().mapToInt(TextCharacter::lastColumn).max().getAsInt() -
+                characters.stream().mapToInt(TextCharacter::firstColumn).min().getAsInt() + 1;
+        if (hintMeshConfiguration.rangeRectangleEnabled())
+            return lineCount + "x" + columnCount;
+        return String.valueOf(lineCount > 1 || hintMeshConfiguration.rangeUnit() == TextObject.LINE ?
+                lineCount : columnCount);
+    }
+
+    public boolean fieldEmpty() {
+        return fieldText != null && fieldText.text().isEmpty();
+    }
+
+    public void setMacroOutputParser(MacroOutputParser macroOutputParser) {
+        this.macroOutputParser = macroOutputParser;
+    }
+
+    /** The last text of the field that fieldError checked. */
+    private record FieldCheck(String text, FieldSyntax fieldSyntax, String error) {
+    }
+
+    /** Null while the text of the field has the field syntax of the mode, and while it is
+     *  empty. */
+    public String fieldError() {
+        if (fieldText == null || fieldText.text().isEmpty())
+            return null;
+        FieldSyntax fieldSyntax = currentMode.fieldSyntax();
+        if (lastFieldCheck == null || !lastFieldCheck.text().equals(fieldText.text()) ||
+            lastFieldCheck.fieldSyntax() != fieldSyntax)
+            lastFieldCheck = new FieldCheck(fieldText.text(), fieldSyntax,
+                    switch (fieldSyntax) {
+                        case TEXT -> null;
+                        case MACRO_OUTPUT -> macroOutputError(fieldText.text());
+                    });
+        return lastFieldCheck.error();
+    }
+
+    private String macroOutputError(String text) {
+        try {
+            macroOutputParser.parse(fieldRegister, text);
+            return null;
+        }
+        catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+    }
+
+    public void undoField(int multiplier) {
+        if (fieldText == null)
+            return;
+        for (int stepIndex = 0; stepIndex < Math.max(1, multiplier) && !fieldUndoSteps.isEmpty();
+             stepIndex++) {
+            fieldRedoSteps.add(fieldText);
+            setFieldText(fieldUndoSteps.removeLast(), false);
+        }
+    }
+
+    public void redoField(int multiplier) {
+        if (fieldText == null)
+            return;
+        for (int stepIndex = 0; stepIndex < Math.max(1, multiplier) && !fieldRedoSteps.isEmpty();
+             stepIndex++) {
+            fieldUndoSteps.add(fieldText);
+            setFieldText(fieldRedoSteps.removeLast(), false);
+        }
+    }
+
+    public void saveFieldText(String fieldHistoryName) {
+        if (fieldText != null)
+            fieldHistory(fieldHistoryName, activeAppFinder::activeApp).save(fieldText.text());
+    }
+
+    public void unsaveFieldText(String fieldHistoryName) {
+        if (fieldText != null)
+            fieldHistory(fieldHistoryName, activeAppFinder::activeApp).unsave(fieldText.text());
+    }
+
+    public void clearFieldHistory(String fieldHistoryName) {
+        fieldHistory(fieldHistoryName, activeAppFinder::activeApp).clear();
+    }
+
+    public void toggleSaveFieldText(String fieldHistoryName) {
+        if (fieldText == null)
+            return;
+        FieldHistory fieldHistory = fieldHistory(fieldHistoryName, activeAppFinder::activeApp);
+        if (fieldHistory.texts().contains(fieldText.text()))
+            fieldHistory.unsave(fieldText.text());
+        else
+            fieldHistory.save(fieldText.text());
+    }
+
+    public void cycleFieldText(String fieldHistoryName, boolean forward, int multiplier,
+                               boolean completions) {
+        if (fieldText == null)
+            return;
+        String text = fieldHistory(fieldHistoryName, activeAppFinder::activeApp)
+                .cycle(cycleOffset(forward, multiplier), fieldText.text(), completions);
+        setFieldText(new FieldText(text, text.length(), text.length()), true);
+    }
+
+    private void setFieldRegister(String fieldRegister) {
+        this.fieldRegister = fieldRegister;
+        openedText = null;
+        fieldUndoSteps.clear();
+        fieldRedoSteps.clear();
+        lastFieldCommandWasWrite = false;
+        if (fieldRegister == null) {
+            fieldText = null;
+            return;
+        }
+        String registerText = textByRegisterName.getOrDefault(fieldRegister, "");
+        fieldText = new FieldText(registerText, registerText.length(), registerText.length());
+    }
+
+    private void setFieldText(FieldText newFieldText, boolean saveStep) {
+        lastFieldCommandWasWrite = false;
+        boolean textChanged = !newFieldText.text().equals(fieldText.text());
+        if (textChanged && saveStep) {
+            fieldUndoSteps.add(fieldText);
+            if (fieldUndoSteps.size() > maxFieldUndoStepCount)
+                fieldUndoSteps.removeFirst();
+            fieldRedoSteps.clear();
+        }
+        fieldText = newFieldText;
+        if (!textChanged)
+            return;
+        updateRegisterText(fieldRegister, newFieldText.text());
+    }
+
+    private void updateRegisterText(String registerName, String text) {
+        textByRegisterName.put(registerName, text);
+        if (overlayPattern == null || !registerName.equals(overlayPattern.register()))
+            return;
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        setOverlayMatchPattern(matchPattern(hintMeshConfiguration));
+        boolean hintMeshShown = hintMeshConfiguration.enabled() &&
+                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR &&
+                pendingUiHintQuery == null &&
+                showHintMesh(currentMode, buildHintMesh(hintMeshConfiguration,
+                                currentMode.zoom(), currentZoom, screenFilter,
+                                hintUiElements(hintMeshConfiguration),
+                                uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
+                                screenManager.activeScreen()),
+                        screenFilter, currentZoom, true);
+        if (!hintMeshShown)
+            moveTargetToFollowedMatch(currentMode.target().follows());
+    }
+
     private static boolean uiHintAreaIsLastSelectedHintCell(HintMeshType type) {
-        return (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-                type.type() == HintMeshTypeType.UI_VISION) &&
+        return type.type().isUiHint() &&
                type.area().size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL;
+    }
+
+    private PendingUiHintQuery pendingUiHintQuery(HintMeshConfiguration hintMeshConfiguration,
+                                                  Zoom zoom, ScreenFilter screenFilter,
+                                                  boolean afterWheel, boolean overlayStale) {
+        return capturesTheScreen(hintMeshConfiguration.type()) ?
+                new PendingUiHintQuery(null, 2, hintMeshConfiguration, zoom, screenFilter,
+                        afterWheel, overlayStale) :
+                new PendingUiHintQuery(startUiElementQuery(hintMeshConfiguration.type()), 0,
+                        hintMeshConfiguration, zoom, screenFilter, afterWheel, overlayStale);
+    }
+
+    private Area scannedArea(Area area) {
+        return isTargetText(area.size().source()) ? lastScannedArea : area;
+    }
+
+    private static boolean isTargetText(AreaSizeSource source) {
+        return source == AreaSizeSource.TARGET_CHARACTER ||
+               source == AreaSizeSource.TARGET_WORD ||
+               source == AreaSizeSource.TARGET_LINE ||
+               source == AreaSizeSource.TARGET_PARAGRAPH ||
+               source == AreaSizeSource.TARGET_BLOCK;
+    }
+
+    /** Null when the last scan found no text. */
+    private Rectangle targetTextRectangle(AreaSizeSource source) {
+        Point target = target();
+        List<TextCharacter> unitCharacters = switch (source) {
+            case TARGET_CHARACTER -> recognizedText.objectCharacters(TextObject.CHARACTER, target);
+            case TARGET_WORD -> recognizedText.objectCharacters(TextObject.WORD, target);
+            case TARGET_LINE -> recognizedText.objectCharacters(TextObject.LINE, target);
+            case TARGET_BLOCK -> recognizedText.objectCharacters(TextObject.BLOCK, target);
+            default -> recognizedText.objectCharacters(TextObject.PARAGRAPH, target);
+        };
+        return unitCharacters.isEmpty() ? null : Rectangle.union(
+                unitCharacters.stream().map(TextCharacter::rectangle).toList());
+    }
+
+    private Rectangle uiHintArea(HintMeshConfiguration hintMeshConfiguration) {
+        Area area = hintMeshConfiguration.type().area();
+        return isTargetText(area.size().source()) ? areaRectangle(area) : uiElementQueryArea;
+    }
+
+    /** Scans the area of the last text scan again once it settles after a change. */
+    private void updateBackgroundScan() {
+        if (desktopWatchEndTime == null)
+            return;
+        Instant now = clock.now();
+        if (!now.isBefore(desktopWatchEndTime)) {
+            desktopWatchEndTime = null;
+            backgroundScanWait = null;
+            overlay.unwatchDesktop();
+            return;
+        }
+        if (backgroundScanWait == null || !backgroundScanWait.checkDue(now) ||
+            pendingUiHintQuery != null ||
+            hintMesh != null && currentMode.hintMesh().visible() || targetMoving() ||
+            mouseManager.moving() || mouseManager.jumping() || overlay.capturedOverlayShowing())
+            return;
+        HintMeshType type = backgroundScanWait.type();
+        List<Rectangle> scanRectangles = scanRectangles(type.area());
+        if (backgroundScanWait.checkScanDue(scanRectangles, overlay.desktopChanges(),
+                screenManager.screens(), now))
+            vision.startBackgroundScan(screenManager.screens(), scanRectangles, type.language(),
+                    type.engine());
+    }
+
+    private static boolean capturesTheScreen(HintMeshType type) {
+        return type.type() == HintMeshTypeType.UI_VISION ||
+               type.type() == HintMeshTypeType.UI_OCR;
     }
 
     private Future<List<UiElement>> startUiElementQuery(HintMeshType type) {
         Area area = type.area();
+        lastScannedArea = area;
+        if (capturesTheScreen(type)) {
+            List<Rectangle> scanRectangles =
+                    areaOverride != null ? List.of(areaOverride) : scanRectangles(area);
+            uiElementQueryArea = Rectangle.union(scanRectangles);
+            if (type.type() == HintMeshTypeType.UI_OCR) {
+                desktopWatchEndTime = clock.now().plus(desktopWatchDuration);
+                overlay.watchDesktop();
+                backgroundScanWait =
+                        areaOverride != null || isTargetText(area.size().source()) ? null :
+                                new BackgroundScanWait(type, scanRectangles,
+                                        overlay.desktopChanges().lastFrameNumber());
+            }
+            Future<List<UiElement>> elements = type.type() == HintMeshTypeType.UI_VISION ?
+                    vision.startFindElements(screenManager.screens(), scanRectangles,
+                            type.density(), type.minSize()) :
+                    vision.startReadText(screenManager.screens(), scanRectangles,
+                            type.unit(), type.language(), type.engine());
+            lastScanBandCapture = startBandCapture(uiElementQueryArea);
+            lastScanThumbnailCapture = startThumbnailCapture(uiElementQueryArea);
+            return elements;
+        }
         uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
-        if (type.type() == HintMeshTypeType.UI_VISION)
-            return vision.startFindElements(screenManager.screens(), uiElementQueryArea,
-                    type.density(), type.minSize());
+        lastScanBandCapture = startBandCapture(uiElementQueryArea);
+        lastScanThumbnailCapture = startThumbnailCapture(uiElementQueryArea);
+        int downscale = textDownscale(uiElementQueryArea);
+        lastAccessibilityScanCapture = overlay.startDesktopCapture(uiElementQueryArea,
+                Math.ceilDiv(uiElementQueryArea.width(), downscale),
+                Math.ceilDiv(uiElementQueryArea.height(), downscale));
         return area.size().source() == AreaSizeSource.ACTIVE_WINDOW &&
                uiElementQueryArea.equals(overlay.activeWindowRectangle()) ?
                 uiAutomation.startFindActiveWindowUiElements() :
                 uiAutomation.startFindUiElementsInArea(uiElementQueryArea);
     }
 
+    /** The whole active window comes with its popups, as for its UI elements. */
+    private List<Rectangle> scanRectangles(Area area) {
+        Rectangle areaRectangle = areaRectangle(area);
+        if (area.size().source() != AreaSizeSource.ACTIVE_WINDOW ||
+            !areaRectangle.equals(overlay.activeWindowRectangle()))
+            return List.of(areaRectangle);
+        List<Rectangle> rectangles = new ArrayList<>(List.of(areaRectangle));
+        rectangles.addAll(overlay.activeWindowPopupRectangles());
+        return rectangles;
+    }
+
     /** An indicator layer applies the insets itself, to a fraction of a pixel. */
-    public Rectangle areaRectangleWithoutInsets(Area area) {
+    public List<Rectangle> areaRectanglesWithoutInsets(Area area) {
         AreaSize size = area.size();
-        return areaRectangle(new Area(new AreaSize(size.source(),
-                size.widthPercent(), size.heightPercent(), 0, 0, 0, 0), area.center()));
+        if (isTargetText(size.source()) && recognizedText.empty())
+            return List.of();
+        AreaSize sizeWithoutInsets = new AreaSize(size.source(), size.widthPercent(),
+                size.heightPercent(), 0, 0, 0, 0);
+        return switch (size.source()) {
+            case MATCHES -> cellGridAreas(overlayTextMatches().stream()
+                    .flatMap(match -> match.matchCells().stream()), sizeWithoutInsets, area);
+            case MATCH_FRAGMENTS -> cellGridAreas(overlayTextMatches().stream()
+                    .flatMap(match -> match.fragmentCells().stream()), sizeWithoutInsets, area);
+            case MATCH_GAPS -> cellGridAreas(overlayTextMatches().stream()
+                    .flatMap(match -> match.gapCells().stream()), sizeWithoutInsets, area);
+            case TARGET_MATCH -> cellGridAreas(targetMatch().stream()
+                    .flatMap(match -> match.matchCells().stream()), sizeWithoutInsets, area);
+            case TARGET_MATCH_FRAGMENTS -> cellGridAreas(targetMatch().stream()
+                    .flatMap(match -> match.fragmentCells().stream()), sizeWithoutInsets, area);
+            case RANGE ->
+                    cellGridAreas(rangeLineRectangles().stream(), sizeWithoutInsets, area);
+            case LAST_COPY ->
+                    cellGridAreas(lastCopyLineRectangles.stream(), sizeWithoutInsets, area);
+            case TARGET_BLOCK ->
+                    targetTextRectangle(size.source()).equals(recognizedText.textRectangle()) ?
+                            List.of() :
+                            List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
+            default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
+        };
+    }
+
+    private Optional<TextMatch> targetMatch() {
+        int targetMatchIndex = targetMatchIndex();
+        return targetMatchIndex == -1 ? Optional.empty() :
+                Optional.of(overlayTextMatches().get(targetMatchIndex));
+    }
+
+    private List<Rectangle> cellGridAreas(Stream<Rectangle> cells, AreaSize size, Area area) {
+        return cells.map(cell -> cellGridArea(cell, size, area.centerOrDefault())).toList();
     }
 
     /** The area the UI elements are looked for in, the one the background covers, and the one
@@ -1199,6 +3481,21 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .map(screen -> scaledArea(screen.rectangle(), area.size(),
                             screen.rectangle().center(), screen.scale()))
                     .toList());
+        if (area.size().source() == AreaSizeSource.TARGET_CELL) {
+            List<Rectangle> cells = cells();
+            Point target = target();
+            return cellGridArea(cells == null || cells.isEmpty() ?
+                            new Rectangle((int) target.x(), (int) target.y(), 0, 0) :
+                            nearestCell(cells, target),
+                    area.size(), area.centerOrDefault());
+        }
+        if (isTargetText(area.size().source())) {
+            Rectangle targetTextRectangle = targetTextRectangle(area.size().source());
+            Point target = target();
+            return cellGridArea(targetTextRectangle != null ? targetTextRectangle :
+                            new Rectangle((int) target.x(), (int) target.y(), 0, 0),
+                    area.size(), area.centerOrDefault());
+        }
         if (area.size().source() == AreaSizeSource.LAST_SELECTED_HINT_CELL)
             return cellGridArea(lastSelectedHintCell == null ?
                             screenManager.activeScreen().rectangle() : lastSelectedHintCell,
@@ -1209,7 +3506,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             default -> screenManager.activeScreen().rectangle();
         };
         return scaledArea(sourceRectangle, area.size(),
-                areaCenterPoint(area.centerOrDefault()),
+                area.centerOrDefault() == Area.defaultCenter(area.size().source()) ?
+                        sourceRectangle.center() : areaCenterPoint(area.centerOrDefault()),
                 screenManager.activeScreen().scale());
     }
 
@@ -1250,12 +3548,12 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     /**
-     * The cell scaled by the size percents, centered on the point area-center selects. The last
-     * selected hint is the cell itself.
+     * The cell scaled by the size percents, centered on the point area-center selects. The default
+     * center of the source of the area is the cell itself.
      */
     private Rectangle cellGridArea(Rectangle cell, AreaSize size, AreaCenter center) {
         return scaledArea(cell, size,
-                center == AreaCenter.LAST_SELECTED_HINT ? cell.center() :
+                center == Area.defaultCenter(size.source()) ? cell.center() :
                         areaCenterPoint(center),
                 screenManager.activeScreen().scale());
     }
@@ -1455,36 +3753,40 @@ public class HintManager implements ModeListener, MousePositionListener {
                         decorations.get(0), null));
             }
         }
-        else if (type.type() == HintMeshTypeType.UI_ACCESSIBILITY ||
-                 type.type() == HintMeshTypeType.UI_VISION) {
+        else if (type.type().isUiHint()) {
             int hintCount = uiElements.size();
             List<Hint> hints = new ArrayList<>(hintCount);
+            AreaCenter orderCenter = type.order().center();
             buildUiHints(hintMeshConfiguration, screenFilter,
-                    sortedUiElements(uiElements, type.order(),
-                            activeScreen.scale(), orderPoint),
+                    sortedUiElements(uiElements, type.order(), activeScreen.scale(),
+                            type.type() == HintMeshTypeType.UI_OCR && orderCenter != null ?
+                                    areaCenterPoint(orderCenter) : orderPoint),
                     hints);
             hintMesh.hints(hints)
                     .prefixLength(-1)
                     .area(uiArea)
-                    .backgroundArea(uiArea);
+                    .backgroundArea(uiArea)
+                    .boxCenterByCell(boxCenterByCell(type, uiElements));
         }
         else {
             List<Point> positions = currentPositionHistory.positions();
             int hintCount = positions.size();
             List<Hint> hints = new ArrayList<>(hintCount);
-            List<List<Key>> keySequences = keySequences(
-                    hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys(),
-                    hintCount, type.labelLength());
-            for (Point point : positions) {
+            List<Key> selectionKeys =
+                    hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
+            List<List<Key>> keySequences =
+                    keySequences(selectionKeys, selectionKeys, hintCount, type.labelLength());
+            for (int positionIndex = 0; positionIndex < hintCount; positionIndex++) {
+                Point point = positions.get(positionIndex);
                 if (areaOverride != null && !areaOverride.contains(point.x(), point.y()))
                     continue;
                 hints.add(new Hint(zoom.zoomedX(point.x()), zoom.zoomedY(point.y()),
-                        -1, -1, keySequences.get(currentPositionHistory.id(point)), null));
+                        -1, -1, keySequences.get(positionIndex), null));
             }
             hintMesh.hints(hints)
                     .prefixLength(-1);
             // Background covers all screens that contain at least one hint.
-            List<Rectangle> screensWithHint = screenManager.screens()
+            List<Rectangle> screenRectanglesWithHint = screenManager.screens()
                     .stream()
                     .map(Screen::rectangle)
                     .filter(screenRectangle -> hints.stream()
@@ -1493,9 +3795,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                     .toList();
             if (areaOverride != null)
                 hintMesh.area(areaOverride).backgroundArea(areaOverride);
-            else if (!screensWithHint.isEmpty()) {
-                Rectangle hintScreens = Rectangle.union(screensWithHint);
-                hintMesh.area(hintScreens).backgroundArea(hintScreens);
+            else if (!screenRectanglesWithHint.isEmpty()) {
+                Rectangle hintScreensRectangle = Rectangle.union(screenRectanglesWithHint);
+                hintMesh.area(hintScreensRectangle).backgroundArea(hintScreensRectangle);
             }
         }
         // Prefer the live selection from the current mesh when the hint
@@ -1536,13 +3838,24 @@ public class HintManager implements ModeListener, MousePositionListener {
         PositionHistory savedPositionHistory = savedPositionHistory(hintMeshConfiguration);
         return hintMesh.savedHints(savedHints(savedPositionHistory, hintMesh.hints(), zoom))
                        .hotspotByKeySequence(hotspotByKeySequence(savedPositionHistory,
-                               hintMesh.hints(), zoom))
+                               hintMesh.hints(), zoom, hintMeshConfiguration.type()))
                        .build();
+    }
+
+    private Map<Rectangle, Point> boxCenterByCell(HintMeshType type, List<UiElement> uiElements) {
+        if (type.boxCenter() == BoxCenter.CELL_CENTER)
+            return Map.of();
+        Map<Rectangle, Point> boxCenterByCell = new HashMap<>();
+        for (UiElement uiElement : uiElements)
+            boxCenterByCell.put(uiElement.rectangle(),
+                    recognizedText.nextCharacterRectangle(uiElement.rectangle()).center());
+        return boxCenterByCell;
     }
 
     private PositionHistory savedPositionHistory(HintMeshConfiguration hintMeshConfiguration) {
         return hintMeshConfiguration.savedPositionHistory() == null ? null :
-                positionHistory(hintMeshConfiguration.savedPositionHistory());
+                positionHistory(hintMeshConfiguration.savedPositionHistory(),
+                        activeAppFinder::activeApp, null);
     }
 
     /** The hints that the positions of the overlay's saved-hints history were saved at. */
@@ -1550,21 +3863,28 @@ public class HintManager implements ModeListener, MousePositionListener {
                                   Zoom zoom) {
         if (savedPositionHistory == null)
             return List.of();
-        Collection<Rectangle> hintCells = savedPositionHistory.hintCells();
+        List<Rectangle> hintCells = savedPositionHistory.hintCells();
         return hints.stream()
                     .filter(hint -> hintCells.contains(unzoomedHintCell(hint, zoom)))
                     .toList();
     }
 
-    private Map<List<Key>, Point> hotspotByKeySequence(PositionHistory savedPositionHistory,
-                                                     List<Hint> hints, Zoom zoom) {
+    private static Map<Rectangle, Point> savedPositionByHintCell(
+            PositionHistory savedPositionHistory) {
         Map<Rectangle, Point> savedPositionByHintCell = new HashMap<>();
         if (savedPositionHistory != null)
-            for (Point position : savedPositionHistory.positions()) {
-                Rectangle hintCell = savedPositionHistory.hintCell(position);
-                if (hintCell != null)
-                    savedPositionByHintCell.put(hintCell, position);
-            }
+            for (SavedPosition savedPosition : savedPositionHistory.savedPositions())
+                if (savedPosition.hintCell() != null)
+                    savedPositionByHintCell.put(savedPosition.hintCell(),
+                            savedPosition.point());
+        return savedPositionByHintCell;
+    }
+
+    private Map<List<Key>, Point> hotspotByKeySequence(PositionHistory savedPositionHistory,
+                                                     List<Hint> hints, Zoom zoom,
+                                                     HintMeshType type) {
+        Map<Rectangle, Point> savedPositionByHintCell =
+                savedPositionByHintCell(savedPositionHistory);
         boolean hotspotsCentered = hotspotsCentered();
         if (hotspotsCentered && savedPositionByHintCell.isEmpty())
             return Map.of();
@@ -1576,19 +3896,37 @@ public class HintManager implements ModeListener, MousePositionListener {
             Rectangle cell = unzoomedHintCell(hint, zoom);
             Point center = unzoomedHintCenter(hint, zoom);
             Point hotspot = savedPositionByHintCell.get(cell);
-            if (hotspot == null && !hotspotsCentered) {
-                Screen screen =
-                        ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
-                hotspot = screen.rectangle().nearestPoint(
-                        Math.round(hotspotCoordinate(cell, true) +
-                                   hotspotXOffset * screen.scale()),
-                        Math.round(hotspotCoordinate(cell, false) +
-                                   hotspotYOffset * screen.scale()));
-            }
+            if (hotspot == null && !hotspotsCentered)
+                hotspot = cellHotspot(cell, center, screens, type);
             if (hotspot != null && (!hotspotsCentered || !hotspot.equals(center)))
                 hotspotByKeySequence.put(hint.keySequence(), zoom.zoomedPoint(hotspot));
         }
         return hotspotByKeySequence;
+    }
+
+    private Point cellHotspot(Rectangle cell, Point center, Set<Screen> screens,
+                              HintMeshType type) {
+        Screen screen = ScreenManager.nearestScreenContaining(screens, center.x(), center.y());
+        Point cellPoint = new Point(hotspotCoordinate(cell, true), hotspotCoordinate(cell, false));
+        if (type.type() == HintMeshTypeType.UI_OCR)
+            cellPoint = recognizedText.cellCharacterCenter(cell, cellPoint);
+        return screen.rectangle().nearestPixel(
+                Math.round(cellPoint.x() + hotspotXOffset * screen.scale()),
+                Math.round(cellPoint.y() + hotspotYOffset * screen.scale()));
+    }
+
+    /** Where a cycle of the pattern puts the target in a match: on the center of a character. */
+    private Point matchTarget(Rectangle matchCell, PatternConfiguration pattern) {
+        Rectangle cell = pattern.cellCharacterOffset() == 0 ? matchCell :
+                recognizedText.movedCharacterRectangle(matchCell, pattern.cellCharacterOffset());
+        Point characterCenter = recognizedText.cellCharacterCenter(cell,
+                new Point(cellCoordinate(cell, pattern.cellXPercent(), true),
+                        cellCoordinate(cell, pattern.cellYPercent(), false)));
+        Point center = matchCell.center();
+        Screen screen = ScreenManager.nearestScreenContaining(screenManager.screens(),
+                center.x(), center.y());
+        return screen.rectangle().nearestPixel(Math.round(characterCenter.x()),
+                Math.round(characterCenter.y()));
     }
 
     private static boolean hasHotspot(Hint hint) {
@@ -1605,19 +3943,42 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private double hotspotCoordinate(Rectangle cell, boolean horizontal) {
+        return cellCoordinate(cell, horizontal ? cellXPercent : cellYPercent, horizontal);
+    }
+
+    private static double cellCoordinate(Rectangle cell, double percent, boolean horizontal) {
         return horizontal ?
-                cellCoordinate(cell.x() + cellXPercent * cell.width(), cell.x(),
-                        cell.width()) :
-                cellCoordinate(cell.y() + cellYPercent * cell.height(), cell.y(),
-                        cell.height());
+                cellCoordinate(cell.x() + percent * cell.width(), cell.x(), cell.width()) :
+                cellCoordinate(cell.y() + percent * cell.height(), cell.y(), cell.height());
     }
 
     /** A position is saved at the last selected hint when it is that hint's hotspot. */
-    private void savePosition(PositionHistory positionHistory, Point position) {
-        positionHistory.save(position, lastSelectedHotspot != null &&
-                                       Math.round(position.x()) == lastSelectedHotspot.x() &&
-                                       Math.round(position.y()) == lastSelectedHotspot.y() ?
+    private SavedPosition targetPosition(PositionHistory positionHistory) {
+        Point target = target();
+        return savedPosition(positionHistory, target, lastSelectedHotspot != null &&
+                Math.round(target.x()) == lastSelectedHotspot.x() &&
+                Math.round(target.y()) == lastSelectedHotspot.y() ?
                 lastSelectedHintRectangles().cell() : null);
+    }
+
+    /** A position that follows the text is on the nearest character. */
+    private SavedPosition savedPosition(PositionHistory positionHistory, Point point,
+                                        Rectangle hintCell) {
+        RecognizedText text = viewportOrAreaText();
+        if (!positionHistory.configuration().followsText() ||
+            !readsText(currentMode.hintMesh()) || text.empty())
+            return new SavedPosition(point, hintCell, null);
+        Rectangle viewport = viewport();
+        // After a swap with the other end of the range, the target can be out of the viewport.
+        if (viewport == null && !rangeKeptLines.isEmpty())
+            return new SavedPosition(point, hintCell,
+                    new TextFollowState(rangeOtherEndTextFollowState.nearbyText(),
+                            rangeOtherEndTextFollowState.nearbyTextPoint(), recognizedText,
+                            lastScrolledViewport));
+        Point nearestCharacterCenter = text.nearestCharacterRectangle(point).center();
+        return new SavedPosition(nearestCharacterCenter, hintCell, new TextFollowState(
+                text.nearbyText(nearestCharacterCenter, savedPositionNearbyLineCount),
+                nearestCharacterCenter, recognizedText, viewport));
     }
 
     /** The rectangles of the last selected hint: see {@link HintRectangles}. */
@@ -1647,13 +4008,18 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void showSavedHintsAndHotspots() {
         if (hintMesh == null || hintJustSelected || pendingUiHintQuery != null)
             return;
+        setSavedHintsAndHotspots();
+        overlay.setHintMesh(hintMesh, currentZoom, true);
+    }
+
+    private void setSavedHintsAndHotspots() {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         PositionHistory savedPositionHistory = savedPositionHistory(hintMeshConfiguration);
         hintMesh = hintMesh.builder()
                            .savedHints(savedHints(savedPositionHistory, hintMesh.hints(),
                                    currentZoom))
                            .hotspotByKeySequence(hotspotByKeySequence(savedPositionHistory,
-                                   hintMesh.hints(), currentZoom))
+                                   hintMesh.hints(), currentZoom, hintMeshConfiguration.type()))
                            .build();
         hintMeshStates.computeIfPresent(new HintMeshKey(hintMeshConfiguration.type(),
                         hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys(),
@@ -1661,14 +4027,15 @@ public class HintManager implements ModeListener, MousePositionListener {
                 (k, hintMeshState) -> new HintMeshState(hintMesh,
                         hintMeshState.previousModeSelectedHotspot,
                         hintMeshState.previousModeSelectedHintCell));
-        overlay.setHintMesh(hintMesh, currentZoom, true);
     }
 
     private void buildUiHints(HintMeshConfiguration hintMeshConfiguration,
                            ScreenFilter screenFilter,
                            List<UiElement> uiElements, List<Hint> hints) {
+        List<Key> selectionKeys =
+                hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
         List<List<Key>> keySequences = keySequences(
-                hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys(),
+                labelStartKeys(hintMeshConfiguration, selectionKeys), selectionKeys,
                 uiElements.size(), hintMeshConfiguration.type().labelLength());
         for (int i = 0; i < uiElements.size(); i++) {
             UiElement element = uiElements.get(i);
@@ -1677,26 +4044,29 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
-    private static List<List<Key>> keySequences(List<Key> keys, int hintCount,
-                                                LabelLength labelLength) {
-        if (keys.isEmpty())
+    private static List<List<Key>> keySequences(List<Key> startKeys, List<Key> keys,
+                                                int hintCount, LabelLength labelLength) {
+        if (startKeys.isEmpty())
             return Collections.nCopies(hintCount, List.of());
         return switch (labelLength) {
-            case SHORTEST -> shortestLengthKeySequences(keys, hintCount);
-            case EQUAL -> equalLengthKeySequences(keys, hintCount);
+            case SHORTEST -> shortestLengthKeySequences(startKeys, keys, hintCount);
+            case EQUAL -> equalLengthKeySequences(startKeys, keys, hintCount);
         };
     }
 
-    private static List<List<Key>> shortestLengthKeySequences(List<Key> keys, int hintCount) {
+    private static List<List<Key>> shortestLengthKeySequences(List<Key> startKeys,
+                                                              List<Key> keys,
+                                                              int hintCount) {
         List<List<Key>> keySequences = new ArrayList<>(hintCount);
         for (int hintIndex = 0; hintIndex < hintCount; hintIndex++)
-            keySequences.add(shortestLengthKeySequence(keys, hintCount, hintIndex));
+            keySequences.add(shortestLengthKeySequence(startKeys, keys, hintCount, hintIndex));
         return keySequences;
     }
 
-    private static List<List<Key>> equalLengthKeySequences(List<Key> keys, int hintCount) {
+    private static List<List<Key>> equalLengthKeySequences(List<Key> startKeys, List<Key> keys,
+                                                           int hintCount) {
         int length = 1;
-        for (long keySequenceCount = keys.size(); keySequenceCount < hintCount;
+        for (long keySequenceCount = startKeys.size(); keySequenceCount < hintCount;
              keySequenceCount *= keys.size())
             length++;
         List<List<Key>> keySequences = new ArrayList<>(hintCount);
@@ -1720,7 +4090,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             for (int[] keyIndexes : newKeyIndexSequences) {
                 if (keySequences.size() == hintCount)
                     break;
-                keySequences.add(Arrays.stream(keyIndexes).mapToObj(keys::get).toList());
+                if (startKeys.contains(keys.get(keyIndexes[0])))
+                    keySequences.add(Arrays.stream(keyIndexes).mapToObj(keys::get).toList());
             }
         }
         return keySequences;
@@ -1737,6 +4108,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     UiElement::centerY, scale);
             case RIGHT_TO_LEFT -> bandSortedUiElements(uiElements,
                     uiElement -> -uiElement.centerX(), UiElement::centerY, scale);
+            case READING -> uiElements;
             case RANDOM -> {
                 List<UiElement> shuffledElements = bandSortedUiElements(uiElements,
                         UiElement::centerY, UiElement::centerX, scale);
@@ -1913,13 +4285,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         // Give up trying to have (column prefix)(row suffix).
         // Just try to minimize the hint length.
-        return shortestLengthKeySequence(keys, hintCount, hintIndex);
+        return shortestLengthKeySequence(keys, keys, hintCount, hintIndex);
     }
 
-    private static List<Key> shortestLengthKeySequence(List<Key> keys, int hintCount,
-                                                       int hintIndex) {
+    private static List<Key> shortestLengthKeySequence(List<Key> startKeys, List<Key> keys,
+                                                       int hintCount, int hintIndex) {
         int keyCount = keys.size();
-        int shortHintCount = keyCount;
+        int shortHintCount = startKeys.size();
         int firstKeyDivisor = 1;
         while ((long) shortHintCount * keyCount <= hintCount) {
             shortHintCount *= keyCount;
@@ -1929,7 +4301,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         int shortHintIndex = hintIndex < shortHintCount ? hintIndex :
                 shortHintCount + (hintIndex - shortHintCount) / keyCount;
         List<Key> keySequence = new ArrayList<>();
-        for (int divisor = firstKeyDivisor; divisor != 0; divisor /= keyCount)
+        keySequence.add(startKeys.get(shortHintIndex / firstKeyDivisor));
+        for (int divisor = firstKeyDivisor / keyCount; divisor != 0; divisor /= keyCount)
             keySequence.add(keys.get(shortHintIndex / divisor % keyCount));
         if (hintIndex >= shortHintCount)
             keySequence.add(keys.get((hintIndex - shortHintCount) % keyCount));
@@ -2113,7 +4486,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                     childDecoration, null);
         }
         return new HintMesh(true, false, decorationHints, prefixLength, List.of(),
-                decorationStyleByFilter, area, area, null, childMesh, List.of(), Map.of());
+                decorationStyleByFilter, area, area, null, childMesh, List.of(), Map.of(),
+                Map.of());
     }
 
     private FixedSizeHintGrid fixedSizeHintGrid(Rectangle areaRectangle, int maxRowCount,
@@ -2223,6 +4597,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         if (!hintMeshConfiguration.enabled())
             return;
+        // showSavedHintsAndHotspots does not show a save while the selection is complete.
+        if (hintJustSelected)
+            setSavedHintsAndHotspots();
         hintJustSelected = false;
         List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
         if (!selectedKeySequence.isEmpty()) {
@@ -2293,6 +4670,14 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
     }
 
+    public boolean labelContinuesWith(Key key) {
+        if (pendingUiHintQuery != null || hintMesh == null || hintJustSelected)
+            return false;
+        List<Key> keySequence = new ArrayList<>(hintMesh.selectedKeySequence());
+        keySequence.add(key);
+        return hintMesh.hints().stream().anyMatch(hint -> hint.startsWith(keySequence));
+    }
+
     /**
      * Other commands should be canceled when a deselect hint key is successful,
      * when a select hint key does not trigger a hint match (and there are still some
@@ -2319,7 +4704,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveTargetTo(Point point) {
-        if (!currentMode.hintMesh().mouseFollowsTarget()) {
+        if (!mouseFollowsTarget(currentMode)) {
             detachedTarget = new Point(Math.round(point.x()), Math.round(point.y()));
             return;
         }
@@ -2349,66 +4734,424 @@ public class HintManager implements ModeListener, MousePositionListener {
                     "use " + currentMode.name() + ".to." +
                     hintMeshConfiguration.modeAfterSelection() +
                     "=<combo> instead, along with " + currentMode.name() +
-                    ".break-combo-preparation=<combo>");
+                    ".stop.combos=<combo>");
             modeController.switchMode(hintMeshConfiguration.modeAfterSelection());
         }
     }
 
-    Set<String> positionHistoryNames() {
-        return positionHistoryConfigurationByName.keySet();
+    /** The histories that have their is<history>empty key: the others have a list for each key. */
+    List<String> positionHistoryNamesWithIsEmptyKey() {
+        return positionHistoryConfigurationByName.entrySet().stream()
+                .filter(entry -> entry.getValue().isolation() != Isolation.COMBO_COMPLETING_KEY)
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
-    PositionHistory positionHistory(String positionHistoryName) {
-        return positionHistory(positionHistoryName, activeAppFinder::activeApp);
+    Set<String> fieldHistoryNames() {
+        return fieldHistoryConfigurationByName.keySet();
     }
 
-    PositionHistory positionHistory(String positionHistoryName, Supplier<App> activeApp) {
-        PositionHistoryConfiguration configuration =
+    FieldHistory fieldHistory(String fieldHistoryName, Supplier<App> activeApp) {
+        HistoryConfiguration configuration =
+                fieldHistoryConfigurationByName.get(fieldHistoryName);
+        HistoryKey key = new HistoryKey(fieldHistoryName,
+                isolationKey(configuration.isolation(), activeApp, null));
+        return fieldHistoryByKey.computeIfAbsent(key,
+                historyKey -> new FieldHistory(configuration.maxCount()));
+    }
+
+    /** comboCompletingKey is that of the command, null outside of a command. */
+    PositionHistory positionHistory(String positionHistoryName, Supplier<App> activeApp,
+                                    Key comboCompletingKey) {
+        HistoryConfiguration configuration =
                 positionHistoryConfigurationByName.get(positionHistoryName);
-        PositionHistoryKey key = new PositionHistoryKey(positionHistoryName,
-                isolationKey(configuration.isolation(), activeApp));
+        HistoryKey key = new HistoryKey(positionHistoryName,
+                isolationKey(configuration.isolation(), activeApp, comboCompletingKey));
         return positionHistoryByKey.computeIfAbsent(key,
-                key1 -> new PositionHistory(key1, configuration.maxSize()));
+                historyKey -> new PositionHistory(historyKey, configuration));
     }
 
-    private static PositionHistoryIsolationKey isolationKey(PositionHistoryIsolation isolation,
-                                                            Supplier<App> activeApp) {
+    private static HistoryIsolationKey isolationKey(Isolation isolation, Supplier<App> activeApp,
+                                                    Key comboCompletingKey) {
         return switch (isolation) {
-            case NONE -> new NonePositionHistoryIsolationKey();
-            case ACTIVE_APP -> new ActiveAppPositionHistoryIsolationKey(activeApp.get());
+            case NONE -> new NoneHistoryIsolationKey();
+            case ACTIVE_APP -> new ActiveAppHistoryIsolationKey(activeApp.get());
+            case COMBO_COMPLETING_KEY ->
+                    new ComboCompletingKeyHistoryIsolationKey(comboCompletingKey);
         };
     }
 
-    public void saveCurrentPosition(String positionHistoryName) {
-        savePosition(positionHistory(positionHistoryName), target());
+    public void saveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        positionHistory.save(targetPosition(positionHistory));
         showSavedPositions(positionHistoryName);
     }
 
-    public void unsaveCurrentPosition(String positionHistoryName) {
-        positionHistory(positionHistoryName).unsave(target());
+    /**
+     * Saves the hotspot of each hint that the typed selection keys keep, in the order of the
+     * hints. Of more hints than the history holds, it saves the first ones.
+     */
+    public void saveHints(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        if (hintMesh != null) {
+            List<Key> selectedKeySequence = hintMesh.selectedKeySequence();
+            List<Rectangle> cells = hintMesh.hints().stream()
+                    .filter(hint -> hasCell(hint) && hint.startsWith(selectedKeySequence))
+                    .map(hint -> unzoomedHintCell(hint, currentZoom))
+                    .limit(positionHistory.configuration().maxCount())
+                    .toList();
+            Map<Rectangle, Point> hotspotByCell = hotspotByCell(cells);
+            for (Rectangle cell : cells)
+                positionHistory.save(
+                        savedPosition(positionHistory, hotspotByCell.get(cell), cell));
+        }
         showSavedPositions(positionHistoryName);
     }
 
-    public void toggleSaveCurrentPosition(String positionHistoryName) {
-        PositionHistory positionHistory = positionHistory(positionHistoryName);
+    public void unsaveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
+        positionHistory(positionHistoryName, activeAppFinder::activeApp, comboCompletingKey)
+                .unsave(target());
+        showSavedPositions(positionHistoryName);
+    }
+
+    public void toggleSaveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
         Point position = target();
         if (positionHistory.positions().contains(position))
             positionHistory.unsave(position);
         else
-            savePosition(positionHistory, position);
+            positionHistory.save(targetPosition(positionHistory));
         showSavedPositions(positionHistoryName);
     }
 
-    public void clearPositionHistory(String positionHistoryName) {
-        positionHistory(positionHistoryName).clear();
+    public void clearPositionHistory(String positionHistoryName, Key comboCompletingKey) {
+        positionHistory(positionHistoryName, activeAppFinder::activeApp, comboCompletingKey)
+                .clear();
         showSavedPositions(positionHistoryName);
     }
 
-    public void cyclePosition(String positionHistoryName, int offset) {
-        Point position =
-                positionHistory(positionHistoryName).cycle(offset, target());
-        if (position != null)
-            moveTargetTo(position);
+    public void cycleHint(boolean forward, int multiplier) {
+        List<Rectangle> hintCells = hintMesh == null ? List.of() :
+                hintMesh.hints().stream()
+                        .filter(HintManager::hasCell)
+                        .map(hint -> unzoomedHintCell(hint, currentZoom))
+                        .toList();
+        Map<Rectangle, Point> hotspotByCell = hotspotByCell(hintCells);
+        HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
+        CycledCell cycledCell = cycledCell(hintCells, hotspotByCell, target(),
+                cycleOffset(forward, multiplier),
+                hintMeshConfiguration.type().order() == UiHintOrder.READING,
+                hintMeshConfiguration.cycleWrapEnabled());
+        if (cycledCell == null) {
+            commandFailed = true;
+            return;
+        }
+        cycleWrapped = cycledCell.wrapped();
+        moveTargetTo(hotspotByCell.get(cycledCell.cell()));
+    }
+
+    public void cyclePattern(String patternName, boolean forward, int multiplier) {
+        PatternConfiguration pattern = patternConfigurationByName.get(patternName);
+        CycledCell cycledCell = cycledMatchCell(textMatches(pattern), pattern, target(),
+                cycleOffset(forward, multiplier));
+        cycleWrapped = cycledCell != null && cycledCell.wrapped();
+        moveTargetToMatch(patternName, forward, cycledCell == null ? null : cycledCell.cell());
+    }
+
+    public void cycleFirstOrLastPattern(String patternName, boolean first, int multiplier) {
+        List<TextMatch> matches = textMatches(patternConfigurationByName.get(patternName));
+        int index = Math.min(Math.max(1, multiplier), matches.size()) - 1;
+        moveTargetToMatch(patternName, first, matches.isEmpty() ? null :
+                matches.get(first ? index : matches.size() - 1 - index).matchCells().getFirst());
+    }
+
+    private void moveTargetToMatch(String patternName, boolean forward, Rectangle matchCell) {
+        if (matchCell == null) {
+            commandFailed = true;
+            return;
+        }
+        Point target = target();
+        Point matchTarget = matchTarget(matchCell, patternConfigurationByName.get(patternName));
+        if (patternName.equals(currentMode.hintMesh().matchPattern()))
+            moveMatchCycleStartPoint(target, matchTarget, matchCell, forward);
+        moveTargetTo(matchTarget);
+    }
+
+    private static int cycleOffset(boolean forward, int multiplier) {
+        return (forward ? 1 : -1) * Math.max(1, multiplier);
+    }
+
+    /** The match cycle then gives the match of cycledCell, while it matches the text. */
+    private void moveMatchCycleStartPoint(Point target, Point hotspot, Rectangle cycledCell,
+                                          boolean forward) {
+        Follows targetFollows = currentMode.target().follows();
+        boolean nextMatch = targetFollows == Follows.NEXT_MATCH;
+        if (!nextMatch && targetFollows != Follows.PREVIOUS_MATCH)
+            return;
+        boolean wrapped = forward && compareInReadingOrder(hotspot, target) < 0;
+        matchCycleStartPoint = forward == nextMatch && !wrapped ? target :
+                recognizedText.movedCharacterRectangle(cycledCell, nextMatch ? -1 : 1).center();
+    }
+
+    private void moveTargetToFollowedMatch(Follows targetFollows) {
+        if (targetFollows == Follows.NEXT_MATCH)
+            moveTargetToCycledMatch(1);
+        else if (targetFollows == Follows.PREVIOUS_MATCH)
+            moveTargetToCycledMatch(-1);
+    }
+
+    private void moveTargetToCycledMatch(int offset) {
+        List<TextMatch> matches = overlayTextMatches();
+        int bestScore = matches.stream().mapToInt(TextMatch::score).max().orElse(0);
+        CycledCell cycledCell = cycledMatchCell(
+                matches.stream().filter(match -> match.score() == bestScore).toList(),
+                overlayPattern, matchCycleStartPoint, offset);
+        moveTargetTo(cycledCell == null ? matchCycleStartPoint :
+                matchTarget(cycledCell.cell(), overlayPattern));
+    }
+
+    /** Null when the cycle finds no match. */
+    private CycledCell cycledMatchCell(List<TextMatch> matches, PatternConfiguration pattern,
+                                       Point point, int offset) {
+        if (matches.isEmpty())
+            return null;
+        List<Rectangle> firstMatchCells =
+                matches.stream().map(match -> match.matchCells().getFirst()).toList();
+        Map<Rectangle, Point> startByCell = new HashMap<>();
+        for (Rectangle firstMatchCell : firstMatchCells)
+            startByCell.put(firstMatchCell,
+                    new Point(firstMatchCell.x(), firstMatchCell.center().y()));
+        Rectangle character = recognizedText.nearestCharacterRectangle(point);
+        Point characterStart = new Point(character.x(), character.center().y());
+        for (int triedOffset = offset; ; triedOffset += Integer.signum(offset)) {
+            CycledCell cycledCell = cycledCell(firstMatchCells, startByCell, characterStart,
+                    triedOffset, true, pattern.cycleWrapEnabled());
+            if (cycledCell == null || !pattern.cycleMoveRequired() ||
+                Math.abs(triedOffset - offset) == firstMatchCells.size() ||
+                !recognizedText.nearestCharacterRectangle(
+                        matchTarget(cycledCell.cell(), pattern)).equals(character))
+                return cycledCell;
+        }
+    }
+    private Map<Rectangle, Point> hotspotByCell(List<Rectangle> cells) {
+        Map<Rectangle, Point> savedPositionByHintCell =
+                savedPositionByHintCell(savedPositionHistory(currentMode.hintMesh()));
+        Set<Screen> screens = screenManager.screens();
+        Map<Rectangle, Point> hotspotByCell = new HashMap<>();
+        for (Rectangle cell : cells) {
+            Point savedPosition = savedPositionByHintCell.get(cell);
+            hotspotByCell.put(cell, savedPosition != null ? savedPosition :
+                    cellHotspot(cell, cell.center(), screens, currentMode.hintMesh().type()));
+        }
+        return hotspotByCell;
+    }
+
+    private record CycledCell(Rectangle cell, boolean wrapped) {
+    }
+
+    /** Null when the cycle has no cell to go to. */
+    private CycledCell cycledCell(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
+                                  Point point, int offset, boolean readingOrder,
+                                  boolean wrapEnabled) {
+        if (cells.isEmpty())
+            return null;
+        int cycledHintIndex = readingOrder ?
+                cycledHintIndexInReadingOrder(cells, hotspotByCell, point, offset) :
+                cycledHintIndexInRows(cells, hotspotByCell, point, offset);
+        boolean wrapped = cycledHintIndex < 0 || cycledHintIndex >= cells.size();
+        if (wrapped && !wrapEnabled)
+            return null;
+        return new CycledCell(cells.get(Math.floorMod(cycledHintIndex, cells.size())), wrapped);
+    }
+
+    private int cycledHintIndexInRows(List<Rectangle> cells, Map<Rectangle, Point> hotspotByCell,
+                                      Point point, int offset) {
+        int pointHintIndex = -1;
+        double pointHintDistance = 0;
+        for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
+            Rectangle cell = cells.get(hintIndex);
+            if (point.y() < cell.y() || point.y() >= cell.y() + cell.height())
+                continue;
+            double distance = Math.abs(cell.nearestPixel(point.x(), point.y()).x() - point.x());
+            if (pointHintIndex == -1 || distance < pointHintDistance) {
+                pointHintIndex = hintIndex;
+                pointHintDistance = distance;
+            }
+        }
+        if (pointHintIndex == -1) {
+            int belowHintIndex = cells.size();
+            for (int hintIndex = 0; hintIndex < cells.size(); hintIndex++) {
+                if (cells.get(hintIndex).y() > point.y()) {
+                    belowHintIndex = hintIndex;
+                    break;
+                }
+            }
+            return offset > 0 ? belowHintIndex + offset - 1 : belowHintIndex + offset;
+        }
+        double pointCellHotspotX = hotspotByCell.get(cells.get(pointHintIndex)).x();
+        boolean hintAfterPoint = point.x() < pointCellHotspotX;
+        boolean hintBeforePoint = point.x() > pointCellHotspotX;
+        return offset > 0 ?
+                (hintAfterPoint ? pointHintIndex : pointHintIndex + 1) + offset - 1 :
+                (hintBeforePoint ? pointHintIndex : pointHintIndex - 1) + offset + 1;
+    }
+
+    private int cycledHintIndexInReadingOrder(List<Rectangle> cells,
+                                              Map<Rectangle, Point> hotspotByCell,
+                                              Point point, int offset) {
+        IntFunction<Point> hotspot = hintIndex -> hotspotByCell.get(cells.get(hintIndex));
+        int firstHintIndexAfterPoint = RecognizedText.firstIndexFailing(cells.size(),
+                hintIndex -> compareInReadingOrder(hotspot.apply(hintIndex), point) <= 0);
+        if (offset > 0)
+            return firstHintIndexAfterPoint + offset - 1;
+        int lastHintIndexBeforePoint = firstHintIndexAfterPoint - 1;
+        while (lastHintIndexBeforePoint >= 0 &&
+               compareInReadingOrder(hotspot.apply(lastHintIndexBeforePoint), point) == 0)
+            lastHintIndexBeforePoint--;
+        return lastHintIndexBeforePoint + offset + 1;
+    }
+
+
+    private int compareInReadingOrder(Point point, Point otherPoint) {
+        int characterIndex = recognizedText.nearestCharacterIndex(point);
+        int otherCharacterIndex = recognizedText.nearestCharacterIndex(otherPoint);
+        return characterIndex != otherCharacterIndex ?
+                Integer.compare(characterIndex, otherCharacterIndex) :
+                Double.compare(point.x(), otherPoint.x());
+    }
+
+    public void cyclePosition(String positionHistoryName, Key comboCompletingKey, boolean forward,
+                              int multiplier) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        SavedPosition savedPosition = positionHistory.cycle(
+                cycleOffset(forward, multiplier), targetPosition(positionHistory));
+        cycleWrapped = positionHistory.lastCycleWrapped();
+        if (savedPosition == null)
+            commandFailed = true;
+        else if (savedPosition.textFollowState() == null || !readsText(currentMode.hintMesh()))
+            moveTargetTo(savedPosition.point());
+        else
+            moveTargetToLastCycledPosition(positionHistory, target(), Double.MAX_VALUE);
+    }
+
+    /**
+     * Moves the target to the last cycled position. If the position is out of the viewport, scrolls
+     * toward it: the scan after the scroll runs this method again. If the scroll did not bring the
+     * position nearer to the viewport, the cycle fails. For example, the position was on line 400,
+     * and the page now ends at line 200: without this check, it would scroll forever.
+     */
+    private void moveTargetToLastCycledPosition(PositionHistory positionHistory, Point from,
+                                                double distanceBeforeScroll) {
+        SavedPosition savedPosition = positionHistory.lastCycledPosition();
+        TextFollowState textFollowState = savedPosition.textFollowState();
+        Point point = savedPosition.point();
+        boolean positionKnown = textFollowState.lastFollowedText() == recognizedText;
+        Rectangle viewport =
+                positionKnown || windowUnchangedSinceScroll() ? textFollowState.viewport() : null;
+        // The position can be in another panel than the target.
+        Rectangle area = viewport == null ? uiElementQueryArea : viewport;
+        // A position known to be out of the viewport is not on the screen, even if its lines are:
+        // these are a copy of them.
+        if (!positionKnown || viewport == null || viewport.contains(point.x(), point.y())) {
+            point = savedPosition.pointIn(recognizedText, area);
+            if (point != null && viewport == null)
+                positionHistory.moveLastCycledPosition(recognizedText, point);
+            else if (point != null)
+                // The other positions of the viewport are as many pixels off as this one was.
+                moveSavedPositions(textFollowState.lastFollowedText(), new Offset(
+                        (int) Math.round(point.x() - savedPosition.point().x()),
+                        (int) Math.round(point.y() - savedPosition.point().y())), viewport);
+        }
+        // Null when the lines of the position are not on the screen.
+        double distanceAfterScroll = point == null ? Double.MAX_VALUE :
+                Math.abs(point.x() - area.center().x()) +
+                Math.abs(point.y() - area.center().y());
+        if (point != null && area.contains(point.x(), point.y()))
+            moveTargetTo(point);
+        else if (viewport == null || distanceAfterScroll >= distanceBeforeScroll) {
+            moveTargetTo(from);
+            commandFailed = true;
+        }
+        else {
+            scrollTo(point, viewport);
+            pendingPositionCycle =
+                    new PendingPositionCycle(positionHistory, from, distanceAfterScroll);
+        }
+    }
+
+    private void scrollTo(Point point, Rectangle viewport) {
+        // The wheel scrolls what is under the target.
+        if (!viewport.contains(target().x(), target().y()))
+            moveTargetTo(viewport.center());
+        boolean horizontal = point.y() >= viewport.y() &&
+                             point.y() < viewport.y() + viewport.height();
+        double pixelCount = horizontal ? point.x() - viewport.center().x() :
+                point.y() - viewport.center().y();
+        // A longer scroll leaves no text of the scan before, and the range loses its text.
+        double maxPixelCount = rangeOtherEnd == null ? Double.MAX_VALUE :
+                maxRangeScrollViewportPercent *
+                (horizontal ? viewport.width() : viewport.height());
+        wheelBy(horizontal, pixelCount > 0, Math.min(Math.abs(pixelCount), maxPixelCount),
+                NotchRounding.NEAREST);
+        wheelNudge.setTargetFollows(Follows.NONE);
+    }
+
+    private void runPendingPositionCycle() {
+        if (wheelNudge != null || pendingUiHintQuery != null || pendingPositionCycle == null)
+            return;
+        PendingPositionCycle pending = pendingPositionCycle;
+        pendingPositionCycle = null;
+        moveTargetToLastCycledPosition(pending.positionHistory(), pending.from(),
+                pending.distanceBeforeScroll());
+    }
+
+    /**
+     * After a scan, moves each saved position as far as its text moved. If the scan is one after a
+     * scroll of a wheel nudge, nudgeOffset is how far the text moved, null if the scan could not
+     * tell: the positions then move as far as the nudge asked for.
+     */
+    private void moveSavedPositionsWithText(RecognizedText previousText, boolean nudgeScan,
+                                            Offset nudgeOffset, boolean scannedAfterWheel) {
+        Set<RecognizedText> lastFollowedTexts = positionHistoryByKey.values().stream()
+                .flatMap(positionHistory -> positionHistory.lastFollowedTexts().stream())
+                .collect(Collectors.toSet());
+        if (lastFollowedTexts.isEmpty())
+            return;
+        Offset previousTextOffset = nudgeOffset;
+        if (!nudgeScan)
+            previousTextOffset = previousText.areaOffsetIn(recognizedText, viewportOrArea(),
+                    scannedAfterWheel ? null : new Offset(0, 0));
+        else if (nudgeOffset == null)
+            previousTextOffset = wheelNudge.expectedTextOffset();
+        for (RecognizedText lastFollowedText : lastFollowedTexts) {
+            boolean previousTextFollowed = lastFollowedText == previousText;
+            // An older text is tried only when this scan shows another text than the previous scan:
+            // it can be a tab that shows again.
+            if (!previousTextFollowed && previousTextOffset != null)
+                continue;
+            Offset textOffset = previousTextFollowed ? previousTextOffset :
+                    lastFollowedText.areaOffsetIn(recognizedText, uiElementQueryArea,
+                            new Offset(0, 0));
+            if (textOffset == null)
+                continue;
+            Rectangle movedTextRectangle =
+                    previousTextFollowed && scannedAfterWheel && windowUnchangedSinceScroll() ?
+                            lastScrolledViewport :
+                            lastFollowedText.movedTextRectangle(recognizedText, textOffset);
+            if (movedTextRectangle != null || textOffset.equals(new Offset(0, 0)))
+                moveSavedPositions(lastFollowedText, textOffset, movedTextRectangle);
+        }
+    }
+
+    private void moveSavedPositions(RecognizedText lastFollowedText, Offset textOffset,
+                                    Rectangle movedTextRectangle) {
+        for (PositionHistory positionHistory : positionHistoryByKey.values())
+            positionHistory.moveWithText(lastFollowedText, recognizedText, textOffset,
+                    movedTextRectangle);
     }
 
 }

@@ -12,7 +12,7 @@ class PropertyReferenceCycleTest {
     private static IllegalArgumentException parseFailure(String... lines) {
         return assertThrows(IllegalArgumentException.class,
                 () -> ConfigurationParser.parse(List.of(lines),
-                        KeyboardLayout.keyboardLayout("00000409", null)));
+                        KeyboardLayout.keyboardLayoutFromName("00000409")));
     }
 
     @Test
@@ -55,7 +55,7 @@ class PropertyReferenceCycleTest {
                         "idle-mode.macro=_a-mode.macro",
                         "_a-mode.macro=_b-mode.macro",
                         "_b-mode.macro.x=+a -> #flag"),
-                KeyboardLayout.keyboardLayout("00000409", null));
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
         assertFalse(configuration.modeMap()
                                  .get(Mode.IDLE_MODE_NAME)
                                  .comboMap()

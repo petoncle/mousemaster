@@ -35,6 +35,13 @@ The layout above shows normal mode.
 - A balance between hint size, number and screen space is crucial and can be configured: see `overlay.font-size`, `overlay.grid-max-row-count`, and `overlay.grid-max-column-count` in [mouseable.properties](../configuration/mouseable.properties).
 - Exit with _leftalt_, _esc_, or _backspace_.
 
+## Vim Mode (_v_ in normal mode)
+
+- Move a target over the text of the active window with vim keys. The mouse follows it.
+- See the [Vim mode guide](vim-mode.md) for the keys.
+- Go back to normal mode with _leftctrl, leftctrl_. The mouse stays on the text.
+- Exit (to idle mode) with _esc_.
+
 ## Grid Mode (_leftshift, leftshift_)
 
 - Divide screen into a 2x2 grid, refining the area with each key press.

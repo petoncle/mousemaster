@@ -16,11 +16,18 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.function.IntFunction;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Cross-platform Qt rendering of the mouse indicator: paints the layers and their shadows into
@@ -36,31 +43,23 @@ public final class IndicatorRenderer {
     private Rectangle shadowSourceArea;
     private List<PositionedLayer> currentLayers;
     private Rectangle gradientArea;
-    private final Map<String, LayerAnchor> anchorByLayerName;
     private final Map<TextKey, QPainterPath> outlineByText = new HashMap<>();
     private final Map<TextKey, QTextDocument> documentByText = new HashMap<>();
+    private final Map<TextKey, Double> documentTopByText = new HashMap<>();
+    private final Map<FontKey, Double> capHeightByFont = new HashMap<>();
+    private int fieldKeptStart;
     private QImage windowImage;
     private WindowImageKey windowImageKey;
-
-    public IndicatorRenderer() {
-        anchorByLayerName = new HashMap<>();
-    }
-
-    public IndicatorRenderer(IndicatorRenderer renderer) {
-        anchorByLayerName = renderer.anchorByLayerName;
-    }
+    /** Constructing a QtJambi object costs ~10us and a layer over the matches of a scan draws a
+     *  shape per match: the shapes share these, and QPainter copies what it is given. */
+    private final QPainterPath sharedShapePath = new QPainterPath();
+    private final QPainterPath sharedEdgesPath = new QPainterPath();
+    private final QPen sharedStrokePen = new QPen();
 
     private DrawnLayer drawnLayer(int index) {
         if (index == drawnLayers.size())
             drawnLayers.add(new DrawnLayer());
         return drawnLayers.get(index);
-    }
-
-    private record LayerAnchor(Rectangle mouseRectangle, Point cursorVisualCenter,
-                               Screen activeScreen, Set<Screen> screens,
-                               Map<IndicatorPosition, List<Point>> pointsByPosition,
-                               Map<Area, Rectangle> rectangleByArea,
-                               Map<Point, HintRectangles> hintRectanglesByPoint) {
     }
 
     private static List<String> enabledLayerNames(IndicatorConfiguration indicator) {
@@ -83,32 +82,35 @@ public final class IndicatorRenderer {
     }
 
     public static List<IndicatorConfiguration> anchoredLayers(
-            IndicatorConfiguration indicator, List<IndicatorConfiguration> currentIndicators,
-            Set<String> layerNamesToAnchor) {
+            IndicatorConfiguration indicator, List<IndicatorConfiguration> drawnIndicators,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            Map<String, LayerAnchor> drawnLayerAnchorByLayerName) {
         List<Map<String, IndicatorLayerConfiguration>> layerByNames = new ArrayList<>();
         boolean previousLayerChanged = false;
-        IndicatorConfiguration previousCurrentIndicator = null;
+        IndicatorConfiguration previousDrawnIndicator = null;
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
             if (layer.followMouse())
                 continue;
-            IndicatorConfiguration currentIndicator =
-                    currentIndicators.stream()
+            IndicatorConfiguration drawnIndicator =
+                    drawnIndicators.stream()
                                      .filter(current -> current.layerByName()
                                                                .containsKey(layerName))
                                      .findFirst()
                                      .orElse(null);
-            boolean layerChanged = layerNamesToAnchor.contains(layerName) ||
-                                   currentIndicator == null ||
-                                   !layer.equals(currentIndicator.layerByName().get(layerName));
+            boolean layerChanged =
+                    !Objects.equals(layerAnchorByLayerName.get(layerName),
+                            drawnLayerAnchorByLayerName.get(layerName)) ||
+                    drawnIndicator == null ||
+                    !layer.equals(drawnIndicator.layerByName().get(layerName));
             // A new window where changed and unchanged layers meet keeps the z order. Layers
             // of different windows never share one, so that a window that split stays split.
             if (layerByNames.isEmpty() || layerChanged != previousLayerChanged ||
-                currentIndicator != previousCurrentIndicator)
+                drawnIndicator != previousDrawnIndicator)
                 layerByNames.add(new LinkedHashMap<>());
             layerByNames.getLast().put(layerName, layer);
             previousLayerChanged = layerChanged;
-            previousCurrentIndicator = currentIndicator;
+            previousDrawnIndicator = drawnIndicator;
         }
         return layerByNames.stream()
                            .map(layerByName -> new IndicatorConfiguration(
@@ -131,20 +133,36 @@ public final class IndicatorRenderer {
                 indicator.excludeFromCapture(), layerByName);
     }
 
-    public record WindowLayerGroup(boolean belowOverlay, boolean followMouse,
+    public record WindowLayerGroup(boolean belowOverlay, boolean followMouse, int windowIndex,
                                    List<IndicatorLayerCopyKey> copyKeys,
                                    List<IndicatorConfiguration> indicators) {
+
+        public Set<WindowLayer> windowLayers() {
+            Set<WindowLayer> windowLayers = new HashSet<>();
+            for (IndicatorLayerCopyKey copyKey : copyKeys)
+                windowLayers.add(new WindowLayer(copyKey.layerName(), copyKey));
+            for (IndicatorConfiguration indicator : indicators)
+                for (String layerName : indicator.layerByName().keySet())
+                    windowLayers.add(new WindowLayer(layerName, null));
+            return windowLayers;
+        }
+
     }
 
     private record OrderedLayer(String layerName, IndicatorLayerCopyKey copyKey, int z,
                                 boolean followMouse) {
     }
 
+    /** A layer or a copy of it, which a window draws: the copy key is null for a layer. */
+    public record WindowLayer(String layerName, IndicatorLayerCopyKey copyKey) {
+    }
+
     public static List<WindowLayerGroup> windowLayerGroups(
             IndicatorConfiguration indicator,
             Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey,
-            List<WindowLayerGroup> currentWindowLayerGroups, Set<String> layerNamesToAnchor,
-            int overlayZ) {
+            List<WindowLayerGroup> drawnWindowLayerGroups,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            Map<String, LayerAnchor> drawnLayerAnchorByLayerName, int overlayZ) {
         List<OrderedLayer> layers = new ArrayList<>();
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
@@ -159,10 +177,10 @@ public final class IndicatorRenderer {
         layers.sort(Comparator.comparingInt(OrderedLayer::z)
                               .thenComparing(layer -> layer.copyKey() == null)
                               .thenComparing(layer -> !layer.followMouse()));
-        List<IndicatorConfiguration> currentIndicators = currentWindowLayerGroups.stream()
+        List<IndicatorConfiguration> drawnIndicators = drawnWindowLayerGroups.stream()
                 .flatMap(windowLayerGroup -> windowLayerGroup.indicators().stream())
                 .toList();
-        List<WindowLayerGroup> windowLayerGroups = new ArrayList<>();
+        List<List<OrderedLayer>> layersByGroupIndex = new ArrayList<>();
         int windowStart = 0;
         for (int index = 1; index <= layers.size(); index++) {
             if (index < layers.size() &&
@@ -170,9 +188,17 @@ public final class IndicatorRenderer {
                 layers.get(index).followMouse() == layers.get(windowStart).followMouse() &&
                 (layers.get(index).copyKey() == null || layers.get(index - 1).copyKey() != null))
                 continue;
+            layersByGroupIndex.add(layers.subList(windowStart, index));
+            windowStart = index;
+        }
+        Map<Integer, Integer> windowIndexByGroupIndex =
+                windowIndexByGroupIndex(layersByGroupIndex, drawnWindowLayerGroups);
+        List<WindowLayerGroup> windowLayerGroups = new ArrayList<>();
+        for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
+            List<OrderedLayer> groupLayers = layersByGroupIndex.get(groupIndex);
             List<IndicatorLayerCopyKey> copyKeys = new ArrayList<>();
             Map<String, IndicatorLayerConfiguration> layerByName = new LinkedHashMap<>();
-            for (OrderedLayer layer : layers.subList(windowStart, index)) {
+            for (OrderedLayer layer : groupLayers) {
                 if (layer.copyKey() != null)
                     copyKeys.add(layer.copyKey());
                 else
@@ -181,13 +207,105 @@ public final class IndicatorRenderer {
             }
             IndicatorConfiguration windowIndicator = new IndicatorConfiguration(
                     indicator.renderAsCursor(), indicator.excludeFromCapture(), layerByName);
-            boolean followMouse = layers.get(windowStart).followMouse();
-            windowLayerGroups.add(new WindowLayerGroup(layers.get(windowStart).z() < overlayZ,
-                    followMouse, copyKeys, followMouse ? List.of(windowIndicator) :
-                    anchoredLayers(windowIndicator, currentIndicators, layerNamesToAnchor)));
-            windowStart = index;
+            boolean followMouse = groupLayers.getFirst().followMouse();
+            windowLayerGroups.add(new WindowLayerGroup(groupLayers.getFirst().z() < overlayZ,
+                    followMouse, windowIndexByGroupIndex.get(groupIndex), copyKeys,
+                    followMouse ? List.of(windowIndicator) :
+                            anchoredLayers(windowIndicator, drawnIndicators,
+                                    layerAnchorByLayerName,
+                                    drawnLayerAnchorByLayerName)));
         }
         return windowLayerGroups;
+    }
+
+    private static Map<Integer, Integer> windowIndexByGroupIndex(
+            List<List<OrderedLayer>> layersByGroupIndex,
+            List<WindowLayerGroup> drawnWindowLayerGroups) {
+        Map<Integer, Integer> windowIndexByGroupIndex = new HashMap<>();
+        SortedMap<Integer, List<WindowLayer>> anchoredWindowLayersByGroupIndex = new TreeMap<>();
+        int followingWindowIndex = 0;
+        for (int groupIndex = 0; groupIndex < layersByGroupIndex.size(); groupIndex++) {
+            List<OrderedLayer> groupLayers = layersByGroupIndex.get(groupIndex);
+            if (groupLayers.getFirst().followMouse())
+                windowIndexByGroupIndex.put(groupIndex, followingWindowIndex++);
+            else
+                anchoredWindowLayersByGroupIndex.put(groupIndex, groupLayers.stream()
+                        .map(layer -> new WindowLayer(layer.layerName(), layer.copyKey()))
+                        .toList());
+        }
+        Map<Integer, Set<WindowLayer>> drawnWindowLayersByWindowIndex = new HashMap<>();
+        for (WindowLayerGroup drawnWindowLayerGroup : drawnWindowLayerGroups)
+            if (!drawnWindowLayerGroup.followMouse())
+                drawnWindowLayersByWindowIndex.put(drawnWindowLayerGroup.windowIndex(),
+                        drawnWindowLayerGroup.windowLayers());
+        windowIndexByGroupIndex.putAll(
+                windowIndexes(anchoredWindowLayersByGroupIndex, drawnWindowLayersByWindowIndex));
+        return windowIndexByGroupIndex;
+    }
+
+    /** How many layers at index the window at windowIndex drew last. */
+    private record DrawnLayerCount(int index, int windowIndex, long count) {
+    }
+
+    /** The window index of each index of windowLayersByIndex. */
+    public static Map<Integer, Integer> windowIndexes(
+            SortedMap<Integer, List<WindowLayer>> windowLayersByIndex,
+            Map<Integer, Set<WindowLayer>> drawnWindowLayersByWindowIndex) {
+        List<DrawnLayerCount> drawnLayerCounts = new ArrayList<>();
+        for (Map.Entry<Integer, List<WindowLayer>> entry : windowLayersByIndex.entrySet())
+            for (Map.Entry<Integer, Set<WindowLayer>> drawnEntry :
+                    drawnWindowLayersByWindowIndex.entrySet()) {
+                long count = entry.getValue().stream()
+                                  .filter(drawnEntry.getValue()::contains)
+                                  .count();
+                if (count != 0)
+                    drawnLayerCounts.add(
+                            new DrawnLayerCount(entry.getKey(), drawnEntry.getKey(), count));
+            }
+        // The fewer layers move to another window, the less is drawn again.
+        drawnLayerCounts.sort(Comparator.comparingLong(DrawnLayerCount::count)
+                                        .reversed()
+                                        .thenComparingInt(DrawnLayerCount::index)
+                                        .thenComparingInt(DrawnLayerCount::windowIndex));
+        Map<Integer, Integer> windowIndexByIndex = new HashMap<>();
+        Set<Integer> takenWindowIndexes = new HashSet<>();
+        for (DrawnLayerCount drawnLayerCount : drawnLayerCounts)
+            if (!windowIndexByIndex.containsKey(drawnLayerCount.index()) &&
+                takenWindowIndexes.add(drawnLayerCount.windowIndex()))
+                windowIndexByIndex.put(drawnLayerCount.index(), drawnLayerCount.windowIndex());
+        int freeWindowIndex = 0;
+        for (int index : windowLayersByIndex.keySet()) {
+            if (windowIndexByIndex.containsKey(index))
+                continue;
+            while (!takenWindowIndexes.add(freeWindowIndex))
+                freeWindowIndex++;
+            windowIndexByIndex.put(index, freeWindowIndex);
+        }
+        return windowIndexByIndex;
+    }
+
+    public static Map<Set<String>, IndicatorRenderer> anchoredRendererByLayerNames(
+            List<WindowLayerGroup> windowLayerGroups,
+            Map<Set<String>, IndicatorRenderer> currentRendererByLayerNames) {
+        List<Set<String>> indicatorLayerNames =
+                windowLayerGroups.stream()
+                                 .filter(windowLayerGroup -> !windowLayerGroup.followMouse())
+                                 .flatMap(windowLayerGroup -> windowLayerGroup.indicators()
+                                                                              .stream())
+                                 .map(indicator -> indicator.layerByName().keySet())
+                                 .toList();
+        Map<Set<String>, IndicatorRenderer> rendererByLayerNames =
+                new HashMap<>(currentRendererByLayerNames);
+        List<Set<String>> freeRendererLayerNames =
+                new ArrayList<>(currentRendererByLayerNames.keySet());
+        freeRendererLayerNames.removeAll(indicatorLayerNames);
+        // A renderer keeps its image only when it draws the same layers again.
+        for (Set<String> layerNames : indicatorLayerNames)
+            if (!rendererByLayerNames.containsKey(layerNames))
+                rendererByLayerNames.put(layerNames, freeRendererLayerNames.isEmpty() ?
+                        new IndicatorRenderer() :
+                        rendererByLayerNames.remove(freeRendererLayerNames.removeLast()));
+        return rendererByLayerNames;
     }
 
     private String hex(GradientColor color, Point gradientPoint) {
@@ -232,8 +350,20 @@ public final class IndicatorRenderer {
                 sweep.direction().start(sweepArea), sweep.direction().end(sweepArea));
     }
 
+    /** A box gradient of a stroke spans the whole shape, also on a part of its outline. */
+    private static QBrush shapeBoxBrush(QPainterPath shape, QColor color, GradientColor sweep) {
+        QRectF bounds = shape.boundingRect();
+        QBrush brush = QtColorUtil.qBrush(sweep, color.alphaF(),
+                new Rectangle((int) Math.round(bounds.x()), (int) Math.round(bounds.y()),
+                        (int) Math.round(bounds.width()), (int) Math.round(bounds.height())));
+        bounds.dispose();
+        return brush;
+    }
+
     private double layerSize(IndicatorLayerConfiguration layer, double screenScale) {
-        if (layer.shape() != IndicatorShape.TEXT && layer.text().isEmpty())
+        if (layer.shape() != IndicatorShape.TEXT &&
+            (layer.text().isEmpty() || layer.area().size().source() != null ||
+             layer.endPosition() != null))
             return layer.size() * screenScale;
         QRectF bounds = textBox(layer, screenScale);
         double layerSize = 2 * Math.max(
@@ -244,7 +374,13 @@ public final class IndicatorRenderer {
     }
 
     private record TextKey(String text, String fontName, double fontSize, FontWeight fontWeight,
-                           String textStyleSheet, double scale) {
+                           FontVerticalAlignment fontVerticalAlignment,
+                           String textStyleSheet, Double maxWidth, Double layerWidth,
+                           TextEllipsis textEllipsis, String textEllipsisText, double scale) {
+    }
+
+    private record FontKey(String fontName, double fontSize, FontWeight fontWeight,
+                           double scale) {
     }
 
     /** The layers are placed in the image, so that the image holds while they move together,
@@ -255,8 +391,14 @@ public final class IndicatorRenderer {
     }
 
     private static TextKey textKey(IndicatorLayerConfiguration layer, double scale) {
+        Double layerWidth = layer.endPosition() == null && layer.area().size().source() == null ?
+                null : layer.size() * Math.min(1, layer.aspectRatio());
+        Double maxWidth = layer.textMaxWidth() == null ||
+                          layerWidth != null && layerWidth < layer.textMaxWidth() ?
+                layerWidth : layer.textMaxWidth();
         return new TextKey(layer.text(), layer.fontName(), layer.fontSize(), layer.fontWeight(),
-                layer.textStyleSheet(), scale);
+                layer.fontVerticalAlignment(), layer.textStyleSheet(), maxWidth, layerWidth,
+                layer.textEllipsis(), layer.textEllipsisText(), scale);
     }
 
     private boolean drawn(TextKey key) {
@@ -277,19 +419,103 @@ public final class IndicatorRenderer {
         return new QRectF(-width / 2, -height / 2, width, height);
     }
 
-    /** The text's outline, centered on its line box so that the baseline stays put whatever
-     *  the letters are. Laying text out costs about 100us, and the layout is asked for on
-     *  every mouse move. */
+    /** Laying text out costs about 100us, and the layout is asked for on every mouse move. */
     private QPainterPath textOutline(IndicatorLayerConfiguration layer, double scale) {
         return outlineByText.computeIfAbsent(textKey(layer, scale), key -> {
             QFont font = textFont(layer, scale);
             QFontMetricsF metrics = new QFontMetricsF(font);
+            double baseline = switch (key.fontVerticalAlignment()) {
+                case BASELINE -> (metrics.ascent() - metrics.descent()) / 2;
+                case CAP_HEIGHT -> metrics.capHeight() / 2;
+                case MIDDLE -> {
+                    QRectF ink = metrics.tightBoundingRect(key.text());
+                    double middleBaseline = -(ink.top() + ink.bottom()) / 2;
+                    ink.dispose();
+                    yield middleBaseline;
+                }
+            };
             QPainterPath outline = new QPainterPath();
-            outline.addText(-metrics.horizontalAdvance(key.text()) / 2,
-                    (metrics.ascent() - metrics.descent()) / 2, font, key.text());
+            outline.addText(-metrics.horizontalAdvance(key.text()) / 2, baseline, font,
+                    key.text());
             metrics.dispose();
             font.dispose();
             return outline;
+        });
+    }
+
+    /** From the center of the layer. Qt rounds the height of a line up, under the text, and draws
+     *  a baseline on a whole pixel. Font smoothing grows the letters: we measure them as drawn at
+     *  the scale. */
+    private double documentTop(IndicatorLayerConfiguration layer, double scale) {
+        return documentTopByText.computeIfAbsent(textKey(layer, scale), key -> {
+            QTextDocument document = textDocument(layer);
+            QSizeF size = document.size();
+            double centeredTop = -size.height() / 2;
+            double documentTop = switch (key.fontVerticalAlignment()) {
+                case BASELINE -> centeredTop;
+                case CAP_HEIGHT -> {
+                    QTextLine line = document.begin().layout().lineAt(0);
+                    double capHeight = capHeightByFont.computeIfAbsent(new FontKey(
+                            layer.fontName(), layer.fontSize(), layer.fontWeight(), scale),
+                            fontKey -> {
+                                QFont font = textFont(layer, 1);
+                                double rasterizedCapHeight =
+                                        QtHintFont.rasterizedCapHeight(font, scale);
+                                font.dispose();
+                                return rasterizedCapHeight;
+                            });
+                    yield centeredTop + line.height() / 2 - line.ascent() + capHeight / 2;
+                }
+                case MIDDLE -> {
+                    // We draw the glyphs without the backgrounds of the text, with the first
+                    // baseline on a whole pixel.
+                    QImage image = new QImage((int) Math.ceil(size.width() * scale) + 4,
+                            (int) Math.ceil(size.height() * scale) + 4,
+                            QImage.Format.Format_ARGB32_Premultiplied);
+                    image.fill(0);
+                    QPainter painter = new QPainter(image);
+                    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, true);
+                    painter.setPen(new QColor(255, 255, 255));
+                    painter.scale(scale, scale);
+                    Double firstBaseline = null;
+                    int baselineRow = 0;
+                    double topInImage = 0;
+                    for (QTextBlock block = document.begin(); block.isValid();
+                         block = block.next()) {
+                        QRectF blockRect = document.documentLayout().blockBoundingRect(block);
+                        QTextLayout layout = block.layout();
+                        for (int lineIndex = 0; lineIndex < layout.lineCount(); lineIndex++)
+                            for (QGlyphRun glyphRun : layout.lineAt(lineIndex).glyphRuns()) {
+                                if (firstBaseline == null) {
+                                    firstBaseline = blockRect.top() +
+                                                    glyphRun.positions().getFirst().y();
+                                    baselineRow = (int) Math.ceil(firstBaseline * scale) + 2;
+                                    topInImage = baselineRow / scale - firstBaseline;
+                                }
+                                painter.drawGlyphRun(new QPointF(blockRect.left(),
+                                        topInImage + blockRect.top()), glyphRun);
+                            }
+                        blockRect.dispose();
+                    }
+                    painter.end();
+                    double inkTop = Double.MAX_VALUE, inkBottom = -Double.MAX_VALUE;
+                    for (int y = 0; y < image.height(); y++) {
+                        int alpha = 0;
+                        for (int x = 0; x < image.width(); x++)
+                            alpha = Math.max(alpha, image.pixel(x, y) >>> 24);
+                        if (alpha == 0)
+                            continue;
+                        inkTop = Math.min(inkTop, y + 1 - alpha / 255d);
+                        inkBottom = Math.max(inkBottom, y + alpha / 255d);
+                    }
+                    painter.dispose();
+                    image.dispose();
+                    yield inkTop > inkBottom ? centeredTop :
+                            -((inkTop + inkBottom) / 2 - baselineRow) / scale - firstBaseline;
+                }
+            };
+            size.dispose();
+            return documentTop;
         });
     }
 
@@ -304,9 +530,160 @@ public final class IndicatorRenderer {
             document.setDefaultStyleSheet(key.textStyleSheet());
             document.setHtml(key.text());
             document.setTextWidth(1 << 24);
-            document.setTextWidth(document.idealWidth());
+            if (key.maxWidth() != null && document.idealWidth() > key.maxWidth()) {
+                if (key.textEllipsis() == TextEllipsis.NONE)
+                    document.setTextWidth(key.maxWidth());
+                else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
+                    cutFieldWithEllipsis(document, key);
+                else
+                    cutWithEllipsis(document, key);
+            }
+            else if (key.text().contains(IndicatorLayerConfiguration.fieldStartTag))
+                fieldKeptStart = 0;
+            // The shortest cut can be wider than the max width: it stays on one line.
+            document.setTextWidth(key.layerWidth() == null ? document.idealWidth() :
+                    key.textEllipsis() == TextEllipsis.NONE ? key.maxWidth() :
+                    Math.max(key.maxWidth(), document.idealWidth()));
             return document;
         });
+    }
+
+    private static final Pattern characterPattern =
+            Pattern.compile("(<[^>]*>)|&[#a-zA-Z0-9]+;|.", Pattern.DOTALL);
+
+    /** The whole text is laid out already: its width gives the first kept count. */
+    private static void cutWithEllipsis(QTextDocument document, TextKey key) {
+        List<String> tagsAndCharacters = tagsAndCharacters(key.text());
+        int characterCount = characterCount(tagsAndCharacters);
+        int firstKeptCount =
+                (int) (characterCount * key.maxWidth() / document.idealWidth());
+        document.setHtml(textWithEllipsis(key, tagsAndCharacters, characterCount,
+                fewestCutCount(document, key, characterCount, firstKeptCount,
+                        cutCount -> textWithEllipsis(key, tagsAndCharacters, characterCount,
+                                cutCount))));
+    }
+
+    private static String textWithEllipsis(TextKey key, List<String> tagsAndCharacters,
+                                           int characterCount, int cutCount) {
+        int keptCount = characterCount - cutCount;
+        int first = switch (key.textEllipsis()) {
+            case START -> 0;
+            case MIDDLE -> keptCount / 2;
+            default -> keptCount;
+        };
+        return cut(tagsAndCharacters, first, first + cutCount, key.textEllipsisText());
+    }
+
+    private void cutFieldWithEllipsis(QTextDocument document, TextKey key) {
+        List<String> fieldTagsAndCharacters = tagsAndCharacters(field(key.text()));
+        int caretIndex = characterCount(fieldTagsAndCharacters.subList(0,
+                fieldTagsAndCharacters.indexOf(IndicatorLayerConfiguration.caretStartTag)));
+        int keptStart = Math.min(fieldKeptStart, caretIndex);
+        int keptEnd = keptEndFrom(document, key, fieldTagsAndCharacters, keptStart);
+        if (keptEnd <= caretIndex || keptEnd == characterCount(fieldTagsAndCharacters)) {
+            keptEnd = Math.max(keptEnd, caretIndex + 1);
+            keptStart = keptStartTo(document, key, fieldTagsAndCharacters, keptEnd);
+        }
+        document.setHtml(textWithCutField(key, fieldTagsAndCharacters, keptStart, keptEnd));
+        fieldKeptStart = keptStart;
+    }
+
+    private static int keptEndFrom(QTextDocument document, TextKey key,
+                                   List<String> fieldTagsAndCharacters, int keptStart) {
+        int characterCount = characterCount(fieldTagsAndCharacters);
+        IntFunction<String> textByCutCount = cutCount -> textWithCutField(key,
+                fieldTagsAndCharacters, keptStart, characterCount - cutCount);
+        return characterCount - (fits(document, key, textByCutCount.apply(0)) ? 0 :
+                fewestCutCount(document, key, characterCount - keptStart - 1, 1,
+                        textByCutCount));
+    }
+
+    private static int keptStartTo(QTextDocument document, TextKey key,
+                                   List<String> fieldTagsAndCharacters, int keptEnd) {
+        IntFunction<String> textByCutCount = cutCount -> textWithCutField(key,
+                fieldTagsAndCharacters, cutCount, keptEnd);
+        return fits(document, key, textByCutCount.apply(0)) ? 0 :
+                fewestCutCount(document, key, keptEnd - 1, 1, textByCutCount);
+    }
+
+    private static String textWithCutField(TextKey key, List<String> fieldTagsAndCharacters,
+                                           int keptStart, int keptEnd) {
+        String ellipsisText = key.textEllipsisText();
+        String fieldWithCutEnd = cut(fieldTagsAndCharacters, keptEnd,
+                characterCount(fieldTagsAndCharacters), ellipsisText);
+        return key.text().replace(String.join("", fieldTagsAndCharacters),
+                cut(tagsAndCharacters(fieldWithCutEnd), 0, keptStart, ellipsisText));
+    }
+
+    /** The fewest cut from one character: a cut of one character can be wider than no cut. */
+    private static int fewestCutCount(QTextDocument document, TextKey key, int maxCutCount,
+                                      int firstKeptCount, IntFunction<String> textByCutCount) {
+        int low = 0;
+        int high = Math.max(1, firstKeptCount);
+        while (high < maxCutCount &&
+               fits(document, key, textByCutCount.apply(maxCutCount - high))) {
+            low = high;
+            high *= 2;
+        }
+        high = Math.min(high, maxCutCount);
+        while (high - low > 1) {
+            int keptCount = (low + high) / 2;
+            if (fits(document, key, textByCutCount.apply(maxCutCount - keptCount)))
+                low = keptCount;
+            else
+                high = keptCount;
+        }
+        return Math.max(1, maxCutCount - low);
+    }
+
+    private static boolean fits(QTextDocument document, TextKey key, String text) {
+        document.setHtml(text);
+        return document.idealWidth() <= key.maxWidth();
+    }
+
+    private static String field(String text) {
+        int fieldTagIndex = text.indexOf(IndicatorLayerConfiguration.fieldStartTag);
+        Matcher matcher = characterPattern.matcher(text).region(fieldTagIndex, text.length());
+        int depth = 0;
+        do {
+            matcher.find();
+            if (matcher.group(1) != null)
+                depth += matcher.group(1).startsWith("</") ? -1 : 1;
+        } while (depth > 0);
+        return text.substring(fieldTagIndex, matcher.end());
+    }
+
+    /** Only characters go: without its {@code </span>}, a span styles all the text after it. */
+    private static String cut(List<String> tagsAndCharacters, int start, int end,
+                              String ellipsisText) {
+        StringBuilder cutText = new StringBuilder();
+        int characterIndex = 0;
+        for (String tagOrCharacter : tagsAndCharacters) {
+            if (!isCharacter(tagOrCharacter))
+                cutText.append(tagOrCharacter);
+            else {
+                if (characterIndex < start || characterIndex >= end)
+                    cutText.append(tagOrCharacter);
+                else if (characterIndex == start)
+                    cutText.append(ellipsisText);
+                characterIndex++;
+            }
+        }
+        return cutText.toString();
+    }
+
+    private static List<String> tagsAndCharacters(String text) {
+        return characterPattern.matcher(text).results().map(MatchResult::group).toList();
+    }
+
+    private static int characterCount(List<String> tagsAndCharacters) {
+        return (int) tagsAndCharacters.stream().filter(IndicatorRenderer::isCharacter).count();
+    }
+
+    /** A lone {@code <} is a character. */
+    private static boolean isCharacter(String tagOrCharacter) {
+        boolean tag = tagOrCharacter.length() > 1 && tagOrCharacter.startsWith("<");
+        return !tag && !tagOrCharacter.isBlank();
     }
 
     /** A point is 1/72 inch, and a screen at scale 1 has 96 dots per inch. */
@@ -317,15 +694,14 @@ public final class IndicatorRenderer {
     }
 
     private double aspectRatio(IndicatorLayerConfiguration layer, double scale) {
+        if (layer.area().size().source() != null || layer.endPosition() != null)
+            return layer.aspectRatio();
         if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
             QRectF box = textBox(layer, scale);
             double aspectRatio = box.width() / box.height();
             box.dispose();
             return aspectRatio;
         }
-        // The box of an area or of two points is given, whatever the points of the shape.
-        if (layer.area().size().source() != null || layer.endPosition() != null)
-            return layer.aspectRatio();
         return switch (layer.shape()) {
             case TRIANGLE, STAR, PATH -> {
                 List<Point> points = DrawnLayer.points(layer);
@@ -344,10 +720,21 @@ public final class IndicatorRenderer {
      *  default miter limit. */
     private LayerSize layerSizeWithStroke(IndicatorLayerConfiguration layer,
                                           double screenScale) {
-        double layerSize = layerSize(layer, screenScale);
-        double aspectRatio = aspectRatio(layer, screenScale);
-        double boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
-        double boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
+        double boxWidth;
+        double boxHeight;
+        if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty() &&
+            layer.area().size().source() == null && layer.endPosition() == null) {
+            QRectF box = textBox(layer, screenScale);
+            boxWidth = box.width();
+            boxHeight = box.height();
+            box.dispose();
+        }
+        else {
+            double layerSize = layerSize(layer, screenScale);
+            double aspectRatio = aspectRatio(layer, screenScale);
+            boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
+            boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
+        }
         double cos = Math.abs(Math.cos(Math.toRadians(layer.rotation())));
         double sin = Math.abs(Math.sin(Math.toRadians(layer.rotation())));
         double stroke = 2 * layer.stroke().thickness() * screenScale;
@@ -375,53 +762,31 @@ public final class IndicatorRenderer {
     }
 
 
-    private void anchor(Set<String> layerNamesToAnchor,
-                        Map<IndicatorPosition, List<Point>> pointsByPosition,
-                        Map<Area, Rectangle> rectangleByArea,
-                        Map<Point, HintRectangles> hintRectanglesByPoint,
-                        Rectangle mouseRectangle, Point cursorVisualCenter,
-                        Screen activeScreen, Set<Screen> screens) {
-        for (String layerName : layerNamesToAnchor)
-            anchorByLayerName.put(layerName, new LayerAnchor(mouseRectangle, cursorVisualCenter,
-                    activeScreen, screens, pointsByPosition, rectangleByArea,
-                    hintRectanglesByPoint));
-    }
-
-    public void anchor(String layerName, IndicatorRenderer renderer) {
-        anchorByLayerName.put(layerName, renderer.anchorByLayerName.get(layerName));
-    }
-
-    private LayerAnchor anchor(String layerName, IndicatorLayerConfiguration layer,
-                               LayerAnchor mouseAnchor) {
-        return layer.followMouse() ? mouseAnchor :
-                anchorByLayerName.computeIfAbsent(layerName, name -> mouseAnchor);
-    }
-
     /** A point a layer is laid out by, on the screen, the hint box or cell it starts and stops
      *  at when the point is in it, null when there is none, and the screen of the point. */
     private record PositionPoint(Point point, Rectangle rectangle, Screen screen) {
     }
 
-    private List<PositionPoint> positionPoints(LayerAnchor anchor, Zoom zoom,
+    private List<PositionPoint> positionPoints(LayerAnchor layerAnchor, Zoom zoom,
                                                IndicatorPosition position,
                                                PositionAnchor positionAnchor) {
-        List<Point> points = anchor.pointsByPosition().get(position);
+        List<Point> points = layerAnchor.pointsByPosition().get(position);
         if (points == null)
             return List.of(new PositionPoint(
-                    layerTopLeft(anchor, zoom, position, new LayerSize(0, 0)), null,
-                    anchor.activeScreen()));
+                    layerTopLeft(layerAnchor, zoom, position, new LayerSize(0, 0)), null,
+                    layerAnchor.activeScreen()));
         List<PositionPoint> positionPoints = new ArrayList<>();
         for (Point point : points)
-            positionPoints.add(positionPoint(point, anchor, zoom, positionAnchor));
+            positionPoints.add(positionPoint(point, layerAnchor, zoom, positionAnchor));
         return positionPoints;
     }
 
-    private static PositionPoint positionPoint(Point point, LayerAnchor anchor, Zoom zoom,
-                                               PositionAnchor positionAnchor) {
+    private static PositionPoint positionPoint(Point point, LayerAnchor layerAnchor,
+                                               Zoom zoom, PositionAnchor positionAnchor) {
         Point zoomedPoint = new Point(zoomedX(point.x(), zoom), zoomedY(point.y(), zoom));
-        Screen screen =
-                ScreenManager.nearestScreenContaining(anchor.screens(), point.x(), point.y());
-        HintRectangles hintRectangles = anchor.hintRectanglesByPoint().get(point);
+        Screen screen = ScreenManager.nearestScreenContaining(layerAnchor.screens(),
+                point.x(), point.y());
+        HintRectangles hintRectangles = layerAnchor.hintRectanglesByPoint().get(point);
         if (positionAnchor == PositionAnchor.POINT || hintRectangles == null)
             return new PositionPoint(zoomedPoint, null, screen);
         return new PositionPoint(zoomedPoint,
@@ -436,34 +801,41 @@ public final class IndicatorRenderer {
     }
 
     /** The enabled layers and their top-lefts, in z order. */
-    private List<PositionedLayer> positionedLayers(IndicatorConfiguration indicator,
-                                                   LayerAnchor mouseAnchor, Zoom zoom) {
+    private List<PositionedLayer> positionedLayers(
+            IndicatorConfiguration indicator,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            LayerAnchor mouseLayerAnchor, Zoom zoom) {
         // Screen pixels: the configured size does not change with the zoom. Only the
         // position does, because the cursor it marks is a desktop point.
         List<PositionedLayer> positionedLayers = new ArrayList<>();
         for (String layerName : enabledLayerNames(indicator)) {
             IndicatorLayerConfiguration layer = indicator.layerByName().get(layerName);
-            LayerAnchor anchor = anchor(layerName, layer, mouseAnchor);
+            LayerAnchor layerAnchor = layer.followMouse() ? mouseLayerAnchor :
+                    layerAnchorByLayerName.get(layerName);
             if (layer.area().size().source() != null) {
-                Rectangle area = anchor.rectangleByArea().get(layer.area());
-                Point areaCenter = area.center();
-                addLayerOverRectangle(positionedLayers, layer,
-                        new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),
-                        new Point(zoomedX(area.x() + area.width(), zoom),
-                                zoomedY(area.y() + area.height(), zoom)),
-                        ScreenManager.nearestScreenContaining(anchor.screens(), areaCenter.x(),
-                                areaCenter.y()));
+                for (Rectangle area : layerAnchor.rectanglesByArea()
+                                                 .getOrDefault(layer.area(), List.of())) {
+                    Point areaCenter = area.center();
+                    addLayerOverRectangle(positionedLayers, layer,
+                            new Point(zoomedX(area.x(), zoom), zoomedY(area.y(), zoom)),
+                            new Point(zoomedX(area.x() + area.width(), zoom),
+                                    zoomedY(area.y() + area.height(), zoom)),
+                            ScreenManager.nearestScreenContaining(layerAnchor.screens(),
+                                    areaCenter.x(), areaCenter.y()));
+                }
             }
             else if (layer.endPosition() == null) {
-                List<Point> points = anchor.pointsByPosition().get(layer.position());
+                List<Point> points = layerAnchor.pointsByPosition().get(layer.position());
                 if (points == null)
-                    add(positionedLayers, layer, layerTopLeft(anchor, zoom, layer.position(),
-                            layerSizeWithStroke(layer, anchor.activeScreen().scale())),
-                            anchor.activeScreen());
+                    add(positionedLayers, layer,
+                            layerTopLeft(layerAnchor, zoom, layer.position(),
+                                    layerSizeWithStroke(layer,
+                                            layerAnchor.activeScreen().scale())),
+                            layerAnchor.activeScreen());
                 else
                     for (Point point : points) {
-                        PositionPoint positionPoint =
-                                positionPoint(point, anchor, zoom, layer.positionAnchor());
+                        PositionPoint positionPoint = positionPoint(point, layerAnchor,
+                                zoom, layer.positionAnchor());
                         Screen screen = positionPoint.screen();
                         LayerSize layerSizeWithStroke = layerSizeWithStroke(layer, screen.scale());
                         Rectangle rectangle = positionPoint.rectangle();
@@ -481,34 +853,56 @@ public final class IndicatorRenderer {
                     }
             }
             else {
-                List<PositionPoint> points =
-                        positionPoints(anchor, zoom, layer.position(), layer.positionAnchor());
-                List<PositionPoint> endPoints = positionPoints(anchor, zoom,
+                List<PositionPoint> points = positionPoints(layerAnchor, zoom,
+                        layer.position(), layer.positionAnchor());
+                List<PositionPoint> endPoints = positionPoints(layerAnchor, zoom,
                         layer.endPosition(), layer.endPositionAnchor());
+                RectangleEdge sharedEdge = sharedEdge(layer.position(), layer.endPosition());
                 if (layer.endPosition().equals(layer.position()))
                     for (int i = 1; i < points.size(); i++)
-                        add(positionedLayers, layer, points.get(i - 1), endPoints.get(i));
+                        add(positionedLayers, layer, points.get(i - 1), endPoints.get(i),
+                                sharedEdge);
                 else
                     for (PositionPoint point : points)
                         for (PositionPoint endPoint : endPoints)
-                            add(positionedLayers, layer, point, endPoint);
+                            add(positionedLayers, layer, point, endPoint, sharedEdge);
             }
         }
         return positionedLayers;
     }
 
+    /** Null when the two corners are not on one edge of the screen or of the window. */
+    private static RectangleEdge sharedEdge(IndicatorPosition position,
+                                            IndicatorPosition endPosition) {
+        if (!IndicatorPosition.cornerPositions.contains(position) ||
+            !IndicatorPosition.cornerPositions.contains(endPosition) ||
+            IndicatorPosition.activeWindowCornerPositions.contains(position) !=
+            IndicatorPosition.activeWindowCornerPositions.contains(endPosition))
+            return null;
+        boolean right = IndicatorPosition.rightCornerPositions.contains(position);
+        boolean bottom = IndicatorPosition.bottomCornerPositions.contains(position);
+        boolean endRight = IndicatorPosition.rightCornerPositions.contains(endPosition);
+        boolean endBottom = IndicatorPosition.bottomCornerPositions.contains(endPosition);
+        if (bottom == endBottom && right != endRight)
+            return bottom ? RectangleEdge.BOTTOM : RectangleEdge.TOP;
+        if (right == endRight && bottom != endBottom)
+            return right ? RectangleEdge.RIGHT : RectangleEdge.LEFT;
+        return null;
+    }
+
     private void add(List<PositionedLayer> positionedLayers, IndicatorLayerConfiguration layer,
-                     PositionPoint from, PositionPoint to) {
+                     PositionPoint from, PositionPoint to, RectangleEdge sharedEdge) {
         Screen screen = from.screen();
         if (!to.screen().equals(screen)) {
             Point toPoint = ScreenManager.inOtherScreen(to.point(), to.screen(), screen);
             double exit = screen.rectangle().exit(from.point(), toPoint);
             Point edgePoint = new Point(from.point().x() + exit * (toPoint.x() - from.point().x()),
                     from.point().y() + exit * (toPoint.y() - from.point().y()));
-            add(positionedLayers, layer, from, new PositionPoint(edgePoint, null, screen));
+            add(positionedLayers, layer, from, new PositionPoint(edgePoint, null, screen),
+                    sharedEdge);
             add(positionedLayers, layer, new PositionPoint(
                     ScreenManager.inOtherScreen(edgePoint, screen, to.screen()), null,
-                    to.screen()), to);
+                    to.screen()), to, sharedEdge);
             return;
         }
         double fromExit = rectangleExit(from, to);
@@ -519,15 +913,33 @@ public final class IndicatorRenderer {
         double deltaY = to.point().y() - from.point().y();
         double length =
                 (1 - fromExit - toExit) * Math.hypot(deltaX, deltaY) / screen.scale();
+        double thickness = layer.size();
+        if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
+            QRectF box = textBox(layer.builder().size(length).build(), screen.scale());
+            thickness = box.height() / screen.scale();
+            box.dispose();
+        }
+        double shift = thickness * screen.scale() / 2;
+        double shiftX = switch (sharedEdge) {
+            case LEFT -> shift;
+            case RIGHT -> -shift;
+            case null, default -> 0;
+        };
+        double shiftY = switch (sharedEdge) {
+            case TOP -> shift;
+            case BOTTOM -> -shift;
+            case null, default -> 0;
+        };
         add(positionedLayers, layer.builder()
-                                   .size(Math.max(length, layer.size()))
-                                   .aspectRatio(length / layer.size())
+                                   .size(Math.max(length, thickness))
+                                   .aspectRatio(length / thickness)
                                    .rotation(layer.rotation() +
                                              Math.toDegrees(Math.atan2(deltaY, deltaX)))
                                    .build(),
-                new Point(from.point().x() + fromExit * deltaX,
-                        from.point().y() + fromExit * deltaY),
-                new Point(to.point().x() - toExit * deltaX, to.point().y() - toExit * deltaY),
+                new Point(from.point().x() + fromExit * deltaX + shiftX,
+                        from.point().y() + fromExit * deltaY + shiftY),
+                new Point(to.point().x() - toExit * deltaX + shiftX,
+                        to.point().y() - toExit * deltaY + shiftY),
                 screen);
     }
 
@@ -569,7 +981,8 @@ public final class IndicatorRenderer {
         double scale = screen.scale();
         Point offset = offset(layer, scale);
         topLeft = new Point(topLeft.x() + offset.x(), topLeft.y() + offset.y());
-        if (!layer.text().isEmpty())
+        if (!layer.text().isEmpty() && layer.endPosition() == null &&
+            layer.area().size().source() == null)
             topLeft = keptOnScreen(topLeft, layerSizeWithStroke(layer, scale), layer, scale,
                     screen);
         // The stroke of an area goes on its edges, so the layer keeps its fraction of a pixel.
@@ -586,24 +999,30 @@ public final class IndicatorRenderer {
 
     private Point keptOnScreen(Point topLeft, LayerSize layerSizeWithStroke,
                                IndicatorLayerConfiguration layer, double scale, Screen screen) {
-        double halfWidth, halfHeight;
+        // The reach of the drawing from the center of the layer on each side. With its
+        // antialiasing, a stroke reaches up to its thickness beyond its edge.
+        double left, right, top, bottom;
         if (layer.rotation() % 360 == 0) {
             QRectF box = textBox(layer, scale);
-            halfWidth = Math.max(-box.left(), box.right()) + layer.stroke().thickness() * scale;
-            halfHeight = Math.max(-box.top(), box.bottom()) + layer.stroke().thickness() * scale;
+            double strokeReach = layer.stroke().thickness() * scale;
+            Set<RectangleEdge> edges = layer.stroke().edges();
+            left = -box.left() + (edges.contains(RectangleEdge.LEFT) ? strokeReach : 0);
+            right = box.right() + (edges.contains(RectangleEdge.RIGHT) ? strokeReach : 0);
+            top = -box.top() + (edges.contains(RectangleEdge.TOP) ? strokeReach : 0);
+            bottom = box.bottom() + (edges.contains(RectangleEdge.BOTTOM) ? strokeReach : 0);
             box.dispose();
         }
         else {
-            halfWidth = layerSizeWithStroke.width() / 2.0;
-            halfHeight = layerSizeWithStroke.height() / 2.0;
+            left = right = layerSizeWithStroke.width() / 2.0;
+            top = bottom = layerSizeWithStroke.height() / 2.0;
         }
         Rectangle rectangle = screen.rectangle();
-        double centerX = Math.max(rectangle.x() + halfWidth, Math.min(
+        double centerX = Math.max(rectangle.x() + left, Math.min(
                 topLeft.x() + layerSizeWithStroke.width() / 2.0,
-                rectangle.x() + rectangle.width() - halfWidth));
-        double centerY = Math.max(rectangle.y() + halfHeight, Math.min(
+                rectangle.x() + rectangle.width() - right));
+        double centerY = Math.max(rectangle.y() + top, Math.min(
                 topLeft.y() + layerSizeWithStroke.height() / 2.0,
-                rectangle.y() + rectangle.height() - halfHeight));
+                rectangle.y() + rectangle.height() - bottom));
         return new Point(centerX - layerSizeWithStroke.width() / 2.0,
                 centerY - layerSizeWithStroke.height() / 2.0);
     }
@@ -656,56 +1075,89 @@ public final class IndicatorRenderer {
      * For a mouse corner, the layer is placed in that corner relative to the cursor,
      * flipping to the opposite side when near the corresponding screen edge.
      */
-    private Point layerTopLeft(LayerAnchor anchor, Zoom zoom, IndicatorPosition position,
-                               LayerSize layerSizeWithStroke) {
-        Rectangle mouseRectangle = anchor.mouseRectangle();
-        Rectangle screen = anchor.activeScreen().rectangle();
+    private Point layerTopLeft(LayerAnchor layerAnchor, Zoom zoom,
+                               IndicatorPosition position, LayerSize layerSizeWithStroke) {
+        Rectangle mouseRectangle = layerAnchor.mouseRectangle();
+        Rectangle screenRectangle = layerAnchor.activeScreen().rectangle();
         if (position == PointIndicatorPosition.ACTIVE_SCREEN_CENTER)
-            return new Point(screen.x() + (screen.width() - layerSizeWithStroke.width()) / 2.0,
-                    screen.y() + (screen.height() - layerSizeWithStroke.height()) / 2.0);
-        boolean screenRight = position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_RIGHT ||
-                              position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT;
-        boolean screenBottom = position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_LEFT ||
-                               position == PointIndicatorPosition.ACTIVE_SCREEN_BOTTOM_RIGHT;
-        if (position == PointIndicatorPosition.ACTIVE_SCREEN_TOP_LEFT || screenRight ||
-            screenBottom)
-            return new Point(screenRight ?
-                    screen.x() + screen.width() - layerSizeWithStroke.width() : screen.x(),
-                    screenBottom ?
-                            screen.y() + screen.height() - layerSizeWithStroke.height() :
-                            screen.y());
+            return new Point(
+                    screenRectangle.x() +
+                    (screenRectangle.width() - layerSizeWithStroke.width()) / 2.0,
+                    screenRectangle.y() +
+                    (screenRectangle.height() - layerSizeWithStroke.height()) / 2.0);
+        if (IndicatorPosition.targetCellPositions.contains(position)) {
+            Rectangle targetCell = layerAnchor.rectanglesByArea().get(Area.TARGET_CELL).getFirst();
+            Rectangle targetCellScreen =
+                    ScreenManager.nearestScreenContaining(layerAnchor.screens(),
+                            targetCell.center().x(), targetCell.center().y()).rectangle();
+            if (zoom != null)
+                targetCell = zoom.zoomedRectangle(targetCell);
+            double width = layerSizeWithStroke.width();
+            double height = layerSizeWithStroke.height();
+            if (position == PointIndicatorPosition.TARGET_CELL_TOP ||
+                position == PointIndicatorPosition.TARGET_CELL_BOTTOM) {
+                boolean above = position == PointIndicatorPosition.TARGET_CELL_TOP ?
+                        targetCell.y() - height >= targetCellScreen.y() :
+                        targetCell.y() + targetCell.height() + height >
+                        targetCellScreen.y() + targetCellScreen.height();
+                return new Point(targetCell.center().x() - width / 2,
+                        above ? targetCell.y() - height : targetCell.y() + targetCell.height());
+            }
+            boolean onLeft = position == PointIndicatorPosition.TARGET_CELL_LEFT ?
+                    targetCell.x() - width >= targetCellScreen.x() :
+                    targetCell.x() + targetCell.width() + width >
+                    targetCellScreen.x() + targetCellScreen.width();
+            return new Point(onLeft ? targetCell.x() - width : targetCell.x() + targetCell.width(),
+                    targetCell.center().y() - height / 2);
+        }
+        if (IndicatorPosition.cornerPositions.contains(position)) {
+            boolean right = IndicatorPosition.rightCornerPositions.contains(position);
+            boolean bottom = IndicatorPosition.bottomCornerPositions.contains(position);
+            Rectangle corners = screenRectangle;
+            if (IndicatorPosition.activeWindowCornerPositions.contains(position)) {
+                corners = layerAnchor.rectanglesByArea().get(Area.ACTIVE_WINDOW).getFirst();
+                if (zoom != null)
+                    corners = zoom.zoomedRectangle(corners);
+            }
+            return new Point(right ?
+                    corners.x() + corners.width() - layerSizeWithStroke.width() :
+                    corners.x(),
+                    bottom ?
+                            corners.y() + corners.height() - layerSizeWithStroke.height() :
+                            corners.y());
+        }
         if (position == PointIndicatorPosition.MOUSE || position == PointIndicatorPosition.TARGET ||
             position == PointIndicatorPosition.LAST_SELECTED_HINT ||
             position == PointIndicatorPosition.ACTIVE_WINDOW_CENTER ||
             position == PointIndicatorPosition.LAST_OVERLAY_AREA_CENTER) {
-            double centerX = mouseRectangle.x() + anchor.cursorVisualCenter().x();
-            double centerY = mouseRectangle.y() + anchor.cursorVisualCenter().y();
-            centerX = Math.max(screen.x(), Math.min(centerX,
-                    screen.x() + screen.width()));
-            centerY = Math.max(screen.y(), Math.min(centerY,
-                    screen.y() + screen.height()));
+            double centerX = mouseRectangle.x() + layerAnchor.cursorVisualCenter().x();
+            double centerY = mouseRectangle.y() + layerAnchor.cursorVisualCenter().y();
+            centerX = Math.max(screenRectangle.x(), Math.min(centerX,
+                    screenRectangle.x() + screenRectangle.width()));
+            centerY = Math.max(screenRectangle.y(), Math.min(centerY,
+                    screenRectangle.y() + screenRectangle.height()));
             return new Point(zoomedX(centerX, zoom) - layerSizeWithStroke.width() / 2.0,
                     zoomedY(centerY, zoom) - layerSizeWithStroke.height() / 2.0);
         }
-        int mouseX = Math.max(screen.x(), Math.min(mouseRectangle.x(),
-                screen.x() + screen.width()));
-        int mouseY = Math.max(screen.y(), Math.min(mouseRectangle.y(),
-                screen.y() + screen.height()));
+        int mouseX = Math.max(screenRectangle.x(), Math.min(mouseRectangle.x(),
+                screenRectangle.x() + screenRectangle.width()));
+        int mouseY = Math.max(screenRectangle.y(), Math.min(mouseRectangle.y(),
+                screenRectangle.y() + screenRectangle.height()));
         boolean defaultRight = position == PointIndicatorPosition.MOUSE_BOTTOM_RIGHT ||
                                position == PointIndicatorPosition.MOUSE_TOP_RIGHT;
         boolean defaultBottom = position == PointIndicatorPosition.MOUSE_BOTTOM_RIGHT ||
                                 position == PointIndicatorPosition.MOUSE_BOTTOM_LEFT;
         boolean nearRightEdge = mouseX >=
-                screen.x() + screen.width() - layerEdgeThreshold;
+                screenRectangle.x() + screenRectangle.width() - layerEdgeThreshold;
         boolean nearLeftEdge = mouseX <=
-                screen.x() + layerEdgeThreshold;
+                screenRectangle.x() + layerEdgeThreshold;
         boolean placeRight = defaultRight ? !nearRightEdge : nearLeftEdge;
         int layerX = placeRight ?
                 mouseX + mouseRectangle.width() / 2 : mouseX - layerSizeWithStroke.width();
         boolean nearBottomEdge = mouseY >=
-                screen.y() + screen.height() - layerEdgeThreshold;
+                screenRectangle.y() + screenRectangle.height() - layerEdgeThreshold;
         boolean nearTopEdge = mouseY <=
-                screen.y() + layerEdgeThreshold;
+                screenRectangle.y() + layerEdgeThreshold;
         boolean placeBottom = defaultBottom ? !nearBottomEdge : nearTopEdge;
         int layerY = placeBottom ?
                 mouseY + mouseRectangle.height() / 2 : mouseY - layerSizeWithStroke.height();
@@ -759,23 +1211,14 @@ public final class IndicatorRenderer {
      *  draws. When the layers keep their places inside the image, which they do when they all
      *  follow the mouse, and no color depends on where the indicator is, the last image is
      *  returned with its new screen position instead. */
-    public WindowImage renderWindowImage(IndicatorConfiguration indicator,
-                                         Set<String> layerNamesToAnchor,
-                                         Map<IndicatorPosition, List<Point>> pointsByPosition,
-                                         Map<Area, Rectangle> rectangleByArea,
-                                         Map<Point, HintRectangles> hintRectanglesByPoint,
-                                         Rectangle mouseRectangle, Point cursorVisualCenter,
-                                         Set<Screen> screens, Zoom zoom,
-                                         LastSelectedHintColors lastSelectedHintColors) {
-        Screen activeScreen = ScreenManager.nearestScreenContaining(screens, mouseRectangle.x(),
-                mouseRectangle.y());
-        gradientArea = activeScreen.rectangle();
-        anchor(layerNamesToAnchor, pointsByPosition, rectangleByArea, hintRectanglesByPoint,
-                mouseRectangle, cursorVisualCenter, activeScreen, screens);
-        LayerAnchor mouseAnchor =
-                new LayerAnchor(mouseRectangle, cursorVisualCenter, activeScreen, screens,
-                        Map.of(), Map.of(), Map.of());
-        List<PositionedLayer> positionedLayers = positionedLayers(indicator, mouseAnchor, zoom);
+    public WindowImage renderWindowImage(
+            IndicatorConfiguration indicator,
+            Map<String, LayerAnchor> layerAnchorByLayerName,
+            LayerAnchor mouseLayerAnchor, Zoom zoom,
+            LastSelectedHintColors lastSelectedHintColors) {
+        gradientArea = mouseLayerAnchor.activeScreen().rectangle();
+        List<PositionedLayer> positionedLayers = positionedLayers(indicator,
+                layerAnchorByLayerName, mouseLayerAnchor, zoom);
         Rectangle layersRectangle = layersRectangle(positionedLayers);
         int shadowPadding = shadowPadding(positionedLayers);
         int x = layersRectangle.x() - shadowPadding;
@@ -939,6 +1382,7 @@ public final class IndicatorRenderer {
             entry.getValue().dispose();
             return true;
         });
+        documentTopByText.keySet().removeIf(key -> !drawn(key));
         applyShadows(lastSelectedHintColors);
         for (int i = 0; i < currentLayers.size(); i++)
             applyLayer(currentLayers.get(i).layer(), drawnLayers.get(i),
@@ -952,11 +1396,11 @@ public final class IndicatorRenderer {
         drawnLayer.setSweepArea(sweepArea(topLeft));
         drawnLayer.setLayer(layer);
         GradientColor fillColor = layer.fillColor().gradientColor(lastSelectedHintColors);
-        drawnLayer.setFill(QtColorUtil.qColor(hex(fillColor, gradientPoint), layer.fillOpacity()),
+        drawnLayer.setFill(QtColorUtil.rgba(hex(fillColor, gradientPoint), layer.fillOpacity()),
                 sweep(fillColor));
         IndicatorStroke stroke = layer.stroke();
         GradientColor strokeColor = stroke.color().gradientColor(lastSelectedHintColors);
-        drawnLayer.setStroke(QtColorUtil.qColor(hex(strokeColor, gradientPoint), stroke.opacity()),
+        drawnLayer.setStroke(QtColorUtil.rgba(hex(strokeColor, gradientPoint), stroke.opacity()),
                 sweep(strokeColor));
     }
 
@@ -1050,9 +1494,9 @@ public final class IndicatorRenderer {
         private Rectangle rectangle;
         private double layerSize;
         private IndicatorLayerConfiguration layer;
-        private QColor fillColor;
+        private final QColor fillColor = new QColor();
         private GradientColor fillSweep;
-        private QColor strokeColor;
+        private final QColor strokeColor = new QColor();
         private GradientColor strokeSweep;
         private Rectangle sweepArea;
         private double scale;
@@ -1100,17 +1544,13 @@ public final class IndicatorRenderer {
             this.layer = layer;
         }
 
-        void setFill(QColor fillColor, GradientColor fillSweep) {
-            if (this.fillColor != null)
-                this.fillColor.dispose();
-            this.fillColor = fillColor;
+        void setFill(int fillRgba, GradientColor fillSweep) {
+            fillColor.setRgba(fillRgba);
             this.fillSweep = fillSweep;
         }
 
-        void setStroke(QColor strokeColor, GradientColor strokeSweep) {
-            if (this.strokeColor != null)
-                this.strokeColor.dispose();
-            this.strokeColor = strokeColor;
+        void setStroke(int strokeRgba, GradientColor strokeSweep) {
+            strokeColor.setRgba(strokeRgba);
             this.strokeSweep = strokeSweep;
         }
 
@@ -1137,23 +1577,34 @@ public final class IndicatorRenderer {
             return List.copyOf(starPoints);
         }
 
+        private record ShapeBox(double left, double top, double width, double height) {
+        }
+
         /** The shape fills a box centered in the layer: size is the box's largest dimension
          *  and aspectRatio its width over its height. */
-        private QPainterPath shapePath() {
+        private ShapeBox shapeBox() {
             double aspectRatio = aspectRatio(layer, scale);
             double boxWidth = aspectRatio >= 1 ? layerSize : layerSize * aspectRatio;
             double boxHeight = aspectRatio >= 1 ? layerSize / aspectRatio : layerSize;
-            double left = (width() - boxWidth) / 2;
-            double top = (height() - boxHeight) / 2;
-            QPainterPath path = new QPainterPath();
+            return new ShapeBox((width() - boxWidth) / 2, (height() - boxHeight) / 2, boxWidth,
+                    boxHeight);
+        }
+
+        /** The shared path: valid until the next shape. */
+        private QPainterPath shapePath() {
+            ShapeBox box = shapeBox();
+            double left = box.left();
+            double top = box.top();
+            double boxWidth = box.width();
+            double boxHeight = box.height();
+            QPainterPath path = sharedShapePath;
+            path.clear();
             switch (layer.shape()) {
                 case CIRCLE -> path.addEllipse(left, top, boxWidth, boxHeight);
-                case RECTANGLE -> path.addRoundedRect(left, top, boxWidth, boxHeight,
-                        layer.borderRadius() * scale, layer.borderRadius() * scale,
-                        Qt.SizeMode.AbsoluteSize);
+                case RECTANGLE -> addRectangle(path, left, top, left + boxWidth, top + boxHeight);
                 case TRIANGLE, STAR, PATH ->
                         addPolygon(path, corners(points(layer), left, top, boxWidth, boxHeight),
-                                layer.borderRadius() * scale);
+                                layer.borderRadius().cornerRadii().getFirst().length() * scale);
                 case LINE -> {
                     path.moveTo(left, top + boxHeight / 2);
                     path.lineTo(left + boxWidth, top + boxHeight / 2);
@@ -1250,11 +1701,11 @@ public final class IndicatorRenderer {
          * Builds an open path tracing a portion of a closed shape's outline.
          * startAngle: 0 = top (12 o'clock), increases clockwise, in degrees.
          * lengthPercent: a fraction of the perimeter, negative going counterclockwise.
-         * anchor: MIDDLE = expand symmetrically from startAngle.
+         * strokeAnchor: MIDDLE = expand symmetrically from startAngle.
          */
         private static QPainterPath partialPath(QPainterPath shapePath, double centerX,
                                                 double centerY, double startAngle,
-                                                double lengthPercent, StrokeAnchor anchor) {
+                                                double lengthPercent, StrokeAnchor strokeAnchor) {
             QTransform identity = new QTransform();
             QPolygonF polygon = shapePath.toFillPolygon(identity);
             identity.dispose();
@@ -1285,7 +1736,7 @@ public final class IndicatorRenderer {
             double anchorPosition = findAnchorPosition(centerX, centerY, Math.cos(mathAngle),
                     -Math.sin(mathAngle), vertices, positions);
             double length = Math.abs(lengthPercent) * totalLength;
-            double start = anchor == StrokeAnchor.MIDDLE ? anchorPosition - length / 2 :
+            double start = strokeAnchor == StrokeAnchor.MIDDLE ? anchorPosition - length / 2 :
                     lengthPercent > 0 ? anchorPosition : anchorPosition - length;
             return tracePerimeter(vertices, positions, start, length);
         }
@@ -1358,6 +1809,110 @@ public final class IndicatorRenderer {
                     from.y() + fraction * (to.y() - from.y()));
         }
 
+        /** The edges of the rectangle shape. The shared path: valid until the next shape. */
+        private QPainterPath edgesPath(Set<RectangleEdge> edges) {
+            ShapeBox box = shapeBox();
+            double left = box.left();
+            double top = box.top();
+            double right = left + box.width();
+            double bottom = top + box.height();
+            List<Double> radii = cornerRadii(right - left, bottom - top);
+            List<Point> starts = List.of(new Point(left + radii.get(0), top),
+                    new Point(right, top + radii.get(1)),
+                    new Point(right - radii.get(2), bottom),
+                    new Point(left, bottom - radii.get(3)));
+            List<Point> ends = List.of(new Point(right - radii.get(1), top),
+                    new Point(right, bottom - radii.get(2)),
+                    new Point(left + radii.get(3), bottom),
+                    new Point(left, top + radii.get(0)));
+            List<Point> cornerTopLefts = List.of(new Point(right - 2 * radii.get(1), top),
+                    new Point(right - 2 * radii.get(2), bottom - 2 * radii.get(2)),
+                    new Point(left, bottom - 2 * radii.get(3)), new Point(left, top));
+            RectangleEdge[] clockwiseEdges = RectangleEdge.values();
+            int first = 0;
+            while (!edges.contains(clockwiseEdges[first]) ||
+                   edges.contains(clockwiseEdges[(first + 3) % 4]))
+                first++;
+            QPainterPath edgesPath = sharedEdgesPath;
+            edgesPath.clear();
+            for (int step = 0; step < 4; step++) {
+                int index = (first + step) % 4;
+                if (!edges.contains(clockwiseEdges[index]))
+                    continue;
+                if (step == 0 || !edges.contains(clockwiseEdges[(index + 3) % 4]))
+                    edgesPath.moveTo(starts.get(index).x(), starts.get(index).y());
+                edgesPath.lineTo(ends.get(index).x(), ends.get(index).y());
+                if (step < 3 && edges.contains(clockwiseEdges[(index + 1) % 4]))
+                    edgesPath.arcTo(cornerTopLefts.get(index).x(),
+                            cornerTopLefts.get(index).y(), 2 * radii.get((index + 1) % 4),
+                            2 * radii.get((index + 1) % 4), 90 - 90 * index, -90);
+            }
+            return edgesPath;
+        }
+
+        /** Whole dashes of whole pixels, with a gap before the first one and after the last one.
+         *  The gaps have the same length, to a pixel. */
+        private void setEdgeDashes(QPen pen, RectangleEdge edge, double strokeThickness) {
+            ShapeBox box = shapeBox();
+            List<Double> radii = cornerRadii(box.width(), box.height());
+            double edgeLength = (edge.ordinal() % 2 == 0 ? box.width() : box.height()) -
+                                radii.get(edge.ordinal()) - radii.get((edge.ordinal() + 1) % 4);
+            IndicatorStroke stroke = layer.stroke();
+            long dashLength = Math.max(1, Math.round(stroke.dashLength() * scale));
+            double dashGap = stroke.dashGap() * scale;
+            long dashCount = Math.max(1,
+                    Math.round((edgeLength - dashGap) / (dashLength + dashGap)));
+            double gapLength = Math.max(0, edgeLength - dashCount * dashLength) / (dashCount + 1);
+            List<Double> dashPattern = new ArrayList<>();
+            for (int dashIndex = 1; dashIndex <= dashCount; dashIndex++) {
+                dashPattern.add(dashLength / strokeThickness);
+                // The pattern starts again with the first dash: the last gap has the first one too.
+                long gapEnd = Math.round((dashIndex + 1) * gapLength) +
+                              (dashIndex == dashCount ? Math.round(gapLength) : 0);
+                dashPattern.add((gapEnd - Math.round(dashIndex * gapLength)) / strokeThickness);
+            }
+            pen.setDashPattern(dashPattern);
+            pen.setDashOffset((stroke.dashOffset() * scale - Math.round(gapLength)) /
+                              strokeThickness);
+        }
+
+        /** As QPainterPath.addRoundedRect, with the radius of each corner. */
+        private void addRectangle(QPainterPath path, double left, double top, double right,
+                                  double bottom) {
+            List<Double> radii = cornerRadii(right - left, bottom - top);
+            path.moveTo(left, top + radii.get(0));
+            addCorner(path, left, top, radii.get(0), 180);
+            addCorner(path, right - 2 * radii.get(1), top, radii.get(1), 90);
+            addCorner(path, right - 2 * radii.get(2), bottom - 2 * radii.get(2), radii.get(2), 0);
+            addCorner(path, left, bottom - 2 * radii.get(3), radii.get(3), 270);
+            path.closeSubpath();
+        }
+
+        /** Qt draws no arc in an empty rectangle. */
+        private static void addCorner(QPainterPath path, double left, double top, double radius,
+                                      double startAngle) {
+            if (radius == 0)
+                path.lineTo(left, top);
+            else
+                path.arcTo(left, top, 2 * radius, 2 * radius, startAngle, -90);
+        }
+
+        /** As in CSS: radii longer than their side all shrink by one factor. */
+        private List<Double> cornerRadii(double width, double height) {
+            List<Double> radii = layer.borderRadius().cornerRadii().stream()
+                                      .map(cornerRadius -> cornerRadius.length() * scale)
+                                      .toList();
+            double factor = 1;
+            for (int corner = 0; corner < 4; corner++) {
+                double sideRadii = radii.get(corner) + radii.get((corner + 1) % 4);
+                double side = corner % 2 == 0 ? width : height;
+                if (sideRadii > side)
+                    factor = Math.min(factor, side / sideRadii);
+            }
+            double cornerFactor = factor;
+            return radii.stream().map(radius -> radius * cornerFactor).toList();
+        }
+
         private void drawShape(QPainter painter, QColor fillColor, QColor strokeColor) {
             painter.save();
             painter.translate(subPixelOffset.x(), subPixelOffset.y());
@@ -1373,9 +1928,12 @@ public final class IndicatorRenderer {
             IndicatorStroke stroke = layer.stroke();
             double strokeThickness = stroke.thickness() * scale;
             if (strokeThickness > 0 && strokeColor.alpha() != 0 && stroke.lengthPercent() != 0) {
-                QPen pen = new QPen(strokeColor);
+                QPen pen = sharedStrokePen;
+                pen.setColor(strokeColor);
                 if (strokeSweep != null)
-                    pen.setBrush(brush(strokeColor, strokeSweep));
+                    pen.setBrush(strokeSweep.span() == GradientSpan.BOX ?
+                            shapeBoxBrush(path, strokeColor, strokeSweep) :
+                            brush(strokeColor, strokeSweep));
                 pen.setWidthF(strokeThickness);
                 pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin);
                 pen.setCapStyle(switch (stroke.cap()) {
@@ -1384,35 +1942,35 @@ public final class IndicatorRenderer {
                     case SQUARE -> Qt.PenCapStyle.SquareCap;
                 });
                 // Qt measures dashes in pen widths.
-                if (stroke.dashLength() > 0 && stroke.dashGap() > 0) {
+                if (stroke.dashed() && layer.shape() == IndicatorShape.RECTANGLE &&
+                    stroke.edges().size() == 1)
+                    setEdgeDashes(pen, stroke.edges().iterator().next(), strokeThickness);
+                else if (stroke.dashed()) {
                     pen.setDashPattern(List.of(stroke.dashLength() * scale / strokeThickness,
                             stroke.dashGap() * scale / strokeThickness));
                     pen.setDashOffset(stroke.dashOffset() * scale / strokeThickness);
                 }
+                else
+                    pen.setStyle(Qt.PenStyle.SolidLine);
                 painter.setBrush(Qt.BrushStyle.NoBrush);
-                if (Math.abs(stroke.lengthPercent()) >= 1 || !layer.shape().hasOneOutline()) {
+                if (layer.shape() == IndicatorShape.RECTANGLE &&
+                    stroke.edges().size() < RectangleEdge.values().length) {
+                    painter.setPen(pen);
+                    painter.drawPath(edgesPath(stroke.edges()));
+                }
+                else if (Math.abs(stroke.lengthPercent()) >= 1 ||
+                         !layer.shape().hasOneOutline()) {
                     painter.setPen(pen);
                     painter.drawPath(path);
                 }
                 else {
-                    if (strokeSweep != null && strokeSweep.span() == GradientSpan.BOX) {
-                        QRectF bounds = path.boundingRect();
-                        pen.setBrush(QtColorUtil.qBrush(strokeSweep, strokeColor.alphaF(),
-                                new Rectangle((int) Math.round(bounds.x()),
-                                        (int) Math.round(bounds.y()),
-                                        (int) Math.round(bounds.width()),
-                                        (int) Math.round(bounds.height()))));
-                        bounds.dispose();
-                    }
                     painter.setPen(pen);
                     QPainterPath strokePath = partialPath(path, width() / 2.0, height() / 2.0,
                             stroke.startAngle(), stroke.lengthPercent(), stroke.anchor());
                     painter.drawPath(strokePath);
                     strokePath.dispose();
                 }
-                pen.dispose();
             }
-            path.dispose();
             if (layer.shape() != IndicatorShape.TEXT && !layer.text().isEmpty()) {
                 painter.translate(width() / 2.0, height() / 2.0);
                 drawDocument(painter);
@@ -1423,13 +1981,65 @@ public final class IndicatorRenderer {
         private void drawDocument(QPainter painter) {
             QTextDocument document = textDocument(layer);
             QSizeF size = document.size();
+            Double layerWidth = textKey(layer, 1).layerWidth();
             painter.scale(scale, scale);
-            painter.translate(-size.width() / 2, -size.height() / 2);
+            painter.translate(-(layerWidth == null ? size.width() : layerWidth) / 2,
+                    documentTop(layer, scale));
             QAbstractTextDocumentLayout.PaintContext context =
                     new QAbstractTextDocumentLayout.PaintContext();
             document.documentLayout().draw(painter, context);
+            if (layer.textCaretWidth() > 0) {
+                QColor textColor = context.palette().color(QPalette.ColorRole.Text);
+                drawCaret(painter, document, textColor);
+                textColor.dispose();
+            }
             context.dispose();
             size.dispose();
+        }
+
+        /** The rectangle of QTextLayout.drawCursor in a line of one font, in the color of the text
+         *  at the caret: drawCursor inverts the pixels under it. Its edges are on the pixel grid:
+         *  the pen position of a glyph can be a part of a pixel. */
+        private void drawCaret(QPainter painter, QTextDocument document, QColor textColor) {
+            for (QTextBlock block = document.begin(); block.isValid(); block = block.next())
+                for (QTextBlock.iterator fragments = block.begin(); !fragments.atEnd();
+                     fragments.next()) {
+                    QTextFragment fragment = fragments.fragment();
+                    QTextCharFormat format = fragment.charFormat();
+                    if (format.anchorNames().contains(IndicatorLayerConfiguration.caretId)) {
+                        int position = fragment.position() - block.position();
+                        QTextLine line = block.layout().lineForTextPosition(position);
+                        QRectF blockRect = document.documentLayout().blockBoundingRect(block);
+                        QPointF glyph = line.glyphRuns(position, 1).getFirst().positions()
+                                            .getFirst();
+                        QRectF caret = new QRectF(blockRect.left() + glyph.x(),
+                                blockRect.top() + line.y(), layer.textCaretWidth(),
+                                line.ascent() + line.descent());
+                        QTransform transform = painter.worldTransform();
+                        QRectF pixelCaret = transform.mapRect(caret);
+                        int left = (int) Math.round(pixelCaret.left());
+                        int top = (int) Math.round(pixelCaret.top());
+                        QRect roundedCaret = new QRect(left, top,
+                                Math.max(1, (int) Math.round(pixelCaret.right()) - left),
+                                (int) Math.round(pixelCaret.bottom()) - top);
+                        QBrush foreground = format.foreground();
+                        painter.save();
+                        painter.resetTransform();
+                        painter.fillRect(roundedCaret, foreground.style() == Qt.BrushStyle.NoBrush ?
+                                textColor : foreground.color());
+                        painter.restore();
+                        foreground.dispose();
+                        roundedCaret.dispose();
+                        pixelCaret.dispose();
+                        transform.dispose();
+                        caret.dispose();
+                        glyph.dispose();
+                        blockRect.dispose();
+                        format.dispose();
+                        return;
+                    }
+                    format.dispose();
+                }
         }
 
         void drawContent(QPainter painter, QColor fillColor, QColor strokeColor) {

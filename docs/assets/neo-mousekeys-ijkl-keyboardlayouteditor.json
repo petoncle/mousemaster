@@ -48,10 +48,7 @@
       "c": "#f7e98c"
     },
     "R\nRecurse\n\n\n\n\nHints",
-    {
-      "c": "#cccccc"
-    },
-    "T",
+    "T\nText\n\n\n\n\nFind",
     {
       "c": "#b6c6d9"
     },
@@ -138,7 +135,7 @@
     {
       "c": "#f8bfba"
     },
-    "V\nFast\n\n\n\n\nWheel",
+    "V\nVim+Alt\n\n\n\n\nFast",
     "B\nFast\n\n\n\n\nWheel",
     {
       "c": "#b2e2c6"

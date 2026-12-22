@@ -69,12 +69,12 @@ https://github.com/user-attachments/assets/08dd3c6a-939f-4204-98a8-0f02233e4991
 
 1. Download **mousemaster.exe** (a portable executable) from the [Release page](https://github.com/petoncle/mousemaster/releases/latest), or build it from source.
 2. In the same Release page, choose and download one of the existing configuration files:
-   - **neo-mousekeys-ijkl.properties**: IJKL moves the mouse, with grids, hints and UI hints ([see documentation](docs/neo-mousekeys-ijkl.md))
+   - **neo-mousekeys-ijkl.properties**: IJKL moves the mouse, with grids, hints, UI hints, text search and Vim mode ([see documentation](docs/neo-mousekeys-ijkl.md))
    - **neverclick.properties**: vision hints on every screen to click, select text and drag ([see documentation](docs/neverclick.md))
-   - **neru.properties**: recursive hints, each key narrows the area to one cell ([see documentation](docs/neru.md))
+   - **neru.properties**: recursive hints, each key narrows the area to one cell, and Vim mode ([see documentation](docs/neru.md))
    - **neo-mousekeys-wasd.properties**: neo-mousekeys-ijkl with WASD ([see documentation](docs/neo-mousekeys-wasd.md))
-   - **warpd.properties**: the keys and modes of warpd (HJKL) ([see documentation](docs/warpd.md))
-   - **mouseable.properties**: the keys and modes of mouseable (HJKL) ([see documentation](docs/mouseable.md))
+   - **warpd.properties**: the keys and modes of warpd (HJKL), and Vim mode ([see documentation](docs/warpd.md))
+   - **mouseable.properties**: the keys and modes of mouseable (HJKL), and Vim mode ([see documentation](docs/mouseable.md))
    - **author.properties**: my playground, not recommended for production use: everything with the right hand only ([see documentation](docs/author.md))
 3. Place the executable and the configuration file of your choice in the same directory.
 4. Rename the configuration file to **mousemaster.properties**.
@@ -95,7 +95,7 @@ needs an Apple developer account I do not have, so macOS treats the app as unide
 has to be allowed by hand.
 
 mousemaster reads the keyboard through the Karabiner virtual HID device, so that driver and a few
-permissions are needed.
+permissions are needed. The driver needs macOS 13 or later.
 
 1. Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), which installs the virtual HID
    device, and allow its system extension when macOS asks.
@@ -124,26 +124,43 @@ permissions are needed.
    survive replacing mousemaster.app with a new build. Quit and reopen that terminal after
    granting, then run mousemaster again.
    - **Input Monitoring**, to read the keys you press. Always needed.
-   - **Accessibility**, only for UI hints (`overlay.type=ui-accessibility`).
-   - **Screen Recording**, only for zoom (`mode.zoom`) and vision UI hints
-     (`overlay.type=ui-vision`).
+   - **Accessibility**, only for UI hints (`overlay.type=ui-accessibility`) and for the keys
+     that other apps send, like a software KVM or a remote desktop.
+   - **Screen Recording** for zoom, vision hints (`ui-vision`), text recognition (`ui-ocr`)
+     and commands that measure scrolling from screen captures.
 
 ## Features
 
-1. **Combos and key remapping**: Define combos (key sequences, chords, timed holds, taps, tap-dances, and more) to trigger commands, switch modes, or remap keys. See the [combo reference](docs/combo-reference.md).
-2. **Modes**: Each mode has its own combos and its own overlay, indicator and zoom settings, and can inherit properties from other modes.
-3. **Conditional property values**: Any mode property can take a different value depending on the current state: which keys are held, which app is active, what the mouse is doing, which screen the cursor is on, and more.
-4. **Continuous mouse movement**: Move the cursor, click, scroll, and drag, all from the keyboard.
-5. **Hint navigation**: Cover the screen with a grid of labeled hints, type a label to jump the cursor there.
-6. **UI hint navigation**: Label buttons, links, and text fields in the active window.
-7. **Recursive grid navigation**: Divide the screen into 2x2 sections, shrink with each key press or snap to the grid's edges to reach a precise position.
-8. **Zoom**.
-9. **App-specific behavior**: Restrict combos to specific apps, so the same keys behave differently depending on the focused app.
-10. **Indicator**: Layers of shapes and text that show the mode and the state of the mouse. A layer goes at the cursor, in a corner of the screen, on the target or on the hints. Each layer has its own fill, stroke and shadow, and keyframes animate it.
-11. **Position history**: Save cursor positions, jump back to them later. Keep several named histories, each with its own keys, and have a history hold a separate list of positions for each app.
-12. **Live configuration**: All configuration lives in a single file that is automatically reloaded when saved.
+Combine these features in your configuration file. It reloads each time you save it.
+See the [configuration reference](docs/configuration-reference.md) for all settings.
 
-mousemaster provides low-level primitives (modes, combos, commands, macros, key aliases) that you compose to build the exact behavior you want. See the [configuration reference](docs/configuration-reference.md).
+### Mouse and hints
+
+- **[Mouse commands](docs/configuration-reference.md#mouse-commands)** move, click, drag and scroll, smoothly or in steps.
+- **[Grids](docs/configuration-reference.md#overlay-types)** cover the screen. Type a label to jump to a cell, or narrow the grid key by key.
+- **[UI hints](docs/configuration-reference.md#ui-hints)** label buttons, links and other controls.
+- **[Position history](docs/configuration-reference.md#position-history)** saves places to return to, for each app or each key.
+- **[Zoom](docs/configuration-reference.md#zoom-properties)** helps you reach small targets.
+
+### Text on the screen
+
+- **[Vim mode](docs/vim-mode.md)** finds, selects, copies and clicks any text on the screen, with vim keys.
+- **[OCR](docs/configuration-reference.md#ocr-ui-hints)** reads the text of any app, so that you can label it and search it.
+- **[Patterns](docs/configuration-reference.md#patterns)** find plain text, word starts or regular expressions.
+- **[Text ranges](docs/configuration-reference.md#the-range)** select words, lines, rectangles or the text inside brackets, quotes and tags.
+
+### Keys and commands
+
+- **[Combos](docs/combo-reference.md)** bind commands to keys, chords, sequences, taps and holds.
+- **[Modes](docs/configuration-reference.md#modes)** give each set of keys its own overlay, indicators and zoom.
+- **[Conditions](docs/configuration-reference.md#mode-property-mutation)** change settings by app, screen, held key or [state](docs/combo-reference.md#built-in-virtual-keys), such as a move that fails.
+- **[Indicators](docs/configuration-reference.md#indicator-properties)** show the mode, the typed keys or the matches, with [animations](docs/configuration-reference.md#animations).
+
+### Macros and recordings
+
+- **[Macros](docs/configuration-reference.md#macros)** send the keys, text, waits and commands that you write in the configuration, when their combo completes.
+- **[Recordings](docs/configuration-reference.md#record-and-play)** make a macro from the keys that you type, with their timing, while mousemaster runs. Play it with a key or edit it as text.
+- **[Registers](docs/configuration-reference.md#registers)** store text by name. Build your own search box or macro editor with [input fields](docs/configuration-reference.md#input-fields).
 
 ## Contributing
 

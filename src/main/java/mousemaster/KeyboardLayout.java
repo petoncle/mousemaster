@@ -9,7 +9,9 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStreamReader;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,10 +23,19 @@ public final class KeyboardLayout {
 
     private static final Map<KeyboardIdentifierAndType, KeyboardLayout> keyboardLayoutByKeyboardIdentifierAndType = new HashMap<>();
     public static final Map<String, KeyboardLayout> keyboardLayoutByShortName = new HashMap<>();
+    public static final List<KeyboardLayout> macosKeyboardLayouts = new ArrayList<>();
+
+    public static final String windowsKeyboardLayoutsResource = "windows-keyboard-layouts.json";
+    public static final String macosKeyboardLayoutsResource = "macos-keyboard-layouts.json";
+    private static boolean otherPlatformKeyboardLayoutsLoaded;
 
     static {
+        load(Os.macos ? macosKeyboardLayoutsResource : windowsKeyboardLayoutsResource);
+    }
+
+    private static void load(String resource) {
         InputStreamReader reader = new InputStreamReader(
-                MousemasterApplication.resourceStream("keyboard-layouts.json"),
+                MousemasterApplication.resourceStream(resource),
                 StandardCharsets.UTF_8
         );
         Type listType = new TypeToken<List<KeyboardLayout>>() {}.getType();
@@ -39,11 +50,63 @@ public final class KeyboardLayout {
                         new KeyboardIdentifierAndType(keyboardLayout.identifier,
                                 keyboardLayout.keyboardType), keyboardLayout);
             if (keyboardLayout.shortName != null)
-                keyboardLayoutByShortName.put(keyboardLayout.shortName, keyboardLayout);
+                keyboardLayoutByShortName.putIfAbsent(keyboardLayout.shortName,
+                        keyboardLayout);
+            if (keyboardLayout.macos)
+                macosKeyboardLayouts.add(keyboardLayout);
         }
         long after = System.nanoTime();
-        logger.trace("Loaded " + keyboardLayouts.size() + " keyboard layouts in " +
-                     (after - before) / 1000_000 + "ms");
+        logger.trace("Loaded " + keyboardLayouts.size() + " keyboard layouts from " + resource +
+                     " in " + (after - before) / 1000_000 + "ms");
+    }
+
+    public static KeyboardLayout keyboardLayoutFromName(String name) {
+        if (!otherPlatformKeyboardLayoutsLoaded && !keyboardLayoutByShortName.containsKey(name) &&
+            keyboardLayout(name, null) == null) {
+            otherPlatformKeyboardLayoutsLoaded = true;
+            load(Os.macos ? windowsKeyboardLayoutsResource : macosKeyboardLayoutsResource);
+        }
+        KeyboardLayout keyboardLayout = keyboardLayoutByShortName.get(name);
+        return keyboardLayout != null ? keyboardLayout : keyboardLayout(name, null);
+    }
+
+    /** U.S. and Australian type the same: the input source name decides, then a short name. */
+    public static KeyboardLayout macosKeyboardLayoutFromTypedTexts(
+            String inputSourceName,
+            Map<Set<Key>, Map<Integer, String>> typedTextByScanCodeByModifierKeys) {
+        KeyboardLayout closestKeyboardLayout = null;
+        int closestEqualTextCount = -1;
+        boolean closestNamed = false;
+        for (KeyboardLayout keyboardLayout : macosKeyboardLayouts) {
+            int equalTextCount = 0;
+            for (Map.Entry<Set<Key>, Map<Integer, String>> modifierKeysEntry :
+                    typedTextByScanCodeByModifierKeys.entrySet()) {
+                for (Map.Entry<Integer, String> scanCodeEntry :
+                        modifierKeysEntry.getValue().entrySet()) {
+                    Key key = keyboardLayout.keyFromScanCode(scanCodeEntry.getKey());
+                    if (key != null && scanCodeEntry.getValue()
+                                                    .equals(keyboardLayout.typedText(key,
+                                                            modifierKeysEntry.getKey(), false)))
+                        equalTextCount++;
+                }
+            }
+            boolean named = inputSourceName.replaceAll("\\P{Alnum}", "")
+                                           .equalsIgnoreCase(keyboardLayout.displayName
+                                                   .replaceAll("\\P{Alnum}", ""));
+            if (equalTextCount > closestEqualTextCount ||
+                equalTextCount == closestEqualTextCount &&
+                (named && !closestNamed ||
+                 named == closestNamed && keyboardLayout.shortName != null &&
+                 closestKeyboardLayout.shortName == null)) {
+                closestKeyboardLayout = keyboardLayout;
+                closestEqualTextCount = equalTextCount;
+                closestNamed = named;
+            }
+        }
+        logger.debug("Matched the input source " + inputSourceName + " to the keyboard layout " +
+                     closestKeyboardLayout.identifier + " (" + closestKeyboardLayout.displayName +
+                     ") on " + closestEqualTextCount + " texts");
+        return closestKeyboardLayout;
     }
 
     public static KeyboardLayout keyboardLayout(String keyboardIdentifier,
@@ -82,9 +145,18 @@ public final class KeyboardLayout {
         }
     }
 
+    /** On macOS, AltGr is Option, on either Alt key. */
+    public enum ModifierState {
+        NONE, SHIFT, CAPSLOCK, SHIFT_CAPSLOCK, ALTGR, SHIFT_ALTGR, CAPSLOCK_ALTGR
+    }
+
+    /** The text of a dead key is its accent. */
+    public record KeyText(String text, Map<String, String> deadKeyTable) {
+    }
+
     // Gson deserializes the "virtualKey" JSON field into the enum by name automatically.
     public record KeyboardLayoutKey(int scanCode, WindowsVirtualKey virtualKey, Key key,
-                                    String text, String shiftText, String altgrText,
+                                    Map<ModifierState, KeyText> keyTextByModifierState,
                                     String name) {
     }
 
@@ -100,16 +172,18 @@ public final class KeyboardLayout {
     private final String driverName;
     private final String shortName;
     private final Integer keyboardType;
+    private final boolean macos;
     private final List<KeyboardLayoutKey> keys;
 
     public KeyboardLayout(String identifier, String displayName, String driverName,
-                          String shortName, Integer keyboardType,
+                          String shortName, Integer keyboardType, boolean macos,
                           List<KeyboardLayoutKey> keys) {
         this.identifier = identifier;
         this.displayName = displayName;
         this.driverName = driverName;
         this.shortName = shortName;
         this.keyboardType = keyboardType;
+        this.macos = macos;
         this.keys = keys;
     }
 
@@ -165,17 +239,10 @@ public final class KeyboardLayout {
         return null;
     }
 
-    public Key keyFromShiftText(String shiftText) {
+    private Key keyFromText(ModifierState modifierState, String text) {
         for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (shiftText.equals(keyboardLayoutKey.shiftText))
-                return keyboardLayoutKey.key();
-        }
-        return null;
-    }
-
-    public Key keyFromAltgrText(String altgrText) {
-        for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (altgrText.equals(keyboardLayoutKey.altgrText))
+            KeyText keyText = keyboardLayoutKey.keyTextByModifierState.get(modifierState);
+            if (keyText != null && text.equals(keyText.text))
                 return keyboardLayoutKey.key();
         }
         return null;
@@ -188,12 +255,17 @@ public final class KeyboardLayout {
     public ModifiedKeyPress modifiedKeyPressFromTypedKey(Key typedKey) {
         if (typedKey.character() == null || containsKey(typedKey))
             return null;
-        Key shiftKey = keyFromShiftText(typedKey.character());
+        Set<Key> shiftKeys = Set.of(Key.leftshift, Key.rightshift);
+        Set<Key> altgrKeys = macos ? Set.of(Key.leftalt, Key.rightalt) : Set.of(Key.rightalt);
+        Key shiftKey = keyFromText(ModifierState.SHIFT, typedKey.character());
         if (shiftKey != null)
-            return new ModifiedKeyPress(shiftKey, Set.of(Key.leftshift, Key.rightshift), typedKey);
-        Key altgrKey = keyFromAltgrText(typedKey.character());
+            return new ModifiedKeyPress(shiftKey, List.of(shiftKeys), typedKey);
+        Key altgrKey = keyFromText(ModifierState.ALTGR, typedKey.character());
         if (altgrKey != null)
-            return new ModifiedKeyPress(altgrKey, Set.of(Key.rightalt), typedKey);
+            return new ModifiedKeyPress(altgrKey, List.of(altgrKeys), typedKey);
+        Key shiftAltgrKey = keyFromText(ModifierState.SHIFT_ALTGR, typedKey.character());
+        if (shiftAltgrKey != null)
+            return new ModifiedKeyPress(shiftAltgrKey, List.of(shiftKeys, altgrKeys), typedKey);
         return null;
     }
 
@@ -204,36 +276,91 @@ public final class KeyboardLayout {
     public Key modifiedTypedKeyFromPress(Key candidateModifiedKey, Set<Key> candidateModifierKeys) {
         boolean shift = candidateModifierKeys.contains(Key.leftshift) ||
                         candidateModifierKeys.contains(Key.rightshift);
-        boolean altgr = candidateModifierKeys.contains(Key.rightalt);
-        if (shift == altgr || candidateModifierKeys.contains(Key.leftctrl) ||
-            candidateModifierKeys.contains(Key.rightctrl) ||
-            candidateModifierKeys.contains(Key.leftalt) ||
-            candidateModifierKeys.contains(Key.leftwin) ||
-            candidateModifierKeys.contains(Key.rightwin))
+        boolean altgr = candidateModifierKeys.contains(Key.rightalt) ||
+                        macos && candidateModifierKeys.contains(Key.leftalt);
+        if (!shift && !altgr || candidateModifiedKey.equals(Key.space))
             return null;
+        String text = typedText(candidateModifiedKey, candidateModifierKeys, false);
+        return text == null ? null : Key.ofCharacter(text);
+    }
+
+    public String typedText(Key key, Set<Key> modifierKeys, boolean capslockOn) {
+        KeyText keyText = keyText(key, modifierKeys, capslockOn);
+        return keyText == null ? null : keyText.text;
+    }
+
+    /** Null for a key that is not a dead key. */
+    public Map<String, String> deadKeyTable(Key key, Set<Key> modifierKeys,
+                                            boolean capslockOn) {
+        KeyText keyText = keyText(key, modifierKeys, capslockOn);
+        return keyText == null ? null : keyText.deadKeyTable;
+    }
+
+    public boolean isAltGr(Key key) {
+        return key.equals(Key.rightalt) || macos && key.equals(Key.leftalt);
+    }
+
+    private KeyText keyText(Key key, Set<Key> modifierKeys, boolean capslockOn) {
+        boolean shift = modifierKeys.contains(Key.leftshift) ||
+                        modifierKeys.contains(Key.rightshift);
+        boolean altgr = modifierKeys.stream().anyMatch(this::isAltGr);
+        if (modifierKeys.contains(Key.leftctrl) || modifierKeys.contains(Key.rightctrl) ||
+            !macos && modifierKeys.contains(Key.leftalt) ||
+            modifierKeys.contains(Key.leftwin) || modifierKeys.contains(Key.rightwin))
+            return null;
+        if (key.equals(Key.space))
+            return altgr ? null : new KeyText(" ", null);
+        if (Key.numpadDigitKeys.contains(key))
+            return altgr ? null : new KeyText(key.staticSingleCharacterName(), null);
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        if (keyboardLayoutKey == null)
+            return null;
+        ModifierState modifierState = altgr ?
+                shift ? ModifierState.SHIFT_ALTGR : ModifierState.ALTGR :
+                shift ? ModifierState.SHIFT : ModifierState.NONE;
+        ModifierState capslockModifierState = switch (modifierState) {
+            case NONE -> ModifierState.CAPSLOCK;
+            case SHIFT -> ModifierState.SHIFT_CAPSLOCK;
+            case ALTGR -> ModifierState.CAPSLOCK_ALTGR;
+            default -> modifierState;
+        };
+        KeyText capslockKeyText = capslockOn ?
+                keyboardLayoutKey.keyTextByModifierState.get(capslockModifierState) : null;
+        return capslockKeyText != null ? capslockKeyText :
+                keyboardLayoutKey.keyTextByModifierState.get(modifierState);
+    }
+
+    private KeyboardLayoutKey keyboardLayoutKey(Key key) {
         for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(candidateModifiedKey)) {
-                String text = shift ? keyboardLayoutKey.shiftText : keyboardLayoutKey.altgrText;
-                return text == null ? null : Key.ofCharacter(text);
-            }
+            if (keyboardLayoutKey.key.equals(key))
+                return keyboardLayoutKey;
         }
         return null;
+    }
+
+    public List<Key> characterKeys() {
+        Set<Key> characterKeys = new LinkedHashSet<>();
+        for (KeyboardLayoutKey keyboardLayoutKey : keys)
+            for (ModifierState modifierState : List.of(ModifierState.NONE, ModifierState.SHIFT,
+                    ModifierState.ALTGR)) {
+                KeyText keyText = keyboardLayoutKey.keyTextByModifierState.get(modifierState);
+                if (keyText != null)
+                    characterKeys.add(modifierState == ModifierState.NONE ?
+                            keyboardLayoutKey.key : Key.ofCharacter(keyText.text));
+            }
+        characterKeys.add(Key.space);
+        characterKeys.addAll(Key.numpadDigitKeys);
+        return List.copyOf(characterKeys);
     }
 
     public int scanCode(Key key) {
-        for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(key))
-                return keyboardLayoutKey.scanCode();
-        }
-        return -1;
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        return keyboardLayoutKey == null ? -1 : keyboardLayoutKey.scanCode();
     }
 
     public WindowsVirtualKey virtualKey(Key key) {
-        for (KeyboardLayoutKey keyboardLayoutKey : keys) {
-            if (keyboardLayoutKey.key.equals(key))
-                return keyboardLayoutKey.virtualKey();
-        }
-        return null;
+        KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
+        return keyboardLayoutKey == null ? null : keyboardLayoutKey.virtualKey();
     }
 
     @Override

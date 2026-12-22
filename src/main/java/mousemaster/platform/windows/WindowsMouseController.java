@@ -12,8 +12,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class WindowsMouseController implements MouseController {
 
@@ -30,7 +33,7 @@ public class WindowsMouseController implements MouseController {
                        double deltaY) {
         if (((long) deltaX) == 0 && ((long) deltaY) == 0)
             return;
-        sendInput((long) deltaX * (xForward ? 1 : -1),
+        sendInOrder((long) deltaX * (xForward ? 1 : -1),
                 (long) deltaY * (yForward ? 1 : -1), 0,
                 ExtendedUser32.MOUSEEVENTF_MOVE);
     }
@@ -151,60 +154,34 @@ public class WindowsMouseController implements MouseController {
         setMousePosition(new WinDef.POINT(x, y));
     }
 
-    /**
-     * Windows keyboard events can be called when we call SendInput()
-     * (JNA uses our call to SendInput() as an opportunity to run callbacks?).
-     * That is why we execute some SendInput() in a thread other than the main thread.
-     * That seems to be enough to prevent the unwanted behavior.
-     * java.lang.IllegalStateException: singleKeyEventInProgress = true
-     * 	at mousemaster.KeyboardManager.singleKeyEvent(KeyboardManager.java:83)
-     * 	at mousemaster.KeyboardManager.keyEvent(KeyboardManager.java:76)
-     * 	at mousemaster.WindowsPlatform.keyEvent(WindowsPlatform.java:282)
-     * 	at mousemaster.WindowsPlatform.keyboardHookCallback(WindowsPlatform.java:265)
-     * 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
-     * 	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
-     * 	at com.sun.jna.CallbackReference$DefaultCallbackProxy.invokeCallback(CallbackReference.java:585)
-     * 	at com.sun.jna.CallbackReference$DefaultCallbackProxy.callback(CallbackReference.java:616)
-     * 	at com.sun.jna.Native.invokeInt(Native Method)
-     * 	at com.sun.jna.Function.invoke(Function.java:426)
-     * 	at com.sun.jna.Function.invoke(Function.java:361)
-     * 	at com.sun.jna.Library$Handler.invoke(Library.java:270)
-     * 	at jdk.proxy2/jdk.proxy2.$Proxy6.SendInput(Unknown Source)
-     * 	at mousemaster.platform.windows.WindowsMouseController.sendInput(WindowsMouse.java:175)
-     * 	at mousemaster.platform.windows.WindowsMouseController.pressLeft(WindowsMouse.java:120)
-     * 	at mousemaster.MouseController.pressLeft(MouseController.java:237)
-     * 	at mousemaster.CommandRunner.run(CommandRunner.java:38)
-     */
-    private static final Executor buttonExecutor = Executors.newSingleThreadExecutor();
-
     @Override
     public void pressLeft() {
-        buttonExecutor.execute(() -> sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTDOWN));
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTDOWN);
     }
 
     @Override
     public void pressMiddle() {
-        buttonExecutor.execute(() -> sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEDOWN));
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEDOWN);
     }
 
     @Override
     public void pressRight() {
-        buttonExecutor.execute(() -> sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTDOWN));
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTDOWN);
     }
 
     @Override
     public void releaseLeft() {
-        buttonExecutor.execute(() -> sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTUP));
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_LEFTUP);
     }
 
     @Override
     public void releaseMiddle() {
-        buttonExecutor.execute(() -> sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEUP));
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_MIDDLEUP);
     }
 
     @Override
     public void releaseRight() {
-        buttonExecutor.execute(() -> sendInput(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTUP));
+        sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTUP);
     }
 
     /**
@@ -216,17 +193,28 @@ public class WindowsMouseController implements MouseController {
 
     @Override
     public void wheelHorizontallyBy(boolean forward, double delta) {
-        wheelExecutor.execute(() -> sendInput(0, 0, (int) delta * (forward ? 1 : -1),
+        wheelExecutor.execute(() -> sendInOrder(0, 0, (int) delta * (forward ? 1 : -1),
                 ExtendedUser32.MOUSEEVENTF_HWHEEL));
     }
 
     @Override
     public void wheelVerticallyBy(boolean forward, double delta) {
-        wheelExecutor.execute(() -> sendInput(0, 0, (int) delta * (forward ? -1 : 1),
+        wheelExecutor.execute(() -> sendInOrder(0, 0, (int) delta * (forward ? -1 : 1),
                 ExtendedUser32.MOUSEEVENTF_WHEEL));
     }
 
-    private void sendInput(long dx, long dy, int wheelDelta, int eventFlag) {
+    /** The setting "one screen at a time" is -1. */
+    @Override
+    public int wheelScrollLineCount() {
+        return ExtendedUser32.systemParameter(ExtendedUser32.SPI_GETWHEELSCROLLLINES);
+    }
+
+    @Override
+    public boolean scrollUnitIsPixel() {
+        return false;
+    }
+
+    private void sendInOrder(long dx, long dy, int wheelDelta, int eventFlag) {
         WinUser.INPUT input = new WinUser.INPUT();
         input.type = new WinDef.DWORD(WinUser.INPUT.INPUT_MOUSE);
         WinUser.MOUSEINPUT mouseInput = new WinUser.MOUSEINPUT();
@@ -237,11 +225,26 @@ public class WindowsMouseController implements MouseController {
         mouseInput.mouseData = new WinDef.DWORD(wheelDelta);
         mouseInput.dwFlags = new WinDef.DWORD(eventFlag);
         mouseInput.time = new WinDef.DWORD(0);
-        mouseInput.dwExtraInfo = new BaseTSD.ULONG_PTR(0L);
-        WinDef.DWORD nInputs = new WinDef.DWORD(1);
-        WinUser.INPUT[] pInputs = {input};
-        int size = input.size();
-        User32.INSTANCE.SendInput(nInputs, pInputs, size);
+        mouseInput.dwExtraInfo = new BaseTSD.ULONG_PTR(
+                WindowsKeyboardController.MOUSEMASTER_INJECTED_EVENT_SIGNATURE);
+        WindowsInput.sendInOrder(new WinUser.INPUT[] {input});
+    }
+
+    void sendCopyInOrder(int message, int hookMouseData) {
+        sendInOrder(0, 0, hookMouseData >> 16, switch (message) {
+            case ExtendedUser32.WM_LBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_LEFTDOWN;
+            case ExtendedUser32.WM_LBUTTONUP -> ExtendedUser32.MOUSEEVENTF_LEFTUP;
+            case ExtendedUser32.WM_RBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_RIGHTDOWN;
+            case ExtendedUser32.WM_RBUTTONUP -> ExtendedUser32.MOUSEEVENTF_RIGHTUP;
+            case ExtendedUser32.WM_MBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_MIDDLEDOWN;
+            case ExtendedUser32.WM_MBUTTONUP -> ExtendedUser32.MOUSEEVENTF_MIDDLEUP;
+            case ExtendedUser32.WM_XBUTTONDOWN -> ExtendedUser32.MOUSEEVENTF_XDOWN;
+            case ExtendedUser32.WM_XBUTTONUP -> ExtendedUser32.MOUSEEVENTF_XUP;
+            case ExtendedUser32.WM_MOUSEWHEEL -> ExtendedUser32.MOUSEEVENTF_WHEEL;
+            case ExtendedUser32.WM_MOUSEHWHEEL -> ExtendedUser32.MOUSEEVENTF_HWHEEL;
+            default -> throw new IllegalArgumentException(
+                    "Mouse hook message 0x" + Integer.toHexString(message));
+        });
     }
 
     private boolean setMousePosition(WinDef.POINT mousePosition) {
@@ -261,74 +264,107 @@ public class WindowsMouseController implements MouseController {
     private static final int INVERT_CORE = 255;   // white
     private static final int INVERT_OUTLINE = 0;  // black
 
+    private final Lock cursorLock = new ReentrantLock();
     private boolean cursorHidden = false;
     private boolean indicatorCursorInstalled = false;
+    private boolean shuttingDown;
+
+    /** Shows the system cursors and keeps them: the indicator thread draws until the process
+     *  ends. */
+    void shutdown() {
+        cursorLock.lock();
+        try {
+            shuttingDown = true;
+            showCursor();
+        }
+        finally {
+            cursorLock.unlock();
+        }
+    }
 
     @Override
     public void showCursor() {
-        if (!cursorHidden && !indicatorCursorInstalled)
-            return;
-        boolean wasHidden = cursorHidden;
-        cursorHidden = false;
-        indicatorCursorInstalled = false;
-        for (long cursorId : SYSTEM_CURSOR_IDS) {
-            if (!wasHidden && !indicatorCursorBgraByCursorId.containsKey(cursorId))
-                continue;
-            OriginalCursor originalCursor = originalCursorByCursorId.get(cursorId);
-            WinNT.HANDLE imageHandle = originalCursor == null ? null :
-                    ExtendedUser32.INSTANCE.CopyImage(originalCursor.handle(),
-                            new WinDef.UINT(ExtendedUser32.IMAGE_CURSOR), 0, 0,
-                            new WinDef.UINT(0));
-            if (imageHandle == null) {
-                reloadSystemCursors();
+        cursorLock.lock();
+        try {
+            if (!cursorHidden && !indicatorCursorInstalled)
                 return;
+            boolean wasHidden = cursorHidden;
+            cursorHidden = false;
+            indicatorCursorInstalled = false;
+            for (long cursorId : SYSTEM_CURSOR_IDS) {
+                if (!wasHidden && !indicatorCursorBgraByCursorId.containsKey(cursorId))
+                    continue;
+                OriginalCursor originalCursor = originalCursorByCursorId.get(cursorId);
+                WinNT.HANDLE imageHandle = originalCursor == null ? null :
+                        ExtendedUser32.INSTANCE.CopyImage(originalCursor.handle(),
+                                new WinDef.UINT(ExtendedUser32.IMAGE_CURSOR), 0, 0,
+                                new WinDef.UINT(0));
+                if (imageHandle == null) {
+                    reloadSystemCursors();
+                    return;
+                }
+                ExtendedUser32.INSTANCE.SetSystemCursor(imageHandle, new WinDef.UINT(cursorId));
             }
-            ExtendedUser32.INSTANCE.SetSystemCursor(imageHandle, new WinDef.UINT(cursorId));
+            indicatorCursorBgraByCursorId.clear();
+            currentCursorHandleByCursorId.clear();
         }
-        indicatorCursorBgraByCursorId.clear();
-        currentCursorHandleByCursorId.clear();
+        finally {
+            cursorLock.unlock();
+        }
     }
 
     public void reloadSystemCursors() {
-        indicatorCursorBgraByCursorId.clear();
-        currentCursorHandleByCursorId.clear();
-        ExtendedUser32.INSTANCE.SystemParametersInfoA(
-                new WinDef.UINT(ExtendedUser32.SPI_SETCURSORS), new WinDef.UINT(0), null,
-                new WinDef.UINT(0));
+        cursorLock.lock();
+        try {
+            indicatorCursorBgraByCursorId.clear();
+            currentCursorHandleByCursorId.clear();
+            ExtendedUser32.INSTANCE.SystemParametersInfoA(
+                    new WinDef.UINT(ExtendedUser32.SPI_SETCURSORS), new WinDef.UINT(0), null,
+                    new WinDef.UINT(0));
+        }
+        finally {
+            cursorLock.unlock();
+        }
     }
 
     @Override
     public void hideCursor() {
-        // User32 ShowCursor(false) always returns -1 and does not hide the cursor.
-        if (cursorHidden)
-            return;
-        if (originalCursorByCursorId.isEmpty())
-            snapshotOriginalCursors();
-        cursorHidden = true;
-        int cursorWidth = mouseSize().width();
-        int cursorHeight = mouseSize().height();
-        byte[] andMask = new byte[cursorWidth * cursorHeight];
-        byte[] xorMask = new byte[cursorWidth * cursorHeight];
-        Arrays.fill(andMask, (byte) 0xFF);
-        WinDef.HCURSOR transparentCursor =
-                ExtendedUser32.INSTANCE.CreateCursor(null, 0, 0, cursorWidth,
-                        cursorHeight, andMask, xorMask);
-        if (transparentCursor == null) {
-            logger.warn("Unable to create transparent cursor");
-            cursorHidden = false;
-            return;
+        cursorLock.lock();
+        try {
+            // User32 ShowCursor(false) always returns -1 and does not hide the cursor.
+            if (cursorHidden || shuttingDown)
+                return;
+            if (originalCursorByCursorId.isEmpty())
+                snapshotOriginalCursors();
+            cursorHidden = true;
+            int cursorWidth = mouseSize().width();
+            int cursorHeight = mouseSize().height();
+            byte[] andMask = new byte[cursorWidth * cursorHeight];
+            byte[] xorMask = new byte[cursorWidth * cursorHeight];
+            Arrays.fill(andMask, (byte) 0xFF);
+            WinDef.HCURSOR transparentCursor =
+                    ExtendedUser32.INSTANCE.CreateCursor(null, 0, 0, cursorWidth,
+                            cursorHeight, andMask, xorMask);
+            if (transparentCursor == null) {
+                logger.warn("Unable to create transparent cursor");
+                cursorHidden = false;
+                return;
+            }
+            for (long cursorId : SYSTEM_CURSOR_IDS) {
+                WinNT.HANDLE imageHandle =
+                        ExtendedUser32.INSTANCE.CopyImage(transparentCursor,
+                                new WinDef.UINT(ExtendedUser32.IMAGE_CURSOR), 0, 0,
+                                new WinDef.UINT(0));
+                ExtendedUser32.INSTANCE.SetSystemCursor(imageHandle,
+                        new WinDef.UINT(cursorId));
+            }
+            indicatorCursorBgraByCursorId.clear();
+            currentCursorHandleByCursorId.clear();
+            ExtendedUser32.INSTANCE.DestroyCursor(transparentCursor);
         }
-        for (long cursorId : SYSTEM_CURSOR_IDS) {
-            WinNT.HANDLE imageHandle =
-                    ExtendedUser32.INSTANCE.CopyImage(transparentCursor,
-                            new WinDef.UINT(ExtendedUser32.IMAGE_CURSOR), 0, 0,
-                            new WinDef.UINT(0));
-            ExtendedUser32.INSTANCE.SetSystemCursor(imageHandle,
-                    new WinDef.UINT(cursorId));
+        finally {
+            cursorLock.unlock();
         }
-        indicatorCursorBgraByCursorId.clear();
-        currentCursorHandleByCursorId.clear();
-        ExtendedUser32.INSTANCE.DestroyCursor(transparentCursor);
     }
 
     /** A copy of an original system cursor: its handle, premultiplied ARGB, hotspot, and
@@ -352,18 +388,26 @@ public class WindowsMouseController implements MouseController {
      */
     public void setIndicatorCursor(int[] indicatorArgb, int indicatorWidth, int indicatorHeight,
                                    boolean includeOriginalCursor, boolean allCursors) {
-        if (originalCursorByCursorId.isEmpty())
-            snapshotOriginalCursors();
-        long[] cursorIds = allCursors ? SYSTEM_CURSOR_IDS : new long[]{displayedCursorId()};
-        for (long cursorId : cursorIds) {
-            OriginalCursor originalCursor = originalCursorByCursorId.get(cursorId);
-            if (originalCursor == null)
-                continue;
-            installIndicatorCursor(cursorId, indicatorArgb, indicatorWidth, indicatorHeight,
-                    originalCursor, includeOriginalCursor);
+        cursorLock.lock();
+        try {
+            if (shuttingDown)
+                return;
+            if (originalCursorByCursorId.isEmpty())
+                snapshotOriginalCursors();
+            long[] cursorIds = allCursors ? SYSTEM_CURSOR_IDS : new long[]{displayedCursorId()};
+            for (long cursorId : cursorIds) {
+                OriginalCursor originalCursor = originalCursorByCursorId.get(cursorId);
+                if (originalCursor == null)
+                    continue;
+                installIndicatorCursor(cursorId, indicatorArgb, indicatorWidth, indicatorHeight,
+                        originalCursor, includeOriginalCursor);
+            }
+            cursorHidden = false;
+            indicatorCursorInstalled = true;
         }
-        cursorHidden = false;
-        indicatorCursorInstalled = true;
+        finally {
+            cursorLock.unlock();
+        }
     }
 
     private long displayedCursorId() {
@@ -669,7 +713,7 @@ public class WindowsMouseController implements MouseController {
         return mousePosition;
     }
 
-    private MouseSize mouseSize;
+    private volatile MouseSize mouseSize;
 
     MouseSize mouseSize() {
         if (mouseSize != null)
@@ -728,7 +772,7 @@ public class WindowsMouseController implements MouseController {
                User32.INSTANCE.GetSystemMetrics(User32.SM_CXCURSOR);
     }
 
-    private final Map<Pointer, Point> centerByCursorHandle = new HashMap<>();
+    private final Map<Pointer, Point> centerByCursorHandle = new ConcurrentHashMap<>();
 
     /**
      * Returns the visual center of the current cursor relative to its hotspot,
