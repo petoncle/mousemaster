@@ -944,6 +944,48 @@ class EditSequenceTest {
                 harness.appLines());
     }
 
+    /** As :move in vim. The target moves after the scans of the cut and of the paste. */
+    @Test
+    void bracketEMovesTheLineDownOrUp() throws IOException {
+        List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
+        MousemasterHarness harness = open(threeLines, 0, 3);
+        harness.keys("] e wait-1000");
+        assertEquals(List.of("bb yy", "aa xx", "cc zz"), harness.appLines());
+        assertEquals(middle(1, 0), harness.target());
+        assertEquals("aa xx\n", harness.clipboardText());
+        harness = open(threeLines, 2, 3);
+        harness.keys("[ e wait-1000");
+        assertEquals(List.of("aa xx", "cc zz", "bb yy"), harness.appLines());
+        assertEquals(middle(1, 0), harness.target());
+    }
+
+    @Test
+    void bracketEAtTheEndOfTheTextDoesNothing() throws IOException {
+        List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
+        MousemasterHarness harness = open(threeLines, 2, 3);
+        harness.keys("] e wait-300");
+        assertEquals(threeLines, harness.appLines());
+        harness = open(threeLines, 0, 3);
+        harness.keys("[ e wait-300");
+        assertEquals(threeLines, harness.appLines());
+    }
+
+    /** x waits for the paste of ]e, which comes after the cut. */
+    @Test
+    void aKeyTypedRightAfterBracketEWaitsForThePaste() throws IOException {
+        MousemasterHarness harness = open(List.of("aa xx", "bb yy", "cc zz", "dd ww"), 0, 1);
+        harness.keys("] e x wait-3000");
+        assertEquals(List.of("bb yy", "a xx", "cc zz", "dd ww"), harness.appLines());
+    }
+
+    @Test
+    void periodRepeatsAMoveOfALine() throws IOException {
+        MousemasterHarness harness = open(List.of("aa xx", "bb yy", "cc zz", "dd ww"), 0, 3);
+        harness.keys("] e wait-1000 . wait-1500");
+        assertEquals(List.of("bb yy", "cc zz", "aa xx", "dd ww"), harness.appLines());
+        assertEquals(middle(2, 0), harness.target());
+    }
+
     /** With four lines, the new empty line stays a gap of one block in the scan. */
     @Test
     void bracketSpaceLeavesTheTargetAtTheStartOfItsLine() throws IOException {

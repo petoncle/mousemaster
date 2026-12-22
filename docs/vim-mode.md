@@ -473,8 +473,9 @@ cuts its own text, so the clipboard gets the exact text of the app. `p` pastes i
 | `J` | Join the next line to this line, with one space between them. |
 | `gJ` | Join the next line as it is, with no space. |
 | `]` then `Space` / `[` then `Space` | Add an empty line below / above. |
+| `]` then `e` / `[` then `e` | Move the line below the next line / above the line before. The clipboard gets the cut line. |
 
-A count before `r` or `J` has no effect.
+A count before `r`, `J`, `]e` or `[e` has no effect.
 After a line that ends with blanks, `J` adds one more blank: the screen does not show the
 blanks at the end of a line.
 
