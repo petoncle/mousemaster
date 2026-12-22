@@ -495,20 +495,18 @@ opens the Start menu. To prevent this, eat the key while the combo can still com
 
 ```properties
 key-alias.alt=leftalt rightalt
-key-alias.altkey=enter alt
 idle-mode.to.hint-mode=_{alt} +enter
 idle-mode.noop.eatleftalt=+leftalt {+rightalt?} +enter
 idle-mode.noop.eatrightalt=+rightalt {+leftalt?} +enter
-idle-mode.macro.pressleftalt=_{leftalt} #!altkey -> +leftalt
-idle-mode.macro.pressrightalt=_{rightalt} #!altkey -> +rightalt
+idle-mode.macro.pressleftalt=_{leftalt} #unhandledkey -> +leftalt
+idle-mode.macro.pressrightalt=_{rightalt} #unhandledkey -> +rightalt
 ```
 
 - Each `noop` eats the press of Alt while `enter` can still come. Another key, a button of the
   mouse or the release of Alt ends the combo. The app then gets Alt first: `Alt+Tab` still
   switches windows, and a tap still puts the focus on the menu bar.
-- `altkey` has the keys that the mode uses with Alt, and the Alt keys. After `Alt+Enter`, the app
-  does not have Alt. If you still hold Alt, a macro gives it to the app just before any other
-  key.
+- After `Alt+Enter`, the app does not have Alt. If you still hold Alt, a macro gives it to the
+  app just before an [unhandled key](#the-press-of-an-unhandled-key-unhandledkey).
 
 ### App preconditions
 
