@@ -35,6 +35,8 @@ public final class TextLineFinder {
     private static final int minimumPaneHeight = 12;
     private static final double minimumInnerComponentHeightPercent = 0.1;
     private static final int minimumPaneAspectRatio = 2;
+    /** Ink this close to the background color is the edge of a fill, not a letter. */
+    private static final int maximumEdgeInkColorDifference = 8;
     private static final int minimumPaneToInnerComponentHeightRatio = 2;
     private static final double minimumPaneEnclosedPercent = 0.15;
     /** The ink detector marks one row where a background meets the background under it. */
@@ -491,14 +493,25 @@ public final class TextLineFinder {
                                                                innerComponent.height())
                                    .min()
                                    .getAsInt();
-        if (component.height() >=
-            minimumPaneToInnerComponentHeightRatio * tallestInnerComponentHeight ||
-            lowestInnerComponentTop >= highestInnerComponentBottom)
-            return List.of();
         DesktopCapture capture =
                 new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
         int fillColor = medianColor(component);
         int backgroundColor = TextBlock.medianColor(TextBlock.edgeColors(capture, component));
+        int fillTop = component.y();
+        while (fillTop < component.y() + component.height() &&
+               !isFillRow(component, fillTop, capture, fillColor, backgroundColor))
+            fillTop++;
+        int fillBottom = component.y() + component.height();
+        while (fillBottom > fillTop &&
+               !isFillRow(component, fillBottom - 1, capture, fillColor, backgroundColor))
+            fillBottom--;
+        List<Rectangle> outsidePieces =
+                piecesOutsideFill(component, fillTop, fillBottom, capture, backgroundColor,
+                        sortedComponents);
+        if (component.height() >=
+            minimumPaneToInnerComponentHeightRatio * tallestInnerComponentHeight ||
+            lowestInnerComponentTop >= highestInnerComponentBottom)
+            return outsidePieces;
         int componentWords = Dilation.words(component.width());
         long[] pieceInk = new long[componentWords * component.height()];
         for (int y = 0; y < component.height(); y++)
@@ -525,7 +538,109 @@ public final class TextLineFinder {
                 isGlyphPiece(piece, sortedComponents))
                 touchingPieces.add(piece);
         }
+        touchingPieces.addAll(outsidePieces);
         return touchingPieces;
+    }
+
+    private boolean isFillRow(Rectangle component, int y, DesktopCapture capture, int fillColor,
+                              int backgroundColor) {
+        int fillPixelCount = 0;
+        for (int x = component.x(); x < component.x() + component.width(); x++) {
+            int color = TextBlock.color(capture, x, y);
+            if (TextBlock.colorDifference(color, fillColor) <
+                TextBlock.colorDifference(color, backgroundColor))
+                fillPixelCount++;
+        }
+        return fillPixelCount * 2 >= component.width();
+    }
+
+    /** The pixels connect by their 8 neighbors, as in ConnectedComponentFinder. */
+    private boolean[] ownInk(Rectangle component) {
+        int componentWidth = component.width(), componentHeight = component.height();
+        int[] seedByPixel = new int[componentWidth * componentHeight];
+        int[] stack = new int[componentWidth * componentHeight];
+        int ownSeed = 0;
+        for (int seed = 1; seed <= componentWidth && ownSeed == 0; seed++) {
+            if (seedByPixel[seed - 1] != 0 ||
+                !Dilation.isSet(ink, words, component.x() + seed - 1, component.y()))
+                continue;
+            seedByPixel[seed - 1] = seed;
+            stack[0] = seed - 1;
+            int stackSize = 1, left = seed - 1, right = seed - 1, bottom = 0;
+            while (stackSize > 0) {
+                int pixel = stack[--stackSize];
+                int x = pixel % componentWidth, y = pixel / componentWidth;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+                bottom = Math.max(bottom, y);
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = x + dx, ny = y + dy;
+                        if (nx < 0 || ny < 0 || nx >= componentWidth || ny >= componentHeight ||
+                            seedByPixel[ny * componentWidth + nx] != 0 ||
+                            !Dilation.isSet(ink, words, component.x() + nx, component.y() + ny))
+                            continue;
+                        seedByPixel[ny * componentWidth + nx] = seed;
+                        stack[stackSize++] = ny * componentWidth + nx;
+                    }
+            }
+            if (left == 0 && right == componentWidth - 1 && bottom == componentHeight - 1)
+                ownSeed = seed;
+        }
+        boolean[] own = new boolean[componentWidth * componentHeight];
+        for (int pixel = 0; pixel < own.length; pixel++)
+            own[pixel] = seedByPixel[pixel] == ownSeed;
+        return own;
+    }
+
+    private boolean hasInkOutsideRows(Rectangle component, int top, int bottom) {
+        for (int y = component.y(); y < component.y() + component.height(); y++) {
+            if (y >= top && y < bottom)
+                continue;
+            for (int x = component.x(); x < component.x() + component.width(); x++)
+                if (Dilation.isSet(ink, words, x, y))
+                    return true;
+        }
+        return false;
+    }
+
+    /** Letters of the next row that touch the fill: the ink above and below its rows. */
+    private List<Rectangle> piecesOutsideFill(Rectangle component, int fillTop, int fillBottom,
+                                              DesktopCapture capture, int backgroundColor,
+                                              List<Rectangle> sortedComponents) {
+        if (fillTop >= fillBottom ||
+            !hasInkOutsideRows(component, fillTop - backgroundEdgeRowCount,
+                    fillBottom + backgroundEdgeRowCount))
+            return List.of();
+        int componentWords = Dilation.words(component.width());
+        long[] outsideInk = new long[componentWords * component.height()];
+        boolean[] own = ownInk(component);
+        for (int y = 0; y < component.height(); y++) {
+            int captureY = component.y() + y;
+            if (captureY >= fillTop - backgroundEdgeRowCount &&
+                captureY < fillBottom + backgroundEdgeRowCount)
+                continue;
+            for (int x = 0; x < component.width(); x++) {
+                int color = TextBlock.color(capture, component.x() + x, captureY);
+                if (own[y * component.width() + x] &&
+                    TextBlock.colorDifference(color, backgroundColor) >
+                    maximumEdgeInkColorDifference)
+                    Dilation.set(outsideInk, componentWords, x, y);
+            }
+        }
+        List<Rectangle> outsidePieces = new ArrayList<>();
+        for (Rectangle pieceComponent : ConnectedComponentFinder.boundingBoxes(outsideInk,
+                component.width(), component.height(), 1)) {
+            Rectangle piece = new Rectangle(component.x() + pieceComponent.x(),
+                    component.y() + pieceComponent.y(), pieceComponent.width(),
+                    pieceComponent.height());
+            if (isGlyphPiece(piece, sortedComponents) &&
+                sortedComponents.stream().noneMatch(other -> other != component &&
+                                                             !other.contains(component) &&
+                                                             other.intersection(piece).area() > 0))
+                outsidePieces.add(piece);
+        }
+        return outsidePieces;
     }
 
     private int medianColor(Rectangle rectangle) {

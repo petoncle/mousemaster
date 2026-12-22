@@ -488,6 +488,42 @@ class TextLineFinderTest {
         assertEquals(List.of(new Rectangle(20, 26, 170, 18)), linesFromTop());
     }
 
+    @Test
+    void aRowJustUnderAHighlightIsALineOfItsOwn() {
+        highlight(10, 10, 150, 22);
+        for (int x = 20; x <= 68; x += 12)
+            letter(x, 16, 10, 10);
+        for (int x = 20; x <= 92; x += 12)
+            letter(x, 34, 10, 10);
+        assertEquals(List.of(new Rectangle(20, 16, 58, 10), new Rectangle(20, 34, 82, 10)),
+                linesFromTop());
+    }
+
+    @Test
+    void aRowJustUnderATallHighlightIsALineOfItsOwn() {
+        highlight(10, 10, 150, 26);
+        for (int x = 20; x <= 68; x += 12)
+            letter(x, 18, 10, 10);
+        for (int x = 20; x <= 92; x += 12)
+            letter(x, 38, 10, 10);
+        assertEquals(List.of(new Rectangle(20, 18, 58, 10), new Rectangle(20, 38, 82, 10)),
+                linesFromTop());
+    }
+
+    @Test
+    void aRowJustUnderAHighlightWithADotInItsCornerIsALineOfItsOwn() {
+        highlight(10, 18, 150, 20);
+        for (int row = 0; row < 8; row++)
+            highlight(18 - row, 10 + row, 134 + 2 * row, 1);
+        fill(10, 9, 2, 2);
+        for (int x = 20; x <= 68; x += 12)
+            letter(x, 22, 10, 10);
+        for (int x = 20; x <= 92; x += 12)
+            letter(x, 40, 10, 10);
+        assertEquals(List.of(new Rectangle(20, 22, 58, 10), new Rectangle(20, 40, 82, 10)),
+                linesFromTop());
+    }
+
     private List<Rectangle> signs() {
         List<Rectangle> signRectangles = new ArrayList<>();
         TextLineFinder.lines(rgb, width, height, signRectangles, new ArrayList<>());
