@@ -329,6 +329,78 @@ class OnnxTextRecognizerTest {
         assertTrue(words.contains("Прозорец") && words.contains("Stærð"), words.toString());
     }
 
+    /** Czech in Georgia, Norwegian in Verdana and Turkish in Calibri at 11 px. */
+    @Test
+    void aSureLatinLineTakesTheSurerAccurateRead() throws IOException {
+        List<String> words = words("sure-latin", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("název", "tilgjengelige", "yüklü")), words.toString());
+    }
+
+    /** Russian dates at 100%: the script model gives a date to Arabic, whose model reads none. */
+    @Test
+    void aWordThatTheModelOfAnotherScriptRefusesIsLatin() throws IOException {
+        assertTrue(words("russian-dates", 1, OcrEngine.FAST).containsAll(
+                List.of("с", "27.07.2026", "по", "31.12.2026")));
+    }
+
+    /** Arial at 14 px: the FAST model reads the second dot as a hyphen. */
+    @Test
+    void anUnsureWordOfAnUnsureLineTakesTheAccurateRead() throws IOException {
+        assertEquals(List.of("4 min · 17:10 · P4"), lines("radio-times", 1, OcrEngine.FAST));
+    }
+
+    /** A Czech line in Times New Roman at 11 px after a bullet, and again before a chevron. */
+    @Test
+    void aSignThatOnlyTheAccurateModelGluesToAWordIsLeftOut() throws IOException {
+        List<String> words = words("glued-sign", 1, OcrEngine.FAST);
+        assertEquals(2, Collections.frequency(words, "Díky"), words.toString());
+        assertEquals(2, Collections.frequency(words, "jazycích"), words.toString());
+    }
+
+    /** A Korean menu bar in Malgun Gothic at 14 px. */
+    @Test
+    void anUnsureKoreanLineIsReadByTheAccurateKoreanModel() throws IOException {
+        List<String> words = words("korean-menu", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("편집", "윈도우", "즐겨찾기")), words.toString());
+    }
+
+    /** Korean menus in Malgun Gothic at 14 and 12 px. */
+    @Test
+    void anUnsureWordOfASureKoreanLineTakesTheAccurateKoreanRead() throws IOException {
+        List<String> words = words("korean-words", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("윈도우", "작업흐름")), words.toString());
+    }
+
+    /** A Persian sentence in Segoe UI at 14 px. */
+    @Test
+    void aTehMarbutaWithHamzaIsThePersianHeh() throws IOException {
+        List<String> words = words("persian-heh", 1, OcrEngine.FAST);
+        assertTrue(words.contains("نامهٔ"), words.toString());
+    }
+
+    /** English lines in Arial at 12 px and Tahoma at 11 px. */
+    @Test
+    void aStraightQuoteThatPairsWithACurlyQuoteOfItsLineIsCurly() throws IOException {
+        List<String> words = words("curly-quotes", 1, OcrEngine.FAST);
+        assertEquals(2, Collections.frequency(words, "“Meeting"), words.toString());
+        assertEquals(2, Collections.frequency(words, "notes”?"), words.toString());
+        assertTrue(words.containsAll(List.of("don’t", "it’s", "what’s")), words.toString());
+    }
+
+    /** An English sentence in Arial at 12 px, its quotation on two lines. */
+    @Test
+    void aStraightQuoteThatClosesACurlyQuoteOfTheLineBeforeIsCurly() throws IOException {
+        List<String> words = words("quote-lines", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("“Meeting", "notes”?")), words.toString());
+    }
+
+    /** A Czech line in Verdana at 13 px. */
+    @Test
+    void aStraightQuoteThatClosesALowQuoteTakesTheClosingFormOfTheCapture() throws IOException {
+        List<String> words = words("low-quotes", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("„Ověřit“", "„Opravit“")), words.toString());
+    }
+
     /** Persian sentences with Persian digits at 100%. */
     @Test
     void aPersianLineHasPersianDigits() throws IOException {

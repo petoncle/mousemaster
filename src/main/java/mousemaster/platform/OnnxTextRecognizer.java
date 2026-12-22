@@ -88,6 +88,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final int captureScriptSampleLineCount = 8;
     /** Another model reads again a line with a lower confidence. */
     private static final double minKeptConfidence = 0.9;
+    /** The ACCURATE model reads again a line under this confidence that has an unsure word. */
+    private static final double maxUnsureWordLineConfidence = 0.95;
     /** A line with a lower confidence is not text, such as an icon. A short line is more often an
      *  icon, so it needs a higher confidence. */
     private static final double minTextConfidence = 0.3, minShortTextConfidence = 0.5;
@@ -207,6 +209,12 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private record RecognitionModel(OnnxModel onnxModel, List<String> characters) {
     }
 
+    /** Null characters when the word keeps its own. */
+    private record WordReread(List<LineCharacter> characters, boolean accurateLatinLineRead) {
+    }
+
+    private static final WordReread keptWord = new WordReread(null, false);
+
     /** lookAlikeLogits has the logit at the step of each of TextContextModel.lookAlikes(text). */
     private record LineCharacter(String text, int step, float[] lookAlikeLogits,
                                  Map<Character.UnicodeScript, String> candidateLetterByScript,
@@ -253,11 +261,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
         this.openResource = openResource;
     }
 
-    /** The FAST engine reads some lines again with the ACCURATE Latin and Cyrillic model. */
+    /** The FAST engine reads some lines again with ACCURATE models. */
     public static List<String> resourcePaths(OcrEngine engine) {
         List<String> resourcePaths = new ArrayList<>();
-        resourcePaths.add(engine == OcrEngine.ACCURATE ? detectionResourcePath :
-                ScriptGroup.LATIN_CYRILLIC.modelResourcePath(OcrEngine.ACCURATE));
+        if (engine == OcrEngine.ACCURATE)
+            resourcePaths.add(detectionResourcePath);
+        else {
+            resourcePaths.add(ScriptGroup.LATIN_CYRILLIC.modelResourcePath(OcrEngine.ACCURATE));
+            resourcePaths.add(ScriptGroup.KOREAN.modelResourcePath(OcrEngine.ACCURATE));
+        }
         resourcePaths.add(scriptResourcePath);
         resourcePaths.add(contextResourcePath);
         resourcePaths.add(nastaliqResourcePath);
@@ -345,7 +357,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                 orthographyPair.secondOnlyLetters(), 0));
             int capturePersianLeaning = leaning(scriptGroupText(bestLineTexts, ScriptGroup.ARABIC),
                     persianOrUrduOnlyLetters, arabicOnlyLetters, 0);
-            List<List<String>> casedTexts = casedTexts(lineRectangles, bestLineTexts);
+            List<List<String>> casedTexts =
+                    pairedQuoteTexts(lineRectangles, bestLineTexts,
+                            casedTexts(lineRectangles, bestLineTexts));
             List<List<Word>> lines = Stream.concat(
                     IntStream.range(0, lineRectangles.size())
                              .filter(index -> bestLineTexts.get(index).confidence() >=
@@ -618,6 +632,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
         List<ScriptGroup> sampleScriptGroups =
                 !sureSampleScriptGroups.isEmpty() ? sureSampleScriptGroups :
                         sampleScriptGuesses.stream().map(ScriptGuess::scriptGroup).toList();
+        boolean koreanCapture = (languageScriptGroup != null ? List.of(languageScriptGroup) :
+                sampleScriptGroups).contains(ScriptGroup.KOREAN);
         ScriptGroup readScriptGroup = languageScriptGroup != null ? languageScriptGroup :
                 sampleScriptGroups.stream()
                                   .filter(scriptGroup -> Collections.frequency(sampleScriptGroups,
@@ -635,9 +651,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
             ScriptGuess scriptGuess = languageScriptGroup != null || readScriptGroup == null ?
                     new ScriptGuess(lineText.scriptGroup(), true) :
                     index < sampleScriptGuesses.size() ? sampleScriptGuesses.get(index) :
-                    scriptGuess(input(capture, line, model(scriptResourcePath, false)), arrayPool);
-            return surerLineText(capture, line, pixels, lineText, scriptGuess, arrayPool,
-                    lineTextByKey);
+                    scriptGuess(input(capture, line, model(scriptResourcePath, false), 1, 0),
+                            arrayPool);
+            return surerLineText(capture, line, pixels, lineText, scriptGuess, koreanCapture,
+                    arrayPool, lineTextByKey);
         });
         // The models of the other script groups read the Latin letters too.
         if (languageScriptGroup != null || readScriptGroup != ScriptGroup.LATIN_CYRILLIC)
@@ -715,7 +732,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
      */
     private LineText surerLineText(DesktopCapture capture, Rectangle line, byte[] pixels,
                                    LineText lineText, ScriptGuess scriptGuess,
-                                   ArrayPool arrayPool, Map<LineKey, LineText> lineTextByKey) {
+                                   boolean koreanCapture, ArrayPool arrayPool,
+                                   Map<LineKey, LineText> lineTextByKey) {
         LineText surerLineText = lineText;
         if (scriptGuess.scriptGroup() != lineText.scriptGroup() && scriptGuess.hasText()) {
             LineText guessedLineText = readLine(capture, line, pixels, scriptGuess.scriptGroup(),
@@ -736,11 +754,20 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 }
             }
         }
-        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC)
+        if (lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC) {
+            LineText accurateLineText = readLine(capture, line, pixels,
+                    ScriptGroup.LATIN_CYRILLIC, OcrEngine.ACCURATE, arrayPool, lineTextByKey);
+            if (accurateLineText.confidence() > surerLineText.confidence())
+                surerLineText = accurateLineText;
+        }
+        if (!koreanCapture || surerLineText.scriptGroup() != ScriptGroup.KOREAN)
             return surerLineText;
-        LineText accurateLineText = readLine(capture, line, pixels, ScriptGroup.LATIN_CYRILLIC,
+        LineText accurateLineText = readLine(capture, line, pixels, ScriptGroup.KOREAN,
                 OcrEngine.ACCURATE, arrayPool, lineTextByKey);
-        return accurateLineText.confidence() > surerLineText.confidence() ? accurateLineText :
+        // The ACCURATE Korean model reads pictures with a lower confidence.
+        return accurateLineText.scriptGroup() == ScriptGroup.KOREAN &&
+               accurateLineText.confidence() >= minKeptConfidence &&
+               accurateLineText.confidence() > surerLineText.confidence() ? accurateLineText :
                 surerLineText;
     }
 
@@ -1190,13 +1217,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return letterScripts;
     }
 
-    private static Tensor input(DesktopCapture capture, Rectangle line, OnnxModel model) {
-        return input(capture, line, model, 1, 0);
-    }
-
-    /** The line scaled to the input height of the model and widthFactor times its width, between
-     *  padColumnCount columns of its background color. Zeros fill the columns up to a multiple of
-     *  32, as in the training of the models. */
+    /** The line scaled to the input height of the model. Zeros fill the columns up to a multiple
+     *  of 32, as in the training of the models. */
     private static Tensor input(DesktopCapture capture, Rectangle line, OnnxModel model,
                                 int widthFactor, int padColumnCount) {
         int height = model.inputShape()[2], width = readWidth(line, height, widthFactor);
@@ -1294,7 +1316,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     arrayPool, lineTextByKey);
             return isEmptyOrSure(signText) ? signText :
                     surerLineText(capture, sign, pixels, signText,
-                            new ScriptGuess(scriptGroup, true), arrayPool, lineTextByKey);
+                            new ScriptGuess(scriptGroup, true), false, arrayPool, lineTextByKey);
         });
         List<List<Word>> signWords = new ArrayList<>();
         for (int index = 0; index < signRectangles.size(); index++) {
@@ -1369,7 +1391,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                             Map<LineKey, LineText> lineTextByKey,
                                             Map<LineKey, ScriptGuess> scriptGuessByWordKey) {
         List<LineCharacter> characters = lineText.characters();
-        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC || characters.size() < 2 ||
+        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC &&
+            lineText.scriptGroup() != ScriptGroup.KOREAN || characters.size() < 2 ||
             lineText.confidence() < minKeptConfidence)
             return lineText;
         List<Integer> stepGaps = new ArrayList<>();
@@ -1381,7 +1404,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 minUnreadInkToCharacterPitchRatio * stepGaps.get(stepGaps.size() / 2);
         int lastStep = (int) (line.width() / lineText.stepWidth());
         List<LineCharacter> result = new ArrayList<>();
-        boolean replaced = false;
+        boolean replaced = false, otherScriptGroupWord = false, accurateLatinLineRead = false;
         int wordStartCharacterIndex = 0;
         for (int characterIndex = 0; characterIndex <= characters.size(); characterIndex++) {
             if (characterIndex < characters.size() &&
@@ -1395,23 +1418,76 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     characters.get(characterIndex).step();
             // The Latin and Cyrillic model reads no letter or an unsure one in a word such as 深圳.
             // The FAST model can be sure of a period for the comma of 233,882.
-            List<LineCharacter> surerWordCharacters =
-                    wordCharacters.stream().allMatch(character ->
-                            character.probability() >= minKeptConfidence) &&
-                    !hasDigitSeparator(wordCharacters) &&
-                    !hasUnreadInk(capture, line, lineText, wordCharacters, fromStep, toStep,
-                            minUnreadStepCount) ? null :
-                            surerWordCharacters(capture, line, lineText, wordCharacters,
-                                    fromStep, toStep, engine, arrayPool, lineTextByKey,
-                                    scriptGuessByWordKey);
+            boolean unsureWord =
+                    wordCharacters.stream().anyMatch(character ->
+                            character.probability() < minKeptConfidence) ||
+                    hasDigitSeparator(wordCharacters) ||
+                    hasUnreadInk(capture, line, lineText, wordCharacters, fromStep, toStep,
+                            minUnreadStepCount);
+            WordReread wordReread = unsureWord ?
+                    wordReread(capture, line, lineText, wordCharacters, fromStep, toStep,
+                            engine, arrayPool, lineTextByKey, scriptGuessByWordKey) : keptWord;
+            List<LineCharacter> surerWordCharacters = wordReread.characters();
+            accurateLatinLineRead |= wordReread.accurateLatinLineRead() ||
+                                     engine == OcrEngine.FAST && unsureWord &&
+                                     lineText.confidence() < maxUnsureWordLineConfidence;
             result.addAll(surerWordCharacters == null ? wordCharacters : surerWordCharacters);
             replaced |= surerWordCharacters != null;
+            otherScriptGroupWord |= surerWordCharacters != null && surerWordCharacters.stream()
+                    .anyMatch(character -> Character.isLetter(character.text().codePointAt(0)) &&
+                            !ScriptGroup.LATIN_CYRILLIC.letterScripts.contains(
+                                    letterScript(character.text())));
             if (characterIndex < characters.size())
                 result.add(characters.get(characterIndex));
             wordStartCharacterIndex = characterIndex + 1;
         }
+        LineText accurateLineText = !accurateLatinLineRead || otherScriptGroupWord ||
+                                    lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC ? null :
+                readLine(capture, line, pixels(capture, line), ScriptGroup.LATIN_CYRILLIC,
+                        OcrEngine.ACCURATE, arrayPool, lineTextByKey);
+        // The FAST model misreads some letters that it is sure of.
+        if (accurateLineText != null && accurateLineText.confidence() > lineText.confidence())
+            return withoutGluedSigns(withoutGapUnderscores(capture, line, accurateLineText),
+                    lineText);
         return replaced ? new LineText(lineText.scriptGroup(), lineText.engine(), result,
                 lineText.stepWidth(), lineText.confidence()) : lineText;
+    }
+
+    /** The ACCURATE model reads some icons beside a word as a sign glued to it, such as ▼ or ©. */
+    private static LineText withoutGluedSigns(LineText accurateLineText, LineText fastLineText) {
+        List<String> fastText = fastLineText.text();
+        List<LineCharacter> keptCharacters = new ArrayList<>();
+        for (int index = 0; index < accurateLineText.characters().size(); index++) {
+            String character = accurateLineText.characters().get(index).text();
+            if (!isSymbolOrBullet(character) ||
+                !isGluedSign(accurateLineText.text(), index) ||
+                IntStream.range(0, fastText.size())
+                         .anyMatch(fastIndex -> fastText.get(fastIndex).equals(character) &&
+                                                isGluedSign(fastText, fastIndex)))
+                keptCharacters.add(accurateLineText.characters().get(index));
+        }
+        return new LineText(accurateLineText.scriptGroup(), accurateLineText.engine(),
+                keptCharacters, accurateLineText.stepWidth(), accurateLineText.confidence());
+    }
+
+    private static boolean isGluedSign(List<String> text, int index) {
+        boolean wordStart = index == 0 || text.get(index - 1).isBlank();
+        boolean wordEnd = index + 1 == text.size() || text.get(index + 1).isBlank();
+        return wordStart && !wordEnd &&
+               Character.isLetterOrDigit(text.get(index + 1).codePointAt(0)) ||
+               wordEnd && !wordStart &&
+               Character.isLetterOrDigit(text.get(index - 1).codePointAt(0));
+    }
+
+    private static boolean isSymbolOrBullet(String character) {
+        int type = Character.getType(character.codePointAt(0));
+        return character.equals("•") || type == Character.MATH_SYMBOL ||
+               type == Character.CURRENCY_SYMBOL || type == Character.MODIFIER_SYMBOL ||
+               type == Character.OTHER_SYMBOL;
+    }
+
+    private static boolean isLetterOrDigit(String character) {
+        return Character.isLetterOrDigit(character.codePointAt(0));
     }
 
     /** A period or a comma between two digits. */
@@ -1457,15 +1533,11 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return false;
     }
 
-    /** Null if the word keeps its characters. */
-    private List<LineCharacter> surerWordCharacters(DesktopCapture capture,
-                                                    Rectangle line, LineText lineText,
-                                                    List<LineCharacter> wordCharacters,
-                                                    int fromStep, int toStep,
-                                                    OcrEngine engine, ArrayPool arrayPool,
-                                                    Map<LineKey, LineText> lineTextByKey,
-                                                    Map<LineKey, ScriptGuess>
-                                                            scriptGuessByWordKey) {
+    private WordReread wordReread(DesktopCapture capture, Rectangle line, LineText lineText,
+                                  List<LineCharacter> wordCharacters, int fromStep, int toStep,
+                                  OcrEngine engine, ArrayPool arrayPool,
+                                  Map<LineKey, LineText> lineTextByKey,
+                                  Map<LineKey, ScriptGuess> scriptGuessByWordKey) {
         double margin = wordMarginToLineHeightRatio * line.height();
         int left = (int) Math.max(0, fromStep < 0 ? line.x() - margin :
                 line.x() + (fromStep + 0.5) * lineText.stepWidth());
@@ -1473,7 +1545,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 Math.ceil(line.x() + (toStep + 0.5) * lineText.stepWidth() +
                           (toStep * lineText.stepWidth() >= line.width() ? margin : 0)));
         if (right - left < line.height())
-            return null;
+            return keptWord;
         Rectangle wordRectangle = new Rectangle(left, line.y(), right - left, line.height());
         byte[] wordPixels = pixels(capture, wordRectangle);
         LineKey wordKey = new LineKey(wordRectangle.width(), 1, engine, null, wordPixels);
@@ -1481,18 +1553,22 @@ public class OnnxTextRecognizer implements TextRecognizer {
         if (scriptGuess == null)
             scriptGuess = lastScriptGuessByWordKey.get(wordKey);
         if (scriptGuess == null)
-            scriptGuess = scriptGuess(
-                    input(capture, wordRectangle, model(scriptResourcePath, false)), arrayPool);
+            scriptGuess = scriptGuess(input(capture, wordRectangle,
+                    model(scriptResourcePath, false), 1, 0), arrayPool);
         scriptGuessByWordKey.put(wordKey, scriptGuess);
         if (!scriptGuess.hasText())
-            return null;
-        if (scriptGuess.scriptGroup() == ScriptGroup.LATIN_CYRILLIC)
-            return engine == OcrEngine.FAST ? accurateWordCharacters(capture, line, lineText,
-                    wordCharacters, left, right, arrayPool, lineTextByKey) : null;
+            return keptWord;
+        if (scriptGuess.scriptGroup() == ScriptGroup.LATIN_CYRILLIC ||
+            scriptGuess.scriptGroup() == ScriptGroup.KOREAN &&
+            lineText.scriptGroup() == ScriptGroup.KOREAN)
+            return engine != OcrEngine.FAST ? keptWord : new WordReread(
+                    accurateWordCharacters(capture, line, lineText, wordCharacters, left, right,
+                            scriptGuess.scriptGroup(), arrayPool, lineTextByKey),
+                    scriptGuess.scriptGroup() == ScriptGroup.LATIN_CYRILLIC);
         LineText wordLineText = readLine(capture, wordRectangle, wordPixels,
                 scriptGuess.scriptGroup(), engine, arrayPool, lineTextByKey);
         if (wordLineText.scriptGroup() == lineText.scriptGroup())
-            return null;
+            return keptWord;
         List<LineCharacter> wordLineTextLetters =
                 wordLineText.characters()
                             .stream()
@@ -1510,7 +1586,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
         if (2 * groupLetterCount <= wordLineTextLetters.size() ||
             letterAndDigitConfidence(wordLineText.characters()) <=
             letterAndDigitConfidence(wordCharacters))
-            return null;
+            // Then the word is Latin: the line takes the ACCURATE Latin read.
+            return new WordReread(null, engine == OcrEngine.FAST);
         List<LineCharacter> characters = new ArrayList<>();
         for (LineCharacter character : wordLineText.characters()) {
             double centerX = left + (character.step() + 0.5) * wordLineText.stepWidth();
@@ -1518,7 +1595,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     (int) ((centerX - line.x()) / lineText.stepWidth()), new float[0],
                     Map.of(), character.probability()));
         }
-        return characters;
+        return new WordReread(characters, false);
     }
 
     /**
@@ -1529,10 +1606,11 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private List<LineCharacter> accurateWordCharacters(DesktopCapture capture, Rectangle line,
                                                        LineText lineText,
                                                        List<LineCharacter> wordCharacters,
-                                                       int left, int right, ArrayPool arrayPool,
+                                                       int left, int right,
+                                                       ScriptGroup scriptGroup, ArrayPool arrayPool,
                                                        Map<LineKey, LineText> lineTextByKey) {
         LineText accurateLineText = withoutGapUnderscores(capture, line, readLine(capture, line,
-                pixels(capture, line), ScriptGroup.LATIN_CYRILLIC, OcrEngine.ACCURATE, arrayPool,
+                pixels(capture, line), scriptGroup, OcrEngine.ACCURATE, arrayPool,
                 lineTextByKey));
         List<LineCharacter> characters = new ArrayList<>();
         for (LineCharacter character : accurateLineText.characters()) {
@@ -1864,6 +1942,70 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return casedTexts;
     }
 
+    /** The models read some curly quotes of small text as straight ones. */
+    private static List<List<String>> pairedQuoteTexts(List<Rectangle> lines,
+                                                       List<LineText> lineTexts,
+                                                       List<List<String>> texts) {
+        int sixClosingCount = 0, nineClosingCount = 0;
+        for (List<String> text : texts)
+            for (int index = 1; index < text.size(); index++)
+                if (Character.isLetterOrDigit(text.get(index - 1).codePointAt(0)) ||
+                    ".,!?…".contains(text.get(index - 1))) {
+                    sixClosingCount += text.get(index).equals("“") ? 1 : 0;
+                    nineClosingCount += text.get(index).equals("”") ? 1 : 0;
+                }
+        String lowOpeningClosing = sixClosingCount > nineClosingCount ? "“" : "”";
+        List<List<String>> pairedQuoteTexts = new ArrayList<>();
+        for (List<String> text : texts)
+            pairedQuoteTexts.add(new ArrayList<>(text));
+        List<Integer> readingOrder = IntStream.range(0, lines.size()).boxed().sorted(
+                Comparator.comparingInt((Integer index) -> lines.get(index).y() +
+                                                           lines.get(index).height() / 2)
+                          .thenComparingInt(index -> lines.get(index).x())).toList();
+        // A quotation can go on in the next line.
+        String opening = null;
+        for (int lineIndex : readingOrder) {
+            List<String> text = pairedQuoteTexts.get(lineIndex);
+            if (lineTexts.get(lineIndex).scriptGroup() == ScriptGroup.ARABIC)
+                continue;
+            boolean curlyApostrophe = false;
+            for (int index = 1; index < text.size(); index++)
+                curlyApostrophe |= text.get(index).equals("’") &&
+                                   Character.isLetterOrDigit(text.get(index - 1).codePointAt(0));
+            for (int index = 0; index < text.size(); index++) {
+                String character = text.get(index);
+                boolean afterLetter = index > 0 &&
+                        Character.isLetterOrDigit(text.get(index - 1).codePointAt(0));
+                boolean beforeLetter = index + 1 < text.size() &&
+                        Character.isLetterOrDigit(text.get(index + 1).codePointAt(0));
+                if (character.equals("„") || character.equals("“") && !afterLetter)
+                    opening = character;
+                else if (character.equals("”") || character.equals("“"))
+                    opening = null;
+                else if (character.equals("\"")) {
+                    boolean opens = !afterLetter && beforeLetter;
+                    if (opening != null && !opens) {
+                        text.set(index, opening.equals("„") ? lowOpeningClosing : "”");
+                        opening = null;
+                    }
+                    else if (opening == null && opens &&
+                             text.subList(index + 1, text.size()).contains("”")) {
+                        text.set(index, "“");
+                        opening = "“";
+                    }
+                }
+                else if (character.equals("'") && curlyApostrophe && afterLetter)
+                    text.set(index, "’");
+            }
+        }
+        return pairedQuoteTexts;
+    }
+
+    /** A closing quote follows a letter, a digit or the punctuation at the end of a sentence. */
+    private static boolean isWordEnd(String character) {
+        return isLetterOrDigit(character) || ".,!?…".contains(character);
+    }
+
     private static List<String> wordCasedText(List<String> text) {
         List<String> casedText = new ArrayList<>(text);
         int start = 0;
@@ -1947,7 +2089,14 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     /** Inside a word, the Persian and the Arabic forms of kaf and yeh look the same, as do most
      *  digits. */
-    private static List<String> oneArabicOrthography(List<String> text, int capturePersianLeaning) {
+    private static List<String> oneArabicOrthography(List<String> readText,
+                                                     int capturePersianLeaning) {
+        List<String> text = new ArrayList<>(readText);
+        // Arabic puts no hamza over ة: a hamza before it is the Persian heh with hamza.
+        for (int index = 0; index < text.size(); index++)
+            if (text.get(index).equals("\u0629") &&
+                index > 0 && text.get(index - 1).equals("\u0654"))
+                text.set(index, "\u0647");
         int leaning = leaning(text, persianOrUrduOnlyLetters, arabicOnlyLetters,
                 capturePersianLeaning);
         List<String> result = new ArrayList<>(text);
