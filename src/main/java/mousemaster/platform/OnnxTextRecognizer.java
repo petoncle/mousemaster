@@ -78,6 +78,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final int captureScriptSampleLineCount = 8;
     /** Another model reads again a line with a lower confidence. */
     private static final double minKeptConfidence = 0.9;
+    /** A line with a lower confidence is not text, such as an icon. Most lines of one character
+     *  are icons, so they need a higher confidence. */
+    private static final double minTextConfidence = 0.3, minOneCharacterTextConfidence = 0.5;
     private static final double minLabelWidthToHeightRatio = 1.6, maxLabelWidthToHeightRatio = 6,
             maxLabelCharacterCountToWidthRatio = 1.7;
     /** Letters that look alike in Latin, Cyrillic and Greek in every font, and the digit 3, which
@@ -317,6 +320,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
             List<List<String>> casedTexts = casedTexts(lineRectangles, bestLineTexts);
             List<List<Word>> lines = Stream.concat(
                     IntStream.range(0, lineRectangles.size())
+                             .filter(index -> bestLineTexts.get(index).confidence() >=
+                                              (bestLineTexts.get(index).characters().size() == 1 ?
+                                                      minOneCharacterTextConfidence :
+                                                      minTextConfidence))
                              .mapToObj(index -> words(capture, lineRectangles.get(index),
                                      bestLineTexts.get(index), casedTexts.get(index),
                                      votingLookAlikeByScriptByLetter, captureLetterScript,

@@ -175,6 +175,17 @@ class OnnxTextRecognizerTest {
                 .count() < 10);
     }
 
+    /** GitHub at 100%. The models read an icon as a Cyrillic с and another as a Greek Θ. */
+    @Test
+    void anIconIsNotAWord() throws IOException {
+        Set<Character.UnicodeScript> iconLetterScripts =
+                Set.of(Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.GREEK);
+        assertTrue(words("github", 1, OcrEngine.FAST)
+                .stream()
+                .noneMatch(word -> word.codePoints().anyMatch(codePoint ->
+                        iconLetterScripts.contains(Character.UnicodeScript.of(codePoint)))));
+    }
+
     /** A PDF of justified text at 200%. The model reads _ in some of its wide gaps. */
     @Test
     void aWideGapBetweenWordsIsASpace() throws IOException {
