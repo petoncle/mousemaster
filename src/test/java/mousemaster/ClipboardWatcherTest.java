@@ -10,10 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ClipboardWatcherTest {
 
-    private final List<String> receivedTexts = new ArrayList<>();
+    private record ReceivedText(String text, boolean copiedByOtherApp) {
+    }
+
+    private final List<ReceivedText> receivedTexts = new ArrayList<>();
     private boolean textNeeded = true;
-    private final ClipboardWatcher watcher =
-            new ClipboardWatcher(() -> textNeeded, receivedTexts::add);
+    private final ClipboardWatcher watcher = new ClipboardWatcher(() -> textNeeded,
+            (text, copiedByOtherApp) ->
+                    receivedTexts.add(new ReceivedText(text, copiedByOtherApp)));
     private String clipboardText = "a";
     private int readCount;
 
@@ -32,7 +36,7 @@ class ClipboardWatcherTest {
         update(1, 100);
         update(1, 300);
         assertEquals(1, readCount);
-        assertEquals(List.of("a"), receivedTexts);
+        assertEquals(List.of(new ReceivedText("a", true)), receivedTexts);
     }
 
     /** An app that writes the clipboard in two steps makes two changes. */
@@ -44,7 +48,7 @@ class ClipboardWatcherTest {
         update(2, 120);
         assertEquals(0, readCount);
         update(2, 180);
-        assertEquals(List.of("b"), receivedTexts);
+        assertEquals(List.of(new ReceivedText("b", true)), receivedTexts);
     }
 
     @Test
@@ -55,7 +59,7 @@ class ClipboardWatcherTest {
         assertEquals(0, readCount);
         textNeeded = true;
         update(1, 600);
-        assertEquals(List.of("a"), receivedTexts);
+        assertEquals(List.of(new ReceivedText("a", true)), receivedTexts);
     }
 
     @Test
@@ -64,7 +68,7 @@ class ClipboardWatcherTest {
         update(1, 0);
         update(1, 500);
         assertEquals(0, readCount);
-        assertEquals(List.of("x\n"), receivedTexts);
+        assertEquals(List.of(new ReceivedText("x\n", false)), receivedTexts);
     }
 
 }

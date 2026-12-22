@@ -688,6 +688,169 @@ class EditSequenceTest {
         assertEquals("The zquick brown fox", edited(lines, 0, 4, "r esc g i z esc"));
     }
 
+    /** The app copies the text, and pastes it changed: the clipboard keeps the changed text. */
+    @Test
+    void gUAndAMotionPutTheTextInCapitals() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("g +leftshift u -leftshift i w wait-300");
+        assertEquals("The QUICK brown fox", harness.appLines().getFirst());
+        assertEquals("QUICK", harness.clipboardText());
+        assertEquals(middle(0, 4), harness.target());
+    }
+
+    @Test
+    void theCaseOperatorsChangeTheTextOfTheirMotion() throws IOException {
+        assertEquals("the quick brown fox", edited(lines, 0, 4, "g u u"));
+        assertEquals("The QUICK brown fox",
+                edited(lines, 0, 4, "g +leftshift backtick -leftshift w"));
+        assertEquals("Gur dhvpx oebja sbk", edited(lines, 0, 4, "g questionmark questionmark"));
+        assertEquals("THE QUICK BROWN FOX",
+                edited(lines, 0, 4, "g +leftshift u u -leftshift"));
+        assertEquals(lines.getFirst(), edited(lines, 0, 4,
+                "g +leftshift backtick -leftshift i +leftshift backtick -leftshift esc"));
+    }
+
+    /** The x after gUw does not wait for a conversion of the g? that Escape canceled. */
+    @Test
+    void escapeAfterACaseOperatorLeavesTheNextOneAlone() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("g questionmark esc g +leftshift u -leftshift w wait-300 x wait-300");
+        assertEquals("The UICK brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void periodRepeatsACaseChange() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("g +leftshift u -leftshift i w wait-300 w wait-100 . wait-1000");
+        assertEquals("The QUICK BROWN fox", harness.appLines().getFirst());
+    }
+
+    /** ~ goes to the character after the change, as in vim. */
+    @Test
+    void tildeChangesTheCaseOfTheCharacterThenGoesToTheNextOne() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftshift backtick -leftshift wait-300");
+        assertEquals("The Quick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 5), harness.target());
+        harness.keys("3 +leftshift backtick -leftshift wait-300");
+        assertEquals("The QUICk brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 8), harness.target());
+    }
+
+    /** As in vim: the first number of each line of the selection. */
+    @Test
+    void ctrlAInAVisualModeAddsOneToTheFirstNumberOfEachLine() throws IOException {
+        List<String> numberLines = List.of("a 1 b 2", "no number", "c 3", "d -4 e");
+        MousemasterHarness harness = open(numberLines, 0, 0);
+        harness.keys("+leftshift v -leftshift j j j +leftctrl a -leftctrl wait-300");
+        assertEquals(List.of("a 2 b 2", "no number", "c 4", "d -3 e"), harness.appLines());
+        harness = open(numberLines, 0, 4);
+        harness.keys("v j j +leftctrl x -leftctrl wait-300");
+        assertEquals(List.of("a 1 b 1", "no number", "c 2", "d -4 e"), harness.appLines());
+    }
+
+    @Test
+    void uAndCapitalUInAVisualModeChangeTheCaseOfTheSelection() throws IOException {
+        assertEquals("The QUICK brown fox", edited(lines, 0, 4, "v e +leftshift u -leftshift"));
+        assertEquals("the quick brown fox", edited(lines, 0, 4, "+leftshift v -leftshift u"));
+        assertEquals("The quICK brown fox", edited(lines, 0, 6, "v e g +leftshift u -leftshift"));
+    }
+
+    /** The number at the cursor, or after it on the line, as in vim. */
+    @Test
+    void ctrlAAndCtrlXAddOneToTheNumberAndSubtractOne() throws IOException {
+        List<String> numberLines = List.of("Total 42 items", "at 0x1f now", "no number here");
+        assertEquals("Total 43 items", edited(numberLines, 0, 0, "+leftctrl a -leftctrl"));
+        assertEquals("Total 43 items", edited(numberLines, 0, 7, "+leftctrl a -leftctrl"));
+        assertEquals("at 0x1e now", edited(numberLines, 1, 0, "+leftctrl x -leftctrl"));
+        assertEquals("no number here", edited(numberLines, 2, 0, "+leftctrl a -leftctrl"));
+        assertEquals("x -0x11 y",
+                edited(List.of("x -0x10 y", "next"), 0, 0, "+leftctrl a -leftctrl"));
+    }
+
+    /** vim puts the cursor at the line start after gUU, and on the last digit after Ctrl+A. */
+    @Test
+    void aConversionPutsTheCursorWhereVimPutsIt() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 6);
+        harness.keys("g +leftshift u u -leftshift wait-1000");
+        assertEquals(middle(0, 0), harness.target());
+        harness = open(List.of("The Quick brown fox", "jumps over the dog"), 0, 6);
+        harness.keys("g +leftshift u -leftshift i w wait-1000");
+        assertEquals("The QUICK brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 4), harness.target());
+        harness = open(List.of("Total 49 items", "next"), 0, 0);
+        harness.keys("+leftctrl a -leftctrl wait-1000");
+        assertEquals("Total 50 items", harness.appLines().getFirst());
+        assertEquals(middle(0, 7), harness.target());
+    }
+
+    @Test
+    void anEditTypedWhileAConversionWaitsForTheCopyOfTheAppWaitsForIt() throws IOException {
+        MousemasterHarness harness = openWhileGUiwWaitsForTheCopyOfTheApp();
+        harness.keys("x wait-50");
+        harness.sendLastAppCopyToClipboard();
+        harness.keys("wait-2000");
+        assertEquals("The UICK brown fox", harness.appLines().getFirst());
+        assertEquals("The UICK brown fox", edited(lines, 0, 4, "g +leftshift u -leftshift i w x"));
+    }
+
+    /** w goes to the b of brown. */
+    @Test
+    void aMotionTypedWhileAConversionWaitsForTheCopyOfTheAppWaitsForIt() throws IOException {
+        MousemasterHarness harness = openWhileGUiwWaitsForTheCopyOfTheApp();
+        harness.keys("w wait-50");
+        harness.sendLastAppCopyToClipboard();
+        harness.keys("wait-2000");
+        assertEquals("The QUICK brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 10), harness.target());
+    }
+
+    private static MousemasterHarness openWhileGUiwWaitsForTheCopyOfTheApp() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        List<String> appCopies = harness.delayAppCopies();
+        harness.keys("g +leftshift u -leftshift i w");
+        for (int turn = 0; turn < 1000 && appCopies.isEmpty(); turn++)
+            harness.keys("wait-1");
+        harness.keys("wait-20");
+        return harness;
+    }
+
+    /** The scan reads qu1ck, and the copy of the app never comes. */
+    @Test
+    void aKeyAfterTheTimeoutOfAConversionPastesNothing() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.delayAppCopies();
+        harness.setBlocks(List.of(
+                MousemasterHarness.block(0, 0, "The qu1ck brown fox", "jumps over the dog")));
+        harness.keys("+leftctrl l -leftctrl wait-300");
+        harness.keys("g +leftshift u -leftshift i w wait-900");
+        for (int turn = 0; turn < 20; turn++)
+            harness.keys("leftshift");
+        harness.keys("wait-2000");
+        assertEquals("qu1ck", harness.clipboardText());
+        assertEquals("The quick brown fox", harness.appLines().getFirst());
+        assertFalse(harness.sentMacroMoves().contains(
+                new ResolvedKeyMacroMove(Key.ofName("v"), true, MacroMoveDestination.OS)));
+    }
+
+    /** A copy of another app one second later stays as it is. */
+    @Test
+    void aConversionWithNoCopyOfTheAppChangesNothing() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"),
+                List.of(MousemasterHarness.block(0, 0, lines.toArray(String[]::new))));
+        harness.moveMouse(45, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        harness.keys("g +leftshift u -leftshift i w wait-1500");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("quick", harness.clipboardText());
+        harness.setClipboardText("later");
+        harness.keys("wait-300");
+        assertEquals("later", harness.clipboardText());
+        assertFalse(harness.sentMacroMoves().contains(
+                new ResolvedKeyMacroMove(Key.ofName("v"), true, MacroMoveDestination.OS)));
+    }
+
     @Test
     void anEditOfACharacterOnAnEmptyLineDoesNothing() throws IOException {
         List<String> gapLines = List.of("aa xx", "bb yy", "", "cc zz", "dd ww");
@@ -708,6 +871,18 @@ class EditSequenceTest {
             harness.keys(keys + " z esc wait-300");
             assertEquals(List.of("aa xx", "bb yy", "z", "cc zz", "dd ww"), harness.appLines(),
                     keys);
+        }
+    }
+
+    @Test
+    void aConversionOfAnEmptyLineDoesNothing() throws IOException {
+        List<String> gapLines = List.of("aa xx", "bb yy", "", "cc zz", "dd ww");
+        for (String keys : List.of("g +leftshift u u -leftshift", "g u u",
+                "g +leftshift backtick backtick -leftshift", "g questionmark questionmark")) {
+            MousemasterHarness harness = open(gapLines, 2, 0);
+            harness.keys(keys + " wait-1500");
+            assertEquals(gapLines, harness.appLines(), keys);
+            assertEquals("vim-mode", harness.modeName(), keys);
         }
     }
 

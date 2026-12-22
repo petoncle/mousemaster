@@ -363,6 +363,19 @@ class FieldTest {
     }
 
     /** f5 opens the text under f5, and save puts baz there: the next open of f5 gets baz. */
+    /** In other-mode, f5 converts the text that the open and the save of f5 put under f5. */
+    @Test
+    void aConversionChangesTheTextOfARegister() throws IOException {
+        MousemasterHarness harness = open("key-register.isolation=combo-completing-key",
+                "search-mode.open.key-register=+f5", "search-mode.save.key-register=+f6",
+                "other-register.text=abc 9", "other-mode.uppercase.key-register=+f5",
+                "other-mode.uppercase.other-register=+f7",
+                "other-mode.increment-number.other-register=+f8");
+        harness.keys("f5 b a z f6 f9 f5 f7 f8");
+        assertEquals("BAZ", harness.registerText("key-register", Key.ofName("f5")));
+        assertEquals("ABC 10", harness.registerText("other-register", null));
+    }
+
     @Test
     void saveOfARegisterWithComboCompletingKeyIsolationWritesUnderTheKeyOfTheOpen()
             throws IOException {

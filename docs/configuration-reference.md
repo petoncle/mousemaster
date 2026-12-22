@@ -2520,8 +2520,9 @@ the macro reaches it. A command that reads the key, as `select` does, gets the k
 the combo of the macro. `@` alone is a tap of the key that types `@`.
 
 A macro runs its moves in order: a move waits for the commands before it to end. A `nudge-wheel`,
-a `wheel-to`, a cycle that scrolls to a saved position and a `scan` end on their own. A `start-`
-command runs until its stop: the next move does not wait for it.
+a `wheel-to`, a cycle that scrolls to a saved position and a `scan` end on their own. So does a
+command that changes the text of `clipboard-register`. A `start-` command runs until its stop: the
+next move does not wait for it.
 
 A macro runs its moves up to its first `wait` as soon as its combo completes. If the same combo
 also switches the mode, the macro runs first, then the mode switches.
@@ -2715,11 +2716,23 @@ search-mode.field-range-enabled=false | _{shift} -> true
 - The built-in virtual key `isclipboardlines` is pressed while the text of the clipboard ends with
   a line break, as the text that `copy.range` copies with a `range-unit` of `line`. A macro that
   pastes with the keys of the app can then put the text on a line of its own. The text that
-  another app copies is read only in a mode whose combos use `isclipboardlines`, 100 ms after
-  the last change of the clipboard: a read during a copy can make the copy fail.
+  another app copies is read only in a mode whose combos use `isclipboardlines`, and while a
+  command waits for it. It is read 100 ms after the last change of the clipboard: a read during
+  a copy can make the copy fail.
 - When one key event runs one of these two commands and field commands, the command runs first:
   `set-copy-destination-to.search-register=+enter` and `copy.field=+enter` copy the field into
   `search-register`.
+- **`uppercase.<register>`**, **`lowercase.<register>`**, **`toggle-case.<register>`**,
+  **`rot13.<register>`**: Change the letters of the text of the register: capitals, small
+  letters, the other case, or each Latin letter 13 letters further in the alphabet.
+- **`increment-number.<register>`**, **`decrement-number.<register>`**: Add the
+  [multiplier](#multiplier), or 1, to the first number of each line of the text, or subtract it.
+  A number is decimal, or hexadecimal after `0x` and binary after `0b`. Its digits keep their
+  count when it starts with a zero. Without a number, the command fails.
+- With `clipboard-register`, these commands change the text that another app copies after the
+  last command that copies into the clipboard. They wait for that text one second at most, and
+  fail without it. A macro runs a copy command, such as `copy.range`, then the copy keys of the
+  app, the command and the paste keys. The clipboard keeps the new text.
 - **`undo.field`**, **`redo.field`**: Go one step back or forward in the changes of the text.
   Each command that changes the text is a step, and the writes that come one after the other are
   one step. The field keeps its last 100 steps.

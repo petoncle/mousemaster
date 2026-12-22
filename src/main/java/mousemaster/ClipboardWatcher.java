@@ -3,26 +3,25 @@ package mousemaster;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Reads the text of the clipboard after a change, only when the combos need it, and only once
- * the clipboard has not changed for a while: a copy fails in an app that writes the clipboard
- * in two steps when another app reads it between them.
+ * Reads the text of the clipboard after a change, only when the combos or a command need it, and
+ * only once the clipboard has not changed for a while: a copy fails in an app that writes the
+ * clipboard in two steps when another app reads it between them.
  */
 public class ClipboardWatcher {
 
     private static final Duration stillDuration = Duration.ofMillis(100);
 
     private final BooleanSupplier textNeeded;
-    private final Consumer<String> textListener;
+    private final ClipboardListener listener;
     private long changeCount = -1;
     private Instant unreadChangeTime;
 
-    public ClipboardWatcher(BooleanSupplier textNeeded, Consumer<String> textListener) {
+    public ClipboardWatcher(BooleanSupplier textNeeded, ClipboardListener listener) {
         this.textNeeded = textNeeded;
-        this.textListener = textListener;
+        this.listener = listener;
     }
 
     /** changeCount goes up at each change of the clipboard. */
@@ -34,7 +33,7 @@ public class ClipboardWatcher {
         if (unreadChangeTime != null && !now.isBefore(unreadChangeTime.plus(stillDuration)) &&
             textNeeded.getAsBoolean()) {
             unreadChangeTime = null;
-            textListener.accept(clipboardText.get());
+            listener.clipboardChanged(clipboardText.get(), true);
         }
     }
 
@@ -42,7 +41,7 @@ public class ClipboardWatcher {
     public void textCopiedByCommand(long changeCount, String text) {
         this.changeCount = changeCount;
         unreadChangeTime = null;
-        textListener.accept(text);
+        listener.clipboardChanged(text, false);
     }
 
 }

@@ -77,7 +77,7 @@ characters, `3` lines, or `3x4` lines and columns. The bar can also ask you to d
 | The bar shows | What to do |
 |---|---|
 | `COMMAND` | Finish the field or supply the next key for `f`, `t` or `Ctrl+W`. |
-| `PENDING` | Finish the move for `y`, `d`, `c` or `gs`. The target has an outline. |
+| `PENDING` | Finish the move for `y`, `d`, `c`, `gs` or `gU`. The target has an outline. |
 | `scanning…` | Wait for the target. A card appears after two seconds. |
 | `not found` | Press `Backspace` to shorten the text. |
 | `found no text` | The text of the previous scan stays, if there is one. Press `Ctrl+L` when the text appears. |
@@ -478,6 +478,20 @@ A count before `r` or `J` has no effect.
 After a line that ends with blanks, `J` adds one more blank: the screen does not show the
 blanks at the end of a line.
 
+### Change the case or a number
+
+| Keys | What happens |
+|---|---|
+| `gU` / `gu` then a move | Put the text in capitals / small letters. `gUiw` changes a word. |
+| `g~` then a move | Change the case of each letter. |
+| `g?` then a move | Move each letter 13 letters further in the alphabet (rot13). |
+| `gUU`, `guu`, `g~~` or `g??` | Do the same to the whole line. |
+| `~` | Change the case of the target character, then go to the next one. `3~` changes three. |
+| `Ctrl+A` / `Ctrl+X` | Add 1 to / subtract 1 from the number at the target, or the next one on the line. |
+
+The app copies the text, the copy changes, and the app pastes it. The clipboard then has the
+changed text. A count before `Ctrl+A` or `Ctrl+X` has no effect.
+
 ### Edit a selection
 
 | Keys in a selection | What happens |
@@ -485,6 +499,8 @@ blanks at the end of a line.
 | `d`, `x` or `Del` / `c` | Cut / change the selection. |
 | `X` or `D` / `C`, `S` or `R` | Cut / change its full lines. |
 | `p` or `P` | Replace the selection with the clipboard. Copied lines get lines of their own. The clipboard keeps its text. |
+| `U` / `u` / `~` / `g?` | Change the selection as `gU`, `gu`, `g~` and `g?` do. The `g` keys also work. |
+| `Ctrl+A` / `Ctrl+X` | Add 1 to / subtract 1 from the first number of each line of the selection. |
 
 These keys do nothing in a rectangle (`Ctrl+V`).
 
@@ -503,8 +519,8 @@ you pasted, or to the first pasted line.
 
 ### Repeat an edit
 
-**Press `.` in `NORMAL` to repeat the last edit,** as an insert, `dw` or `p`. `.` types its keys
-again, with the text you typed in `INSERT`. `3.` repeats it three times.
+**Press `.` in `NORMAL` to repeat the last edit,** as an insert, `dw`, `p` or `gUiw`. `.` types its
+keys again, with the text you typed in `INSERT`. `3.` repeats it three times.
 
 ## Record and replay keys
 

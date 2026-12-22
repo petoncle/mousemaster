@@ -5407,6 +5407,18 @@ public class ConfigurationParser {
                     argument != null && isRegisterName(argument) ? new SaveRegister(argument) :
                     new SavePosition(checkedPositionHistoryName(propertyName, argument));
             case "open" -> new OpenRegister(checkedRegisterName(propertyName, argument));
+            case "uppercase" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.UPPERCASE);
+            case "lowercase" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.LOWERCASE);
+            case "toggle-case" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.TOGGLE_CASE);
+            case "rot13" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.ROT13);
+            case "increment-number" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.INCREMENT_NUMBER);
+            case "decrement-number" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.DECREMENT_NUMBER);
             case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
@@ -6442,7 +6454,8 @@ public class ConfigurationParser {
                 "cycle-previous-completion", "start", "stop", "scan",
                 "write", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
-                "complete", "open", "set-copy-destination-to",
+                "complete", "open", "uppercase", "lowercase", "toggle-case", "rot13",
+                "increment-number", "decrement-number", "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",
                 "replay", "exit", "restart", "noop", "set-variable", "unset-variable",

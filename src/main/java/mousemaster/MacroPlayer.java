@@ -531,13 +531,10 @@ public class MacroPlayer {
         }
     }
 
-    /**
-     * A nudge of the wheel and a scan end on their own, and a position cycle or a wheel-to that
-     * waits for them goes on at their end. A move, a press and a wheel run until a stop: a macro
-     * does not wait for them.
-     */
+    /** A move, a press and a wheel run until a stop: a macro does not wait for them. */
     private boolean commandsRunning() {
-        return hintManager.wheelNudging() || hintManager.waitingForUiElements();
+        return hintManager.wheelNudging() || hintManager.waitingForUiElements() ||
+               hintManager.convertingClipboard();
     }
 
     private boolean isMousemasterKeyMove(ResolvedMacroMove move) {

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class KeyboardManager {
+public class KeyboardManager implements ClipboardListener {
 
     private static final Logger logger = LoggerFactory.getLogger(KeyboardManager.class);
 
@@ -99,12 +99,15 @@ public class KeyboardManager {
         this.macroOutputParser = macroOutputParser;
     }
 
-    public void clipboardChanged(String clipboardText) {
+    @Override
+    public void clipboardChanged(String clipboardText, boolean copiedByOtherApp) {
         comboWatcher.setClipboardLinesVirtualKeyPressed(clipboardText.endsWith("\n"));
+        hintManager.clipboardChanged(clipboardText, copiedByOtherApp);
     }
 
     public boolean clipboardTextNeeded() {
-        return comboWatcher.currentModeUses(BuiltInVirtualKey.IS_CLIPBOARD_LINES);
+        return comboWatcher.currentModeUses(BuiltInVirtualKey.IS_CLIPBOARD_LINES) ||
+               hintManager.convertingClipboard();
     }
 
     public void setCapslockOn(boolean capslockOn) {

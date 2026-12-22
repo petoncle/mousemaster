@@ -119,6 +119,8 @@ public sealed interface Command {
     record CopyRange() implements Command {}
     record CopyRangePattern(boolean wholeWord) implements Command {}
     record CopyObject(TextObject textObject) implements Command {}
+    record ConvertRegisterText(String registerName, TextConversion conversion)
+            implements Command {}
     record SwapRangeColumns() implements Command {}
 
     record NudgeUp() implements Command {}

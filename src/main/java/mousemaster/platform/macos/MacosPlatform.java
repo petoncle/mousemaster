@@ -309,7 +309,7 @@ public class MacosPlatform implements Platform {
         this.mouseManager = mouseManager;
         this.keyboardManager = keyboardManager;
         clipboardWatcher = new ClipboardWatcher(keyboardManager::clipboardTextNeeded,
-                keyboardManager::clipboardChanged);
+                keyboardManager);
         this.macroPlayer = macroPlayer;
         this.keyRedactor = keyRedactor;
         this.logLastKeyEventsOnExit = logLastKeyEventsOnExit;

@@ -94,6 +94,7 @@ class MousemasterHarness {
     private static final Duration keyRepeatInterval = Duration.ofMillis(100);
     private List<TextBlock> blocks;
     private FakeTextApp app;
+    private List<String> delayedAppCopies;
     private Rectangle activeWindowRectangle = screenRectangle;
     private List<Rectangle> activeWindowPopupRectangles = List.of();
     private long activeWindowId = 1;
@@ -235,6 +236,17 @@ class MousemasterHarness {
         setBlocks(List.of(app.block()));
     }
 
+    /** A copy of the app waits until sendLastAppCopyToClipboard, as in the clipboard watcher. */
+    List<String> delayAppCopies() {
+        delayedAppCopies = new ArrayList<>();
+        return delayedAppCopies;
+    }
+
+    void sendLastAppCopyToClipboard() {
+        setClipboardText(delayedAppCopies.getLast());
+        delayedAppCopies.clear();
+    }
+
     List<String> appLines() {
         return app.lines();
     }
@@ -249,8 +261,12 @@ class MousemasterHarness {
         if (app == null)
             return;
         String copiedText = app.key(key, press, clipboardText);
-        if (copiedText != null)
-            setClipboardText(copiedText);
+        if (copiedText != null) {
+            if (delayedAppCopies == null)
+                setClipboardText(copiedText);
+            else
+                delayedAppCopies.add(copiedText);
+        }
         setBlocks(List.of(app.block()));
     }
 
@@ -484,10 +500,10 @@ class MousemasterHarness {
         return clipboardText;
     }
 
-    /** As the platform, tells us that the clipboard changed. */
+    /** As the platform, tells us that another app changed the clipboard. */
     void setClipboardText(String clipboardText) {
         this.clipboardText = clipboardText;
-        keyboardManager.clipboardChanged(clipboardText);
+        keyboardManager.clipboardChanged(clipboardText, true);
     }
 
     String fieldText() {
@@ -849,7 +865,7 @@ class MousemasterHarness {
             case "clipboardText" -> clipboardText;
             case "setClipboardText" -> {
                 clipboardText = (String) args[0];
-                keyboardManager.clipboardChanged(clipboardText);
+                keyboardManager.clipboardChanged(clipboardText, false);
                 yield null;
             }
             case "reset" -> {

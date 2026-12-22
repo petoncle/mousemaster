@@ -69,7 +69,9 @@ public class CommandRunner {
                     move instanceof CommandMacroMove commandMove ?
                             !takesMultiplier(commandMove.command()) :
                             move.destination() == MacroMoveDestination.OS);
-        return command instanceof MoveTargetToNextObjectStart ||
+        return command instanceof ConvertRegisterText convertRegisterText &&
+               convertRegisterText.conversion().takesMultiplier() ||
+               command instanceof MoveTargetToNextObjectStart ||
                command instanceof MoveTargetToPreviousObjectStart ||
                command instanceof MoveTargetToNextObjectEnd ||
                command instanceof MoveTargetToPreviousObjectEnd ||
@@ -240,6 +242,9 @@ public class CommandRunner {
             case CopyRange copyRange -> hintManager.copyRange(platform);
             case CopyRangePattern copyRangePattern -> hintManager.copyRangePattern(copyRangePattern.wholeWord(), platform);
             case CopyObject(TextObject textObject) -> hintManager.copyObject(textObject, platform);
+            case ConvertRegisterText(String registerName, TextConversion conversion) ->
+                    hintManager.convertRegisterText(registerName, conversion, multiplier,
+                            comboCompletingKey, platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);

@@ -162,6 +162,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private long lastScrolledViewportWindowId;
     private Rectangle lastScrolledViewportWindowRectangle;
     private String copiedText = "";
+    /** The text that another app copied after our last copy, or null. */
+    private String otherAppClipboardText;
     private List<Rectangle> lastCopyLineRectangles = List.of();
     private Point rangeOtherEnd;
     private List<List<TextCharacter>> rangeKeptLines = List.of();
@@ -210,6 +212,13 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private PendingPositionCycle pendingPositionCycle;
+
+    /** A conversion that waits for the text that another app copies. */
+    private record PendingClipboardConversion(TextConversion conversion, int multiplier,
+                                              Platform platform, Instant waitEndTime) {
+    }
+
+    private PendingClipboardConversion pendingClipboardConversion;
 
     /**
      * It would be better to have an instance of Zoom instead of ZoomConfiguration
@@ -273,6 +282,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static final double maxRangeScrollViewportPercent = 0.75;
     private static final int savedPositionNearbyLineCount = 3;
     private static final String clipboardRegister = "clipboard-register";
+    private static final Duration clipboardConversionTimeout = Duration.ofSeconds(1);
     private static final Duration desktopWatchDuration = Duration.ofMinutes(10);
     private static final Duration maxWaitDurationToFindViewport = Duration.ofMillis(250);
 
@@ -895,6 +905,44 @@ public class HintManager implements ModeListener, MousePositionListener {
         return copiedText;
     }
 
+    public void convertRegisterText(String registerName, TextConversion conversion,
+                                    int multiplier, Key comboCompletingKey, Platform platform) {
+        if (!registerName.equals(clipboardRegister)) {
+            String converted = conversion.convert(
+                    registerText(registerName, comboCompletingKey), multiplier);
+            if (converted == null)
+                commandFailed = true;
+            else
+                setRegisterText(registerName, comboCompletingKey, converted);
+            return;
+        }
+        pendingClipboardConversion = new PendingClipboardConversion(conversion, multiplier,
+                platform, clock.now().plus(clipboardConversionTimeout));
+        if (otherAppClipboardText != null)
+            convertClipboard();
+    }
+
+    public void clipboardChanged(String text, boolean copiedByOtherApp) {
+        otherAppClipboardText = copiedByOtherApp ? text : null;
+        if (copiedByOtherApp && pendingClipboardConversion != null)
+            convertClipboard();
+    }
+
+    private void convertClipboard() {
+        PendingClipboardConversion pending = pendingClipboardConversion;
+        pendingClipboardConversion = null;
+        String converted = pending.conversion().convert(otherAppClipboardText,
+                pending.multiplier());
+        if (converted == null)
+            commandFailed = true;
+        else
+            pending.platform().setClipboardText(converted);
+    }
+
+    public boolean convertingClipboard() {
+        return pendingClipboardConversion != null;
+    }
+
     private List<TextCharacter> rangeCharacters() {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         if (hintMeshConfiguration.type().type() != HintMeshTypeType.UI_OCR)
@@ -1467,6 +1515,11 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         updateStillScreenWait();
         updateScreenChangeWait();
+        if (pendingClipboardConversion != null &&
+            !clock.now().isBefore(pendingClipboardConversion.waitEndTime())) {
+            pendingClipboardConversion = null;
+            commandFailed = true;
+        }
         updateTargetMove();
         if (Duration.between(hotspotMoveTime, clock.now()).toNanos() / 1e9 >=
             Mousemaster.FRAME_INTERVAL)
