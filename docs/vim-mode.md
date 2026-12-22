@@ -465,6 +465,16 @@ cuts its own text, so the clipboard gets the exact text of the app. `p` pastes i
 - If a scroll moved an end of the text out of the window, nothing changes and the target flashes.
 - On the last line of a text, `dd` leaves an empty line.
 
+### Edit a selection
+
+| Keys in a selection | What happens |
+|---|---|
+| `d`, `x` or `Del` / `c` | Cut / change the selection. |
+| `X` or `D` / `C`, `S` or `R` | Cut / change its full lines. |
+| `p` or `P` | Replace the selection with the clipboard. Copied lines get lines of their own. The clipboard keeps its text. |
+
+These keys do nothing in a rectangle (`Ctrl+V`).
+
 ### Paste, undo and redo
 
 | Keys in `NORMAL` | Action |

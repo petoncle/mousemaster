@@ -617,6 +617,64 @@ class EditSequenceTest {
         assertEquals(lines.getFirst(), edited(lines, 0, 4, "d +leftctrl v -leftctrl j"));
     }
 
+    @Test
+    void dXAndDelInAVisualModeCutTheSelection() throws IOException {
+        assertEquals("The ck brown fox", edited(lines, 0, 4, "v l l d"));
+        assertEquals("The ck brown fox", edited(lines, 0, 4, "v l l x"));
+        assertEquals("The ck brown fox", edited(lines, 0, 4, "v l l del"));
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftshift v -leftshift d wait-300");
+        assertEquals(List.of("jumps over the dog"), harness.appLines());
+        assertEquals("The quick brown fox\n", harness.clipboardText());
+    }
+
+    /** X takes the full lines of the selection, as V does. */
+    @Test
+    void capitalXInAVisualModeCutsTheLinesOfTheSelection() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("v +leftshift x -leftshift wait-300");
+        assertEquals(List.of("jumps over the dog"), harness.appLines());
+    }
+
+    @Test
+    void cInAVisualModeChangesTheSelection() throws IOException {
+        assertEquals("The abck brown fox", edited(lines, 0, 4, "v l l c a b esc"));
+        assertEquals("ab", edited(lines, 0, 4, "v +leftshift c -leftshift a b esc"));
+    }
+
+    /** The clipboard keeps its text, as after P in vim. */
+    @Test
+    void pInAVisualModePutsTheClipboardInPlaceOfTheSelection() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 10);
+        harness.setClipboardText("quick");
+        harness.keys("v i w p wait-300");
+        assertEquals("The quick quick fox", harness.appLines().getFirst());
+        assertEquals("quick", harness.clipboardText());
+    }
+
+    @Test
+    void pInVLinePutsLinesInPlaceOfTheLines() throws IOException {
+        MousemasterHarness harness = open(lines, 1, 4);
+        harness.setClipboardText("The quick brown fox\n");
+        harness.keys("+leftshift v -leftshift p wait-300");
+        assertEquals(List.of("The quick brown fox", "The quick brown fox"), harness.appLines());
+        harness = open(lines, 1, 4);
+        harness.setClipboardText("quick");
+        harness.keys("+leftshift v -leftshift p wait-300");
+        assertEquals(List.of("The quick brown fox", "quick"), harness.appLines());
+    }
+
+    /** As in vim, the lines get lines of their own, and the target goes to their start. */
+    @Test
+    void pOfLinesInASelectionOfCharactersPutsTheLinesOnLinesOfTheirOwn() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("new\n");
+        harness.keys("v i w p wait-300");
+        assertEquals(List.of("The ", "new", " brown fox", "jumps over the dog"),
+                harness.appLines());
+        assertEquals(middle(1, 0), harness.target());
+    }
+
     /** A second click on the same point would be a double click. */
     @Test
     void aCountRepeatsTheKeysOfPAfterOneClick() throws IOException {
