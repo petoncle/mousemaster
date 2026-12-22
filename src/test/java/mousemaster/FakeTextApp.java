@@ -6,18 +6,21 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * A text field on the character grid of the harness, at the top left of the screen: a left press
  * puts the caret between two characters, and the keys edit the text as a text field does.
+ * A press with Shift moves only the caret, and a release away from its press selects the text
+ * between them.
  * It takes the keys of a text field of the OS. On Windows, Home and End go to the line start and
- * end, Ctrl+Backspace deletes the word before the caret, and Shift+Home selects to the line start.
- * On macOS, Cmd+Left and Cmd+Right go to the line start and end, Option+Backspace deletes the word
- * before the caret, Cmd+Backspace deletes to the line start, and Shift+Cmd+Left selects to it.
- * Enter gives the new line the indent of the text before the caret, as a code editor does, and
- * Ctrl+V (Cmd+V) pastes the clipboard over the selection, and Ctrl+Z (Cmd+Z) undoes the last
- * change.
+ * end, and Ctrl+Backspace deletes the word before the caret. On macOS, Cmd+Left and Cmd+Right go
+ * to the line start and end. Option+Backspace deletes the word before the caret, and
+ * Cmd+Backspace deletes to the line start. With Shift, Home, End and the arrows select.
+ * Enter gives the new line the indent of the text before the caret, as a code editor does.
+ * Ctrl+X, Ctrl+C and Ctrl+V (Cmd on macOS) cut, copy and paste with the clipboard. With no
+ * selection, a cut or a copy takes the line, as in a code editor. Ctrl+Z (Cmd+Z) undoes the last
+ * change. A key that types, Enter, Backspace, Delete and a paste replace
+ * the selection.
  */
 class FakeTextApp {
 
@@ -25,17 +28,24 @@ class FakeTextApp {
             Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl, Key.leftalt,
                     Key.rightalt, Key.leftwin, Key.rightwin);
 
+    private record Caret(int lineIndex, int column) implements Comparable<Caret> {
+        @Override
+        public int compareTo(Caret other) {
+            return lineIndex != other.lineIndex ? Integer.compare(lineIndex, other.lineIndex) :
+                    Integer.compare(column, other.column);
+        }
+    }
+
     private final List<StringBuilder> lines = new ArrayList<>();
     /** The lines before each change, the last change first. */
     private final Deque<List<String>> linesBeforeChanges = new ArrayDeque<>();
     private final Set<Key> pressedModifierKeys = new HashSet<>();
-    private final Supplier<String> clipboard;
-    private int caretLineIndex;
-    private int caretColumn;
-    private int selectionAnchorColumn = -1;
+    private Caret caret = new Caret(0, 0);
+    /** Null without a selection. */
+    private Caret selectionOtherEnd;
+    private Caret pressCaret;
 
-    FakeTextApp(List<String> lines, Supplier<String> clipboard) {
-        this.clipboard = clipboard;
+    FakeTextApp(List<String> lines) {
         for (String line : lines)
             this.lines.add(new StringBuilder(line));
     }
@@ -52,36 +62,56 @@ class FakeTextApp {
                                                .toList());
     }
 
-    void click(int x, int y) {
-        caretLineIndex = Math.clamp(y / MousemasterHarness.lineHeight, 0, lines.size() - 1);
-        caretColumn = Math.clamp(Math.round((float) x / MousemasterHarness.columnWidth), 0,
-                lines.get(caretLineIndex).length());
+    void press(int x, int y, boolean shift) {
+        Caret pressedCaret = caretAt(x, y);
+        moveCaret(pressedCaret, shift);
+        pressCaret = shift ? null : pressedCaret;
     }
 
-    void key(Key key, boolean press) {
+    void release(int x, int y) {
+        Caret releasedCaret = caretAt(x, y);
+        if (pressCaret != null && !releasedCaret.equals(pressCaret)) {
+            selectionOtherEnd = pressCaret;
+            caret = releasedCaret;
+        }
+        pressCaret = null;
+    }
+
+    private Caret caretAt(int x, int y) {
+        int lineIndex = Math.clamp(y / MousemasterHarness.lineHeight, 0, lines.size() - 1);
+        return new Caret(lineIndex,
+                Math.clamp(Math.round((float) x / MousemasterHarness.columnWidth), 0,
+                        lines.get(lineIndex).length()));
+    }
+
+    /** Returns the text that a cut or a copy puts into the clipboard, or null. */
+    String key(Key key, boolean press, String clipboardText) {
         if (modifierKeys.contains(key)) {
             if (press)
                 pressedModifierKeys.add(key);
             else
                 pressedModifierKeys.remove(key);
-            return;
+            return null;
         }
         if (!press)
-            return;
+            return null;
         if (key.name().equals("z") && pressed(shortcutKeys()) && !pressed(shiftKeys())) {
             if (!linesBeforeChanges.isEmpty()) {
                 lines.clear();
                 for (String line : linesBeforeChanges.pop())
                     lines.add(new StringBuilder(line));
-                caretLineIndex = Math.min(caretLineIndex, lines.size() - 1);
-                caretColumn = Math.min(caretColumn, lines.get(caretLineIndex).length());
+                selectionOtherEnd = null;
+                int lineIndex = Math.min(caret.lineIndex, lines.size() - 1);
+                caret = new Caret(lineIndex,
+                        Math.min(caret.column, lines.get(lineIndex).length()));
             }
-            return;
+            return null;
         }
         List<String> linesBeforeKey = lines();
-        edit(key);
+        String copiedText = edit(key, clipboardText);
         if (!lines().equals(linesBeforeKey))
             linesBeforeChanges.push(linesBeforeKey);
+        return copiedText;
     }
 
     private boolean pressed(Key... keys) {
@@ -101,7 +131,8 @@ class FakeTextApp {
                 new Key[]{Key.leftctrl, Key.rightctrl};
     }
 
-    private void edit(Key key) {
+    private String edit(Key key, String clipboardText) {
+        String copiedText = null;
         boolean shift = pressed(shiftKeys());
         boolean shortcut = pressed(shortcutKeys());
         boolean wordDelete = key.equals(Key.backspace) &&
@@ -111,64 +142,153 @@ class FakeTextApp {
                 key.equals(Key.home);
         boolean lineEnd = Os.macos ? key.equals(Key.rightarrow) && shortcut :
                 key.equals(Key.end);
-        StringBuilder line = lines.get(caretLineIndex);
-        int anchorColumn = selectionAnchorColumn;
-        selectionAnchorColumn = -1;
-        if (key.equals(Key.backspace) && anchorColumn >= 0)
-            line.delete(caretColumn, anchorColumn);
+        if (lineStart)
+            moveCaret(new Caret(caret.lineIndex, 0), shift);
+        else if (lineEnd)
+            moveCaret(new Caret(caret.lineIndex, lines.get(caret.lineIndex).length()), shift);
+        else if (key.equals(Key.rightarrow))
+            moveCaret(!shift && selectionOtherEnd != null ? selectionEnd() : caretAfter(caret),
+                    shift);
+        else if (key.equals(Key.leftarrow))
+            moveCaret(!shift && selectionOtherEnd != null ? selectionStart() : caretBefore(caret),
+                    shift);
+        else if (key.equals(Key.uparrow) || key.equals(Key.downarrow)) {
+            int lineIndex = Math.clamp(caret.lineIndex + (key.equals(Key.uparrow) ? -1 : 1), 0,
+                    lines.size() - 1);
+            moveCaret(new Caret(lineIndex,
+                    Math.min(caret.column, lines.get(lineIndex).length())), shift);
+        }
+        else if ((key.name().equals("x") || key.name().equals("c")) && shortcut) {
+            if (selectionOtherEnd == null || selectionOtherEnd.equals(caret)) {
+                copiedText = lines.get(caret.lineIndex) + "\n";
+                if (key.name().equals("x"))
+                    removeLine(caret.lineIndex);
+            }
+            else {
+                copiedText = selectedText();
+                if (key.name().equals("x"))
+                    deleteSelection();
+            }
+        }
+        else if (key.name().equals("v") && shortcut) {
+            deleteSelection();
+            paste(clipboardText);
+        }
+        else if (key.equals(Key.backspace) && selectionOtherEnd != null)
+            deleteSelection();
         else if (wordDelete) {
-            int wordStart = caretColumn;
+            StringBuilder line = lines.get(caret.lineIndex);
+            int wordStart = caret.column;
             while (wordStart > 0 && line.charAt(wordStart - 1) == ' ')
                 wordStart--;
             while (wordStart > 0 && line.charAt(wordStart - 1) != ' ')
                 wordStart--;
-            line.delete(wordStart, caretColumn);
-            caretColumn = wordStart;
+            line.delete(wordStart, caret.column);
+            caret = new Caret(caret.lineIndex, wordStart);
         }
         else if (key.equals(Key.backspace) && Os.macos && shortcut) {
-            line.delete(0, caretColumn);
-            caretColumn = 0;
+            lines.get(caret.lineIndex).delete(0, caret.column);
+            caret = new Caret(caret.lineIndex, 0);
         }
-        else if (key.equals(Key.backspace) && caretColumn > 0)
-            line.deleteCharAt(--caretColumn);
-        else if (key.equals(Key.backspace) && caretLineIndex > 0) {
-            StringBuilder lineAbove = lines.get(--caretLineIndex);
-            caretColumn = lineAbove.length();
-            lineAbove.append(lines.remove(caretLineIndex + 1));
+        else if (key.equals(Key.backspace)) {
+            selectionOtherEnd = caretBefore(caret);
+            deleteSelection();
         }
-        else if (lineStart) {
-            if (shift)
-                selectionAnchorColumn = caretColumn;
-            caretColumn = 0;
+        else if (key.equals(Key.del)) {
+            if (selectionOtherEnd == null)
+                selectionOtherEnd = caretAfter(caret);
+            deleteSelection();
         }
-        else if (lineEnd)
-            caretColumn = line.length();
-        else if (key.equals(Key.enter))
-            breakLine(line.substring(0, caretColumn).replaceAll("\\S.*", ""));
-        else if (key.equals(Key.rightarrow))
-            caretColumn = Math.min(line.length(), caretColumn + 1);
-        else if (key.equals(Key.uparrow)) {
-            caretLineIndex = Math.max(0, caretLineIndex - 1);
-            caretColumn = Math.min(caretColumn, lines.get(caretLineIndex).length());
-        }
-        else if (key.name().equals("v") && shortcut) {
-            if (anchorColumn >= 0)
-                line.delete(caretColumn, anchorColumn);
-            paste(clipboard.get());
+        else if (key.equals(Key.enter)) {
+            deleteSelection();
+            breakLine(lines.get(caret.lineIndex).substring(0, caret.column)
+                           .replaceAll("\\S.*", ""));
         }
         else if (!pressed(Key.leftctrl, Key.rightctrl, Key.leftwin, Key.rightwin) &&
                  (key.equals(Key.space) || key.name().length() == 1)) {
+            deleteSelection();
             String character = key.equals(Key.space) ? " " : key.name();
-            line.insert(caretColumn++, shift ? character.toUpperCase() : character);
+            lines.get(caret.lineIndex)
+                 .insert(caret.column, shift ? character.toUpperCase() : character);
+            caret = new Caret(caret.lineIndex, caret.column + 1);
         }
+        return copiedText;
+    }
+
+    private void moveCaret(Caret newCaret, boolean shift) {
+        if (shift) {
+            if (selectionOtherEnd == null)
+                selectionOtherEnd = caret;
+        }
+        else
+            selectionOtherEnd = null;
+        caret = newCaret;
+    }
+
+    private Caret caretAfter(Caret otherCaret) {
+        if (otherCaret.column < lines.get(otherCaret.lineIndex).length())
+            return new Caret(otherCaret.lineIndex, otherCaret.column + 1);
+        return otherCaret.lineIndex + 1 < lines.size() ? new Caret(otherCaret.lineIndex + 1, 0) :
+                otherCaret;
+    }
+
+    private Caret caretBefore(Caret otherCaret) {
+        if (otherCaret.column > 0)
+            return new Caret(otherCaret.lineIndex, otherCaret.column - 1);
+        return otherCaret.lineIndex > 0 ? new Caret(otherCaret.lineIndex - 1,
+                lines.get(otherCaret.lineIndex - 1).length()) : otherCaret;
+    }
+
+    private Caret selectionStart() {
+        return caret.compareTo(selectionOtherEnd) < 0 ? caret : selectionOtherEnd;
+    }
+
+    private Caret selectionEnd() {
+        return caret.compareTo(selectionOtherEnd) < 0 ? selectionOtherEnd : caret;
+    }
+
+    private String selectedText() {
+        Caret start = selectionStart();
+        Caret end = selectionEnd();
+        if (start.lineIndex == end.lineIndex)
+            return lines.get(start.lineIndex).substring(start.column, end.column);
+        StringBuilder text = new StringBuilder(lines.get(start.lineIndex).substring(start.column));
+        for (int lineIndex = start.lineIndex + 1; lineIndex < end.lineIndex; lineIndex++)
+            text.append('\n').append(lines.get(lineIndex));
+        return text.append('\n').append(lines.get(end.lineIndex), 0, end.column).toString();
+    }
+
+    private void deleteSelection() {
+        if (selectionOtherEnd == null)
+            return;
+        Caret start = selectionStart();
+        Caret end = selectionEnd();
+        selectionOtherEnd = null;
+        String endLineRest = lines.get(end.lineIndex).substring(end.column);
+        for (int lineIndex = end.lineIndex; lineIndex > start.lineIndex; lineIndex--)
+            lines.remove(lineIndex);
+        StringBuilder startLine = lines.get(start.lineIndex);
+        startLine.setLength(start.column);
+        startLine.append(endLineRest);
+        caret = start;
+    }
+
+    private void removeLine(int lineIndex) {
+        selectionOtherEnd = null;
+        if (lines.size() == 1) {
+            lines.getFirst().setLength(0);
+            caret = new Caret(0, 0);
+            return;
+        }
+        lines.remove(lineIndex);
+        caret = new Caret(Math.min(lineIndex, lines.size() - 1), 0);
     }
 
     private void breakLine(String indent) {
-        StringBuilder line = lines.get(caretLineIndex);
-        lines.add(caretLineIndex + 1, new StringBuilder(indent + line.substring(caretColumn)));
-        line.setLength(caretColumn);
-        caretLineIndex++;
-        caretColumn = indent.length();
+        StringBuilder line = lines.get(caret.lineIndex);
+        lines.add(caret.lineIndex + 1, new StringBuilder(indent + line.substring(caret.column)));
+        line.setLength(caret.column);
+        caret = new Caret(caret.lineIndex + 1, indent.length());
     }
 
     private void paste(String text) {
@@ -176,8 +296,8 @@ class FakeTextApp {
         for (int lineIndex = 0; lineIndex < pastedLines.length; lineIndex++) {
             if (lineIndex > 0)
                 breakLine("");
-            lines.get(caretLineIndex).insert(caretColumn, pastedLines[lineIndex]);
-            caretColumn += pastedLines[lineIndex].length();
+            lines.get(caret.lineIndex).insert(caret.column, pastedLines[lineIndex]);
+            caret = new Caret(caret.lineIndex, caret.column + pastedLines[lineIndex].length());
         }
     }
 

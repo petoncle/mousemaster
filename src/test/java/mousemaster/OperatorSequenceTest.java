@@ -116,6 +116,8 @@ class OperatorSequenceTest {
     void aCountBeforeYOrBeforeTheMotionCopiesMore() throws IOException {
         assertEquals(String.join("\n", prose.subList(0, 3)) + "\n",
                 copied(prose, 0, 4, "3 y y"));
+        assertEquals(String.join("\n", prose.subList(0, 3)) + "\n",
+                copied(prose, 0, 4, "3 +leftshift y -leftshift"));
         assertEquals("quick brown fox ", copied(prose, 0, 4, "y 3 w"));
         assertEquals("The quick brown fox jumps over ", copied(prose, 0, 0, "2 y 3 w"));
     }
@@ -272,6 +274,14 @@ class OperatorSequenceTest {
     void gsDragsAcrossAnExclusiveMotionWithoutItsLastCharacter() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("g s w wait-300");
+        assertEquals(List.of(new Point(40, 10), new Point(99, 10)), harness.leftButtonPoints());
+    }
+
+    /** zm: the mouse follows the target, but not while gs waits, so the range stays. */
+    @Test
+    void gsDragsAcrossAnExclusiveMotionWhileTheMouseFollowsTheTarget() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("z m wait-100 g s w wait-300");
         assertEquals(List.of(new Point(40, 10), new Point(99, 10)), harness.leftButtonPoints());
     }
 

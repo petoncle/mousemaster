@@ -226,9 +226,12 @@ class MousemasterHarness {
         moveMouse((int) point.x(), (int) point.y());
     }
 
-    /** A text field at the top left that takes the left presses and the keys. */
+    /**
+     * A text field at the top left that takes the left presses and releases and the keys. Its
+     * cut and its copy write the clipboard as another app does.
+     */
     void showApp(List<String> lines) {
-        app = new FakeTextApp(lines, () -> clipboardText);
+        app = new FakeTextApp(lines);
         setBlocks(List.of(app.block()));
     }
 
@@ -245,7 +248,9 @@ class MousemasterHarness {
             appPressedKeys.remove(key);
         if (app == null)
             return;
-        app.key(key, press);
+        String copiedText = app.key(key, press, clipboardText);
+        if (copiedText != null)
+            setClipboardText(copiedText);
         setBlocks(List.of(app.block()));
     }
 
@@ -718,12 +723,15 @@ class MousemasterHarness {
                     leftButtonPoints.add(new Point(mouseX, mouseY));
                     leftButtonAppPressedKeys.add(Set.copyOf(appPressedKeys));
                     if (app != null)
-                        app.click(mouseX, mouseY);
+                        app.press(mouseX, mouseY, appPressedKeys.contains(Key.leftshift) ||
+                                                  appPressedKeys.contains(Key.rightshift));
                 }
                 case "releaseLeft" -> {
                     leftReleaseCount++;
                     leftButtonPoints.add(new Point(mouseX, mouseY));
                     leftButtonAppPressedKeys.add(Set.copyOf(appPressedKeys));
+                    if (app != null)
+                        app.release(mouseX, mouseY);
                 }
                 case "supportsRenderAsCursor" -> {
                     return true;

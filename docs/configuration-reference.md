@@ -1664,7 +1664,7 @@ visual-mode.range-indicator.area=range
 |----------|---------|-------------|
 | `range-enabled` | `false` | If `true`, the other end is where the target is when the value becomes `true`. If `false`, the range is the unit at the target. |
 | `range-unit` | `character` | The range grows at its two ends to full units: `character`, `word`, `long-word`, `line`, `sentence`, `paragraph`, `gap` or `block` (see [Points of the text](#points-of-the-text)). |
-| `range-end-included` | `true` | If `false`, the last unit of the range, in the order of the text, is not in the range, unless the two ends are on one character. A range that ends on the first character of a line thus ends at the end of the line before, without the line break. |
+| `range-end-included` | `true` | If `false`, the last unit of the range, in the order of the text, is not in the range, unless the two ends are on one character. A range that ends on the first character of a line thus ends at the end of the line before, without the line break. When a `next-<object>-start` puts the target on the last character because no start follows, the range keeps that character. |
 | `range-rectangle-enabled` | `false` | If `true`, the range is the rectangle around its two end characters. It has the characters of each block that have their center in it. A rectangle does not take `range-unit`. |
 
 - The range goes from the character nearest to the target to the character nearest to the
@@ -1691,6 +1691,7 @@ visual-mode.range-indicator.area=range
     of the target. When it grows before the target, it grows from the start of that line.
   - With a [multiplier](#multiplier) n, the range gets n objects. A blank or a gap counts as
     one: `move-range-to.word` with 3 takes a word, the blank after it, and the next word.
+    Characters stay on the line of the target.
   - `parentheses`, `square-brackets`, `braces` and `angle-brackets`: the text in the nearest
     pair around the target. Out of a pair, the next pair of the line of the target. A range of
     more than one character takes the nearest pair around it that has more text. The outer
@@ -1824,10 +1825,12 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
   - `change-start` and `change-end` (`move-target-to` only): the first and the last new
     character of the change. The change is the text that the last scan shows in place of the text
     of the scan before it: a line that changed in place, or a run of lines where lines came or
-    went, without the characters at its start and its end that stayed the same. When the text
-    changed at more than one place, the change is the place nearest to the target. When the change
-    only removed text, `change-start` is the character after the removed text and `change-end`
-    the character before it. Without a change, the command fails.
+    went, without the characters at its start and its end that stayed the same. A line break
+    counts as a character: the join of two lines is a change. A scan of the same screen keeps the
+    change. When the text changed at more than one place, the change is the place nearest to the
+    target. When the change only removed text, `change-start` is the character after the removed
+    text and `change-end` the character before it. At the end of a line, `change-start` is the
+    character before it too. Without a change, the command fails.
 
 With a wait, the mouse goes to a hint one second after the last key event, and the mode ends. The
 hint is the first hint that the typed selection keys keep. With no typed selection key, it is the

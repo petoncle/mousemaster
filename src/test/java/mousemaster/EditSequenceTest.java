@@ -107,7 +107,7 @@ class EditSequenceTest {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("q a i wait-100 x esc wait-200 q");
         assertEquals("i x esc", harness.registerText("vim-recording-register", Key.ofName("a")));
-        assertEquals("i x esc", harness.registerText("vim-insert-register", null));
+        assertEquals("i x esc", harness.registerText("vim-edit-register", null));
     }
 
     /** j puts the target on the s of jumps, and each insert leaves it on its x. */
@@ -172,6 +172,22 @@ class EditSequenceTest {
         assertEquals(middle(0, 3), harness.target());
         harness.keys("e wait-50");
         assertEquals(middle(0, 5), harness.target());
+    }
+
+    /** The second scan reads the same screen, as after the overlay scanned the still window. */
+    @Test
+    void aScanOfTheSameScreenKeepsTheChange() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.to.text-mode=+t",
+                        "text-mode.overlay.type=ui-ocr",
+                        "text-mode.scan=+s",
+                        "text-mode.move-target-to.change-start=+a")), List.of());
+        harness.showApp(List.of("The quick"));
+        harness.keys("t wait-100");
+        harness.showApp(List.of("Thexyz quick"));
+        harness.keys("s wait-100 s wait-100 a wait-50");
+        assertEquals(middle(0, 3), harness.target());
     }
 
     /** The backspaces remove the x and the space before it: the e of The is before them. */
@@ -433,6 +449,138 @@ class EditSequenceTest {
                 harness.sentMacroMoves());
     }
 
+    /** The cursor of vim stays on the q, now the b of brown. */
+    @Test
+    void dwCutsTheWordAndItsBlank() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("d w wait-300");
+        assertEquals(List.of("The brown fox", "jumps over the dog"), harness.appLines());
+        assertEquals("quick ", harness.clipboardText());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(0, 4), harness.target());
+    }
+
+    /** The click is on the left edge of the q, the Shift+click on the right edge of the blank. */
+    @Test
+    void anEditClicksTheStartOfTheRangeAndShiftClicksItsEnd() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("d w wait-300");
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10), new Point(99, 10),
+                new Point(99, 10)), harness.leftButtonPoints());
+    }
+
+    /** No word comes after dog: w goes to its g, and d takes it, as in vim. */
+    @Test
+    void dwOnTheLastWordOfTheTextCutsTheWholeWord() throws IOException {
+        assertEquals("jumps over the ", edited(lines, 1, 15, "d w"));
+    }
+
+    /** After dw, vim leaves the cursor on a blank that the screen does not show. */
+    @Test
+    void aCutAtTheEndOfALineLeavesTheTargetOnTheLine() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 18);
+        harness.keys("x wait-300");
+        assertEquals(List.of("The quick brown fo", "jumps over the dog"), harness.appLines());
+        assertEquals(middle(0, 17), harness.target());
+        harness = open(lines, 0, 16);
+        harness.keys("d w wait-300");
+        assertEquals(List.of("The quick brown ", "jumps over the dog"), harness.appLines());
+        assertEquals(middle(0, 14), harness.target());
+    }
+
+    @Test
+    void editKeysTypedWithNoPauseEditInTurn() throws IOException {
+        assertEquals("The ick brown fox", edited(lines, 0, 4, "x x"));
+        assertEquals("The fox", edited(lines, 0, 4, "d w d w"));
+    }
+
+    /** zm: the mouse follows the target, but not while d waits, so w keeps its blank. */
+    @Test
+    void dwCutsTheBlankWhileTheMouseFollowsTheTarget() throws IOException {
+        assertEquals("The brown fox", edited(lines, 0, 4, "z m wait-100 d w"));
+    }
+
+    @Test
+    void ddCutsTheLineWithItsLineBreak() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("d d wait-300");
+        assertEquals(List.of("jumps over the dog"), harness.appLines());
+        assertEquals("The quick brown fox\n", harness.clipboardText());
+        assertEquals(middle(0, 0), harness.target());
+    }
+
+    @Test
+    void ddCutsTheBlanksAtTheLineStartToo() throws IOException {
+        MousemasterHarness harness = open(List.of("one", "    two three", "four"), 1, 8);
+        harness.keys("d d wait-300");
+        assertEquals(List.of("one", "four"), harness.appLines());
+        assertEquals("    two three\n", harness.clipboardText());
+    }
+
+    @Test
+    void djCutsTwoLines() throws IOException {
+        MousemasterHarness harness = open(page, 0, 4);
+        harness.keys("d j wait-300");
+        assertEquals(page.subList(2, page.size()), harness.appLines());
+        assertEquals(page.get(0) + "\n" + page.get(1) + "\n", harness.clipboardText());
+    }
+
+    @Test
+    void aCountBeforeDdCutsThatManyLines() throws IOException {
+        MousemasterHarness harness = open(page, 1, 4);
+        harness.keys("3 d d wait-300");
+        assertEquals(page.subList(4, page.size()), harness.appLines().subList(1, 9));
+        assertEquals(page.get(0), harness.appLines().getFirst());
+    }
+
+    @Test
+    void xCutsTheCharacterOfTheCursor() throws IOException {
+        assertEquals("The uick brown fox", edited(lines, 0, 4, "x"));
+        assertEquals("The ck brown fox", edited(lines, 0, 4, "3 x"));
+        assertEquals("The uick brown fox", edited(lines, 0, 4, "del"));
+    }
+
+    /** As l in vim, the count stops at the end of the line: x does not take the line break. */
+    @Test
+    void aCountOfXStopsAtTheLineEnd() throws IOException {
+        assertEquals("The quick brown f", edited(lines, 0, 17, "3 x"));
+    }
+
+    @Test
+    void capitalXCutsTheCharacterBeforeTheCursor() throws IOException {
+        assertEquals("Thequick brown fox", edited(lines, 0, 4, "+leftshift x -leftshift"));
+    }
+
+    /** The target stays on the line, before the blank at its end, as after dw. */
+    @Test
+    void capitalDCutsToTheLineEnd() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftshift d -leftshift wait-300");
+        assertEquals("The ", harness.appLines().getFirst());
+        assertEquals(middle(0, 2), harness.target());
+    }
+
+    @Test
+    void dTakesTextObjects() throws IOException {
+        assertEquals("The  brown fox", edited(lines, 0, 4, "d i w"));
+        assertEquals("The brown fox", edited(lines, 0, 4, "d a w"));
+        assertEquals("The fox", edited(lines, 0, 4, "d 2 w"));
+        assertEquals("The  brown fox", edited(lines, 0, 4, "d e"));
+    }
+
+    /** dw from the s of jumps cuts s and the blank, as in vim. */
+    @Test
+    void periodRepeatsTheLastDelete() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("d w wait-300 j . wait-300");
+        assertEquals(List.of("The brown fox", "jumpover the dog"), harness.appLines());
+    }
+
+    @Test
+    void anEditOfARectangleDoesNothing() throws IOException {
+        assertEquals(lines.getFirst(), edited(lines, 0, 4, "d +leftctrl v -leftctrl j"));
+    }
+
     /** A second click on the same point would be a double click. */
     @Test
     void aCountRepeatsTheKeysOfPAfterOneClick() throws IOException {
@@ -449,6 +597,60 @@ class EditSequenceTest {
         harness.keys("3 i x wait-100 esc wait-300 j");
         assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
         assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void periodRepeatsAPut() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("p wait-300 j . wait-300");
+        assertEquals("jumpsxy over the dog", harness.appLines().get(1));
+    }
+
+    @Test
+    void theStatusShowsTheKeysOfADeleteThatWaits() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("2 d");
+        assertEquals("<table cellpadding=3><tr><td>d2</table>", statusText(harness));
+        harness.keys("t");
+        assertEquals("<table cellpadding=3><tr><td>d2t</table>", statusText(harness));
+    }
+
+    @Test
+    void dTakesTheMotionsThatSearch() throws IOException {
+        assertEquals("The own fox", edited(lines, 0, 4, "d t o"));
+        assertEquals("The wn fox", edited(lines, 0, 4, "d f o"));
+        assertEquals("The fox", edited(lines, 0, 4, "d / f o x enter"));
+    }
+
+    /** ip takes the lines of the paragraph: dip cuts them with their line break. */
+    @Test
+    void dipCutsTheLinesOfTheParagraph() throws IOException {
+        MousemasterHarness harness = open(List.of("aaa bbb", "ccc ddd", "", "eee fff"), 0, 1);
+        harness.keys("d i p wait-300");
+        assertEquals(List.of("", "eee fff"), harness.appLines());
+        assertEquals("aaa bbb\nccc ddd\n", harness.clipboardText());
+    }
+
+    @Test
+    void uUndoesAnEditInTheApp() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("d w wait-300 u wait-300");
+        assertEquals(lines, harness.appLines());
+    }
+
+    /** vim cannot go left of the first character: X there does nothing. */
+    @Test
+    void capitalXAtTheLineStartDoesNothing() throws IOException {
+        assertEquals(lines.get(1), edited(lines, 1, 0, "+leftshift x -leftshift"));
+    }
+
+    private static String edited(List<String> appLines, int lineIndex, int column, String keys)
+            throws IOException {
+        MousemasterHarness harness = open(appLines, lineIndex, column);
+        harness.keys(keys + " wait-300");
+        assertEquals("vim-mode", harness.modeName(), keys);
+        return harness.appLines().get(lineIndex);
     }
 
     private static int scanCount(MousemasterHarness harness) {

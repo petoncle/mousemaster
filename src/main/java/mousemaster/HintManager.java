@@ -168,6 +168,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     /** The text around the other end of the range, when a scroll moved it out of the area. */
     private TextFollowState rangeOtherEndTextFollowState;
     private boolean rangeLost;
+    private boolean targetPastTextEnd;
     private RecognizedText viewportText;
     private boolean firstScanOfMode;
     private RecognizedText previousRecognizedText = new RecognizedText(List.of());
@@ -574,9 +575,9 @@ public class HintManager implements ModeListener, MousePositionListener {
         moveTargetToChange(false);
     }
 
-    /** The change is from the text of the scan before the last one to the text of the last one. */
     private void moveTargetToChange(boolean start) {
-        TextChange change = previousRecognizedText.nearestChange(recognizedText, target());
+        TextChange change = previousRecognizedText.empty() ? null :
+                previousRecognizedText.nearestChange(recognizedText, target());
         if (change == null) {
             commandFailed = true;
             return;
@@ -644,8 +645,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void moveTargetToNextObjectStart(TextObject textObject, int multiplier) {
-        moveTargetToCharacterCenter(
-                viewportOrAreaText().nextObjectStartCenter(textObject, target(), multiplier));
+        RecognizedText text = viewportOrAreaText();
+        moveTargetToCharacterCenter(text.nextObjectStartCenter(textObject, target(), multiplier));
+        targetPastTextEnd = text.pastLastObjectStart(textObject, target());
     }
 
     public void moveTargetToPreviousObjectStart(TextObject textObject, int multiplier) {
@@ -903,7 +905,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         return text.rangeCharacters(target,
                 rangeOtherEnd == null ? target : rangeOtherEndInArea(text, rangeRectangleEnabled),
                 hintMeshConfiguration.rangeUnit(), rangeRectangleEnabled,
-                hintMeshConfiguration.rangeEndIncluded(), rectangleReachesLineEnd());
+                hintMeshConfiguration.rangeEndIncluded() || targetPastTextEnd,
+                rectangleReachesLineEnd());
     }
 
     private boolean rectangleReachesLineEnd() {
@@ -2128,7 +2131,8 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
             RecognizedText previousText = recognizedText;
             recognizedText = vision.recognizedText();
-            previousRecognizedText = previousText;
+            if (recognizedText != previousText)
+                previousRecognizedText = previousText;
             viewportText = null;
             if (!firstScan) {
                 boolean nudgeScan = wheelNudge != null && scannedAfterWheel;
@@ -4814,6 +4818,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveTargetTo(Point point) {
+        targetPastTextEnd = false;
         if (!mouseFollowsTarget(currentMode)) {
             detachedTarget = new Point(Math.round(point.x()), Math.round(point.y()));
             return;

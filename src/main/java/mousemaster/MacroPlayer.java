@@ -143,14 +143,7 @@ public class MacroPlayer {
                 startNextMacro();
                 playDueParallels(macroSendingToOs, false);
                 // Its moves can stop it with stop.macros.
-                if (macroSendingToOs != null &&
-                    macroSendingToOs.currentIndex ==
-                    macroSendingToOs.macro.output().parallels().size() - 1 &&
-                    !clock.now().isBefore(macroSendingToOs.waitEndTime) &&
-                    macroSendingToOs.waitingMoves.isEmpty()) {
-                    macroSendingToOs = null;
-                    processDeferredReleases();
-                }
+                endMacroSendingToOsIfDone();
             }
         }
         comboWatcher.resumeMutatedModeNotification();
@@ -477,6 +470,7 @@ public class MacroPlayer {
         List<SubmittedMacro> startedMacros = new ArrayList<>(startedMacrosSendingNothingToOs());
         if (macroSendingToOs != null)
             startedMacros.add(macroSendingToOs);
+        boolean macroSendingToOsPlayed = false;
         for (SubmittedMacro submittedMacro : startedMacros) {
             if (submittedMacro.waitingForFirstSettleCapture())
                 continue;
@@ -494,8 +488,22 @@ public class MacroPlayer {
                 continue;
             playMoves(submittedMacro, submittedMacro.waitingMoves, clock.now());
             submittedMacro.startWait(clock.now());
+            macroSendingToOsPlayed |= submittedMacro == macroSendingToOs;
         }
+        if (macroSendingToOsPlayed)
+            endMacroSendingToOsIfDone();
         comboWatcher.resumeMutatedModeNotification();
+    }
+
+    private void endMacroSendingToOsIfDone() {
+        if (macroSendingToOs != null &&
+            macroSendingToOs.currentIndex ==
+            macroSendingToOs.macro.output().parallels().size() - 1 &&
+            !clock.now().isBefore(macroSendingToOs.waitEndTime) &&
+            macroSendingToOs.waitingMoves.isEmpty()) {
+            macroSendingToOs = null;
+            processDeferredReleases();
+        }
     }
 
     /**

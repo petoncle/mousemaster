@@ -41,7 +41,7 @@ Use **left Ctrl** for Ctrl commands. Capitals mean Shift. Numpad digits and Ente
 | [Move](#move-the-target), [change blocks](#change-blocks) or [scroll](#scroll) | Arrow keys, `Ctrl+W` or `Ctrl+D` |
 | [Go back](#go-back) or [go to a mark](#marks) | `Ctrl+O`, or `ma` then `` `a `` |
 | [Select](#select-text) or [copy directly](#copy-without-a-selection) | `v` or `y`, then a move |
-| [Type, paste or undo](#edit-text-in-the-app) | `i`, `p` or `u` |
+| [Type, delete, paste or undo](#edit-text-in-the-app) | `i`, `dw`, `p` or `u` |
 | [Record or replay keys](#record-and-replay-keys) | `qa` or `@a` |
 
 ### Cancel or exit
@@ -77,7 +77,7 @@ characters, `3` lines, or `3x4` lines and columns. The bar can also ask you to d
 | The bar shows | What to do |
 |---|---|
 | `COMMAND` | Finish the field or supply the next key for `f`, `t` or `Ctrl+W`. |
-| `PENDING` | Finish the move for `y` or `gs`. The target has an outline. |
+| `PENDING` | Finish the move for `y`, `d` or `gs`. The target has an outline. |
 | `scanning…` | Wait for the target. A card appears after two seconds. |
 | `not found` | Press `Backspace` to shorten the text. |
 | `found no text` | The text of the previous scan stays, if there is one. Press `Ctrl+L` when the text appears. |
@@ -443,10 +443,26 @@ A count before these keys has no effect.
 In `INSERT`, type directly in the app.
 `Ctrl+H` deletes the previous character, `Ctrl+W` the previous word and `Ctrl+U` back to the line start.
 
-**Press `.` in `NORMAL` to repeat the last insert:** the keys of its command, as `a` or `gI`,
-what you typed, and the key that ended it. `3.` repeats it three times.
-
 **Press `Esc` to return to `NORMAL`.** A new scan puts the target on the last character you typed.
+
+### Delete text
+
+Press `d`, then a move or a [text object](#select-or-copy-a-whole-unit): `d` cuts the text. The moves
+are the moves of `y`: `dt,` cuts up to the next comma.
+
+| Keys | What happens |
+|---|---|
+| `dw` | Cut the word and the space after it. |
+| `dd` | Cut the line. `3dd` cuts three lines. |
+| `x` or `Del` / `X` | Cut the character at / before the target. |
+| `D` | Cut the rest of the line. |
+| `diw`, `dap` | Cut a text object. |
+
+The app selects the text: a click at its start, then `Shift` and a click at its end. Then the app
+cuts its own text, so the clipboard gets the exact text of the app. `p` pastes it elsewhere.
+
+- If a scroll moved an end of the text out of the window, nothing changes and the target flashes.
+- On the last line of a text, `dd` leaves an empty line.
 
 ### Paste, undo and redo
 
@@ -457,7 +473,13 @@ what you typed, and the key that ended it. `3.` repeats it three times.
 | `Ctrl+R` | Redo in the app (`Ctrl+Y` on Windows, `Cmd+Shift+Z` on macOS). |
 
 If the clipboard text ends with a line break, `p` pastes below the current line and `P` above it.
-In an editor, `yyp` copies a line and pastes it below. A count repeats the action. `3p` pastes three times.
+In an editor, `yyp` copies a line and pastes it below, and `ddp` moves it down one line.
+A count repeats the action. `3p` pastes three times.
+
+### Repeat an edit
+
+**Press `.` in `NORMAL` to repeat the last edit,** as an insert, `dw` or `p`. `.` types its keys
+again, with the text you typed in `INSERT`. `3.` repeats it three times.
 
 ## Record and replay keys
 

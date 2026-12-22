@@ -624,6 +624,14 @@ public class RecognizedText {
                         pointEndCharacterIndex(textObject, characterIndex)));
     }
 
+    public boolean pastLastObjectStart(TextObject textObject, Point point) {
+        if (characters.isEmpty())
+            return false;
+        int characterIndex = nearestCharacterIndex(point);
+        return !objectStart(textObject, characterIndex) &&
+               nextStartCharacterIndex(textObject, characterIndex) == -1;
+    }
+
     public Point previousObjectStartCenter(TextObject textObject, Point point, int multiplier) {
         if (textObject == TextObject.CHARACTER)
             return movedCharacterCenter(point, Math.max(1, multiplier), false, true);
@@ -1064,14 +1072,13 @@ public class RecognizedText {
                                                     .stream().flatMap(List::stream).toList();
         int commonStartLength = 0;
         while (commonStartLength < Math.min(oldCharacters.size(), newCharacters.size()) &&
-               oldCharacters.get(commonStartLength).text()
-                            .equals(newCharacters.get(commonStartLength).text()))
+               sameCharacter(oldCharacters, commonStartLength, newCharacters, commonStartLength))
             commonStartLength++;
         int commonEndLength = 0;
         while (commonEndLength <
                Math.min(oldCharacters.size(), newCharacters.size()) - commonStartLength &&
-               oldCharacters.get(oldCharacters.size() - 1 - commonEndLength).text().equals(
-                       newCharacters.get(newCharacters.size() - 1 - commonEndLength).text()))
+               sameCharacter(oldCharacters, oldCharacters.size() - 1 - commonEndLength,
+                       newCharacters, newCharacters.size() - 1 - commonEndLength))
             commonEndLength++;
         int newCharacterEndIndex = newCharacters.size() - commonEndLength;
         if (commonStartLength < newCharacterEndIndex)
@@ -1084,7 +1091,26 @@ public class RecognizedText {
                 newEndIndex < newLines.size() ? newLines.get(newEndIndex).getFirst() : null;
         if (before == null && after == null)
             return null;
-        return new TextChange(after == null ? before : after, before == null ? after : before);
+        boolean removalAtLineEnd = commonStartLength > 0 &&
+                                   (commonStartLength == newCharacters.size() ||
+                                    afterLineBreak(newCharacters, commonStartLength));
+        return new TextChange(after == null || removalAtLineEnd ? before : after,
+                before == null ? after : before);
+    }
+
+    /** A line break counts as a character: the join of two lines is a change. */
+    private static boolean sameCharacter(List<TextCharacter> characters, int characterIndex,
+                                         List<TextCharacter> otherCharacters,
+                                         int otherCharacterIndex) {
+        return characters.get(characterIndex).text()
+                         .equals(otherCharacters.get(otherCharacterIndex).text()) &&
+               afterLineBreak(characters, characterIndex) ==
+               afterLineBreak(otherCharacters, otherCharacterIndex);
+    }
+
+    private static boolean afterLineBreak(List<TextCharacter> characters, int characterIndex) {
+        return characterIndex > 0 && characters.get(characterIndex - 1).lineIndex() !=
+                                     characters.get(characterIndex).lineIndex();
     }
 
     private static boolean sameText(List<TextCharacter> line, List<TextCharacter> otherLine) {
@@ -1539,8 +1565,9 @@ public class RecognizedText {
                 last = objectEndCharacterIndex(textObject, last + 1);
             else if (outer && first > 0 && inObject(textObject, first - 1) != inObject)
                 first = objectStartCharacterIndex(textObject, first - 1);
-            for (int objectIndex = 1; objectIndex < count && last + 1 < characters.size();
-                 objectIndex++)
+            int maxLast = textObject == TextObject.CHARACTER ?
+                    objectEndCharacterIndex(TextObject.LINE, targetIndex) : characters.size() - 1;
+            for (int objectIndex = 1; objectIndex < count && last < maxLast; objectIndex++)
                 last = objectEdgeCharacterIndex(textObject, outer, last + 1, true);
             return new Range(characterCenter(first), characterCenter(last));
         }
