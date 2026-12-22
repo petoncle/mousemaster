@@ -279,25 +279,6 @@ public class OnnxTextRecognizer implements TextRecognizer {
         this.openResource = openResource;
     }
 
-    /** The FAST engine reads some lines again with ACCURATE models. */
-    public static List<String> resourcePaths(OcrEngine engine) {
-        List<String> resourcePaths = new ArrayList<>();
-        if (engine == OcrEngine.ACCURATE)
-            resourcePaths.add(detectionResourcePath);
-        else {
-            resourcePaths.add(ScriptGroup.LATIN_CYRILLIC.modelResourcePath(OcrEngine.ACCURATE));
-            resourcePaths.add(ScriptGroup.KOREAN.modelResourcePath(OcrEngine.ACCURATE));
-        }
-        resourcePaths.add(scriptResourcePath);
-        resourcePaths.add(contextResourcePath);
-        resourcePaths.add(nastaliqResourcePath);
-        for (ScriptGroup scriptGroup : ScriptGroup.values()) {
-            resourcePaths.add(scriptGroup.modelResourcePath(engine));
-            resourcePaths.add(scriptGroup.characterResourcePath());
-        }
-        return resourcePaths;
-    }
-
     private OnnxModel model(String resourcePath, boolean parallel) {
         return modelByResourcePath.computeIfAbsent(resourcePath,
                 path -> new OnnxModel(bytes(openResource.apply(path)), parallel));

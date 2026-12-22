@@ -1,5 +1,6 @@
 package mousemaster.platform.windows;
 
+import com.sun.jna.Callback;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
@@ -24,10 +25,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Reads text with OnnxTextRecognizer in its library built for x86-64-v3,
@@ -42,7 +41,8 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
 
     private final OnnxTextRecognizerDll dll;
     private final Pointer isolate;
-    private final Set<String> addedResourcePaths = new HashSet<>();
+    /** A field: JNA frees the native function of a collected callback. */
+    private final ResourceRequest resourceRequest = this::addResource;
 
     public static TextRecognizer textRecognizer() {
         if (!OnnxModel.vectorApiCompiled) {
@@ -60,7 +60,7 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
             PointerByReference isolate = new PointerByReference();
             PointerByReference thread = new PointerByReference();
             if (dll.graal_create_isolate(null, isolate, thread) == 0)
-                return new WindowsOnnxTextRecognizer(dll, isolate.getValue());
+                return new WindowsOnnxTextRecognizer(dll, isolate.getValue(), thread.getValue());
         }
         return new OnnxTextRecognizer(MousemasterApplication::resourceStream);
     }
@@ -72,6 +72,8 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
 
         int graal_attach_thread(Pointer isolate, PointerByReference thread);
 
+        void set_resource_request(Pointer thread, ResourceRequest request);
+
         void add_resource(Pointer thread, String resourcePath, byte[] resource,
                           int resourceLength);
 
@@ -82,9 +84,25 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
 
     }
 
-    private WindowsOnnxTextRecognizer(OnnxTextRecognizerDll dll, Pointer isolate) {
+    interface ResourceRequest extends Callback {
+        void callback(Pointer thread, String resourcePath);
+    }
+
+    private WindowsOnnxTextRecognizer(OnnxTextRecognizerDll dll, Pointer isolate,
+                                      Pointer thread) {
         this.dll = dll;
         this.isolate = isolate;
+        dll.set_resource_request(thread, resourceRequest);
+    }
+
+    private void addResource(Pointer thread, String resourcePath) {
+        try (InputStream stream = MousemasterApplication.resourceStream(resourcePath)) {
+            byte[] resource = stream.readAllBytes();
+            dll.add_resource(thread, resourcePath, resource, resource.length);
+        }
+        catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
@@ -92,15 +110,6 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
                                     OcrEngine engine) {
         PointerByReference thread = new PointerByReference();
         dll.graal_attach_thread(isolate, thread);
-        for (String resourcePath : OnnxTextRecognizer.resourcePaths(engine))
-            if (addedResourcePaths.add(resourcePath))
-                try (InputStream stream = MousemasterApplication.resourceStream(resourcePath)) {
-                    byte[] resource = stream.readAllBytes();
-                    dll.add_resource(thread.getValue(), resourcePath, resource, resource.length);
-                }
-                catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
         int capturesLength = Integer.BYTES;
         for (DesktopCapture capture : captures)
             capturesLength += 7 * Integer.BYTES + capture.scaledRgb().length;

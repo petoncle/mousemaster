@@ -4,11 +4,14 @@ import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.Rectangle;
 import mousemaster.TextBlock;
 import mousemaster.platform.TextRecognizer.Word;
+import org.graalvm.nativeimage.CurrentIsolate;
 import org.graalvm.nativeimage.ImageInfo;
 import org.graalvm.nativeimage.IsolateThread;
 import org.graalvm.nativeimage.ObjectHandle;
 import org.graalvm.nativeimage.ObjectHandles;
 import org.graalvm.nativeimage.c.function.CEntryPoint;
+import org.graalvm.nativeimage.c.function.CFunctionPointer;
+import org.graalvm.nativeimage.c.function.InvokeCFunctionPointer;
 import org.graalvm.nativeimage.c.type.CCharPointer;
 import org.graalvm.nativeimage.c.type.CIntPointer;
 import org.graalvm.nativeimage.c.type.CTypeConversion;
@@ -30,7 +33,9 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The entry points of OnnxTextRecognizer in a shared library built for x86-64-v3, for
- * WindowsOnnxTextRecognizer. add_resource gives the bytes of a resource that a model loads from.
+ * WindowsOnnxTextRecognizer. A model loads from a resource at its first use: the library asks for
+ * the resource with the function that set_resource_request gives, which gives its bytes with
+ * add_resource on the thread of the request.
  * read_blocks gives a result, which copy_result copies: 1 then its output, or 0 then the stack
  * trace of its exception. The result holds the stack trace because an exception cannot leave the
  * library. copy_result then starts a full collection on another thread: the caller does not wait
@@ -39,8 +44,18 @@ import java.util.function.BooleanSupplier;
 public class OnnxTextRecognizerEntryPoints {
 
     private static final Map<String, byte[]> resourceByPath = new ConcurrentHashMap<>();
-    private static final OnnxTextRecognizer recognizer = new OnnxTextRecognizer(
-            resourcePath -> new ByteArrayInputStream(resourceByPath.remove(resourcePath)));
+    private static ResourceRequest resourceRequest;
+    private static final OnnxTextRecognizer recognizer = new OnnxTextRecognizer(resourcePath -> {
+        try (CTypeConversion.CCharPointerHolder path = CTypeConversion.toCString(resourcePath)) {
+            resourceRequest.invoke(CurrentIsolate.getCurrentThread(), path.get());
+        }
+        return new ByteArrayInputStream(resourceByPath.remove(resourcePath));
+    });
+
+    interface ResourceRequest extends CFunctionPointer {
+        @InvokeCFunctionPointer
+        void invoke(IsolateThread thread, CCharPointer resourcePath);
+    }
 
     private interface Output {
         void write(DataOutputStream outputStream) throws IOException;
@@ -52,6 +67,11 @@ public class OnnxTextRecognizerEntryPoints {
         public boolean getAsBoolean() {
             return ImageInfo.isSharedLibrary();
         }
+    }
+
+    @CEntryPoint(name = "set_resource_request", include = InSharedLibrary.class)
+    static void setResourceRequest(IsolateThread thread, ResourceRequest request) {
+        resourceRequest = request;
     }
 
     @CEntryPoint(name = "add_resource", include = InSharedLibrary.class)

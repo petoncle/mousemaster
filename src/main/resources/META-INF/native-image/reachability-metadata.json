@@ -8411,6 +8411,18 @@
       ]
     },
     {
+      "type": "mousemaster.platform.windows.WindowsOnnxTextRecognizer$ResourceRequest",
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "mousemaster.platform.windows.WindowsScreen$1",
       "fields": [
         {
