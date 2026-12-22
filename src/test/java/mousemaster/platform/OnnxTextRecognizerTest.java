@@ -246,6 +246,12 @@ class OnnxTextRecognizerTest {
                 List.of("support@example.com", "2026-11-25T08:46:00Z")));
     }
 
+    /** GitHub at 100%. The FAST model is sure of a period between the digits of 233,882. */
+    @Test
+    void aSignBetweenTwoDigitsIsReadByTheAccurateLatinModelToo() throws IOException {
+        assertTrue(words("github", 1, OcrEngine.FAST).contains("233,882"));
+    }
+
     /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
     @Test
     void anUnderscoreBelowItsLineIsKept() throws IOException {

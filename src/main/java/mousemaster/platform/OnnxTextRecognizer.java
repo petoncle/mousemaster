@@ -1046,9 +1046,11 @@ public class OnnxTextRecognizer implements TextRecognizer {
             int toStep = characterIndex == characters.size() ? lastStep + 1 :
                     characters.get(characterIndex).step();
             // The Latin and Cyrillic model reads no letter or an unsure one in a word such as 深圳.
+            // The FAST model can be sure of a period for the comma of 233,882.
             List<LineCharacter> surerWordCharacters =
                     wordCharacters.stream().allMatch(character ->
                             character.probability() >= minKeptConfidence) &&
+                    !hasDigitSeparator(wordCharacters) &&
                     !hasUnreadInk(capture, line, lineText, wordCharacters, fromStep, toStep,
                             minUnreadStepCount) ? null :
                             surerWordCharacters(capture, line, lineText, wordCharacters,
@@ -1062,6 +1064,17 @@ public class OnnxTextRecognizer implements TextRecognizer {
         }
         return replaced ? new LineText(lineText.scriptGroup(), result, lineText.stepWidth(),
                 lineText.confidence()) : lineText;
+    }
+
+    /** A period or a comma between two digits. */
+    private static boolean hasDigitSeparator(List<LineCharacter> characters) {
+        for (int index = 1; index + 1 < characters.size(); index++)
+            if ((characters.get(index).text().equals(".") ||
+                 characters.get(index).text().equals(",")) &&
+                Character.isDigit(characters.get(index - 1).text().codePointAt(0)) &&
+                Character.isDigit(characters.get(index + 1).text().codePointAt(0)))
+                return true;
+        return false;
     }
 
     private static double letterAndDigitConfidence(List<LineCharacter> characters) {
