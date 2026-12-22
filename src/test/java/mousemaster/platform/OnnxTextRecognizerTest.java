@@ -175,15 +175,24 @@ class OnnxTextRecognizerTest {
                 .count() < 10);
     }
 
-    /** GitHub at 100%. The models read an icon as a Cyrillic с and another as a Greek Θ. */
+    /** GitHub at 100%. The models read an icon as a Cyrillic с, another as a Greek Θ and another
+     *  as "ea". */
     @Test
     void anIconIsNotAWord() throws IOException {
+        List<String> words = words("github", 1, OcrEngine.FAST);
         Set<Character.UnicodeScript> iconLetterScripts =
                 Set.of(Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.GREEK);
-        assertTrue(words("github", 1, OcrEngine.FAST)
-                .stream()
-                .noneMatch(word -> word.codePoints().anyMatch(codePoint ->
-                        iconLetterScripts.contains(Character.UnicodeScript.of(codePoint)))));
+        assertTrue(words.stream()
+                        .noneMatch(word -> word.codePoints().anyMatch(codePoint ->
+                                iconLetterScripts.contains(Character.UnicodeScript.of(codePoint)))));
+        assertFalse(words.contains("ea"));
+    }
+
+    /** The FAST model reads three characters in some clouds of the picture. */
+    @Test
+    void aShortLineOfAPictureIsNotAWord() throws IOException {
+        assertTrue(Collections.disjoint(words("picture", 1, OcrEngine.FAST),
+                List.of("Z63", "10#", "¥6%")));
     }
 
     /** Wikipedia at 100% and Visual Studio Code at 100%. The models read the 4 radio buttons of
