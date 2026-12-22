@@ -735,6 +735,10 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void moveToRangeCharacter(boolean first) {
+        if (rangeCharacterOutOfArea(first)) {
+            commandFailed = true;
+            return;
+        }
         if (mouseFollowsTarget(currentMode)) {
             moveTargetToRangeCharacter(first);
             return;
@@ -743,6 +747,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (!rangeCharacters.isEmpty())
             moveTo((first ? rangeCharacters.getFirst() : rangeCharacters.getLast())
                     .cell().center());
+    }
+
+    /** The target is in the area: only the other end can be out of it, after a scroll. */
+    private boolean rangeCharacterOutOfArea(boolean first) {
+        if (rangeOtherEnd == null)
+            return false;
+        Rectangle area = viewportOrArea();
+        return first ? rangeOtherEnd.y() < area.y() :
+                rangeOtherEnd.y() >= area.y() + area.height();
     }
 
     private void moveTargetToRangeCharacter(boolean first) {

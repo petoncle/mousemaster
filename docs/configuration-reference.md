@@ -1818,7 +1818,8 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
     bottom edge is the last pixel of its cell, so the point stays in the cell.
   - `range-start` and `range-end`: the first and the last character of the
     [range](#the-range), in the order of the text. The range stays the same: when the target
-    goes to one of these characters, the other end goes to the other one.
+    goes to one of these characters, the other end goes to the other one. A `move-to` fails
+    when a scroll moved that character out of the area.
   - The [points of the text](#points-of-the-text) (`move-target-to` only).
   - `change-start` and `change-end` (`move-target-to` only): the first and the last new
     character of the change. The change is the text that the last scan shows in place of the text

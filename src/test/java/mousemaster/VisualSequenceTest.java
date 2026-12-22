@@ -356,6 +356,22 @@ class VisualSequenceTest {
         assertEquals(List.of(), harness.passedKeyEvents());
     }
 
+    /** Ctrl+D moves the start of the selection out of the window, and Ctrl+U its end. */
+    @Test
+    void enterDoesNotDragWhenAScrollMovedAnEndOfTheRangeOutOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(4, 5);
+        harness.keys("v +leftctrl d -leftctrl wait-600 enter wait-300");
+        assertEquals(List.of(), harness.leftButtonPoints());
+        assertEquals("vim-visual-mode", harness.modeName());
+        harness = openPage(30, 5);
+        harness.keys("+leftctrl d -leftctrl wait-600 v +leftctrl u -leftctrl wait-600 " +
+                     "enter wait-300");
+        assertEquals(List.of(), harness.leftButtonPoints());
+        harness = openPage(4, 5);
+        harness.keys("v j enter wait-300");
+        assertEquals(2, harness.leftButtonPoints().size());
+    }
+
     /** The burst of a drop, as a configuration draws it. */
     @Test
     void theReleaseOfADragArrivesInTheVimModeBeforeItCloses() throws IOException {
