@@ -11,6 +11,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -1203,6 +1205,52 @@ class MotionSequenceTest {
                 harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
         assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").textStyleSheet()
                           .contains(".target { color: #E5E5E5; background-color: #404040;"));
+    }
+
+    @Test
+    void theBarHasTheThemeOfTheOsAtTheStartOfTheModeAndAtEachChange() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("esc");
+        harness.setDarkTheme(true);
+        harness.keys("wait-100");
+        int drawCount = harness.drawnIndicators().size();
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200");
+        assertEquals(Set.of(Color.parse("#111111")), barFillColors(harness, drawCount));
+        harness.keys("esc");
+        harness.setDarkTheme(false);
+        harness.keys("wait-100");
+        drawCount = harness.drawnIndicators().size();
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200");
+        assertEquals(Set.of(Color.parse("#FFFFFF")), barFillColors(harness, drawCount));
+        harness.setDarkTheme(true);
+        harness.keys("wait-100");
+        drawCount = harness.drawnIndicators().size();
+        harness.setDarkTheme(false);
+        harness.keys("wait-100");
+        assertEquals(Set.of(Color.parse("#FFFFFF")), barFillColors(harness, drawCount));
+    }
+
+    @Test
+    void theBarIsDarkWithTheLightThemeOfTheOsWithTheDarkPanelLinesOfTheDocs()
+            throws IOException {
+        MousemasterHarness harness = open(
+                docsPropertiesAfter("For dark panels with every theme of the OS:"),
+                prose, 0, 4);
+        harness.keys("wait-200");
+        assertEquals(Color.parse("#111111"),
+                harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
+    }
+
+    @Test
+    void theBarIsLightWithTheDarkThemeOfTheOsWithTheLightPanelLinesOfTheDocs()
+            throws IOException {
+        MousemasterHarness harness = open(
+                docsPropertiesAfter("For light panels with every theme of the OS:"),
+                prose, 0, 4);
+        harness.setDarkTheme(true);
+        harness.keys("wait-200");
+        assertEquals(Color.parse("#FFFFFF"),
+                harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
     }
 
     @Test
@@ -2671,6 +2719,22 @@ class MotionSequenceTest {
     }
 
     /** A harness after Ctrl+Shift+V with the mouse on the middle of the character. */
+    private static Set<Color> barFillColors(MousemasterHarness harness, int firstDrawIndex) {
+        List<IndicatorConfiguration> draws = harness.drawnIndicators();
+        return draws.subList(firstDrawIndex, draws.size()).stream()
+                    .map(indicator -> indicator.layerByName().get("bar-indicator").fillColor())
+                    .collect(Collectors.toSet());
+    }
+
+    private static String docsPropertiesAfter(String sentence) throws IOException {
+        Matcher blockMatcher = Pattern.compile(
+                Pattern.quote(sentence) + "\\R\\R```properties\\R(.*?)```", Pattern.DOTALL)
+                                      .matcher(Files.readString(
+                                              Path.of("docs/configuration-reference.md")));
+        assertTrue(blockMatcher.find(), sentence);
+        return blockMatcher.group(1);
+    }
+
     private static MousemasterHarness open(List<String> lines, int lineIndex,
                                            int characterIndex) throws IOException {
         Point middle = middle(lines, lineIndex, characterIndex);

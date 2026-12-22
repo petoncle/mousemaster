@@ -509,4 +509,4 @@ Press **Left Ctrl+Left Shift+T** and release the keys. Type a label to left-clic
 ## Customize Vim mode
 
 See the [settings and defaults](configuration-reference.md#vim-mode) to change the exit key,
-scan area, OCR engine, search syntax, label keys, font or colors.
+scan area, OCR engine, search syntax, label keys, font, colors or theme.

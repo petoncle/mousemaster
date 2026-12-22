@@ -240,8 +240,9 @@ _vim-status-style-mode.mode-indicator.text-min-width=90
 ### Vim colors
 
 `vimaccent` and `vimchip` accept [gradients](#gradients). Use a single color for the others.
-While the OS has its dark theme, `vimdarksurface` (`#111111`), `vimdarktext` (`#E5E5E5`),
-`vimdarktargetcharacter` (`#404040`) and `vimdarkrange` (`#1D4ED8`) replace the colors without `dark`.
+The panels have the theme of the OS. In the dark panels, `vimdarksurface` (`#111111`),
+`vimdarktext` (`#E5E5E5`), `vimdarktargetcharacter` (`#404040`) and `vimdarkrange` (`#1D4ED8`)
+replace the colors without `dark`.
 
 | Property | Default | Use |
 |---|---|---|
@@ -253,6 +254,19 @@ While the OS has its dark theme, `vimdarksurface` (`#111111`), `vimdarktext` (`#
 | `color-alias.vimtext` | `#262626` | Text on these panels and borders on the bar and scan card. |
 | `color-alias.vimtargetcharacter` | `#D4D4D4` | Highlight behind the target character in the lens. |
 | `color-alias.vimrange` | `#93C5FD` | Background behind selected text in a field. |
+
+For dark panels with every theme of the OS:
+
+```properties
+virtual-key.vimdarktheme=pressed
+_vim-status-style-mode.macro.releasevimdarktheme=none
+```
+
+For light panels with every theme of the OS:
+
+```properties
+_vim-status-style-mode.macro.pressvimdarktheme=none
+```
 
 ## Mode property mutation
 

@@ -232,4 +232,12 @@ class VimModeTest {
         valueByAlias.keySet().retainAll(documentedValueByAlias.keySet());
         assertEquals(valueByAlias, documentedValueByAlias);
     }
+
+    @Test
+    void onlyTheTwoThemeMacrosOfTheVimModeReadTheThemeOfTheOs() throws IOException {
+        for (String property : vimModeProperties())
+            if (!property.matches(
+                    "_vim-status-style-mode\\.macro\\.(press|release)vimdarktheme=.*"))
+                assertFalse(property.contains(BuiltInVirtualKey.IS_DARK_THEME.name()), property);
+    }
 }
