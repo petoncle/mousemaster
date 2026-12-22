@@ -464,6 +464,24 @@ class ShippedConfigurationsTest {
         }
     }
 
+    /** leftalt+e starts normal-mode, and leftalt is still held. g is part of a combo of
+     *  normal-mode. tab is part of a combo that does not eat it. */
+    @Test
+    void theAppGetsTheHeldLeftAltOfNeoMousekeysOnlyBeforeTabOrAnUnhandledKey()
+            throws IOException {
+        for (String configurationName : neoMousekeysConfigurationNames) {
+            for (String key : List.of("tab", "f5")) {
+                MousemasterHarness harness = harness(configurationName, List.of());
+                harness.keys("+leftalt e wait-100 +" + key + " wait-100");
+                assertEquals(List.of(Key.leftalt, Key.ofName(key)), harness.appKeyPresses(),
+                        configurationName + " " + key);
+            }
+            MousemasterHarness harness = harness(configurationName, List.of());
+            harness.keys("+leftalt e wait-100 +g wait-100 -g -leftalt wait-100");
+            assertEquals(List.of(), harness.appKeyPresses(), configurationName);
+        }
+    }
+
     @Test
     void theAppGetsCtrlTInTheNormalModeOfNeoMousekeys() throws IOException {
         for (String configurationName : neoMousekeysConfigurationNames)
