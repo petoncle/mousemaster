@@ -186,6 +186,22 @@ class OnnxTextRecognizerTest {
                         iconLetterScripts.contains(Character.UnicodeScript.of(codePoint)))));
     }
 
+    /** Wikipedia at 100% and Visual Studio Code at 100%. The models read the 4 radio buttons of
+     *  the first page as the Cyrillic letter О and an icon in a line of the second page as the
+     *  Greek letter ς, each with a confidence under 0.9. */
+    @Test
+    void anIconReadAsALetterOfAnotherScriptIsNotAWord() throws IOException {
+        Set<Character.UnicodeScript> otherScripts =
+                Set.of(Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.GREEK);
+        for (String page : List.of("wikipedia", "vscode"))
+            assertTrue(words(page, 1, OcrEngine.FAST)
+                    .stream()
+                    .noneMatch(word -> word.codePointCount(0, word.length()) == 1 &&
+                                       otherScripts.contains(
+                                               Character.UnicodeScript.of(word.codePointAt(0)))),
+                    page);
+    }
+
     /** A PDF of justified text at 200%. The model reads _ in some of its wide gaps. */
     @Test
     void aWideGapBetweenWordsIsASpace() throws IOException {

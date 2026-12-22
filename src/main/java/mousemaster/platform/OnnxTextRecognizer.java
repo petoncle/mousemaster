@@ -911,15 +911,24 @@ public class OnnxTextRecognizer implements TextRecognizer {
                              Character.UnicodeScript captureLetterScript,
                              Map<OrthographyPair, Integer> captureLeaningByOrthographyPair,
                              int capturePersianLeaning) {
-        return textWords(capture, line, lineText,
-                lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC ?
-                        oneLatinOrthography(tBeforeApostrophes(likeliestLookAlikes(
-                                oneScriptPerRun(casedText, lineText.characters(),
-                                        votingLookAlikeByScriptByLetter, captureLetterScript),
-                                lineText.characters())), captureLeaningByOrthographyPair) :
-                        lineText.scriptGroup() == ScriptGroup.ARABIC ?
-                                oneArabicOrthography(casedText, capturePersianLeaning) :
-                                casedText);
+        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC)
+            return textWords(capture, line, lineText,
+                    lineText.scriptGroup() == ScriptGroup.ARABIC ?
+                            oneArabicOrthography(casedText, capturePersianLeaning) : casedText);
+        List<String> text = new ArrayList<>(oneLatinOrthography(tBeforeApostrophes(
+                likeliestLookAlikes(oneScriptPerRun(casedText, lineText.characters(),
+                        votingLookAlikeByScriptByLetter, captureLetterScript),
+                        lineText.characters())), captureLeaningByOrthographyPair));
+        // An icon can look like a letter of a script that the capture does not have, such as в or
+        // Θ: the model must be sure of a word of one letter of another script.
+        for (int index = 0; index < text.size(); index++)
+            if ((index == 0 || text.get(index - 1).isBlank()) &&
+                (index + 1 == text.size() || text.get(index + 1).isBlank()) &&
+                Character.isLetter(text.get(index).codePointAt(0)) &&
+                letterScript(text.get(index)) != captureLetterScript &&
+                lineText.characters().get(index).probability() < minKeptConfidence)
+                text.set(index, " ");
+        return textWords(capture, line, lineText, text);
     }
 
     /**
