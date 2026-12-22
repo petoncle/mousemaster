@@ -433,6 +433,24 @@ class EditSequenceTest {
                 harness.sentMacroMoves());
     }
 
+    /** A second click on the same point would be a double click. */
+    @Test
+    void aCountRepeatsTheKeysOfPAfterOneClick() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("3 p wait-450");
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
+    }
+
+    /** vim types the text three times at Escape. Here the count goes: one click, one text. */
+    @Test
+    void aCountBeforeAnInsertKeyClicksOneTime() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("3 i x wait-100 esc wait-300 j");
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+    }
+
     private static int scanCount(MousemasterHarness harness) {
         return Collections.frequency(harness.ranCommands(), new Command.Scan());
     }
