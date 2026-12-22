@@ -331,13 +331,14 @@ class EditSequenceTest {
         assertEquals("The xyquick brown fox", harness.appLines().getFirst());
     }
 
+    /** After each paste, the cursor goes to the end of the put text: it ends on the last y. */
     @Test
-    void aCountPutsTheClipboardThatManyTimesThenScansOnce() throws IOException {
+    void aCountPutsTheClipboardThatManyTimes() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.setClipboardText("xy");
-        harness.keys("3 p wait-450");
+        harness.keys("3 p wait-1500");
         assertEquals("The qxyxyxyuick brown fox", harness.appLines().getFirst());
-        assertEquals(1, scanCount(harness));
+        assertEquals(middle(0, 10), harness.target());
     }
 
     /** Below the last line too. */
@@ -439,7 +440,7 @@ class EditSequenceTest {
     private static MousemasterHarness openAfterThreePuts() throws IOException {
         MousemasterHarness harness = open(page, 0, 4);
         harness.setClipboardText("xy");
-        harness.keys("3 p wait-450");
+        harness.keys("3 p wait-1500");
         harness.sentMacroMoves().clear();
         return harness;
     }
@@ -778,7 +779,34 @@ class EditSequenceTest {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.setClipboardText("xy");
         harness.keys("p wait-300 j . wait-300");
-        assertEquals("jumpsxy over the dog", harness.appLines().get(1));
+        assertEquals("jumps oxyver the dog", harness.appLines().get(1));
+    }
+
+    /** As in vim: on the last put character, or on the first put line. */
+    @Test
+    void pAndCapitalPPutTheCursorOnThePutText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("p wait-300");
+        assertEquals(middle(0, 6), harness.target());
+        harness.keys("+leftshift p -leftshift wait-300");
+        assertEquals("The qxxyyuick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 7), harness.target());
+        harness = open(lines, 0, 4);
+        harness.setClipboardText("new line\n");
+        harness.keys("p wait-300");
+        assertEquals(middle(1, 0), harness.target());
+    }
+
+    /** Two clicks on one point would be a double click. */
+    @Test
+    void periodAfterPClicksOnThePutText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("p wait-300 . wait-300");
+        assertEquals(List.of(new Point(40, 10), new Point(40, 10), new Point(60, 10),
+                new Point(60, 10)), harness.leftButtonPoints());
+        assertEquals("The qxyxyuick brown fox", harness.appLines().getFirst());
     }
 
     @Test

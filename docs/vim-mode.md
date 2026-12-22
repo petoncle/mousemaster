@@ -498,7 +498,8 @@ These keys do nothing in a rectangle (`Ctrl+V`).
 
 If the clipboard text ends with a line break, `p` pastes below the current line and `P` above it.
 In an editor, `yyp` copies a line and pastes it below, and `ddp` moves it down one line.
-A count repeats the action. `3p` pastes three times.
+A count repeats the action. `3p` pastes three times. The target then goes to the last character
+you pasted, or to the first pasted line.
 
 ### Repeat an edit
 
