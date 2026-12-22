@@ -82,6 +82,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** A line with a lower confidence is not text, such as an icon. A short line is more often an
      *  icon, so it needs a higher confidence. */
     private static final double minTextConfidence = 0.3, minShortTextConfidence = 0.5;
+    /** The FAST engine finds its lines with TextLineFinder, which finds icons too. */
+    private static final double textConfidenceStepPerCharacter = 0.15;
     private static final int maxShortTextCharacterCount = 3;
     private static final double minLabelWidthToHeightRatio = 1.6, maxLabelWidthToHeightRatio = 6,
             maxLabelCharacterCountToWidthRatio = 1.7;
@@ -204,8 +206,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     /** stepWidth is in the pixels of the line, and confidence is the average probability of the
      *  characters. */
-    private record LineText(ScriptGroup scriptGroup, List<LineCharacter> characters,
-                            double stepWidth, double confidence) {
+    private record LineText(ScriptGroup scriptGroup, OcrEngine engine,
+                            List<LineCharacter> characters, double stepWidth, double confidence) {
 
         List<String> text() {
             return characters.stream().map(LineCharacter::text).toList();
@@ -338,15 +340,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
             List<List<Word>> lines = Stream.concat(
                     IntStream.range(0, lineRectangles.size())
                              .filter(index -> bestLineTexts.get(index).confidence() >=
-                                              (bestLineTexts.get(index).characters().size() <=
-                                               maxShortTextCharacterCount ?
-                                                      minShortTextConfidence : minTextConfidence))
+                                              minTextConfidence(bestLineTexts.get(index), engine))
                              .filter(index -> engine != OcrEngine.FAST ||
                                               !isCharacterOfFastModelOnly(capture,
                                                       lineRectangles.get(index),
                                                       bestLineTexts.get(index), arrayPool,
                                                       lineTextByKey))
-                             .mapToObj(index -> words(capture, lineRectangles.get(index),
+                             .mapToObj(index -> words(capture, engine, lineRectangles.get(index),
                                      bestLineTexts.get(index), casedTexts.get(index),
                                      votingLookAlikeByScriptByLetter, captureLetterScript,
                                      captureLeaningByOrthographyPair, capturePersianLeaning)),
@@ -361,14 +361,42 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return blocks;
     }
 
+    private static double minTextConfidence(LineText lineText, OcrEngine engine) {
+        if (!fastLineRulesHold(lineText, engine))
+            return lineText.characters().size() <= maxShortTextCharacterCount ?
+                    minShortTextConfidence : minTextConfidence;
+        List<String> characters =
+                lineText.text().stream().filter(character -> !character.isBlank()).toList();
+        boolean digits = characters.stream()
+                                   .allMatch(character -> Character.isDigit(
+                                           character.codePointAt(0)));
+        return Math.min(digits ? minShortTextConfidence : 1, Math.max(minTextConfidence,
+                1 - textConfidenceStepPerCharacter * characters.size()));
+    }
+
+    /** The FAST model reads a lone brace or quote as a letter, and the ACCURATE model as a sign. */
+    private static boolean fastLineRulesHold(LineText lineText, OcrEngine engine) {
+        return engine == OcrEngine.FAST &&
+               (lineText.engine() == OcrEngine.FAST ||
+                lineText.text().stream().filter(character -> !character.isBlank()).anyMatch(
+                        character -> Character.isLetterOrDigit(character.codePointAt(0))));
+    }
+
     /** An icon can look like a character to the FAST model only. */
     private boolean isCharacterOfFastModelOnly(DesktopCapture capture, Rectangle line,
                                                LineText lineText, ArrayPool arrayPool,
                                                Map<LineKey, LineText> lineTextByKey) {
-        return lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC &&
-               lineText.characters().size() == 1 &&
-               readLine(capture, line, pixels(capture, line), ScriptGroup.LATIN_CYRILLIC,
-                       OcrEngine.ACCURATE, arrayPool, lineTextByKey).characters().isEmpty();
+        List<String> characters =
+                lineText.text().stream().filter(character -> !character.isBlank()).toList();
+        if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC || characters.size() != 1)
+            return false;
+        LineText accurateLineText = readLine(capture, line, pixels(capture, line),
+                ScriptGroup.LATIN_CYRILLIC, OcrEngine.ACCURATE, arrayPool, lineTextByKey);
+        List<String> accurateCharacters =
+                accurateLineText.text().stream().filter(character -> !character.isBlank()).toList();
+        return accurateCharacters.isEmpty() ||
+               accurateCharacters.size() == 1 && !accurateCharacters.equals(characters) &&
+               accurateLineText.confidence() < minKeptConfidence;
     }
 
     /** A line as tall as two rows can be a picture. The rows of a division replace its lines
@@ -388,7 +416,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     rowIndexes;
             for (int goneIndex : goneIndexes)
                 dividedLineTexts.set(goneIndex,
-                        new LineText(lineTexts.get(goneIndex).scriptGroup(), List.of(),
+                        new LineText(lineTexts.get(goneIndex).scriptGroup(),
+                                lineTexts.get(goneIndex).engine(), List.of(),
                                 lineTexts.get(goneIndex).stepWidth(), 0));
         }
         return dividedLineTexts;
@@ -523,7 +552,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     recognitionModel(ScriptGroup.ARABIC, engine).characters());
             lineText = modelLineText(capture, line,
                     input(capture, line, recognitionModel.onnxModel(), nastaliqWidthFactor),
-                    ScriptGroup.ARABIC, recognitionModel, nastaliqWidthFactor, arrayPool);
+                    ScriptGroup.ARABIC, engine, recognitionModel, nastaliqWidthFactor, arrayPool);
         }
         lineTextByKey.put(key, lineText);
         return lineText;
@@ -1055,17 +1084,18 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The words of the text of the line, in desktop coordinates. */
-    private List<Word> words(DesktopCapture capture, Rectangle line, LineText lineText,
-                             List<String> casedText,
+    private List<Word> words(DesktopCapture capture, OcrEngine engine, Rectangle line,
+                             LineText lineText, List<String> casedText,
                              Map<String, Map<Character.UnicodeScript, String>>
                                      votingLookAlikeByScriptByLetter,
                              Character.UnicodeScript captureLetterScript,
                              Map<OrthographyPair, Integer> captureLeaningByOrthographyPair,
                              int capturePersianLeaning) {
         if (lineText.scriptGroup() != ScriptGroup.LATIN_CYRILLIC)
-            return textWords(capture, line, lineText,
+            return textWords(capture, line, lineText, withoutUnsureLoneCharacters(lineText,
                     lineText.scriptGroup() == ScriptGroup.ARABIC ?
-                            oneArabicOrthography(casedText, capturePersianLeaning) : casedText);
+                            oneArabicOrthography(casedText, capturePersianLeaning) : casedText,
+                    engine));
         List<String> text = new ArrayList<>(oneLatinOrthography(tBeforeApostrophes(
                 likeliestLookAlikes(oneScriptPerRun(casedText, lineText.characters(),
                         votingLookAlikeByScriptByLetter, captureLetterScript),
@@ -1073,13 +1103,34 @@ public class OnnxTextRecognizer implements TextRecognizer {
         // An icon can look like a letter of a script that the capture does not have, such as в or
         // Θ: the model must be sure of a word of one letter of another script.
         for (int index = 0; index < text.size(); index++)
-            if ((index == 0 || text.get(index - 1).isBlank()) &&
-                (index + 1 == text.size() || text.get(index + 1).isBlank()) &&
+            if (isLoneCharacter(text, index) &&
                 Character.isLetter(text.get(index).codePointAt(0)) &&
                 letterScript(text.get(index)) != captureLetterScript &&
                 lineText.characters().get(index).probability() < minKeptConfidence)
                 text.set(index, " ");
-        return textWords(capture, line, lineText, text);
+        return textWords(capture, line, lineText,
+                withoutUnsureLoneCharacters(lineText, text, engine));
+    }
+
+    private static boolean isLoneCharacter(List<String> text, int index) {
+        return (index == 0 || text.get(index - 1).isBlank()) &&
+               (index + 1 == text.size() || text.get(index + 1).isBlank());
+    }
+
+    /** A lone letter or sign in a short line of the FAST engine can be an icon beside a word. */
+    private static List<String> withoutUnsureLoneCharacters(LineText lineText, List<String> text,
+                                                            OcrEngine engine) {
+        if (!fastLineRulesHold(lineText, engine) ||
+            minTextConfidence(lineText, engine) <= minTextConfidence)
+            return text;
+        List<String> result = new ArrayList<>(text);
+        // A lone digit is often a count beside a label.
+        for (int index = 0; index < text.size(); index++)
+            if (isLoneCharacter(text, index) &&
+                !Character.isDigit(text.get(index).codePointAt(0)) &&
+                lineText.characters().get(index).probability() < 1 - textConfidenceStepPerCharacter)
+                result.set(index, " ");
+        return result;
     }
 
     /**
@@ -1162,8 +1213,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     new LineCharacter(" ", character.step(), new float[0], Map.of(), 1) :
                     character);
         }
-        return new LineText(lineText.scriptGroup(), characters, lineText.stepWidth(),
-                lineText.confidence());
+        return new LineText(lineText.scriptGroup(), lineText.engine(), characters,
+                lineText.stepWidth(), lineText.confidence());
     }
 
     private LineText lineTextWithSurerWords(DesktopCapture capture, Rectangle line,
@@ -1213,8 +1264,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 result.add(characters.get(characterIndex));
             wordStartCharacterIndex = characterIndex + 1;
         }
-        return replaced ? new LineText(lineText.scriptGroup(), result, lineText.stepWidth(),
-                lineText.confidence()) : lineText;
+        return replaced ? new LineText(lineText.scriptGroup(), lineText.engine(), result,
+                lineText.stepWidth(), lineText.confidence()) : lineText;
     }
 
     /** A period or a comma between two digits. */
@@ -1365,13 +1416,14 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
                                    ScriptGroup scriptGroup, OcrEngine engine,
                                    ArrayPool arrayPool) {
-        return modelLineText(capture, line, input, scriptGroup,
+        return modelLineText(capture, line, input, scriptGroup, engine,
                 recognitionModel(scriptGroup, engine), 1, arrayPool);
     }
 
     private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
-                                   ScriptGroup scriptGroup, RecognitionModel recognitionModel,
-                                   int widthFactor, ArrayPool arrayPool) {
+                                   ScriptGroup scriptGroup, OcrEngine engine,
+                                   RecognitionModel recognitionModel, int widthFactor,
+                                   ArrayPool arrayPool) {
         Tensor lineInput = input.shape()[2] == recognitionModel.onnxModel().inputShape()[2] ?
                 input : input(capture, line, recognitionModel.onnxModel(), widthFactor);
         Tensor output = recognitionModel.onnxModel().run(lineInput, arrayPool);
@@ -1453,7 +1505,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             }
         }
         arrayPool.add(output.data());
-        return new LineText(scriptGroup, lineCharacters,
+        return new LineText(scriptGroup, engine, lineCharacters,
                 (double) stepColumnCount * line.width() / readWidth,
                 lineCharacters.isEmpty() ? 0 : probabilitySum / lineCharacters.size());
     }

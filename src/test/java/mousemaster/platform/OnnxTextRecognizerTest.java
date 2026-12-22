@@ -216,6 +216,45 @@ class OnnxTextRecognizerTest {
                 List.of("فائل", "ترمیم", "ونڈو", "پیغامات", "معلومات", "ترتیبات")));
     }
 
+    /** Labels beside icons, and a sentence with a lone letter, at 100%. */
+    @Test
+    void anIconReadAsALoneLetterIsNotAWord() throws IOException {
+        List<String> lines = lines("icons", 1, OcrEngine.FAST);
+        assertTrue(!lines.contains("Q") && !lines.contains("v") && lines.contains("Menu") &&
+                   lines.contains("Step 2 of 4: pick a file, then press Q to quit"),
+                lines.toString());
+    }
+
+    /** Lone icons and lone counts at 100%. */
+    @Test
+    void aLoneIconReadAsASignIsNotAWord() throws IOException {
+        List<String> lines = lines("lone-counts", 1, OcrEngine.FAST);
+        assertTrue(!lines.contains(".") && !lines.contains("#") && lines.contains("6"),
+                lines.toString());
+    }
+
+    @Test
+    void aLoneCountIsAWord() throws IOException {
+        List<String> words = words("lone-counts", 1, OcrEngine.FAST);
+        assertTrue(Collections.frequency(words, "3") == 2 && Collections.frequency(words, "4") == 2,
+                words.toString());
+    }
+
+    /** Lone shapes at 100%. */
+    @Test
+    void aShapeThatTheModelsReadAsTwoCharactersIsNotAWord() throws IOException {
+        List<String> lines = lines("lone-shapes", 1, OcrEngine.FAST);
+        assertTrue(!lines.contains("9") && !lines.contains("$") && lines.contains("Shapes"),
+                lines.toString());
+    }
+
+    /** Russian and Ukrainian weekday names of a calendar at 100%. */
+    @Test
+    void aShortWordOfTheAccurateEngineIsAWord() throws IOException {
+        List<String> words = words("weekdays", 1, OcrEngine.ACCURATE);
+        assertEquals(2, Collections.frequency(words, "Пт"), words.toString());
+    }
+
     /** Persian sentences with Persian digits at 100%. */
     @Test
     void aPersianLineHasPersianDigits() throws IOException {
