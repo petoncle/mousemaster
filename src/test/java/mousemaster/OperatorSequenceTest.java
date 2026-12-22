@@ -267,6 +267,14 @@ class OperatorSequenceTest {
         assertEquals(List.of(new Point(40, 10), new Point(89, 10)), harness.leftButtonPoints());
     }
 
+    /** w is exclusive: the drag ends at the right edge of the blank, not of the b. */
+    @Test
+    void gsDragsAcrossAnExclusiveMotionWithoutItsLastCharacter() throws IOException {
+        MousemasterHarness harness = open(prose, 0, 4);
+        harness.keys("g s w wait-300");
+        assertEquals(List.of(new Point(40, 10), new Point(99, 10)), harness.leftButtonPoints());
+    }
+
     private static void assertCopiesNothing(List<String> lines, int lineIndex, int characterIndex,
                                             String keys) throws IOException {
         MousemasterHarness harness = open(lines, lineIndex, characterIndex);
