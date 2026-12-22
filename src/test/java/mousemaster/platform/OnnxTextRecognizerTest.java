@@ -209,6 +209,13 @@ class OnnxTextRecognizerTest {
         assertTrue(lines.containsAll(List.of("新規メッセージ", "返信")), lines.toString());
     }
 
+    /** Urdu menu items in a Nastaliq font at 100%. */
+    @Test
+    void urduInANastaliqFontIsRead() throws IOException {
+        assertTrue(words("urdu-nastaliq", 1, OcrEngine.FAST).containsAll(
+                List.of("فائل", "ترمیم", "ونڈو", "پیغامات", "معلومات", "ترتیبات")));
+    }
+
     /** Persian sentences with Persian digits at 100%. */
     @Test
     void aPersianLineHasPersianDigits() throws IOException {

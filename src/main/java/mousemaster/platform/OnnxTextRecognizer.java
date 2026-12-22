@@ -104,6 +104,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private static final int minVariantFormRunCount = 3;
     /** The letters that Persian or Urdu writes and Arabic does not, and the reverse. */
     private static final String persianOrUrduOnlyLetters = "پچژگٹڈڑںے", arabicOnlyLetters = "ة";
+    private static final String urduOnlyLetters = "ٹڈڑںھہےۓ";
+    private static final double minUrduWordShare = 0.25;
+    /** Nastaliq stacks its letters: the Nastaliq model reads a line this many times as wide. */
+    private static final int nastaliqWidthFactor = 2;
     /** Romanian writes ș and ț with a comma below, and Turkish writes ş with a cedilla. Latvian
      *  writes ģ with a comma above, and Maltese writes ġ with a dot above. */
     private static final List<OrthographyPair> latinOrthographyPairs = List.of(
@@ -123,7 +127,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
             topMarginToInkHeightRatio = 0.16666667, rightMarginToInkHeightRatio = 0.10526316,
             bottomMarginToInkHeightRatio = 0.04347826;
     private static final String detectionResourcePath = "text-detection.onnx",
-            scriptResourcePath = "text-script.onnx", contextResourcePath = "text-context.bin";
+            scriptResourcePath = "text-script.onnx", contextResourcePath = "text-context.bin",
+            nastaliqResourcePath = "text-recognition-nastaliq.onnx";
 
     private final Function<String, InputStream> openResource;
     private final Map<String, OnnxModel> modelByResourcePath = new ConcurrentHashMap<>();
@@ -210,18 +215,20 @@ public class OnnxTextRecognizer implements TextRecognizer {
 
     /** The pixels of a line of a capture, and the engine and the script group of the model that
      *  reads it: a null script group when the script model chooses. */
-    private record LineKey(int width, OcrEngine engine, ScriptGroup scriptGroup, byte[] pixels) {
+    private record LineKey(int width, int widthFactor, OcrEngine engine, ScriptGroup scriptGroup,
+                           byte[] pixels) {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof LineKey key && width == key.width && engine == key.engine &&
+            return other instanceof LineKey key && width == key.width &&
+                   widthFactor == key.widthFactor && engine == key.engine &&
                    scriptGroup == key.scriptGroup && Arrays.equals(pixels, key.pixels);
         }
 
         @Override
         public int hashCode() {
-            return 31 * (31 * (31 * width + engine.hashCode()) + Objects.hashCode(scriptGroup)) +
-                   Arrays.hashCode(pixels);
+            return 31 * (31 * (31 * (31 * width + widthFactor) + engine.hashCode()) +
+                         Objects.hashCode(scriptGroup)) + Arrays.hashCode(pixels);
         }
 
     }
@@ -242,6 +249,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 ScriptGroup.LATIN_CYRILLIC.modelResourcePath(OcrEngine.ACCURATE));
         resourcePaths.add(scriptResourcePath);
         resourcePaths.add(contextResourcePath);
+        resourcePaths.add(nastaliqResourcePath);
         for (ScriptGroup scriptGroup : ScriptGroup.values()) {
             resourcePaths.add(scriptGroup.modelResourcePath(engine));
             resourcePaths.add(scriptGroup.characterResourcePath());
@@ -295,9 +303,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             lineTextByKey);
             List<LineText> dividedLineTexts =
                     dividedLineTexts(lineRectangles, modelLineTexts, lineDivisions);
-            List<LineText> readLineTexts = languageScriptGroup != null ? dividedLineTexts :
-                    cjkLabelLineTexts(capture, lineRectangles, dividedLineTexts, engine,
-                            arrayPool, lineTextByKey);
+            List<LineText> readLineTexts = nastaliqLineTexts(capture, lineRectangles,
+                    languageScriptGroup != null ? dividedLineTexts :
+                            cjkLabelLineTexts(capture, lineRectangles, dividedLineTexts, engine,
+                                    arrayPool, lineTextByKey), engine, arrayPool, lineTextByKey);
             List<LineText> bestLineTexts = lineTexts(lineRectangles.size(), index -> {
                 LineText lineText = withoutGapUnderscores(capture, lineRectangles.get(index),
                         readLineTexts.get(index));
@@ -455,6 +464,69 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     engine, arrayPool, lineTextByKey);
             return isSureText(cjkLineText, ScriptGroup.CJK) ? cjkLineText : lineText;
         });
+    }
+
+    private List<LineText> nastaliqLineTexts(DesktopCapture capture,
+                                             List<Rectangle> lineRectangles,
+                                             List<LineText> lineTexts, OcrEngine engine,
+                                             ArrayPool arrayPool,
+                                             Map<LineKey, LineText> lineTextByKey) {
+        if (!leansUrdu(lineTexts))
+            return lineTexts;
+        return lineTexts(lineRectangles.size(), index -> {
+            LineText lineText = lineTexts.get(index);
+            if (lineText.scriptGroup() != ScriptGroup.ARABIC || lineText.characters().isEmpty())
+                return lineText;
+            LineText nastaliqLineText = nastaliqLineText(capture, lineRectangles.get(index),
+                    engine, arrayPool, lineTextByKey);
+            return nastaliqLineText.confidence() > lineText.confidence() ? nastaliqLineText :
+                    lineText;
+        });
+    }
+
+    private static boolean leansUrdu(List<LineText> lineTexts) {
+        long arabicLineCount = lineCount(lineTexts, ScriptGroup.ARABIC);
+        long readLineCount =
+                lineTexts.stream().filter(lineText -> !lineText.characters().isEmpty()).count();
+        // A picture can give lines of Urdu letters.
+        if (arabicLineCount < minScriptGroupLineCount || arabicLineCount * 2 <= readLineCount)
+            return false;
+        int wordCount = 0, urduWordCount = 0;
+        for (LineText lineText : lineTexts) {
+            if (lineText.scriptGroup() != ScriptGroup.ARABIC)
+                continue;
+            for (String word : String.join("", lineText.text()).split(" ")) {
+                if (word.codePoints().noneMatch(codePoint -> Character.isLetter(codePoint) &&
+                        Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.ARABIC))
+                    continue;
+                wordCount++;
+                if (word.codePoints().anyMatch(codePoint ->
+                        urduOnlyLetters.indexOf(codePoint) >= 0))
+                    urduWordCount++;
+            }
+        }
+        // A Hebrew capture has no Arabic-script word.
+        return urduWordCount > 0 && urduWordCount >= minUrduWordShare * wordCount;
+    }
+
+    private LineText nastaliqLineText(DesktopCapture capture, Rectangle line, OcrEngine engine,
+                                      ArrayPool arrayPool, Map<LineKey, LineText> lineTextByKey) {
+        byte[] pixels = pixels(capture, line);
+        LineKey key = new LineKey(line.width(), nastaliqWidthFactor, engine, ScriptGroup.ARABIC,
+                pixels);
+        LineText lineText = lineTextByKey.get(key);
+        if (lineText == null)
+            lineText = lastLineTextByKey.get(key);
+        if (lineText == null) {
+            RecognitionModel recognitionModel = new RecognitionModel(
+                    model(nastaliqResourcePath, false),
+                    recognitionModel(ScriptGroup.ARABIC, engine).characters());
+            lineText = modelLineText(capture, line,
+                    input(capture, line, recognitionModel.onnxModel(), nastaliqWidthFactor),
+                    ScriptGroup.ARABIC, recognitionModel, nastaliqWidthFactor, arrayPool);
+        }
+        lineTextByKey.put(key, lineText);
+        return lineText;
     }
 
     private static boolean isEmptyOrSure(LineText lineText) {
@@ -697,7 +769,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private LineText readLine(DesktopCapture capture, Rectangle line, byte[] pixels,
                               ScriptGroup scriptGroup, OcrEngine engine, ArrayPool arrayPool,
                               Map<LineKey, LineText> lineTextByKey) {
-        LineKey key = new LineKey(line.width(), engine, scriptGroup, pixels);
+        LineKey key = new LineKey(line.width(), 1, engine, scriptGroup, pixels);
         LineText lineText = lineTextByKey.get(key);
         if (lineText == null)
             lineText = lastLineTextByKey.get(key);
@@ -966,15 +1038,20 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** The line scaled to the input height of the model. Zeros fill the columns up to a multiple
      *  of 32, as in the training of the models. */
     private static Tensor input(DesktopCapture capture, Rectangle line, OnnxModel model) {
-        int height = model.inputShape()[2], width = readWidth(line, height);
+        return input(capture, line, model, 1);
+    }
+
+    private static Tensor input(DesktopCapture capture, Rectangle line, OnnxModel model,
+                                int widthFactor) {
+        int height = model.inputShape()[2], width = readWidth(line, height, widthFactor);
         return tensor(capture, line, width, height, (width + 31) / 32 * 32, recognitionAverages,
                 recognitionDeviations, model);
     }
 
     /** The width of the line scaled to the height. */
-    private static int readWidth(Rectangle line, int height) {
+    private static int readWidth(Rectangle line, int height, int widthFactor) {
         return Math.min(maxReadWidth,
-                (int) Math.ceil((double) height * line.width() / line.height()));
+                (int) Math.ceil((double) widthFactor * height * line.width() / line.height()));
     }
 
     /** The words of the text of the line, in desktop coordinates. */
@@ -1200,7 +1277,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             return null;
         Rectangle wordRectangle = new Rectangle(left, line.y(), right - left, line.height());
         byte[] wordPixels = pixels(capture, wordRectangle);
-        LineKey wordKey = new LineKey(wordRectangle.width(), engine, null, wordPixels);
+        LineKey wordKey = new LineKey(wordRectangle.width(), 1, engine, null, wordPixels);
         ScriptGuess scriptGuess = scriptGuessByWordKey.get(wordKey);
         if (scriptGuess == null)
             scriptGuess = lastScriptGuessByWordKey.get(wordKey);
@@ -1288,12 +1365,18 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
                                    ScriptGroup scriptGroup, OcrEngine engine,
                                    ArrayPool arrayPool) {
-        RecognitionModel recognitionModel = recognitionModel(scriptGroup, engine);
+        return modelLineText(capture, line, input, scriptGroup,
+                recognitionModel(scriptGroup, engine), 1, arrayPool);
+    }
+
+    private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
+                                   ScriptGroup scriptGroup, RecognitionModel recognitionModel,
+                                   int widthFactor, ArrayPool arrayPool) {
         Tensor lineInput = input.shape()[2] == recognitionModel.onnxModel().inputShape()[2] ?
-                input : input(capture, line, recognitionModel.onnxModel());
+                input : input(capture, line, recognitionModel.onnxModel(), widthFactor);
         Tensor output = recognitionModel.onnxModel().run(lineInput, arrayPool);
         List<String> characters = recognitionModel.characters();
-        int readWidth = readWidth(line, lineInput.shape()[2]);
+        int readWidth = readWidth(line, lineInput.shape()[2], widthFactor);
         int classCount = output.shape()[2];
         int stepColumnCount = lineInput.shape()[3] / output.shape()[1];
         int stepCount = (readWidth + stepColumnCount - 1) / stepColumnCount;
