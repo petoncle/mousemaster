@@ -1047,7 +1047,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     characters.get(characterIndex).step();
             // The Latin and Cyrillic model reads no letter or an unsure one in a word such as 深圳.
             List<LineCharacter> surerWordCharacters =
-                    weakestLetterAndDigitConfidence(wordCharacters) >= minKeptConfidence &&
+                    wordCharacters.stream().allMatch(character ->
+                            character.probability() >= minKeptConfidence) &&
                     !hasUnreadInk(capture, line, lineText, wordCharacters, fromStep, toStep,
                             minUnreadStepCount) ? null :
                             surerWordCharacters(capture, line, lineText, wordCharacters,
@@ -1069,15 +1070,6 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                  character.text().codePointAt(0)))
                          .mapToDouble(LineCharacter::probability)
                          .average()
-                         .orElse(minKeptConfidence);
-    }
-
-    private static double weakestLetterAndDigitConfidence(List<LineCharacter> characters) {
-        return characters.stream()
-                         .filter(character -> Character.isLetterOrDigit(
-                                 character.text().codePointAt(0)))
-                         .mapToDouble(LineCharacter::probability)
-                         .min()
                          .orElse(minKeptConfidence);
     }
 

@@ -238,6 +238,14 @@ class OnnxTextRecognizerTest {
         assertTrue(words("code-dark-100", 1, OcrEngine.FAST).contains("l1.indexOf(\"IlO0_1|\")"));
     }
 
+    /** An article at 100%. The FAST model reads a comma after the @ of the address and no colon
+     *  after the hours, each with a confidence under 0.9. */
+    @Test
+    void aWordWithAnUnsureSignIsReadByTheAccurateLatinModelToo() throws IOException {
+        assertTrue(words("article-dark-100", 1, OcrEngine.FAST).containsAll(
+                List.of("support@example.com", "2026-11-25T08:46:00Z")));
+    }
+
     /** In Georgia at 100%, the line of the text detection model ends above the underscores. */
     @Test
     void anUnderscoreBelowItsLineIsKept() throws IOException {
