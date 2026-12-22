@@ -68,6 +68,8 @@ public final class TextLineFinder {
     private static final double minimumColorChangeGapToRowHeightRatio = 0.2;
     private static final double minimumIconToTextHeightRatio = 1.3;
     private static final double minimumIconGapToTextHeightRatio = 0.25;
+    private static final double maximumIconWidthToHeightRatio = 1.5;
+    private static final double maximumLetterGapToTextHeightRatio = 0.5;
     private static final double maximumRowToMedianGlyphHeightRatio = 2.2;
     private static final double minimumBandOverlapPercent = 0.3;
     private static final double maximumOffBandGlyphPercent = 0.1;
@@ -191,18 +193,19 @@ public final class TextLineFinder {
             addGlyphsAndMarks(unstackedGlyphs, glyphs, marks);
             rows = rows(glyphs);
         }
+        int medianGlyphHeight = glyphs.isEmpty() ? 0 : TextBlock.median(
+                glyphs.stream().map(glyph -> glyph.rectangle().height()).toList());
         List<Line> lines = new ArrayList<>();
         for (List<Glyph> row : joinedRows(rows))
             divideIntoLines(row, lines);
-        lines = dividedNearLines(resolvedLines(dividedMultiRowLines(trimmedLines(lines))));
+        lines = dividedNearLines(resolvedLines(dividedMultiRowLines(
+                trimmedLines(lines, medianGlyphHeight))));
         List<Rectangle> sortedMarks = new ArrayList<>(marks);
         sortedMarks.sort(Comparator.comparingInt(Rectangle::x));
         lines = lines.stream()
                      .map(line -> withoutBorderSides(line, sortedMarks))
                      .filter(line -> line != null)
                      .toList();
-        int medianGlyphHeight = glyphs.isEmpty() ? 0 : TextBlock.median(
-                glyphs.stream().map(glyph -> glyph.rectangle().height()).toList());
         List<Rectangle> lineRectangles =
                 lineRectanglesWithSigns(lines, sortedMarks, medianGlyphHeight);
         List<Rectangle> farMarks = new ArrayList<>();
@@ -1186,7 +1189,7 @@ public final class TextLineFinder {
                (int) (blueSum / inkPixelCount);
     }
 
-    private List<Line> trimmedLines(List<Line> lines) {
+    private List<Line> trimmedLines(List<Line> lines, int medianGlyphHeight) {
         List<Line> trimmedLines = new ArrayList<>();
         for (Line line : lines) {
             List<Glyph> rest = new ArrayList<>(line.glyphs());
@@ -1223,7 +1226,8 @@ public final class TextLineFinder {
                         endRectangle.y() < textRectangle.y() &&
                         endRectangle.y() + endRectangle.height() >
                         textRectangle.y() + textRectangle.height() &&
-                        gap >= minimumIconGapToTextHeightRatio * textRectangle.height()) {
+                        gap >= minimumIconGapToTextHeightRatio * textRectangle.height() &&
+                        !areTouchingLetters(endRectangle, textRectangle, gap, medianGlyphHeight)) {
                         trimmedLines.add(Line.of(endGlyphs));
                         rest = textGlyphs;
                         trimming = true;
@@ -1234,6 +1238,15 @@ public final class TextLineFinder {
             trimmedLines.add(rest.size() < line.glyphs().size() ? Line.of(rest) : line);
         }
         return trimmedLines;
+    }
+
+    private static boolean areTouchingLetters(Rectangle endRectangle, Rectangle textRectangle,
+                                              int gap, int medianGlyphHeight) {
+        return endRectangle.width() > maximumIconWidthToHeightRatio * endRectangle.height() &&
+               endRectangle.height() <=
+               minimumTallGlyphToMedianGlyphHeightRatio * medianGlyphHeight &&
+               endRectangle.width() > textRectangle.width() &&
+               gap < maximumLetterGapToTextHeightRatio * textRectangle.height();
     }
 
     private record Line(List<Glyph> glyphs, Rectangle rectangle, int medianGlyphHeight,
@@ -1515,14 +1528,33 @@ public final class TextLineFinder {
                     joinToRow(rows, row);
             }
             rows.sort(Comparator.comparingInt(Rectangle::y));
-            int shortestRowHeight = rows.stream().mapToInt(Rectangle::height).min().orElseThrow();
-            if (rows.stream().allMatch(row -> row.height() < minimumTwoRowToRowHeightRatio *
-                                                             shortestRowHeight) &&
-                rows.stream().anyMatch(row -> row.width() >= minimumWidestRowWidthToHeightRatio *
-                                                             row.height()))
+            if (!areParagraphRows(rows))
+                rows = rows.stream()
+                           .map(row -> textRow(row, replacedLines, medianLineHeight))
+                           .toList();
+            if (areParagraphRows(rows))
                 lineDivisions.add(new LineDivision(replacedLines, rows));
         }
         return lineDivisions;
+    }
+
+    private static boolean areParagraphRows(List<Rectangle> rows) {
+        int shortestRowHeight = rows.stream().mapToInt(Rectangle::height).min().orElseThrow();
+        return rows.stream().allMatch(row -> row.height() < minimumTwoRowToRowHeightRatio *
+                                                            shortestRowHeight) &&
+               rows.stream().anyMatch(row -> row.width() >= minimumWidestRowWidthToHeightRatio *
+                                                            row.height());
+    }
+
+    /** A valley can leave the descenders of the lines of its row of text out of the row. */
+    private static Rectangle textRow(Rectangle row, List<Rectangle> replacedLines,
+                                     int medianLineHeight) {
+        List<Rectangle> textRowRectangles = new ArrayList<>(List.of(row));
+        for (Rectangle replacedLine : replacedLines)
+            if (replacedLine.height() < minimumTwoRowToRowHeightRatio * medianLineHeight &&
+                inOneRow(row, replacedLine))
+                textRowRectangles.add(replacedLine);
+        return Rectangle.union(textRowRectangles);
     }
 
     private Rectangle inkRectangle(Rectangle slice) {

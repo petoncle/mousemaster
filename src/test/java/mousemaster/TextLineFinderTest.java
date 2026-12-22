@@ -590,6 +590,118 @@ class TextLineFinderTest {
         assertEquals(new Rectangle(20, 30, 54, 13), linesFromTop().getFirst());
     }
 
+    @Test
+    void aRowWhoseDescendersAreInTheNextRowTakesInTheLinesOfItsRow() {
+        for (int x = 20; x <= 76; x += 14) {
+            letter(x, 2, 10, 10);
+            letter(x, 26, 10, 10);
+            letter(x, 66, 10, 10);
+        }
+        // A stroke of each letter of the second row reaches the letter under it.
+        for (int x = 20; x <= 76; x += 14) {
+            fill(x, 36, 2, 6);
+            letter(x, 42, 10, 14);
+        }
+        for (int x = 96; x <= 124; x += 14)
+            letter(x, 22, 10, 14);
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(new TextLineFinder.LineDivision(
+                List.of(new Rectangle(20, 26, 66, 30), new Rectangle(96, 22, 38, 14)),
+                List.of(new Rectangle(20, 22, 114, 14), new Rectangle(20, 36, 66, 20)))),
+                lineDivisions);
+    }
+
+    @Test
+    void theRowsOfALineOfTwoRowsBesideALineOfTwoRowsAreItsSlices() {
+        for (int x = 20; x <= 170; x += 50)
+            letter(x, 2, 10, 10);
+        for (int x = 20; x <= 76; x += 14) {
+            letter(x, 26, 10, 14);
+            fill(x, 40, 2, 6);
+            letter(x, 46, 10, 14);
+        }
+        // Red letters, in a line of their own, of the second row and of a row under it.
+        for (int x = 96; x <= 124; x += 14) {
+            fillRed(x, 44, 2, 30);
+            fillRed(x + 8, 44, 2, 16);
+            fillRed(x, 44, 10, 2);
+            fillRed(x + 8, 64, 2, 10);
+            fillRed(x, 64, 10, 2);
+        }
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(new TextLineFinder.LineDivision(
+                List.of(new Rectangle(20, 26, 66, 34), new Rectangle(96, 44, 38, 30)),
+                List.of(new Rectangle(20, 26, 66, 14), new Rectangle(20, 40, 114, 20),
+                        new Rectangle(96, 60, 38, 14)))),
+                lineDivisions);
+    }
+
+    @Test
+    void theStartOfAWordWhoseLettersTouchIsNotAnIcon() {
+        // A capital and the letters that touch it: one piece, longer than the rest of the word.
+        fill(20, 18, 2, 17);
+        fill(20, 18, 26, 2);
+        fill(20, 33, 26, 2);
+        fill(44, 24, 2, 11);
+        letter(49, 24, 9, 10);
+        assertEquals(List.of(new Rectangle(20, 18, 38, 17)), linesFromTop());
+    }
+
+    @Test
+    void aWidePictureBeforeALongerTextIsALineOfItsOwn() {
+        letter(20, 22, 50, 20);
+        fill(20, 40, 50, 2);
+        for (int x = 73; x <= 128; x += 11)
+            letter(x, 27, 9, 10);
+        assertEquals(List.of(new Rectangle(20, 22, 50, 20), new Rectangle(73, 27, 64, 10)),
+                linesFromTop());
+    }
+
+    @Test
+    void aWidePictureFarBeforeAShorterTextIsALineOfItsOwn() {
+        letter(20, 22, 50, 20);
+        fill(20, 40, 50, 2);
+        for (int x = 76; x <= 87; x += 11)
+            letter(x, 27, 9, 10);
+        assertEquals(List.of(new Rectangle(20, 22, 50, 20), new Rectangle(76, 27, 20, 10)),
+                linesFromTop());
+    }
+
+    @Test
+    void aTallPictureCloseBeforeAShorterTextIsALineOfItsOwn() {
+        letter(20, 14, 26, 26);
+        fill(20, 38, 26, 2);
+        letter(49, 22, 9, 11);
+        for (int x = 20; x <= 130; x += 14)
+            letter(x, 54, 10, 16);
+        assertEquals(List.of(new Rectangle(20, 14, 26, 26), new Rectangle(49, 22, 9, 11),
+                new Rectangle(20, 54, 108, 16)), linesFromTop());
+    }
+
+    @Test
+    void aSmallIconCloseBeforeALongerTextIsALineOfItsOwn() {
+        letter(20, 20, 14, 14);
+        fill(20, 32, 14, 2);
+        for (int x = 37; x <= 81; x += 11)
+            letter(x, 22, 9, 10);
+        assertEquals(List.of(new Rectangle(20, 20, 14, 14), new Rectangle(37, 22, 53, 10)),
+                linesFromTop());
+    }
+
+    @Test
+    void aWidePictureFarTallerThanMostLettersIsALineOfItsOwn() {
+        letter(20, 14, 60, 28);
+        fill(20, 40, 60, 2);
+        letter(83, 22, 9, 12);
+        letter(94, 22, 9, 12);
+        for (int x = 20; x <= 97; x += 11)
+            letter(x, 54, 9, 12);
+        assertEquals(List.of(new Rectangle(20, 14, 60, 28), new Rectangle(83, 22, 20, 12),
+                new Rectangle(20, 54, 86, 12)), linesFromTop());
+    }
+
     private List<Rectangle> signs() {
         List<Rectangle> signRectangles = new ArrayList<>();
         TextLineFinder.lines(rgb, width, height, signRectangles, new ArrayList<>());
