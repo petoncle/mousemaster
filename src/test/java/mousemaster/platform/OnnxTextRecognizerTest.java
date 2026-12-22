@@ -209,6 +209,20 @@ class OnnxTextRecognizerTest {
         assertTrue(lines.containsAll(List.of("新規メッセージ", "返信")), lines.toString());
     }
 
+    /** Persian sentences with Persian digits at 100%. */
+    @Test
+    void aPersianLineHasPersianDigits() throws IOException {
+        assertTrue(words("persian-digits", 1, OcrEngine.FAST).containsAll(
+                List.of("۲۹۰", "۲۶", "۲۵")));
+    }
+
+    /** Arabic sentences with Arabic digits at 100%. */
+    @Test
+    void anArabicLineHasArabicDigits() throws IOException {
+        assertTrue(words("arabic-digits", 1, OcrEngine.FAST).containsAll(
+                List.of("١٨", "٦٧٨٩", "١٢")));
+    }
+
     /** Notes in a monospace font at 150%. */
     @Test
     void aLineWithASignAboveItsLettersStays() throws IOException {

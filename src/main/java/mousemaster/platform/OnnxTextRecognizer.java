@@ -1582,7 +1582,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return result;
     }
 
-    /** Inside a word, the Persian and the Arabic forms of kaf and yeh look the same. */
+    /** Inside a word, the Persian and the Arabic forms of kaf and yeh look the same, as do most
+     *  digits. */
     private static List<String> oneArabicOrthography(List<String> text, int capturePersianLeaning) {
         int leaning = leaning(text, persianOrUrduOnlyLetters, arabicOnlyLetters,
                 capturePersianLeaning);
@@ -1592,16 +1593,22 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 result.set(index, switch (text.get(index)) {
                     case "ك" -> "ک";
                     case "ي", "ى" -> "ی";
-                    default -> text.get(index);
+                    default -> otherDigit(text.get(index), '\u0660', '\u06F0');
                 });
             else if (leaning < 0)
                 result.set(index, switch (text.get(index)) {
                     case "ک" -> "ك";
                     case "ی" -> atWordEnd(text, index) ? "ى" : "ي";
-                    default -> text.get(index);
+                    default -> otherDigit(text.get(index), '\u06F0', '\u0660');
                 });
         }
         return result;
+    }
+
+    private static String otherDigit(String character, char zero, char otherZero) {
+        char digit = character.charAt(0);
+        return character.length() == 1 && digit >= zero && digit <= zero + 9 ?
+                String.valueOf((char) (otherZero + digit - zero)) : character;
     }
 
     /** Whether the letter at the index ends its word, in a line of right-to-left text read from
