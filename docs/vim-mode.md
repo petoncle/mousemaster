@@ -465,6 +465,19 @@ cuts its own text, so the clipboard gets the exact text of the app. `p` pastes i
 - If a scroll moved an end of the text out of the window, nothing changes and the target flashes.
 - On the last line of a text, `dd` leaves an empty line.
 
+### Replace, join or add lines
+
+| Keys | What happens |
+|---|---|
+| `r` then a key | The key replaces the target character. Hold `Shift` for a capital letter. |
+| `J` | Join the next line to this line, with one space between them. |
+| `gJ` | Join the next line as it is, with no space. |
+| `]` then `Space` / `[` then `Space` | Add an empty line below / above. |
+
+A count before `r` or `J` has no effect.
+After a line that ends with blanks, `J` adds one more blank: the screen does not show the
+blanks at the end of a line.
+
 ### Edit a selection
 
 | Keys in a selection | What happens |

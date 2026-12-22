@@ -21,6 +21,10 @@ class EditSequenceTest {
     private static final List<String> lines = List.of(
             "The quick brown fox",
             "jumps over the dog");
+    private static final List<String> indentedLines = List.of(
+            "The quick brown fox",
+            "    jumps over the dog",
+            "and the cat");
     /** An undo changes one line of the page. That is a small change, so no key waits. */
     private static final List<String> page = List.of(
             "The quick brown fox",
@@ -673,6 +677,82 @@ class EditSequenceTest {
         assertEquals(List.of("The ", "new", " brown fox", "jumps over the dog"),
                 harness.appLines());
         assertEquals(middle(1, 0), harness.target());
+    }
+
+    @Test
+    void rReplacesTheCharacterOfTheCursor() throws IOException {
+        assertEquals("The xuick brown fox", edited(lines, 0, 4, "r x"));
+        assertEquals("The Xuick brown fox", edited(lines, 0, 4, "r +leftshift x -leftshift"));
+        assertEquals(lines.getFirst(), edited(lines, 0, 4, "r esc"));
+        assertEquals("The zquick brown fox", edited(lines, 0, 4, "r esc g i z esc"));
+    }
+
+    /** vim does nothing there. Here x goes on the empty line: the line break stays. */
+    @Test
+    void rOnAnEmptyLineKeepsItsLineBreak() throws IOException {
+        MousemasterHarness harness =
+                open(List.of("aa xx", "bb yy", "", "cc zz", "dd ww"), 2, 0);
+        harness.keys("r x wait-300");
+        assertEquals(List.of("aa xx", "bb yy", "x", "cc zz", "dd ww"), harness.appLines());
+    }
+
+    /** The target goes to the blank that replaces the line break. */
+    @Test
+    void capitalJJoinsTheLineAndTheNextLineWithABlank() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 0, 4);
+        harness.keys("+leftshift j -leftshift wait-300");
+        assertEquals(List.of("The quick brown fox jumps over the dog", "and the cat"),
+                harness.appLines());
+        assertEquals(middle(0, 19), harness.target());
+    }
+
+    /** The scan reads the four blanks as one: the target goes to its middle. */
+    @Test
+    void gJJoinsTheNextLineAsItIs() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 0, 4);
+        harness.keys("g +leftshift j -leftshift wait-300");
+        assertEquals(List.of("The quick brown fox    jumps over the dog", "and the cat"),
+                harness.appLines());
+        assertEquals(new Point((middle(0, 19).x() + middle(0, 22).x()) / 2, middle(0, 19).y()),
+                harness.target());
+        harness = open(lines, 0, 4);
+        harness.keys("g +leftshift j -leftshift wait-300");
+        assertEquals(List.of("The quick brown foxjumps over the dog"), harness.appLines());
+        assertEquals(middle(0, 19), harness.target());
+    }
+
+    @Test
+    void capitalJOnTheLastLineDoesNothing() throws IOException {
+        MousemasterHarness harness = open(lines, 1, 4);
+        harness.keys("+leftshift j -leftshift wait-300");
+        assertEquals(lines, harness.appLines());
+        assertEquals(middle(1, 4), harness.target());
+    }
+
+    @Test
+    void bracketSpaceAddsAnEmptyLineBelowOrAbove() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("] space wait-300");
+        assertEquals(List.of("The quick brown fox", "", "jumps over the dog"),
+                harness.appLines());
+        harness = open(lines, 1, 4);
+        harness.keys("2 [ space wait-300");
+        assertEquals(List.of("The quick brown fox", "", "", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    /** With four lines, the new empty line stays a gap of one block in the scan. */
+    @Test
+    void bracketSpaceLeavesTheTargetAtTheStartOfItsLine() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys("] space wait-300");
+        assertEquals(List.of("aa xx", "", "bb yy", "cc zz", "dd ww"), harness.appLines());
+        assertEquals(middle(0, 0), harness.target());
+        harness = open(fourLines, 2, 1);
+        harness.keys("[ space wait-300");
+        assertEquals(List.of("aa xx", "bb yy", "", "cc zz", "dd ww"), harness.appLines());
+        assertEquals(middle(3, 0), harness.target());
     }
 
     /** A second click on the same point would be a double click. */

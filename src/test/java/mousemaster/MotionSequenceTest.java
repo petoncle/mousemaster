@@ -1474,6 +1474,15 @@ class MotionSequenceTest {
         assertEquals(middle(page, 0, 4), harness.target());
     }
 
+    @Test
+    void rWaitsForTheKeyAfterADeadKey() throws IOException {
+        MousemasterHarness harness = openOnLayout("fr-azerty", List.of("La fete est la."));
+        harness.keys("r ^");
+        assertEquals("vim-replace-character-mode", harness.modeName());
+        harness.keys("e");
+        assertEquals("vim-mode", harness.modeName());
+    }
+
     /** On the macOS layout U.S., Option+2 is ™, Shift+Option+2 is €, Option+e is the dead key ´. */
     @Test
     void fGoesToACharacterThatOptionTypesOnMacos() throws IOException {
