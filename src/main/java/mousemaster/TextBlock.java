@@ -621,10 +621,15 @@ public record TextBlock(List<List<Word>> lines) {
     static int medianColor(List<Integer> colors) {
         int medianColor = 0;
         for (int shift = 16; shift >= 0; shift -= 8) {
-            List<Integer> channelValues = new ArrayList<>();
+            int[] colorCountByValue = new int[256];
             for (int color : colors)
-                channelValues.add(color >> shift & 0xFF);
-            medianColor |= median(channelValues) << shift;
+                colorCountByValue[color >> shift & 0xFF]++;
+            int value = 0;
+            for (int colorCountUpToValue = colorCountByValue[0];
+                 colorCountUpToValue * 2 <= colors.size();
+                 colorCountUpToValue += colorCountByValue[value])
+                value++;
+            medianColor |= value << shift;
         }
         return medianColor;
     }

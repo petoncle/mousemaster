@@ -391,7 +391,6 @@ public final class TextLineFinder {
         return touchingPieces;
     }
 
-    /** As TextBlock.medianColor, from a count of each value instead of a sort. */
     private int medianColor(Rectangle rectangle) {
         int[][] pixelCountByValueByChannel = new int[bytesPerPixel][256];
         for (int y = rectangle.y(); y < rectangle.y() + rectangle.height(); y++)
