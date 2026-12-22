@@ -86,6 +86,8 @@ public final class TextLineFinder {
             maximumRightSignGapToLineHeightRatio = 0.6;
     private static final int minimumLineWidth = 4;
     private static final double maximumTrimmedShorterLineYOverlapPercent = 0.5;
+    private static final double minimumTwoRowToRowHeightRatio = 1.6;
+    private static final double minimumWidestRowWidthToHeightRatio = 4;
 
     private final byte[] rgb;
     private final int width;
@@ -101,17 +103,28 @@ public final class TextLineFinder {
         ink = InkDetector.ink(rgb, width, height);
     }
 
+    /** The rows can replace the lines: a line as tall as two rows holds rows that touch, or a
+     *  picture. */
+    public record LineDivision(List<Rectangle> replacedLines, List<Rectangle> rows) {
+    }
+
     /** The rectangles around the ink of the lines of the RGB capture. The signs between two
      *  words, which are made of marks only, go to signRectangles. */
     public static List<Rectangle> lines(byte[] rgb, int width, int height,
-                                        List<Rectangle> signRectangles) {
+                                        List<Rectangle> signRectangles,
+                                        List<LineDivision> lineDivisions) {
         if (width < minimumWidthToHalve)
-            return new TextLineFinder(rgb, width, height).lines(signRectangles);
+            return new TextLineFinder(rgb, width, height).lines(signRectangles, lineDivisions);
         List<Rectangle> halvedSignRectangles = new ArrayList<>();
+        List<LineDivision> halvedLineDivisions = new ArrayList<>();
         List<Rectangle> halvedLineRectangles =
                 new TextLineFinder(halvedRgb(rgb, width, height), width / 2, height / 2)
-                        .lines(halvedSignRectangles);
+                        .lines(halvedSignRectangles, halvedLineDivisions);
         signRectangles.addAll(doubledRectangles(halvedSignRectangles));
+        for (LineDivision halvedLineDivision : halvedLineDivisions)
+            lineDivisions.add(
+                    new LineDivision(doubledRectangles(halvedLineDivision.replacedLines()),
+                            doubledRectangles(halvedLineDivision.rows())));
         return doubledRectangles(halvedLineRectangles);
     }
 
@@ -139,7 +152,8 @@ public final class TextLineFinder {
         return halvedRgb;
     }
 
-    private List<Rectangle> lines(List<Rectangle> signRectangles) {
+    private List<Rectangle> lines(List<Rectangle> signRectangles,
+                                  List<LineDivision> lineDivisions) {
         List<Rectangle> components =
                 ConnectedComponentFinder.boundingBoxes(ink, width, height, 1);
         List<Rectangle> sortedComponents = new ArrayList<>(components);
@@ -180,6 +194,7 @@ public final class TextLineFinder {
         List<Rectangle> trimmedLineRectangles = trimmedLineRectangles(
                 lineRectangles.stream().filter(TextLineFinder::hasLineSize).toList());
         signRectangles.addAll(signRectanglesBetweenWords(farMarks, trimmedLineRectangles));
+        lineDivisions.addAll(lineDivisions(trimmedLineRectangles));
         return trimmedLineRectangles;
     }
 
@@ -1181,25 +1196,143 @@ public final class TextLineFinder {
                gap <= maximumLineGapToMedianGlyphHeightRatio * shorterGlyphHeight;
     }
 
-    private void divideAtProfileValleys(List<Line> lineGroup, List<Line> lines) {
-        Rectangle lineGroupRectangle =
-                Rectangle.union(lineGroup.stream().map(Line::rectangle).toList());
-        int medianGlyphHeight =
-                TextBlock.median(lineGroup.stream().map(Line::medianGlyphHeight).toList());
-        int[] profile = new int[lineGroupRectangle.height()];
-        for (int y = 0; y < lineGroupRectangle.height(); y++)
-            profile[y] = inkCount(lineGroupRectangle.y() + y, lineGroupRectangle.x(),
-                    lineGroupRectangle.x() + lineGroupRectangle.width());
+    /**
+     * The rows of each line as tall as two rows, between the valleys of its ink profile. A row
+     * grows over the lines of its row of text, which it replaces. The divisions with rows in one
+     * row of text are one division. The rows of a paragraph are about as tall as each other, and
+     * one of them is wide. Most other lines as tall as two rows are pictures.
+     */
+    private List<LineDivision> lineDivisions(List<Rectangle> lineRectangles) {
+        if (lineRectangles.isEmpty())
+            return List.of();
+        int medianLineHeight =
+                TextBlock.median(lineRectangles.stream().map(Rectangle::height).toList());
+        List<LineDivision> oneLineDivisions = new ArrayList<>();
+        for (Rectangle line : lineRectangles) {
+            if (line.height() < minimumTwoRowToRowHeightRatio * medianLineHeight)
+                continue;
+            List<Integer> rowEdgeYs = rowEdgeYs(line, medianLineHeight);
+            if (rowEdgeYs.size() == 1)
+                continue;
+            rowEdgeYs.add(line.height());
+            List<Rectangle> replacedLines = new ArrayList<>(List.of(line));
+            List<Rectangle> rows = new ArrayList<>();
+            for (int rowIndex = 0; rowIndex + 1 < rowEdgeYs.size(); rowIndex++) {
+                Rectangle rowInLine = inkRectangle(
+                        new Rectangle(line.x(), line.y() + rowEdgeYs.get(rowIndex), line.width(),
+                                rowEdgeYs.get(rowIndex + 1) - rowEdgeYs.get(rowIndex)));
+                Rectangle row = rowInLine;
+                List<Rectangle> rowLines = new ArrayList<>();
+                for (Rectangle otherLine : lineRectangles)
+                    if (!otherLine.equals(line) && inOneRow(row, otherLine)) {
+                        rowLines.add(otherLine);
+                        int left = Math.min(row.x(), otherLine.x());
+                        row = new Rectangle(left, row.y(), Math.max(row.x() + row.width(),
+                                otherLine.x() + otherLine.width()) - left, row.height());
+                    }
+                // A line that holds this row and stays already is the row.
+                if (lineRectangles.stream()
+                                  .anyMatch(otherLine -> !otherLine.equals(line) &&
+                                                         !rowLines.contains(otherLine) &&
+                                                         otherLine.x() <= rowInLine.x() &&
+                                                         otherLine.x() + otherLine.width() >=
+                                                         rowInLine.x() + rowInLine.width() &&
+                                                         atOneHeight(rowInLine, otherLine)))
+                    continue;
+                replacedLines.addAll(rowLines);
+                rows.add(row);
+            }
+            if (!rows.isEmpty())
+                oneLineDivisions.add(new LineDivision(replacedLines, rows));
+        }
+        int[] parent = IntStream.range(0, oneLineDivisions.size()).toArray();
+        for (int i = 0; i < oneLineDivisions.size(); i++)
+            for (int j = i + 1; j < oneLineDivisions.size(); j++)
+                for (Rectangle row : oneLineDivisions.get(i).rows())
+                    for (Rectangle otherRow : oneLineDivisions.get(j).rows())
+                        if (inOneRow(row, otherRow))
+                            union(parent, i, j);
+        List<LineDivision> lineDivisions = new ArrayList<>();
+        for (List<LineDivision> oneRowDivisions : groups(oneLineDivisions, parent)) {
+            List<Rectangle> replacedLines = new ArrayList<>(), rows = new ArrayList<>();
+            for (LineDivision oneLineDivision : oneRowDivisions) {
+                for (Rectangle replacedLine : oneLineDivision.replacedLines())
+                    if (!replacedLines.contains(replacedLine))
+                        replacedLines.add(replacedLine);
+                for (Rectangle row : oneLineDivision.rows())
+                    joinToRow(rows, row);
+            }
+            rows.sort(Comparator.comparingInt(Rectangle::y));
+            int shortestRowHeight = rows.stream().mapToInt(Rectangle::height).min().orElseThrow();
+            if (rows.stream().allMatch(row -> row.height() < minimumTwoRowToRowHeightRatio *
+                                                             shortestRowHeight) &&
+                rows.stream().anyMatch(row -> row.width() >= minimumWidestRowWidthToHeightRatio *
+                                                             row.height()))
+                lineDivisions.add(new LineDivision(replacedLines, rows));
+        }
+        return lineDivisions;
+    }
+
+    private Rectangle inkRectangle(Rectangle slice) {
+        int left = slice.x() + slice.width(), top = slice.y() + slice.height();
+        int right = slice.x(), bottom = slice.y();
+        for (int y = slice.y(); y < slice.y() + slice.height(); y++)
+            for (int x = slice.x(); x < slice.x() + slice.width(); x++)
+                if (Dilation.isSet(ink, words, x, y)) {
+                    left = Math.min(left, x);
+                    top = Math.min(top, y);
+                    right = Math.max(right, x + 1);
+                    bottom = Math.max(bottom, y + 1);
+                }
+        return new Rectangle(left, top, right - left, bottom - top);
+    }
+
+    /** The rectangles are at most a word gap apart, about as tall and at one height. */
+    private static boolean inOneRow(Rectangle rectangle, Rectangle otherRectangle) {
+        int shorterHeight = Math.min(rectangle.height(), otherRectangle.height());
+        int gap = Math.max(otherRectangle.x() - (rectangle.x() + rectangle.width()),
+                rectangle.x() - (otherRectangle.x() + otherRectangle.width()));
+        return Math.max(rectangle.height(), otherRectangle.height()) <
+               minimumTwoRowToRowHeightRatio * shorterHeight &&
+               gap <= maximumWordGapToRowHeightRatio * shorterHeight &&
+               atOneHeight(rectangle, otherRectangle);
+    }
+
+    /** Each rectangle has the center of the other between its top and its bottom. */
+    private static boolean atOneHeight(Rectangle rectangle, Rectangle otherRectangle) {
+        double centerY = rectangle.y() + rectangle.height() / 2d;
+        double otherCenterY = otherRectangle.y() + otherRectangle.height() / 2d;
+        return centerY >= otherRectangle.y() &&
+               centerY < otherRectangle.y() + otherRectangle.height() &&
+               otherCenterY >= rectangle.y() && otherCenterY < rectangle.y() + rectangle.height();
+    }
+
+    /** Joins the rectangle to the row of its row of text, or else adds it as a row. */
+    private static void joinToRow(List<Rectangle> rows, Rectangle rectangle) {
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++)
+            if (inOneRow(rows.get(rowIndex), rectangle)) {
+                rows.set(rowIndex, Rectangle.union(List.of(rows.get(rowIndex), rectangle)));
+                return;
+            }
+        rows.add(rectangle);
+    }
+
+    /** The y of the row edges of the rectangle, from its top: 0, then the least inked pixel row
+     *  of each valley of its ink profile. */
+    private List<Integer> rowEdgeYs(Rectangle rectangle, int letterHeight) {
+        int[] profile = new int[rectangle.height()];
+        for (int y = 0; y < rectangle.height(); y++)
+            profile[y] = inkCount(rectangle.y() + y, rectangle.x(),
+                    rectangle.x() + rectangle.width());
         int valleyDistance = Math.max(1,
-                (int) (minimumValleyDistanceToMedianGlyphHeightRatio * medianGlyphHeight));
+                (int) (minimumValleyDistanceToMedianGlyphHeightRatio * letterHeight));
         List<Integer> rowEdgeYs = new ArrayList<>();
         rowEdgeYs.add(0);
-        for (int y = valleyDistance; y < lineGroupRectangle.height() - valleyDistance; y++) {
+        for (int y = valleyDistance; y < rectangle.height() - valleyDistance; y++) {
             boolean leastInky = true;
             int maximumInkCount = 0;
-            for (int otherY = Math.max(0, y - medianGlyphHeight);
-                 otherY < Math.min(lineGroupRectangle.height(), y + medianGlyphHeight + 1);
-                 otherY++) {
+            for (int otherY = Math.max(0, y - letterHeight);
+                 otherY < Math.min(rectangle.height(), y + letterHeight + 1); otherY++) {
                 if (Math.abs(otherY - y) <= valleyDistance && profile[otherY] < profile[y])
                     leastInky = false;
                 maximumInkCount = Math.max(maximumInkCount, profile[otherY]);
@@ -1208,6 +1341,15 @@ public final class TextLineFinder {
                 (rowEdgeYs.size() == 1 || y - rowEdgeYs.getLast() > valleyDistance))
                 rowEdgeYs.add(y);
         }
+        return rowEdgeYs;
+    }
+
+    private void divideAtProfileValleys(List<Line> lineGroup, List<Line> lines) {
+        Rectangle lineGroupRectangle =
+                Rectangle.union(lineGroup.stream().map(Line::rectangle).toList());
+        int medianGlyphHeight =
+                TextBlock.median(lineGroup.stream().map(Line::medianGlyphHeight).toList());
+        List<Integer> rowEdgeYs = rowEdgeYs(lineGroupRectangle, medianGlyphHeight);
         if (rowEdgeYs.size() == 1) {
             lines.addAll(lineGroup);
             return;

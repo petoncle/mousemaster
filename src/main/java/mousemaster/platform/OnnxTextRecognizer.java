@@ -5,6 +5,7 @@ import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
 import mousemaster.TextLineFinder;
+import mousemaster.TextLineFinder.LineDivision;
 import mousemaster.platform.OnnxModel.ArrayPool;
 import mousemaster.platform.OnnxModel.Tensor;
 
@@ -279,18 +280,24 @@ public class OnnxTextRecognizer implements TextRecognizer {
         for (DesktopCapture capture : captures) {
             ArrayPool arrayPool = new ArrayPool();
             List<Rectangle> signRectangles = new ArrayList<>();
+            List<LineDivision> lineDivisions = new ArrayList<>();
             List<Rectangle> lineRectangles = engine == OcrEngine.FAST ?
-                    foundLineRectangles(capture, signRectangles) :
+                    foundLineRectangles(capture, signRectangles, lineDivisions) :
                     detectedLineRectangles(capture, arrayPool);
             lineRectangles.sort(Comparator.comparingInt(Rectangle::width).reversed());
+            int lineCount = lineRectangles.size();
+            for (LineDivision lineDivision : lineDivisions)
+                lineRectangles.addAll(lineDivision.rows());
             List<LineText> modelLineTexts = engine == OcrEngine.FAST ?
-                    fastLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
-                            lineTextByKey) :
+                    fastLineTexts(capture, lineRectangles, lineCount, languageScriptGroup,
+                            arrayPool, lineTextByKey) :
                     accurateLineTexts(capture, lineRectangles, languageScriptGroup, arrayPool,
                             lineTextByKey);
-            List<LineText> readLineTexts = languageScriptGroup != null ? modelLineTexts :
-                    cjkLabelLineTexts(capture, lineRectangles, modelLineTexts, engine, arrayPool,
-                            lineTextByKey);
+            List<LineText> dividedLineTexts =
+                    dividedLineTexts(lineRectangles, modelLineTexts, lineDivisions);
+            List<LineText> readLineTexts = languageScriptGroup != null ? dividedLineTexts :
+                    cjkLabelLineTexts(capture, lineRectangles, dividedLineTexts, engine,
+                            arrayPool, lineTextByKey);
             List<LineText> bestLineTexts = lineTexts(lineRectangles.size(), index -> {
                 LineText lineText = withoutGapUnderscores(capture, lineRectangles.get(index),
                         readLineTexts.get(index));
@@ -353,6 +360,29 @@ public class OnnxTextRecognizer implements TextRecognizer {
                lineText.characters().size() == 1 &&
                readLine(capture, line, pixels(capture, line), ScriptGroup.LATIN_CYRILLIC,
                        OcrEngine.ACCURATE, arrayPool, lineTextByKey).characters().isEmpty();
+    }
+
+    /** A line as tall as two rows can be a picture. The rows of a division replace its lines
+     *  only when the FAST model is sure of each row. The texts that go become empty. */
+    private static List<LineText> dividedLineTexts(List<Rectangle> lineRectangles,
+                                                   List<LineText> lineTexts,
+                                                   List<LineDivision> lineDivisions) {
+        List<LineText> dividedLineTexts = new ArrayList<>(lineTexts);
+        for (LineDivision lineDivision : lineDivisions) {
+            // The rows are after the lines in lineRectangles.
+            List<Integer> rowIndexes =
+                    lineDivision.rows().stream().map(lineRectangles::lastIndexOf).toList();
+            boolean sureOfRows = rowIndexes.stream().allMatch(
+                    rowIndex -> lineTexts.get(rowIndex).confidence() >= minKeptConfidence);
+            List<Integer> goneIndexes = sureOfRows ?
+                    lineDivision.replacedLines().stream().map(lineRectangles::indexOf).toList() :
+                    rowIndexes;
+            for (int goneIndex : goneIndexes)
+                dividedLineTexts.set(goneIndex,
+                        new LineText(lineTexts.get(goneIndex).scriptGroup(), List.of(),
+                                lineTexts.get(goneIndex).stepWidth(), 0));
+        }
+        return dividedLineTexts;
     }
 
     private List<LineText> accurateLineTexts(DesktopCapture capture,
@@ -460,8 +490,11 @@ public class OnnxTextRecognizer implements TextRecognizer {
      *  it gives one group to most of them, the model of that group reads every line. The FAST
      *  model reads a lone character from its shape alone, so a line of one character is read
      *  again, as a line read with a low confidence is. */
+    /** The rectangles after the first lineCount are rows of line divisions. A row gets no second
+     *  opinion: it replaces lines only when the FAST model is sure of it. */
     private List<LineText> fastLineTexts(DesktopCapture capture, List<Rectangle> lineRectangles,
-                                         ScriptGroup languageScriptGroup, ArrayPool arrayPool,
+                                         int lineCount, ScriptGroup languageScriptGroup,
+                                         ArrayPool arrayPool,
                                          Map<LineKey, LineText> lineTextByKey) {
         List<ScriptGuess> sampleScriptGuesses = languageScriptGroup != null ? List.of() :
                 IntStream.range(0, Math.min(captureScriptSampleLineCount, lineRectangles.size()))
@@ -485,7 +518,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
             byte[] pixels = pixels(capture, line);
             LineText lineText = readLine(capture, line, pixels, readScriptGroup, OcrEngine.FAST,
                     arrayPool, lineTextByKey);
-            if (isEmptyOrSure(lineText) && lineText.characters().size() != 1)
+            if (isEmptyOrSure(lineText) && lineText.characters().size() != 1 ||
+                index >= lineCount)
                 return lineText;
             ScriptGuess scriptGuess = languageScriptGroup != null || readScriptGroup == null ?
                     new ScriptGuess(lineText.scriptGroup(), true) :
@@ -609,14 +643,38 @@ public class OnnxTextRecognizer implements TextRecognizer {
     }
 
     /** The lines of TextLineFinder, with the margins of the lines of the text detection model.
-     *  Its signs go to signRectangles with the same margins. */
+     *  Its signs go to signRectangles and its line divisions to lineDivisions, with the same
+     *  margins. */
     static List<Rectangle> foundLineRectangles(DesktopCapture capture,
-                                               List<Rectangle> signRectangles) {
+                                               List<Rectangle> signRectangles,
+                                               List<LineDivision> lineDivisions) {
         List<Rectangle> signInks = new ArrayList<>();
+        List<LineDivision> inkDivisions = new ArrayList<>();
         List<Rectangle> lineInks = TextLineFinder.lines(capture.scaledRgb(),
-                capture.scaledWidth(), capture.scaledHeight(), signInks);
+                capture.scaledWidth(), capture.scaledHeight(), signInks, inkDivisions);
         signRectangles.addAll(rectanglesWithMargins(capture, signInks));
-        return rectanglesWithMargins(capture, lineInks);
+        List<Rectangle> lineRectangles = rectanglesWithMargins(capture, lineInks);
+        for (LineDivision inkDivision : inkDivisions) {
+            List<Rectangle> rowInks = inkDivision.rows();
+            List<Rectangle> rows = rectanglesWithMargins(capture, rowInks);
+            // The margins of a row stay out of the ink of the rows next to it.
+            for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+                Rectangle row = rows.get(rowIndex), rowInk = rowInks.get(rowIndex);
+                int top = rowIndex == 0 ? row.y() : Math.clamp(
+                        rowInks.get(rowIndex - 1).y() + rowInks.get(rowIndex - 1).height(),
+                        row.y(), rowInk.y());
+                int bottom = rowIndex + 1 == rows.size() ? row.y() + row.height() :
+                        Math.clamp(rowInks.get(rowIndex + 1).y(), rowInk.y() + rowInk.height(),
+                                row.y() + row.height());
+                rows.set(rowIndex, new Rectangle(row.x(), top, row.width(), bottom - top));
+            }
+            lineDivisions.add(new LineDivision(
+                    inkDivision.replacedLines()
+                               .stream()
+                               .map(line -> lineRectangles.get(lineInks.indexOf(line)))
+                               .toList(), rows));
+        }
+        return lineRectangles;
     }
 
     private static List<Rectangle> rectanglesWithMargins(DesktopCapture capture,

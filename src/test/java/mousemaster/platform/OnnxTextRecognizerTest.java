@@ -61,16 +61,21 @@ class OnnxTextRecognizerTest {
     /** The words of a line are in their order on the screen, from the left. */
     @Test
     void eachLineIsReadInItsScript() throws IOException {
-        List<String> lines = new ArrayList<>();
-        for (TextBlock block : recognizer.recognize(
-                List.of(capture(visionDirectory.resolve("scripts.png"), 2)), null,
-                OcrEngine.ACCURATE).blocks())
-            for (List<Word> line : block.lines())
-                lines.add(String.join(" ", line.stream().map(Word::text).toList()));
+        List<String> lines = lines("scripts", 2, OcrEngine.ACCURATE);
         assertEquals(List.of("The quick brown fox jumps over the lazy dog.",
                 "我们今天去公园散步，天气很好。", "東京は日本の首都です。ひらがなとカタカナ。",
                 "오늘은 날씨가 정말 좋습니다.", "Съешь же ещё этих мягких французских булок.",
                 "البسيط الاختبار هذا في بكم مرحبا", "total = sum(a, b) + foo_bar.baz();"), lines);
+    }
+
+    private List<String> lines(String page, int downscale, OcrEngine engine) throws IOException {
+        DesktopCapture capture = capture(visionDirectory.resolve(page + ".png"), downscale);
+        return recognizer.recognize(List.of(capture), null, engine)
+                         .blocks()
+                         .stream()
+                         .flatMap(block -> block.lines().stream())
+                         .map(line -> String.join(" ", line.stream().map(Word::text).toList()))
+                         .toList();
     }
 
     private List<String> words(String page, int downscale, OcrEngine engine) throws IOException {
@@ -194,6 +199,36 @@ class OnnxTextRecognizerTest {
     void aShortLineOfAPictureIsNotAWord() throws IOException {
         assertTrue(Collections.disjoint(words("picture", 1, OcrEngine.FAST),
                 List.of("Z63", "10#", "¥6%")));
+    }
+
+    /** A sidebar in Japanese at 100%. An icon between two labels is as tall as two rows. Its
+     *  lower half makes a row with the labels, and the FAST model is not sure of that row. */
+    @Test
+    void theLinesStayWhenTheModelIsNotSureOfTheRows() throws IOException {
+        List<String> lines = lines("sidebar", 1, OcrEngine.FAST);
+        assertTrue(lines.containsAll(List.of("新規メッセージ", "返信")), lines.toString());
+    }
+
+    /** Paragraphs at 100% with no space between their rows. A line as tall as two rows reaches
+     *  into the row above it, which is a line: that row is read one time only. */
+    @Test
+    void aRowThatALineHoldsIsReadOneTime() throws IOException {
+        assertEquals(1, Collections.frequency(
+                words("overlapping-rows", 1, OcrEngine.FAST), "burmistrz"));
+    }
+
+    /** A help text at 100%. Its rows are close: letters of a row touch letters of the next row,
+     *  at the end of the first three rows and in the middle of the last three. */
+    @Test
+    void rowsThatTouchAreRead() throws IOException {
+        List<String> lines = lines("touching-rows", 1, OcrEngine.FAST);
+        assertTrue(lines.containsAll(List.of(
+                "akan dilaporkan jika profil tidak sesuai dengan spesifikasi profil ICC. " +
+                "Meskipun sebagian kesalahan tidak",
+                "berpotensi menyebabkan masalah dengan penggunaan wajar, Anda dianjurkan " +
+                "untuk memperbaiki profil",
+                "kontrol ColorSync, Anda harus menjalankan utilitas ini untuk " +
+                "memperbaikinya.")), lines.toString());
     }
 
     /** Wikipedia at 100% and Visual Studio Code at 100%. The models read the 4 radio buttons of

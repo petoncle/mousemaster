@@ -24,7 +24,8 @@ class TextLineFinderTest {
         fill(50, 27, 12, 4);
         for (int digit = 0; digit < 3; digit++)
             fill(65 + 14 * digit, 16, 10, 26);
-        List<Rectangle> lines = TextLineFinder.lines(rgb, width, height, new ArrayList<>());
+        List<Rectangle> lines =
+                TextLineFinder.lines(rgb, width, height, new ArrayList<>(), new ArrayList<>());
         assertEquals(1, lines.size());
         assertEquals(50, lines.getFirst().x());
     }
@@ -221,14 +222,92 @@ class TextLineFinderTest {
         assertEquals(List.of(), signs());
     }
 
+    @Test
+    void aLineOfTwoRowsThatTouchHasADivisionIntoItsRows() {
+        for (int y : new int[]{4, 24, 38, 64})
+            for (int x = 20; x <= 76; x += 14)
+                letter(x, y, 10, 10);
+        // A stroke of each letter of the second row reaches the letter under it.
+        for (int x = 20; x <= 76; x += 14)
+            fill(x, 34, 2, 4);
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(new TextLineFinder.LineDivision(
+                List.of(new Rectangle(20, 24, 66, 24)),
+                List.of(new Rectangle(20, 24, 66, 10), new Rectangle(20, 34, 66, 14)))),
+                lineDivisions);
+    }
+
+    @Test
+    void aRowDoesNotGrowOverAFarLine() {
+        for (int y : new int[]{4, 24, 38, 64})
+            for (int x = 20; x <= 76; x += 14)
+                letter(x, y, 10, 10);
+        for (int x = 20; x <= 76; x += 14)
+            fill(x, 34, 2, 4);
+        for (int x = 130; x <= 158; x += 14)
+            letter(x, 24, 10, 10);
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(new TextLineFinder.LineDivision(
+                List.of(new Rectangle(20, 24, 66, 24)),
+                List.of(new Rectangle(20, 24, 66, 10), new Rectangle(20, 34, 66, 14)))),
+                lineDivisions);
+    }
+
+    @Test
+    void aRowDoesNotGrowOverAMuchTallerLine() {
+        for (int y : new int[]{4, 24, 38, 64})
+            for (int x = 20; x <= 76; x += 14)
+                letter(x, y, 10, 10);
+        for (int x = 20; x <= 76; x += 14)
+            fill(x, 34, 2, 4);
+        for (int y : new int[]{4, 64})
+            for (int x = 130; x <= 158; x += 14)
+                letter(x, y, 10, 10);
+        letter(96, 16, 10, 40);
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(new TextLineFinder.LineDivision(
+                List.of(new Rectangle(20, 24, 66, 24)),
+                List.of(new Rectangle(20, 24, 66, 10), new Rectangle(20, 34, 66, 14)))),
+                lineDivisions);
+    }
+
+    @Test
+    void aNarrowLineOfTwoRowsHasNoDivision() {
+        for (int y : new int[]{4, 24, 38, 64})
+            for (int x = 20; x <= 48; x += 14)
+                letter(x, y, 10, 10);
+        for (int x = 20; x <= 48; x += 14)
+            fill(x, 34, 2, 4);
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(), lineDivisions);
+    }
+
+    @Test
+    void aLineOfAShortRowAndATallRowHasNoDivision() {
+        for (int y : new int[]{4, 24, 64})
+            for (int x = 20; x <= 76; x += 14)
+                letter(x, y, 10, 10);
+        for (int x = 20; x <= 76; x += 14) {
+            letter(x, 38, 10, 14);
+            fill(x, 34, 2, 4);
+        }
+        List<TextLineFinder.LineDivision> lineDivisions = new ArrayList<>();
+        TextLineFinder.lines(rgb, width, height, new ArrayList<>(), lineDivisions);
+        assertEquals(List.of(), lineDivisions);
+    }
+
     private List<Rectangle> signs() {
         List<Rectangle> signRectangles = new ArrayList<>();
-        TextLineFinder.lines(rgb, width, height, signRectangles);
+        TextLineFinder.lines(rgb, width, height, signRectangles, new ArrayList<>());
         return signRectangles;
     }
 
     private List<Rectangle> linesFromTop() {
-        return TextLineFinder.lines(rgb, width, height, new ArrayList<>())
+        return TextLineFinder.lines(rgb, width, height, new ArrayList<>(), new ArrayList<>())
                              .stream()
                              .sorted(Comparator.comparingInt(Rectangle::y))
                              .toList();
