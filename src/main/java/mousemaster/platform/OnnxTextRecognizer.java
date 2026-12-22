@@ -71,6 +71,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** An underscore can be this far below the line of the text detection model. */
     private static final double maxUnderscoreDistanceToLineHeightRatio = 0.15;
     private static final double minUnreadInkToCharacterPitchRatio = 2.5;
+    private static final double endPadToInputHeightRatio = 0.25;
+    /** A letter is read near its right edge, so ink reaches farther before the first character. */
+    private static final double minUnreadLeftInkToCharacterPitchRatio = 1.5,
+            minUnreadRightInkToCharacterPitchRatio = 1, maxUnreadEndInkToCharacterPitchRatio = 3;
+    /** A left-out last letter touches its word, and an icon after a word stands farther. */
+    private static final double maxUnreadInkGapToLineHeightRatio = 0.2;
+    /** Past its antialiased first column, a left-out letter has nearly the contrast of its line. */
+    private static final int unreadInkEdgeColumnCount = 2;
+    private static final double minUnreadInkToLineInkContrastRatio = 0.8;
     private static final double wordMarginToLineHeightRatio = 0.25;
     private static final double maxCandidateLetterLogitDistance = 1;
     /** The fewest lines that the script model gives to the Arabic or the Thai model on a capture
@@ -486,7 +495,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
             LineText lineText = lineTexts.get(index);
             if (lineText.scriptGroup() == ScriptGroup.CJK || !canBeCjkLabel(line, lineText) ||
                 engine == OcrEngine.FAST && (!isEmptyOrSure(lineText) ||
-                scriptGuess(input(capture, line, model(scriptResourcePath, false)), arrayPool)
+                scriptGuess(input(capture, line, model(scriptResourcePath, false), 1, 0), arrayPool)
                         .scriptGroup() != ScriptGroup.CJK))
                 return lineText;
             LineText cjkLineText = readLine(capture, line, pixels(capture, line), ScriptGroup.CJK,
@@ -550,9 +559,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
             RecognitionModel recognitionModel = new RecognitionModel(
                     model(nastaliqResourcePath, false),
                     recognitionModel(ScriptGroup.ARABIC, engine).characters());
-            lineText = modelLineText(capture, line,
-                    input(capture, line, recognitionModel.onnxModel(), nastaliqWidthFactor),
-                    ScriptGroup.ARABIC, engine, recognitionModel, nastaliqWidthFactor, arrayPool);
+            lineText = lineTextWithEndLetters(capture, line, modelLineText(capture, line,
+                    input(capture, line, recognitionModel.onnxModel(), nastaliqWidthFactor, 0),
+                    ScriptGroup.ARABIC, engine, recognitionModel, nastaliqWidthFactor, 0,
+                    arrayPool), recognitionModel, nastaliqWidthFactor, arrayPool);
         }
         lineTextByKey.put(key, lineText);
         return lineText;
@@ -601,7 +611,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 IntStream.range(0, Math.min(captureScriptSampleLineCount, lineRectangles.size()))
                          .parallel()
                          .mapToObj(index -> scriptGuess(input(capture, lineRectangles.get(index),
-                                 model(scriptResourcePath, false)), arrayPool))
+                                 model(scriptResourcePath, false), 1, 0), arrayPool))
                          .toList();
         List<ScriptGroup> sureSampleScriptGroups = sureSampleScriptGroups(capture,
                 lineRectangles, sampleScriptGuesses, arrayPool, lineTextByKey);
@@ -688,7 +698,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 return lineText;
             Rectangle line = lineRectangles.get(index);
             ScriptGuess scriptGuess = scriptGuess(
-                    input(capture, line, model(scriptResourcePath, false)), arrayPool);
+                    input(capture, line, model(scriptResourcePath, false), 1, 0), arrayPool);
             if (!scriptGuess.hasText() || !otherScriptGroups.contains(scriptGuess.scriptGroup()))
                 return lineText;
             LineText otherLineText = readLine(capture, line, pixels(capture, line),
@@ -802,10 +812,125 @@ public class OnnxTextRecognizer implements TextRecognizer {
         LineText lineText = lineTextByKey.get(key);
         if (lineText == null)
             lineText = lastLineTextByKey.get(key);
-        if (lineText == null)
+        if (lineText == null) {
             lineText = lineText(capture, line, scriptGroup, engine, arrayPool);
+            lineText = lineTextWithEndLetters(capture, line, lineText,
+                    recognitionModel(lineText.scriptGroup(), engine), 1, arrayPool);
+        }
         lineTextByKey.put(key, lineText);
         return lineText;
+    }
+
+    /** The model can leave out the letter at an end of a line, as the B of Breyta. */
+    private LineText lineTextWithEndLetters(DesktopCapture capture, Rectangle line,
+                                            LineText lineText, RecognitionModel recognitionModel,
+                                            int widthFactor, ArrayPool arrayPool) {
+        List<Integer> characterIndexes = nonBlankCharacterIndexes(lineText);
+        List<LineCharacter> characters =
+                characterIndexes.stream().map(lineText.characters()::get).toList();
+        if (characters.size() < 2 || lineText.confidence() < minKeptConfidence)
+            return lineText;
+        List<Integer> stepGaps = new ArrayList<>();
+        for (int index = 1; index < characters.size(); index++)
+            stepGaps.add(characters.get(index).step() - characters.get(index - 1).step());
+        stepGaps.sort(null);
+        double pitch = stepGaps.get(stepGaps.size() / 2) * lineText.stepWidth();
+        int backgroundColor = TextBlock.backgroundColor(capture, line);
+        int inkLeft = line.x(), inkRight = line.x() + line.width();
+        while (inkLeft < inkRight &&
+               TextBlock.blankColumn(capture, line, inkLeft, backgroundColor))
+            inkLeft++;
+        while (inkRight > inkLeft &&
+               TextBlock.blankColumn(capture, line, inkRight - 1, backgroundColor))
+            inkRight--;
+        int firstCenter = (int) (line.x() + (characters.getFirst().step() + 0.5) *
+                                            lineText.stepWidth());
+        int lastCenter = (int) (line.x() + (characters.getLast().step() + 0.5) *
+                                           lineText.stepWidth());
+        double unreadLeftInk = (firstCenter - inkLeft) / pitch;
+        double unreadRightInk = (inkRight - lastCenter) / pitch;
+        boolean leftInkUnread = unreadLeftInk >= minUnreadLeftInkToCharacterPitchRatio &&
+                                unreadLeftInk < maxUnreadEndInkToCharacterPitchRatio;
+        boolean rightInkUnread = unreadRightInk >= minUnreadRightInkToCharacterPitchRatio &&
+                                 unreadRightInk < maxUnreadEndInkToCharacterPitchRatio &&
+                                 widestBlankRun(capture, line, lastCenter, inkRight,
+                                         backgroundColor) <=
+                                 maxUnreadInkGapToLineHeightRatio * line.height();
+        if (!leftInkUnread && !rightInkUnread)
+            return lineText;
+        double minUnreadInkContrast = minUnreadInkToLineInkContrastRatio *
+                TextBlock.inkContrast(capture, line, inkLeft, inkRight, backgroundColor);
+        leftInkUnread &= TextBlock.inkContrast(capture, line, inkLeft,
+                Math.min(inkRight, inkLeft + unreadInkEdgeColumnCount), backgroundColor) >=
+                         minUnreadInkContrast;
+        rightInkUnread &= TextBlock.inkContrast(capture, line,
+                Math.max(inkLeft, inkRight - unreadInkEdgeColumnCount), inkRight,
+                backgroundColor) >= minUnreadInkContrast;
+        if (!leftInkUnread && !rightInkUnread)
+            return lineText;
+        OnnxModel model = recognitionModel.onnxModel();
+        int height = model.inputShape()[2];
+        int stepColumnCount = (int) Math.round(
+                lineText.stepWidth() * readWidth(line, height, widthFactor) / line.width());
+        int padColumnCount = stepColumnCount *
+                (int) Math.max(1, Math.round(endPadToInputHeightRatio * height / stepColumnCount));
+        LineText paddedLineText = modelLineText(capture, line,
+                input(capture, line, model, widthFactor, padColumnCount), lineText.scriptGroup(),
+                lineText.engine(), recognitionModel, widthFactor, padColumnCount, arrayPool);
+        List<LineCharacter> paddedCharacters = paddedLineText.characters();
+        List<Integer> paddedCharacterIndexes = nonBlankCharacterIndexes(paddedLineText);
+        List<String> text = characters.stream().map(LineCharacter::text).toList();
+        int textIndex = Collections.indexOfSubList(paddedCharacterIndexes.stream()
+                .map(index -> paddedCharacters.get(index).text()).toList(), text);
+        if (textIndex < 0 || paddedCharacterIndexes.size() == text.size())
+            return lineText;
+        for (int index = 1; index < characterIndexes.size(); index++)
+            if (characterIndexes.get(index) - characterIndexes.get(index - 1) > 1 &&
+                paddedCharacterIndexes.get(textIndex + index) -
+                paddedCharacterIndexes.get(textIndex + index - 1) == 1)
+                return lineText;
+        List<LineCharacter> leftCharacters = paddedCharacters.subList(
+                paddedCharacterIndexes.getFirst(), paddedCharacterIndexes.get(textIndex));
+        List<LineCharacter> rightCharacters = paddedCharacters.subList(
+                paddedCharacterIndexes.get(textIndex + text.size() - 1) + 1,
+                paddedCharacterIndexes.getLast() + 1);
+        // The line keeps its confidence: the model is less sure of a letter it nearly left out.
+        return (leftCharacters.isEmpty() ||
+                leftInkUnread && goOnWithWord(leftCharacters, text.getFirst())) &&
+               (rightCharacters.isEmpty() ||
+                rightInkUnread && goOnWithWord(rightCharacters, text.getLast())) ?
+                new LineText(paddedLineText.scriptGroup(), paddedLineText.engine(),
+                        paddedCharacters, paddedLineText.stepWidth(), lineText.confidence()) :
+                lineText;
+    }
+
+    private static List<Integer> nonBlankCharacterIndexes(LineText lineText) {
+        return IntStream.range(0, lineText.characters().size())
+                        .filter(index -> !lineText.characters().get(index).text().isBlank())
+                        .boxed()
+                        .toList();
+    }
+
+    private static int widestBlankRun(DesktopCapture capture, Rectangle line, int fromX, int toX,
+                                      int backgroundColor) {
+        int widestRun = 0, run = 0;
+        for (int x = fromX; x < toX; x++) {
+            run = TextBlock.blankColumn(capture, line, x, backgroundColor) ? run + 1 : 0;
+            widestRun = Math.max(widestRun, run);
+        }
+        return widestRun;
+    }
+
+    private static boolean goOnWithWord(List<LineCharacter> characters, String wordCharacter) {
+        int wordCodePoint = wordCharacter.codePointAt(0);
+        return characters.stream().allMatch(character -> {
+            int codePoint = character.text().codePointAt(0);
+            return character.probability() >= minTextConfidence &&
+                   (Character.isDigit(wordCodePoint) && Character.isDigit(codePoint) ||
+                    Character.isLetter(wordCodePoint) && Character.isLetter(codePoint) &&
+                    Character.UnicodeScript.of(wordCodePoint) ==
+                    Character.UnicodeScript.of(codePoint));
+        });
     }
 
     /** The RGB values of the line in the capture, row after row. */
@@ -848,7 +973,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
         int mapHeight = Math.max(32, (int) Math.rint((int) (height * ratio) / 32d) * 32);
         OnnxModel detectionModel = model(detectionResourcePath, true);
         float[] map = detectionModel.run(tensor(capture, new Rectangle(0, 0, width, height),
-                mapWidth, mapHeight, mapWidth, detectionAverages, detectionDeviations,
+                mapWidth, mapHeight, mapWidth, 0, detectionAverages, detectionDeviations,
                 detectionModel), arrayPool).data();
         boolean[] rowHasText = new boolean[mapHeight];
         IntStream.range(0, mapHeight).parallel().forEach(y -> {
@@ -1034,23 +1159,24 @@ public class OnnxTextRecognizer implements TextRecognizer {
     private LineText lineText(DesktopCapture capture, Rectangle line, ScriptGroup scriptGroup,
                               OcrEngine engine, ArrayPool arrayPool) {
         Tensor input = input(capture, line, model(scriptGroup != null ?
-                scriptGroup.modelResourcePath(engine) : scriptResourcePath, false));
+                scriptGroup.modelResourcePath(engine) : scriptResourcePath, false), 1, 0);
         ScriptGroup readScriptGroup = scriptGroup != null ? scriptGroup :
                 scriptGuess(input, arrayPool).scriptGroup();
         LineText lineText = modelLineText(capture, line, input, readScriptGroup, engine,
-                arrayPool);
+                recognitionModel(readScriptGroup, engine), 1, 0, arrayPool);
         Set<Character.UnicodeScript> letterScripts = letterScripts(lineText);
         if ((lineText.scriptGroup() == ScriptGroup.ARABIC ||
              lineText.scriptGroup() == ScriptGroup.THAI) &&
             Collections.disjoint(letterScripts, lineText.scriptGroup().letterScripts) &&
             letterScripts.contains(Character.UnicodeScript.LATIN))
             return modelLineText(capture, line, input, ScriptGroup.LATIN_CYRILLIC, engine,
-                    arrayPool);
+                    recognitionModel(ScriptGroup.LATIN_CYRILLIC, engine), 1, 0, arrayPool);
         if ((lineText.scriptGroup() == ScriptGroup.CJK ||
              lineText.scriptGroup() == ScriptGroup.KOREAN) && !letterScripts.isEmpty() &&
             ScriptGroup.LATIN_CYRILLIC.letterScripts.containsAll(letterScripts)) {
             LineText latinLineText = modelLineText(capture, line, input,
-                    ScriptGroup.LATIN_CYRILLIC, engine, arrayPool);
+                    ScriptGroup.LATIN_CYRILLIC, engine,
+                    recognitionModel(ScriptGroup.LATIN_CYRILLIC, engine), 1, 0, arrayPool);
             return latinLineText.confidence() > lineText.confidence() ? latinLineText : lineText;
         }
         return lineText;
@@ -1064,17 +1190,35 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return letterScripts;
     }
 
-    /** The line scaled to the input height of the model. Zeros fill the columns up to a multiple
-     *  of 32, as in the training of the models. */
     private static Tensor input(DesktopCapture capture, Rectangle line, OnnxModel model) {
-        return input(capture, line, model, 1);
+        return input(capture, line, model, 1, 0);
     }
 
+    /** The line scaled to the input height of the model and widthFactor times its width, between
+     *  padColumnCount columns of its background color. Zeros fill the columns up to a multiple of
+     *  32, as in the training of the models. */
     private static Tensor input(DesktopCapture capture, Rectangle line, OnnxModel model,
-                                int widthFactor) {
+                                int widthFactor, int padColumnCount) {
         int height = model.inputShape()[2], width = readWidth(line, height, widthFactor);
-        return tensor(capture, line, width, height, (width + 31) / 32 * 32, recognitionAverages,
-                recognitionDeviations, model);
+        Tensor input = tensor(capture, line, width, height,
+                (width + 2 * padColumnCount + 31) / 32 * 32, padColumnCount,
+                recognitionAverages, recognitionDeviations, model);
+        if (padColumnCount == 0)
+            return input;
+        int backgroundColor = TextBlock.backgroundColor(capture, line);
+        int columnCount = input.shape()[3];
+        for (int channel = 0; channel < 3; channel++) {
+            float value = (backgroundColor >> 8 * channel & 0xff) / 255f;
+            float padValue =
+                    (value - recognitionAverages[channel]) / recognitionDeviations[channel];
+            for (int y = 0; y < height; y++) {
+                int rowStart = (channel * height + y) * columnCount;
+                Arrays.fill(input.data(), rowStart, rowStart + padColumnCount, padValue);
+                Arrays.fill(input.data(), rowStart + padColumnCount + width,
+                        rowStart + 2 * padColumnCount + width, padValue);
+            }
+        }
+        return input;
     }
 
     /** The width of the line scaled to the height. */
@@ -1204,11 +1348,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
         Rectangle underscoreArea = new Rectangle(line.x(), line.y(), line.width(),
                 Math.min(capture.scaledHeight() - line.y(), (int) Math.ceil(
                         (1 + maxUnderscoreDistanceToLineHeightRatio) * line.height())));
+        int backgroundColor = TextBlock.backgroundColor(capture, underscoreArea);
         List<LineCharacter> characters = new ArrayList<>();
         for (LineCharacter character : lineText.characters()) {
             boolean gap = character.text().equals("_") && TextBlock.blankColumn(capture,
                     underscoreArea, (int) Math.min(line.x() + line.width() - 1,
-                            line.x() + (character.step() + 0.5) * lineText.stepWidth()));
+                            line.x() + (character.step() + 0.5) * lineText.stepWidth()),
+                    backgroundColor);
             characters.add(gap ?
                     new LineCharacter(" ", character.step(), new float[0], Map.of(), 1) :
                     character);
@@ -1296,11 +1442,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
             int step = characterIndex < wordCharacters.size() ?
                     wordCharacters.get(characterIndex).step() : toStep;
             if (step - previousStep - 1 >= minUnreadStepCount) {
+                int backgroundColor = TextBlock.backgroundColor(capture, line);
                 int inkedStepCount = 0;
                 for (int unreadStep = previousStep + 1; unreadStep < step; unreadStep++)
                     if (!TextBlock.blankColumn(capture, line, (int) Math.min(
                             line.x() + line.width() - 1,
-                            line.x() + (unreadStep + 0.5) * lineText.stepWidth())) &&
+                            line.x() + (unreadStep + 0.5) * lineText.stepWidth()),
+                            backgroundColor) &&
                         ++inkedStepCount >= minUnreadStepCount)
                         return true;
             }
@@ -1413,76 +1561,33 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return characterRectangles;
     }
 
-    private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
-                                   ScriptGroup scriptGroup, OcrEngine engine,
-                                   ArrayPool arrayPool) {
-        return modelLineText(capture, line, input, scriptGroup, engine,
-                recognitionModel(scriptGroup, engine), 1, arrayPool);
-    }
-
+    /** The input has padColumnCount columns before and after the line. */
     private LineText modelLineText(DesktopCapture capture, Rectangle line, Tensor input,
                                    ScriptGroup scriptGroup, OcrEngine engine,
                                    RecognitionModel recognitionModel, int widthFactor,
-                                   ArrayPool arrayPool) {
+                                   int padColumnCount, ArrayPool arrayPool) {
         Tensor lineInput = input.shape()[2] == recognitionModel.onnxModel().inputShape()[2] ?
-                input : input(capture, line, recognitionModel.onnxModel(), widthFactor);
+                input : input(capture, line, recognitionModel.onnxModel(), widthFactor,
+                padColumnCount);
         Tensor output = recognitionModel.onnxModel().run(lineInput, arrayPool);
         List<String> characters = recognitionModel.characters();
         int readWidth = readWidth(line, lineInput.shape()[2], widthFactor);
         int classCount = output.shape()[2];
         int stepColumnCount = lineInput.shape()[3] / output.shape()[1];
-        int stepCount = (readWidth + stepColumnCount - 1) / stepColumnCount;
-        List<LineCharacter> lineCharacters = new ArrayList<>();
-        double probabilitySum = 0;
-        int previousClassIndex = 0;
-        for (int step = 0; step < stepCount; step++) {
-            int classIndex = OnnxModel.largestIndex(output.data(), step * classCount, classCount);
-            if (classIndex != 0 && classIndex != previousClassIndex) {
-                String character =
-                        classIndex == classCount - 1 ? " " : characters.get(classIndex - 1);
-                boolean latinCyrillicLetter = scriptGroup == ScriptGroup.LATIN_CYRILLIC &&
-                                              Character.isLetter(character.codePointAt(0));
-                Map<Character.UnicodeScript, Integer> candidateClassIndexByScript =
-                        new HashMap<>();
-                int stepLogitIndex = step * classCount;
-                double sum = 0;
-                for (int otherClassIndex = 0; otherClassIndex < classCount; otherClassIndex++) {
-                    float difference = output.data()[step * classCount + otherClassIndex] -
-                                       output.data()[step * classCount + classIndex];
-                    if (difference > -maxLogitDistance)
-                        sum += Math.exp(difference);
-                    if (latinCyrillicLetter && difference >= -maxCandidateLetterLogitDistance &&
-                        otherClassIndex != classIndex && otherClassIndex != 0 &&
-                        otherClassIndex != classCount - 1) {
-                        String otherCharacter = characters.get(otherClassIndex - 1);
-                        Character.UnicodeScript otherScript = letterScript(otherCharacter);
-                        if (Character.isLetter(otherCharacter.codePointAt(0)) &&
-                            otherScript != letterScript(character) &&
-                            scriptGroup.letterScripts.contains(otherScript))
-                            candidateClassIndexByScript.merge(otherScript, otherClassIndex,
-                                    (candidateClassIndex, newClassIndex) ->
-                                            output.data()[stepLogitIndex + newClassIndex] >
-                                            output.data()[stepLogitIndex + candidateClassIndex] ?
-                                                    newClassIndex : candidateClassIndex);
-                    }
-                }
-                double probability = 1 / sum;
-                probabilitySum += probability;
-                Map<Character.UnicodeScript, String> candidateLetterByScript = new HashMap<>();
-                candidateClassIndexByScript.forEach((script, candidateClassIndex) ->
-                        candidateLetterByScript.put(script,
-                                characters.get(candidateClassIndex - 1)));
-                String lookAlikes = scriptGroup == ScriptGroup.LATIN_CYRILLIC ?
-                        TextContextModel.lookAlikes(character) : "";
-                float[] lookAlikeLogits = new float[lookAlikes.length()];
-                for (int index = 0; index < lookAlikeLogits.length; index++)
-                    lookAlikeLogits[index] = output.data()[step * classCount + 1 +
-                            characters.indexOf(lookAlikes.substring(index, index + 1))];
-                lineCharacters.add(new LineCharacter(character, step, lookAlikeLogits,
-                        candidateLetterByScript, probability));
-            }
-            previousClassIndex = classIndex;
-        }
+        int stepCount = (readWidth + 2 * padColumnCount + stepColumnCount - 1) / stepColumnCount;
+        int padStepCount = padColumnCount / stepColumnCount;
+        int lineStepCount = (readWidth + stepColumnCount - 1) / stepColumnCount;
+        int[] classIndexes = new int[stepCount];
+        for (int step = 0; step < stepCount; step++)
+            classIndexes[step] =
+                    OnnxModel.largestIndex(output.data(), step * classCount, classCount);
+        List<LineCharacter> lineCharacters =
+                lineCharacters(output.data(), classIndexes, classCount, characters, scriptGroup);
+        // A picture read as an unsure line keeps its classes.
+        if (confidence(lineCharacters) >= minKeptConfidence &&
+            readSpreadCharacters(output.data(), classIndexes, classCount, characters))
+            lineCharacters = lineCharacters(output.data(), classIndexes, classCount, characters,
+                    scriptGroup);
         // Some bold Thai and Arabic fonts have letters that look like Latin letters.
         boolean thaiOrArabic = scriptGroup == ScriptGroup.THAI || scriptGroup == ScriptGroup.ARABIC;
         for (int index = 1; thaiOrArabic && index + 1 < lineCharacters.size(); index++) {
@@ -1505,9 +1610,132 @@ public class OnnxTextRecognizer implements TextRecognizer {
             }
         }
         arrayPool.add(output.data());
+        for (int index = 0; padStepCount > 0 && index < lineCharacters.size(); index++) {
+            LineCharacter character = lineCharacters.get(index);
+            lineCharacters.set(index, new LineCharacter(character.text(),
+                    Math.clamp(character.step() - padStepCount, 0, lineStepCount - 1),
+                    character.lookAlikeLogits(), character.candidateLetterByScript(),
+                    character.probability()));
+        }
         return new LineText(scriptGroup, engine, lineCharacters,
                 (double) stepColumnCount * line.width() / readWidth,
-                lineCharacters.isEmpty() ? 0 : probabilitySum / lineCharacters.size());
+                confidence(lineCharacters));
+    }
+
+    private static double confidence(List<LineCharacter> lineCharacters) {
+        double probabilitySum = 0;
+        for (LineCharacter character : lineCharacters)
+            probabilitySum += character.probability();
+        return lineCharacters.isEmpty() ? 0 : probabilitySum / lineCharacters.size();
+    }
+
+    private static List<LineCharacter> lineCharacters(float[] logits, int[] classIndexes,
+                                                      int classCount, List<String> characters,
+                                                      ScriptGroup scriptGroup) {
+        List<LineCharacter> lineCharacters = new ArrayList<>();
+        int previousClassIndex = 0;
+        for (int step = 0; step < classIndexes.length; step++) {
+            int classIndex = classIndexes[step];
+            if (classIndex != 0 && classIndex != previousClassIndex) {
+                String character =
+                        classIndex == classCount - 1 ? " " : characters.get(classIndex - 1);
+                boolean latinCyrillicLetter = scriptGroup == ScriptGroup.LATIN_CYRILLIC &&
+                                              Character.isLetter(character.codePointAt(0));
+                Map<Character.UnicodeScript, Integer> candidateClassIndexByScript =
+                        new HashMap<>();
+                int stepLogitIndex = step * classCount;
+                double sum = 0;
+                for (int otherClassIndex = 0; otherClassIndex < classCount; otherClassIndex++) {
+                    float difference = logits[step * classCount + otherClassIndex] -
+                                       logits[step * classCount + classIndex];
+                    if (difference > -maxLogitDistance)
+                        sum += Math.exp(difference);
+                    if (latinCyrillicLetter && difference >= -maxCandidateLetterLogitDistance &&
+                        otherClassIndex != classIndex && otherClassIndex != 0 &&
+                        otherClassIndex != classCount - 1) {
+                        String otherCharacter = characters.get(otherClassIndex - 1);
+                        Character.UnicodeScript otherScript = letterScript(otherCharacter);
+                        if (Character.isLetter(otherCharacter.codePointAt(0)) &&
+                            otherScript != letterScript(character) &&
+                            scriptGroup.letterScripts.contains(otherScript))
+                            candidateClassIndexByScript.merge(otherScript, otherClassIndex,
+                                    (candidateClassIndex, newClassIndex) ->
+                                            logits[stepLogitIndex + newClassIndex] >
+                                            logits[stepLogitIndex + candidateClassIndex] ?
+                                                    newClassIndex : candidateClassIndex);
+                    }
+                }
+                double probability = 1 / sum;
+                Map<Character.UnicodeScript, String> candidateLetterByScript = new HashMap<>();
+                candidateClassIndexByScript.forEach((script, candidateClassIndex) ->
+                        candidateLetterByScript.put(script,
+                                characters.get(candidateClassIndex - 1)));
+                String lookAlikes = scriptGroup == ScriptGroup.LATIN_CYRILLIC ?
+                        TextContextModel.lookAlikes(character) : "";
+                float[] lookAlikeLogits = new float[lookAlikes.length()];
+                for (int index = 0; index < lookAlikeLogits.length; index++)
+                    lookAlikeLogits[index] = logits[step * classCount + 1 +
+                            characters.indexOf(lookAlikes.substring(index, index + 1))];
+                lineCharacters.add(new LineCharacter(character, step, lookAlikeLogits,
+                        candidateLetterByScript, probability));
+            }
+            previousClassIndex = classIndex;
+        }
+        return lineCharacters;
+    }
+
+    /** The classes of the spread letters and digits change in classIndexes; whether one did. */
+    private static boolean readSpreadCharacters(float[] logits, int[] classIndexes, int classCount,
+                                                List<String> characters) {
+        boolean read = false;
+        for (int step = 0; step + 1 < classIndexes.length; step++) {
+            if (classIndexes[step] != 0 || classIndexes[step + 1] != 0)
+                continue;
+            int spreadClassIndex = secondClassIndex(logits, step * classCount, classCount);
+            if (spreadClassIndex == classCount - 1 ||
+                step > 0 && classIndexes[step - 1] == spreadClassIndex ||
+                step + 2 < classIndexes.length && classIndexes[step + 2] == spreadClassIndex ||
+                !Character.isLetterOrDigit(characters.get(spreadClassIndex - 1).codePointAt(0)) ||
+                secondClassIndex(logits, (step + 1) * classCount, classCount) != spreadClassIndex)
+                continue;
+            int nextStep = step + 2;
+            while (nextStep < classIndexes.length && classIndexes[nextStep] == 0)
+                nextStep++;
+            if (nextStep == classIndexes.length || classIndexes[nextStep] == classCount - 1 ||
+                !Character.isLetterOrDigit(
+                        characters.get(classIndexes[nextStep] - 1).codePointAt(0)))
+                continue;
+            double firstToBlank = Math.exp(logits[step * classCount + spreadClassIndex] -
+                                           logits[step * classCount]);
+            double nextToBlank = Math.exp(logits[(step + 1) * classCount + spreadClassIndex] -
+                                          logits[(step + 1) * classCount]);
+            // The reads that hold the character are likelier than the blank read.
+            if ((1 + firstToBlank) * (1 + nextToBlank) <= 2)
+                continue;
+            double first = firstToBlank / blankStepSum(logits, step * classCount, classCount);
+            double next =
+                    nextToBlank / blankStepSum(logits, (step + 1) * classCount, classCount);
+            classIndexes[first >= next ? step : step + 1] = spreadClassIndex;
+            read = true;
+            step++;
+        }
+        return read;
+    }
+
+    /** The second class of a step whose best class is blank. */
+    private static int secondClassIndex(float[] logits, int offset, int classCount) {
+        int second = 1;
+        for (int classIndex = 2; classIndex < classCount; classIndex++)
+            if (logits[offset + classIndex] > logits[offset + second])
+                second = classIndex;
+        return second;
+    }
+
+    private static double blankStepSum(float[] logits, int offset, int classCount) {
+        double sum = 0;
+        for (int classIndex = 0; classIndex < classCount; classIndex++)
+            sum += Math.exp(logits[offset + classIndex] - logits[offset]);
+        return sum;
     }
 
     /** 3 and З look alike in every font, so a run of only these is digits. */
@@ -1912,11 +2140,12 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /**
      * The area of the capture scaled to width and height as OpenCV does it: bilinear, from the
      * centers of the pixels. The channels are in the blue, green, red order, each normalized with
-     * its average and deviation. Each row has columnCount values, with 0 after the width.
+     * its average and deviation. Each row has columnCount values: 0 before firstColumn and after
+     * the width.
      */
     private static Tensor tensor(DesktopCapture capture, Rectangle area, int width, int height,
-                                 int columnCount, float[] averages, float[] deviations,
-                                 OnnxModel model) {
+                                 int columnCount, int firstColumn, float[] averages,
+                                 float[] deviations, OnnxModel model) {
         byte[] rgb = capture.scaledRgb();
         int captureWidth = capture.scaledWidth();
         float[] data = new float[3 * height * columnCount];
@@ -1950,7 +2179,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                 (rgb[(row1 + x1s[x]) * bytesPerPixel + rgbChannel] & 0xff) *
                                 xWeights[x];
                         float value = (top * (1 - yWeight) + bottom * yWeight) / 255;
-                        data[(channel * height + y) * columnCount + x] =
+                        data[(channel * height + y) * columnCount + firstColumn + x] =
                                 (value - averages[channel]) / deviations[channel];
                     }
                 }

@@ -255,6 +255,80 @@ class OnnxTextRecognizerTest {
         assertEquals(2, Collections.frequency(words, "Пт"), words.toString());
     }
 
+    /** The mail folders of a Greek page at 100%, in a dark theme. */
+    @Test
+    void aLetterAtAnEndOfALineIsRead() throws IOException {
+        List<String> words = words("menu-el", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("Απεσταλμένα", "Ρυθμίσεις")), words.toString());
+    }
+
+    /** Words in four fonts at 100%, each on a line of its own. */
+    @Test
+    void aLetterAtAnEndOfALineIsReadBetweenColumnsOfTheBackground() throws IOException {
+        assertEquals(List.of("Lixo", "Árvíztűrő", "Прозорец", "Pomoč"),
+                words("end-letters", 1, OcrEngine.FAST));
+    }
+
+    /** A ring, a chevron or a dot in the text color a few pixels after a word. */
+    @Test
+    void anIconAfterAWordIsNoLetterOfIt() throws IOException {
+        assertEquals(List.of("Xóa", "Koš", "Праўка"),
+                words("icons-after-words", 1, OcrEngine.FAST));
+    }
+
+    /** A gray chevron, circle or square 1 to 3 pixels beside a word in the text color. */
+    @Test
+    void aFaintIconBesideAWordIsNoLetterOfIt() throws IOException {
+        assertEquals(List.of("Απεσταλμένα", "Помощ", "Výroční", "Edit", "Hjálp"),
+                words("faint-icons-beside-words", 1, OcrEngine.FAST));
+    }
+
+    /** Icons in the text color after words. */
+    @Test
+    void aSignBesideAWordIsNoLetterOfIt() throws IOException {
+        assertEquals(List.of("Pomoč", "Breyta", "Breyta", "Места"),
+                words("signs-beside-words", 1, OcrEngine.FAST).subList(0, 4));
+    }
+
+    @Test
+    void anUnsureLetterBesideAWordIsNoLetterOfIt() throws IOException {
+        assertEquals("Xóa", words("signs-beside-words", 1, OcrEngine.FAST).getLast());
+    }
+
+    /** A bar as wide as three letters or more that touches a word. */
+    @Test
+    void aWideIconBesideAWordIsNoLetterOfIt() throws IOException {
+        assertEquals(List.of("Edit", "Απεσταλμένα", "Праўка", "Помощ", "Výroční"),
+                words("wide-icons-beside-words", 1, OcrEngine.FAST));
+    }
+
+    /** Mở tệp at 100% in two fonts. */
+    @Test
+    void aLineReadAgainKeepsTheBoxesOfItsCharacters() throws IOException {
+        assertEquals(List.of("Mở", "tệp", "Mở", "tệp"), words("two-words", 1, OcrEngine.FAST));
+    }
+
+    /** The menu bar of a Vietnamese page at 200%, one pixel to the left. */
+    @Test
+    void aLineReadAgainKeepsItsSpaces() throws IOException {
+        List<String> words = words("menu-vi-shifted", 1, OcrEngine.FAST);
+        assertTrue(words.contains("Cửa"), words.toString());
+    }
+
+    /** Words at 100% in six fonts. */
+    @Test
+    void aLetterSpreadOverTwoStepsIsRead() throws IOException {
+        assertEquals(List.of("Απεσταλμένα", "Źródło", "Αρχείο", "Gluggi", "Lixo", "Įlinkdama"),
+                words("letters-in-words", 1, OcrEngine.FAST));
+    }
+
+    /** Two bars of words at 100%. */
+    @Test
+    void aSignSpreadOverTwoStepsIsNotRead() throws IOException {
+        List<String> words = words("signs-before-words", 1, OcrEngine.FAST);
+        assertTrue(words.contains("Прозорец") && words.contains("Stærð"), words.toString());
+    }
+
     /** Persian sentences with Persian digits at 100%. */
     @Test
     void aPersianLineHasPersianDigits() throws IOException {
