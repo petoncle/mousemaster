@@ -99,7 +99,7 @@ class MousemasterHarness {
     private long activeWindowId = 1;
     private double activeWindowCornerRadius;
     private Duration caretFlashTime = Duration.ZERO;
-    private boolean darkTheme;
+    private boolean osThemeDark;
     private String clipboardText = "";
     private int mouseX = screenRectangle.width() / 2;
     private int mouseY = screenRectangle.height() / 2;
@@ -425,8 +425,8 @@ class MousemasterHarness {
         desktopChanges.add(List.of(screenRectangle));
     }
 
-    void setDarkTheme(boolean darkTheme) {
-        this.darkTheme = darkTheme;
+    void setOsThemeDark(boolean osThemeDark) {
+        this.osThemeDark = osThemeDark;
     }
 
     void setActiveWindowCornerRadius(double activeWindowCornerRadius) {
@@ -644,7 +644,7 @@ class MousemasterHarness {
             case "activeWindowCornerRadius" -> activeWindowCornerRadius;
             case "caretFlashTime" -> caretFlashTime;
             case "canZoom" -> true;
-            case "darkTheme" -> darkTheme;
+            case "osThemeDark" -> osThemeDark;
             case "desktopChanges" -> desktopChanges;
             case "watchDesktop" -> {
                 desktopChanges.watch(screenRectangle);

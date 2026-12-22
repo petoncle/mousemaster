@@ -103,7 +103,7 @@ public interface Overlay {
 
     boolean canZoom(Rectangle screenRectangle);
 
-    default boolean darkTheme() {
+    default boolean osThemeDark() {
         return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark;
     }
 

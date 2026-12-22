@@ -370,7 +370,7 @@ public class ComboWatcher {
             setVirtualKeyPressed(BuiltInVirtualKey.registerIsRecordingKey(registerName), true);
         registerNamesWithRecordingKeyPressed = recordingRegisterNames;
         setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_DARK_THEME, hintManager.darkTheme());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_OS_THEME_DARK, hintManager.osThemeDark());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_INVALID, hintManager.fieldError() != null);
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MATCH_PATTERN_EMPTY,

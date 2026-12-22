@@ -53,7 +53,7 @@ class PreconditionOnlyMutationTest {
                     }
 
                     @Override
-                    public boolean darkTheme() {
+                    public boolean osThemeDark() {
                         return false;
                     }
 

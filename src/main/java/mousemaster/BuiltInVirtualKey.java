@@ -58,8 +58,8 @@ public final class BuiltInVirtualKey {
     public static final Key IS_PLAYING = new Key("isplaying", null, null);
     public static final Key IS_KEY_REPEATING =
             new Key("iskeyrepeating", null, null);
-    public static final Key IS_DARK_THEME =
-            new Key("isdarktheme", null, null);
+    public static final Key IS_OS_THEME_DARK =
+            new Key("isosthemedark", null, null);
     public static final Key IS_CAPSLOCK_ON =
             new Key("iscapslockon", null, null);
     public static final Key IS_COMPOSING =
@@ -89,9 +89,9 @@ public final class BuiltInVirtualKey {
                     IS_RANGE_LOST, IS_TARGET_AT_LINE_START, IS_OVERLAY_AREA_MOVING,
                     IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING, IS_MULTIPLYING, IS_COMMAND_RUNNING,
                     IS_MACRO_RUNNING, IS_RECORDING, IS_PLAYING, IS_KEY_REPEATING,
-                    IS_DARK_THEME, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY, IS_FIELD_INVALID,
-                    IS_MATCH_PATTERN_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES, IS_ENTERING_MODE,
-                    IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
+                    IS_OS_THEME_DARK, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY,
+                    IS_FIELD_INVALID, IS_MATCH_PATTERN_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES,
+                    IS_ENTERING_MODE, IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
 
     public static final Set<String> STATIC_KEY_NAMES =
             STATIC_KEYS.stream().map(Key::name).collect(Collectors.toUnmodifiableSet());

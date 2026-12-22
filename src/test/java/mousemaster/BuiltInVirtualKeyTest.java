@@ -30,7 +30,7 @@ class BuiltInVirtualKeyTest {
                     BuiltInVirtualKey.IS_COMMAND_RUNNING,
                     BuiltInVirtualKey.IS_MACRO_RUNNING,
                     BuiltInVirtualKey.IS_KEY_REPEATING,
-                    BuiltInVirtualKey.IS_DARK_THEME);
+                    BuiltInVirtualKey.IS_OS_THEME_DARK);
 
     private static Configuration parse(String... lines) {
         return ConfigurationParser.parse(List.of(lines),
@@ -104,16 +104,16 @@ class BuiltInVirtualKeyTest {
     }
 
     @Test
-    void isdarkthemeIsPressedWhileTheOsHasItsDarkTheme() throws IOException {
+    void isosthemedarkIsPressedWhileTheOsHasItsDarkTheme() throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(List.of(
-                "idle-mode.indicator.fill-color=#FFFFFF | _{isdarktheme} -> #000000"));
+                "idle-mode.indicator.fill-color=#FFFFFF | _{isosthemedark} -> #000000"));
         MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
         harness.keys("wait-16");
         assertEquals(Color.parse("#FFFFFF"),
                 harness.drawnIndicator().layerByName().get("indicator").fillColor());
-        harness.setDarkTheme(true);
+        harness.setOsThemeDark(true);
         harness.keys("wait-16");
-        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_DARK_THEME));
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_OS_THEME_DARK));
         assertEquals(Color.parse("#000000"),
                 harness.drawnIndicator().layerByName().get("indicator").fillColor());
     }

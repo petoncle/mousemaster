@@ -588,7 +588,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isslotregisterrecording` | The register `slot-register` of the [record and play](configuration-reference.md#record-and-play) example records. A register's key is `is`, its name without the hyphens, then `recording`. A register has it if a `start-recording` names it. |
 | `isplaying`                | A [`play`](configuration-reference.md#record-and-play) runs. |
 | `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
-| `isdarktheme`              | The OS has its dark theme. A change of the theme draws the layers again. |
+| `isosthemedark`            | The OS has its dark theme. A change of the theme draws the layers again. |
 | `iscapslockon`             | Caps Lock is on. |
 | `iscomposing`              | A dead key waits for the key after it: from the press of the dead key to the press that ends it. |
 | `isfieldempty`             | The current mode has a [field](configuration-reference.md#registers), and the text of the field is empty. |

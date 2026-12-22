@@ -1199,7 +1199,7 @@ class MotionSequenceTest {
                 harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
         assertTrue(harness.drawnIndicator().layerByName().get("lens-indicator").textStyleSheet()
                           .contains(".target { color: #262626; background-color: #D4D4D4;"));
-        harness.setDarkTheme(true);
+        harness.setOsThemeDark(true);
         harness.keys("wait-100");
         assertEquals(Color.parse("#111111"),
                 harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
@@ -1211,21 +1211,21 @@ class MotionSequenceTest {
     void theBarHasTheThemeOfTheOsAtTheStartOfTheModeAndAtEachChange() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("esc");
-        harness.setDarkTheme(true);
+        harness.setOsThemeDark(true);
         harness.keys("wait-100");
         int drawCount = harness.drawnIndicators().size();
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200");
         assertEquals(Set.of(Color.parse("#111111")), barFillColors(harness, drawCount));
         harness.keys("esc");
-        harness.setDarkTheme(false);
+        harness.setOsThemeDark(false);
         harness.keys("wait-100");
         drawCount = harness.drawnIndicators().size();
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200");
         assertEquals(Set.of(Color.parse("#FFFFFF")), barFillColors(harness, drawCount));
-        harness.setDarkTheme(true);
+        harness.setOsThemeDark(true);
         harness.keys("wait-100");
         drawCount = harness.drawnIndicators().size();
-        harness.setDarkTheme(false);
+        harness.setOsThemeDark(false);
         harness.keys("wait-100");
         assertEquals(Set.of(Color.parse("#FFFFFF")), barFillColors(harness, drawCount));
     }
@@ -1247,7 +1247,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(
                 docsPropertiesAfter("For light panels with every theme of the OS:"),
                 prose, 0, 4);
-        harness.setDarkTheme(true);
+        harness.setOsThemeDark(true);
         harness.keys("wait-200");
         assertEquals(Color.parse("#FFFFFF"),
                 harness.drawnIndicator().layerByName().get("bar-indicator").fillColor());
