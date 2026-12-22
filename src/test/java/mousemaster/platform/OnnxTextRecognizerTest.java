@@ -401,6 +401,56 @@ class OnnxTextRecognizerTest {
         assertTrue(words.containsAll(List.of("„Ověřit“", "„Opravit“")), words.toString());
     }
 
+    /** An English menu at 100%, each label in a cell of its own. */
+    @Test
+    void aRunOfCapitalsIsLatinOnALatinPage() throws IOException {
+        List<String> words = words("caps-en", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("BBC", "TOP", "MAX", "KB")), words.toString());
+    }
+
+    @Test
+    void aRunOfCapitalsWithoutLatinLookAlikesKeepsItsScript() throws IOException {
+        List<String> words = words("caps-en", 1, OcrEngine.FAST);
+        assertTrue(words.contains("ΦΠΑ") && !words.contains("ФПА"), words.toString());
+    }
+
+    /** An English contact list with a Russian alphabet index at 100%. */
+    @Test
+    void aLoneCapitalKeepsTheScriptThatTheModelRead() throws IOException {
+        List<String> words = words("index-ru", 1, OcrEngine.FAST);
+        assertTrue(words.contains("В") && !words.contains("B"), words.toString());
+    }
+
+    /** A Ukrainian site header at 100%. */
+    @Test
+    void aRunOfCapitalsKeepsTheScriptThatTheModelReadOnAPageOfAnotherScript() throws IOException {
+        List<String> words = words("header-uk", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("УКР", "РУС", "Новини")), words.toString());
+    }
+
+    /** A Russian menu at 100%. */
+    @Test
+    void aWordOfLookAlikesKeepsTheScriptThatTheModelRead() throws IOException {
+        List<String> words = words("alike-ru", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("Все", "Вс", "Вас", "Главная")), words.toString());
+    }
+
+    /** A Macedonian contact list at 100%. */
+    @Test
+    void aCapitalThatLooksLikeItsLowercaseIsReadByItsHeight() throws IOException {
+        List<String> words = words("names-mk", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("Њата", "Љубица", "њива", "жито", "Зоран")),
+                words.toString());
+    }
+
+    /** Macedonian names in quotes and Ukrainian words that start with ґ at 100%. */
+    @Test
+    void aCapitalAfterAQuoteIsReadByItsHeightAndALowercaseGheStays() throws IOException {
+        List<String> words = words("quotes-mk", 1, OcrEngine.FAST);
+        assertTrue(words.containsAll(List.of("«Њата»", "«Љубица»", "ґанок", "ґудзик")),
+                words.toString());
+    }
+
     /** Persian sentences with Persian digits at 100%. */
     @Test
     void aPersianLineHasPersianDigits() throws IOException {

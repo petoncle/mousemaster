@@ -16,6 +16,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Bidi;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -129,7 +130,12 @@ public class OnnxTextRecognizer implements TextRecognizer {
             new OrthographyPair("āēīķļņĀĒĪĶĻŅ", "ċħĊĦ", Map.of("ġ", "ģ"), Map.of("ģ", "ġ")));
     /** The Latin and Cyrillic lowercase letters that look like their capital but for their
      *  size. */
-    private static final String sizeCaseLetters = "cosuvwxzвгджзийклмнопстхцчшщъыьэюяєґї";
+    private static final String sizeCaseLetters = "cosuvwxzвгджзийклмнопстхцчшщъыьэюяєґїѓќљњџѕ";
+    /** Lowercase letters whose capitals have other shapes, and characters as tall as a capital. */
+    private static final String xHeightLetters = "aemnrае",
+            capHeightLetters = "ABDEFGHKLMNPRTbdhklАБЕРФб0123456789";
+    /** Fonts set capitals about 1.3 to 1.5 times as tall as their x-height. */
+    private static final double capitalToXHeightRatio = 1.3;
     private static final double allowedCenterDistanceToLineHeightRatio = 0.25;
     private static final double allowedHeightDifferenceToLineHeightRatio = 0.2;
     private static final double defaultCharacterWidthToLineHeightRatio = 0.5;
@@ -359,7 +365,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     persianOrUrduOnlyLetters, arabicOnlyLetters, 0);
             List<List<String>> casedTexts =
                     pairedQuoteTexts(lineRectangles, bestLineTexts,
-                            casedTexts(lineRectangles, bestLineTexts));
+                            heightCasedTexts(capture, lineRectangles, bestLineTexts,
+                                    casedTexts(lineRectangles, bestLineTexts)));
             List<List<Word>> lines = Stream.concat(
                     IntStream.range(0, lineRectangles.size())
                              .filter(index -> bestLineTexts.get(index).confidence() >=
@@ -1486,10 +1493,6 @@ public class OnnxTextRecognizer implements TextRecognizer {
                type == Character.OTHER_SYMBOL;
     }
 
-    private static boolean isLetterOrDigit(String character) {
-        return Character.isLetterOrDigit(character.codePointAt(0));
-    }
-
     /** A period or a comma between two digits. */
     private static boolean hasDigitSeparator(List<LineCharacter> characters) {
         for (int index = 1; index + 1 < characters.size(); index++)
@@ -1844,8 +1847,16 @@ public class OnnxTextRecognizer implements TextRecognizer {
             Set<Character.UnicodeScript> readLetterScripts = new HashSet<>();
             for (String letter : text.subList(start, end))
                 readLetterScripts.add(letterScript(letter));
-            Character.UnicodeScript readLetterScript = readLetterScripts.size() == 1 ?
-                    readLetterScripts.iterator().next() : captureLetterScript;
+            // The model reads acronyms such as BBC and TOP in Cyrillic too.
+            boolean latinCapitals = captureLetterScript == Character.UnicodeScript.LATIN &&
+                                    end - start >= 2 &&
+                                    text.subList(start, end)
+                                        .stream()
+                                        .allMatch(OnnxTextRecognizer::canBeLatinCapital);
+            Character.UnicodeScript undecidedRunScript =
+                    latinCapitals ? Character.UnicodeScript.LATIN :
+                    readLetterScripts.size() == 1 ? readLetterScripts.iterator().next() :
+                            captureLetterScript;
             Map<Character.UnicodeScript, Integer> runVoteByScript =
                     voteByScriptWithCandidateLetters(text.subList(start, end),
                             characters.subList(start, end), votingLookAlikeByScriptByLetter,
@@ -1856,7 +1867,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             votingLookAlikeByScriptByLetter, lineScript);
             Character.UnicodeScript runScript = mostVotedScript(runVoteByScript,
                     mostVotedScript(wordVoteByScript,
-                            mostVotedScript(lineVoteByScript, readLetterScript)));
+                            mostVotedScript(lineVoteByScript, undecidedRunScript)));
             for (int index = start; index < end; index++) {
                 String lookAlike = lookAlikeByScriptByLetter.getOrDefault(text.get(index), Map.of())
                                                             .get(runScript);
@@ -1877,6 +1888,13 @@ public class OnnxTextRecognizer implements TextRecognizer {
             }
         }
         return result;
+    }
+
+    private static boolean canBeLatinCapital(String letter) {
+        return Character.isUpperCase(letter.codePointAt(0)) &&
+               (letterScript(letter) == Character.UnicodeScript.LATIN ||
+                lookAlikeByScriptByLetter.getOrDefault(letter, Map.of())
+                                         .containsKey(Character.UnicodeScript.LATIN));
     }
 
     private List<String> likeliestLookAlikes(List<String> text,
@@ -2001,9 +2019,184 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return pairedQuoteTexts;
     }
 
-    /** A closing quote follows a letter, a digit or the punctuation at the end of a sentence. */
-    private static boolean isWordEnd(String character) {
-        return isLetterOrDigit(character) || ".,!?…".contains(character);
+    private static List<List<String>> heightCasedTexts(DesktopCapture capture,
+                                                       List<Rectangle> lines,
+                                                       List<LineText> lineTexts,
+                                                       List<List<String>> texts) {
+        List<List<String>> heightCasedTexts = new ArrayList<>(texts);
+        for (int index = 0; index < texts.size(); index++)
+            if (lineTexts.get(index).scriptGroup() == ScriptGroup.LATIN_CYRILLIC &&
+                texts.get(index).stream().anyMatch(OnnxTextRecognizer::isCyrillicSizeCaseLetter))
+                heightCasedTexts.set(index, heightCasedText(capture, lines.get(index),
+                        lineTexts.get(index), texts.get(index)));
+        return heightCasedTexts;
+    }
+
+    /** A letter with a diacritic above, such as й, is taller by it, and so is ґ by its upturn. */
+    private static boolean isCyrillicSizeCaseLetter(String character) {
+        String lowercase = character.toLowerCase(Locale.ROOT);
+        return sizeCaseLetters.contains(lowercase) && !lowercase.equals("ґ") &&
+               Character.UnicodeScript.of(lowercase.codePointAt(0)) ==
+               Character.UnicodeScript.CYRILLIC &&
+               Normalizer.normalize(lowercase, Normalizer.Form.NFD).length() == 1;
+    }
+
+    private static List<String> heightCasedText(DesktopCapture capture, Rectangle line,
+                                                LineText lineText, List<String> text) {
+        boolean[] ink = lineInk(capture, line);
+        int width = line.width(), height = line.height();
+        boolean[] inkColumns = new boolean[width];
+        for (int x = 0; x < width; x++)
+            for (int y = 0; y < height && !inkColumns[x]; y++)
+                inkColumns[x] = ink[y * width + x];
+        int[] tops = new int[text.size()], bottoms = new int[text.size()];
+        Arrays.fill(tops, -1);
+        for (int start = 0, end; start < text.size(); start = end + 1) {
+            for (end = start; end < text.size() && !text.get(end).isBlank(); end++)
+                ;
+            if (end == start)
+                continue;
+            int left = start == 0 ? 0 : (int) Math.round(
+                    (lineText.characters().get(start - 1).step() + 0.5) * lineText.stepWidth());
+            int right = end == text.size() ? width : (int) Math.round(
+                    (lineText.characters().get(end).step() + 0.5) * lineText.stepWidth());
+            // The steps of the model are only near the glyphs.
+            List<int[]> runs = new ArrayList<>();
+            for (int x = Math.max(0, left); x < Math.min(width, right); x++)
+                if (inkColumns[x] && (runs.isEmpty() || runs.getLast()[1] != x))
+                    runs.add(new int[]{x, x + 1});
+                else if (inkColumns[x])
+                    runs.getLast()[1] = x + 1;
+            if (runs.size() == end - start) {
+                for (int index = start; index < end; index++)
+                    setBodyRows(ink, width, runs.get(index - start)[0], runs.get(index - start)[1],
+                            tops, bottoms, index);
+                continue;
+            }
+            for (int[] run : runs) {
+                List<Integer> runCharacterIndexes = new ArrayList<>();
+                for (int index = start; index < end; index++) {
+                    double center = (lineText.characters().get(index).step() + 0.5) *
+                                    lineText.stepWidth();
+                    if (center >= run[0] && center < run[1])
+                        runCharacterIndexes.add(index);
+                }
+                if (runCharacterIndexes.size() == 1)
+                    setBodyRows(ink, width, run[0], run[1], tops, bottoms,
+                            runCharacterIndexes.getFirst());
+            }
+        }
+        List<Integer> bottomList = new ArrayList<>();
+        for (int index = 0; index < text.size(); index++)
+            if (tops[index] >= 0)
+                bottomList.add(bottoms[index]);
+        if (bottomList.isEmpty())
+            return text;
+        bottomList.sort(null);
+        int baseline = bottomList.get(bottomList.size() / 2);
+        List<Integer> xTops = new ArrayList<>(), capTops = new ArrayList<>();
+        for (int index = 0; index < text.size(); index++)
+            if (tops[index] >= 0 && Math.abs(bottoms[index] - baseline) <= 1) {
+                if (xHeightLetters.contains(text.get(index)))
+                    xTops.add(tops[index]);
+                else if (capHeightLetters.contains(text.get(index)))
+                    capTops.add(tops[index]);
+            }
+        if (xTops.isEmpty())
+            return text;
+        xTops.sort(null);
+        capTops.sort(null);
+        int xTop = xTops.get(xTops.size() / 2);
+        int capTop = !capTops.isEmpty() ? capTops.get(capTops.size() / 2) :
+                (int) Math.round(baseline + 1 - capitalToXHeightRatio * (baseline + 1 - xTop));
+        if (capTop >= xTop - 1)
+            return text;
+        List<String> heightCasedText = new ArrayList<>(text);
+        for (int index = 0; index < text.size(); index++) {
+            if (tops[index] < 0 || !isCyrillicSizeCaseLetter(text.get(index)) ||
+                bottoms[index] < baseline - 1)
+                continue;
+            int firstLetterIndex = firstLetterIndex(text, index);
+            if (index == firstLetterIndex &&
+                Math.abs(tops[index] - capTop) < Math.abs(tops[index] - xTop) &&
+                isLowercaseWordRest(text, firstLetterIndex))
+                heightCasedText.set(index, text.get(index).toUpperCase(Locale.ROOT));
+        }
+        return heightCasedText;
+    }
+
+    private static boolean isLowercaseWordRest(List<String> text, int firstLetterIndex) {
+        int letterCount = 0;
+        for (int other = firstLetterIndex + 1;
+             other < text.size() && !text.get(other).isBlank(); other++)
+            if (Character.isLetter(text.get(other).codePointAt(0))) {
+                if (!Character.isLowerCase(text.get(other).codePointAt(0)))
+                    return false;
+                letterCount++;
+            }
+        return letterCount > 0;
+    }
+
+    private static int firstLetterIndex(List<String> text, int index) {
+        int start = index;
+        while (start > 0 && !text.get(start - 1).isBlank())
+            start--;
+        while (!Character.isLetter(text.get(start).codePointAt(0)))
+            start++;
+        return start;
+    }
+
+    /** The dot of an i and an accent stay out of the body. */
+    private static void setBodyRows(boolean[] ink, int width, int left, int right, int[] tops,
+                                    int[] bottoms, int index) {
+        int bottom = ink.length / width - 1;
+        while (bottom >= 0 && !inkRow(ink, width, left, right, bottom))
+            bottom--;
+        if (bottom < 0)
+            return;
+        int top = bottom;
+        while (top > 0 && inkRow(ink, width, left, right, top - 1))
+            top--;
+        tops[index] = top;
+        bottoms[index] = bottom;
+    }
+
+    private static boolean inkRow(boolean[] ink, int width, int left, int right, int y) {
+        for (int x = left; x < right; x++)
+            if (ink[y * width + x])
+                return true;
+        return false;
+    }
+
+    private static boolean[] lineInk(DesktopCapture capture, Rectangle line) {
+        byte[] rgb = capture.scaledRgb();
+        int[] luminances = new int[line.width() * line.height()];
+        int[] luminanceCounts = new int[256];
+        for (int y = 0; y < line.height(); y++)
+            for (int x = 0; x < line.width(); x++) {
+                int index =
+                        bytesPerPixel * ((line.y() + y) * capture.scaledWidth() + line.x() + x);
+                int luminance = ((rgb[index] & 0xff) * 299 + (rgb[index + 1] & 0xff) * 587 +
+                                 (rgb[index + 2] & 0xff) * 114) / 1000;
+                luminances[y * line.width() + x] = luminance;
+                luminanceCounts[luminance]++;
+            }
+        int backgroundLuminance = 0;
+        for (int luminance = 1; luminance < luminanceCounts.length; luminance++)
+            if (luminanceCounts[luminance] > luminanceCounts[backgroundLuminance])
+                backgroundLuminance = luminance;
+        int maxLuminanceDistance = 0;
+        for (int luminance : luminances)
+            maxLuminanceDistance =
+                    Math.max(maxLuminanceDistance, Math.abs(luminance - backgroundLuminance));
+        // The faint edges of two glyphs touch.
+        int minInkLuminanceDistance =
+                Math.max(maxBackgroundLuminanceDistance, maxLuminanceDistance / 2);
+        boolean[] ink = new boolean[luminances.length];
+        for (int index = 0; index < luminances.length; index++)
+            ink[index] = Math.abs(luminances[index] - backgroundLuminance) >
+                         minInkLuminanceDistance;
+        return ink;
     }
 
     private static List<String> wordCasedText(List<String> text) {
