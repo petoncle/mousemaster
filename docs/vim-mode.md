@@ -465,24 +465,24 @@ cuts its own text, so the clipboard gets the exact text of the app. `p` pastes i
 - If a scroll moved an end of the text out of the window, nothing changes and the target flashes.
 - On the last line of a text, `dd` leaves an empty line.
 
-### Replace, join or add lines
+### Replace or add lines
 
 | Keys | What happens |
 |---|---|
 | `r` then a key | The key replaces the target character. Hold `Shift` for a capital letter. |
-| `J` | Join the next line to this line, with one space between them. |
-| `gJ` | Join the next line as it is, with no space. |
 | `]` then `Space` / `[` then `Space` | Add an empty line below / above. |
 | `]` then `e` / `[` then `e` | Move the line below the next line / above the line before. The clipboard gets the cut line. |
 
-A count before `r`, `J`, `]e` or `[e` has no effect.
-After a line that ends with blanks, `J` adds one more blank: the screen does not show the
-blanks at the end of a line.
+A count before `r`, `]e` or `[e` has no effect.
 
-### Change the case or a number
+### Join, indent and change the case
 
 | Keys | What happens |
 |---|---|
+| `J` | Join the next line to this line, with one space between them. `3J` joins three lines. |
+| `gJ` | Join the next line as it is, with no space. |
+| `>` / `<` then a move | Indent / unindent the lines. `>j` indents two lines. |
+| `>>` / `<<` | Indent / unindent the line. `3>>` indents three lines. |
 | `gU` / `gu` then a move | Put the text in capitals / small letters. `gUiw` changes a word. |
 | `g~` then a move | Change the case of each letter. |
 | `g?` then a move | Move each letter 13 letters further in the alphabet (rot13). |
@@ -491,7 +491,9 @@ blanks at the end of a line.
 | `Ctrl+A` / `Ctrl+X` | Add 1 to / subtract 1 from the number at the target, or the next one on the line. |
 
 The app copies the text, the copy changes, and the app pastes it. The clipboard then has the
-changed text. A count before `Ctrl+A` or `Ctrl+X` has no effect.
+changed text. A count before `Ctrl+A` or `Ctrl+X` has no effect. One indent is a tab: set
+[`indent-character` and `indent-length`](configuration-reference.md#customize-vim-mode) for
+spaces.
 
 ### Edit a selection
 
@@ -501,9 +503,11 @@ changed text. A count before `Ctrl+A` or `Ctrl+X` has no effect.
 | `X` or `D` / `C`, `S` or `R` | Cut / change its full lines. |
 | `p` or `P` | Replace the selection with the clipboard. Copied lines get lines of their own. The clipboard keeps its text. |
 | `U` / `u` / `~` / `g?` | Change the selection as `gU`, `gu`, `g~` and `g?` do. The `g` keys also work. |
-| `Ctrl+A` / `Ctrl+X` | Add 1 to / subtract 1 from the first number of each line of the selection. |
+| `Ctrl+A` / `Ctrl+X` | Add 1 to / subtract 1 from the first number of each line of the selection. `3 Ctrl+A` adds 3. |
+| `J` / `gJ` | Join its lines, with / without spaces. |
+| `>` / `<` | Indent / unindent its lines. `3>` adds three indents. |
 
-These keys do nothing in a rectangle (`Ctrl+V`).
+In a rectangle (`Ctrl+V`), only `J` and `gJ` work: they join its lines.
 
 ### Paste, undo and redo
 

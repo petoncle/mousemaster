@@ -219,6 +219,8 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimjumpkey` | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | Labels for `s` and text hints. |
 | `key-alias.vimallmatcheskey` | `a s d f g h j k l q w e t y u i o p z x v b n` | Labels for `ga`. Keep `c`, `r` and `m` free for clicks. |
 | `key-alias.vimrecordingkey` | `vimletter vimdigit` | Recording names after `q`, `Q` and `@`. |
+| `_vim-overlay-mode.overlay.indent-character` | `tab` | The indent of `>` and `<`. Set to `space` for spaces. |
+| `_vim-overlay-mode.overlay.indent-length` | `1` | The number of tabs or spaces in one indent of `>` and `<`. |
 
 All keys are in [vim.properties](../src/main/resources/vim.properties). A line in your
 configuration replaces the one there.
@@ -2736,6 +2738,16 @@ search-mode.field-range-enabled=false | _{shift} -> true
   [multiplier](#multiplier), or 1, to the first number of each line of the text, or subtract it.
   A number is decimal, or hexadecimal after `0x` and binary after `0b`. Its digits keep their
   count when it starts with a zero. Without a number, the command fails.
+- **`join.<register>`**, **`join-without-space.<register>`**: Make the lines of the text one
+  line. A line break at the end of the text stays. `join` takes the blanks off the start of each
+  line after the first, and puts one space before it. No space goes before an empty line or a
+  `)`, after a line that ends with a blank, or after an empty text. `join-without-space` keeps
+  each line as it is. With one line, the command fails.
+- **`indent.<register>`**, **`unindent.<register>`**: Add one indent to the start of each line
+  that is not empty, or take one away. The [multiplier](#multiplier) gives the number of indents.
+  `overlay.indent-character` (`tab`, the default, or `space`) and `overlay.indent-length`
+  (`1` by default) give one indent. The new indent has tabs, then spaces, or spaces only. A tab
+  ends at the next column that is a multiple of 8.
 - With `clipboard-register`, these commands change the text that another app copies after the
   last command that copies into the clipboard. They wait for that text one second at most, and
   fail without it. A macro runs a copy command, such as `copy.range`, then the copy keys of the

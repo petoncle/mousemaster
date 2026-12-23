@@ -3,6 +3,7 @@ package mousemaster;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,6 +40,8 @@ class EditSequenceTest {
             "of a summer day",
             "that ends in rain",
             "over the green hill");
+    private static final String greaterThan = "+leftshift . -leftshift";
+    private static final String lessThan = "+leftshift , -leftshift";
     private static final String undoKeys =
             Os.macos ? "+leftwin +z -z -leftwin" : "+leftctrl +z -z -leftctrl";
     private static final String redoKeys =
@@ -906,7 +909,7 @@ class EditSequenceTest {
     @Test
     void capitalJJoinsTheLineAndTheNextLineWithABlank() throws IOException {
         MousemasterHarness harness = open(indentedLines, 0, 4);
-        harness.keys("+leftshift j -leftshift wait-300");
+        harness.keys("+leftshift j -leftshift wait-1000");
         assertEquals(List.of("The quick brown fox jumps over the dog", "and the cat"),
                 harness.appLines());
         assertEquals(middle(0, 19), harness.target());
@@ -916,15 +919,86 @@ class EditSequenceTest {
     @Test
     void gJJoinsTheNextLineAsItIs() throws IOException {
         MousemasterHarness harness = open(indentedLines, 0, 4);
-        harness.keys("g +leftshift j -leftshift wait-300");
+        harness.keys("g +leftshift j -leftshift wait-1000");
         assertEquals(List.of("The quick brown fox    jumps over the dog", "and the cat"),
                 harness.appLines());
         assertEquals(new Point((middle(0, 19).x() + middle(0, 22).x()) / 2, middle(0, 19).y()),
                 harness.target());
         harness = open(lines, 0, 4);
-        harness.keys("g +leftshift j -leftshift wait-300");
+        harness.keys("g +leftshift j -leftshift wait-1000");
         assertEquals(List.of("The quick brown foxjumps over the dog"), harness.appLines());
         assertEquals(middle(0, 19), harness.target());
+    }
+
+    /** vim puts its cursor on the last join. */
+    @Test
+    void aCountBeforeCapitalJJoinsThatManyLines() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 0, 4);
+        harness.keys("3 +leftshift j -leftshift wait-1000");
+        assertEquals(List.of("The quick brown fox jumps over the dog and the cat"),
+                harness.appLines());
+        assertEquals(middle(0, 19), harness.target());
+        harness = open(indentedLines, 0, 4);
+        harness.keys("3 g +leftshift j -leftshift wait-1000");
+        assertEquals(List.of("The quick brown fox    jumps over the dogand the cat"),
+                harness.appLines());
+    }
+
+    @Test
+    void capitalJInAVisualModeJoinsTheLinesOfTheSelection() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 0, 4);
+        harness.keys("+leftshift v -leftshift j j +leftshift j -leftshift wait-1000");
+        assertEquals(List.of("The quick brown fox jumps over the dog and the cat"),
+                harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+        harness = open(indentedLines, 1, 6);
+        harness.keys("v j g +leftshift j -leftshift wait-1000");
+        assertEquals(List.of("The quick brown fox", "    jumps over the dogand the cat"),
+                harness.appLines());
+    }
+
+    @Test
+    void greaterThanAndLessThanAddAndRemoveATabAtTheStartOfTheLine() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 0, 4);
+        harness.keys(greaterThan + " " + greaterThan + " wait-1000");
+        assertEquals("\tThe quick brown fox", harness.appLines().getFirst());
+        harness = open(indentedLines, 1, 6);
+        harness.keys(lessThan + " " + lessThan + " wait-1000");
+        assertEquals("jumps over the dog", harness.appLines().get(1));
+    }
+
+    /** As in vim: a count of >> takes lines, and a count of > in a visual mode adds indents. */
+    @Test
+    void greaterThanIndentsTheLinesOfAMotionACountOrASelection() throws IOException {
+        String fourSpaces = "_vim-overlay-mode.overlay.indent-character=space\n" +
+                            "_vim-overlay-mode.overlay.indent-length=4";
+        MousemasterHarness harness = open(indentedLines, 0, 4, fourSpaces);
+        harness.keys(greaterThan + " " + greaterThan + " wait-1000");
+        assertEquals("    The quick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 4), harness.target());
+        harness = open(indentedLines, 0, 4, fourSpaces);
+        harness.keys("3 " + greaterThan + " " + greaterThan + " wait-1000");
+        assertEquals(List.of("    The quick brown fox", "        jumps over the dog",
+                "    and the cat"), harness.appLines());
+        harness = open(indentedLines, 0, 4, fourSpaces);
+        harness.keys(greaterThan + " j wait-1000");
+        assertEquals(List.of("    The quick brown fox", "        jumps over the dog",
+                "and the cat"), harness.appLines());
+        harness = open(indentedLines, 1, 6, fourSpaces);
+        harness.keys("+leftshift v -leftshift j 2 " + greaterThan + " wait-1000");
+        assertEquals(List.of("The quick brown fox", "            jumps over the dog",
+                "        and the cat"), harness.appLines());
+    }
+
+    @Test
+    void periodRepeatsAnIndent() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 1, 6, """
+                _vim-overlay-mode.overlay.indent-character=space
+                _vim-overlay-mode.overlay.indent-length=2""");
+        harness.keys(lessThan + " " + lessThan + " wait-1000 " +
+                     "j wait-300 . wait-1000");
+        assertEquals(List.of("The quick brown fox", "  jumps over the dog", "and the cat"),
+                harness.appLines());
     }
 
     @Test
@@ -1150,8 +1224,14 @@ class EditSequenceTest {
 
     private static MousemasterHarness open(List<String> appLines, int lineIndex, int column)
             throws IOException {
-        MousemasterHarness harness = new MousemasterHarness(
-                Path.of("src/test/resources/vim-only.properties"), List.of());
+        return open(appLines, lineIndex, column, "");
+    }
+
+    private static MousemasterHarness open(List<String> appLines, int lineIndex, int column,
+                                           String properties) throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(MousemasterHarness.configurationFile(
+                Files.readString(Path.of("src/test/resources/vim-only.properties")) + "\n" +
+                properties), List.of());
         harness.showApp(appLines);
         Point middle = middle(lineIndex, column);
         harness.moveMouse((int) middle.x(), (int) middle.y());

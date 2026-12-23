@@ -5,7 +5,8 @@ import java.util.regex.Pattern;
 
 public enum TextConversion {
 
-    UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13, INCREMENT_NUMBER, DECREMENT_NUMBER;
+    UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13, INCREMENT_NUMBER, DECREMENT_NUMBER, JOIN,
+    JOIN_WITHOUT_SPACE, INDENT, UNINDENT;
 
     /** A minus before 0x or 0b is no sign: vim reads a hexadecimal or binary number unsigned. */
     private static final Pattern numberPattern =
@@ -15,19 +16,33 @@ public enum TextConversion {
     private static final int latinLetterCount = 26;
     /** The 0x of a hexadecimal number, or the 0b of a binary number. */
     private static final int radixPrefixLength = 2;
+    private static final Pattern lineBreakPattern = Pattern.compile("\r\n|\n|\r");
+    private static final Pattern lastLineBreakPattern = Pattern.compile("(?:\r\n|\n|\r)\\z");
+    private static final int tabColumnCount = 8;
 
     public boolean takesMultiplier() {
-        return this == INCREMENT_NUMBER || this == DECREMENT_NUMBER;
+        return this == INCREMENT_NUMBER || this == DECREMENT_NUMBER || this == INDENT ||
+               this == UNINDENT;
     }
 
-    /** Null for a number conversion of a text with no number. */
-    public String convert(String text, int multiplier) {
-        if (takesMultiplier())
-            return addToNumbers(text, this == INCREMENT_NUMBER ? Math.max(1, multiplier) :
-                    -Math.max(1, multiplier));
-        StringBuilder converted = new StringBuilder();
-        text.codePoints().map(this::convertedCodePoint).forEach(converted::appendCodePoint);
-        return converted.toString();
+    /** Null for a number conversion of a text with no number, or a join of one line. */
+    public String convert(String text, int multiplier, Indent indent) {
+        int count = Math.max(1, multiplier);
+        return switch (this) {
+            case INCREMENT_NUMBER -> addToNumbers(text, count);
+            case DECREMENT_NUMBER -> addToNumbers(text, -count);
+            case JOIN -> joinedLines(text, true);
+            case JOIN_WITHOUT_SPACE -> joinedLines(text, false);
+            case INDENT -> indentedLines(text, count, indent);
+            case UNINDENT -> indentedLines(text, -count, indent);
+            case UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13 -> {
+                StringBuilder converted = new StringBuilder();
+                text.codePoints()
+                    .map(this::convertedCodePoint)
+                    .forEach(converted::appendCodePoint);
+                yield converted.toString();
+            }
+        };
     }
 
     /** Per code point, the text keeps its length: ß stays ß, where String.toUpperCase gives SS. */
@@ -42,8 +57,71 @@ public enum TextConversion {
                     codePoint >= 'A' && codePoint <= 'Z' ?
                             'A' + (codePoint - 'A' + latinLetterCount / 2) % latinLetterCount :
                             codePoint;
-            case INCREMENT_NUMBER, DECREMENT_NUMBER -> codePoint;
+            case INCREMENT_NUMBER, DECREMENT_NUMBER, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT ->
+                    codePoint;
         };
+    }
+
+    private static String joinedLines(String text, boolean withSpace) {
+        Matcher lastLineBreak = lastLineBreakPattern.matcher(text);
+        String end = lastLineBreak.find() ? lastLineBreak.group() : "";
+        String[] lines = lineBreakPattern.split(text.substring(0, text.length() - end.length()),
+                -1);
+        if (lines.length == 1)
+            return null;
+        StringBuilder joined = new StringBuilder(lines[0]);
+        String previousLine = lines[0];
+        for (int lineIndex = 1; lineIndex < lines.length; lineIndex++) {
+            String line = withSpace ? lines[lineIndex].replaceFirst("^[ \t]+", "") :
+                    lines[lineIndex];
+            if (withSpace && !line.isEmpty() && !line.startsWith(")") && !joined.isEmpty() &&
+                !previousLine.endsWith(" ") && !previousLine.endsWith("\t"))
+                joined.append(' ');
+            joined.append(line);
+            previousLine = line;
+        }
+        return joined.append(end).toString();
+    }
+
+    private static String indentedLines(String text, int count, Indent indent) {
+        int addedIndentColumnCount = count * indent.length() *
+                (indent.character() == IndentCharacter.TAB ? tabColumnCount : 1);
+        StringBuilder indented = new StringBuilder();
+        Matcher lineBreak = lineBreakPattern.matcher(text);
+        int lineStart = 0;
+        while (true) {
+            boolean lineBreakFound = lineBreak.find();
+            String line = text.substring(lineStart,
+                    lineBreakFound ? lineBreak.start() : text.length());
+            indented.append(line.isEmpty() ? line :
+                    indentedLine(line, addedIndentColumnCount, indent.character()));
+            if (!lineBreakFound)
+                break;
+            indented.append(lineBreak.group());
+            lineStart = lineBreak.end();
+        }
+        return indented.toString();
+    }
+
+    private static String indentedLine(String line, int addedIndentColumnCount,
+                                       IndentCharacter indentCharacter) {
+        int indentEnd = 0;
+        int indentColumnCount = 0;
+        for (; indentEnd < line.length(); indentEnd++) {
+            char character = line.charAt(indentEnd);
+            if (character == '\t')
+                indentColumnCount = (indentColumnCount / tabColumnCount + 1) * tabColumnCount;
+            else if (character == ' ')
+                indentColumnCount++;
+            else
+                break;
+        }
+        int newIndentColumnCount = Math.max(0, indentColumnCount + addedIndentColumnCount);
+        String newIndent = indentCharacter == IndentCharacter.TAB ?
+                "\t".repeat(newIndentColumnCount / tabColumnCount) +
+                " ".repeat(newIndentColumnCount % tabColumnCount) :
+                " ".repeat(newIndentColumnCount);
+        return newIndent + line.substring(indentEnd);
     }
 
     /** Null when no line has a number. */

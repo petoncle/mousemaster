@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.HintMeshKeys.HintMeshKeysBuilder;
 import mousemaster.HintMeshStyle.HintMeshStyleBuilder;
 import mousemaster.HintMeshType.HintMeshTypeBuilder;
+import mousemaster.Indent.IndentBuilder;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
 
@@ -23,6 +24,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     TextObject rangeUnit,
                                     boolean rangeRectangleEnabled,
                                     boolean rangeEndIncluded,
+                                    Indent indent,
                                     int z) {
 
     public static class HintMeshConfigurationBuilder {
@@ -45,6 +47,7 @@ public record HintMeshConfiguration(boolean enabled,
         private TextObject rangeUnit;
         private Boolean rangeRectangleEnabled;
         private Boolean rangeEndIncluded;
+        private final IndentBuilder indent = new IndentBuilder();
         private Integer z;
 
         public HintMeshConfigurationBuilder enabled(Boolean enabled) {
@@ -136,6 +139,10 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
+        public IndentBuilder indent() {
+            return indent;
+        }
+
         public HintMeshConfigurationBuilder z(Integer z) {
             this.z = z;
             return this;
@@ -218,7 +225,7 @@ public record HintMeshConfiguration(boolean enabled,
                     savedPositionHistory,
                     eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled,
                     bufferKeyEventsUntilScan, rangeEnabled, rangeUnit,
-                    rangeRectangleEnabled, rangeEndIncluded, z);
+                    rangeRectangleEnabled, rangeEndIncluded, indent.build(), z);
         }
 
     }

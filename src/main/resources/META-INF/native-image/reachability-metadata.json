@@ -6778,6 +6778,7 @@
             "mousemaster.RecognizedText$TextObject",
             "boolean",
             "boolean",
+            "mousemaster.Indent",
             "int"
           ]
         },
@@ -6803,6 +6804,10 @@
         },
         {
           "name": "rangeEndIncluded",
+          "parameterTypes": []
+        },
+        {
+          "name": "indent",
           "parameterTypes": []
         },
         {
@@ -7358,6 +7363,26 @@
         },
         {
           "name": "movement",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "mousemaster.Indent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "mousemaster.IndentCharacter",
+            "int"
+          ]
+        },
+        {
+          "name": "character",
+          "parameterTypes": []
+        },
+        {
+          "name": "length",
           "parameterTypes": []
         }
       ]

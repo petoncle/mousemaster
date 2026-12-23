@@ -215,7 +215,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     /** A conversion that waits for the text that another app copies. */
     private record PendingClipboardConversion(TextConversion conversion, int multiplier,
-                                              Platform platform, Instant waitEndTime) {
+                                              Indent indent, Platform platform, Instant waitEndTime) {
     }
 
     private PendingClipboardConversion pendingClipboardConversion;
@@ -909,7 +909,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                                     int multiplier, Key comboCompletingKey, Platform platform) {
         if (!registerName.equals(clipboardRegister)) {
             String converted = conversion.convert(
-                    registerText(registerName, comboCompletingKey), multiplier);
+                    registerText(registerName, comboCompletingKey), multiplier,
+                    currentMode.hintMesh().indent());
             if (converted == null)
                 commandFailed = true;
             else
@@ -917,7 +918,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         pendingClipboardConversion = new PendingClipboardConversion(conversion, multiplier,
-                platform, clock.now().plus(clipboardConversionTimeout));
+                currentMode.hintMesh().indent(), platform,
+                clock.now().plus(clipboardConversionTimeout));
         if (otherAppClipboardText != null)
             convertClipboard();
     }
@@ -932,7 +934,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         PendingClipboardConversion pending = pendingClipboardConversion;
         pendingClipboardConversion = null;
         String converted = pending.conversion().convert(otherAppClipboardText,
-                pending.multiplier());
+                pending.multiplier(), pending.indent());
         if (converted == null)
             commandFailed = true;
         else

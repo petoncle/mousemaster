@@ -11,11 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class TextConversionTest {
 
+    private static final Indent tab = new Indent(IndentCharacter.TAB, 1);
+
     @Test
     void theCaseConversionsChangeEachLetter() {
-        assertEquals("tHE Été 42", TextConversion.TOGGLE_CASE.convert("The éTÉ 42", 1));
-        assertEquals("THE ÉTÉ 42", TextConversion.UPPERCASE.convert("The éTÉ 42", 1));
-        assertEquals("the été 42", TextConversion.LOWERCASE.convert("The éTÉ 42", 1));
+        assertEquals("tHE Été 42", TextConversion.TOGGLE_CASE.convert("The éTÉ 42", 1, tab));
+        assertEquals("THE ÉTÉ 42", TextConversion.UPPERCASE.convert("The éTÉ 42", 1, tab));
+        assertEquals("the été 42", TextConversion.LOWERCASE.convert("The éTÉ 42", 1, tab));
     }
 
     /**
@@ -24,58 +26,115 @@ class TextConversionTest {
      */
     @Test
     void aCaseConversionKeepsTheLengthOfTheText() {
-        assertEquals("STRAßE ß", TextConversion.UPPERCASE.convert("straße ß", 1));
-        assertEquals("istanbul", TextConversion.LOWERCASE.convert("İSTANBUL", 1));
+        assertEquals("STRAßE ß", TextConversion.UPPERCASE.convert("straße ß", 1, tab));
+        assertEquals("istanbul", TextConversion.LOWERCASE.convert("İSTANBUL", 1, tab));
     }
 
     @Test
     void rot13MovesEachLatinLetter13LettersFurther() {
         assertEquals("Gur dhvpx oebja sbk, é",
-                TextConversion.ROT13.convert("The quick brown fox, é", 1));
+                TextConversion.ROT13.convert("The quick brown fox, é", 1, tab));
     }
 
     @Test
     void aNumberConversionChangesTheFirstNumberByTheMultiplier() {
-        assertEquals("x 43 7", TextConversion.INCREMENT_NUMBER.convert("x 42 7", 1));
-        assertEquals("x 45", TextConversion.INCREMENT_NUMBER.convert("x 42", 3));
-        assertEquals("-1", TextConversion.DECREMENT_NUMBER.convert("0", 1));
-        assertEquals("-41", TextConversion.INCREMENT_NUMBER.convert("-42", 1));
-        assertEquals("008", TextConversion.INCREMENT_NUMBER.convert("007", 1));
-        assertNull(TextConversion.INCREMENT_NUMBER.convert("no number", 1));
+        assertEquals("x 43 7", TextConversion.INCREMENT_NUMBER.convert("x 42 7", 1, tab));
+        assertEquals("x 45", TextConversion.INCREMENT_NUMBER.convert("x 42", 3, tab));
+        assertEquals("-1", TextConversion.DECREMENT_NUMBER.convert("0", 1, tab));
+        assertEquals("-41", TextConversion.INCREMENT_NUMBER.convert("-42", 1, tab));
+        assertEquals("008", TextConversion.INCREMENT_NUMBER.convert("007", 1, tab));
+        assertNull(TextConversion.INCREMENT_NUMBER.convert("no number", 1, tab));
     }
 
     /** As Ctrl+A in a visual mode of vim. The line breaks of the copy of an app stay. */
     @Test
     void aNumberConversionChangesTheFirstNumberOfEachLine() {
         assertEquals("a 2 b 2\nno number\r\nc 4",
-                TextConversion.INCREMENT_NUMBER.convert("a 1 b 2\nno number\r\nc 3", 1));
-        assertNull(TextConversion.INCREMENT_NUMBER.convert("no\nnumber", 1));
+                TextConversion.INCREMENT_NUMBER.convert("a 1 b 2\nno number\r\nc 3", 1, tab));
+        assertNull(TextConversion.INCREMENT_NUMBER.convert("no\nnumber", 1, tab));
     }
 
     @Test
     void aNumberPastTheLargestLongChangesAsInVim() {
         assertEquals("x 9223372036854775808 y",
-                TextConversion.INCREMENT_NUMBER.convert("x 9223372036854775807 y", 1));
+                TextConversion.INCREMENT_NUMBER.convert("x 9223372036854775807 y", 1, tab));
         assertEquals("x -18446744073709551615 y",
-                TextConversion.INCREMENT_NUMBER.convert("x 18446744073709551615 y", 1));
+                TextConversion.INCREMENT_NUMBER.convert("x 18446744073709551615 y", 1, tab));
         assertEquals("x 18446744073709551615 y",
-                TextConversion.INCREMENT_NUMBER.convert("x 99999999999999999999 y", 1));
+                TextConversion.INCREMENT_NUMBER.convert("x 99999999999999999999 y", 1, tab));
         assertEquals("x -9223372036854775809 y",
-                TextConversion.DECREMENT_NUMBER.convert("x -9223372036854775808 y", 1));
+                TextConversion.DECREMENT_NUMBER.convert("x -9223372036854775808 y", 1, tab));
         assertEquals("0x0000000000000000",
-                TextConversion.INCREMENT_NUMBER.convert("0xffffffffffffffff", 1));
+                TextConversion.INCREMENT_NUMBER.convert("0xffffffffffffffff", 1, tab));
         assertEquals("0x0ffffffffffffffff",
-                TextConversion.INCREMENT_NUMBER.convert("0x10000000000000000", 1));
+                TextConversion.INCREMENT_NUMBER.convert("0x10000000000000000", 1, tab));
     }
 
     @Test
     void aHexadecimalOrBinaryNumberKeepsItsDigitCountAndCase() {
-        assertEquals("0x20", TextConversion.INCREMENT_NUMBER.convert("0x1f", 1));
-        assertEquals("0x100", TextConversion.INCREMENT_NUMBER.convert("0xFF", 1));
-        assertEquals("0x1c", TextConversion.DECREMENT_NUMBER.convert("0x1f", 3));
-        assertEquals("0b110", TextConversion.INCREMENT_NUMBER.convert("0b101", 1));
-        assertEquals("k 0xb0 m", TextConversion.INCREMENT_NUMBER.convert("k 0xAf m", 1));
-        assertEquals("x -0x11 y", TextConversion.INCREMENT_NUMBER.convert("x -0x10 y", 1));
+        assertEquals("0x20", TextConversion.INCREMENT_NUMBER.convert("0x1f", 1, tab));
+        assertEquals("0x100", TextConversion.INCREMENT_NUMBER.convert("0xFF", 1, tab));
+        assertEquals("0x1c", TextConversion.DECREMENT_NUMBER.convert("0x1f", 3, tab));
+        assertEquals("0b110", TextConversion.INCREMENT_NUMBER.convert("0b101", 1, tab));
+        assertEquals("k 0xb0 m", TextConversion.INCREMENT_NUMBER.convert("k 0xAf m", 1, tab));
+        assertEquals("x -0x11 y", TextConversion.INCREMENT_NUMBER.convert("x -0x10 y", 1, tab));
+    }
+
+    /** As vim with nojoinspaces: one space after a period. */
+    @Test
+    void joinRemovesTheIndentOfEachLineAndPutsOneSpaceBetweenTwoLines() {
+        assertEquals("one two three.\n",
+                TextConversion.JOIN.convert("one\n    two\nthree.\n", 1, tab));
+        assertEquals("three. (four)", TextConversion.JOIN.convert("three.\n(four)", 1, tab));
+    }
+
+    @Test
+    void joinPutsNoSpaceBeforeAParenthesisAfterABlankOrForABlankLine() {
+        assertEquals("f(x)", TextConversion.JOIN.convert("f(x\n)", 1, tab));
+        assertEquals("five  six", TextConversion.JOIN.convert("five  \nsix", 1, tab));
+        assertEquals("a\tb", TextConversion.JOIN.convert("a\t\nb", 1, tab));
+        assertEquals("six", TextConversion.JOIN.convert("six\n  ", 1, tab));
+    }
+
+    @Test
+    void joinPutsASpaceAfterAnEmptyLineIfTheTextBeforeIsNotEmpty() {
+        assertEquals("five   six", TextConversion.JOIN.convert("five  \n\nsix", 1, tab));
+        assertEquals("six seven", TextConversion.JOIN.convert("\nsix\n  \nseven", 1, tab));
+    }
+
+    @Test
+    void joinWithoutSpaceKeepsTheBlanksOfEachLine() {
+        assertEquals("one    twothree.\n",
+                TextConversion.JOIN_WITHOUT_SPACE.convert("one\n    two\nthree.\n", 1, tab));
+    }
+
+    @Test
+    void aJoinKeepsTheLineBreakAtTheEndOfTheTextAndFailsOnOneLine() {
+        assertEquals("a b\r\n", TextConversion.JOIN.convert("a\r\nb\r\n", 1, tab));
+        assertNull(TextConversion.JOIN.convert("a\n", 1, tab));
+        assertNull(TextConversion.JOIN_WITHOUT_SPACE.convert("a", 1, tab));
+    }
+
+    /** vim 9.2 with no configuration: shiftwidth=8 and tabstop=8, with tabs. */
+    @Test
+    void indentAddsOneTabToEachLineThatIsNotEmpty() {
+        String text = "a\n  \n\n    b\n\tc\n  \td\n";
+        assertEquals("\ta\n\t  \n\n\t    b\n\t\tc\n\t\td\n",
+                TextConversion.INDENT.convert(text, 1, tab));
+        assertEquals("\t\t\ta\n\t\t\t  \n\n\t\t\t    b\n\t\t\t\tc\n\t\t\t\td\n",
+                TextConversion.INDENT.convert(text, 3, tab));
+        assertEquals("a\n\n\nb\nc\nd\n", TextConversion.UNINDENT.convert(text, 1, tab));
+    }
+
+    /** vim 9.2 with shiftwidth=4 and expandtab. */
+    @Test
+    void anIndentOfSpacesRebuildsEachIndentWithSpaces() {
+        String text = "a\r\n  \r\n\r\n    b\r\n\tc\r\n  \td";
+        Indent fourSpaces = new Indent(IndentCharacter.SPACE, 4);
+        assertEquals("    a\r\n      \r\n\r\n        b\r\n            c\r\n            d",
+                TextConversion.INDENT.convert(text, 1, fourSpaces));
+        assertEquals("a\r\n\r\n\r\nb\r\n    c\r\n    d",
+                TextConversion.UNINDENT.convert(text, 1, fourSpaces));
     }
 
 }

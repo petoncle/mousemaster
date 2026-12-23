@@ -367,6 +367,7 @@ public class ConfigurationParser {
         hintMesh.rangeUnit(TextObject.CHARACTER);
         hintMesh.rangeRectangleEnabled(false);
         hintMesh.rangeEndIncluded(true);
+        hintMesh.indent().character(IndentCharacter.TAB).length(1);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -4056,6 +4057,8 @@ public class ConfigurationParser {
             case "range-unit" -> ModePropertyHandler.of(prefix.append("rangeUnit"), v -> parseRangeUnit("overlay.range-unit", v), v -> hintMeshBuilder.rangeUnit(v));
             case "range-rectangle-enabled" -> ModePropertyHandler.of(prefix.append("rangeRectangleEnabled"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeRectangleEnabled(v));
             case "range-end-included" -> ModePropertyHandler.of(prefix.append("rangeEndIncluded"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeEndIncluded(v));
+            case "indent-character" -> ModePropertyHandler.of(prefix.append("indent", "character"), v -> IndentCharacter.fromString(v), v -> hintMeshBuilder.indent().character(v));
+            case "indent-length" -> ModePropertyHandler.of(prefix.append("indent", "length"), v -> parseUnsignedInteger(v, 1, 100), v -> hintMeshBuilder.indent().length(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5455,6 +5458,14 @@ public class ConfigurationParser {
                     checkedRegisterName(propertyName, argument), TextConversion.INCREMENT_NUMBER);
             case "decrement-number" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.DECREMENT_NUMBER);
+            case "join" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.JOIN);
+            case "join-without-space" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.JOIN_WITHOUT_SPACE);
+            case "indent" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.INDENT);
+            case "unindent" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.UNINDENT);
             case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
@@ -6278,6 +6289,7 @@ public class ConfigurationParser {
                     builder.rangeRectangleEnabled(parent.rangeRectangleEnabled());
                 if (builder.rangeEndIncluded() == null)
                     builder.rangeEndIncluded(parent.rangeEndIncluded());
+                builder.indent().extend(parent.indent());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }
@@ -6491,7 +6503,8 @@ public class ConfigurationParser {
                 "write", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
                 "complete", "open", "uppercase", "lowercase", "toggle-case", "rot13",
-                "increment-number", "decrement-number", "set-copy-destination-to",
+                "increment-number", "decrement-number", "join", "join-without-space", "indent",
+                "unindent", "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",
                 "replay", "exit", "restart", "noop", "set-variable", "unset-variable",
