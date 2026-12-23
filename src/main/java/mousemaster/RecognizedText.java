@@ -1167,6 +1167,7 @@ public class RecognizedText {
                 orderIndex -> characters.get(characterIndexesInCenterYOrder.get(orderIndex))
                                         .cell().center().y() < point.y());
         int nearestCharacterIndex = 0;
+        boolean nearestInLine = false;
         double nearestSquaredDistance = Double.MAX_VALUE, nearestCenterSquaredDistance = 0;
         for (int step : new int[]{1, -1}) {
             for (int orderIndex = step == 1 ? startOrderIndex : startOrderIndex - 1;
@@ -1179,18 +1180,26 @@ public class RecognizedText {
                 if (leastVerticalDistance > 0 &&
                     leastVerticalDistance * leastVerticalDistance > nearestSquaredDistance)
                     break;
+                Rectangle blockRectangle = blockRectangles.get(blockIndex(characterIndex));
+                boolean inLine = point.y() >= rectangle.y() &&
+                                 point.y() <= rectangle.y() + rectangle.height() &&
+                                 point.x() >= blockRectangle.x() &&
+                                 point.x() <= blockRectangle.x() + blockRectangle.width();
                 double squaredDistance = rectangle.squaredDistanceTo(point.x(), point.y());
                 // Words can overlap, as when the reader reads a glyph twice: of the characters
                 // that the point is in, it is on the one whose center is nearest.
                 double centerSquaredDistance = squaredDistance > 0 ? 0 :
                         Math.pow(rectangle.center().x() - point.x(), 2) +
                         Math.pow(rectangle.center().y() - point.y(), 2);
-                if (squaredDistance < nearestSquaredDistance ||
-                    squaredDistance == nearestSquaredDistance &&
-                    (centerSquaredDistance < nearestCenterSquaredDistance ||
-                     centerSquaredDistance == nearestCenterSquaredDistance &&
-                     characterIndex < nearestCharacterIndex)) {
+                if (inLine && !nearestInLine ||
+                    inLine == nearestInLine &&
+                    (squaredDistance < nearestSquaredDistance ||
+                     squaredDistance == nearestSquaredDistance &&
+                     (centerSquaredDistance < nearestCenterSquaredDistance ||
+                      centerSquaredDistance == nearestCenterSquaredDistance &&
+                      characterIndex < nearestCharacterIndex))) {
                     nearestCharacterIndex = characterIndex;
+                    nearestInLine = inLine;
                     nearestSquaredDistance = squaredDistance;
                     nearestCenterSquaredDistance = centerSquaredDistance;
                 }

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -172,13 +173,28 @@ class RecognizedTextTest {
         for (RecognizedText text : texts) {
             List<TextCharacter> characters =
                     text.charactersIn(new Rectangle(-100, -100, 300, 300));
+            Map<Integer, Rectangle> blockRectangleByLeft = characters.stream().collect(
+                    Collectors.groupingBy(TextCharacter::blockLeft,
+                            Collectors.collectingAndThen(
+                                    Collectors.mapping(TextCharacter::cell, Collectors.toList()),
+                                    Rectangle::union)));
             for (int y = -20; y < 140; y++) {
                 for (int x = -20; x < 80; x++) {
                     Point point = new Point(x, y);
                     int nearestCharacterIndex = IntStream.range(0, characters.size()).boxed().min(
-                            Comparator.comparingDouble((Integer characterIndex) ->
-                                    characters.get(characterIndex).cell()
-                                              .squaredDistanceTo(point.x(), point.y()))
+                            Comparator.comparing((Integer characterIndex) -> {
+                                          TextCharacter character = characters.get(characterIndex);
+                                          Rectangle block =
+                                                  blockRectangleByLeft.get(character.blockLeft());
+                                          return !(point.y() >= character.cell().y() &&
+                                                   point.y() <= character.cell().y() +
+                                                                character.cell().height() &&
+                                                   point.x() >= block.x() &&
+                                                   point.x() <= block.x() + block.width());
+                                      })
+                                      .thenComparingDouble(characterIndex ->
+                                              characters.get(characterIndex).cell()
+                                                        .squaredDistanceTo(point.x(), point.y()))
                                       .thenComparingDouble(characterIndex -> {
                                           Rectangle cell = characters.get(characterIndex).cell();
                                           return cell.squaredDistanceTo(point.x(), point.y()) > 0 ?
@@ -191,6 +207,17 @@ class RecognizedTextTest {
                 }
             }
         }
+    }
+
+    @Test
+    void aPointInALineTakesACharacterOfThatLineAlsoWhenTheNextLineIsNearer() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(
+                List.of(TextHintTest.word("ab", new Rectangle(40, 0, 20, 20))),
+                List.of(TextHintTest.word("cdefgh", new Rectangle(0, 20, 60, 20))),
+                List.of(TextHintTest.word("i", new Rectangle(0, 40, 10, 20)))))));
+        assertEquals(0, text.nearestCharacterIndex(new Point(5, 15)));
+        assertEquals(8, text.nearestCharacterIndex(new Point(45, 45)));
+        assertEquals(2, text.nearestCharacterIndex(new Point(5, 25)));
     }
 
     /** The center of the character at that line and column of vim. Each character is 10 wide. */

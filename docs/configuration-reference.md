@@ -1860,8 +1860,10 @@ grid-mode.overlay.selection-keys=none | _{labels} -> selectionkey
 
 In a [`ui-ocr`](#ocr-ui-hints) overlay, `move-target-to.<point>` also takes the points of the
 text. A point is the center of a character or of an empty line. The points start from the character
-nearest to the target, and go across lines in the reading order. The name of each point has one
-object of the text:
+nearest to the target, and go across lines in the reading order. If the target is to the left or to
+the right of a line, inside the block of that line, the points start from the nearest character of
+that line. A click in a text field does the same. The name of each point has one object of the
+text:
 
 | Object | Text |
 |--------|------|
