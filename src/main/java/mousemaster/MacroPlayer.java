@@ -187,9 +187,7 @@ public class MacroPlayer {
         if (macroSendingToOs != null || macrosWaitingToSendToOs.isEmpty())
             return;
         macroSendingToOs = macrosWaitingToSendToOs.removeFirst();
-        ResolvedMacroParallel firstParallel = macroSendingToOs.macro.output().parallels().getFirst();
-        macroSendingToOs.waitEndTime = firstParallel.moves().isEmpty() ?
-                clock.now().plus(firstParallel.maxDuration()) : clock.now();
+        macroSendingToOs.waitEndTime = clock.now();
         macroSendingToOs.waitCheckTime = clock.now();
     }
 
