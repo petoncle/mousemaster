@@ -87,6 +87,34 @@ class RecognizedTextTest {
         assertEquals(List.of("x", "x"), List.of(change.start().text(), change.end().text()));
     }
 
+    /** The reader read the lower block first: the change is still the new x. */
+    @Test
+    void aChangeDoesNotDependOnTheOrderOfBlocksAboveEachOther() {
+        RecognizedText oldText = new RecognizedText(List.of(
+                MousemasterHarness.block(0, 0, "one", "two"),
+                MousemasterHarness.block(0, 200, "three", "four")));
+        RecognizedText newText = new RecognizedText(List.of(
+                MousemasterHarness.block(0, 200, "three", "four"),
+                MousemasterHarness.block(0, 0, "one", "txwo")));
+        TextChange change = oldText.nearestChange(newText,
+                new Point(MousemasterHarness.columnWidth + 1, MousemasterHarness.lineHeight + 1));
+        assertEquals(List.of("x", "x"), List.of(change.start().text(), change.end().text()));
+    }
+
+    /** The reader read the right block first: the change is still the new x. */
+    @Test
+    void aChangeDoesNotDependOnTheOrderOfBlocksSideBySide() {
+        RecognizedText oldText = new RecognizedText(List.of(
+                MousemasterHarness.block(0, 0, "one", "two"),
+                MousemasterHarness.block(400, 0, "three", "four")));
+        RecognizedText newText = new RecognizedText(List.of(
+                MousemasterHarness.block(400, 0, "three", "four"),
+                MousemasterHarness.block(0, 0, "one", "txwo")));
+        TextChange change = oldText.nearestChange(newText,
+                new Point(MousemasterHarness.columnWidth + 1, MousemasterHarness.lineHeight + 1));
+        assertEquals(List.of("x", "x"), List.of(change.start().text(), change.end().text()));
+    }
+
     @Test
     void theSameTextHasNoChange() {
         assertNull(text("abc", "def").nearestChange(text("abc", "def"), new Point(0, 0)));

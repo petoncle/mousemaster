@@ -1822,15 +1822,17 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
     goes to one of these characters, the other end goes to the other one. A `move-to` fails
     when a scroll moved that character out of the area.
   - The [points of the text](#points-of-the-text) (`move-target-to` only).
-  - `change-start` and `change-end` (`move-target-to` only): the first and the last new
-    character of the change. The change is the text that the last scan shows in place of the text
-    of the scan before it: a line that changed in place, or a run of lines where lines came or
-    went, without the characters at its start and its end that stayed the same. A line break
-    counts as a character: the join of two lines is a change. A scan of the same screen keeps the
-    change. When the text changed at more than one place, the change is the place nearest to the
-    target. When the change only removed text, `change-start` is the character after the removed
-    text and `change-end` the character before it. At the end of a line, `change-start` is the
-    character before it too. Without a change, the command fails.
+  - `change-start` and `change-end` (`move-target-to` only): the first and the last new character of
+    the change. The change is the text that the last scan shows in place of the text of the scan
+    before it: a line that changed in place, or a run of lines where lines came or went, without the
+    characters at its start and its end that stayed the same. The lines of the two scans pair in
+    their order on the screen, from top to bottom and from left to right: a change can make the scan
+    read the blocks in another order. A line break counts as a character: the join of two lines is a
+    change. A scan of the same screen keeps the change. When the text changed at more than one
+    place, the change is the place nearest to the target. When the change only removed text,
+    `change-start` is the character after the removed text and `change-end` the character before it.
+    At the end of a line, `change-start` is the character before it too. Without a change, the
+    command fails.
 
 With a wait, the mouse goes to a hint one second after the last key event, and the mode ends. The
 hint is the first hint that the typed selection keys keep. With no typed selection key, it is the

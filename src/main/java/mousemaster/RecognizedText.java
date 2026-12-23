@@ -1005,11 +1005,13 @@ public class RecognizedText {
     /**
      * The change from this text to newText that is nearest to point, null without a change. A
      * line that changed in place is a change, and so is a run of lines where lines came or went.
-     * A change leaves out the characters that stayed at its start and at its end.
+     * A change leaves out the characters that stayed at its start and at its end. The lines of the
+     * two texts pair in their order on the screen: after a change, the reader can read the blocks
+     * in another order.
      */
     public TextChange nearestChange(RecognizedText newText, Point point) {
-        List<List<TextCharacter>> oldLines = lines(characters);
-        List<List<TextCharacter>> newLines = lines(newText.characters);
+        List<List<TextCharacter>> oldLines = linesInScreenOrder(characters);
+        List<List<TextCharacter>> newLines = linesInScreenOrder(newText.characters);
         // The longest common run of lines, not contiguous: the lines out of it changed.
         int[][] commonLineCounts = new int[oldLines.size() + 1][newLines.size() + 1];
         for (int oldLineIndex = oldLines.size() - 1; oldLineIndex >= 0; oldLineIndex--)
@@ -1060,6 +1062,29 @@ public class RecognizedText {
             newLineIndex++;
         }
         return nearestChange;
+    }
+
+    /**
+     * The lines from top to bottom, in rows: a row has the lines whose middle is in the cells of
+     * its top line, from left to right.
+     */
+    private static List<List<TextCharacter>> linesInScreenOrder(List<TextCharacter> characters) {
+        List<List<TextCharacter>> lines = new ArrayList<>(lines(characters));
+        lines.sort(Comparator.comparingDouble(line -> line.getFirst().cell().center().y()));
+        List<List<TextCharacter>> orderedLines = new ArrayList<>();
+        int rowStart = 0;
+        for (int lineIndex = 1; lineIndex <= lines.size(); lineIndex++) {
+            Rectangle rowCell = lines.get(rowStart).getFirst().cell();
+            if (lineIndex < lines.size() &&
+                lines.get(lineIndex).getFirst().cell().center().y() <
+                rowCell.y() + rowCell.height())
+                continue;
+            List<List<TextCharacter>> row = new ArrayList<>(lines.subList(rowStart, lineIndex));
+            row.sort(Comparator.comparingInt(line -> line.getFirst().cell().x()));
+            orderedLines.addAll(row);
+            rowStart = lineIndex;
+        }
+        return orderedLines;
     }
 
     /**
