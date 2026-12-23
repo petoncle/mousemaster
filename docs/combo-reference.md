@@ -813,9 +813,9 @@ settle-1800-4000  the same, at least 1800ms and at most 4000ms
 
 `settle-M` waits for the change that the moves before it make. In `a wait-100 b settle-1000 c`,
 it compares the overlay area with a capture of it taken before b. Without an overlay, it
-compares the active screen. The play takes that capture when `wait-100` starts, so that b is
-not late. When no wait comes before b, or the wait is shorter than the capture, b waits until
-the capture is done. A change and a still area are as for
+compares the active screen. The play takes that capture when `wait-100` starts. b plays at its
+time, also when the capture is not done. A capture that ends after b can show the change that b
+makes. A change and a still area are as for
 [`isscreensettled`](configuration-reference.md#ui-hints). Without a change in 500 ms, the play
 waits M ms. `settle-N-M` waits at least N ms.
 

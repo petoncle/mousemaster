@@ -238,15 +238,17 @@ class RecordingWaitTest {
     }
 
     /** The capture of the screen before a starts at the wait before it, and ends 50 ms after a
-     *  is due. */
+     *  is due. The settle compares the screen with that capture. */
     @Test
-    void theMovesBeforeASettleWaitForTheCaptureOfTheScreenBeforeThem() throws IOException {
+    void aLateCaptureBeforeASettleDoesNotDelayItsMoves() throws IOException {
         MousemasterHarness harness = open("test-mode.macro.ab=+f15 -> wait-50 a settle-1000 b");
         harness.setCaptureDuration(Duration.ofMillis(100));
-        harness.keys("f20 f15 wait-60");
-        assertEquals(List.of(), harness.appKeyPresses());
-        harness.keys("wait-60");
+        harness.keys("f20 f15 wait-40");
+        harness.showApp(List.of("text"));
+        harness.keys("wait-20");
         assertEquals(List.of(Key.ofName("a")), harness.appKeyPresses());
+        harness.keys("wait-600");
+        assertEquals(List.of(Key.ofName("a"), Key.ofName("b")), harness.appKeyPresses());
         assertEquals(0, harness.synchronousCaptureCount());
     }
 

@@ -165,10 +165,10 @@ class MouseMoveTest {
         return harness.mouse();
     }
 
-    /** The capture of the screen before ~l takes 50 ms. */
+    /** The capture of the screen before ~l ends 100 ms after ~l is due. */
     @Test
     void aKeyBeforeASettleKeepsItsTime() throws IOException {
-        assertEquals(settleMoveEnd(Duration.ZERO), settleMoveEnd(Duration.ofMillis(50)));
+        assertEquals(settleMoveEnd(Duration.ZERO), settleMoveEnd(Duration.ofMillis(400)));
     }
 
     private static Point settleMoveEnd(Duration captureDuration) throws IOException {

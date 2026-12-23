@@ -92,15 +92,8 @@ public class MacroPlayer {
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
         private WaitCapture firstSettleCapture;
-        /** The parallel whose moves the first settle capture comes before. */
-        private int firstSettleCaptureParallelIndex;
         private ScreenSettle screenSettle;
         private final boolean firstPlayStartedByMacro;
-
-        private boolean waitingForFirstSettleCapture() {
-            return firstSettleCapture != null && !firstSettleCapture.done() &&
-                   currentIndex >= firstSettleCaptureParallelIndex;
-        }
 
         private SubmittedMacro(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent,
                                Instant waitEndTime, boolean firstPlayStartedByMacro) {
@@ -497,8 +490,6 @@ public class MacroPlayer {
             startedMacros.add(macroSendingToOs);
         boolean macroSendingToOsPlayed = false;
         for (SubmittedMacro submittedMacro : startedMacros) {
-            if (submittedMacro.waitingForFirstSettleCapture())
-                continue;
             if (submittedMacro.waitingForCommands) {
                 if (commandsRunning())
                     continue;
@@ -544,10 +535,8 @@ public class MacroPlayer {
     }
 
     private boolean advance(SubmittedMacro submittedMacro, boolean playElapsedParallels) {
-        if (comboWatcher.waitingForJump() || submittedMacro.waitingForCommands ||
-            submittedMacro.waitingForFirstSettleCapture()) {
-            // The wait does not count while the macro waits for a jump, for its commands or for
-            // the capture of a settle.
+        if (comboWatcher.waitingForJump() || submittedMacro.waitingForCommands) {
+            // The wait does not count while the macro waits for a jump or for its commands.
             submittedMacro.waitEndTime = submittedMacro.waitEndTime.plus(
                     Duration.between(submittedMacro.waitCheckTime, clock.now()));
             submittedMacro.waitCheckTime = clock.now();
@@ -567,12 +556,17 @@ public class MacroPlayer {
     private void updateSettle(SubmittedMacro submittedMacro) {
         if (!settling(submittedMacro))
             return;
-        if (submittedMacro.screenSettle == null)
-            submittedMacro.screenSettle =
-                    new ScreenSettle(submittedMacro.firstSettleCapture == null ? null :
-                                     submittedMacro.firstSettleCapture.desktopCapture(),
-                                     clock.now(),
-                                     submittedMacro.currentParallel().minDuration());
+        if (submittedMacro.screenSettle == null) {
+            WaitCapture firstCapture = submittedMacro.firstSettleCapture;
+            // The settle compares the screen with the capture from before its moves.
+            if (firstCapture != null && !firstCapture.done())
+                return;
+            ResolvedMacroParallel parallel = submittedMacro.currentParallel();
+            submittedMacro.screenSettle = new ScreenSettle(
+                    firstCapture == null ? null : firstCapture.desktopCapture(),
+                    submittedMacro.waitEndTime.minus(parallel.maxDuration()),
+                    parallel.minDuration());
+        }
         hintManager.updateScreenSettle(submittedMacro.screenSettle);
         if (submittedMacro.screenSettle.stillTime() != null)
             submittedMacro.waitEndTime = clock.now();
@@ -614,20 +608,16 @@ public class MacroPlayer {
             List<ResolvedMacroMove> moves = expandTypedKeyMoves(parallel.moves());
             List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
             if (submittedMacro.currentIndex == 0 && settlesAfterMoves(parallels, 0))
-                startFirstSettleCapture(submittedMacro, 0);
-            if (submittedMacro.waitingForFirstSettleCapture()) {
-                submittedMacro.waitingMoves = moves;
-                break;
-            }
+                startFirstSettleCapture(submittedMacro);
             playMoves(submittedMacro, moves, parallelTime);
             if (stopped(submittedMacro)) {
                 parallelLeft = false;
                 break;
             }
             // The capture before the moves of a settle starts at the wait before them, so that
-            // the moves keep their time.
+            // it shows the screen before the moves.
             if (settlesAfterMoves(parallels, submittedMacro.currentIndex + 1))
-                startFirstSettleCapture(submittedMacro, submittedMacro.currentIndex + 1);
+                startFirstSettleCapture(submittedMacro);
             if (!submittedMacro.waitingMoves.isEmpty() || submittedMacro.waitingForCommands)
                 break;
         } while (playElapsedParallels);
@@ -635,10 +625,9 @@ public class MacroPlayer {
         return parallelLeft;
     }
 
-    private void startFirstSettleCapture(SubmittedMacro submittedMacro, int parallelIndex) {
+    private void startFirstSettleCapture(SubmittedMacro submittedMacro) {
         submittedMacro.firstSettleCapture =
                 new WaitCapture(hintManager.startScreenSettleCapture(), clock.now());
-        submittedMacro.firstSettleCaptureParallelIndex = parallelIndex;
     }
 
     /**
