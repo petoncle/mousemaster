@@ -1725,7 +1725,8 @@ public class ComboWatcher {
         updateMultiplyingKey();
         int multiplier = multiplier();
         boolean takesMultiplier = fieldCommandTakesMultiplier ||
-                                  commands.stream().anyMatch(CommandRunner::takesMultiplier);
+                                  commands.stream().anyMatch(command ->
+                                          takesMultiplier(command, comboCompletingKeyEvent));
         // Batch all mutations so the mode is rebuilt only once.
         boolean anyMutation = false;
         boolean anyStateChange = false;
@@ -1793,18 +1794,34 @@ public class ComboWatcher {
             Mode modeBeforeCommand = baseMode;
             if (needsPendingMode(command))
                 notifyPendingMutatedMode();
-            commandRunner.run(command, comboCompletingKeyEvent, multiplier);
+            commandRunner.run(command, comboCompletingKeyEvent,
+                    playsOnceWithoutMultiplier(command, comboCompletingKeyEvent) ? 0 :
+                            multiplier);
             switchedMode |= command instanceof Command.SwitchMode && baseMode != modeBeforeCommand;
             long commandMs = (System.nanoTime() - commandBefore) / 1_000_000;
             if (commandMs > 1)
                 logger.trace("Slow command: " + commandMs + "ms for " + command);
         }
-        if (takesMultiplier && commands.stream().noneMatch(CommandRunner::takesMultiplier)) {
+        if (takesMultiplier && commands.stream().noneMatch(command ->
+                takesMultiplier(command, comboCompletingKeyEvent))) {
             multiplierNumbers.clear();
             updateMultiplyingKey();
         }
         commandsWaitingForJump.addAll(commands);
         return switchedMode;
+    }
+
+    private boolean takesMultiplier(Command command, KeyEvent comboCompletingKeyEvent) {
+        return CommandRunner.takesMultiplier(command) &&
+               !playsOnceWithoutMultiplier(command, comboCompletingKeyEvent);
+    }
+
+    private boolean playsOnceWithoutMultiplier(Command command,
+                                               KeyEvent comboCompletingKeyEvent) {
+        return command instanceof Command.MacroCommand macroCommand &&
+               macroCommand.macro().moves().allMatch(CommandMacroMove.class::isInstance) &&
+               comboCompletingKeyEvent != null &&
+               virtualKeys.contains(comboCompletingKeyEvent.key());
     }
 
     private void updateMultiplyingKey() {

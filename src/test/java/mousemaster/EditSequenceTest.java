@@ -747,6 +747,9 @@ class EditSequenceTest {
         harness = open(numberLines, 0, 4);
         harness.keys("v j j +leftctrl x -leftctrl wait-300");
         assertEquals(List.of("a 1 b 1", "no number", "c 2", "d -4 e"), harness.appLines());
+        harness = open(numberLines, 0, 0);
+        harness.keys("+leftshift v -leftshift j j 3 +leftctrl a -leftctrl wait-1000");
+        assertEquals(List.of("a 4 b 2", "no number", "c 6", "d -4 e"), harness.appLines());
     }
 
     @Test

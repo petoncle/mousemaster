@@ -529,9 +529,10 @@ normal-mode.nudge.down=+j
 | `undo.field`, `redo.field`, [field history](#field-history) cycles | Go n steps or entries back or forward. |
 | [`play` and `replay`](#record-and-play) | Play n times. |
 
-A [macro](#macros) runs n times if all its keys go to the OS and none of its `@` commands
-uses a multiplier. A `wait` at its end is then between two runs. Any other macro runs once,
-and the commands in it use the multiplier.
+A [macro](#macros) runs n times if all its keys go to the OS and none of its `@` commands uses a
+multiplier. A `wait` at its end is then between two runs. Any other macro runs once, and the
+commands in it use the multiplier. A macro with only `@` commands runs once if a virtual key
+completes its combo. The multiplier then stays for the next command that uses it.
 
 ## Key repeat
 
