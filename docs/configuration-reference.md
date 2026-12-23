@@ -1391,6 +1391,8 @@ text-mode.scan=+isscreensettled
 - After a change, the area is still when it does not change in two captures in a row. The overlay
   waits 500 ms at most for the change, then 500 ms at most for the still area: an app can take that
   long to change its screen, and a spinner does not stop the wait.
+- After a move of the overlay area, the overlay does not compare the new area with a scan of
+  another area. It waits only for the new area to be still.
 - Another click or key press during the wait starts its 500 ms again.
 - While an indicator animation that has an end plays, as a click burst, the wait takes no capture:
   the captures would cost frames of the animation. The 500 ms start when the animation ends. An

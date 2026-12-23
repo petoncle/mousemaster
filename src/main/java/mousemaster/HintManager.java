@@ -1534,7 +1534,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             boolean overlayAreaMoved = overlayAreaMoving;
             updateOverlayAreaMoving();
             if (overlayAreaMoved && !overlayAreaMoving)
-                startScreenChangeWait();
+                startScreenChangeWait(true);
         }
     }
 
@@ -2772,7 +2772,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void inputSentToApp() {
-        startScreenChangeWait();
+        startScreenChangeWait(false);
     }
 
     public Future<DesktopCapture> startScreenSettleCapture() {
@@ -2795,18 +2795,22 @@ public class HintManager implements ModeListener, MousePositionListener {
                 screenManager.activeScreen().rectangle();
     }
 
-    private void startScreenChangeWait() {
+    private void startScreenChangeWait(boolean overlayAreaMoved) {
         if (currentMode == null || !showsUiHints(currentMode.hintMesh()) ||
             uiElementQueryArea == null || stillScreenWait != null)
             return;
-        if (screenChangeWait != null)
+        if (screenChangeWait != null && !overlayAreaMoved) {
             screenChangeWait.restart(clock.now());
-        else {
-            screenChangeWaitArea = uiElementQueryArea;
-            screenChangeWait = new ScreenChangeWait(
-                    lastScanThumbnailCapture.state() == Future.State.SUCCESS ?
-                            lastScanThumbnailCapture.resultNow() : null, clock.now());
+            return;
         }
+        screenChangeWaitArea = overlayAreaMoved ?
+                Rectangle.union(uiElementQueryRectangles(currentMode.hintMesh().type())) :
+                uiElementQueryArea;
+        // A scan of another area cannot show whether this area changed.
+        screenChangeWait = new ScreenChangeWait(
+                screenChangeWaitArea.equals(uiElementQueryArea) &&
+                lastScanThumbnailCapture.state() == Future.State.SUCCESS ?
+                        lastScanThumbnailCapture.resultNow() : null, clock.now());
     }
 
     private void updateScreenChangeWait() {
@@ -3516,8 +3520,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         Area area = type.area();
         lastScannedArea = area;
         if (capturesTheScreen(type)) {
-            List<Rectangle> scanRectangles =
-                    areaOverride != null ? List.of(areaOverride) : scanRectangles(area);
+            List<Rectangle> scanRectangles = uiElementQueryRectangles(type);
             uiElementQueryArea = Rectangle.union(scanRectangles);
             if (type.type() == HintMeshTypeType.UI_OCR) {
                 desktopWatchEndTime = clock.now().plus(desktopWatchDuration);
@@ -3536,7 +3539,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             lastScanThumbnailCapture = startThumbnailCapture(uiElementQueryArea);
             return elements;
         }
-        uiElementQueryArea = areaOverride != null ? areaOverride : areaRectangle(area);
+        uiElementQueryArea = Rectangle.union(uiElementQueryRectangles(type));
         lastScanBandCapture = startBandCapture(uiElementQueryArea);
         lastScanThumbnailCapture = startThumbnailCapture(uiElementQueryArea);
         int downscale = textDownscale(uiElementQueryArea);
@@ -3547,6 +3550,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                uiElementQueryArea.equals(overlay.activeWindowRectangle()) ?
                 uiAutomation.startFindActiveWindowUiElements() :
                 uiAutomation.startFindUiElementsInArea(uiElementQueryArea);
+    }
+
+    private List<Rectangle> uiElementQueryRectangles(HintMeshType type) {
+        if (areaOverride != null)
+            return List.of(areaOverride);
+        return capturesTheScreen(type) ? scanRectangles(type.area()) :
+                List.of(areaRectangle(type.area()));
     }
 
     /** The whole active window comes with its popups, as for its UI elements. */

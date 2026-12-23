@@ -2507,6 +2507,18 @@ class ScrollSequenceTest {
         assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
+    @Test
+    void aSwitchToAWindowAroundTheScannedWindowScansItsText() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of(block(fixedPage)));
+        harness.activateWindow(new Rectangle(0, 0, 960, 200), 2);
+        harness.moveMouse(center(2, 0));
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100");
+        harness.activateWindow(new Rectangle(0, 0, 1920, 1080), 3);
+        harness.keys("wait-300 / l i n e space 3 0 enter");
+        assertEquals(center(29, 0), harness.target());
+    }
+
     /** With no scan on isscreensettled, the key stays pressed until a scan starts. */
     @Test
     void isscreensettledIsPressedOnceTheAreaChangedAfterAClickUntilAScanStarts()
