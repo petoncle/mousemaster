@@ -5467,6 +5467,7 @@ public class ConfigurationParser {
             case "unindent" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.UNINDENT);
             case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
+            case "save-range" -> new SaveRange(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
             case "toggle-save" -> fieldHistoryCommand ? new ToggleSaveFieldText(argument) :
@@ -6495,7 +6496,7 @@ public class ConfigurationParser {
                 "move-overlay-to", "move-target-to", "move-to", "move-range-to", "swap",
                 "wheel-to", "press",
                 "release",
-                "toggle", "start-wheel", "stop-wheel", "save", "save-hints", "unsave",
+                "toggle", "start-wheel", "stop-wheel", "save", "save-hints", "save-range", "unsave",
                 "toggle-save", "clear",
                 "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
                 "cycle-next-completion",

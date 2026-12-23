@@ -18,8 +18,10 @@ public class PositionHistory {
     /**
      * hintCell is the cell of the hint the position was saved at (see {@link HintRectangles}),
      * null if it was not saved at a hint. textFollowState is null if the position follows no text.
+     * rangeOtherEndOffset is null if the position has no range.
      */
-    public record SavedPosition(Point point, Rectangle hintCell, TextFollowState textFollowState) {
+    public record SavedPosition(Point point, Rectangle hintCell, TextFollowState textFollowState,
+                                Offset rangeOtherEndOffset) {
 
         /**
          * True when the two are one place: at most half of a line apart in the same text, or on the
@@ -73,7 +75,8 @@ public class PositionHistory {
                     hintCell,
                     new TextFollowState(textFollowState.nearbyText,
                             textFollowState.nearbyTextPoint, newText,
-                            moved ? movedTextRectangle : viewport));
+                            moved ? movedTextRectangle : viewport),
+                    rangeOtherEndOffset);
         }
 
     }
@@ -217,7 +220,8 @@ public class PositionHistory {
         TextFollowState textFollowState = lastCycledPosition.textFollowState();
         SavedPosition movedPosition = new SavedPosition(point, lastCycledPosition.hintCell(),
                 new TextFollowState(textFollowState.nearbyText(),
-                        textFollowState.nearbyTextPoint(), newText, null));
+                        textFollowState.nearbyTextPoint(), newText, null),
+                lastCycledPosition.rangeOtherEndOffset());
         savedPositions.replaceAll(savedPosition ->
                 savedPosition.equals(lastCycledPosition) ? movedPosition : savedPosition);
         lastCycledPosition = movedPosition;

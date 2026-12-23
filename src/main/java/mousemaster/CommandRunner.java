@@ -278,6 +278,7 @@ public class CommandRunner {
 
             case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName, comboCompletingKey);
             case SaveHints(String positionHistoryName) -> hintManager.saveHints(positionHistoryName, comboCompletingKey);
+            case SaveRange(String positionHistoryName) -> hintManager.saveRange(positionHistoryName, comboCompletingKey);
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName, comboCompletingKey);
             case ToggleSavePosition(String positionHistoryName) -> hintManager.toggleSaveCurrentPosition(positionHistoryName, comboCompletingKey);
             case ClearPositionHistory(String positionHistoryName) -> hintManager.clearPositionHistory(positionHistoryName, comboCompletingKey);

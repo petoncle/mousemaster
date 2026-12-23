@@ -691,6 +691,60 @@ class EditSequenceTest {
         assertEquals("The zquick brown fox", edited(lines, 0, 4, "r esc g i z esc"));
     }
 
+    @Test
+    void dInARectangleDeletesThePartOfEachLine() throws IOException {
+        MousemasterHarness harness = open(indentedLines, 0, 4);
+        harness.keys("+leftctrl v -leftctrl j l l d wait-1500");
+        assertEquals(List.of("The ck brown fox", "    ps over the dog", "and the cat"),
+                harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void dInARectangleLeavesALineWithNoPartInIt() throws IOException {
+        List<String> shortMiddleLine = List.of("The quick brown fox", "jumps", "over the lazy dog");
+        MousemasterHarness harness = open(shortMiddleLine, 0, 6);
+        harness.keys("+leftctrl v -leftctrl j j l l d wait-2000");
+        assertEquals(List.of("The qu brown fox", "jumps", "over tlazy dog"), harness.appLines());
+    }
+
+    @Test
+    void capitalIAndCapitalAInARectangleTypeOnEachLine() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftctrl v -leftctrl j +leftshift i -leftshift x y esc wait-1500");
+        assertEquals(List.of("The xyquick brown fox", "jumpxys over the dog"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+        harness = open(lines, 0, 4);
+        harness.keys("+leftctrl v -leftctrl j +leftshift a -leftshift z esc wait-1500");
+        assertEquals(List.of("The qzuick brown fox", "jumpsz over the dog"), harness.appLines());
+    }
+
+    @Test
+    void cInARectangleChangesThePartOfEachLine() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftctrl v -leftctrl j l c z esc wait-1500");
+        assertEquals(List.of("The zick brown fox", "jumpzover the dog"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    @Test
+    void periodRepeatsAnInsertInARectangle() throws IOException {
+        MousemasterHarness harness = open(page, 0, 4);
+        harness.keys("+leftctrl v -leftctrl j +leftshift i -leftshift x esc wait-1500 j wait-300");
+        String editKeys = harness.registerText("vim-edit-register", null);
+        assertTrue(editKeys.endsWith(" x esc"), editKeys);
+        harness.keys(". wait-2500");
+        assertEquals(List.of("and xthe cat sleeps", "on txhe warm mat now"),
+                harness.appLines().subList(2, 4));
+    }
+
+    @Test
+    void periodRepeatsADeleteInARectangle() throws IOException {
+        MousemasterHarness harness = open(page, 0, 4);
+        harness.keys("+leftctrl v -leftctrl j l l d wait-1500 j wait-300 . wait-2500");
+        assertEquals(List.of("and  cat sleeps", "on twarm mat now"), harness.appLines().subList(2, 4));
+    }
+
     /** The app copies the text, and pastes it changed: the clipboard keeps the changed text. */
     @Test
     void gUAndAMotionPutTheTextInCapitals() throws IOException {

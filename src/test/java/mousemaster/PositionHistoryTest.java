@@ -514,7 +514,7 @@ public class PositionHistoryTest {
     }
 
     private static SavedPosition savedPosition(double x, double y) {
-        return new SavedPosition(new Point(x, y), null, null);
+        return new SavedPosition(new Point(x, y), null, null, null);
     }
 
 }

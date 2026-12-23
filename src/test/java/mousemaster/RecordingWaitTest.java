@@ -338,6 +338,15 @@ class RecordingWaitTest {
         assertFalse(harness.pressedKeys().contains(recordingKey));
     }
 
+    @Test
+    void aKeyThatAPlaySendsWaitsWhileAMacroSettles() throws IOException {
+        MousemasterHarness harness = open("macro-register.text=f15 x",
+                "test-mode.macro.switch=+f15 -> settle-200 @to.other-mode",
+                "other-mode.macro.z=+x -> +z -z");
+        harness.keys("f20 f23 wait-600");
+        assertEquals(List.of(Key.ofName("z")), harness.appKeyPresses());
+    }
+
     private static String recordingText(MousemasterHarness harness) {
         return harness.registerText("macro-register", null);
     }

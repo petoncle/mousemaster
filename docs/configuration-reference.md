@@ -2392,6 +2392,10 @@ The commands:
 - **`save-hints.<history>`**: Saves the hotspot of each hint that the mode shows, in the order
   of the hints. A hint that the typed selection keys hide is not saved. Of more hints than
   `max-count`, it saves the first ones.
+- **`save-range.<history>`**: Saves the part of each line of the [range](#the-range) as a saved
+  range, from the first line. A cycle to a saved range moves the target to the character of its
+  part on the side of the target. While the range is on, the other end of the range goes to the
+  character on the other side.
 - **`unsave.<history>`**: Removes the saved position that the target is on.
 - **`toggle-save.<history>`**: Removes the saved position that the target is on. If the target is
   not on a saved position, saves the position.
@@ -2557,6 +2561,7 @@ the macro.
 A key that you press waits while a macro waits for its commands or during a `settle`. It also
 waits while a macro that another macro started waits for its turn to send keys to the OS. Its
 combos then see what the macro changed: after a `settle` and a `scan`, the new text of the screen.
+A key that a macro or a play sends as from the keyboard waits for the other macros in the same way.
 Between the plays of a [count](#multiplier), a key does not wait: `stop.macros` stops the plays
 that are left.
 

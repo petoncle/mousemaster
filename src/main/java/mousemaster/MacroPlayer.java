@@ -254,14 +254,26 @@ public class MacroPlayer {
         return macroSendingToOs != null && !macroSendingToOs.waitingMoves.isEmpty();
     }
 
-    /** The later plays of a count do not wait for their turn here: stop.macros can stop them. */
     public boolean waitingBeforeNextMoves() {
-        return macrosWaitingToSendToOs.stream().anyMatch(
-                       submittedMacro -> submittedMacro.firstPlayStartedByMacro) ||
-               Stream.concat(Stream.ofNullable(macroSendingToOs),
-                             startedMacrosSendingNothingToOs().stream())
-                     .anyMatch(submittedMacro -> submittedMacro.waitingForCommands ||
-                                                 settling(submittedMacro));
+        return !macrosWaitingBeforeNextMoves().isEmpty();
+    }
+
+    /** The later plays of a count do not wait for their turn here: stop.macros can stop them. */
+    private List<SubmittedMacro> macrosWaitingBeforeNextMoves() {
+        return Stream.concat(
+                macrosWaitingToSendToOs.stream()
+                        .filter(submittedMacro -> submittedMacro.firstPlayStartedByMacro),
+                Stream.concat(Stream.ofNullable(macroSendingToOs),
+                              startedMacrosSendingNothingToOs().stream())
+                      .filter(submittedMacro -> submittedMacro.waitingForCommands ||
+                                                beforeMovesAfterSettle(submittedMacro)))
+                .toList();
+    }
+
+    private boolean beforeMovesAfterSettle(SubmittedMacro submittedMacro) {
+        return settling(submittedMacro) ||
+               submittedMacro.currentIndex >= 0 && submittedMacro.currentParallel().settles() &&
+               submittedMacro.currentIndex < submittedMacro.macro.output().parallels().size() - 1;
     }
 
     private boolean settling(SubmittedMacro submittedMacro) {
@@ -680,12 +692,14 @@ public class MacroPlayer {
         boolean osMovesSent = false;
         for (int moveIndex = 0; moveIndex < moves.size(); moveIndex++) {
             ResolvedMacroMove move = moves.get(moveIndex);
-            // As a key of the keyboard, a key waits for the moves to the OS of another macro.
+            // As a key of the keyboard, a key waits for another macro.
             if (isMousemasterKeyMove(move) &&
                 (keyboardManager.waitingForHints() || keyboardManager.handlingKeyEvent() ||
                  comboWatcher.waitingForJump() ||
                  keyboardManager.registerPlayWaitingForScan() ||
-                 submittedMacro != macroSendingToOs && osMovesWaiting())) {
+                 submittedMacro != macroSendingToOs && osMovesWaiting() ||
+                 macrosWaitingBeforeNextMoves().stream().anyMatch(
+                         waitingMacro -> waitingMacro != submittedMacro))) {
                 if (!osMoves.isEmpty())
                     sendPlayedMovesToOs(osMoves);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());

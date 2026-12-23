@@ -1863,6 +1863,7 @@ public class ComboWatcher {
                  command instanceof Command.StopCombos ||
                  command instanceof Command.SavePosition ||
                  command instanceof Command.SaveHints ||
+                 command instanceof Command.SaveRange ||
                  command instanceof Command.UnsavePosition ||
                  command instanceof Command.ToggleSavePosition ||
                  command instanceof Command.ClearPositionHistory ||

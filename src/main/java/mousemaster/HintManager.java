@@ -4117,27 +4117,27 @@ public class HintManager implements ModeListener, MousePositionListener {
         return savedPosition(positionHistory, target, lastSelectedHotspot != null &&
                 Math.round(target.x()) == lastSelectedHotspot.x() &&
                 Math.round(target.y()) == lastSelectedHotspot.y() ?
-                lastSelectedHintRectangles().cell() : null);
+                lastSelectedHintRectangles().cell() : null, null);
     }
 
     /** A position that follows the text is on the nearest character. */
     private SavedPosition savedPosition(PositionHistory positionHistory, Point point,
-                                        Rectangle hintCell) {
+                                        Rectangle hintCell, Offset rangeOtherEndOffset) {
         RecognizedText text = viewportOrAreaText();
         if (!positionHistory.configuration().followsText() ||
             !readsText(currentMode.hintMesh()) || text.empty())
-            return new SavedPosition(point, hintCell, null);
+            return new SavedPosition(point, hintCell, null, rangeOtherEndOffset);
         Rectangle viewport = viewport();
         // After a swap with the other end of the range, the target can be out of the viewport.
         if (viewport == null && !rangeKeptLines.isEmpty())
             return new SavedPosition(point, hintCell,
                     new TextFollowState(rangeOtherEndTextFollowState.nearbyText(),
                             rangeOtherEndTextFollowState.nearbyTextPoint(), recognizedText,
-                            lastScrolledViewport));
+                            lastScrolledViewport), rangeOtherEndOffset);
         Point nearestCharacterCenter = text.nearestCharacterRectangle(point).center();
         return new SavedPosition(nearestCharacterCenter, hintCell, new TextFollowState(
                 text.nearbyText(nearestCharacterCenter, savedPositionNearbyLineCount),
-                nearestCharacterCenter, recognizedText, viewport));
+                nearestCharacterCenter, recognizedText, viewport), rangeOtherEndOffset);
     }
 
     /** The rectangles of the last selected hint: see {@link HintRectangles}. */
@@ -4991,7 +4991,37 @@ public class HintManager implements ModeListener, MousePositionListener {
             Map<Rectangle, Point> hotspotByCell = hotspotByCell(cells);
             for (Rectangle cell : cells)
                 positionHistory.save(
-                        savedPosition(positionHistory, hotspotByCell.get(cell), cell));
+                        savedPosition(positionHistory, hotspotByCell.get(cell), cell, null));
+        }
+        showSavedPositions(positionHistoryName);
+    }
+
+    public void saveRange(String positionHistoryName, Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        List<TextCharacter> characters = rangeCharacters().stream()
+                                                          .filter(character ->
+                                                                  !character.emptyLine())
+                                                          .toList();
+        Point target = target();
+        Point otherEnd = rangeOtherEnd == null ? target : rangeOtherEnd;
+        RecognizedText text = viewportOrAreaText();
+        boolean targetSideIsEnd = currentMode.hintMesh().rangeRectangleEnabled() ?
+                target.x() > otherEnd.x() :
+                text.nearestCharacterIndex(target) > text.nearestCharacterIndex(otherEnd);
+        for (int lineStart = 0; lineStart < characters.size(); ) {
+            int lineEnd = lineStart + 1;
+            while (lineEnd < characters.size() && characters.get(lineEnd).lineIndex() ==
+                                                  characters.get(lineStart).lineIndex())
+                lineEnd++;
+            Point targetSide =
+                    characters.get(targetSideIsEnd ? lineEnd - 1 : lineStart).cell().center();
+            Point otherSide =
+                    characters.get(targetSideIsEnd ? lineStart : lineEnd - 1).cell().center();
+            positionHistory.save(savedPosition(positionHistory, targetSide, null,
+                    new Offset((int) Math.round(otherSide.x() - targetSide.x()),
+                            (int) Math.round(otherSide.y() - targetSide.y()))));
+            lineStart = lineEnd;
         }
         showSavedPositions(positionHistoryName);
     }
@@ -5218,10 +5248,22 @@ public class HintManager implements ModeListener, MousePositionListener {
         cycleWrapped = positionHistory.lastCycleWrapped();
         if (savedPosition == null)
             commandFailed = true;
-        else if (savedPosition.textFollowState() == null || !readsText(currentMode.hintMesh()))
+        else if (savedPosition.textFollowState() == null ||
+                 !readsText(currentMode.hintMesh())) {
             moveTargetTo(savedPosition.point());
+            moveRangeOtherEndToSavedRange(savedPosition);
+        }
         else
             moveTargetToLastCycledPosition(positionHistory, target(), Double.MAX_VALUE);
+    }
+
+    private void moveRangeOtherEndToSavedRange(SavedPosition savedPosition) {
+        Offset offset = savedPosition.rangeOtherEndOffset();
+        if (offset == null || rangeOtherEnd == null)
+            return;
+        Point target = target();
+        rangeOtherEnd = new Point(target.x() + offset.x(), target.y() + offset.y());
+        rangeKeptLines = List.of();
     }
 
     /**
@@ -5256,8 +5298,10 @@ public class HintManager implements ModeListener, MousePositionListener {
         double distanceAfterScroll = point == null ? Double.MAX_VALUE :
                 Math.abs(point.x() - area.center().x()) +
                 Math.abs(point.y() - area.center().y());
-        if (point != null && area.contains(point.x(), point.y()))
+        if (point != null && area.contains(point.x(), point.y())) {
             moveTargetTo(point);
+            moveRangeOtherEndToSavedRange(savedPosition);
+        }
         else if (viewport == null || distanceAfterScroll >= distanceBeforeScroll) {
             moveTargetTo(from);
             commandFailed = true;

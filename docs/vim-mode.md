@@ -507,7 +507,16 @@ spaces.
 | `J` / `gJ` | Join its lines, with / without spaces. |
 | `>` / `<` | Indent / unindent its lines. `3>` adds three indents. |
 
-In a rectangle (`Ctrl+V`), only `J` and `gJ` work: they join its lines.
+In a rectangle (`Ctrl+V`), the keys act on the part of each line in it:
+
+| Keys in a rectangle | What happens |
+|---|---|
+| `d`, `x` or `Del` | Delete the part of each line. The clipboard gets the text of the rectangle, as `y` copies it. |
+| `c` | Type on the first line in place of its part. `Esc` types your keys on each other line. |
+| `I` / `A` | Type before / after the part of the first line. `Esc` types your keys on each other line. |
+| `J` / `gJ` | Join the lines of the rectangle. |
+
+The other keys of the table above do nothing in a rectangle.
 
 ### Paste, undo and redo
 
