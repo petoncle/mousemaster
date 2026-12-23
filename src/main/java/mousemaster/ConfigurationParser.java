@@ -3147,6 +3147,10 @@ public class ConfigurationParser {
                                     Set<String> unresolvedPlaceholders) {
         Matcher placeholders = UnresolvedAliasComboPropertyValue.placeholderPattern.matcher(text);
         return placeholders.replaceAll(match -> {
+            if (match.group().equals("{" + HintManager.clipboardRegister + "}"))
+                throw new IllegalArgumentException("Invalid text " + text + ": " +
+                        match.group() + " cannot be shown, " +
+                        IndicatorLayerConfiguration.copiedTextPlaceholder + " shows the last copy");
             if (unresolvedPlaceholders.contains(match.group()) ||
                 IndicatorLayerConfiguration.isBuiltInPlaceholder(match.group()))
                 return match.group();
@@ -3276,7 +3280,7 @@ public class ConfigurationParser {
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": a register name ends with -register");
-        if (propertyValue.equals("clipboard-register"))
+        if (propertyValue.equals(HintManager.clipboardRegister))
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": mousemaster does not keep the text of the clipboard");
@@ -5458,6 +5462,10 @@ public class ConfigurationParser {
                     checkedRegisterName(propertyName, argument), TextConversion.INCREMENT_NUMBER);
             case "decrement-number" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.DECREMENT_NUMBER);
+            case "replace-matches" -> new ReplaceRegisterMatches(
+                    checkedRegisterName(propertyName, argument), ReplacedMatches.ALL);
+            case "replace-first-match-of-each-line" -> new ReplaceRegisterMatches(
+                    checkedRegisterName(propertyName, argument), ReplacedMatches.FIRST_OF_EACH_LINE);
             case "join" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.JOIN);
             case "join-without-space" -> new ConvertRegisterText(
@@ -5529,7 +5537,9 @@ public class ConfigurationParser {
                 case null, default -> throw new IllegalArgumentException(
                         "Invalid redo property key");
             };
-            case "copy" -> namedCommand(copyCommandByName, propertyName, argument);
+            case "copy" -> argument != null && isRegisterName(argument) ?
+                    new CopyRegister(argument) :
+                    namedCommand(copyCommandByName, propertyName, argument);
             case "copy-pattern" -> switch (argument) {
                 case "range" -> new CopyRangePattern(false);
                 case null, default -> throw new IllegalArgumentException(
@@ -6505,7 +6515,8 @@ public class ConfigurationParser {
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
                 "complete", "open", "uppercase", "lowercase", "toggle-case", "rot13",
                 "increment-number", "decrement-number", "join", "join-without-space", "indent",
-                "unindent", "set-copy-destination-to",
+                "unindent", "replace-matches", "replace-first-match-of-each-line",
+                "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",
                 "replay", "exit", "restart", "noop", "set-variable", "unset-variable",

@@ -251,6 +251,10 @@ class MousemasterHarness {
         return app.lines();
     }
 
+    String appSelection() {
+        return app.selection();
+    }
+
     private void keyReachedApp(Key key, boolean press) {
         if (press) {
             appPressedKeys.add(key);

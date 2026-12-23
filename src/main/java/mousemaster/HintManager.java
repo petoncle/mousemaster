@@ -36,6 +36,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -214,8 +215,8 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PendingPositionCycle pendingPositionCycle;
 
     /** A conversion that waits for the text that another app copies. */
-    private record PendingClipboardConversion(TextConversion conversion, int multiplier,
-                                              Indent indent, Platform platform, Instant waitEndTime) {
+    private record PendingClipboardConversion(UnaryOperator<String> conversion,
+                                              Platform platform, Instant waitEndTime) {
     }
 
     private PendingClipboardConversion pendingClipboardConversion;
@@ -281,7 +282,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private static final double allowedWheelNudgeErrorLinePitchPercent = 0.5;
     private static final double maxRangeScrollViewportPercent = 0.75;
     private static final int savedPositionNearbyLineCount = 3;
-    private static final String clipboardRegister = "clipboard-register";
+    public static final String clipboardRegister = "clipboard-register";
     private static final Duration clipboardConversionTimeout = Duration.ofSeconds(1);
     private static final Duration desktopWatchDuration = Duration.ofMinutes(10);
     private static final Duration maxWaitDurationToFindViewport = Duration.ofMillis(250);
@@ -905,20 +906,43 @@ public class HintManager implements ModeListener, MousePositionListener {
         return copiedText;
     }
 
+    public void copyRegister(String registerName, Key comboCompletingKey, Platform platform) {
+        copy(registerName.equals(clipboardRegister) ? platform.clipboardText() :
+                registerText(registerName, comboCompletingKey), List.of(), platform);
+    }
+
     public void convertRegisterText(String registerName, TextConversion conversion,
                                     int multiplier, Key comboCompletingKey, Platform platform) {
+        Indent indent = currentMode.hintMesh().indent();
+        convertRegisterText(registerName, text -> conversion.convert(text, multiplier, indent),
+                comboCompletingKey, platform);
+    }
+
+    public void replaceRegisterMatches(String registerName, ReplacedMatches replacedMatches,
+                                       Key comboCompletingKey, Platform platform) {
+        MatchPattern pattern = matchPattern(currentMode.hintMesh());
+        if (pattern == null) {
+            commandFailed = true;
+            return;
+        }
+        String replacement = pasteSourceRegister.equals(clipboardRegister) ?
+                platform.clipboardText() : registerText(pasteSourceRegister);
+        convertRegisterText(registerName,
+                text -> pattern.replaced(text, replacement, replacedMatches),
+                comboCompletingKey, platform);
+    }
+
+    private void convertRegisterText(String registerName, UnaryOperator<String> conversion,
+                                     Key comboCompletingKey, Platform platform) {
         if (!registerName.equals(clipboardRegister)) {
-            String converted = conversion.convert(
-                    registerText(registerName, comboCompletingKey), multiplier,
-                    currentMode.hintMesh().indent());
+            String converted = conversion.apply(registerText(registerName, comboCompletingKey));
             if (converted == null)
                 commandFailed = true;
             else
                 setRegisterText(registerName, comboCompletingKey, converted);
             return;
         }
-        pendingClipboardConversion = new PendingClipboardConversion(conversion, multiplier,
-                currentMode.hintMesh().indent(), platform,
+        pendingClipboardConversion = new PendingClipboardConversion(conversion, platform,
                 clock.now().plus(clipboardConversionTimeout));
         if (otherAppClipboardText != null)
             convertClipboard();
@@ -933,8 +957,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void convertClipboard() {
         PendingClipboardConversion pending = pendingClipboardConversion;
         pendingClipboardConversion = null;
-        String converted = pending.conversion().convert(otherAppClipboardText,
-                pending.multiplier(), pending.indent());
+        String converted = pending.conversion().apply(otherAppClipboardText);
         if (converted == null)
             commandFailed = true;
         else

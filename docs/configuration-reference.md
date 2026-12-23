@@ -1749,7 +1749,7 @@ visual-mode.range-indicator.area=range
   words: `\bcat\b` does not find `cats`.
 - `{copiedtext}` in the [text](#text) of an indicator layer shows the text of the last
   copy: `copy.range`, `copy.<unit>`, `copy-pattern.range`, `copy-word-pattern.range`,
-  `copy.field` or `cut.field`. A space separates its lines.
+  `copy.field`, `cut.field` or `copy.<register>`. A space separates its lines.
 - `{rangesize}` in the [text](#text) of an indicator layer shows the size of the range while
   `range-enabled` is `true`: `3x4` for a rectangle of 3 lines and 4 columns, else the number of
   lines, or the number of columns of a range in one line with a `range-unit` other than `line`.
@@ -2720,13 +2720,18 @@ search-mode.field-range-enabled=false | _{shift} -> true
   `combo-completing-key`, it is the text under the key of the `open` of the register: with no such
   `open`, the register does not change. An empty text is not saved, as in a
   [field history](#field-history).
-- **`set-copy-destination-to.<register>`**: `copy.field`, `cut.field`,
+- **`copy.<register>`**: Copies the text of the register to the copy destination. An empty
+  register is copied too: the copy destination becomes empty.
+  `set-copy-destination-to.search-register` then `copy.searchfield-register` puts the text of
+  one register into another.
+- **`set-copy-destination-to.<register>`**: `copy.field`, `cut.field`, `copy.<register>`,
   [`copy.range`](#the-range) and `copy.<unit>` put their text into this register until the next
   `set-copy-destination-to`. `clipboard-register` is the clipboard, and it is the copy
   destination at the start. `field-register` and the register of a [pattern](#patterns) cannot
   be `clipboard-register`: the configuration does not load.
-- **`set-paste-source-to.<register>`**: `paste.field` and `complete.field` take their text from
-  this register until the next `set-paste-source-to`. At the start, the paste source is `clipboard-register`.
+- **`set-paste-source-to.<register>`**: `paste.field`, `complete.field` and the replace commands
+  take their text from this register until the next `set-paste-source-to`. At the start, the
+  paste source is `clipboard-register`.
 - The built-in virtual key `isclipboardlines` is pressed while the text of the clipboard ends with
   a line break, as the text that `copy.range` copies with a `range-unit` of `line`. A macro that
   pastes with the keys of the app can then put the text on a line of its own. The text that
@@ -2753,6 +2758,13 @@ search-mode.field-range-enabled=false | _{shift} -> true
   `overlay.indent-character` (`tab`, the default, or `space`) and `overlay.indent-length`
   (`1` by default) give one indent. The new indent has tabs, then spaces, or spaces only. A tab
   ends at the next column that is a multiple of 8.
+- **`replace-matches.<register>`**, **`replace-first-match-of-each-line.<register>`**: Replace each
+  match of the [pattern](#patterns) of `overlay.match-pattern` in the text, or the first match
+  of each line, with the text of the paste source. A match belongs to the line where it starts.
+  The replacement has the syntax of java.util.regex. `$1` is the text of the first group of the
+  match, `${name}` the text of a named group, and `$0` the match. A backslash before a character
+  gives that character. `\n` gives the line break of the text, `\r\n` or `\n`, and `\t` a tab.
+  Without a match, or with a pattern or a replacement that is not valid, the command fails.
 - With `clipboard-register`, these commands change the text that another app copies after the
   last command that copies into the clipboard. They wait for that text one second at most, and
   fail without it. A macro runs a copy command, such as `copy.range`, then the copy keys of the
@@ -2773,6 +2785,8 @@ search-mode.field-range-enabled=false | _{shift} -> true
   the end of the text, that span has a space. The style sheet gives the look:
   `#caret { background-color: #C0CAF5; }` fills the character after the caret. In a mode without a
   field, `{fieldtext}` shows nothing.
+- `{<name>-register}` in the [text](#text) of an indicator layer shows the text of the register as
+  plain text. `{clipboard-register}` is not valid: use `{copiedtext}`.
 
 A jump to a word of the screen takes a few keys: you type the start of the word, then the label
 of its hint. The same letters write into the field and select a hint:

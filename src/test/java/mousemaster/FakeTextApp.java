@@ -17,6 +17,7 @@ import java.util.Set;
  * to the line start and end. Option+Backspace deletes the word before the caret, and
  * Cmd+Backspace deletes to the line start. With Shift, Home, End and the arrows select.
  * Enter gives the new line the indent of the text before the caret, as a code editor does.
+ * Ctrl+A (Cmd+A on macOS) selects the whole text, and the caret goes to its end.
  * Ctrl+X, Ctrl+C and Ctrl+V (Cmd on macOS) cut, copy and paste with the clipboard. With no
  * selection, a cut or a copy takes the line, as in a code editor. Ctrl+Z (Cmd+Z) undoes the last
  * change. A key that types, Enter, Backspace, Delete and a paste replace
@@ -52,6 +53,10 @@ class FakeTextApp {
 
     List<String> lines() {
         return lines.stream().map(StringBuilder::toString).toList();
+    }
+
+    String selection() {
+        return selectionOtherEnd == null ? "" : selectedText();
     }
 
     /** The empty lines are the gaps between the lines of the block. */
@@ -157,6 +162,10 @@ class FakeTextApp {
                     lines.size() - 1);
             moveCaret(new Caret(lineIndex,
                     Math.min(caret.column, lines.get(lineIndex).length())), shift);
+        }
+        else if (key.name().equals("a") && shortcut) {
+            selectionOtherEnd = new Caret(0, 0);
+            caret = new Caret(lines.size() - 1, lines.getLast().length());
         }
         else if ((key.name().equals("x") || key.name().equals("c")) && shortcut) {
             if (selectionOtherEnd == null || selectionOtherEnd.equals(caret)) {

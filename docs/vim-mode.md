@@ -518,6 +518,33 @@ In a rectangle (`Ctrl+V`), the keys act on the part of each line in it:
 
 The other keys of the table above do nothing in a rectangle.
 
+### Replace a pattern
+
+`:` opens a command line in the bar. `:s/pattern/replacement/` replaces the first match of the
+pattern in the line of the target. The pattern is a Java regular expression, as in a
+[search with a regular expression](#search-with-a-regular-expression). Its matches show while you
+type it.
+
+| Line | What happens |
+|---|---|
+| `:s/cat/dog/` | Replace the first `cat` of the line. |
+| `:s/cat/dog/g` | Replace each `cat` of the line. |
+| `:%s/cat/dog/g` | Replace each `cat` of the text. |
+| `:s/cat/dog/i` / `:s/Cat/dog/I` | Ignore / match the case. Without these flags, a pattern with a capital letter matches the case. |
+| `:s//dog/` | Replace the text of the last search. |
+| `:s/(\w+) (\w+)/$2 $1/` | Swap two words: `$1` is the text of the first group in parentheses. |
+| `:s/, /\n/g` | Put each part after a comma on a line of its own. |
+| `:s`, `:&` or `&` | Replace again with the last pattern and replacement, without the flags. |
+| `:&&` | Replace again with the flags. |
+| `g&` | Replace again in each line of the text, with the flags and the pattern of the last search. |
+
+`:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
+and the two lines below it. Type `\/` for a `/` in the pattern or the replacement. `Backspace` in
+an empty part goes back to the part before it, and `Esc` closes the line.
+
+The app copies the lines, the copy changes, and the app pastes it. After `:%s`, the app shows the
+end of the text, where the paste ends.
+
 ### Paste, undo and redo
 
 | Keys in `NORMAL` | Action |

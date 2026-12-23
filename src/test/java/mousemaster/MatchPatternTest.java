@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -461,6 +462,55 @@ class MatchPatternTest {
         assertEquals(score("en", MatchCase.IGNORE, "ENABLED"), score("en", MatchCase.IGNORE, "Enum"));
         assertEquals(score("PropComp", MatchCase.IGNORE, "PropertyComponent"),
                 score("PropComp", MatchCase.IGNORE, "PropertiesComponent"));
+    }
+
+    /** The replacement has the syntax of java.util.regex, with \n and \t as in the pattern. */
+    @Test
+    void aReplacementTakesTheGroupsOfTheMatch() {
+        MatchPattern words = regularExpression("(\\w+) (?<second>\\w+)", MatchCase.EXACT);
+        assertEquals("b a, d c", words.replaced("a b, c d", "$2 $1", ReplacedMatches.ALL));
+        assertEquals("b a, c d",
+                words.replaced("a b, c d", "${second} $1", ReplacedMatches.FIRST_OF_EACH_LINE));
+        assertEquals("[a b], [c d]", words.replaced("a b, c d", "[$0]", ReplacedMatches.ALL));
+        assertEquals("$1 \\", words.replaced("a b", "\\$1 \\\\", ReplacedMatches.ALL));
+        assertEquals("a\nb, c\nd", words.replaced("a b, c d", "$1\\n$2", ReplacedMatches.ALL));
+        assertEquals("a\r\nb\r\nc\r\nd",
+                words.replaced("a b\r\nc d", "$1\\n$2", ReplacedMatches.ALL));
+        assertEquals("a\tb", words.replaced("a b", "$1\\t$2", ReplacedMatches.ALL));
+    }
+
+    @Test
+    void aReplacementOfTheFirstMatchOfEachLineLeavesTheOtherMatches() {
+        MatchPattern a = regularExpression("a", MatchCase.EXACT);
+        assertEquals("b a\nb a\n",
+                a.replaced("a a\na a\n", "b", ReplacedMatches.FIRST_OF_EACH_LINE));
+        assertEquals("b b\nb b\n", a.replaced("a a\na a\n", "b", ReplacedMatches.ALL));
+        assertEquals("# a\n# b", regularExpression("^", MatchCase.EXACT)
+                .replaced("a\nb", "# ", ReplacedMatches.FIRST_OF_EACH_LINE));
+    }
+
+    @Test
+    void aReplacementChangesTheMatchesThatTheSearchFinds() {
+        assertEquals("un the noir", regularExpression("cafe", MatchCase.EXACT_IF_UPPERCASE)
+                .replaced("un café noir", "the", ReplacedMatches.ALL));
+        assertEquals("é café", regularExpression("caf(e)", MatchCase.EXACT_IF_UPPERCASE)
+                .replaced("café", "$1 $0", ReplacedMatches.ALL));
+        assertEquals("road", literal("strasse", MatchCase.EXACT_IF_UPPERCASE)
+                .replaced("Straße", "road", ReplacedMatches.ALL));
+        assertEquals("the [font-s]ize", wordStarts("fs", MatchCase.EXACT_IF_UPPERCASE)
+                .replaced("the font-size", "[$0]", ReplacedMatches.ALL));
+        assertEquals("-a-b", regularExpression("x*", MatchCase.EXACT)
+                .replaced("ab", "-", ReplacedMatches.ALL));
+    }
+
+    @Test
+    void aReplacementIsNullWithNoMatchOrWhatIsNotValid() {
+        MatchPattern a = regularExpression("a", MatchCase.EXACT);
+        assertNull(a.replaced("b", "c", ReplacedMatches.ALL));
+        assertNull(a.replaced("a", "$1", ReplacedMatches.ALL));
+        assertNull(a.replaced("a", "c\\", ReplacedMatches.ALL));
+        assertNull(regularExpression("(", MatchCase.EXACT)
+                .replaced("(", "c", ReplacedMatches.ALL));
     }
 
     private static int score(String pattern, MatchCase matchCase, String text) {

@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 public class IndicatorManager implements ModeListener, ComboListener {
@@ -427,6 +428,12 @@ public class IndicatorManager implements ModeListener, ComboListener {
             textByPlaceholder.put(IndicatorLayerConfiguration.openedTextKeyPlaceholder,
                     key == null ? "" : htmlText(key.name()));
         }
+        Matcher registerPlaceholders =
+                UnresolvedAliasComboPropertyValue.placeholderPattern.matcher(joinedText);
+        while (registerPlaceholders.find())
+            if (IndicatorLayerConfiguration.isRegisterPlaceholder(registerPlaceholders.group()))
+                textByPlaceholder.put(registerPlaceholders.group(),
+                        htmlText(hintManager.registerText(registerPlaceholders.group(2), null)));
         if (joinedText.contains(IndicatorLayerConfiguration.copiedTextPlaceholder))
             textByPlaceholder.put(IndicatorLayerConfiguration.copiedTextPlaceholder,
                     hintManager.copiedText().lines().map(IndicatorManager::htmlText)

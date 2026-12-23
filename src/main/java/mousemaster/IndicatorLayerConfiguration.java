@@ -48,8 +48,13 @@ public record IndicatorLayerConfiguration(boolean enabled, int z,
     public static final String copiedTextPlaceholder = "{copiedtext}";
     public static final String openedTextKeyPlaceholder = "{openedtextkey}";
 
+    public static boolean isRegisterPlaceholder(String placeholder) {
+        return placeholder.startsWith("{") && placeholder.endsWith("-register}");
+    }
+
     public static boolean isBuiltInPlaceholder(String placeholder) {
         return textObjectByPlaceholder.containsKey(placeholder) ||
+               isRegisterPlaceholder(placeholder) ||
                placeholder.equals(multiplierPlaceholder) ||
                placeholder.equals(fieldTextPlaceholder) ||
                placeholder.equals(fieldErrorPlaceholder) ||

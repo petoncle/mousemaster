@@ -42,6 +42,10 @@ class EditSequenceTest {
             "over the green hill");
     private static final String greaterThan = "+leftshift . -leftshift";
     private static final String lessThan = "+leftshift , -leftshift";
+    private static final String colon = "+leftshift ; -leftshift";
+    private static final String percent = "+leftshift 5 -leftshift";
+    private static final String ampersand = "+leftshift 7 -leftshift";
+    private static final List<String> foxes = List.of("one fox, two fox", "red fox", "Fox");
     private static final String undoKeys =
             Os.macos ? "+leftwin +z -z -leftwin" : "+leftctrl +z -z -leftctrl";
     private static final String redoKeys =
@@ -1042,6 +1046,135 @@ class EditSequenceTest {
         harness.keys("+leftshift v -leftshift j 2 " + greaterThan + " wait-1000");
         assertEquals(List.of("The quick brown fox", "            jumps over the dog",
                 "        and the cat"), harness.appLines());
+    }
+
+    @Test
+    void colonSReplacesTheMatchesOfTheLine() throws IOException {
+        MousemasterHarness harness = open(foxes, 0, 2);
+        harness.keys(colon + " s / f o x / c a t enter wait-1000");
+        assertEquals(List.of("one cat, two fox", "red fox", "Fox"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(0, 0), harness.target());
+        harness = open(foxes, 0, 2);
+        harness.keys(colon + " s / f o x / c a t / g enter wait-1000");
+        assertEquals(List.of("one cat, two cat", "red fox", "Fox"), harness.appLines());
+    }
+
+    /** The case follows the rule of /: a pattern with no capital letter ignores it. */
+    @Test
+    void colonPercentSReplacesInEachLineAndIAndCapitalIGiveTheCase() throws IOException {
+        MousemasterHarness harness = open(foxes, 1, 2);
+        harness.keys(colon + " " + percent + " s / f o x / c a t / g enter wait-1000");
+        assertEquals(List.of("one cat, two cat", "red cat", "cat"), harness.appLines());
+        harness = open(foxes, 1, 2);
+        harness.keys(colon + " " + percent + " s / f o x / c a t / +leftshift i -leftshift " +
+                     "enter wait-1000");
+        assertEquals(List.of("one cat, two fox", "red cat", "Fox"), harness.appLines());
+        harness = open(foxes, 1, 2);
+        harness.keys(colon + " s / +leftshift f -leftshift o x / c a t / i enter wait-1000");
+        assertEquals(List.of("one fox, two fox", "red cat", "Fox"), harness.appLines());
+    }
+
+    @Test
+    void colonInAVisualModeReplacesInTheLinesOfTheSelection() throws IOException {
+        MousemasterHarness harness = open(foxes, 0, 10);
+        harness.keys("v j " + colon + " s / f o x / c a t enter wait-1000");
+        assertEquals(List.of("one cat, two fox", "red cat", "Fox"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    /** The replacement has the syntax of java.util.regex, with \n as a line break. */
+    @Test
+    void colonSReplacesWithTheGroupsOfTheMatch() throws IOException {
+        MousemasterHarness harness = open(foxes, 0, 2);
+        harness.keys(colon + " s / +leftshift 9 -leftshift backslash w +leftshift = -leftshift " +
+                     "+leftshift 0 -leftshift , space / +leftshift 4 -leftshift 1 backslash n / " +
+                     "enter wait-1000");
+        assertEquals(List.of("one fox", "two fox", "red fox", "Fox"), harness.appLines());
+    }
+
+    @Test
+    void colonSReplacesAMatchThatTheSearchFindsWithoutItsDiacritic() throws IOException {
+        MousemasterHarness harness = open(List.of("un café noir"), 0, 0);
+        harness.keys(colon + " s / c a f e / t e a enter wait-1000");
+        assertEquals(List.of("un tea noir"), harness.appLines());
+    }
+
+    @Test
+    void colonSWithNoMatchLeavesTheText() throws IOException {
+        MousemasterHarness harness = open(foxes, 1, 2);
+        harness.keys(colon + " s / c a t / d o g enter wait-1000");
+        assertEquals(foxes, harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("", harness.appSelection());
+    }
+
+    /** As in vim: & takes no flags, and g& takes the last search and the flags. */
+    @Test
+    void ampersandReplacesAgain() throws IOException {
+        MousemasterHarness harness = open(foxes, 0, 2);
+        harness.keys(colon + " s / f o x / c a t / g enter wait-1000 " +
+                     "j " + ampersand + " wait-1000");
+        assertEquals(List.of("one cat, two cat", "red cat", "Fox"), harness.appLines());
+        harness = open(List.of("a a", "a a"), 0, 0);
+        harness.keys(colon + " s / a / b / g enter wait-1000 j " + colon + " " + ampersand +
+                     " " + ampersand + " enter wait-1000");
+        assertEquals(List.of("b b", "b b"), harness.appLines());
+        harness = open(List.of("a c", "a c"), 0, 0);
+        harness.keys(colon + " s / a / b / g enter wait-1000 / c enter wait-300 g " + ampersand +
+                     " wait-1000");
+        assertEquals(List.of("b b", "a b"), harness.appLines());
+    }
+
+    @Test
+    void colonSWithAnEmptyPatternTakesTheLastSearch() throws IOException {
+        MousemasterHarness harness = open(foxes, 0, 0);
+        harness.keys("/ r e d enter wait-300 " + colon + " s / / b l u e enter wait-1000");
+        assertEquals(List.of("one fox, two fox", "blue fox", "Fox"), harness.appLines());
+    }
+
+    /** As in vim: 2: is :.,.+1, the line of the target and the line below. */
+    @Test
+    void aCountBeforeColonTakesThatManyLines() throws IOException {
+        MousemasterHarness harness = open(List.of("a a", "a a", "a a"), 0, 0);
+        harness.keys("2 " + colon + " s / a / b / enter wait-1000");
+        assertEquals(List.of("b a", "b a", "a a"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
+    /** A / of the pattern shows as \/. */
+    @Test
+    void theStatusBarShowsTheLine() throws IOException {
+        MousemasterHarness harness = open(List.of("a/b", "a/b"), 0, 0);
+        harness.keys(colon + " " + percent + " s / a backslash / b / x wait-300");
+        assertTrue(statusText(harness).startsWith("<table cellpadding=3><tr><td>:%s/a\\/b/"),
+                statusText(harness));
+        harness.keys("enter wait-1000");
+        assertEquals(List.of("x", "x"), harness.appLines());
+        harness.keys("+leftshift v -leftshift " + colon + " s wait-300");
+        assertTrue(statusText(harness).startsWith(
+                "<table cellpadding=3><tr><td>:<span class=field>'&lt;,'&gt;s"),
+                statusText(harness));
+    }
+
+    @Test
+    void escapeAndBackspaceLeaveTheCommandLine() throws IOException {
+        MousemasterHarness harness = open(foxes, 0, 2);
+        harness.keys(colon + " s / f o x / c wait-300");
+        assertEquals("vim-substitute-replacement-mode", harness.modeName());
+        harness.keys("esc wait-300");
+        assertEquals("vim-mode", harness.modeName());
+        harness.keys(colon + " s / x backspace backspace backspace backspace wait-300");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(foxes, harness.appLines());
+    }
+
+    @Test
+    void escapeKeepsTheFlagsOfTheLastReplace() throws IOException {
+        MousemasterHarness harness = open(List.of("a a", "a a"), 0, 0);
+        harness.keys(colon + " s / a / b / g enter wait-1000 " + colon + " s / c esc wait-300 " +
+                     "j " + colon + " " + ampersand + " " + ampersand + " enter wait-1000");
+        assertEquals(List.of("b b", "b b"), harness.appLines());
     }
 
     @Test

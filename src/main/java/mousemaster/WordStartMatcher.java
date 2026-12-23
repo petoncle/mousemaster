@@ -252,7 +252,7 @@ final class WordStartMatcher {
                      (wordStart(index) || !wordStart(fragments.getFirst().startIndex()))))
                     fragments = indexFragments;
             }
-            return fragments == null ? null : new Match(fragments, score(fragments));
+            return fragments == null ? null : new Match(fragments, score(fragments), List.of());
         }
 
         private List<Fragment> fragmentsAt(int index) {

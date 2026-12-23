@@ -7,6 +7,7 @@ import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -22,10 +23,12 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
     public record Match(
             /** A word-starts match can have several fragments: fs in font-size has f and s. */
             List<Fragment> fragments,
-            int score) {
+            int score,
+            /** The groups of a regular expression. A group that matched nothing is empty. */
+            List<Fragment> groups) {
 
         public Match(int startIndex, int endIndex) {
-            this(List.of(new Fragment(startIndex, endIndex)), 0);
+            this(List.of(new Fragment(startIndex, endIndex)), 0, List.of());
         }
 
         public int startIndex() {
@@ -99,23 +102,21 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
 
     /** A pattern is invalid while it is typed: it matches nothing. */
     private List<Match> regularExpressionMatches(String searchedText) {
-        Matcher matcher;
-        try {
-            matcher = Pattern.compile(regularExpression(),
-                                      Pattern.MULTILINE | Pattern.UNICODE_CHARACTER_CLASS |
-                                      (ignoreCase() ?
-                                              Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE :
-                                              0))
-                             .matcher(new TimedText(searchedText));
-        }
-        catch (PatternSyntaxException e) {
+        Pattern compiledPattern = compiledRegularExpression();
+        if (compiledPattern == null)
             return List.of();
-        }
+        Matcher matcher = compiledPattern.matcher(new TimedText(searchedText));
         BreakIterator characterBreaks = null;
         List<Match> matches = new ArrayList<>();
         int searchStart = 0;
         while (searchStart <= searchedText.length() && matcher.find(searchStart)) {
-            Match match = new Match(matcher.start(), matcher.end());
+            List<Fragment> groups = new ArrayList<>();
+            for (int groupIndex = 1; groupIndex <= matcher.groupCount(); groupIndex++)
+                groups.add(matcher.start(groupIndex) == -1 ?
+                        new Fragment(matcher.start(), matcher.start()) :
+                        new Fragment(matcher.start(groupIndex), matcher.end(groupIndex)));
+            Match match = new Match(List.of(new Fragment(matcher.start(), matcher.end())), 0,
+                    groups);
             matches.add(match);
             if (match.endIndex() == match.startIndex() && characterBreaks == null) {
                 characterBreaks = BreakIterator.getCharacterInstance();
@@ -124,6 +125,91 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
             searchStart = nextSearchStart(searchedText, characterBreaks, match);
         }
         return matches;
+    }
+
+    private Pattern compiledRegularExpression() {
+        try {
+            return Pattern.compile(regularExpression(),
+                    Pattern.MULTILINE | Pattern.UNICODE_CHARACTER_CLASS |
+                    (ignoreCase() ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0));
+        }
+        catch (PatternSyntaxException e) {
+            return null;
+        }
+    }
+
+    public String replaced(String text, String replacement, ReplacedMatches replacedMatches) {
+        Pattern compiledPattern = compiledRegularExpression();
+        if (compiledPattern == null)
+            return null;
+        String lineBreak = text.contains("\r\n") ? "\r\n" : "\n";
+        StringBuilder replaced = new StringBuilder();
+        int replacedEndIndex = 0;
+        int replacedLineStart = -1;
+        for (Match match : matches(text)) {
+            int lineStart = text.lastIndexOf('\n', match.startIndex() - 1) + 1;
+            if (replacedMatches == ReplacedMatches.FIRST_OF_EACH_LINE &&
+                lineStart == replacedLineStart)
+                continue;
+            String matchReplacement = matchReplacement(replacement, lineBreak, text, match,
+                    compiledPattern.namedGroups());
+            if (matchReplacement == null)
+                return null;
+            replaced.append(text, replacedEndIndex, match.startIndex()).append(matchReplacement);
+            replacedEndIndex = match.endIndex();
+            replacedLineStart = lineStart;
+        }
+        return replacedLineStart == -1 ? null :
+                replaced.append(text, replacedEndIndex, text.length()).toString();
+    }
+
+    /**
+     * The syntax of Matcher.appendReplacement, with \n and \t, and with the text of each group
+     * as the text has it. Null for a replacement that is not valid.
+     */
+    private static String matchReplacement(String replacement, String lineBreak, String text,
+                                           Match match, Map<String, Integer> groupIndexByName) {
+        StringBuilder matchReplacement = new StringBuilder();
+        int index = 0;
+        while (index < replacement.length()) {
+            char character = replacement.charAt(index++);
+            if (character != '\\' && character != '$') {
+                matchReplacement.append(character);
+                continue;
+            }
+            if (index == replacement.length())
+                return null;
+            char next = replacement.charAt(index++);
+            if (character == '\\') {
+                if (next == 'n')
+                    matchReplacement.append(lineBreak);
+                else
+                    matchReplacement.append(next == 't' ? '\t' : next);
+                continue;
+            }
+            Integer groupIndex;
+            if (next == '{') {
+                int nameEndIndex = replacement.indexOf('}', index);
+                groupIndex = nameEndIndex == -1 ? null :
+                        groupIndexByName.get(replacement.substring(index, nameEndIndex));
+                index = nameEndIndex + 1;
+            }
+            else {
+                groupIndex = next >= '0' && next <= '9' ? next - '0' : null;
+                while (groupIndex != null && index < replacement.length() &&
+                       replacement.charAt(index) >= '0' && replacement.charAt(index) <= '9' &&
+                       groupIndex * 10 + replacement.charAt(index) - '0' <=
+                       match.groups().size())
+                    groupIndex = groupIndex * 10 + replacement.charAt(index++) - '0';
+            }
+            if (groupIndex == null || groupIndex > match.groups().size())
+                return null;
+            Fragment group = groupIndex == 0 ?
+                    new Fragment(match.startIndex(), match.endIndex()) :
+                    match.groups().get(groupIndex - 1);
+            matchReplacement.append(text, group.startIndex(), group.endIndex());
+        }
+        return matchReplacement.toString();
     }
 
     private List<Match> wordStartMatches(String searchedText) {
@@ -160,13 +246,15 @@ public record MatchPattern(String pattern, MatchCase matchCase, MatchSyntax matc
                                   List<Integer> textEndIndexes) {
 
         private Match textMatch(Match match) {
-            return new Match(match.fragments().stream()
-                                  .map(fragment -> new Fragment(
-                                          textIndexes.get(fragment.startIndex()),
-                                          fragment.endIndex() == fragment.startIndex() ?
-                                                  textIndexes.get(fragment.startIndex()) :
-                                                  textEndIndexes.get(fragment.endIndex() - 1)))
-                                  .toList(), match.score());
+            return new Match(match.fragments().stream().map(this::textFragment).toList(),
+                    match.score(), match.groups().stream().map(this::textFragment).toList());
+        }
+
+        private Fragment textFragment(Fragment fragment) {
+            return new Fragment(textIndexes.get(fragment.startIndex()),
+                    fragment.endIndex() == fragment.startIndex() ?
+                            textIndexes.get(fragment.startIndex()) :
+                            textEndIndexes.get(fragment.endIndex() - 1));
         }
 
     }
