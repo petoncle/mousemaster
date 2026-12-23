@@ -23,6 +23,12 @@ public class WindowsMouseController implements MouseController {
     private static final Logger logger = LoggerFactory.getLogger(WindowsMouseController.class);
 
     private final Consumer<WinDef.POINT> mousePositionSetCallback;
+    /**
+     * The last position that Windows gave. Windows gives none while another desktop has the
+     * input: the UAC prompt, the lock screen. Before the first one, the origin, which is on the
+     * primary screen.
+     */
+    private volatile WinDef.POINT lastMousePosition = new WinDef.POINT();
 
     public WindowsMouseController(Consumer<WinDef.POINT> mousePositionSetCallback) {
         this.mousePositionSetCallback = mousePositionSetCallback;
@@ -698,18 +704,22 @@ public class WindowsMouseController implements MouseController {
         return dib;
     }
 
+    /** The position of the mouse, or the last one that Windows gave. */
     public WinDef.POINT findMousePosition() {
         WinDef.POINT mousePosition = tryFindMousePosition();
-        if (mousePosition == null)
-            throw new IllegalStateException("Unable to find mouse position");
-        return mousePosition;
+        if (mousePosition != null)
+            return mousePosition;
+        WinDef.POINT lastMousePosition = this.lastMousePosition;
+        return new WinDef.POINT(lastMousePosition.x, lastMousePosition.y);
     }
 
+    /** Null while another desktop has the input. */
     public WinDef.POINT tryFindMousePosition() {
         WinDef.POINT mousePosition = new WinDef.POINT();
         boolean getCursorPosResult = User32.INSTANCE.GetCursorPos(mousePosition);
         if (!getCursorPosResult)
             return null;
+        lastMousePosition = new WinDef.POINT(mousePosition.x, mousePosition.y);
         return mousePosition;
     }
 
