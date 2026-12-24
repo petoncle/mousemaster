@@ -369,6 +369,11 @@ public class ConfigurationParser {
         hintMesh.rangeEndIncluded(true);
         hintMesh.indent().character(IndentCharacter.TAB).length(1);
         hintMesh.textWidth(79);
+        hintMesh.sort()
+                .key(SortKey.TEXT)
+                .matchCase(MatchCase.EXACT)
+                .unique(false)
+                .order(SortOrder.ASCENDING);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -4065,6 +4070,10 @@ public class ConfigurationParser {
             case "indent-character" -> ModePropertyHandler.of(prefix.append("indent", "character"), v -> IndentCharacter.fromString(v), v -> hintMeshBuilder.indent().character(v));
             case "indent-length" -> ModePropertyHandler.of(prefix.append("indent", "length"), v -> parseUnsignedInteger(v, 1, 100), v -> hintMeshBuilder.indent().length(v));
             case "text-width" -> ModePropertyHandler.of(prefix.append("textWidth"), v -> parseUnsignedInteger(v, 1, 1000), v -> hintMeshBuilder.textWidth(v));
+            case "sort-key" -> ModePropertyHandler.of(prefix.append("sort", "key"), v -> SortKey.fromString(v), v -> hintMeshBuilder.sort().key(v));
+            case "sort-case" -> ModePropertyHandler.of(prefix.append("sort", "matchCase"), v -> parseSortCase(v), v -> hintMeshBuilder.sort().matchCase(v));
+            case "sort-unique" -> ModePropertyHandler.of(prefix.append("sort", "unique"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.sort().unique(v));
+            case "sort-order" -> ModePropertyHandler.of(prefix.append("sort", "order"), v -> SortOrder.fromString(v), v -> hintMeshBuilder.sort().order(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5114,6 +5123,15 @@ public class ConfigurationParser {
         return new HistoryConfiguration(maxCount, isolation, followsText, cycleWrapEnabled);
     }
 
+    private static MatchCase parseSortCase(String propertyValue) {
+        return switch (propertyValue) {
+            case "exact" -> MatchCase.EXACT;
+            case "ignore" -> MatchCase.IGNORE;
+            default -> throw new IllegalArgumentException(
+                    "Invalid sort case: " + propertyValue + ", must be 'exact' or 'ignore'");
+        };
+    }
+
     private static Isolation parseIsolation(String propertyKey, String propertyValue,
                                             List<Isolation> isolations) {
         List<String> isolationNames = isolations.stream()
@@ -5479,6 +5497,8 @@ public class ConfigurationParser {
             case "format" -> new FormatRegisterText(checkedRegisterName(propertyName, argument));
             case "match-indent" ->
                     new MatchRegisterIndent(checkedRegisterName(propertyName, argument));
+            case "sort-lines" ->
+                    new SortRegisterLines(checkedRegisterName(propertyName, argument));
             case "join" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.JOIN);
             case "join-without-space" -> new ConvertRegisterText(
@@ -6316,6 +6336,7 @@ public class ConfigurationParser {
                 builder.indent().extend(parent.indent());
                 if (builder.textWidth() == null)
                     builder.textWidth(parent.textWidth());
+                builder.sort().extend(parent.sort());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }
@@ -6532,7 +6553,7 @@ public class ConfigurationParser {
                 "increment-number", "decrement-number", "increment-number-sequence",
                 "decrement-number-sequence", "join", "join-without-space", "indent",
                 "unindent", "replace-matches", "replace-first-match-of-each-line",
-                "replace-characters", "format", "match-indent",
+                "replace-characters", "format", "match-indent", "sort-lines",
                 "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",

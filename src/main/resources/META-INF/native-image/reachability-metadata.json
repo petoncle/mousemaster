@@ -6780,6 +6780,7 @@
             "boolean",
             "mousemaster.Indent",
             "int",
+            "mousemaster.Sort",
             "int"
           ]
         },
@@ -6813,6 +6814,10 @@
         },
         {
           "name": "textWidth",
+          "parameterTypes": []
+        },
+        {
+          "name": "sort",
           "parameterTypes": []
         },
         {
@@ -7991,6 +7996,36 @@
         },
         {
           "name": "verticalOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "mousemaster.Sort",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "mousemaster.SortKey",
+            "mousemaster.MatchCase",
+            "boolean",
+            "mousemaster.SortOrder"
+          ]
+        },
+        {
+          "name": "key",
+          "parameterTypes": []
+        },
+        {
+          "name": "matchCase",
+          "parameterTypes": []
+        },
+        {
+          "name": "order",
+          "parameterTypes": []
+        },
+        {
+          "name": "unique",
           "parameterTypes": []
         }
       ]

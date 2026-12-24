@@ -1,6 +1,9 @@
 package mousemaster;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,6 +23,7 @@ public enum TextConversion {
     /** The 0x of a hexadecimal number, or the 0b of a binary number. */
     private static final int radixPrefixLength = 2;
     private static final Pattern lineBreakPattern = Pattern.compile("\r\n|\n|\r");
+    private static final Pattern decimalNumberPattern = Pattern.compile("-?\\d+");
     private static final Pattern lastLineBreakPattern = Pattern.compile("(?:\r\n|\n|\r)\\z");
     private static final int tabColumnCount = 8;
 
@@ -68,6 +72,40 @@ public enum TextConversion {
             case INCREMENT_NUMBER, DECREMENT_NUMBER, INCREMENT_NUMBER_SEQUENCE,
                  DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT -> codePoint;
         };
+    }
+
+    /** The lines in the order of their text, or of their first number: a line without a number
+     *  comes first. With a unique sort, the first of each run of equal lines stays. */
+    static String sortedLines(String text, Sort sort) {
+        boolean ignoringCase = sort.matchCase() == MatchCase.IGNORE;
+        Comparator<String> comparator = sort.key() == SortKey.NUMBER ?
+                Comparator.comparing(TextConversion::firstNumber,
+                        Comparator.nullsFirst(Comparator.naturalOrder())) :
+                ignoringCase ? String.CASE_INSENSITIVE_ORDER : Comparator.naturalOrder();
+        Matcher lastLineBreak = lastLineBreakPattern.matcher(text);
+        String end = lastLineBreak.find() ? lastLineBreak.group() : "";
+        String lineBreak = text.contains("\r\n") ? "\r\n" : "\n";
+        List<String> lines = new ArrayList<>(List.of(lineBreakPattern.split(
+                text.substring(0, text.length() - end.length()), -1)));
+        lines.sort(comparator);
+        if (sort.unique()) {
+            List<String> uniqueLines = new ArrayList<>();
+            for (String line : lines)
+                if (uniqueLines.isEmpty() || !(ignoringCase ?
+                        uniqueLines.getLast().equalsIgnoreCase(line) :
+                        uniqueLines.getLast().equals(line)))
+                    uniqueLines.add(line);
+            lines = uniqueLines;
+        }
+        if (sort.order() == SortOrder.DESCENDING)
+            Collections.reverse(lines);
+        return String.join(lineBreak, lines) + end;
+    }
+
+    /** Null for a line with no decimal number. A minus before it makes it negative. */
+    private static BigInteger firstNumber(String line) {
+        Matcher matcher = decimalNumberPattern.matcher(line);
+        return matcher.find() ? new BigInteger(matcher.group()) : null;
     }
 
     /** Each paragraph: its first line keeps its indent, and the next lines get none, as in vim. */

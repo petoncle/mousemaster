@@ -550,6 +550,7 @@ type it.
 | `:j` | Join the line and the next one. In a selection, join its lines. |
 | `:>` / `:<` | Indent / unindent the line. |
 | `:d` / `:y` | Cut / copy the line. |
+| `:sort` | Sort the lines of the whole text. `:sort!` sorts in descending order, `:sort n` by the first number of each line, `:sort i` with no case, and `:sort u` keeps one of each repeated line. |
 
 `:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
 and the two lines below it. Type `\/` for a `/` in the pattern or the replacement. `Backspace` in

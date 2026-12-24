@@ -86,6 +86,7 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
     public static final Key hash = new Key("hash", null, "#");
     public static final Key backslash = new Key("backslash", null, "\\");
     public static final Key questionmark = new Key("questionmark", null, "?");
+    public static final Key exclamationmark = new Key("exclamationmark", null, "!");
     public static final Key asterisk = new Key("asterisk", null, "*");
     public static final Key lessthan = new Key("lessthan", null, "<");
     public static final Key greaterthan = new Key("greaterthan", null, ">");
@@ -195,6 +196,7 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
             hash,
             backslash,
             questionmark,
+            exclamationmark,
             asterisk,
             lessthan,
             greaterthan,

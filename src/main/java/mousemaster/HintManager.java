@@ -954,6 +954,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                 comboCompletingKey, platform);
     }
 
+    public void sortRegisterLines(String registerName, Key comboCompletingKey,
+                                  Platform platform) {
+        Sort sort = currentMode.hintMesh().sort();
+        convertRegisterText(registerName, text -> TextConversion.sortedLines(text, sort),
+                comboCompletingKey, platform);
+    }
+
     private String pasteSourceText(Platform platform) {
         return pasteSourceRegister.equals(clipboardRegister) ? platform.clipboardText() :
                 registerText(pasteSourceRegister);

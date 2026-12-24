@@ -46,6 +46,7 @@
 - hash (`#`)
 - backslash (`\`)
 - questionmark (`?`)
+- exclamationmark (`!`)
 - asterisk (`*`)
 - lessthan (`<`)
 - greaterthan (`>`)

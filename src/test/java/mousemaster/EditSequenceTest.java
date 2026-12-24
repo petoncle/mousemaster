@@ -1431,6 +1431,26 @@ class EditSequenceTest {
     }
 
     @Test
+    void colonSortSortsTheWholeTextOrTheLinesOfTheRange() throws IOException {
+        List<String> unsorted = List.of("b10", "a2", "B3", "a2");
+        MousemasterHarness harness = open(unsorted, 0, 0);
+        harness.keys(colon + " s o r t enter wait-2000");
+        assertEquals(List.of("B3", "a2", "a2", "b10"), harness.appLines());
+        harness = open(unsorted, 0, 0);
+        harness.keys(colon + " s o r +leftshift 1 -leftshift space n u enter wait-2000");
+        assertEquals(List.of("b10", "B3", "a2"), harness.appLines());
+        harness = open(unsorted, 0, 0);
+        harness.keys("+leftshift v -leftshift j " + colon + " s o r t enter wait-2000");
+        assertEquals(List.of("a2", "b10", "B3", "a2"), harness.appLines());
+        harness = open(unsorted, 0, 0);
+        harness.keys(colon + " s o r space u backspace n enter wait-2000");
+        assertEquals(List.of("a2", "a2", "B3", "b10"), harness.appLines());
+        harness = open(unsorted, 0, 0);
+        harness.keys(colon + " " + percent + " s o r t enter wait-2000");
+        assertEquals(List.of("B3", "a2", "a2", "b10"), harness.appLines());
+    }
+
+    @Test
     void colonGreaterThanIndentsTheLinesOfTheRange() throws IOException {
         List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
         assertEquals("\taa xx", edited(threeLines, 0, 1, colon + " " + greaterThan + " enter wait-1500"));

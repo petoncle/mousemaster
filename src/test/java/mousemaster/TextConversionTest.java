@@ -55,6 +55,24 @@ class TextConversionTest {
                 "x", "    aa\n      bb", IndentCharacter.SPACE));
     }
 
+    /** As :sort in vim, with its flags. */
+    @Test
+    void sortedLinesSortAsVimSorts() {
+        String text = "b10\na2\nB3\nnone\na2\nc-5\nb10x\n\nA2\n";
+        assertEquals("\nA2\nB3\na2\na2\nb10\nb10x\nc-5\nnone\n", TextConversion.sortedLines(
+                text, new Sort(SortKey.TEXT, MatchCase.EXACT, false, SortOrder.ASCENDING)));
+        assertEquals("none\nc-5\nb10x\nb10\na2\na2\nB3\nA2\n\n", TextConversion.sortedLines(
+                text, new Sort(SortKey.TEXT, MatchCase.EXACT, false, SortOrder.DESCENDING)));
+        assertEquals("\na2\na2\nA2\nb10\nb10x\nB3\nc-5\nnone\n", TextConversion.sortedLines(
+                text, new Sort(SortKey.TEXT, MatchCase.IGNORE, false, SortOrder.ASCENDING)));
+        assertEquals("none\n\nc-5\na2\na2\nA2\nB3\nb10\nb10x\n", TextConversion.sortedLines(
+                text, new Sort(SortKey.NUMBER, MatchCase.EXACT, false, SortOrder.ASCENDING)));
+        assertEquals("none\n\nc-5\na2\nA2\nB3\nb10\nb10x\n", TextConversion.sortedLines(
+                text, new Sort(SortKey.NUMBER, MatchCase.EXACT, true, SortOrder.ASCENDING)));
+        assertEquals("\na2\nb10\nb10x\nB3\nc-5\nnone\n", TextConversion.sortedLines(
+                text, new Sort(SortKey.TEXT, MatchCase.IGNORE, true, SortOrder.ASCENDING)));
+    }
+
     /** As gq in vim with textwidth=20. */
     @Test
     void formattedLinesJoinAndBreakTheLinesOfEachParagraph() {

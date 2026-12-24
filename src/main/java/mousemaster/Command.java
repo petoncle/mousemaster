@@ -124,6 +124,7 @@ public sealed interface Command {
     record ReplaceRegisterCharacters(String registerName) implements Command {}
     record FormatRegisterText(String registerName) implements Command {}
     record MatchRegisterIndent(String registerName) implements Command {}
+    record SortRegisterLines(String registerName) implements Command {}
     record CopyRegister(String registerName) implements Command {}
     record ConvertRegisterText(String registerName, TextConversion conversion)
             implements Command {}

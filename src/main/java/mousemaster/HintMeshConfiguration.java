@@ -6,6 +6,7 @@ import mousemaster.HintMeshType.HintMeshTypeBuilder;
 import mousemaster.Indent.IndentBuilder;
 import mousemaster.RecognizedText.TextObject;
 import mousemaster.ScreenFilterMap.ScreenFilterMapBuilder;
+import mousemaster.Sort.SortBuilder;
 
 public record HintMeshConfiguration(boolean enabled,
                                     boolean visible,
@@ -26,6 +27,7 @@ public record HintMeshConfiguration(boolean enabled,
                                     boolean rangeEndIncluded,
                                     Indent indent,
                                     int textWidth,
+                                    Sort sort,
                                     int z) {
 
     public static class HintMeshConfigurationBuilder {
@@ -50,6 +52,7 @@ public record HintMeshConfiguration(boolean enabled,
         private Boolean rangeEndIncluded;
         private final IndentBuilder indent = new IndentBuilder();
         private Integer textWidth;
+        private final SortBuilder sort = new SortBuilder();
         private Integer z;
 
         public HintMeshConfigurationBuilder enabled(Boolean enabled) {
@@ -150,6 +153,10 @@ public record HintMeshConfiguration(boolean enabled,
             return this;
         }
 
+        public SortBuilder sort() {
+            return sort;
+        }
+
         public HintMeshConfigurationBuilder z(Integer z) {
             this.z = z;
             return this;
@@ -237,7 +244,7 @@ public record HintMeshConfiguration(boolean enabled,
                     eatUnusedSelectionKeys, matchPattern, filter, cycleWrapEnabled,
                     bufferKeyEventsUntilScan, rangeEnabled, rangeUnit,
                     rangeRectangleEnabled, rangeEndIncluded, indent.build(), textWidth,
-                    z);
+                    sort.build(), z);
         }
 
     }

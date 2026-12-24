@@ -258,6 +258,8 @@ public class CommandRunner {
                     hintManager.formatRegisterText(registerName, comboCompletingKey, platform);
             case MatchRegisterIndent(String registerName) ->
                     hintManager.matchRegisterIndent(registerName, comboCompletingKey, platform);
+            case SortRegisterLines(String registerName) ->
+                    hintManager.sortRegisterLines(registerName, comboCompletingKey, platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);

@@ -2770,6 +2770,11 @@ search-mode.field-range-enabled=false | _{shift} -> true
   that the first one gets the indent of the first line of the text. Each other line keeps its
   indent beside the first one, and an empty line stays empty. The new indents are written with
   `overlay.indent-character`.
+- **`sort-lines.<register>`**: Sort the lines of the text, with these overlay properties:
+  `overlay.sort-key` (`text`, the default, or `number`: the first number of each line, and a line
+  without a number comes first), `overlay.sort-case` (`exact`, the default, or `ignore`),
+  `overlay.sort-unique` (`false` by default; `true` keeps the first of each run of equal lines)
+  and `overlay.sort-order` (`ascending`, the default, or `descending`).
 - **`replace-matches.<register>`**, **`replace-first-match-of-each-line.<register>`**: Replace each
   match of the [pattern](#patterns) of `overlay.match-pattern` in the text, or the first match
   of each line, with the text of the paste source. A match belongs to the line where it starts.
