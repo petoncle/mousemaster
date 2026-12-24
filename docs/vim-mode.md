@@ -545,6 +545,11 @@ type it.
 | `:&&` | Replace again with the flags. |
 | `g&` | Replace again in each line of the text, with the flags and the pattern of the last search. |
 
+| Line | What happens |
+|---|---|
+| `:j` | Join the line and the next one. In a selection, join its lines. |
+| `:>` / `:<` | Indent / unindent the line. |
+
 `:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
 and the two lines below it. Type `\/` for a `/` in the pattern or the replacement. `Backspace` in
 an empty part goes back to the part before it, and `Esc` closes the line.

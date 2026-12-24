@@ -1388,6 +1388,32 @@ class EditSequenceTest {
     }
 
     @Test
+    void colonJJoinsTheLineAndTheNextOneOrTheLinesOfTheRange() throws IOException {
+        List<String> threeLines = List.of("aa xx", "  bb yy", "cc zz");
+        MousemasterHarness harness = open(threeLines, 0, 1);
+        harness.keys(colon + " j enter wait-2000");
+        assertEquals(List.of("aa xx bb yy", "cc zz"), harness.appLines());
+        harness = open(threeLines, 0, 1);
+        harness.keys("+leftshift v -leftshift j j " + colon + " j enter wait-2000");
+        assertEquals(List.of("aa xx bb yy cc zz"), harness.appLines());
+        harness = open(threeLines, 0, 1);
+        harness.keys(colon + " " + percent + " j enter wait-2000");
+        assertEquals(List.of("aa xx bb yy cc zz"), harness.appLines());
+    }
+
+    @Test
+    void colonGreaterThanIndentsTheLinesOfTheRange() throws IOException {
+        List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
+        assertEquals("\taa xx", edited(threeLines, 0, 1, colon + " " + greaterThan + " enter wait-1500"));
+        MousemasterHarness harness = open(threeLines, 0, 1);
+        harness.keys("2 " + colon + " " + greaterThan + " enter wait-2000");
+        assertEquals(List.of("\taa xx", "\tbb yy", "cc zz"), harness.appLines());
+        harness = open(List.of("\taa xx", "bb yy"), 0, 1);
+        harness.keys(colon + " " + lessThan + " enter wait-2000");
+        assertEquals(List.of("aa xx", "bb yy"), harness.appLines());
+    }
+
+    @Test
     void rInAVisualModePutsTheKeyInPlaceOfEachSelectedCharacter() throws IOException {
         assertEquals("The xxxxx brown fox", edited(lines, 0, 4, "v e r x"));
         assertEquals("The XXXXX brown fox", edited(lines, 0, 4, "v e r +leftshift x -leftshift"));
