@@ -555,8 +555,18 @@ type it.
 | `:retab` | Write each run of blanks with a tab again, in the whole text: tabs then spaces, or spaces only with [`indent-character`](configuration-reference.md#customize-vim-mode) `space`. `:retab!` also writes again the runs of two spaces or more. |
 
 `:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
-and the two lines below it. Type `\/` for a `/` in the pattern or the replacement. `Backspace` in
-an empty part goes back to the part before it, and `Esc` closes the line.
+and the two lines below it. Without a range, a command takes the line of the target, and `:sort`
+and `:retab` take the whole text.
+
+Before the name, a range takes other lines: `.` is the line of the target, `1` the first line, `$`
+the last line, `'a` the line of mark `a`, and `+2` and `-1` the lines below and above. A comma
+separates the first line from the last one: `:.,+2d` cuts three lines. Each line moves the
+selection when it ends. A range cannot have other line numbers, as in `:3,5d`: the screen does not
+tell which line is line 3.
+`Backspace` in a range clears it.
+
+Type `\/` for a `/` in the pattern or the replacement. `Backspace` in an empty part goes back to
+the part before it, and `Esc` closes the line.
 
 The app copies the lines, the copy changes, and the app pastes it. After `:%s`, the app shows the
 end of the text, where the paste ends.

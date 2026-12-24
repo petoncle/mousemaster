@@ -1482,6 +1482,93 @@ class EditSequenceTest {
     }
 
     @Test
+    void aRangeOfLinesGoesBeforeTheNameOfTheCommand() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys(colon + " . , +leftshift = -leftshift 1 d enter wait-2000");
+        assertEquals(List.of("cc zz", "dd ww"), harness.appLines());
+        harness = open(fourLines, 0, 1);
+        harness.keys(colon + " +leftshift = -leftshift 2 d enter wait-2000");
+        assertEquals(List.of("aa xx", "bb yy", "dd ww"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " . , +leftshift 4 -leftshift d enter wait-2000");
+        assertEquals(List.of("aa xx", ""), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " minus 1 , . j enter wait-2000");
+        assertEquals(List.of("aa xx bb yy", "cc zz", "dd ww"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " 1 , . d enter wait-2000");
+        assertEquals(List.of("cc zz", "dd ww"), harness.appLines());
+        harness = open(fourLines, 2, 1);
+        harness.keys("m a k k " + colon + " ' a , . d enter wait-2000");
+        assertEquals(List.of("dd ww"), harness.appLines());
+    }
+
+    @Test
+    void aLetterAfterAQuoteInTheLineOfColonIsOnlyAMark() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 2, 1);
+        harness.keys("m d k k " + colon + " ' d enter wait-2000");
+        assertEquals(fourLines, harness.appLines());
+        harness.keys(colon + " ' d d enter wait-2000");
+        assertEquals(List.of("aa xx", "bb yy", "dd ww"), harness.appLines());
+        harness = open(fourLines, 2, 1);
+        harness.keys("m +leftshift a -leftshift k k " + colon +
+                     " ' +leftshift a -leftshift d enter wait-2000");
+        assertEquals(List.of("aa xx", "bb yy", "dd ww"), harness.appLines());
+    }
+
+    @Test
+    void aLetterThatIsNoMarkIsNotALineOfTheRange() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 2, 1);
+        harness.keys(colon + " ' b wait-300");
+        assertEquals("'", harness.fieldText());
+        harness.keys("d enter wait-2000");
+        assertEquals(fourLines, harness.appLines());
+    }
+
+    /** On us-qwerty, > is Shift and the key of ., and < is Shift and the key of the comma. */
+    @Test
+    void greaterThanAndLessThanAreNotKeysOfARange() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys(colon + " " + greaterThan + " backspace , wait-300");
+        assertEquals("", harness.fieldText());
+        harness.keys("esc wait-300 " + colon + " . " + lessThan +
+                     " backspace +leftshift 4 -leftshift wait-300");
+        assertEquals(".", harness.fieldText());
+    }
+
+    @Test
+    void theStatusBarShowsARangeAsYouTypeIt() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys(colon + " . , +leftshift 4 -leftshift wait-300");
+        assertTrue(statusText(harness).startsWith(
+                "<table cellpadding=3><tr><td>:<span class=field>.,$"), statusText(harness));
+    }
+
+    @Test
+    void backspaceInARangeClearsItAndTheLineStaysOpen() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys(colon + " . , +leftshift 4 -leftshift backspace wait-300");
+        assertEquals("vim-command-mode", harness.modeName());
+        assertEquals("", harness.fieldText());
+        harness.keys("d enter wait-2000");
+        assertEquals(List.of("bb yy", "cc zz", "dd ww"), harness.appLines());
+    }
+
+    @Test
+    void escapeInTheLineOfColonPutsTheTargetBack() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys(colon + " . , +leftshift 4 -leftshift esc wait-500");
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals(middle(0, 1), harness.target());
+        assertEquals(fourLines, harness.appLines());
+    }
+
+    @Test
     void colonGreaterThanIndentsTheLinesOfTheRange() throws IOException {
         List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
         assertEquals("\taa xx", edited(threeLines, 0, 1, colon + " " + greaterThan + " enter wait-1500"));
