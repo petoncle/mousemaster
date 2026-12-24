@@ -1407,6 +1407,36 @@ class EditSequenceTest {
         assertEquals("The xxxquick brown fox", harness.appLines().getFirst());
     }
 
+    /** As in vim: the cursor goes just after the pasted text, or to the line after the lines. */
+    @Test
+    void gpPutsTheCursorJustAfterThePastedText() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("g p wait-1500");
+        assertEquals("The qxyuick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 7), harness.target());
+        harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("g +leftshift p -leftshift wait-1500");
+        assertEquals("The xyquick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 6), harness.target());
+        harness = open(lines, 0, 4);
+        harness.setClipboardText("xy\n");
+        harness.keys("g p wait-1500");
+        assertEquals(List.of("The quick brown fox", "xy", "jumps over the dog"),
+                harness.appLines());
+        assertEquals(middle(2, 0), harness.target());
+        harness = open(lines, 0, 4);
+        harness.setClipboardText("xy\n");
+        harness.keys("g +leftshift p -leftshift wait-1500");
+        assertEquals(middle(1, 0), harness.target());
+        harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("3 g p wait-3000");
+        assertEquals("The qxyxyxyuick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 11), harness.target());
+    }
+
     @Test
     void periodRepeatsAPut() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);

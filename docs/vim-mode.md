@@ -551,6 +551,7 @@ end of the text, where the paste ends.
 | Keys in `NORMAL` | Action |
 |---|---|
 | `p` / `P` | Paste after / before the target character. |
+| `gp` / `gP` | Paste as `p` / `P`, then put the cursor just after the pasted text. |
 | `u` | Undo in the app (`Ctrl+Z` on Windows, `Cmd+Z` on macOS). |
 | `Ctrl+R` | Redo in the app (`Ctrl+Y` on Windows, `Cmd+Shift+Z` on macOS). |
 
