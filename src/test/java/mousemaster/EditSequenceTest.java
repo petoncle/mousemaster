@@ -1402,6 +1402,35 @@ class EditSequenceTest {
     }
 
     @Test
+    void colonDAndColonYCutAndCopyTheLinesOfTheRange() throws IOException {
+        List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
+        MousemasterHarness harness = open(threeLines, 0, 1);
+        harness.keys(colon + " d enter wait-2000");
+        assertEquals(List.of("bb yy", "cc zz"), harness.appLines());
+        assertEquals("aa xx\n", harness.clipboardText());
+        harness = open(threeLines, 0, 1);
+        harness.keys("2 " + colon + " d enter wait-2000");
+        assertEquals(List.of("cc zz"), harness.appLines());
+        harness = open(threeLines, 1, 1);
+        harness.keys(colon + " y enter wait-1000");
+        assertEquals(threeLines, harness.appLines());
+        assertEquals("bb yy\n", harness.clipboardText());
+        harness = open(threeLines, 0, 1);
+        harness.keys(colon + " " + percent + " y enter wait-1000");
+        assertEquals("aa xx\nbb yy\ncc zz", harness.clipboardText());
+    }
+
+    @Test
+    void aLetterWithCtrlOrShiftIsNotALetterOfTheLineOfColon() throws IOException {
+        List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
+        MousemasterHarness harness = open(threeLines, 0, 1);
+        harness.keys(colon + " +leftctrl d -leftctrl enter wait-2000");
+        assertEquals(threeLines, harness.appLines());
+        harness.keys(colon + " +leftshift s -leftshift wait-300");
+        assertEquals("", harness.fieldText());
+    }
+
+    @Test
     void colonGreaterThanIndentsTheLinesOfTheRange() throws IOException {
         List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
         assertEquals("\taa xx", edited(threeLines, 0, 1, colon + " " + greaterThan + " enter wait-1500"));

@@ -549,6 +549,7 @@ type it.
 |---|---|
 | `:j` | Join the line and the next one. In a selection, join its lines. |
 | `:>` / `:<` | Indent / unindent the line. |
+| `:d` / `:y` | Cut / copy the line. |
 
 `:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
 and the two lines below it. Type `\/` for a `/` in the pattern or the replacement. `Backspace` in
