@@ -68,6 +68,15 @@ class TextConversionTest {
                 TextConversion.RETAB.convert(text, 1, spaces));
     }
 
+    @Test
+    void endWithLineBreakAddsOnlyAMissingLineBreak() {
+        assertEquals("aa\nbb\n", TextConversion.END_WITH_LINE_BREAK.convert("aa\nbb", 1, tab));
+        assertEquals("aa\n", TextConversion.END_WITH_LINE_BREAK.convert("aa\n", 1, tab));
+        assertEquals("aa\r\nbb\r\n",
+                TextConversion.END_WITH_LINE_BREAK.convert("aa\r\nbb", 1, tab));
+        assertEquals("\n", TextConversion.END_WITH_LINE_BREAK.convert("", 1, tab));
+    }
+
     /** As :sort in vim, with its flags. */
     @Test
     void sortedLinesSortAsVimSorts() {

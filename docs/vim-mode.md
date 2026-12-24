@@ -551,6 +551,8 @@ type it.
 | `:>` / `:<` | Indent / unindent the line. |
 | `:d` / `:y` | Cut / copy the line. |
 | `:put` / `:put!` | Paste the clipboard on a line of its own below / above the line. |
+| `:t` then a line | Copy the line, and paste it below the line that you type after `:t`: `:t.` pastes it below the line, and `:t0` above the first line. |
+| `:m` then a line | Cut the line, and paste it below the line that you type after `:m`: `:m+1` moves it down one line, `:m0` to the top and `:m$` to the end. |
 | `:sort` | Sort the lines of the whole text. `:sort!` sorts in descending order, `:sort n` by the first number of each line, `:sort i` with no case, and `:sort u` keeps one of each repeated line. |
 | `:retab` | Write each run of blanks with a tab again, in the whole text: tabs then spaces, or spaces only with [`indent-character`](configuration-reference.md#customize-vim-mode) `space`. `:retab!` also writes again the runs of two spaces or more. |
 
@@ -563,7 +565,8 @@ the last line, `'a` the line of mark `a`, and `+2` and `-1` the lines below and 
 separates the first line from the last one: `:.,+2d` cuts three lines. Each line moves the
 selection when it ends. A range cannot have other line numbers, as in `:3,5d`: the screen does not
 tell which line is line 3.
-`Backspace` in a range clears it.
+`Backspace` in a range, or after `:m` or `:t`, clears the `:` line. When the line after `:m` is in
+its range, `:m` also cuts the new lines, and `u` brings them back.
 
 Type `\/` for a `/` in the pattern or the replacement. `Backspace` in an empty part goes back to
 the part before it, and `Esc` closes the line.

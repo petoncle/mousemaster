@@ -2765,6 +2765,7 @@ search-mode.field-range-enabled=false | _{shift} -> true
 - **`retab.<register>`**, **`retab-all-blanks.<register>`**: Write each run of blanks that holds a
   tab again with `overlay.indent-character`: tabs then spaces, or spaces only. `retab-all-blanks`
   also writes again the runs of two spaces or more.
+- **`end-with-line-break.<register>`**: Add a line break at the end of the text, if it has none.
 - **`format.<register>`**: Join the lines of each paragraph of the text, then break them at blanks
   so that each line has at most `overlay.text-width` columns (`79` by default). An empty line
   ends a paragraph. The first line keeps its indent, and the next lines get none. A word longer

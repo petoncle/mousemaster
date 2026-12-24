@@ -12,7 +12,7 @@ public enum TextConversion {
 
     UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13, INCREMENT_NUMBER, DECREMENT_NUMBER,
     INCREMENT_NUMBER_SEQUENCE, DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT,
-    UNINDENT, RETAB, RETAB_ALL_BLANKS;
+    UNINDENT, RETAB, RETAB_ALL_BLANKS, END_WITH_LINE_BREAK;
 
     /** A minus before 0x or 0b is no sign: vim reads a hexadecimal or binary number unsigned. */
     private static final Pattern numberPattern =
@@ -49,6 +49,8 @@ public enum TextConversion {
                     indent.character());
             case RETAB -> retabbedLines(text, false, indent.character());
             case RETAB_ALL_BLANKS -> retabbedLines(text, true, indent.character());
+            case END_WITH_LINE_BREAK -> lastLineBreakPattern.matcher(text).find() ? text :
+                    text + (text.contains("\r\n") ? "\r\n" : "\n");
             case UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13 -> {
                 StringBuilder converted = new StringBuilder();
                 text.codePoints()
@@ -73,7 +75,7 @@ public enum TextConversion {
                             codePoint;
             case INCREMENT_NUMBER, DECREMENT_NUMBER, INCREMENT_NUMBER_SEQUENCE,
                  DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT, RETAB,
-                 RETAB_ALL_BLANKS -> codePoint;
+                 RETAB_ALL_BLANKS, END_WITH_LINE_BREAK -> codePoint;
         };
     }
 

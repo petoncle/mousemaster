@@ -1558,6 +1558,23 @@ class EditSequenceTest {
         assertEquals(List.of("bb yy", "cc zz", "dd ww"), harness.appLines());
     }
 
+    @Test
+    void colonMMovesTheLinesOfTheRangeBelowTheLineAfterTheName() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys(colon + " m space +leftshift = -leftshift 1 enter wait-3000");
+        assertEquals(List.of("bb yy", "aa xx", "cc zz", "dd ww"), harness.appLines());
+        harness = open(fourLines, 2, 1);
+        harness.keys(colon + " m 0 enter wait-3000");
+        assertEquals(List.of("cc zz", "aa xx", "bb yy", "dd ww"), harness.appLines());
+        harness = open(fourLines, 0, 1);
+        harness.keys(colon + " . , +leftshift = -leftshift 1 m +leftshift 4 -leftshift enter wait-3000");
+        assertEquals(List.of("cc zz", "dd ww", "aa xx", "bb yy"), harness.appLines());
+        harness = open(fourLines, 2, 1);
+        harness.keys("+leftshift v -leftshift j " + colon + " m 0 enter wait-3000");
+        assertEquals(List.of("cc zz", "dd ww", "aa xx", "bb yy", ""), harness.appLines());
+    }
+
     /** Three of the four lines around the mark move, and its line has a copy. */
     @Test
     void aMarkStaysOnItsLineWhenMoreOfTheLinesAroundItMove() throws IOException {
@@ -1565,6 +1582,26 @@ class EditSequenceTest {
         harness.keys("m a y y j p wait-2000 +leftshift g -leftshift ' a wait-500");
         assertEquals(List.of("aa xx", "bb yy", "aa xx", "cc zz", "dd ww"), harness.appLines());
         assertEquals(middle(0, 0), harness.target());
+    }
+
+    @Test
+    void colonTCopiesTheLinesOfTheRangeBelowTheLineAfterTheName() throws IOException {
+        List<String> fourLines = List.of("aa xx", "  bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys(colon + " t . enter wait-3000");
+        assertEquals(List.of("aa xx", "aa xx", "  bb yy", "cc zz", "dd ww"), harness.appLines());
+        assertEquals(middle(1, 0), harness.target());
+        harness = open(fourLines, 0, 1);
+        harness.keys(colon + " . , +leftshift = -leftshift 1 t +leftshift 4 -leftshift enter wait-3000");
+        assertEquals(List.of("aa xx", "  bb yy", "cc zz", "dd ww", "aa xx", "  bb yy"),
+                harness.appLines());
+        assertEquals(middle(5, 2), harness.target());
+        harness = open(fourLines, 3, 1);
+        harness.keys(colon + " t 0 enter wait-3000");
+        assertEquals(List.of("dd ww", "aa xx", "  bb yy", "cc zz", "dd ww"), harness.appLines());
+        harness = open(fourLines, 3, 1);
+        harness.keys(colon + " t 1 enter wait-3000");
+        assertEquals(List.of("aa xx", "dd ww", "  bb yy", "cc zz", "dd ww"), harness.appLines());
     }
 
     @Test
