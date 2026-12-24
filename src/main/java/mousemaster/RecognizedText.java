@@ -1263,14 +1263,20 @@ public class RecognizedText {
     }
 
     /**
-     * The offset of all the words of this text in newText. Without an expectedOffset, which can be
-     * null, newText can be another text: the offset needs more of the words. Null without such an
-     * offset.
+     * The offset of the words of this text in newText. If enough of them are at expectedOffset,
+     * that is the offset, even if more of them moved, as the lines below a paste do. Without an
+     * expectedOffset (null), newText can be another text, and more of the words must agree. Null
+     * if no offset has enough of the words.
      */
     public Offset offsetOfAllWordsIn(RecognizedText newText, Rectangle area,
                                      Offset expectedOffset) {
         List<Word> words = lines.stream().flatMap(List::stream).toList();
-        return agreedOffset(words, newText.rectanglesByWordText(), area, expectedOffset,
+        Map<String, List<Rectangle>> newRectanglesByWordText = newText.rectanglesByWordText();
+        if (expectedOffset != null &&
+            offsetWordPercent(expectedOffset, words, newRectanglesByWordText, area) >=
+            minExpectedOffsetWordPercent)
+            return expectedOffset;
+        return agreedOffset(words, newRectanglesByWordText, area, expectedOffset,
                 expectedOffset == null ? minOtherTextOffsetWordPercent :
                         minAreaOffsetWordPercent, words.size() / 2d);
     }

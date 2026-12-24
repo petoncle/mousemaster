@@ -1558,6 +1558,15 @@ class EditSequenceTest {
         assertEquals(List.of("bb yy", "cc zz", "dd ww"), harness.appLines());
     }
 
+    /** Three of the four lines around the mark move, and its line has a copy. */
+    @Test
+    void aMarkStaysOnItsLineWhenMoreOfTheLinesAroundItMove() throws IOException {
+        MousemasterHarness harness = open(List.of("aa xx", "bb yy", "cc zz", "dd ww"), 0, 1);
+        harness.keys("m a y y j p wait-2000 +leftshift g -leftshift ' a wait-500");
+        assertEquals(List.of("aa xx", "bb yy", "aa xx", "cc zz", "dd ww"), harness.appLines());
+        assertEquals(middle(0, 0), harness.target());
+    }
+
     @Test
     void escapeInTheLineOfColonPutsTheTargetBack() throws IOException {
         List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
