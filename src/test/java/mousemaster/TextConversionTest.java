@@ -46,6 +46,17 @@ class TextConversionTest {
         assertNull(TextConversion.INCREMENT_NUMBER.convert("no number", 1, tab));
     }
 
+    /** As g Ctrl+A in a visual mode of vim: a line with no number takes no step. */
+    @Test
+    void aNumberSequenceAddsTheMultiplierOnceMoreOnEachLineWithANumber() {
+        assertEquals("a 1\na 2\nnone\na 3",
+                TextConversion.INCREMENT_NUMBER_SEQUENCE.convert("a 0\na 0\nnone\na 0", 1, tab));
+        assertEquals("a 3\na 6",
+                TextConversion.INCREMENT_NUMBER_SEQUENCE.convert("a 0\na 0", 3, tab));
+        assertEquals("a -1\na -2",
+                TextConversion.DECREMENT_NUMBER_SEQUENCE.convert("a 0\na 0", 1, tab));
+    }
+
     /** As Ctrl+A in a visual mode of vim. The line breaks of the copy of an app stay. */
     @Test
     void aNumberConversionChangesTheFirstNumberOfEachLine() {

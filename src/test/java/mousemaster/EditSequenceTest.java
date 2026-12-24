@@ -920,6 +920,21 @@ class EditSequenceTest {
         assertEquals(List.of("a 4 b 2", "no number", "c 6", "d -4 e"), harness.appLines());
     }
 
+    /** As in vim: a line with no number takes no step. */
+    @Test
+    void gCtrlAInAVisualModeAddsOneTwoThreeDownTheLines() throws IOException {
+        List<String> numberLines = List.of("item 0", "item 0", "no number", "item 0");
+        MousemasterHarness harness = open(numberLines, 0, 0);
+        harness.keys("+leftshift v -leftshift j j j g +leftctrl a -leftctrl wait-300");
+        assertEquals(List.of("item 1", "item 2", "no number", "item 3"), harness.appLines());
+        harness = open(numberLines, 0, 0);
+        harness.keys("+leftshift v -leftshift j 3 g +leftctrl a -leftctrl wait-1000");
+        assertEquals(List.of("item 3", "item 6", "no number", "item 0"), harness.appLines());
+        harness = open(numberLines, 0, 0);
+        harness.keys("+leftshift v -leftshift j g +leftctrl x -leftctrl wait-300");
+        assertEquals(List.of("item -1", "item -2", "no number", "item 0"), harness.appLines());
+    }
+
     @Test
     void uAndCapitalUInAVisualModeChangeTheCaseOfTheSelection() throws IOException {
         assertEquals("The QUICK brown fox", edited(lines, 0, 4, "v e +leftshift u -leftshift"));

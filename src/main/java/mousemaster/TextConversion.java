@@ -5,8 +5,9 @@ import java.util.regex.Pattern;
 
 public enum TextConversion {
 
-    UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13, INCREMENT_NUMBER, DECREMENT_NUMBER, JOIN,
-    JOIN_WITHOUT_SPACE, INDENT, UNINDENT;
+    UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13, INCREMENT_NUMBER, DECREMENT_NUMBER,
+    INCREMENT_NUMBER_SEQUENCE, DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT,
+    UNINDENT;
 
     /** A minus before 0x or 0b is no sign: vim reads a hexadecimal or binary number unsigned. */
     private static final Pattern numberPattern =
@@ -21,16 +22,19 @@ public enum TextConversion {
     private static final int tabColumnCount = 8;
 
     public boolean takesMultiplier() {
-        return this == INCREMENT_NUMBER || this == DECREMENT_NUMBER || this == INDENT ||
-               this == UNINDENT;
+        return this == INCREMENT_NUMBER || this == DECREMENT_NUMBER ||
+               this == INCREMENT_NUMBER_SEQUENCE || this == DECREMENT_NUMBER_SEQUENCE ||
+               this == INDENT || this == UNINDENT;
     }
 
     /** Null for a number conversion of a text with no number, or a join of one line. */
     public String convert(String text, int multiplier, Indent indent) {
         int count = Math.max(1, multiplier);
         return switch (this) {
-            case INCREMENT_NUMBER -> addToNumbers(text, count);
-            case DECREMENT_NUMBER -> addToNumbers(text, -count);
+            case INCREMENT_NUMBER -> addToNumbers(text, count, 0);
+            case DECREMENT_NUMBER -> addToNumbers(text, -count, 0);
+            case INCREMENT_NUMBER_SEQUENCE -> addToNumbers(text, count, count);
+            case DECREMENT_NUMBER_SEQUENCE -> addToNumbers(text, -count, -count);
             case JOIN -> joinedLines(text, true);
             case JOIN_WITHOUT_SPACE -> joinedLines(text, false);
             case INDENT -> indentedLines(text, count, indent);
@@ -57,8 +61,8 @@ public enum TextConversion {
                     codePoint >= 'A' && codePoint <= 'Z' ?
                             'A' + (codePoint - 'A' + latinLetterCount / 2) % latinLetterCount :
                             codePoint;
-            case INCREMENT_NUMBER, DECREMENT_NUMBER, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT ->
-                    codePoint;
+            case INCREMENT_NUMBER, DECREMENT_NUMBER, INCREMENT_NUMBER_SEQUENCE,
+                 DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT -> codePoint;
         };
     }
 
@@ -125,13 +129,15 @@ public enum TextConversion {
     }
 
     /** Null when no line has a number. */
-    private static String addToNumbers(String text, long amount) {
+    private static String addToNumbers(String text, long amount, long step) {
         String[] lines = text.split("\n", -1);
+        long lineAmount = amount;
         boolean changed = false;
         for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-            String newLine = addToNumber(lines[lineIndex], amount);
+            String newLine = addToNumber(lines[lineIndex], lineAmount);
             if (newLine != null) {
                 lines[lineIndex] = newLine;
+                lineAmount += step;
                 changed = true;
             }
         }

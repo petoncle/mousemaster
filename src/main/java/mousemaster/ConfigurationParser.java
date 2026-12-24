@@ -5462,6 +5462,12 @@ public class ConfigurationParser {
                     checkedRegisterName(propertyName, argument), TextConversion.INCREMENT_NUMBER);
             case "decrement-number" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.DECREMENT_NUMBER);
+            case "increment-number-sequence" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument),
+                    TextConversion.INCREMENT_NUMBER_SEQUENCE);
+            case "decrement-number-sequence" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument),
+                    TextConversion.DECREMENT_NUMBER_SEQUENCE);
             case "replace-matches" -> new ReplaceRegisterMatches(
                     checkedRegisterName(propertyName, argument), ReplacedMatches.ALL);
             case "replace-first-match-of-each-line" -> new ReplaceRegisterMatches(
@@ -6514,7 +6520,8 @@ public class ConfigurationParser {
                 "write", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",
                 "complete", "open", "uppercase", "lowercase", "toggle-case", "rot13",
-                "increment-number", "decrement-number", "join", "join-without-space", "indent",
+                "increment-number", "decrement-number", "increment-number-sequence",
+                "decrement-number-sequence", "join", "join-without-space", "indent",
                 "unindent", "replace-matches", "replace-first-match-of-each-line",
                 "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",

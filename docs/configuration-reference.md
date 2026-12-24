@@ -2749,6 +2749,8 @@ search-mode.field-range-enabled=false | _{shift} -> true
   [multiplier](#multiplier), or 1, to the first number of each line of the text, or subtract it.
   A number is decimal, or hexadecimal after `0x` and binary after `0b`. Its digits keep their
   count when it starts with a zero. Without a number, the command fails.
+- **`increment-number-sequence.<register>`**, **`decrement-number-sequence.<register>`**: The
+  same, but the n-th line with a number gets n times the multiplier, or n.
 - **`join.<register>`**, **`join-without-space.<register>`**: Make the lines of the text one
   line. A line break at the end of the text stays. `join` takes the blanks off the start of each
   line after the first, and puts one space before it. No space goes before an empty line or a

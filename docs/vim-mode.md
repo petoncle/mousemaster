@@ -505,6 +505,7 @@ spaces.
 | `p` or `P` | Replace the selection with the clipboard. Copied lines get lines of their own. The clipboard keeps its text. |
 | `U` / `u` / `~` / `g?` | Change the selection as `gU`, `gu`, `g~` and `g?` do. The `g` keys also work. |
 | `Ctrl+A` / `Ctrl+X` | Add 1 to / subtract 1 from the first number of each line of the selection. `3 Ctrl+A` adds 3. |
+| `g Ctrl+A` / `g Ctrl+X` | Add / subtract 1, 2, 3 and on, down the lines that have a number. `3 g Ctrl+A` adds 3, 6, 9. |
 | `J` / `gJ` | Join its lines, with / without spaces. |
 | `>` / `<` | Indent / unindent its lines. `3>` adds three indents. |
 
