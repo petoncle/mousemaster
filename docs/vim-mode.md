@@ -636,10 +636,17 @@ Fix any errors in the bar before saving. See [macro syntax](combo-reference.md#m
 cursor, as `.` does. Each cursor then stays where its edit leaves it. Example: put a cursor on two
 lines with `Q`, go to a third line, and type `A;` then `Esc`: each of the three lines ends with `;`.
 
+`Ctrl+N` selects the word at the target and searches it. Each next `Ctrl+N` puts a cursor on the
+selection and selects the next match. An edit of the selection then plays at each cursor on its
+match. Example: on `foo`, type `Ctrl+N` two times, then `c`, `bar` and `Esc`: the first two `foo`
+become `bar`. Then `Ctrl+L` and `.` change the next `foo`.
+
 | Keys | Action |
 |---|---|
 | `Q` | Put a cursor at the target, or take it away. |
 | `Q` in a visual mode | Put a cursor on each other line of the selection, at the column of the target. |
+| `Ctrl+N` | Select the word at the target and search it. Take the cursors away. |
+| `Ctrl+N` in a visual mode | Put a cursor on the selection and select the next match. When `Ctrl+N` did not make the selection, search the selection first. |
 | `Ctrl+L` | Take the cursors away. |
 | `gQ` | Put back the cursors that `Ctrl+L` took away. |
 
@@ -661,7 +668,7 @@ Press **Left Ctrl+Left Shift+T** and release the keys. Type a label to left-clic
 
 | Keys | Same as |
 |---|---|
-| `Ctrl+J`, `Ctrl+N`, `gj` / `Ctrl+P`, `gk` | `j` / `k` |
+| `Ctrl+J`, `gj` / `Ctrl+P`, `gk` | `j` / `k` |
 | `Ctrl+H` | `Backspace` |
 | `g0`, `g^`, `_` / `g$`, `g_` | `0` / `$` |
 | `gI` | `I` |

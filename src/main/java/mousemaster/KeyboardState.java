@@ -27,8 +27,8 @@ public class KeyboardState {
         return keyboardManager.recordingRegisterNames();
     }
 
-    public boolean registerPlayRunning() {
-        return keyboardManager.registerPlayRunning();
+    public String playingRegisterName() {
+        return keyboardManager.playingRegisterName();
     }
 
     public boolean registerPlayStopped() {

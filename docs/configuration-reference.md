@@ -2964,7 +2964,7 @@ wait as you made it. The default is `false`.
 **Playback** waits for you to release all keys. It also waits for scans before sending
 the next key. A recorded shortcut runs the binding active at playback time.
 
-Use `isrecording`, `is<register>recording`, `isplaying` and `isplaystopped` in
+Use `isrecording`, `is<register>recording`, `isplaying`, `is<register>playing` and `isplaystopped` in
 [conditions](combo-reference.md#built-in-virtual-keys). Each register records on its own: the
 [vim mode](vim-mode.md) records the last insert for `.` while a `q` recording runs.
 An [indicator](#text) can show `{recordingkey}` or `{playkey}` for per-key recordings,

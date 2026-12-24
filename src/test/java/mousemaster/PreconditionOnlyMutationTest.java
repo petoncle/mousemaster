@@ -144,8 +144,8 @@ class PreconditionOnlyMutationTest {
             }
 
             @Override
-            public boolean registerPlayRunning() {
-                return false;
+            public String playingRegisterName() {
+                return null;
             }
 
             @Override
@@ -306,6 +306,23 @@ class PreconditionOnlyMutationTest {
         setIdling(true);
         assertEquals(1, notifiedModes.size());
         assertTrue(notifiedModes.getFirst().indicator().renderAsCursor());
+    }
+
+    /** A macro that releases a key and presses it again makes two changes, even while the
+     *  notification waits: ~vimranging #vimranging starts the range again. */
+    @Test
+    void aChangeThatTakesTheModeBackStillNotifiesTheModeBetween() {
+        load("idle-mode.indicator.render-as-cursor=false | _{leftshift} -> true");
+        Instant now = Instant.now();
+        comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.leftshift));
+        notifiedModes.clear();
+
+        comboWatcher.suspendMutatedModeNotification();
+        comboWatcher.keyEvent(new KeyEvent.ReleaseKeyEvent(now, Key.leftshift));
+        comboWatcher.keyEvent(new KeyEvent.PressKeyEvent(now, Key.leftshift));
+        comboWatcher.resumeMutatedModeNotification();
+        assertEquals(List.of(false, true),
+                notifiedModes.stream().map(mode -> mode.indicator().renderAsCursor()).toList());
     }
 
     /** A key precondition is refreshed declaratively too, so the key events that neither

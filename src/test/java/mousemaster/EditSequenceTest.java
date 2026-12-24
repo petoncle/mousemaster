@@ -1765,6 +1765,45 @@ class EditSequenceTest {
         }
     }
 
+    @Test
+    void ctrlNPutsACursorOnEachMatchAndAChangeOfTheSelectionPlaysOnEach() throws IOException {
+        MousemasterHarness harness = open(List.of("foo a", "b foo", "foo c", "foo d"), 0, 1);
+        harness.keys("+leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
+                     + "+leftctrl n -leftctrl wait-200");
+        assertEquals(2, cursorBoxes(harness).size());
+        harness.keys("c b a r esc wait-6000");
+        assertEquals(List.of("bar a", "b bar", "bar c", "foo d"), harness.appLines());
+        harness.keys(". wait-3000");
+        assertEquals(List.of("bar a", "b bar", "bar c", "bar d"), harness.appLines());
+    }
+
+    @Test
+    void dotChangesTheNextMatchAfterAChangeOfACtrlNSelection() throws IOException {
+        MousemasterHarness harness =
+                open(List.of("foo a", "foo b", "foo c", "foo d", "foo e"), 0, 1);
+        harness.keys("+leftctrl n -leftctrl c b a r esc wait-300 2 . wait-3000");
+        assertEquals(List.of("bar a", "bar b", "bar c", "foo d", "foo e"), harness.appLines());
+    }
+
+    @Test
+    void ctrlNInAVisualModeSearchesTheSelection() throws IOException {
+        MousemasterHarness harness = open(List.of("xa b1", "a b2", "a b3"), 0, 1);
+        harness.keys("v l l +leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
+                     + "c Z esc wait-6000");
+        assertEquals(List.of("xZ1", "Z2", "Z3"), harness.appLines());
+    }
+
+    @Test
+    void aPlayOfARecordingWithCtrlNPutsCursors() throws IOException {
+        MousemasterHarness harness =
+                open(List.of("foo a", "foo b", "bar c", "bar d"), 0, 1);
+        harness.keys("q a +leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
+                     + "c X esc wait-6000 q");
+        assertEquals(List.of("X a", "X b", "bar c", "bar d"), harness.appLines());
+        harness.keys("+leftshift g -leftshift k +leftshift 2 -leftshift a wait-8000");
+        assertEquals(List.of("X a", "X b", "X c", "X d"), harness.appLines());
+    }
+
     private static List<Rectangle> cursorBoxes(MousemasterHarness harness) {
         return harness.drawnRectanglesByArea().entrySet().stream()
                 .filter(entry -> entry.getKey().size().source() == AreaSizeSource.SAVED_POSITIONS)

@@ -339,6 +339,17 @@ class RecordingWaitTest {
     }
 
     @Test
+    void theKeyOfARegisterIsPressedWhileItPlays() throws IOException {
+        MousemasterHarness harness = open("macro-register.text=x wait-400 y",
+                "test-mode.macro.playingx=_{ismacroregisterplaying} +f24 -> +x -x");
+        Key playingKey = BuiltInVirtualKey.registerIsPlayingKey("macro-register");
+        harness.keys("f20 f23 wait-100");
+        assertTrue(harness.pressedKeys().contains(playingKey));
+        harness.keys("wait-600");
+        assertFalse(harness.pressedKeys().contains(playingKey));
+    }
+
+    @Test
     void aKeyThatAPlaySendsWaitsWhileAMacroSettles() throws IOException {
         MousemasterHarness harness = open("macro-register.text=f15 x",
                 "test-mode.macro.switch=+f15 -> settle-200 @to.other-mode",

@@ -189,8 +189,8 @@ public class PositionHistoryTest {
                         }
 
                         @Override
-                        public boolean registerPlayRunning() {
-                            return false;
+                        public String playingRegisterName() {
+                            return null;
                         }
 
                         @Override

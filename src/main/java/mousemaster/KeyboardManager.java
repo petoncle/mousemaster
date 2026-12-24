@@ -62,7 +62,7 @@ public class KeyboardManager implements ClipboardListener {
     private boolean handlingKeyEvent;
 
     /** key is the key of the text of the register, with combo-completing-key. */
-    private record RegisterPlay(ResolvedMacro macro, Key key, int count) {
+    private record RegisterPlay(String registerName, ResolvedMacro macro, Key key, int count) {
     }
 
     /**
@@ -446,8 +446,9 @@ public class KeyboardManager implements ClipboardListener {
                         e.getMessage());
             return;
         }
-        pendingRegisterPlay = new RegisterPlay(macro.resolve(new AliasResolution(Map.of())),
-                comboCompletingKey, Math.max(1, multiplier));
+        pendingRegisterPlay = new RegisterPlay(registerName,
+                macro.resolve(new AliasResolution(Map.of())), comboCompletingKey,
+                Math.max(1, multiplier));
     }
 
     public void typeRegister(String registerName, KeyEvent comboCompletingKeyEvent,
@@ -463,8 +464,9 @@ public class KeyboardManager implements ClipboardListener {
                         ": no key of the keyboard layout types one of its characters");
             return;
         }
-        pendingRegisterPlay = new RegisterPlay(macro.resolve(new AliasResolution(Map.of())),
-                comboCompletingKey, Math.max(1, multiplier));
+        pendingRegisterPlay = new RegisterPlay(registerName,
+                macro.resolve(new AliasResolution(Map.of())), comboCompletingKey,
+                Math.max(1, multiplier));
     }
 
     private void submitPendingRegisterPlay() {
@@ -488,6 +490,11 @@ public class KeyboardManager implements ClipboardListener {
     public boolean registerPlayRunning() {
         return submittedRegisterPlay != null &&
                macroPlayer.playing(submittedRegisterPlay.macro());
+    }
+
+    /** Null when no play of a register runs. */
+    public String playingRegisterName() {
+        return registerPlayRunning() ? submittedRegisterPlay.registerName() : null;
     }
 
     public Key registerPlayKey() {

@@ -162,8 +162,8 @@ class MotionSequenceTest {
     }
 
     @Test
-    void ctrlJAndCtrlNGoDownAndCtrlPGoesUp() throws IOException {
-        assertEquals(middle(prose, 3, 27), targetAfter(prose, 1, 27, "+leftctrl j n -leftctrl"));
+    void ctrlJGoesDownAndCtrlPGoesUp() throws IOException {
+        assertEquals(middle(prose, 3, 27), targetAfter(prose, 1, 27, "+leftctrl j j -leftctrl"));
         assertEquals(middle(prose, 1, 27), targetAfter(prose, 3, 27, "+leftctrl p p -leftctrl"));
     }
 

@@ -62,6 +62,7 @@ public class ComboWatcher {
     private Mode baseMode;
     private Mode leavingMode;
     private Mode mutatedMode;
+    private Mode notifiedMutatedMode;
     private record ActiveModeMutation(Object newPropertyValue, Combo combo) {}
     private final Map<ModePropertyPath, ActiveModeMutation> activeMutations = new LinkedHashMap<>();
     private final Set<String> activeVariables;
@@ -71,6 +72,7 @@ public class ComboWatcher {
     private Instant endedWaitBeginTime;
     private boolean currentModeUsesARunningAnimation;
     private Set<String> registerNamesWithRecordingKeyPressed = Set.of();
+    private String registerNameWithPlayingKeyPressed;
     private final Set<Key> virtualKeys;
     private final Map<Key, ScreenFilter> screenFilterByKey = new HashMap<>();
     private final Set<Key> builtInVirtualKeys;
@@ -376,7 +378,17 @@ public class ComboWatcher {
         // the play ended, or that a key stopped it.
         setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAY_STOPPED,
                 keyboardState.registerPlayStopped());
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
+        String playingRegisterName = keyboardState.playingRegisterName();
+        if (registerNameWithPlayingKeyPressed != null &&
+            !registerNameWithPlayingKeyPressed.equals(playingRegisterName))
+            setVirtualKeyPressed(
+                    BuiltInVirtualKey.registerIsPlayingKey(registerNameWithPlayingKeyPressed),
+                    false);
+        if (playingRegisterName != null)
+            setVirtualKeyPressed(BuiltInVirtualKey.registerIsPlayingKey(playingRegisterName),
+                    true);
+        registerNameWithPlayingKeyPressed = playingRegisterName;
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, playingRegisterName != null);
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MACRO_RUNNING, commandRunner.macroRunning());
         Set<String> recordingRegisterNames = Set.copyOf(keyboardState.recordingRegisterNames());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RECORDING, !recordingRegisterNames.isEmpty());
@@ -437,8 +449,7 @@ public class ComboWatcher {
         if (!mutatedModeNotificationPending)
             return;
         mutatedModeNotificationPending = false;
-        for (ModeListener listener : modeListeners)
-            listener.modeChanged(mutatedMode);
+        notifyModeListeners(mutatedMode);
     }
 
     /** Presses the screen filter keys the active screen matches and releases the others. */
@@ -1781,7 +1792,7 @@ public class ComboWatcher {
             boolean modeChanged = !mutatedMode.equals(previousMutatedMode);
             long t2 = System.nanoTime();
             if (modeChanged)
-                notifyMutatedMode();
+                notifyMutatedMode(previousMutatedMode);
             long t3 = System.nanoTime();
             long rebuildMs = (t1 - t0) / 1_000_000;
             long equalsMs = (t2 - t1) / 1_000_000;
@@ -2310,6 +2321,7 @@ public class ComboWatcher {
         baseMode = newMode;
         activeMutations.entrySet().removeIf(entry -> !mutates(newMode, entry.getKey(),
                 entry.getValue()));
+        Mode previousMutatedMode = mutatedMode;
         rebuildMutatedMode();
         currentModePressedPreconditionKeys =
                 pressedPreconditionKeysByModeName.getOrDefault(newMode.name(), Set.of());
@@ -2319,7 +2331,7 @@ public class ComboWatcher {
                 newMode.name(), new ComboMap(Map.of()));
         computePreconditionOnlyByPropertyPath();
         if (!refreshPreconditionOnlyMutations(activeApp))
-            notifyMutatedMode();
+            notifyMutatedMode(previousMutatedMode);
         leadingWaitBeginTimeByCombo.clear();
         // The preparation survives the mode change, so only the leading waits restart.
         combosBlockedFromRerunningCommand.removeIf(
@@ -2568,7 +2580,7 @@ public class ComboWatcher {
         rebuildMutatedMode();
         boolean notified = !mutatedMode.equals(previousMutatedMode);
         if (notified)
-            notifyMutatedMode();
+            notifyMutatedMode(previousMutatedMode);
         return notified;
     }
 
@@ -2636,13 +2648,27 @@ public class ComboWatcher {
                 "timelineByPropertyPath", Map.copyOf(timelineByPropertyPath));
     }
 
-    private void notifyMutatedMode() {
-        if (mutatedModeNotificationSuspensionCount > 0) {
-            mutatedModeNotificationPending = true;
+    /**
+     * The listeners get the mode once, when the macro ends.
+     * Example: range-enabled is on while a key is pressed. A macro releases the key, then presses
+     * it again. When the macro ends, range-enabled is on, as before. The listeners see no change.
+     * Thus, when a change gives back the mode of the listeners, they first get the mode before
+     * that change: range-enabled off.
+     */
+    private void notifyMutatedMode(Mode previousMutatedMode) {
+        if (mutatedModeNotificationSuspensionCount == 0) {
+            notifyModeListeners(mutatedMode);
             return;
         }
+        if (mutatedModeNotificationPending && mutatedMode.equals(notifiedMutatedMode))
+            notifyModeListeners(previousMutatedMode);
+        mutatedModeNotificationPending = true;
+    }
+
+    private void notifyModeListeners(Mode mode) {
+        notifiedMutatedMode = mode;
         for (ModeListener listener : modeListeners)
-            listener.modeChanged(mutatedMode);
+            listener.modeChanged(mode);
     }
 
     private void notifyCombosRan() {

@@ -497,11 +497,15 @@ public class ConfigurationParser {
         Set<String> positionHistoryNames = historyNames.stream()
                 .filter(ConfigurationParser::isPositionHistoryName)
                 .collect(Collectors.toSet());
-        Set<String> historyAndRegisterKeyNames = Stream.concat(
+        Set<String> historyAndRegisterKeyNames = Stream.of(
                 historyNames.stream().map(BuiltInVirtualKey::historyIsEmptyKey),
-                parseRecordingRegisterNames(properties).stream()
-                        .map(BuiltInVirtualKey::registerIsRecordingKey))
-                .map(Key::name).collect(Collectors.toSet());
+                parseRegisterNames(properties, "start-recording").stream()
+                        .map(BuiltInVirtualKey::registerIsRecordingKey),
+                parseRegisterNames(properties, "play").stream()
+                        .map(BuiltInVirtualKey::registerIsPlayingKey),
+                parseRegisterNames(properties, "type").stream()
+                        .map(BuiltInVirtualKey::registerIsPlayingKey))
+                .flatMap(keys -> keys).map(Key::name).collect(Collectors.toSet());
         DeclaredVirtualKeyNames declaredVirtualKeyNames =
                 parseDeclaredVirtualKeyNames(properties, animationConfigurationByName.keySet(),
                         historyAndRegisterKeyNames);
@@ -2900,9 +2904,10 @@ public class ConfigurationParser {
         return historyNames;
     }
 
-    static Set<String> parseRecordingRegisterNames(List<String> properties) {
+    /** The register of each commandName.<register> command, as start-recording.macro-register. */
+    static Set<String> parseRegisterNames(List<String> properties, String commandName) {
         Pattern commandPattern = Pattern.compile(
-                "(?:^[^.=]+-mode\\.|@)start-recording\\.([^.=\\s]+)(?=[=\\s]|$)");
+                "(?:^[^.=]+-mode\\.|@)" + commandName + "\\.([^.=\\s]+)(?=[=\\s]|$)");
         Set<String> registerNames = new HashSet<>();
         for (String line : properties) {
             Matcher commandMatcher = commandPattern.matcher(line);
