@@ -134,10 +134,15 @@ public class KeyboardManager implements ClipboardListener {
     private static final class RunningRecording {
 
         private final Recording recording;
+        private final int count;
+        private final List<ResolvedMacro> startingMacros;
         private ScreenSettle screenSettle;
 
-        private RunningRecording(Recording recording, Instant now) {
+        private RunningRecording(Recording recording, int count,
+                                 List<ResolvedMacro> startingMacros, Instant now) {
             this.recording = recording;
+            this.count = count;
+            this.startingMacros = startingMacros;
             screenSettle = new ScreenSettle(null, now, Duration.ZERO);
         }
 
@@ -386,13 +391,14 @@ public class KeyboardManager implements ClipboardListener {
         return recordingKey;
     }
 
-    public void startRecording(String registerName, KeyEvent comboCompletingKeyEvent) {
+    public void startRecording(String registerName, KeyEvent comboCompletingKeyEvent,
+                               int multiplier) {
         stopRecording(registerName);
         runningRecordingByRegisterName.put(registerName, new RunningRecording(
                 new Recording(registerName,
                         comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
                         comboWatcher.getMutatedMode().keepIdleWaitsInRecording()),
-                clock.now()));
+                Math.max(1, multiplier), macroPlayer.startingMacros(), clock.now()));
     }
 
     public void stopRecording(String registerName) {
@@ -401,6 +407,9 @@ public class KeyboardManager implements ClipboardListener {
             return;
         hintManager.setRegisterText(registerName, runningRecording.recording.comboCompletingKey(),
                 runningRecording.recording.text());
+        for (int run = 1; run < runningRecording.count; run++)
+            for (KeyEvent keyEvent : runningRecording.recording.keyEvents(clock.now()))
+                replayKeyEvent(keyEvent, true);
     }
 
     public void cancelRecording(String registerName) {
@@ -468,8 +477,25 @@ public class KeyboardManager implements ClipboardListener {
 
     /** A key event of a macro runs as a key event of the keyboard. The macro gave the OS its
      *  moves before this one. */
-    public void macroKeyEvent(KeyEvent keyEvent) {
+    public void macroKeyEvent(KeyEvent keyEvent, ResolvedMacro macro) {
+        List<RunningRecording> recordingsBeforeKeyEvent = recordingsStartedBy(macro);
         replayKeyEvent(keyEvent, false);
+        recordKeyEvent(recordingsBeforeKeyEvent, keyEvent);
+    }
+
+    public void macroKeyEventForOs(KeyEvent keyEvent, ResolvedMacro macro) {
+        recordKeyEvent(recordingsStartedBy(macro), keyEvent);
+    }
+
+    private List<RunningRecording> recordingsStartedBy(ResolvedMacro macro) {
+        return runningRecordingByRegisterName.values()
+                                             .stream()
+                                             .filter(runningRecording ->
+                                                     runningRecording.startingMacros
+                                                             .stream()
+                                                             .anyMatch(startingMacro ->
+                                                                     startingMacro == macro))
+                                             .toList();
     }
 
     private void replayKeyEvent(KeyEvent keyEvent, boolean waitsForMacroMovesToOs) {

@@ -120,7 +120,8 @@ public class CommandRunner {
                command instanceof NudgeHotspotsLeft || command instanceof NudgeHotspotsRight ||
                command instanceof NudgeWheelUp || command instanceof NudgeWheelDown ||
                command instanceof NudgeWheelLeft || command instanceof NudgeWheelRight ||
-               command instanceof PlayRegister || command instanceof ReplayRegister;
+               command instanceof StartRecording || command instanceof PlayRegister ||
+               command instanceof ReplayRegister;
     }
 
     public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
@@ -374,7 +375,7 @@ public class CommandRunner {
                     hintManager.saveRegister(saveRegister.registerName(), platform);
             case StartRecording startRecording ->
                     keyboardManager.startRecording(startRecording.registerName(),
-                            comboCompletingKeyEvent);
+                            comboCompletingKeyEvent, multiplier);
             case StopRecording stopRecording ->
                     keyboardManager.stopRecording(stopRecording.registerName());
             case CancelRecording cancelRecording ->

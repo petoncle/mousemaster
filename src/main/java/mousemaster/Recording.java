@@ -1,11 +1,15 @@
 package mousemaster;
 
+import mousemaster.KeyEvent.PressKeyEvent;
+import mousemaster.KeyEvent.ReleaseKeyEvent;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.SequencedSet;
+import java.util.stream.Stream;
 
 final class Recording {
 
@@ -95,6 +99,19 @@ final class Recording {
 
     boolean empty() {
         return lastKeyEventTime == null;
+    }
+
+    List<KeyEvent> keyEvents(Instant time) {
+        List<KeyEvent> keyEvents = new ArrayList<>();
+        Stream.concat(parallels.stream().flatMap(parallel -> parallel.moves().stream()),
+                      moves.stream())
+              .map(KeyMacroMove.class::cast)
+              .forEach(move -> keyEvents.add(move.press() ?
+                      new PressKeyEvent(time, move.keyOrAlias().key()) :
+                      new ReleaseKeyEvent(time, move.keyOrAlias().key())));
+        for (Key key : pressedKeys.reversed())
+            keyEvents.add(new ReleaseKeyEvent(time, key));
+        return keyEvents;
     }
 
     String text() {

@@ -438,7 +438,8 @@ the app’s own keys. The app decides where the click places its text cursor.
 | `o` / `O` | On a new line below / above this line. |
 | `gi` | Where the text cursor of the app is, with no click. |
 
-A count before these keys has no effect.
+A count types the text that many times: `3ixy` then `Esc` gives `xyxyxy`, and `3o` opens three
+lines with the text.
 
 In `INSERT`, type directly in the app.
 `Ctrl+H` deletes the previous character, `Ctrl+W` the previous word and `Ctrl+U` back to the line start.
@@ -469,11 +470,11 @@ cuts its own text, so the clipboard gets the exact text of the app. `p` pastes i
 
 | Keys | What happens |
 |---|---|
-| `r` then a key | The key replaces the target character. Hold `Shift` for a capital letter. |
+| `r` then a key | The key replaces the target character. Hold `Shift` for a capital letter. `3rx` replaces three characters. |
 | `]` then `Space` / `[` then `Space` | Add an empty line below / above. |
 | `]` then `e` / `[` then `e` | Move the line below the next line / above the line before. The clipboard gets the cut line. |
 
-A count before `r`, `]e` or `[e` has no effect.
+A count before `]e` or `[e` has no effect.
 
 ### Join, indent and change the case
 

@@ -30,6 +30,7 @@ public class MacroPlayer {
     private SubmittedMacro macroSendingToOs;
     private final List<SubmittedMacro> macrosSendingNothingToOs = new ArrayList<>();
     private int mousemasterKeyEventDepth;
+    private SubmittedMacro macroOfRunningMove;
     private final Set<Macro> playingMacros = new HashSet<>();
     private final Set<Key> keysPressedByMacro = new HashSet<>();
     /**
@@ -94,14 +95,17 @@ public class MacroPlayer {
         private WaitCapture firstSettleCapture;
         private ScreenSettle screenSettle;
         private final boolean firstPlayStartedByMacro;
+        private final SubmittedMacro startedBy;
 
         private SubmittedMacro(ResolvedMacro macro, KeyEvent comboCompletingKeyEvent,
-                               Instant waitEndTime, boolean firstPlayStartedByMacro) {
+                               Instant waitEndTime, boolean firstPlayStartedByMacro,
+                               SubmittedMacro startedBy) {
             this.macro = macro;
             this.comboCompletingKeyEvent = comboCompletingKeyEvent;
             this.waitEndTime = waitEndTime;
             waitCheckTime = waitEndTime;
             this.firstPlayStartedByMacro = firstPlayStartedByMacro;
+            this.startedBy = startedBy;
         }
 
         public ResolvedMacroParallel currentParallel() {
@@ -125,7 +129,7 @@ public class MacroPlayer {
         List<SubmittedMacro> plays = new ArrayList<>();
         for (int playIndex = 0; playIndex < playCount; playIndex++)
             plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent, clock.now(),
-                    mousemasterKeyEventDepth > 0 && playIndex == 0));
+                    mousemasterKeyEventDepth > 0 && playIndex == 0, macroOfRunningMove));
         if (!sendsToOs(macro)) {
             macrosSendingNothingToOs.removeIf(
                     submittedMacro -> submittedMacro.macro.macro().equals(macro.macro()));
@@ -332,7 +336,7 @@ public class MacroPlayer {
         macroSendingToOs = null;
         clearKeysPressedByMacro();
         for (Key key : stoppedMacroKeys)
-            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
+            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key), null);
     }
 
     /** A macro stops as stop.macros stops it, and the other macros continue: when its command
@@ -348,7 +352,7 @@ public class MacroPlayer {
         startNextPlay(submittedMacro, clock.now());
         sendDeferredKeyEventsForOs(submittedMacro);
         for (Key key : List.copyOf(submittedMacro.mousemasterPressedKeys))
-            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key));
+            playMousemasterKeyEvent(new ReleaseKeyEvent(clock.now(), key), submittedMacro);
     }
 
     private void releaseKeysPressedByMacro() {
@@ -369,17 +373,29 @@ public class MacroPlayer {
     }
 
     /** The OS cannot get a virtual key. */
-    private void playMousemasterKeyEvent(KeyEvent keyEvent) {
+    private void playMousemasterKeyEvent(KeyEvent keyEvent, SubmittedMacro submittedMacro) {
         mousemasterKeyEventDepth++;
+        SubmittedMacro previousMacroOfRunningMove = macroOfRunningMove;
+        macroOfRunningMove = submittedMacro;
         try {
             if (comboWatcher.isVirtualKey(keyEvent.key()))
                 comboWatcher.keyEvent(keyEvent);
             else
-                keyboardManager.macroKeyEvent(keyEvent);
+                keyboardManager.macroKeyEvent(keyEvent,
+                        submittedMacro == null ? null : submittedMacro.macro);
         }
         finally {
             mousemasterKeyEventDepth--;
+            macroOfRunningMove = previousMacroOfRunningMove;
         }
+    }
+
+    public List<ResolvedMacro> startingMacros() {
+        List<ResolvedMacro> startingMacros = new ArrayList<>();
+        for (SubmittedMacro submittedMacro = macroOfRunningMove; submittedMacro != null;
+             submittedMacro = submittedMacro.startedBy)
+            startingMacros.add(submittedMacro.macro);
+        return startingMacros;
     }
 
     public void keyPressedNotEaten(Key key) {
@@ -722,8 +738,12 @@ public class MacroPlayer {
                         osMoves.clear();
                         osMovesSent = true;
                     }
-                    if (!comboWatcher.runMacroCommand(commandMove.command(),
-                            submittedMacro.comboCompletingKeyEvent, time))
+                    SubmittedMacro previousMacroOfRunningMove = macroOfRunningMove;
+                    macroOfRunningMove = submittedMacro;
+                    boolean commandFailed = !comboWatcher.runMacroCommand(commandMove.command(),
+                            submittedMacro.comboCompletingKeyEvent, time);
+                    macroOfRunningMove = previousMacroOfRunningMove;
+                    if (commandFailed)
                         stop(submittedMacro);
                     else if (commandsRunning()) {
                         submittedMacro.waitingForCommands = true;
@@ -732,7 +752,11 @@ public class MacroPlayer {
                     }
                 }
                 case ResolvedKeyMacroMove keyMove -> {
+                    KeyEvent event = keyMove.press()
+                            ? new PressKeyEvent(time, keyMove.key())
+                            : new ReleaseKeyEvent(time, keyMove.key());
                     if (keyMove.destination() == MacroMoveDestination.OS) {
+                        keyboardManager.macroKeyEventForOs(event, submittedMacro.macro);
                         // Scenarios for macro press/release vs user press/release:
                         // 1. user-press-eaten, macro-press, user-release(not eat), macro-release(noop)
                         // 2. user-press-eaten, macro-press, macro-release, user-release(eat)
@@ -798,15 +822,12 @@ public class MacroPlayer {
                             osMoves.clear();
                             osMovesSent = true;
                         }
-                        KeyEvent event = keyMove.press()
-                                ? new PressKeyEvent(time, keyMove.key())
-                                : new ReleaseKeyEvent(time, keyMove.key());
-                        playMousemasterKeyEvent(event);
+                        playMousemasterKeyEvent(event, submittedMacro);
                         // A press that stops its macro is released once it is processed.
                         if (stopped(submittedMacro)) {
                             if (keyMove.press())
                                 playMousemasterKeyEvent(
-                                        new ReleaseKeyEvent(time, keyMove.key()));
+                                        new ReleaseKeyEvent(time, keyMove.key()), submittedMacro);
                             return;
                         }
                         if (keyMove.press())

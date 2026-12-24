@@ -1493,7 +1493,7 @@ class MotionSequenceTest {
         MousemasterHarness harness = openOnLayout("fr-azerty", List.of("La fete est la."));
         harness.keys("r ^");
         assertEquals("vim-replace-character-mode", harness.modeName());
-        harness.keys("e");
+        harness.keys("e wait-300");
         assertEquals("vim-mode", harness.modeName());
     }
 

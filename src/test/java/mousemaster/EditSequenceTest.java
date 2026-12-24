@@ -59,6 +59,98 @@ class EditSequenceTest {
         assertEquals("The xyquick brown fox", harness.appLines().getFirst());
     }
 
+    /** As in vim: the target goes to the last character. */
+    @Test
+    void aCountBeforeAnInsertTypesTheTextThatManyTimes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("3 i x y esc wait-1000");
+        assertEquals("The xyxyxyquick brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 9), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("The quickxyxy brown fox", edited(lines, 0, 8, "2 a x y esc wait-1000"));
+        assertEquals("The quick brown foxzzz", edited(lines, 0, 4, "3 +leftshift a -leftshift z esc wait-1000"));
+        assertEquals("zzzThe quick brown fox", edited(lines, 0, 4, "3 +leftshift i -leftshift z esc wait-1000"));
+        assertEquals("The zzzquick brown fox",
+                edited(lines, 0, 4, "i esc wait-300 3 g i z esc wait-1000"));
+    }
+
+    @Test
+    void aLargeCountTypesItsCopiesAtOnce() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("8 0 i x esc wait-1000");
+        assertEquals("The " + "x".repeat(80) + "quick brown fox", harness.appLines().getFirst());
+    }
+
+    /** o and O open a line before each copy, as in vim. */
+    @Test
+    void aCountBeforeOOpensThatManyLines() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("3 o x y esc wait-1500");
+        assertEquals(List.of("The quick brown fox", "xy", "xy", "xy", "jumps over the dog"),
+                harness.appLines());
+        harness = open(lines, 1, 4);
+        harness.keys("2 +leftshift o -leftshift x esc wait-1500");
+        assertEquals(List.of("The quick brown fox", "x", "x", "jumps over the dog"),
+                harness.appLines());
+    }
+
+    @Test
+    void theCopiesOfAnInsertWaitForTheKeysOfCtrlH() throws IOException {
+        assertEquals("The yyyquick brown fox",
+                edited(lines, 0, 4, "3 i x +leftctrl h -leftctrl y esc wait-1000"));
+    }
+
+    @Test
+    void aShiftHeldAtEscapeIsInTheCopies() throws IOException {
+        assertEquals("The XXXquick brown fox",
+                edited(lines, 0, 4, "3 i +leftshift x esc -leftshift wait-1000"));
+    }
+
+    @Test
+    void aCountBeforeAnInsertWithNoTextChangesNothing() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i a b esc wait-1000 w 3 i esc wait-1000");
+        assertEquals("The abquick brown fox", harness.appLines().getFirst());
+    }
+
+    @Test
+    void periodRepeatsAnInsertWithItsCount() throws IOException {
+        MousemasterHarness harness = open(lines, 1, 6);
+        harness.keys("2 i x y esc wait-1000 w wait-300 . wait-1500");
+        assertEquals("jumps xyxyover xyxythe dog", harness.appLines().get(1));
+    }
+
+    @Test
+    void aCountBeforeThePeriodRepeatsAnInsertWithItsCountThatManyTimes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("2 i x esc wait-1000 j 2 . wait-2000");
+        assertEquals("jumpsxxxx over the dog", harness.appLines().get(1));
+    }
+
+    @Test
+    void aMacroRecordingWithAnInsertWithACountTypesTheTextThatManyTimes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("q a 2 i x esc wait-1000 l q j +leftshift 2 -leftshift a wait-2000");
+        assertEquals("The xxquick brown fox", harness.appLines().get(0));
+        assertEquals("jumps xxover the dog", harness.appLines().get(1));
+        assertEquals(middle(1, 8), harness.target());
+    }
+
+    @Test
+    void theKeysOfAPutAfterItsKeyIsReleasedStayOutOfTheNextEdit() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setClipboardText("xy");
+        harness.keys("p wait-1500 x wait-1500");
+        assertEquals("x", harness.registerText("vim-edit-register", null));
+    }
+
+    @Test
+    void aCountBeforeQIsNotACountOfTheRecording() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("3 q a x q wait-1000");
+        assertEquals("The uick brown fox", harness.appLines().getFirst());
+    }
+
     /** The left edge of the cell of the character: between it and the character before it. */
     @Test
     void iClicksBeforeTheCharacterOfTheTarget() throws IOException {
@@ -71,12 +163,11 @@ class EditSequenceTest {
     }
 
     @Test
-    void theKeysOfAComeFiftyMillisecondsAfterItsClick() throws IOException {
+    void aKeyTypedRightAfterCapitalIGoesAfterTheKeysOfCapitalI() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
-        harness.keys("a wait-30");
-        assertFalse(harness.appKeyPresses().contains(Key.ofName("rightarrow")));
-        harness.keys("wait-40");
-        assertTrue(harness.appKeyPresses().contains(Key.ofName("rightarrow")));
+        harness.keys("+leftshift i -leftshift z");
+        harness.keys("wait-200");
+        assertEquals("zThe quick brown fox", harness.appLines().getFirst());
     }
 
     /** j moves only the target: the caret of the app stays after the y. */
@@ -260,7 +351,7 @@ class EditSequenceTest {
     }
 
     @Test
-    void aKeyTypedRightAfterAGoesAfterTheKeysOfA() throws IOException {
+    void aKeyTypedRightAfterAGoesAfterItsClick() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("a x");
         harness.keys("wait-100");
@@ -693,6 +784,22 @@ class EditSequenceTest {
         assertEquals("The Xuick brown fox", edited(lines, 0, 4, "r +leftshift x -leftshift"));
         assertEquals(lines.getFirst(), edited(lines, 0, 4, "r esc"));
         assertEquals("The zquick brown fox", edited(lines, 0, 4, "r esc g i z esc"));
+    }
+
+    /** As in vim: the cursor goes to the last of the replaced characters. */
+    @Test
+    void aCountBeforeRReplacesThatManyCharacters() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("3 r x wait-1000");
+        assertEquals("The xxxck brown fox", harness.appLines().getFirst());
+        assertEquals(middle(0, 6), harness.target());
+        assertEquals("vim-mode", harness.modeName());
+        assertEquals("The XXXck brown fox",
+                edited(lines, 0, 4, "3 r +leftshift x -leftshift wait-1000"));
+        assertEquals("The zquick brown fox", edited(lines, 0, 4, "3 r esc i z esc"));
+        harness = open(lines, 0, 4);
+        harness.keys("2 r x wait-1000 w . wait-1000");
+        assertEquals("The xxick xxown fox", harness.appLines().getFirst());
     }
 
     @Test
@@ -1292,13 +1399,12 @@ class EditSequenceTest {
         assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
     }
 
-    /** vim types the text three times at Escape. Here the count goes: one click, one text. */
     @Test
     void aCountBeforeAnInsertKeyClicksOneTime() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("3 i x wait-100 esc wait-300 j");
         assertEquals(List.of(new Point(40, 10), new Point(40, 10)), harness.leftButtonPoints());
-        assertEquals("The xquick brown fox", harness.appLines().getFirst());
+        assertEquals("The xxxquick brown fox", harness.appLines().getFirst());
     }
 
     @Test
