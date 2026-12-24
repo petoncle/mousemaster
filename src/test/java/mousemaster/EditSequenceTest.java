@@ -1651,6 +1651,43 @@ class EditSequenceTest {
         assertEquals(List.of("\tfour", "        eight"), harness.appLines());
     }
 
+    /** The text of the field plays: Backspace in the field does not. */
+    @Test
+    void colonNormalPlaysTheTextOfItsField() throws IOException {
+        MousemasterHarness harness = open(List.of("ab cd", "ef gh"), 0, 0);
+        harness.keys(colon + " n o r m space d s backspace w enter wait-3000");
+        assertEquals(List.of("cd", "ef gh"), harness.appLines());
+    }
+
+    /** The field cannot hold Esc: q records it, and :norm @a plays it on each line. */
+    @Test
+    void colonNormalPlaysARecordingThatHoldsEscape() throws IOException {
+        MousemasterHarness harness = open(List.of("ab", "cd", "ef"), 0, 0);
+        harness.keys("q a +leftshift a -leftshift y esc 0 x q wait-2000 j " + colon
+                     + " . , +leftshift = -leftshift 1 n o r m space +leftshift 2 -leftshift a"
+                     + " enter wait-8000");
+        assertEquals(List.of("by", "dy", "fy"), harness.appLines());
+    }
+
+    @Test
+    void colonNormalPlaysTheKeysOnEachLineOfTheRange() throws IOException {
+        List<String> fourLines = List.of("ax 1", "b 2", "cx 3", "d 4");
+        MousemasterHarness harness = open(fourLines, 1, 1);
+        harness.keys(colon + " n o r m space +leftshift a -leftshift y enter wait-3000");
+        assertEquals(List.of("ax 1", "b 2y", "cx 3", "d 4"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " . , +leftshift = -leftshift 1 n o r m a l space +leftshift a -leftshift y "
+                     + "enter wait-5000");
+        assertEquals(List.of("ax 1", "b 2y", "cx 3y", "d 4"), harness.appLines());
+        harness = open(fourLines, 0, 1);
+        harness.keys("+leftshift v -leftshift j " + colon + " n o r m space x enter wait-5000");
+        assertEquals(List.of("x 1", " 2", "cx 3", "d 4"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " g / x / n o r m space +leftshift a -leftshift y enter wait-8000");
+        assertEquals(List.of("ax 1y", "b 2", "cx 3y", "d 4"), harness.appLines());
+    }
+
     private static boolean colonGRunning(MousemasterHarness harness) {
         return harness.pressedKeys().stream().anyMatch(key -> key.name().equals("vimgloballines"));
     }

@@ -557,6 +557,7 @@ type it.
 | `:retab` | Write each run of blanks with a tab again, in the whole text: tabs then spaces, or spaces only with [`indent-character`](configuration-reference.md#customize-vim-mode) `space`. `:retab!` also writes again the runs of two spaces or more. |
 | `:g/TODO/d` | Run a command on each line with a match: here, cut each line with `TODO`. Without a range, `:g` takes all the lines. |
 | `:v/TODO/d` or `:g!/TODO/d` | Run a command on each line with no match. |
+| `:norm Ax` or `:normal Ax` | Play keys of normal mode on the line, from its start: here, add `x` at its end. With a range, the keys play on each line of the range. An insert or a selection that the keys leave open ends as with `Esc`. For keys that the field cannot hold, such as `Esc`, record them with `q` and play them with `:norm @a`. |
 
 `:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
 and the two lines below it. Without a range, a command takes the line of the target, and `:sort`
@@ -570,9 +571,10 @@ tell which line is line 3.
 `Backspace` in a range, or after `:m` or `:t`, clears the `:` line. When the line after `:m` is in
 its range, `:m` also cuts the new lines, and `u` brings them back.
 
-The command of `:g` is a field. At `Enter`, the cursor goes to each line, from the first, and the
-keys of the command play on it, as if you typed `:`, then the command and `Enter`. Each line takes
-the time of its command. A key during the play of a line, or `Esc`, stops `:g`.
+The command of `:g` and the keys of `:norm` are fields. At `Enter`, the cursor goes to each line,
+from the first, and the keys play on it: for `:g`, as if you typed `:`, then the command and
+`Enter`. Each line takes the time of its keys. A key during the play of a line stops `:g` and
+`:norm`, and `Esc` also stops `:g`.
 `:g//d` takes the pattern of the last search.
 
 Type `\/` for a `/` in the pattern or the replacement. `Backspace` in an empty part goes back to
