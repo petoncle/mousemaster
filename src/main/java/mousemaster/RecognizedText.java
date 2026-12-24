@@ -1156,7 +1156,7 @@ public class RecognizedText {
                 orderIndex -> characters.get(characterIndexesInCenterYOrder.get(orderIndex))
                                         .cell().center().y() < point.y());
         int nearestCharacterIndex = 0;
-        double nearestSquaredDistance = Double.MAX_VALUE;
+        double nearestSquaredDistance = Double.MAX_VALUE, nearestCenterSquaredDistance = 0;
         for (int step : new int[]{1, -1}) {
             for (int orderIndex = step == 1 ? startOrderIndex : startOrderIndex - 1;
                  orderIndex >= 0 && orderIndex < characterIndexesInCenterYOrder.size();
@@ -1169,11 +1169,19 @@ public class RecognizedText {
                     leastVerticalDistance * leastVerticalDistance > nearestSquaredDistance)
                     break;
                 double squaredDistance = rectangle.squaredDistanceTo(point.x(), point.y());
+                // Words can overlap, as when the reader reads a glyph twice: of the characters
+                // that the point is in, it is on the one whose center is nearest.
+                double centerSquaredDistance = squaredDistance > 0 ? 0 :
+                        Math.pow(rectangle.center().x() - point.x(), 2) +
+                        Math.pow(rectangle.center().y() - point.y(), 2);
                 if (squaredDistance < nearestSquaredDistance ||
                     squaredDistance == nearestSquaredDistance &&
-                    characterIndex < nearestCharacterIndex) {
+                    (centerSquaredDistance < nearestCenterSquaredDistance ||
+                     centerSquaredDistance == nearestCenterSquaredDistance &&
+                     characterIndex < nearestCharacterIndex)) {
                     nearestCharacterIndex = characterIndex;
                     nearestSquaredDistance = squaredDistance;
+                    nearestCenterSquaredDistance = centerSquaredDistance;
                 }
             }
         }

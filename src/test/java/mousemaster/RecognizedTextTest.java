@@ -154,7 +154,8 @@ class RecognizedTextTest {
                 text.lineRectangles());
     }
 
-    /** The first block is below the second: (5, 70) is 30 from c and from x. */
+    /** The first block is below the second: (5, 70) is 30 from c and from x. In ab and efg, which
+     *  overlap, the point is on the character whose center is nearest. */
     @Test
     void theNearestCharacterOfAPointIsTheFirstOfTheNearestOnes() {
         List<RecognizedText> texts = List.of(
@@ -175,9 +176,15 @@ class RecognizedTextTest {
                 for (int x = -20; x < 80; x++) {
                     Point point = new Point(x, y);
                     int nearestCharacterIndex = IntStream.range(0, characters.size()).boxed().min(
-                            Comparator.comparingDouble(characterIndex ->
+                            Comparator.comparingDouble((Integer characterIndex) ->
                                     characters.get(characterIndex).cell()
-                                              .squaredDistanceTo(point.x(), point.y())))
+                                              .squaredDistanceTo(point.x(), point.y()))
+                                      .thenComparingDouble(characterIndex -> {
+                                          Rectangle cell = characters.get(characterIndex).cell();
+                                          return cell.squaredDistanceTo(point.x(), point.y()) > 0 ?
+                                                  0 : Math.pow(cell.center().x() - point.x(), 2) +
+                                                      Math.pow(cell.center().y() - point.y(), 2);
+                                      }))
                                                      .orElseThrow();
                     assertEquals(nearestCharacterIndex, text.nearestCharacterIndex(point),
                             point::toString);
@@ -907,6 +914,15 @@ class RecognizedTextTest {
                 TextHintTest.word("ab", new Rectangle(0, 0, 20, 20)),
                 TextHintTest.word("cd", new Rectangle(15, 0, 20, 20)))))));
         assertEquals(new Point(20, 10), text.lineCharacterCenter(new Point(15, 10), 1, true));
+    }
+
+    /** The reader read the left edge of c as | too, so the words overlap. */
+    @Test
+    void aCharacterThatOverlapsTheLastCharacterOfTheWordBeforeMovesOn() {
+        RecognizedText text = new RecognizedText(List.of(new TextBlock(List.of(List.of(
+                TextHintTest.word("ab|", new Rectangle(0, 0, 30, 20)),
+                TextHintTest.word("cd", new Rectangle(24, 0, 20, 20)))))));
+        assertEquals(new Point(39, 10), text.lineCharacterCenter(new Point(29, 10), 1, true));
     }
 
     /** Characters of 10 by 20 pixels: the ends are on c of the first line and f of the second. */
