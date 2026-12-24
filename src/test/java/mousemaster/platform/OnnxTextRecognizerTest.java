@@ -270,6 +270,13 @@ class OnnxTextRecognizerTest {
                 words("end-letters", 1, OcrEngine.FAST));
     }
 
+    /** Arial at 30 px: the m and the p of implement touch, and the gaps inside them are ink. */
+    @Test
+    void touchingLettersWithGapsInsideAreNoPane() throws IOException {
+        assertEquals(List.of("310 implement simple template imports #7"),
+                lines("large-letters", 1, OcrEngine.FAST));
+    }
+
     /** A ring, a chevron or a dot in the text color a few pixels after a word. */
     @Test
     void anIconAfterAWordIsNoLetterOfIt() throws IOException {

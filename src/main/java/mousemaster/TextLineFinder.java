@@ -392,15 +392,31 @@ public final class TextLineFinder {
                 inkedPixelRowPercent(component, component.y()) >= minimumBorderEdgeInkPercent);
     }
 
-    /** The inner components that are not marks, as a dot or a dash. */
-    private static List<Rectangle> tallInnerComponents(Rectangle component,
-                                                       List<Rectangle> sortedComponents) {
+    /** The inner components that are not marks, as a dot or a dash, or gaps. */
+    private List<Rectangle> tallInnerComponents(Rectangle component,
+                                                List<Rectangle> sortedComponents) {
         return innerComponents(component, sortedComponents)
                 .stream()
                 .filter(innerComponent -> innerComponent.height() >=
-                        Math.max(minimumGlyphHeight,
-                                minimumInnerComponentHeightPercent * component.height()))
+                                          Math.max(minimumGlyphHeight,
+                                                  minimumInnerComponentHeightPercent *
+                                                  component.height()) &&
+                                          !isGap(innerComponent))
                 .toList();
+    }
+
+    /** The median of the ink detector is dark between the thick strokes of large letters, so it
+     *  marks the narrow gaps inside them: no pixel of a gap differs from the pixels around it. */
+    private boolean isGap(Rectangle component) {
+        DesktopCapture capture =
+                new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
+        int backgroundColor = TextBlock.backgroundColor(capture, component);
+        for (int y = component.y(); y < component.y() + component.height(); y++)
+            for (int x = component.x(); x < component.x() + component.width(); x++)
+                if (TextBlock.colorDifference(TextBlock.color(capture, x, y), backgroundColor) >
+                    InkDetector.inkThreshold)
+                    return false;
+        return true;
     }
 
     private static List<Rectangle> innerComponents(Rectangle component,
