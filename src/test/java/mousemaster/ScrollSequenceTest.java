@@ -1,5 +1,6 @@
 package mousemaster;
 
+import mousemaster.platform.TextRecognizer.Word;
 import mousemaster.platform.UiAutomation.UiElement;
 import org.junit.jupiter.api.Test;
 
@@ -817,6 +818,24 @@ class ScrollSequenceTest {
         assertEquals(new Point(55, 770), harness.target());
         harness.keys("L wait-100");
         assertEquals(1050, harness.target().y());
+    }
+
+    /** The scroll on the toolbar moves nothing while a caret makes the box of charlie taller. */
+    @Test
+    void aWordWithATallerBoxIsNoScrolledText() throws IOException {
+        TextBlock toolbar = MousemasterHarness.block(600, 0, "bold");
+        TextBlock paragraph = MousemasterHarness.block(0, 100, "alpha", "bravo");
+        List<Rectangle> characterRectangles = IntStream.range(0, 7).mapToObj(
+                characterIndex -> new Rectangle(characterIndex * 10, 152, 10, 36)).toList();
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"),
+                List.of(toolbar, paragraph, MousemasterHarness.block(0, 160, "charlie")));
+        harness.moveMouse(605, 10);
+        harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-100 j wait-200");
+        harness.setBlocks(List.of(toolbar, paragraph, new TextBlock(List.of(List.of(
+                new Word("charlie", new Rectangle(0, 152, 70, 36), characterRectangles))))));
+        harness.keys("wait-1500 / c h a r l i e enter wait-100 k wait-600");
+        assertEquals(new Point(5, 130), harness.target());
     }
 
     @Test

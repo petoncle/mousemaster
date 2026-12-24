@@ -1282,15 +1282,18 @@ public class RecognizedText {
                 nearExpectedOffset : votedOffset;
     }
 
-    private static Map<Offset, Double> voteByOffset(
+    /** A scroll keeps the height of a word: a caret beside a word can make its box taller. */
+    private Map<Offset, Double> voteByOffset(
             List<Word> words, Map<String, List<Rectangle>> newRectanglesByWordText) {
         Map<Offset, Double> voteByOffset = new HashMap<>();
         for (Word word : words) {
             List<Rectangle> newRectangles =
                     newRectanglesByWordText.getOrDefault(word.text(), List.of());
             for (Rectangle newRectangle : newRectangles)
-                voteByOffset.merge(Offset.between(word.rectangle(), newRectangle),
-                        1d / newRectangles.size(), Double::sum);
+                if (Math.abs(newRectangle.height() - word.rectangle().height()) <=
+                    allowedOffsetDifferencePixelCount)
+                    voteByOffset.merge(Offset.between(word.rectangle(), newRectangle),
+                            1d / newRectangles.size(), Double::sum);
         }
         return voteByOffset;
     }
