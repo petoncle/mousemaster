@@ -508,6 +508,7 @@ spaces.
 | `g Ctrl+A` / `g Ctrl+X` | Add / subtract 1, 2, 3 and on, down the lines that have a number. `3 g Ctrl+A` adds 3, 6, 9. |
 | `J` / `gJ` | Join its lines, with / without spaces. |
 | `>` / `<` | Indent / unindent its lines. `3>` adds three indents. |
+| `]` then `e` / `[` then `e` | Move its lines below the next line / above the line before, and select them again. |
 
 In a rectangle (`Ctrl+V`), the keys act on the part of each line in it:
 

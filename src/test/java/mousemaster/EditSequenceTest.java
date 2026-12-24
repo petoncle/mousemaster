@@ -1356,6 +1356,34 @@ class EditSequenceTest {
         assertEquals(threeLines, harness.appLines());
     }
 
+    @Test
+    void bracketEInAVisualModeMovesTheLinesAndSelectsThemAgain() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 0, 3);
+        harness.keys("+leftshift v -leftshift j ] e wait-2500");
+        assertEquals(List.of("cc zz", "aa xx", "bb yy", "dd ww"), harness.appLines());
+        assertEquals("vim-visual-line-mode", harness.modeName());
+        harness.keys("d wait-1500");
+        assertEquals(List.of("cc zz", "dd ww"), harness.appLines());
+        harness = open(fourLines, 2, 3);
+        harness.keys("+leftshift v -leftshift j [ e wait-2500");
+        assertEquals(List.of("aa xx", "cc zz", "dd ww", "bb yy"), harness.appLines());
+        assertEquals("vim-visual-line-mode", harness.modeName());
+        harness.keys("d wait-1500");
+        assertEquals(List.of("aa xx", "bb yy"), harness.appLines());
+    }
+
+    @Test
+    void bracketEInAVisualModeAtTheEndOfTheTextDoesNothing() throws IOException {
+        List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
+        MousemasterHarness harness = open(fourLines, 2, 3);
+        harness.keys("+leftshift v -leftshift j ] e wait-1000");
+        assertEquals(fourLines, harness.appLines());
+        harness = open(fourLines, 1, 3);
+        harness.keys("+leftshift v -leftshift k [ e wait-1000");
+        assertEquals(fourLines, harness.appLines());
+    }
+
     /** x waits for the paste of ]e, which comes after the cut. */
     @Test
     void aKeyTypedRightAfterBracketEWaitsForThePaste() throws IOException {
