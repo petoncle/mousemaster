@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -1816,6 +1817,57 @@ class EditSequenceTest {
         assertEquals(middle(0, 1), harness.target());
         harness.keys("+leftctrl l -leftctrl ] +leftshift c -leftshift");
         assertEquals(middle(1, 3), harness.target());
+    }
+
+    /** The target goes to each cursor while the motion plays there: the lens shows none of them. */
+    @Test
+    void theLensIsOffWhileTheMotionPlaysAtTheCursors() throws IOException {
+        MousemasterHarness harness = open(List.of("ab cd", "ef gh", "ij kl"), 0, 0);
+        harness.keys("+leftshift v -leftshift j j +leftshift q -leftshift wait-3000");
+        int drawCount = harness.drawnIndicators().size();
+        harness.keys("w wait-3000");
+        assertEquals(List.of("kl"), lensWords(harness, drawCount));
+    }
+
+    @Test
+    void afterQInAVisualModeAMotionMovesEachCursor() throws IOException {
+        MousemasterHarness harness = open(List.of("ab cd", "ef gh", "ij kl"), 0, 0);
+        harness.keys("+leftshift v -leftshift j j +leftshift q -leftshift w wait-3000");
+        assertEquals(List.of(new Rectangle(30, 0, 10, 20), new Rectangle(30, 20, 10, 20)),
+                cursorBoxes(harness).stream()
+                                    .sorted(Comparator.comparingInt(Rectangle::y))
+                                    .toList());
+        harness.keys("g g wait-3000");
+        assertEquals(2, cursorBoxes(harness).stream().filter(box -> box.x() == 30).count());
+        harness.keys("x wait-6000");
+        assertEquals(List.of("b d", "ef h", "ij kl"), harness.appLines());
+    }
+
+    @Test
+    void qEqualTurnsFollowOff() throws IOException {
+        MousemasterHarness harness = open(List.of("ab cd", "ef gh", "ij kl"), 0, 0);
+        harness.keys("+leftshift v -leftshift j j +leftshift q -leftshift q = w wait-3000 "
+                     + "x wait-6000");
+        assertEquals(List.of("b cd", "f gh", "ij l"), harness.appLines());
+    }
+
+    @Test
+    void aCursorThatAMotionTakesToTheTargetGoesAway() throws IOException {
+        MousemasterHarness harness = open(List.of("ab", "ab"), 0, 1);
+        harness.keys("+leftshift v -leftshift j +leftshift q -leftshift k wait-3000");
+        assertEquals(List.of(), cursorBoxes(harness));
+        harness.keys("x wait-3000");
+        assertEquals(List.of("a", "ab"), harness.appLines());
+    }
+
+    /** A recording that goes on watches the screen. */
+    @Test
+    void noRecordingOfTheVimModesGoesOnInIdleMode() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("j esc wait-100");
+        assertEquals("idle-mode", harness.modeName());
+        assertTrue(harness.pressedKeys().stream().noneMatch(key -> key.name().equals("isrecording")),
+                harness.pressedKeys().toString());
     }
 
     private static List<Rectangle> cursorBoxes(MousemasterHarness harness) {

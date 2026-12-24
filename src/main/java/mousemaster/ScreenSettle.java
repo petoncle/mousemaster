@@ -36,6 +36,12 @@ final class ScreenSettle {
                 !now.isBefore(lastCaptureTime.plus(StillScreenWait.captureInterval)));
     }
 
+    /** True if capture started after the start of this settle and after its last capture. */
+    boolean canUse(WaitCapture capture) {
+        return !capture.startTime().isBefore(startTime) &&
+               (lastCaptureTime == null || capture.startTime().isAfter(lastCaptureTime));
+    }
+
     void restart(Instant now) {
         startTime = now;
     }

@@ -57,6 +57,7 @@ class MousemasterHarness {
     private List<UiElement> uiAutomationElements = List.of();
     private int uiAutomationQueryCount;
     private int synchronousCaptureCount;
+    private int asynchronousCaptureCount;
     private boolean capturesFail;
     private boolean areaCapturesFail;
     private boolean bandCapturesFail;
@@ -292,6 +293,10 @@ class MousemasterHarness {
 
     int synchronousCaptureCount() {
         return synchronousCaptureCount;
+    }
+
+    int asynchronousCaptureCount() {
+        return asynchronousCaptureCount;
     }
 
     int detectionCount() {
@@ -701,6 +706,7 @@ class MousemasterHarness {
                 yield desktopCapture(args);
             }
             case "startDesktopCapture" -> {
+                asynchronousCaptureCount++;
                 try {
                     if (captureDuration.isZero())
                         yield CompletableFuture.completedFuture(desktopCapture(args));

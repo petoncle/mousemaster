@@ -641,6 +641,10 @@ selection and selects the next match. An edit of the selection then plays at eac
 match. Example: on `foo`, type `Ctrl+N` two times, then `c`, `bar` and `Esc`: the first two `foo`
 become `bar`. Then `Ctrl+L` and `.` change the next `foo`.
 
+With follow on, a motion also moves each cursor. A motion that goes to the same place from each
+cursor, as `G`, `gg`, `H`, a mark or `]C`, moves only the target. `Q` in a visual mode turns follow
+on, and `Q` turns it off.
+
 | Keys | Action |
 |---|---|
 | `Q` | Put a cursor at the target, or take it away. |
@@ -649,6 +653,7 @@ become `bar`. Then `Ctrl+L` and `.` change the next `foo`.
 | `Ctrl+N` in a visual mode | Put a cursor on the selection and select the next match. When `Ctrl+N` did not make the selection, search the selection first. |
 | `Ctrl+L` | Take the cursors away. |
 | `gQ` | Put back the cursors that `Ctrl+L` took away. |
+| `q=` | Turn follow on or off. |
 | `]C` / `[C` | Go to the next or the previous cursor. After `Ctrl+L`, go to the cursors that it took away. |
 
 `u` undoes the edit at one cursor at a time. A key during the edits at the cursors stops them.

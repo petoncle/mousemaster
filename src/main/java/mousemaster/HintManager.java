@@ -2852,14 +2852,20 @@ public class HintManager implements ModeListener, MousePositionListener {
         return startThumbnailCapture(screenSettleArea());
     }
 
+    /** The last capture of a settle. A settle that is due uses it too if it can: the recordings
+     *  that watch the screen share their captures. */
+    private WaitCapture lastSettleCapture;
+
     public void updateScreenSettle(ScreenSettle screenSettle) {
         screenSettle.addDoneCapture();
         // Captures cost frames of the animation, such as the click burst.
         if (animationPlayer.finiteAnimationRunning())
             screenSettle.restart(clock.now());
-        else if (screenSettle.captureDue(clock.now()))
-            screenSettle.setRunningCapture(
-                    new WaitCapture(startScreenSettleCapture(), clock.now()));
+        else if (screenSettle.captureDue(clock.now())) {
+            if (lastSettleCapture == null || !screenSettle.canUse(lastSettleCapture))
+                lastSettleCapture = new WaitCapture(startScreenSettleCapture(), clock.now());
+            screenSettle.setRunningCapture(lastSettleCapture);
+        }
     }
 
     private Rectangle screenSettleArea() {

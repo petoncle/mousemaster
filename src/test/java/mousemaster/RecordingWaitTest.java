@@ -218,6 +218,24 @@ class RecordingWaitTest {
         assertEquals("f13 f14", recordingText(harness));
     }
 
+    /** The two recordings watch the screen with the same captures. */
+    @Test
+    void twoRecordingsShareTheirCapturesOfTheScreen() throws IOException {
+        int captureCount = watchCaptureCount(open());
+        assertTrue(captureCount > 0);
+        assertEquals(captureCount,
+                watchCaptureCount(open("test-mode.start-recording.other-register=+f24")));
+    }
+
+    /** The captures in the 400 ms after a change of the screen. */
+    private static int watchCaptureCount(MousemasterHarness harness) {
+        harness.keys("f20 f21 f24 a wait-100");
+        harness.showApp(List.of("text"));
+        int captureCount = harness.asynchronousCaptureCount();
+        harness.keys("wait-400");
+        return harness.asynchronousCaptureCount() - captureCount;
+    }
+
     /** The recording cannot see whether a changed the screen: the play waits for the screen. */
     @Test
     void aWaitWithAFailedCaptureSettles() throws IOException {
