@@ -925,11 +925,36 @@ public class HintManager implements ModeListener, MousePositionListener {
             commandFailed = true;
             return;
         }
-        String replacement = pasteSourceRegister.equals(clipboardRegister) ?
-                platform.clipboardText() : registerText(pasteSourceRegister);
+        String replacement = pasteSourceText(platform);
         convertRegisterText(registerName,
                 text -> pattern.replaced(text, replacement, replacedMatches),
                 comboCompletingKey, platform);
+    }
+
+    public void replaceRegisterCharacters(String registerName, Key comboCompletingKey,
+                                          Platform platform) {
+        String replacement = pasteSourceText(platform);
+        convertRegisterText(registerName, text -> charactersReplaced(text, replacement),
+                comboCompletingKey, platform);
+    }
+
+    private String pasteSourceText(Platform platform) {
+        return pasteSourceRegister.equals(clipboardRegister) ? platform.clipboardText() :
+                registerText(pasteSourceRegister);
+    }
+
+    /** Null for a text of line breaks only. */
+    private static String charactersReplaced(String text, String replacement) {
+        if (text.chars().allMatch(character -> character == '\r' || character == '\n'))
+            return null;
+        StringBuilder replaced = new StringBuilder();
+        text.codePoints().forEach(codePoint -> {
+            if (codePoint == '\r' || codePoint == '\n')
+                replaced.appendCodePoint(codePoint);
+            else
+                replaced.append(replacement);
+        });
+        return replaced.toString();
     }
 
     private void convertRegisterText(String registerName, UnaryOperator<String> conversion,
@@ -3273,7 +3298,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void pasteField(Platform platform) {
         if (fieldText == null)
             return;
-        String pasteSourceText = pasteSourceText(platform);
+        String pasteSourceText = fieldLine(pasteSourceText(platform));
         if (!pasteSourceText.isEmpty())
             setFieldText(fieldText.write(pasteSourceText), true);
     }
@@ -3281,14 +3306,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void completeField(Platform platform) {
         if (fieldText == null)
             return;
-        String pasteSourceText = pasteSourceText(platform);
+        String pasteSourceText = fieldLine(pasteSourceText(platform));
         if (!pasteSourceText.isEmpty())
             setFieldText(fieldText.complete(pasteSourceText), true);
-    }
-
-    private String pasteSourceText(Platform platform) {
-        return fieldLine(pasteSourceRegister.equals(clipboardRegister) ?
-                platform.clipboardText() : registerText(pasteSourceRegister));
     }
 
     /** The field is one line. */

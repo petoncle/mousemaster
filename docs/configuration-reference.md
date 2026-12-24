@@ -2768,6 +2768,8 @@ search-mode.field-range-enabled=false | _{shift} -> true
   match, `${name}` the text of a named group, and `$0` the match. A backslash before a character
   gives that character. `\n` gives the line break of the text, `\r\n` or `\n`, and `\t` a tab.
   Without a match, or with a pattern or a replacement that is not valid, the command fails.
+- **`replace-characters.<register>`**: Put the text of the paste source in place of each character
+  of the text, except line breaks. With only line breaks, the command fails.
 - With `clipboard-register`, these commands change the text that another app copies after the
   last command that copies into the clipboard. They wait for that text one second at most, and
   fail without it. A macro runs a copy command, such as `copy.range`, then the copy keys of the

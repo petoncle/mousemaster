@@ -5472,6 +5472,8 @@ public class ConfigurationParser {
                     checkedRegisterName(propertyName, argument), ReplacedMatches.ALL);
             case "replace-first-match-of-each-line" -> new ReplaceRegisterMatches(
                     checkedRegisterName(propertyName, argument), ReplacedMatches.FIRST_OF_EACH_LINE);
+            case "replace-characters" -> new ReplaceRegisterCharacters(
+                    checkedRegisterName(propertyName, argument));
             case "join" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.JOIN);
             case "join-without-space" -> new ConvertRegisterText(
@@ -6523,6 +6525,7 @@ public class ConfigurationParser {
                 "increment-number", "decrement-number", "increment-number-sequence",
                 "decrement-number-sequence", "join", "join-without-space", "indent",
                 "unindent", "replace-matches", "replace-first-match-of-each-line",
+                "replace-characters",
                 "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",

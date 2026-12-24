@@ -509,6 +509,7 @@ spaces.
 | `J` / `gJ` | Join its lines, with / without spaces. |
 | `>` / `<` | Indent / unindent its lines. `3>` adds three indents. |
 | `]` then `e` / `[` then `e` | Move its lines below the next line / above the line before, and select them again. |
+| `r` then a key | Put the key in place of each selected character. |
 
 In a rectangle (`Ctrl+V`), the keys act on the part of each line in it:
 

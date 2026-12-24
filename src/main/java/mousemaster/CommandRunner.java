@@ -251,6 +251,9 @@ public class CommandRunner {
             case ReplaceRegisterMatches(String registerName, ReplacedMatches replacedMatches) ->
                     hintManager.replaceRegisterMatches(registerName, replacedMatches,
                             comboCompletingKey, platform);
+            case ReplaceRegisterCharacters(String registerName) ->
+                    hintManager.replaceRegisterCharacters(registerName, comboCompletingKey,
+                            platform);
             case SwapRangeColumns swapRangeColumns -> hintManager.swapRangeColumns();
 
             case NudgeUp nudgeUp -> hintManager.nudgeUp(multiplier);

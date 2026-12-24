@@ -1357,6 +1357,21 @@ class EditSequenceTest {
     }
 
     @Test
+    void rInAVisualModePutsTheKeyInPlaceOfEachSelectedCharacter() throws IOException {
+        assertEquals("The xxxxx brown fox", edited(lines, 0, 4, "v e r x"));
+        assertEquals("The XXXXX brown fox", edited(lines, 0, 4, "v e r +leftshift x -leftshift"));
+        assertEquals("The $$$$$ brown fox",
+                edited(lines, 0, 4, "v e r +leftshift 4 -leftshift"));
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("+leftshift v -leftshift j r z wait-1000");
+        assertEquals(List.of("zzzzzzzzzzzzzzzzzzz", "zzzzzzzzzzzzzzzzzz"), harness.appLines());
+        harness = open(lines, 0, 4);
+        harness.keys("v e r esc wait-300");
+        assertEquals("vim-visual-mode", harness.modeName());
+        assertEquals(lines, harness.appLines());
+    }
+
+    @Test
     void bracketEInAVisualModeMovesTheLinesAndSelectsThemAgain() throws IOException {
         List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");
         MousemasterHarness harness = open(fourLines, 0, 3);

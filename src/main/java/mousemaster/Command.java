@@ -121,6 +121,7 @@ public sealed interface Command {
     record CopyObject(TextObject textObject) implements Command {}
     record ReplaceRegisterMatches(String registerName, ReplacedMatches replacedMatches)
             implements Command {}
+    record ReplaceRegisterCharacters(String registerName) implements Command {}
     record CopyRegister(String registerName) implements Command {}
     record ConvertRegisterText(String registerName, TextConversion conversion)
             implements Command {}
