@@ -452,6 +452,40 @@ class OnnxTextRecognizerTest {
                 words.toString());
     }
 
+    /** Arial at 20 px, then at 12 px: the model reads lowercase letters of the larger word as
+     *  capitals, and its i as İ. */
+    @Test
+    void aCapitalAsTallAsTheXHeightOfItsWordIsLowercase() throws IOException {
+        assertEquals(List.of("Exercises done this week"), lines("two-sizes", 1, OcrEngine.FAST));
+    }
+
+    /** Romanian in Arial at 12 px: the comma below Ș is the lowest ink of the letter. */
+    @Test
+    void aCapitalWithACommaBelowKeepsItsCase() throws IOException {
+        assertEquals(List.of("ȘtiriOnline și ȘcoalaOnline"),
+                lines("comma-below-ro", 1, OcrEngine.FAST));
+    }
+
+    /** Bulgarian in white on black at 100%: the model reads з as 3, and the script of the word
+     *  makes it З. */
+    @Test
+    void aLetterThatTheScriptOfItsWordGivesTakesTheCaseOfItsHeight() throws IOException {
+        assertEquals(List.of("Без запазване"), lines("ze-bg", 1, OcrEngine.FAST));
+    }
+
+    /** Arial at 12 px: the model reads the lone Key as кeу. */
+    @Test
+    void aLowercaseLetterAsTallAsACapitalTakesItsCaseBeforeItsScript() throws IOException {
+        assertEquals(List.of("Key", "Key Use"), lines("key", 1, OcrEngine.FAST));
+    }
+
+    /** Arial at 16 px with its top 5 px out of the page. */
+    @Test
+    void aLineWhoseTopIsOutOfTheCaptureKeepsItsCapitals() throws IOException {
+        assertEquals(List.of("Open macOS and iOS apps in WordPress now."),
+                lines("top-out", 1, OcrEngine.FAST));
+    }
+
     @Test
     void aNarrowSpaceThatTheModelDoesNotReadDividesTheWords() throws IOException {
         List<String> words = words("word-gaps", 1, OcrEngine.FAST);

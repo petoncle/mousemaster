@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -136,6 +137,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** The Latin and Cyrillic lowercase letters that look like their capital but for their
      *  size. */
     private static final String sizeCaseLetters = "cosuvwxzвгджзийклмнопстхцчшщъыьэюяєґїѓќљњџѕ";
+    /** These lowercase letters are as tall as the x-height but for their dot. */
+    private static final Map<String, String> dottedLowercaseByCapital =
+            Map.of("I", "i", "İ", "i", "І", "і");
     /** Lowercase letters whose capitals have other shapes, and characters as tall as a capital. */
     private static final String xHeightLetters = "aemnrае",
             capHeightLetters = "ABDEFGHKLMNPRTbdhklАБЕРФб0123456789";
@@ -356,10 +360,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
                                 orthographyPair.secondOnlyLetters(), 0));
             int capturePersianLeaning = leaning(scriptGroupText(bestLineTexts, ScriptGroup.ARABIC),
                     persianOrUrduOnlyLetters, arabicOnlyLetters, 0);
-            List<List<String>> casedTexts =
-                    pairedQuoteTexts(lineRectangles, bestLineTexts,
-                            heightCasedTexts(capture, lineRectangles, bestLineTexts,
-                                    casedTexts(lineRectangles, bestLineTexts)));
+            List<List<String>> casedTexts = pairedQuoteTexts(lineRectangles, bestLineTexts,
+                    casedTexts(lineRectangles, bestLineTexts));
             List<List<Word>> lines = Stream.concat(
                     IntStream.range(0, lineRectangles.size())
                              .filter(index -> bestLineTexts.get(index).confidence() >=
@@ -1263,8 +1265,10 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             oneArabicOrthography(casedText, capturePersianLeaning) : casedText,
                     engine));
         List<String> text = new ArrayList<>(oneLatinOrthography(tBeforeApostrophes(
-                likeliestLookAlikes(oneScriptPerRun(casedText, lineText.characters(),
-                        votingLookAlikeByScriptByLetter, captureLetterScript),
+                likeliestLookAlikes(lowercasedText(capture, line, lineText,
+                        oneScriptPerRun(capitalCasedText(capture, line, lineText, casedText),
+                                lineText.characters(), votingLookAlikeByScriptByLetter,
+                                captureLetterScript)),
                         lineText.characters())), captureLeaningByOrthographyPair));
         // An icon can look like a letter of a script that the capture does not have, such as в or
         // Θ: the model must be sure of a word of one letter of another script.
@@ -2179,19 +2183,6 @@ public class OnnxTextRecognizer implements TextRecognizer {
         return pairedQuoteTexts;
     }
 
-    private static List<List<String>> heightCasedTexts(DesktopCapture capture,
-                                                       List<Rectangle> lines,
-                                                       List<LineText> lineTexts,
-                                                       List<List<String>> texts) {
-        List<List<String>> heightCasedTexts = new ArrayList<>(texts);
-        for (int index = 0; index < texts.size(); index++)
-            if (lineTexts.get(index).scriptGroup() == ScriptGroup.LATIN_CYRILLIC &&
-                texts.get(index).stream().anyMatch(OnnxTextRecognizer::isCyrillicSizeCaseLetter))
-                heightCasedTexts.set(index, heightCasedText(capture, lines.get(index),
-                        lineTexts.get(index), texts.get(index)));
-        return heightCasedTexts;
-    }
-
     /** A letter with a diacritic above, such as й, is taller by it, and so is ґ by its upturn. */
     private static boolean isCyrillicSizeCaseLetter(String character) {
         String lowercase = character.toLowerCase(Locale.ROOT);
@@ -2201,16 +2192,44 @@ public class OnnxTextRecognizer implements TextRecognizer {
                Normalizer.normalize(lowercase, Normalizer.Form.NFD).length() == 1;
     }
 
-    private static List<String> heightCasedText(DesktopCapture capture, Rectangle line,
-                                                LineText lineText, List<String> text) {
+    /** The model reads some lowercase letters of a word as capitals, and then often one after its
+     *  first letter. */
+    private static boolean isLowercaseCandidate(List<String> text, int index) {
+        Predicate<String> lowercaseLookAlike = character ->
+                Character.isUpperCase(character.codePointAt(0)) &&
+                (sizeCaseLetters.contains(Normalizer.normalize(character.toLowerCase(Locale.ROOT),
+                        Normalizer.Form.NFD).substring(0, 1)) ||
+                 dottedLowercaseByCapital.containsKey(character));
+        if (!lowercaseLookAlike.test(text.get(index)))
+            return false;
+        int start = index, end = index;
+        while (start > 0 && !text.get(start - 1).isBlank())
+            start--;
+        while (end < text.size() && !text.get(end).isBlank())
+            end++;
+        return text.subList(start, end).stream()
+                   .anyMatch(other -> Character.isLowerCase(other.codePointAt(0))) &&
+               text.subList(firstLetterIndex(text, index) + 1, end).stream()
+                   .anyMatch(lowercaseLookAlike);
+    }
+
+    /** The body rows of the characters of a line, and the ink tops of those that one run of ink
+     *  holds alone. */
+    private record LetterInk(int[] tops, int[] bottoms, int[] inkTops) {
+    }
+
+    private static LetterInk letterInk(DesktopCapture capture, Rectangle line, LineText lineText,
+                                       List<String> text) {
         boolean[] ink = lineInk(capture, line);
         int width = line.width(), height = line.height();
         boolean[] inkColumns = new boolean[width];
         for (int x = 0; x < width; x++)
             for (int y = 0; y < height && !inkColumns[x]; y++)
                 inkColumns[x] = ink[y * width + x];
-        int[] tops = new int[text.size()], bottoms = new int[text.size()];
+        int[] tops = new int[text.size()], bottoms = new int[text.size()],
+                inkTops = new int[text.size()];
         Arrays.fill(tops, -1);
+        Arrays.fill(inkTops, -1);
         for (int start = 0, end; start < text.size(); start = end + 1) {
             for (end = start; end < text.size() && !text.get(end).isBlank(); end++)
                 ;
@@ -2228,9 +2247,19 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 else if (inkColumns[x])
                     runs.getLast()[1] = x + 1;
             if (runs.size() == end - start) {
-                for (int index = start; index < end; index++)
-                    setBodyRows(ink, width, runs.get(index - start)[0], runs.get(index - start)[1],
-                            tops, bottoms, index);
+                for (int index = start; index < end; index++) {
+                    int[] run = runs.get(index - start);
+                    double center = (lineText.characters().get(index).step() + 0.5) *
+                                    lineText.stepWidth();
+                    // A glyph of two runs and two glyphs of one run keep the count.
+                    if (runs.stream().anyMatch(other ->
+                            other != run && center >= other[0] && center < other[1]))
+                        continue;
+                    setBodyRows(ink, width, run[0], run[1], tops, bottoms, index);
+                    for (inkTops[index] = 0; !inkRow(ink, width, run[0], run[1], inkTops[index]);
+                         inkTops[index]++)
+                        ;
+                }
                 continue;
             }
             for (int[] run : runs) {
@@ -2246,16 +2275,77 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             runCharacterIndexes.getFirst());
             }
         }
-        List<Integer> bottomList = new ArrayList<>();
+        return new LetterInk(tops, bottoms, inkTops);
+    }
+
+    /** The first letter of a lowercase Cyrillic word as tall as a capital is a capital. */
+    private static List<String> capitalCasedText(DesktopCapture capture, Rectangle line,
+                                                 LineText lineText, List<String> text) {
+        if (text.stream().noneMatch(OnnxTextRecognizer::isCyrillicSizeCaseLetter))
+            return text;
+        LetterInk letterInk = letterInk(capture, line, lineText, text);
+        int[] tops = letterInk.tops(), bottoms = letterInk.bottoms();
+        TextMetric metric = textMetric(text, tops, bottoms, 0, text.size());
+        if (metric == null)
+            return text;
+        List<String> capitalCasedText = new ArrayList<>(text);
         for (int index = 0; index < text.size(); index++)
+            if (tops[index] >= 0 && bottoms[index] >= metric.baseline() - 1 &&
+                isCyrillicSizeCaseLetter(text.get(index)) &&
+                Math.abs(tops[index] - metric.capTop()) < Math.abs(tops[index] - metric.xTop()) &&
+                index == firstLetterIndex(text, index) && isLowercaseWordRest(text, index))
+                capitalCasedText.set(index, text.get(index).toUpperCase(Locale.ROOT));
+        return capitalCasedText;
+    }
+
+    /** A capital as tall as the x-height of its word is lowercase. */
+    private static List<String> lowercasedText(DesktopCapture capture, Rectangle line,
+                                               LineText lineText, List<String> text) {
+        // The edge of the capture can hide the tops of a line.
+        if (line.y() == 0 ||
+            IntStream.range(0, text.size()).noneMatch(index -> isLowercaseCandidate(text, index)))
+            return text;
+        LetterInk letterInk = letterInk(capture, line, lineText, text);
+        int[] tops = letterInk.tops(), bottoms = letterInk.bottoms(), inkTops = letterInk.inkTops();
+        List<String> lowercasedText = new ArrayList<>(text);
+        for (int start = 0, end; start < text.size(); start = end + 1) {
+            for (end = start; end < text.size() && !text.get(end).isBlank(); end++)
+                ;
+            // A misread icon can set the capital height of a line.
+            TextMetric metric = textMetric(text, tops, bottoms, start, end);
+            if (metric == null)
+                continue;
+            for (int index = start; index < end; index++) {
+                // A faint stroke can end the body of a capital at the x-height: only its dot makes
+                // an I an i.
+                boolean dotted = dottedLowercaseByCapital.containsKey(text.get(index));
+                int top = dotted ? tops[index] : inkTops[index];
+                if (inkTops[index] >= 0 && bottoms[index] >= metric.baseline() - 1 &&
+                    (!dotted || inkTops[index] < tops[index]) &&
+                    isLowercaseCandidate(text, index) &&
+                    Math.abs(top - metric.xTop()) < Math.abs(top - metric.capTop()))
+                    lowercasedText.set(index, dottedLowercaseByCapital.getOrDefault(
+                            text.get(index), text.get(index).toLowerCase(Locale.ROOT)));
+            }
+        }
+        return lowercasedText;
+    }
+
+    private record TextMetric(int baseline, int xTop, int capTop) {
+    }
+
+    private static TextMetric textMetric(List<String> text, int[] tops, int[] bottoms,
+                                         int start, int end) {
+        List<Integer> bottomList = new ArrayList<>();
+        for (int index = start; index < end; index++)
             if (tops[index] >= 0)
                 bottomList.add(bottoms[index]);
         if (bottomList.isEmpty())
-            return text;
+            return null;
         bottomList.sort(null);
         int baseline = bottomList.get(bottomList.size() / 2);
         List<Integer> xTops = new ArrayList<>(), capTops = new ArrayList<>();
-        for (int index = 0; index < text.size(); index++)
+        for (int index = start; index < end; index++)
             if (tops[index] >= 0 && Math.abs(bottoms[index] - baseline) <= 1) {
                 if (xHeightLetters.contains(text.get(index)))
                     xTops.add(tops[index]);
@@ -2263,26 +2353,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
                     capTops.add(tops[index]);
             }
         if (xTops.isEmpty())
-            return text;
+            return null;
         xTops.sort(null);
         capTops.sort(null);
         int xTop = xTops.get(xTops.size() / 2);
         int capTop = !capTops.isEmpty() ? capTops.get(capTops.size() / 2) :
                 (int) Math.round(baseline + 1 - capitalToXHeightRatio * (baseline + 1 - xTop));
         if (capTop >= xTop - 1)
-            return text;
-        List<String> heightCasedText = new ArrayList<>(text);
-        for (int index = 0; index < text.size(); index++) {
-            if (tops[index] < 0 || !isCyrillicSizeCaseLetter(text.get(index)) ||
-                bottoms[index] < baseline - 1)
-                continue;
-            int firstLetterIndex = firstLetterIndex(text, index);
-            if (index == firstLetterIndex &&
-                Math.abs(tops[index] - capTop) < Math.abs(tops[index] - xTop) &&
-                isLowercaseWordRest(text, firstLetterIndex))
-                heightCasedText.set(index, text.get(index).toUpperCase(Locale.ROOT));
-        }
-        return heightCasedText;
+            return null;
+        return new TextMetric(baseline, xTop, capTop);
     }
 
     private static boolean isLowercaseWordRest(List<String> text, int firstLetterIndex) {
