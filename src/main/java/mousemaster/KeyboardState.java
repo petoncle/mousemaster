@@ -30,4 +30,8 @@ public class KeyboardState {
     public boolean registerPlayRunning() {
         return keyboardManager.registerPlayRunning();
     }
+
+    public boolean registerPlayStopped() {
+        return keyboardManager.registerPlayStopped();
+    }
 }

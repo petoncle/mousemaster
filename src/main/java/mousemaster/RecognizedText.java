@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -100,7 +101,7 @@ public class RecognizedText {
 
     private final List<TextBlock> blocks;
     private final List<List<Word>> lines;
-    private final List<TextCharacter> characters = new ArrayList<>();
+    private final List<TextCharacter> characters;
     private final List<Integer> characterIndexesInCenterYOrder;
     private final int tallestCharacterHeight;
     private final int medianWordHeight;
@@ -111,6 +112,7 @@ public class RecognizedText {
 
     public RecognizedText(List<TextBlock> blocks) {
         this.blocks = blocks;
+        List<TextCharacter> characters = new ArrayList<>();
         int lineCount = 0;
         lines = blocks.stream()
                           .flatMap(block -> block.lines().stream())
@@ -217,6 +219,7 @@ public class RecognizedText {
                 lineCount++;
             }
         }
+        this.characters = List.copyOf(characters);
         characterIndexesInCenterYOrder = IntStream.range(0, characters.size()).boxed().sorted(
                 Comparator.comparingDouble(characterIndex ->
                         characters.get(characterIndex).cell().center().y())).toList();
@@ -396,6 +399,10 @@ public class RecognizedText {
         return fragmentLetterRectangles;
     }
 
+    public List<TextCharacter> characters() {
+        return characters;
+    }
+
     public static List<List<TextCharacter>> lines(List<TextCharacter> characters) {
         Map<Integer, List<TextCharacter>> charactersByLineIndex = new LinkedHashMap<>();
         for (TextCharacter character : characters)
@@ -423,6 +430,19 @@ public class RecognizedText {
             text.lastIndexOf('\n', matchStartIndex - 1) < characterTextIndexes[firstIndex - 1])
             return List.of(characters.get(firstIndex - 1));
         return List.of();
+    }
+
+    /** The line of the first character of each match. */
+    public Set<Integer> matchLineIndexes(MatchPattern matchPattern) {
+        Set<Integer> matchLineIndexes = new HashSet<>();
+        for (MatchText matchText : blockTexts())
+            for (MatchPattern.Match match : matchPattern.matches(matchText.text())) {
+                List<TextCharacter> matchCharacters =
+                        matchCharacters(matchText, match.startIndex(), match.endIndex());
+                if (!matchCharacters.isEmpty())
+                    matchLineIndexes.add(matchCharacters.getFirst().lineIndex());
+            }
+        return matchLineIndexes;
     }
 
     public boolean hasMatch(MatchPattern matchPattern) {

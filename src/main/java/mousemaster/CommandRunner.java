@@ -95,6 +95,7 @@ public class CommandRunner {
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
                command instanceof CycleNextPosition ||
                command instanceof CyclePreviousPosition ||
+               command instanceof CycleFirstPosition || command instanceof CycleLastPosition ||
                command instanceof CycleNextPattern || command instanceof CyclePreviousPattern ||
                command instanceof CycleFirstPattern || command instanceof CycleLastPattern ||
                command instanceof MoveCaretToNextObjectStart ||
@@ -121,7 +122,7 @@ public class CommandRunner {
                command instanceof NudgeWheelUp || command instanceof NudgeWheelDown ||
                command instanceof NudgeWheelLeft || command instanceof NudgeWheelRight ||
                command instanceof StartRecording || command instanceof PlayRegister ||
-               command instanceof ReplayRegister;
+               command instanceof ReplayRegister || command instanceof TypeRegister;
     }
 
     public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {
@@ -294,11 +295,15 @@ public class CommandRunner {
             case SavePosition(String positionHistoryName) -> hintManager.saveCurrentPosition(positionHistoryName, comboCompletingKey);
             case SaveHints(String positionHistoryName) -> hintManager.saveHints(positionHistoryName, comboCompletingKey);
             case SaveRange(String positionHistoryName) -> hintManager.saveRange(positionHistoryName, comboCompletingKey);
+            case SaveMatchLines(String positionHistoryName) -> hintManager.saveMatchLines(positionHistoryName, true, comboCompletingKey);
+            case SaveNoMatchLines(String positionHistoryName) -> hintManager.saveMatchLines(positionHistoryName, false, comboCompletingKey);
             case UnsavePosition(String positionHistoryName) -> hintManager.unsaveCurrentPosition(positionHistoryName, comboCompletingKey);
             case ToggleSavePosition(String positionHistoryName) -> hintManager.toggleSaveCurrentPosition(positionHistoryName, comboCompletingKey);
             case ClearPositionHistory(String positionHistoryName) -> hintManager.clearPositionHistory(positionHistoryName, comboCompletingKey);
             case CycleNextPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, true, multiplier);
             case CyclePreviousPosition(String positionHistoryName) -> hintManager.cyclePosition(positionHistoryName, comboCompletingKey, false, multiplier);
+            case CycleFirstPosition(String positionHistoryName) -> hintManager.cycleFirstOrLastPosition(positionHistoryName, comboCompletingKey, true, multiplier);
+            case CycleLastPosition(String positionHistoryName) -> hintManager.cycleFirstOrLastPosition(positionHistoryName, comboCompletingKey, false, multiplier);
             case CycleNextHint cycleNextHint -> hintManager.cycleHint(true, multiplier);
             case CyclePreviousHint cyclePreviousHint -> hintManager.cycleHint(false, multiplier);
             case CycleNextPattern(String patternName) -> hintManager.cyclePattern(patternName, true, multiplier);
@@ -394,6 +399,9 @@ public class CommandRunner {
                             comboCompletingKeyEvent, multiplier);
             case ReplayRegister replayRegister ->
                     keyboardManager.replayRegister(replayRegister.registerName(), multiplier);
+            case TypeRegister typeRegister ->
+                    keyboardManager.typeRegister(typeRegister.registerName(),
+                            comboCompletingKeyEvent, multiplier);
             case CycleNextFieldText cycleNextFieldText ->
                     hintManager.cycleFieldText(cycleNextFieldText.fieldHistoryName(),
                             true, multiplier, false);

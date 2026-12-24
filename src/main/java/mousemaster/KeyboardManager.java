@@ -292,13 +292,17 @@ public class KeyboardManager implements ClipboardListener {
      */
     public boolean keyEvent(KeyEvent keyEvent) {
         if (keysThatStoppedARegisterPlay.contains(keyEvent.key())) {
-            if (keyEvent.isRelease())
+            if (keyEvent.isRelease()) {
                 keysThatStoppedARegisterPlay.remove(keyEvent.key());
+                // The press and the release can come before the next update: combos see each.
+                clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
+            }
             return true;
         }
         if (keyEvent.isPress() && registerPlayRunning()) {
             keysThatStoppedARegisterPlay.add(keyEvent.key());
             macroPlayer.stop(submittedRegisterPlay.macro());
+            clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
             return true;
         }
         if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
@@ -446,6 +450,23 @@ public class KeyboardManager implements ClipboardListener {
                 comboCompletingKey, Math.max(1, multiplier));
     }
 
+    public void typeRegister(String registerName, KeyEvent comboCompletingKeyEvent,
+                             int multiplier) {
+        Key comboCompletingKey =
+                comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key();
+        String text = hintManager.registerText(registerName, comboCompletingKey);
+        if (text.isEmpty())
+            return;
+        Macro macro = macroPlayer.typedTextMacro(registerName, text);
+        if (macro == null) {
+            logger.warn("Unable to type the text of " + registerName +
+                        ": no key of the keyboard layout types one of its characters");
+            return;
+        }
+        pendingRegisterPlay = new RegisterPlay(macro.resolve(new AliasResolution(Map.of())),
+                comboCompletingKey, Math.max(1, multiplier));
+    }
+
     private void submitPendingRegisterPlay() {
         // A pressed key would combine with the played keys, as Shift does with l.
         if (pendingRegisterPlay == null || !currentlyPressedKeys.isEmpty())
@@ -453,6 +474,15 @@ public class KeyboardManager implements ClipboardListener {
         submittedRegisterPlay = pendingRegisterPlay;
         pendingRegisterPlay = null;
         macroPlayer.submit(submittedRegisterPlay.macro(), null, submittedRegisterPlay.count());
+    }
+
+    /** From the press of a key that stopped a register play to its release. */
+    public boolean registerPlayStopped() {
+        return !keysThatStoppedARegisterPlay.isEmpty();
+    }
+
+    public boolean registerPlayPending() {
+        return pendingRegisterPlay != null;
     }
 
     public boolean registerPlayRunning() {

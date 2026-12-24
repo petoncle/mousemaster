@@ -545,7 +545,7 @@ public class ConfigurationParser {
         for (String historyName : historyNames)
             (isFieldHistoryName(historyName) ? fieldHistoryConfigurationByName :
                     positionHistoryConfigurationByName).put(historyName,
-                    new HistoryConfiguration(16, Isolation.NONE, false, true));
+                    new HistoryConfiguration(16, Isolation.NONE, false, true, false));
         Set<String> initiallySetVariables = new HashSet<>();
         Map<String, ModeBuilder> modeByName = new HashMap<>();
         Map<PropertyKey, Property<?>> propertyByKey = new HashMap<>();
@@ -2879,8 +2879,8 @@ public class ConfigurationParser {
     }
 
     private static final List<String> HISTORY_COMMAND_NAMES = List.of(
-            "save", "save-hints", "unsave", "toggle-save", "clear", "cycle-next",
-            "cycle-previous",
+            "save", "save-hints", "save-range", "save-match-lines", "save-no-match-lines", "unsave",
+            "toggle-save", "clear", "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
             "cycle-next-completion", "cycle-previous-completion");
 
     /**
@@ -5101,6 +5101,7 @@ public class ConfigurationParser {
         Isolation isolation = history.isolation();
         boolean followsText = history.followsText();
         boolean cycleWrapEnabled = history.cycleWrapEnabled();
+        boolean cycleUnsaveEnabled = history.cycleUnsaveEnabled();
         if (propertyName.equals("max-count"))
             maxCount = parseUnsignedInteger(propertyValue, 1, 100);
         else if (propertyName.equals("isolation"))
@@ -5116,11 +5117,14 @@ public class ConfigurationParser {
             };
         else if (propertyName.equals("cycle-wrap-enabled") && !fieldHistory)
             cycleWrapEnabled = Boolean.parseBoolean(propertyValue);
+        else if (propertyName.equals("cycle-unsave-enabled") && !fieldHistory)
+            cycleUnsaveEnabled = Boolean.parseBoolean(propertyValue);
         else
             throw new IllegalArgumentException(
                     "Invalid " + (fieldHistory ? "field" : "position") +
                     " history property key " + propertyKey);
-        return new HistoryConfiguration(maxCount, isolation, followsText, cycleWrapEnabled);
+        return new HistoryConfiguration(maxCount, isolation, followsText, cycleWrapEnabled,
+                cycleUnsaveEnabled);
     }
 
     private static MatchCase parseSortCase(String propertyValue) {
@@ -5516,6 +5520,10 @@ public class ConfigurationParser {
                     TextConversion.END_WITH_LINE_BREAK);
             case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
             case "save-range" -> new SaveRange(checkedPositionHistoryName(propertyName, argument));
+            case "save-match-lines" ->
+                    new SaveMatchLines(checkedPositionHistoryName(propertyName, argument));
+            case "save-no-match-lines" ->
+                    new SaveNoMatchLines(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
                     new UnsavePosition(checkedPositionHistoryName(propertyName, argument));
             case "toggle-save" -> fieldHistoryCommand ? new ToggleSaveFieldText(argument) :
@@ -5529,10 +5537,14 @@ public class ConfigurationParser {
             };
             case "cycle-next" -> cycleCommand(true, propertyName, argument, patternNames);
             case "cycle-previous" -> cycleCommand(false, propertyName, argument, patternNames);
-            case "cycle-first" -> new CycleFirstPattern(
-                    checkedPatternName(propertyName, argument, patternNames));
-            case "cycle-last" -> new CycleLastPattern(
-                    checkedPatternName(propertyName, argument, patternNames));
+            case "cycle-first" -> argument != null && isPatternName(argument) ?
+                    new CycleFirstPattern(
+                            checkedPatternName(propertyName, argument, patternNames)) :
+                    new CycleFirstPosition(checkedPositionHistoryName(propertyName, argument));
+            case "cycle-last" -> argument != null && isPatternName(argument) ?
+                    new CycleLastPattern(
+                            checkedPatternName(propertyName, argument, patternNames)) :
+                    new CycleLastPosition(checkedPositionHistoryName(propertyName, argument));
             case "cycle-next-completion" ->
                     new CycleNextCompletion(checkedFieldHistoryName(propertyName, argument));
             case "cycle-previous-completion" ->
@@ -5619,6 +5631,8 @@ public class ConfigurationParser {
                     new PlayRegister(checkedRegisterName(propertyName, argument));
             case "replay" ->
                     new ReplayRegister(checkedRegisterName(propertyName, argument));
+            case "type" ->
+                    new TypeRegister(checkedRegisterName(propertyName, argument));
             case "exit" -> new Exit();
             case "restart" -> new Restart();
             case "noop" -> new Noop(argument == null ? "" : argument);
@@ -6549,8 +6563,8 @@ public class ConfigurationParser {
                 "move-overlay-to", "move-target-to", "move-to", "move-range-to", "swap",
                 "wheel-to", "press",
                 "release",
-                "toggle", "start-wheel", "stop-wheel", "save", "save-hints", "save-range", "unsave",
-                "toggle-save", "clear",
+                "toggle", "start-wheel", "stop-wheel", "save", "save-hints", "save-range",
+                "save-match-lines", "save-no-match-lines", "unsave", "toggle-save", "clear",
                 "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
                 "cycle-next-completion",
                 "cycle-previous-completion", "start", "stop", "scan",
@@ -6565,7 +6579,7 @@ public class ConfigurationParser {
                 "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",
-                "replay", "exit", "restart", "noop", "set-variable", "unset-variable",
+                "replay", "type", "exit", "restart", "noop", "set-variable", "unset-variable",
                 "reset-variables");
         final Map<String, Property<Map<Combo, List<Command>>>> commandPropertyByName =
                 new LinkedHashMap<>();

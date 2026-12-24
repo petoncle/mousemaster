@@ -1604,6 +1604,90 @@ class EditSequenceTest {
         assertEquals(List.of("aa xx", "dd ww", "  bb yy", "cc zz", "dd ww"), harness.appLines());
     }
 
+    /** The text of the command plays: a command pasted in the field plays too. */
+    @Test
+    void colonGTypesTheTextOfItsCommand() throws IOException {
+        MousemasterHarness harness = open(List.of("ax 1", "b 2", "cx 3", "d 4"), 1, 1);
+        harness.setClipboardText("d");
+        harness.keys(colon + " g / x / +leftctrl v -leftctrl enter wait-5000");
+        assertEquals(List.of("b 2", "d 4"), harness.appLines());
+        assertFalse(colonGRunning(harness));
+    }
+
+    @Test
+    void colonGRunsTheCommandOnEachLineWithAMatch() throws IOException {
+        List<String> fourLines = List.of("ax 1", "b 2", "cx 3", "d 4");
+        MousemasterHarness harness = open(fourLines, 1, 1);
+        harness.keys(colon + " g / x / d enter wait-5000");
+        assertEquals(List.of("b 2", "d 4"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " v / x / d enter wait-5000");
+        assertEquals(List.of("ax 1", "cx 3", ""), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " g +leftshift 1 -leftshift / x / d enter wait-5000");
+        assertEquals(List.of("ax 1", "cx 3", ""), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " g / x / s / space / minus / enter wait-5000");
+        assertEquals(List.of("ax-1", "b 2", "cx-3", "d 4"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys("+leftshift v -leftshift j " + colon + " g / x / d enter wait-5000");
+        assertEquals(List.of("ax 1", "d 4"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys(colon + " g / x / m 0 enter wait-8000");
+        assertEquals(List.of("cx 3", "ax 1", "b 2", "d 4"), harness.appLines());
+    }
+
+    @Test
+    void aCommandOfTheWholeTextTakesARangeOfOneLine() throws IOException {
+        MousemasterHarness harness = open(List.of("ax 1", "b 2", "cx 3", "d 4"), 2, 1);
+        harness.keys(colon + " . g / x / d enter wait-5000");
+        assertEquals(List.of("ax 1", "b 2", "d 4"), harness.appLines());
+        List<String> unsorted = List.of("b10", "a2", "B3", "a2");
+        harness = open(unsorted, 0, 0);
+        harness.keys(colon + " . s o r t enter wait-2000");
+        assertEquals(unsorted, harness.appLines());
+        harness = open(List.of("    \tfour", "        eight"), 0, 5);
+        harness.keys(colon + " . r e t +leftshift 1 -leftshift enter wait-2000");
+        assertEquals(List.of("\tfour", "        eight"), harness.appLines());
+    }
+
+    private static boolean colonGRunning(MousemasterHarness harness) {
+        return harness.pressedKeys().stream().anyMatch(key -> key.name().equals("vimgloballines"));
+    }
+
+    @Test
+    void escapeStopsColonG() throws IOException {
+        List<String> sixLines = List.of("ax 1", "bx 2", "cx 3", "dx 4", "ex 5", "fx 6");
+        MousemasterHarness harness = open(sixLines, 0, 1);
+        harness.keys(colon + " g / x / d enter wait-400 esc wait-4000");
+        List<String> appLines = harness.appLines();
+        assertTrue(appLines.size() > 1 && appLines.size() < sixLines.size(), appLines.toString());
+        assertFalse(colonGRunning(harness));
+    }
+
+    /** As in vim, the line that j joined to the line before is not a line any more. */
+    @Test
+    void colonGSkipsALineThatTheCommandOfAnEarlierLineJoined() throws IOException {
+        MousemasterHarness harness = open(List.of("ax 1", "bx 2", "c 3", "d 4"), 3, 1);
+        harness.keys(colon + " g / x / j enter wait-6000");
+        assertEquals(List.of("ax 1 bx 2", "c 3", "d 4"), harness.appLines());
+        assertFalse(colonGRunning(harness));
+    }
+
+    @Test
+    void colonGWithNoMatchEndsAndColonGWithNoPatternTakesTheLastSearch() throws IOException {
+        List<String> fourLines = List.of("ax 1", "b 2", "cx 3", "d 4");
+        MousemasterHarness harness = open(fourLines, 1, 1);
+        harness.keys(colon + " g / z z / d enter wait-2000");
+        assertEquals(fourLines, harness.appLines());
+        assertFalse(colonGRunning(harness));
+        harness.keys("x wait-1000");
+        assertEquals(List.of("ax 1", "b2", "cx 3", "d 4"), harness.appLines());
+        harness = open(fourLines, 1, 1);
+        harness.keys("/ x enter wait-500 " + colon + " g / / d enter wait-5000");
+        assertEquals(List.of("b 2", "d 4"), harness.appLines());
+    }
+
     @Test
     void escapeInTheLineOfColonPutsTheTargetBack() throws IOException {
         List<String> fourLines = List.of("aa xx", "bb yy", "cc zz", "dd ww");

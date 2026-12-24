@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -193,9 +194,11 @@ public class MacroPlayer {
         return submittedMacros().anyMatch(submittedMacro -> submittedMacro.macro == macro);
     }
 
+    /** A play of a register that waits to start plays too: else a macro that waits for the end
+     *  of the macros would run before it. */
     public boolean playing() {
         return macroSendingToOs != null || !macrosWaitingToSendToOs.isEmpty() ||
-               !macrosSendingNothingToOs.isEmpty();
+               !macrosSendingNothingToOs.isEmpty() || keyboardManager.registerPlayPending();
     }
 
     public boolean playingWithoutHolding(Key key) {
@@ -677,10 +680,9 @@ public class MacroPlayer {
                 continue;
             }
             List<ResolvedKeyMacroMove> modifierKeyMoves = new ArrayList<>();
-            for (Set<Key> modifierKeySet : modifiedKeyPress.modifierKeySets())
-                modifierKeyMoves.add(new ResolvedKeyMacroMove(
-                        modifierKeySet.contains(Key.leftshift) ? Key.leftshift : Key.rightalt,
-                        keyMove.press(), MacroMoveDestination.OS));
+            for (Key modifierKey : modifierKeys(modifiedKeyPress))
+                modifierKeyMoves.add(new ResolvedKeyMacroMove(modifierKey, keyMove.press(),
+                        MacroMoveDestination.OS));
             ResolvedKeyMacroMove modifiedKeyMove = new ResolvedKeyMacroMove(
                     modifiedKeyPress.modifiedKey(), keyMove.press(), MacroMoveDestination.OS);
             if (keyMove.press()) {
@@ -693,6 +695,44 @@ public class MacroPlayer {
             }
         }
         return expandedMoves;
+    }
+
+    private static List<Key> modifierKeys(ModifiedKeyPress modifiedKeyPress) {
+        return modifiedKeyPress.modifierKeySets().stream()
+                               .map(modifierKeySet -> modifierKeySet.contains(Key.leftshift) ?
+                                       Key.leftshift : Key.rightalt)
+                               .toList();
+    }
+
+    /**
+     * Types text through the combos, as from the keyboard: each character is the key that types
+     * it on the active keyboard layout, with its modifier keys. Null if no key types a character.
+     */
+    public Macro typedTextMacro(String name, String text) {
+        List<MacroMove> moves = new ArrayList<>();
+        for (int codePoint : text.codePoints().toArray()) {
+            String character = Character.toString(codePoint);
+            Key typedKey = character.equals(" ") ? Key.space : Key.ofCharacter(character);
+            ModifiedKeyPress modifiedKeyPress =
+                    activeKeyboardLayout.modifiedKeyPressFromTypedKey(typedKey);
+            List<Key> keys = new ArrayList<>();
+            if (modifiedKeyPress != null) {
+                keys.addAll(modifierKeys(modifiedKeyPress));
+                keys.add(modifiedKeyPress.modifiedKey());
+            }
+            else if (typedKey.character() == null || activeKeyboardLayout.containsKey(typedKey))
+                keys.add(typedKey);
+            else
+                return null;
+            for (Key key : keys)
+                moves.add(new KeyMacroMove(new KeyOrAlias(key, null), false, true,
+                        MacroMoveDestination.MOUSEMASTER));
+            for (Key key : keys.reversed())
+                moves.add(new KeyMacroMove(new KeyOrAlias(key, null), false, false,
+                        MacroMoveDestination.MOUSEMASTER));
+        }
+        return new Macro(name, new MacroSequence(List.of(new MacroParallel(moves, null,
+                Duration.ZERO))), Map.of(), Map.of());
     }
 
     private boolean stopped(SubmittedMacro submittedMacro) {

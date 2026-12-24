@@ -380,6 +380,24 @@ class RecordingSequenceTest {
     }
 
     /** A harness after Ctrl+Shift+V with the mouse on the middle of the character. */
+    /** Capitals get their shift: A opens an insert at the end, and B goes in it. */
+    @Test
+    void typeTypesTheTextOfARegisterThroughTheCombos() throws IOException {
+        MousemasterHarness harness = open(List.of("xy"), 0, 0, "text-register.text=AB",
+                "vim-mode.type.text-register=+f7");
+        harness.keys("f7 wait-1000");
+        assertEquals(List.of("xyB"), harness.appLines());
+    }
+
+    @Test
+    void typeDoesNothingWithACharacterThatNoKeyTypes() throws IOException {
+        MousemasterHarness harness = open(List.of("xy"), 0, 0, "text-register.text=A\u2192",
+                "vim-mode.type.text-register=+f7");
+        harness.keys("f7 wait-1000");
+        assertEquals(List.of("xy"), harness.appLines());
+        assertEquals("vim-mode", harness.modeName());
+    }
+
     private static MousemasterHarness open(List<String> appLines, int lineIndex, int column,
                                            String... properties) throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(

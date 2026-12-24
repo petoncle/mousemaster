@@ -159,11 +159,15 @@ public sealed interface Command {
     record SavePosition(String positionHistoryName) implements Command {}
     record SaveHints(String positionHistoryName) implements Command {}
     record SaveRange(String positionHistoryName) implements Command {}
+    record SaveMatchLines(String positionHistoryName) implements Command {}
+    record SaveNoMatchLines(String positionHistoryName) implements Command {}
     record UnsavePosition(String positionHistoryName) implements Command {}
     record ToggleSavePosition(String positionHistoryName) implements Command {}
     record ClearPositionHistory(String positionHistoryName) implements Command {}
     record CycleNextPosition(String positionHistoryName) implements Command {}
     record CyclePreviousPosition(String positionHistoryName) implements Command {}
+    record CycleFirstPosition(String positionHistoryName) implements Command {}
+    record CycleLastPosition(String positionHistoryName) implements Command {}
     record CycleNextHint() implements Command {}
     record CyclePreviousHint() implements Command {}
     record CycleNextPattern(String patternName) implements Command {}
@@ -271,5 +275,6 @@ public sealed interface Command {
     record CancelRecording(String registerName) implements Command {}
     record PlayRegister(String registerName) implements Command {}
     record ReplayRegister(String registerName) implements Command {}
+    record TypeRegister(String registerName) implements Command {}
 
 }

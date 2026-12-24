@@ -372,6 +372,11 @@ public class ComboWatcher {
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MULTIPLYING, !multiplierNumbers.isEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_COMMAND_RUNNING,
                 commandRunner.commandRunning());
+        // Before ismacrorunning: a combo that waits for the end of the macros of a play sees that
+        // the play ended, or that a key stopped it.
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAY_STOPPED,
+                keyboardState.registerPlayStopped());
+        setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_MACRO_RUNNING, commandRunner.macroRunning());
         Set<String> recordingRegisterNames = Set.copyOf(keyboardState.recordingRegisterNames());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_RECORDING, !recordingRegisterNames.isEmpty());
@@ -382,7 +387,6 @@ public class ComboWatcher {
         for (String registerName : recordingRegisterNames)
             setVirtualKeyPressed(BuiltInVirtualKey.registerIsRecordingKey(registerName), true);
         registerNamesWithRecordingKeyPressed = recordingRegisterNames;
-        setVirtualKeyPressed(BuiltInVirtualKey.IS_PLAYING, keyboardState.registerPlayRunning());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_OS_THEME_DARK, hintManager.osThemeDark());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_EMPTY, hintManager.fieldEmpty());
         setVirtualKeyPressed(BuiltInVirtualKey.IS_FIELD_INVALID, hintManager.fieldError() != null);
@@ -1864,6 +1868,8 @@ public class ComboWatcher {
                  command instanceof Command.SavePosition ||
                  command instanceof Command.SaveHints ||
                  command instanceof Command.SaveRange ||
+                 command instanceof Command.SaveMatchLines ||
+                 command instanceof Command.SaveNoMatchLines ||
                  command instanceof Command.UnsavePosition ||
                  command instanceof Command.ToggleSavePosition ||
                  command instanceof Command.ClearPositionHistory ||

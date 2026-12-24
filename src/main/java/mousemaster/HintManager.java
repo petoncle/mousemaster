@@ -5092,6 +5092,24 @@ public class HintManager implements ModeListener, MousePositionListener {
         showSavedPositions(positionHistoryName);
     }
 
+    /** Saves the start of each line of the range, or of the text, that has a match of the
+     *  match-pattern of the overlay, or that has none. */
+    public void saveMatchLines(String positionHistoryName, boolean withMatch,
+                               Key comboCompletingKey) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        RecognizedText text = viewportOrAreaText();
+        MatchPattern pattern = matchPattern(currentMode.hintMesh());
+        Set<Integer> matchLineIndexes =
+                pattern == null ? Set.of() : text.matchLineIndexes(pattern);
+        for (List<TextCharacter> line : RecognizedText.lines(
+                rangeOtherEnd == null ? text.characters() : rangeCharacters()))
+            if (matchLineIndexes.contains(line.getFirst().lineIndex()) == withMatch)
+                positionHistory.save(savedPosition(positionHistory,
+                        line.getFirst().cell().center(), null, null));
+        showSavedPositions(positionHistoryName);
+    }
+
     public void unsaveCurrentPosition(String positionHistoryName, Key comboCompletingKey) {
         positionHistory(positionHistoryName, activeAppFinder::activeApp, comboCompletingKey)
                 .unsave(target());
@@ -5309,8 +5327,20 @@ public class HintManager implements ModeListener, MousePositionListener {
                               int multiplier) {
         PositionHistory positionHistory = positionHistory(positionHistoryName,
                 activeAppFinder::activeApp, comboCompletingKey);
-        SavedPosition savedPosition = positionHistory.cycle(
-                cycleOffset(forward, multiplier), targetPosition(positionHistory));
+        moveTargetToCycledPosition(positionHistory, positionHistory.cycle(
+                cycleOffset(forward, multiplier), targetPosition(positionHistory)));
+    }
+
+    public void cycleFirstOrLastPosition(String positionHistoryName, Key comboCompletingKey,
+                                         boolean first, int multiplier) {
+        PositionHistory positionHistory = positionHistory(positionHistoryName,
+                activeAppFinder::activeApp, comboCompletingKey);
+        moveTargetToCycledPosition(positionHistory,
+                positionHistory.cycleFirstOrLast(first, multiplier));
+    }
+
+    private void moveTargetToCycledPosition(PositionHistory positionHistory,
+                                            SavedPosition savedPosition) {
         cycleWrapped = positionHistory.lastCycleWrapped();
         if (savedPosition == null)
             commandFailed = true;

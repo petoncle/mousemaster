@@ -58,6 +58,7 @@ public final class BuiltInVirtualKey {
             new Key("ismacrorunning", null, null);
     public static final Key IS_RECORDING = new Key("isrecording", null, null);
     public static final Key IS_PLAYING = new Key("isplaying", null, null);
+    public static final Key IS_PLAY_STOPPED = new Key("isplaystopped", null, null);
     public static final Key IS_KEY_REPEATING =
             new Key("iskeyrepeating", null, null);
     public static final Key IS_OS_THEME_DARK =
@@ -91,7 +92,7 @@ public final class BuiltInVirtualKey {
                     IS_RANGE_LOST, IS_TARGET_AT_LINE_START, IS_TARGET_ON_EMPTY_LINE,
                     IS_OVERLAY_AREA_MOVING,
                     IS_HOTSPOTS_CENTERED, IS_HOTSPOTS_MOVING, IS_MULTIPLYING, IS_COMMAND_RUNNING,
-                    IS_MACRO_RUNNING, IS_RECORDING, IS_PLAYING, IS_KEY_REPEATING,
+                    IS_MACRO_RUNNING, IS_RECORDING, IS_PLAYING, IS_PLAY_STOPPED, IS_KEY_REPEATING,
                     IS_OS_THEME_DARK, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY,
                     IS_FIELD_INVALID, IS_MATCH_PATTERN_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES,
                     IS_ENTERING_MODE, IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);

@@ -526,7 +526,7 @@ normal-mode.nudge.down=+j
 | [`wheel-to`](#mouse-commands) | Align line n of the viewport at the top, center or bottom. To the left and right, the multiplier has no effect. |
 | `move-to.first-hint`, `move-target-to.first-hint` | Go to hint n of the hints that match the typed keys, or to the last one. |
 | `cycle-next`, `cycle-previous` | Go n hints, matches or saved positions further. If too few are left, stay. With `cycle-wrap-enabled=true`, continue at the other end. |
-| `cycle-first`, `cycle-last` | Go to match n from the start or the end, or to the farthest one. |
+| `cycle-first`, `cycle-last` | Go to match or saved position n from the start or the end, or to the farthest one. |
 | `move-target-to`, `move-caret-to`, `delete-field-to` | Depends on the [point of the text](#points-of-the-text). No effect on `matching-bracket`. |
 | [`move-range-to`](#the-range) | Select n units or matches, or the pair n levels out. |
 | `undo.field`, `redo.field`, [field history](#field-history) cycles | Go n steps or entries back or forward. |
@@ -2385,6 +2385,7 @@ when a mode or a [macro](#macros) has a command for it. Each command names its h
 | `<history>.isolation` | `none` | `active-app` keeps a separate list of positions for each app, by its executable name. `combo-completing-key` keeps a separate list for each key that completes the combo of a command. `none` keeps one list. |
 | `<history>.follows` | `none` | `text` keeps each position on its text: see [Positions that follow the text](#positions-that-follow-the-text). `none` keeps it at its point of the screen. |
 | `<history>.cycle-wrap-enabled` | `true` | `true` continues a cycle at the other end. `false` makes the history a list with an end: see the rules below. |
+| `<history>.cycle-unsave-enabled` | `false` | `true` makes a cycle unsave the position that it goes to: each cycle goes to a new position. A cycle that fails because the text of its position is not on the screen any more also unsaves it. `unsave` after the cycle cannot do this: it unsaves the position at the target, and a failed cycle leaves the target where it was. |
 
 The commands:
 
@@ -2398,6 +2399,10 @@ The commands:
   range, from the first line. A cycle to a saved range moves the target to the character of its
   part on the side of the target. While the range is on, the other end of the range goes to the
   character on the other side.
+- **`save-match-lines.<history>`**, **`save-no-match-lines.<history>`**: Save the start of each line
+  of the [range](#the-range) that has a [match](#the-match) of the `match-pattern`, or that has
+  none. A match is on the line of its first character. Without `range-enabled`, they take the lines
+  of all the text of the last scan.
 - **`unsave.<history>`**: Removes the saved position that the target is on.
 - **`toggle-save.<history>`**: Removes the saved position that the target is on. If the target is
   not on a saved position, saves the position.
@@ -2405,6 +2410,10 @@ The commands:
 - **`cycle-next.<history>`** / **`cycle-previous.<history>`**: Move the target to the next or the
   previous saved position. The mouse follows, unless `mouse.follows=none`. They take the
   [multiplier](#multiplier). Without a position to go to, the target does not move, and
+  `iscommandfailed` is pressed.
+- **`cycle-first.<history>`** / **`cycle-last.<history>`**: Move the target to the first or the
+  last saved position. With a [multiplier](#multiplier) n, the target goes to the n-th position
+  from the first one, or from the last one. Without a position, the target does not move, and
   `iscommandfailed` is pressed.
 
 Rules:
@@ -2895,6 +2904,7 @@ idle-mode.replay.my-register=+f9
 | `cancel-recording.<register>` | Stop this recording without saving: the register keeps its text, and the recorded keys do not run again. |
 | `play.<register>` | Run the register’s current text as a macro. With a [multiplier](#multiplier) of 3, it plays three times. Empty or invalid text does nothing. |
 | `replay.<register>` | Play the current text for the same key again. Works only if the last `play` used this register. |
+| `type.<register>` | Type the register’s text, as from the keyboard: each character is the key that types it on the active keyboard layout, and it goes through the combos. With a [multiplier](#multiplier) of 3, the text is typed three times. A text with a character that no key types does nothing. It runs as a play: `isplaying` and `is<register>playing` are pressed, and a key stops it. |
 
 By default, `<register>.isolation=none` gives the register one value.
 You can supply a macro in the configuration, for example `my-register.text=@nudge-target.down`.
@@ -2952,7 +2962,7 @@ wait as you made it. The default is `false`.
 **Playback** waits for you to release all keys. It also waits for scans before sending
 the next key. A recorded shortcut runs the binding active at playback time.
 
-Use `isrecording`, `is<register>recording` and `isplaying` in
+Use `isrecording`, `is<register>recording`, `isplaying` and `isplaystopped` in
 [conditions](combo-reference.md#built-in-virtual-keys). Each register records on its own: the
 [vim mode](vim-mode.md) records the last insert for `.` while a `q` recording runs.
 An [indicator](#text) can show `{recordingkey}` or `{playkey}` for per-key recordings,

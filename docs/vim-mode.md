@@ -555,6 +555,8 @@ type it.
 | `:m` then a line | Cut the line, and paste it below the line that you type after `:m`: `:m+1` moves it down one line, `:m0` to the top and `:m$` to the end. |
 | `:sort` | Sort the lines of the whole text. `:sort!` sorts in descending order, `:sort n` by the first number of each line, `:sort i` with no case, and `:sort u` keeps one of each repeated line. |
 | `:retab` | Write each run of blanks with a tab again, in the whole text: tabs then spaces, or spaces only with [`indent-character`](configuration-reference.md#customize-vim-mode) `space`. `:retab!` also writes again the runs of two spaces or more. |
+| `:g/TODO/d` | Run a command on each line with a match: here, cut each line with `TODO`. Without a range, `:g` takes all the lines. |
+| `:v/TODO/d` or `:g!/TODO/d` | Run a command on each line with no match. |
 
 `:` in a selection gives `:'<,'>`: the lines of the selection. `3:` takes the line of the target
 and the two lines below it. Without a range, a command takes the line of the target, and `:sort`
@@ -567,6 +569,11 @@ selection when it ends. A range cannot have other line numbers, as in `:3,5d`: t
 tell which line is line 3.
 `Backspace` in a range, or after `:m` or `:t`, clears the `:` line. When the line after `:m` is in
 its range, `:m` also cuts the new lines, and `u` brings them back.
+
+The command of `:g` is a field. At `Enter`, the cursor goes to each line, from the first, and the
+keys of the command play on it, as if you typed `:`, then the command and `Enter`. Each line takes
+the time of its command. A key during the play of a line, or `Esc`, stops `:g`.
+`:g//d` takes the pattern of the last search.
 
 Type `\/` for a `/` in the pattern or the replacement. `Backspace` in an empty part goes back to
 the part before it, and `Esc` closes the line.

@@ -122,9 +122,9 @@ public class PositionHistoryTest {
                 browser-position-history.isolation=active-app
                 """);
         assertEquals(Map.of("position-history",
-                        new HistoryConfiguration(16, Isolation.NONE, false, true),
+                        new HistoryConfiguration(16, Isolation.NONE, false, true, false),
                         "browser-position-history",
-                        new HistoryConfiguration(4, Isolation.ACTIVE_APP, false, true)),
+                        new HistoryConfiguration(4, Isolation.ACTIVE_APP, false, true, false)),
                 configuration.positionHistoryConfigurationByName());
     }
 
@@ -190,6 +190,11 @@ public class PositionHistoryTest {
 
                         @Override
                         public boolean registerPlayRunning() {
+                            return false;
+                        }
+
+                        @Override
+                        public boolean registerPlayStopped() {
                             return false;
                         }
 
@@ -365,7 +370,7 @@ public class PositionHistoryTest {
         PositionHistory positionHistory = new PositionHistory(new HistoryKey(
                 "position-history",
                 new HistoryIsolationKey.NoneHistoryIsolationKey()),
-                new HistoryConfiguration(10, Isolation.NONE, false, true));
+                new HistoryConfiguration(10, Isolation.NONE, false, true, false));
         positionHistory.save(first);
         positionHistory.save(second);
         positionHistory.save(third);
@@ -382,7 +387,7 @@ public class PositionHistoryTest {
         PositionHistory positionHistory = new PositionHistory(new HistoryKey(
                 "position-history",
                 new HistoryIsolationKey.NoneHistoryIsolationKey()),
-                new HistoryConfiguration(10, Isolation.NONE, false, true));
+                new HistoryConfiguration(10, Isolation.NONE, false, true, false));
         positionHistory.save(first);
         positionHistory.save(second);
         assertEquals(first, positionHistory.cycle(1, second));
@@ -413,7 +418,7 @@ public class PositionHistoryTest {
     private static PositionHistory positionHistoryWithoutCycleWrap() {
         return new PositionHistory(new HistoryKey("position-history",
                 new HistoryIsolationKey.NoneHistoryIsolationKey()),
-                new HistoryConfiguration(3, Isolation.NONE, false, false));
+                new HistoryConfiguration(3, Isolation.NONE, false, false, false));
     }
 
     @Test

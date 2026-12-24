@@ -184,8 +184,7 @@ public class PositionHistory {
             if (newCycleIndex < 0 || newCycleIndex >= savedPositions.size())
                 return null;
             cycleIndex = newCycleIndex;
-            lastCycledPosition = savedPositions.get(cycleIndex);
-            return lastCycledPosition;
+            return cycled(savedPositions.get(cycleIndex));
         }
         if (savedPositions.isEmpty())
             return null;
@@ -203,8 +202,28 @@ public class PositionHistory {
         int newCycleIndex = cycleIndex + offset;
         lastCycleWrapped = newCycleIndex < 0 || newCycleIndex >= savedPositions.size();
         cycleIndex = Math.floorMod(newCycleIndex, savedPositions.size());
-        lastCycledPosition = savedPositions.get(cycleIndex);
-        return lastCycledPosition;
+        return cycled(savedPositions.get(cycleIndex));
+    }
+
+    /** With multiplier 2, the second position from the first one or from the last one. Null if
+     *  there is none. */
+    public SavedPosition cycleFirstOrLast(boolean first, int multiplier) {
+        lastCycleWrapped = false;
+        cycleBetweenLastAndFirst = false;
+        if (savedPositions.isEmpty())
+            return null;
+        int index = Math.min(Math.max(1, multiplier), savedPositions.size()) - 1;
+        cycleIndex = first ? index : savedPositions.size() - 1 - index;
+        return cycled(savedPositions.get(cycleIndex));
+    }
+
+    /** With cycle-unsave-enabled, a cycle unsaves its position, even if it fails because the text
+     *  of the position is not on the screen any more. */
+    private SavedPosition cycled(SavedPosition savedPosition) {
+        lastCycledPosition = savedPosition;
+        if (configuration.cycleUnsaveEnabled())
+            unsave(savedPosition.point());
+        return savedPosition;
     }
 
     public SavedPosition lastCycledPosition() {
