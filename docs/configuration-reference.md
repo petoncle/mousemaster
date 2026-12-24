@@ -218,7 +218,7 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimleavekey` | `none` | Exit to `idle-mode` from any Vim mode. |
 | `key-alias.vimjumpkey` | `a s d f g h j k l q w e r t y u i o p z x c v b n m` | Labels for `s` and text hints. |
 | `key-alias.vimallmatcheskey` | `a s d f g h j k l q w e t y u i o p z x v b n` | Labels for `ga`. Keep `c`, `r` and `m` free for clicks. |
-| `key-alias.vimrecordingkey` | `vimletter vimdigit` | Recording names after `q`, `Q` and `@`. |
+| `key-alias.vimrecordingkey` | `vimletter vimdigit` | Recording names after `q`, `@` and `g@`. |
 | `_vim-overlay-mode.overlay.indent-character` | `tab` | The indent of `>` and `<`. Set to `space` for spaces. |
 | `_vim-overlay-mode.overlay.indent-length` | `1` | The number of tabs or spaces in one indent of `>` and `<`. |
 | `_vim-overlay-mode.overlay.text-width` | `79` | The most columns in a line after `gq` and `gw`. |
@@ -885,6 +885,8 @@ take them.
 - `range`: each line of the [range](#the-range). The layer shows on each one.
 - `last-copy`: each line of the text of the last copy, where it was at the copy. The layer
   shows on each one. A copy of a field has no line on the screen.
+- `saved-positions`: the character at each position of the [`saved-hints`](#saved-hints) history
+  of the overlay. The layer shows on each one.
 
 On these areas and on `target-character`, `target-word`, `target-line`, `target-paragraph` and
 `target-block`, a layer is as high as the letters of each line. A [cell](#ocr-ui-hints) is

@@ -20,7 +20,7 @@ class RecordingSequenceTest {
             "jumps over the dog",
             "and runs to the woods");
     private static final String atSign = "+leftshift 2 -leftshift";
-    private static final String capitalQ = "+leftshift q -leftshift";
+    private static final String editRecording = "g +leftshift 2 -leftshift";
 
     @Test
     void qRecordsTheKeysUpToQAndTheAtSignPlaysThem() throws IOException {
@@ -316,7 +316,7 @@ class RecordingSequenceTest {
     @Test
     void anEditOfARecordingChangesWhatItsPlayDoes() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.keys("q a j j q g g " + capitalQ + " a");
+        harness.keys("q a j j q g g " + editRecording + " a");
         assertTrue(statusText(harness).startsWith("@a j j"), statusText(harness));
         harness.keys("+leftctrl u -leftctrl j enter g g " + atSign + " a wait-100");
         assertEquals(middle(1, 0), harness.target());
@@ -326,10 +326,10 @@ class RecordingSequenceTest {
     @Test
     void anEditThatEscapeEndsLeavesTheRecordingAsItWas() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.keys("q a j j q g g " + capitalQ + " a +leftctrl u -leftctrl j esc g g " +
+        harness.keys("q a j j q g g " + editRecording + " a +leftctrl u -leftctrl j esc g g " +
                      atSign + " a wait-100");
         assertEquals(middle(2, 0), harness.target());
-        harness.keys(capitalQ + " a");
+        harness.keys(editRecording + " a");
         assertTrue(statusText(harness).startsWith("@a j j"), statusText(harness));
     }
 
@@ -337,7 +337,7 @@ class RecordingSequenceTest {
     @Test
     void anEditThatIsNoMacroOutputShowsWhyAndEnterDoesNotSaveIt() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.keys("q a j j q g g " + capitalQ + " a +leftctrl u -leftctrl z z");
+        harness.keys("q a j j q g g " + editRecording + " a +leftctrl u -leftctrl z z");
         harness.passedKeyEvents().clear();
         harness.keys("enter");
         assertEquals(List.of(), harness.passedKeyEvents());
@@ -352,7 +352,7 @@ class RecordingSequenceTest {
     @Test
     void theFieldKeysOfAnEditUseTheClipboard() throws IOException {
         MousemasterHarness harness = open(lines, 0, 0);
-        harness.keys("q a l q " + capitalQ + " a +leftctrl a c -leftctrl");
+        harness.keys("q a l q " + editRecording + " a +leftctrl a c -leftctrl");
         assertEquals("l", harness.clipboardText());
         harness.keys("+leftctrl r w u -leftctrl j enter " + atSign + " a wait-100");
         assertEquals(middle(1, 1), harness.target());

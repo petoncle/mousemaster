@@ -3051,7 +3051,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             case ACTIVE_SCREEN, LAST_SELECTED_HINT_CELL, LAST_OVERLAY_AREA, TARGET_CELL,
                  TARGET_CHARACTER, TARGET_WORD, TARGET_LINE, TARGET_PARAGRAPH, TARGET_BLOCK,
                  TARGET_MATCH, TARGET_MATCH_FRAGMENTS, MATCHES, MATCH_FRAGMENTS, MATCH_GAPS,
-                 RANGE, LAST_COPY -> ScreenFilter.of(screenManager.activeScreen());
+                 RANGE, LAST_COPY, SAVED_POSITIONS ->
+                    ScreenFilter.of(screenManager.activeScreen());
             case ALL_SCREENS ->
                     ScreenFilter.of(sortedScreens().getFirst());
             case ACTIVE_WINDOW -> activeWindowScreenFilter();
@@ -3680,8 +3681,26 @@ public class HintManager implements ModeListener, MousePositionListener {
                     cellGridAreas(rangeLineRectangles().stream(), sizeWithoutInsets, area);
             case LAST_COPY ->
                     cellGridAreas(lastCopyLineRectangles.stream(), sizeWithoutInsets, area);
+            case SAVED_POSITIONS -> cellGridAreas(savedPositionLetterRectangles().stream(),
+                    sizeWithoutInsets, area);
             default -> List.of(areaRectangle(new Area(sizeWithoutInsets, area.center())));
         };
+    }
+
+    /** The letters of the character at each position of the saved-hints history that is on the
+     *  text of the last scan. */
+    private List<Rectangle> savedPositionLetterRectangles() {
+        PositionHistory savedPositionHistory = savedPositionHistory(currentMode.hintMesh());
+        if (savedPositionHistory == null || recognizedText.empty())
+            return List.of();
+        List<Rectangle> rectangles = new ArrayList<>();
+        for (Point point : savedPositionHistory.positions()) {
+            TextCharacter character =
+                    recognizedText.characters().get(recognizedText.nearestCharacterIndex(point));
+            if (character.cell().contains(point.x(), point.y()))
+                rectangles.add(character.letterRectangle());
+        }
+        return rectangles;
     }
 
     private Optional<TextMatch> targetMatch() {

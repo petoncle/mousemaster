@@ -4926,6 +4926,7 @@ public class ConfigurationParser {
             case "match-gaps" -> AreaSizeSource.MATCH_GAPS;
             case "range" -> AreaSizeSource.RANGE;
             case "last-copy" -> AreaSizeSource.LAST_COPY;
+            case "saved-positions" -> AreaSizeSource.SAVED_POSITIONS;
             default -> throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": should be one of " +
@@ -4934,7 +4935,8 @@ public class ConfigurationParser {
                             "target-character", "target-word", "target-line",
                             "target-paragraph", "target-block",
                             "target-match", "target-match-fragments", "matches",
-                            "match-fragments", "match-gaps", "range", "last-copy"));
+                            "match-fragments", "match-gaps", "range", "last-copy",
+                            "saved-positions"));
         };
     }
 
@@ -4945,7 +4947,7 @@ public class ConfigurationParser {
             source == AreaSizeSource.TARGET_MATCH_FRAGMENTS ||
             source == AreaSizeSource.MATCHES || source == AreaSizeSource.MATCH_FRAGMENTS ||
             source == AreaSizeSource.MATCH_GAPS || source == AreaSizeSource.RANGE ||
-            source == AreaSizeSource.LAST_COPY)
+            source == AreaSizeSource.LAST_COPY || source == AreaSizeSource.SAVED_POSITIONS)
             throw new IllegalArgumentException(
                     "Invalid property value in " + propertyKey + "=" + propertyValue +
                     ": only an indicator layer has this area");

@@ -19,6 +19,7 @@ public enum AreaSizeSource {
     MATCH_FRAGMENTS,
     MATCH_GAPS,
     RANGE,
-    LAST_COPY
+    LAST_COPY,
+    SAVED_POSITIONS
 
 }

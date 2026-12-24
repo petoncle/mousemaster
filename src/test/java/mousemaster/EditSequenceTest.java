@@ -1688,6 +1688,89 @@ class EditSequenceTest {
         assertEquals(List.of("ax 1y", "b 2", "cx 3y", "d 4"), harness.appLines());
     }
 
+    @Test
+    void anEditPlaysAgainAtEachCursorOfQ() throws IOException {
+        List<String> fourLines = List.of("ax 1", "b 2", "cx 3", "d 4");
+        MousemasterHarness harness = open(fourLines, 0, 1);
+        harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j wait-200");
+        assertEquals(2, cursorBoxes(harness).size());
+        harness.keys("+leftshift a -leftshift y esc wait-5000");
+        assertEquals(List.of("ax 1y", "b 2y", "cx 3y", "d 4"), harness.appLines());
+    }
+
+    /** The target goes to each cursor while the edit plays there: the lens shows none of them. */
+    @Test
+    void theLensIsOffWhileTheEditPlaysAtTheCursors() throws IOException {
+        MousemasterHarness harness = open(List.of("ax 1", "bx 2", "cx 3"), 0, 1);
+        harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j wait-200");
+        int drawCount = harness.drawnIndicators().size();
+        harness.keys("x wait-5000");
+        assertEquals(List.of("a 1", "b 2", "c 3"), harness.appLines());
+        List<String> lensWords = lensWords(harness, drawCount);
+        assertTrue(lensWords.stream().noneMatch(word -> word.startsWith("a") || word.startsWith("b")),
+                lensWords.toString());
+    }
+
+    /** The words that the lens shows in the draws from drawCount on. */
+    private static List<String> lensWords(MousemasterHarness harness, int drawCount) {
+        List<IndicatorConfiguration> draws = harness.drawnIndicators();
+        return draws.subList(drawCount, draws.size()).stream()
+                    .map(indicator -> indicator.layerByName().get("lens-indicator"))
+                    .filter(IndicatorLayerConfiguration::enabled)
+                    .map(lens -> lens.text().replaceAll("<[^>]*>", ""))
+                    .distinct()
+                    .toList();
+    }
+
+    @Test
+    void qInAVisualModePutsACursorOnEachOtherLine() throws IOException {
+        MousemasterHarness harness = open(List.of("ax 1", "b 2", "cx 3", "d 4"), 0, 0);
+        harness.keys("+leftshift v -leftshift j j +leftshift q -leftshift wait-200 "
+                     + "+leftshift i -leftshift y esc wait-5000");
+        assertEquals(List.of("yax 1", "yb 2", "ycx 3", "d 4"), harness.appLines());
+    }
+
+    @Test
+    void ctrlLTakesTheCursorsAwayAndGQPutsThemBack() throws IOException {
+        MousemasterHarness harness = open(List.of("ax 1", "b 2", "cx 3", "d 4"), 0, 1);
+        harness.keys("+leftshift q -leftshift j j +leftctrl l -leftctrl wait-200 x wait-2000");
+        assertEquals(List.of("ax 1", "b 2", "c 3", "d 4"), harness.appLines());
+        assertEquals(0, cursorBoxes(harness).size());
+        harness.keys("g +leftshift q -leftshift wait-200 x wait-4000");
+        assertEquals(List.of("a 1", "b 2", "c3", "d 4"), harness.appLines());
+    }
+
+    /** At each time of the edits, the key stops them: no line changes after it, and each line
+     *  is whole or edited once. */
+    @Test
+    void aKeyDuringTheEditsAtTheCursorsStopsThem() throws IOException {
+        List<String> sixLines = List.of("ax 1", "bx 2", "cx 3", "dx 4", "ex 5", "fx 6");
+        for (int escMillis = 0; escMillis <= 400; escMillis += 40) {
+            String message = "Esc after " + escMillis + " ms";
+            MousemasterHarness harness = open(sixLines, 0, 1);
+            harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j "
+                         + "+leftshift q -leftshift j +leftshift q -leftshift j "
+                         + "+leftshift q -leftshift j x wait-" + escMillis + " esc wait-500");
+            List<String> stoppedLines = harness.appLines();
+            harness.keys("wait-3000");
+            assertEquals(stoppedLines, harness.appLines(), message);
+            for (int lineIndex = 0; lineIndex < sixLines.size(); lineIndex++) {
+                String line = sixLines.get(lineIndex);
+                List<String> wholeOrEdited = List.of(line, line.replace("x", ""));
+                assertTrue(wholeOrEdited.contains(stoppedLines.get(lineIndex)),
+                        message + ": " + stoppedLines);
+            }
+            assertFalse(harness.pressedKeys().stream()
+                               .anyMatch(key -> key.name().equals("vimplayingatcursors")), message);
+        }
+    }
+
+    private static List<Rectangle> cursorBoxes(MousemasterHarness harness) {
+        return harness.drawnRectanglesByArea().entrySet().stream()
+                .filter(entry -> entry.getKey().size().source() == AreaSizeSource.SAVED_POSITIONS)
+                .flatMap(entry -> entry.getValue().stream()).toList();
+    }
+
     private static boolean colonGRunning(MousemasterHarness harness) {
         return harness.pressedKeys().stream().anyMatch(key -> key.name().equals("vimgloballines"));
     }

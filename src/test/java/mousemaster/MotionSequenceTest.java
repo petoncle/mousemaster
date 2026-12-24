@@ -1117,8 +1117,8 @@ class MotionSequenceTest {
         assertEquals("<table cellpadding=3><tr><td>q</table>", statusText(harness));
         harness.keys("esc 2 +leftshift 2 -leftshift");
         assertEquals("<table cellpadding=3><tr><td>2@</table>", statusText(harness));
-        harness.keys("esc +leftshift q -leftshift");
-        assertEquals("<table cellpadding=3><tr><td>Q</table>", statusText(harness));
+        harness.keys("esc g +leftshift 2 -leftshift");
+        assertEquals("<table cellpadding=3><tr><td>g@</table>", statusText(harness));
     }
 
     /** The search goes first to File System. N and n then stay between offset and it. */
@@ -1162,7 +1162,7 @@ class MotionSequenceTest {
                 "+leftshift enter -leftshift", "+leftctrl +leftshift enter -leftshift -leftctrl",
                 "+leftalt enter -leftalt", "/ o enter", "/ enter", "/ q q q enter",
                 "+leftshift / -leftshift o enter", "s enter", "v w enter", "z enter",
-                "q a j q +leftshift q -leftshift a enter")) {
+                "q a j q g +leftshift 2 -leftshift a enter")) {
             MousemasterHarness enterHarness = open(prose, 0, 4);
             enterHarness.keys(keys + " wait-500");
             MousemasterHarness harness = open(prose, 0, 4);

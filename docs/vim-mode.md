@@ -618,7 +618,7 @@ Use a letter or digit as the name.
 | `3@a` | Play `a` three times. |
 | `@@` | Replay the last recording you played. |
 | Any key during replay | Stop. The key has no other effect. |
-| `Qa` | Edit the keys of `a` in the bar. `Enter` saves. `Esc` cancels. |
+| `g@a` | Edit the keys of `a` in the bar. `Enter` saves. `Esc` cancels. |
 
 **Replay can click and type in the app.** It waits for you to release the keys and for scans to finish.
 The bar shows progress, such as `playing @a 40%`.
@@ -629,6 +629,21 @@ In the editor, `j` taps a key, `#j` presses it and `~j` releases it.
 changes and is still again, at most 900 ms. To keep every wait, set
 `virtual-key.vimkeepidlewaits=pressed`.
 Fix any errors in the bar before saving. See [macro syntax](combo-reference.md#macro-output-syntax) and [recording rules](configuration-reference.md#record-and-play).
+
+## Cursors
+
+`Q` puts a cursor at the target, or takes it away. When an edit ends, it plays again at each
+cursor, as `.` does. Each cursor then stays where its edit leaves it. Example: put a cursor on two
+lines with `Q`, go to a third line, and type `A;` then `Esc`: each of the three lines ends with `;`.
+
+| Keys | Action |
+|---|---|
+| `Q` | Put a cursor at the target, or take it away. |
+| `Q` in a visual mode | Put a cursor on each other line of the selection, at the column of the target. |
+| `Ctrl+L` | Take the cursors away. |
+| `gQ` | Put back the cursors that `Ctrl+L` took away. |
+
+`u` undoes the edit at one cursor at a time. A key during the edits at the cursors stops them.
 
 ## Text hints
 
