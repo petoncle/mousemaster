@@ -651,18 +651,19 @@ public record TextBlock(List<List<Word>> lines) {
         return inkContrast;
     }
 
-    static List<Integer> edgeColors(DesktopCapture capture, Rectangle rectangle) {
+    static int[] edgeColors(DesktopCapture capture, Rectangle rectangle) {
         int left = Math.max(0, rectangle.x() - 1), top = Math.max(0, rectangle.y() - 1);
         int right = Math.min(capture.scaledWidth(), rectangle.x() + rectangle.width() + 1);
         int bottom = Math.min(capture.scaledHeight(), rectangle.y() + rectangle.height() + 1);
-        List<Integer> colors = new ArrayList<>();
+        int[] colors = new int[2 * (right - left) + 2 * (bottom - top)];
+        int colorIndex = 0;
         for (int x = left; x < right; x++) {
-            colors.add(color(capture, x, top));
-            colors.add(color(capture, x, bottom - 1));
+            colors[colorIndex++] = color(capture, x, top);
+            colors[colorIndex++] = color(capture, x, bottom - 1);
         }
         for (int y = top; y < bottom; y++) {
-            colors.add(color(capture, left, y));
-            colors.add(color(capture, right - 1, y));
+            colors[colorIndex++] = color(capture, left, y);
+            colors[colorIndex++] = color(capture, right - 1, y);
         }
         return colors;
     }
@@ -674,17 +675,32 @@ public record TextBlock(List<List<Word>> lines) {
                rgb[pixelIndex + 2] & 0xFF;
     }
 
-    static int medianColor(List<Integer> colors) {
+    static int medianColor(int[] colors) {
         int medianColor = 0;
+        int[] colorCountByValue = new int[256];
         for (int shift = 16; shift >= 0; shift -= 8) {
-            int[] colorCountByValue = new int[256];
-            for (int color : colors)
-                colorCountByValue[color >> shift & 0xFF]++;
-            int value = 0;
-            for (int colorCountUpToValue = colorCountByValue[0];
-                 colorCountUpToValue * 2 <= colors.size();
-                 colorCountUpToValue += colorCountByValue[value])
-                value++;
+            Arrays.fill(colorCountByValue, 0);
+            long valueSum = 0;
+            for (int color : colors) {
+                int channelValue = color >> shift & 0xFF;
+                colorCountByValue[channelValue]++;
+                valueSum += channelValue;
+            }
+            int value;
+            if (2 * valueSum < 255L * colors.length) {
+                value = 0;
+                for (int colorCountUpToValue = colorCountByValue[0];
+                     colorCountUpToValue * 2 <= colors.length;
+                     colorCountUpToValue += colorCountByValue[value])
+                    value++;
+            }
+            else {
+                value = 255;
+                for (int colorCountFromValue = colorCountByValue[255];
+                     colorCountFromValue * 2 < colors.length;
+                     colorCountFromValue += colorCountByValue[value])
+                    value--;
+            }
             medianColor |= value << shift;
         }
         return medianColor;
