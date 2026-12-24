@@ -302,6 +302,15 @@ class OnnxTextRecognizerTest {
                 lines("picture-beside-a-title", 2, OcrEngine.FAST));
     }
 
+    /** Consolas at 300%, read at half size: a red line under bake, as Notepad marks a typo. */
+    @Test
+    void aSpellingMarkIsNoBorderBetweenTwoParagraphs() throws IOException {
+        for (OcrEngine engine : OcrEngine.values())
+            assertEquals(1, recognizer.recognize(List.of(capture(
+                            visionDirectory.resolve("spelling-mark.png"), 2)), null, engine)
+                                      .blocks().size(), engine.name());
+    }
+
     /** A ring, a chevron or a dot in the text color a few pixels after a word. */
     @Test
     void anIconAfterAWordIsNoLetterOfIt() throws IOException {

@@ -28,6 +28,7 @@ public record TextBlock(List<List<Word>> lines) {
     private static final int borderSampleCount = 64;
     private static final double borderMinColorSamplePercent = 0.9;
     private static final int borderContrast = 4;
+    private static final double maxUnderlineDistanceToLineHeightRatio = 0.15;
     private static final double inkMinContrastPercent = 0.7;
     private static final double textMinContrastPercent = 0.3;
     private static final double maxInlineBoxPaddingToLineHeightRatio = 1;
@@ -714,6 +715,8 @@ public record TextBlock(List<List<Word>> lines) {
         double allowedBorderDistance = allowedLineGapToLineHeightRatio *
                                        allowedLowerToUpperLineHeightRatio *
                                        ocrLineRectangle.height();
+        int maxUnderlineDistance =
+                (int) Math.ceil(maxUnderlineDistanceToLineHeightRatio * ocrLineRectangle.height());
         for (int distance = 1; distance <= allowedBorderDistance; distance++) {
             int y = top ? ocrLineRectangle.y() - distance :
                     ocrLineRectangle.y() + ocrLineRectangle.height() - 1 + distance;
@@ -731,10 +734,44 @@ public record TextBlock(List<List<Word>> lines) {
                     borderColorSampleCount++;
             }
             if (sampleCount > 0 &&
-                borderColorSampleCount >= borderMinColorSamplePercent * sampleCount)
+                borderColorSampleCount >= borderMinColorSamplePercent * sampleCount &&
+                !underline(capture, y, left, right, maxUnderlineDistance, backgroundColor,
+                        borderColor))
                 return y;
         }
         return top ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+    }
+
+    /** An underline ends where its letters end; past them a border goes on, a box side goes up. */
+    private static boolean underline(DesktopCapture capture, int y, int left, int right,
+                                     int maxUnderlineDistance, int backgroundColor,
+                                     int underlineColor) {
+        for (int step : List.of(-1, 1)) {
+            int sampleCount = 0, lineSampleCount = 0;
+            for (int distance = maxUnderlineDistance; distance < 2 * maxUnderlineDistance;
+                 distance++) {
+                int x = (step < 0 ? left - 1 : right) + step * distance;
+                if (x < 0 || x >= capture.scaledWidth())
+                    break;
+                for (int sideY = Math.max(0, y - 2 * maxUnderlineDistance);
+                     sideY <= y - maxUnderlineDistance; sideY++)
+                    if (colorDifference(color(capture, x, sideY), backgroundColor) >
+                        borderContrast)
+                        return false;
+                sampleCount++;
+                if (colorDifference(color(capture, x, y), backgroundColor) > borderContrast)
+                    lineSampleCount++;
+            }
+            if (sampleCount > 0 && lineSampleCount >= borderMinColorSamplePercent * sampleCount)
+                return false;
+        }
+        int underlineContrast = colorDifference(underlineColor, backgroundColor);
+        for (int inkY = Math.max(0, y - maxUnderlineDistance); inkY < y; inkY++)
+            for (int x = left; x < right; x++)
+                if (colorDifference(color(capture, x, inkY), backgroundColor) >=
+                    underlineContrast)
+                    return true;
+        return false;
     }
 
     private static boolean borderBetween(Rectangle rectangle, int topBorderY,

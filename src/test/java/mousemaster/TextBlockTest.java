@@ -76,6 +76,52 @@ class TextBlockTest {
     }
 
     @Test
+    void aSpellingMarkRightUnderAWordIsNoBorder() {
+        fill(Color.BLACK, 22, 4, 36, 16);
+        fill(Color.RED, 20, 21, 40, 2);
+        assertEquals(List.of("aaaa / bbbb"),
+                blockTexts(List.of(word("aaaa", 20, 0)), List.of(word("bbbb", 20, 40))));
+    }
+
+    /** The edge of a field. */
+    @Test
+    void aLineAsWideAsAWordBelowItsPaddingIsABorder() {
+        fill(Color.BLACK, 22, 4, 36, 16);
+        fill(Color.GRAY, 20, 27, 40, 1);
+        assertEquals(List.of("aaaa", "bbbb"),
+                blockTexts(List.of(word("aaaa", 20, 0)), List.of(word("bbbb", 20, 40))));
+    }
+
+    /** The edge of a chip. */
+    @Test
+    void aLineRightUnderAWordThatGoesOnPastItIsABorder() {
+        fill(Color.BLACK, 22, 4, 36, 16);
+        fill(Color.GRAY, 14, 21, 52, 1);
+        assertEquals(List.of("aaaa", "bbbb"),
+                blockTexts(List.of(word("aaaa", 20, 0)), List.of(word("bbbb", 20, 40))));
+    }
+
+    /** The outline of a button. */
+    @Test
+    void theEdgeOfABoxRightAroundAWordIsABorder() {
+        fill(Color.BLACK, 22, 14, 36, 16);
+        graphics.setColor(Color.GRAY);
+        graphics.drawRect(16, 7, 47, 25);
+        assertEquals(List.of("aaaa", "bbbb"),
+                blockTexts(List.of(word("aaaa", 20, 10)), List.of(word("bbbb", 20, 50))));
+    }
+
+    /** The bar of the current tab on the line under a tab bar. */
+    @Test
+    void aBarUnderAWordOnALineOfAnotherColorIsABorder() {
+        fill(Color.BLACK, 22, 4, 36, 16);
+        fill(Color.GRAY, 0, 21, 300, 1);
+        fill(Color.BLUE, 20, 21, 40, 1);
+        assertEquals(List.of("aaaa", "bbbb"),
+                blockTexts(List.of(word("aaaa", 20, 0)), List.of(word("bbbb", 20, 40))));
+    }
+
+    @Test
     void aColumnBorderBetweenTwoLinesOfARowMakesTwoBlocks() {
         fill(Color.BLACK, 45, 0, 1, 300);
         assertEquals(List.of("aaa", "bbb"),
