@@ -55,6 +55,19 @@ class TextConversionTest {
                 "x", "    aa\n      bb", IndentCharacter.SPACE));
     }
 
+    /** As :retab and :retab! in vim, with and without expandtab. */
+    @Test
+    void retabWritesTheBlanksAgainAsVimRetabs() {
+        String text = "    \tfour\n        eight\nabcdefg x\nmid  \t gap\n";
+        Indent spaces = new Indent(IndentCharacter.SPACE, 4);
+        assertEquals("\tfour\n        eight\nabcdefg x\nmid\t gap\n",
+                TextConversion.RETAB.convert(text, 1, tab));
+        assertEquals("\tfour\n\teight\nabcdefg x\nmid\t gap\n",
+                TextConversion.RETAB_ALL_BLANKS.convert(text, 1, tab));
+        assertEquals("        four\n        eight\nabcdefg x\nmid      gap\n",
+                TextConversion.RETAB.convert(text, 1, spaces));
+    }
+
     /** As :sort in vim, with its flags. */
     @Test
     void sortedLinesSortAsVimSorts() {

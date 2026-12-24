@@ -1451,6 +1451,20 @@ class EditSequenceTest {
     }
 
     @Test
+    void colonRetabWritesTheBlanksOfTheWholeTextAgain() throws IOException {
+        List<String> blanks = List.of("    \tfour", "        eight");
+        MousemasterHarness harness = open(blanks, 0, 5);
+        harness.keys(colon + " r e t a b enter wait-2000");
+        assertEquals(List.of("\tfour", "        eight"), harness.appLines());
+        harness = open(blanks, 0, 5);
+        harness.keys(colon + " r e t +leftshift 1 -leftshift enter wait-2000");
+        assertEquals(List.of("\tfour", "\teight"), harness.appLines());
+        harness = open(blanks, 0, 5);
+        harness.keys(colon + " " + percent + " r e t a b enter wait-2000");
+        assertEquals(List.of("\tfour", "        eight"), harness.appLines());
+    }
+
+    @Test
     void colonGreaterThanIndentsTheLinesOfTheRange() throws IOException {
         List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
         assertEquals("\taa xx", edited(threeLines, 0, 1, colon + " " + greaterThan + " enter wait-1500"));

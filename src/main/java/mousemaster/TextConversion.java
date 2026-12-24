@@ -12,7 +12,7 @@ public enum TextConversion {
 
     UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13, INCREMENT_NUMBER, DECREMENT_NUMBER,
     INCREMENT_NUMBER_SEQUENCE, DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT,
-    UNINDENT;
+    UNINDENT, RETAB, RETAB_ALL_BLANKS;
 
     /** A minus before 0x or 0b is no sign: vim reads a hexadecimal or binary number unsigned. */
     private static final Pattern numberPattern =
@@ -47,6 +47,8 @@ public enum TextConversion {
                     indent.character());
             case UNINDENT -> indentedLines(text, -count * indentColumnCount(indent),
                     indent.character());
+            case RETAB -> retabbedLines(text, false, indent.character());
+            case RETAB_ALL_BLANKS -> retabbedLines(text, true, indent.character());
             case UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13 -> {
                 StringBuilder converted = new StringBuilder();
                 text.codePoints()
@@ -70,7 +72,8 @@ public enum TextConversion {
                             'A' + (codePoint - 'A' + latinLetterCount / 2) % latinLetterCount :
                             codePoint;
             case INCREMENT_NUMBER, DECREMENT_NUMBER, INCREMENT_NUMBER_SEQUENCE,
-                 DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT -> codePoint;
+                 DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT, RETAB,
+                 RETAB_ALL_BLANKS -> codePoint;
         };
     }
 
@@ -198,6 +201,48 @@ public enum TextConversion {
         return indentedLines(pasteSourceText,
                 lineIndentColumnCount(text) - lineIndentColumnCount(pasteSourceText),
                 indentCharacter);
+    }
+
+    /** As :retab of vim: a run of blanks with a tab, or of two spaces or more with allBlanks. */
+    private static String retabbedLines(String text, boolean allBlanks,
+                                        IndentCharacter indentCharacter) {
+        StringBuilder retabbed = new StringBuilder();
+        int columnCount = 0;
+        int index = 0;
+        while (index < text.length()) {
+            char character = text.charAt(index);
+            if (character != ' ' && character != '\t') {
+                retabbed.append(character);
+                columnCount = character == '\n' || character == '\r' ? 0 : columnCount + 1;
+                index++;
+                continue;
+            }
+            int blanksStart = index;
+            int startColumnCount = columnCount;
+            boolean tabFound = false;
+            for (; index < text.length() && (text.charAt(index) == ' ' ||
+                                             text.charAt(index) == '\t'); index++) {
+                tabFound |= text.charAt(index) == '\t';
+                columnCount = text.charAt(index) == '\t' ?
+                        (columnCount / tabColumnCount + 1) * tabColumnCount : columnCount + 1;
+            }
+            if (!tabFound && !(allBlanks && index - blanksStart > 1)) {
+                retabbed.append(text, blanksStart, index);
+                continue;
+            }
+            int blankColumnCount = startColumnCount;
+            if (indentCharacter == IndentCharacter.TAB) {
+                for (int nextTabColumnCount = (blankColumnCount / tabColumnCount + 1) *
+                                              tabColumnCount;
+                     nextTabColumnCount <= columnCount;
+                     nextTabColumnCount += tabColumnCount) {
+                    retabbed.append('\t');
+                    blankColumnCount = nextTabColumnCount;
+                }
+            }
+            retabbed.append(" ".repeat(columnCount - blankColumnCount));
+        }
+        return retabbed.toString();
     }
 
     private static int lineIndentColumnCount(String line) {

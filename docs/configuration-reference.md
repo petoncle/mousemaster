@@ -2762,6 +2762,9 @@ search-mode.field-range-enabled=false | _{shift} -> true
   `overlay.indent-character` (`tab`, the default, or `space`) and `overlay.indent-length`
   (`1` by default) give one indent. The new indent has tabs, then spaces, or spaces only. A tab
   ends at the next column that is a multiple of 8.
+- **`retab.<register>`**, **`retab-all-blanks.<register>`**: Write each run of blanks that holds a
+  tab again with `overlay.indent-character`: tabs then spaces, or spaces only. `retab-all-blanks`
+  also writes again the runs of two spaces or more.
 - **`format.<register>`**: Join the lines of each paragraph of the text, then break them at blanks
   so that each line has at most `overlay.text-width` columns (`79` by default). An empty line
   ends a paragraph. The first line keeps its indent, and the next lines get none. A word longer

@@ -5507,6 +5507,10 @@ public class ConfigurationParser {
                     checkedRegisterName(propertyName, argument), TextConversion.INDENT);
             case "unindent" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.UNINDENT);
+            case "retab" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.RETAB);
+            case "retab-all-blanks" -> new ConvertRegisterText(
+                    checkedRegisterName(propertyName, argument), TextConversion.RETAB_ALL_BLANKS);
             case "save-hints" -> new SaveHints(checkedPositionHistoryName(propertyName, argument));
             case "save-range" -> new SaveRange(checkedPositionHistoryName(propertyName, argument));
             case "unsave" -> fieldHistoryCommand ? new UnsaveFieldText(argument) :
@@ -6553,7 +6557,8 @@ public class ConfigurationParser {
                 "increment-number", "decrement-number", "increment-number-sequence",
                 "decrement-number-sequence", "join", "join-without-space", "indent",
                 "unindent", "replace-matches", "replace-first-match-of-each-line",
-                "replace-characters", "format", "match-indent", "sort-lines",
+                "replace-characters", "format", "match-indent", "sort-lines", "retab",
+                "retab-all-blanks",
                 "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",
