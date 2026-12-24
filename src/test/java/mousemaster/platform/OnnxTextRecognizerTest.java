@@ -379,6 +379,36 @@ class OnnxTextRecognizerTest {
         assertTrue(words.contains("نامهٔ"), words.toString());
     }
 
+    /** Persian in Segoe UI at 16 px: the model reads the heh with hamza of بودجهٔ as its hamza. */
+    @Test
+    void aPersianHamzaAfterALetterThatCannotCarryItHasItsHeh() throws IOException {
+        List<String> words = words("hamza-fa", 1, OcrEngine.FAST);
+        assertTrue(words.contains("بودجهٔ"), words.toString());
+    }
+
+    /** Persian in Microsoft Sans Serif at 13 px: the model reads the end of دربارهٔ as ة. */
+    @Test
+    void aPersianWordEndsInHehWithHamzaAndNotInTehMarbuta() throws IOException {
+        List<String> words = words("teh-marbuta-fa", 1, OcrEngine.FAST);
+        assertTrue(words.contains("دربارهٔ"), words.toString());
+    }
+
+    /** Persian in Microsoft Sans Serif at 14 px: the model reads the hamza of دربارهٔ as a
+     *  tanwin. */
+    @Test
+    void aTanwinOnAPersianHehIsItsHamza() throws IOException {
+        List<String> words = words("tanwin-fa", 1, OcrEngine.FAST);
+        assertTrue(words.contains("دربارهٔ"), words.toString());
+    }
+
+    /** A Persian list of languages in Segoe UI at 14 px. */
+    @Test
+    void anArabicWordWithItsArticleKeepsItsTehMarbutaOnAPersianPage() throws IOException {
+        List<String> words = words("languages-fa", 1, OcrEngine.FAST);
+        assertTrue(words.stream().anyMatch(word -> word.startsWith("العرب") && word.endsWith("ة")),
+                words.toString());
+    }
+
     /** English lines in Arial at 12 px and Tahoma at 11 px. */
     @Test
     void aStraightQuoteThatPairsWithACurlyQuoteOfItsLineIsCurly() throws IOException {

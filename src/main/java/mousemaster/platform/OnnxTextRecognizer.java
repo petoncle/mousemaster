@@ -125,6 +125,7 @@ public class OnnxTextRecognizer implements TextRecognizer {
     /** The letters that Persian or Urdu writes and Arabic does not, and the reverse. */
     private static final String persianOrUrduOnlyLetters = "پچژگٹڈڑںے", arabicOnlyLetters = "ة";
     private static final String urduOnlyLetters = "ٹڈڑںھہےۓ";
+    private static final String hamzaCarrierLetters = "اوىيیےهہة";
     private static final double minUrduWordShare = 0.25;
     /** Nastaliq stacks its letters: the Nastaliq model reads a line this many times as wide. */
     private static final int nastaliqWidthFactor = 2;
@@ -2533,10 +2534,21 @@ public class OnnxTextRecognizer implements TextRecognizer {
                 capturePersianLeaning);
         List<String> result = new ArrayList<>(text);
         for (int index = 0; index < text.size(); index++) {
+            boolean beforeLetter = index + 1 < text.size() &&
+                                   Character.isLetter(text.get(index + 1).codePointAt(0));
+            // The model reads the heh with hamza that ends a Persian word as ة, as its hamza
+            // alone, or as heh with a tanwin.
             if (leaning > 0)
                 result.set(index, switch (text.get(index)) {
                     case "ك" -> "ک";
                     case "ي", "ى" -> "ی";
+                    case "\u0629" -> atWordEnd(text, index) && !withArticle(text, index) ?
+                            "\u0654\u0647" : "\u0629";
+                    case "\u0654" -> beforeLetter &&
+                                     !hamzaCarrierLetters.contains(text.get(index + 1)) ?
+                            "\u0654\u0647" : "\u0654";
+                    case "\u064B" -> beforeLetter && text.get(index + 1).equals("\u0647") ?
+                            "\u0654" : "\u064B";
                     default -> otherDigit(text.get(index), '\u0660', '\u06F0');
                 });
             else if (leaning < 0)
@@ -2563,6 +2575,15 @@ public class OnnxTextRecognizer implements TextRecognizer {
                             Character.NON_SPACING_MARK)
             left--;
         return left < 0 || !Character.isLetter(text.get(left).codePointAt(0));
+    }
+
+    /** Whether the word at the index starts with the Arabic article ال, in a line of
+     *  right-to-left text read from left to right. */
+    private static boolean withArticle(List<String> text, int index) {
+        int start = index;
+        while (start + 1 < text.size() && !text.get(start + 1).isBlank())
+            start++;
+        return start > 0 && text.get(start).equals("ا") && text.get(start - 1).equals("ل");
     }
 
     /** The script of a letter, with 3 as Latin. */
