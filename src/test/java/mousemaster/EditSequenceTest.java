@@ -1465,6 +1465,23 @@ class EditSequenceTest {
     }
 
     @Test
+    void colonPutPastesTheClipboardOnALineOfItsOwn() throws IOException {
+        List<String> twoLines = List.of("aa xx", "bb yy");
+        MousemasterHarness harness = open(twoLines, 0, 1);
+        harness.setClipboardText("zz\n");
+        harness.keys(colon + " p u t enter wait-1500");
+        assertEquals(List.of("aa xx", "zz", "bb yy"), harness.appLines());
+        harness = open(twoLines, 0, 1);
+        harness.setClipboardText("zz");
+        harness.keys(colon + " p u enter wait-1500");
+        assertEquals(List.of("aa xx", "zz", "bb yy"), harness.appLines());
+        harness = open(twoLines, 1, 1);
+        harness.setClipboardText("zz");
+        harness.keys(colon + " p u t +leftshift 1 -leftshift enter wait-1500");
+        assertEquals(List.of("aa xx", "zz", "bb yy"), harness.appLines());
+    }
+
+    @Test
     void colonGreaterThanIndentsTheLinesOfTheRange() throws IOException {
         List<String> threeLines = List.of("aa xx", "bb yy", "cc zz");
         assertEquals("\taa xx", edited(threeLines, 0, 1, colon + " " + greaterThan + " enter wait-1500"));

@@ -550,6 +550,7 @@ type it.
 | `:j` | Join the line and the next one. In a selection, join its lines. |
 | `:>` / `:<` | Indent / unindent the line. |
 | `:d` / `:y` | Cut / copy the line. |
+| `:put` / `:put!` | Paste the clipboard on a line of its own below / above the line. |
 | `:sort` | Sort the lines of the whole text. `:sort!` sorts in descending order, `:sort n` by the first number of each line, `:sort i` with no case, and `:sort u` keeps one of each repeated line. |
 | `:retab` | Write each run of blanks with a tab again, in the whole text: tabs then spaces, or spaces only with [`indent-character`](configuration-reference.md#customize-vim-mode) `space`. `:retab!` also writes again the runs of two spaces or more. |
 
