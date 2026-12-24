@@ -649,6 +649,7 @@ become `bar`. Then `Ctrl+L` and `.` change the next `foo`.
 | `Ctrl+N` in a visual mode | Put a cursor on the selection and select the next match. When `Ctrl+N` did not make the selection, search the selection first. |
 | `Ctrl+L` | Take the cursors away. |
 | `gQ` | Put back the cursors that `Ctrl+L` took away. |
+| `]C` / `[C` | Go to the next or the previous cursor. After `Ctrl+L`, go to the cursors that it took away. |
 
 `u` undoes the edit at one cursor at a time. A key during the edits at the cursors stops them.
 

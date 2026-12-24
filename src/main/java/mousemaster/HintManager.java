@@ -3687,20 +3687,47 @@ public class HintManager implements ModeListener, MousePositionListener {
         };
     }
 
-    /** The letters of the character at each position of the saved-hints history that is on the
-     *  text of the last scan. */
     private List<Rectangle> savedPositionLetterRectangles() {
+        return savedPositionCharacterIndexes().stream()
+                .map(index -> recognizedText.characters().get(index).letterRectangle())
+                .toList();
+    }
+
+    /** The character at each position of the saved-hints history that is on the text of the
+     *  last scan. */
+    private List<Integer> savedPositionCharacterIndexes() {
         PositionHistory savedPositionHistory = savedPositionHistory(currentMode.hintMesh());
         if (savedPositionHistory == null || recognizedText.empty())
             return List.of();
-        List<Rectangle> rectangles = new ArrayList<>();
+        List<Integer> indexes = new ArrayList<>();
         for (Point point : savedPositionHistory.positions()) {
-            TextCharacter character =
-                    recognizedText.characters().get(recognizedText.nearestCharacterIndex(point));
-            if (character.cell().contains(point.x(), point.y()))
-                rectangles.add(character.letterRectangle());
+            int index = recognizedText.nearestCharacterIndex(point);
+            if (recognizedText.characters().get(index).cell().contains(point.x(), point.y()))
+                indexes.add(index);
         }
-        return rectangles;
+        return indexes;
+    }
+
+    /** The n-th character of a saved position after or before the target, in the order of the
+     *  text, from the other end after the last one. */
+    public void moveTargetToSavedPosition(boolean forward, int multiplier) {
+        if (recognizedText.empty()) {
+            commandFailed = true;
+            return;
+        }
+        int targetIndex = recognizedText.nearestCharacterIndex(target());
+        List<Integer> indexes = savedPositionCharacterIndexes().stream()
+                .filter(index -> index != targetIndex).distinct().sorted().toList();
+        if (indexes.isEmpty()) {
+            commandFailed = true;
+            return;
+        }
+        int indexesBeforeTarget =
+                (int) indexes.stream().filter(index -> index < targetIndex).count();
+        int position = forward ? indexesBeforeTarget + Math.max(1, multiplier) - 1 :
+                indexesBeforeTarget - Math.max(1, multiplier);
+        int index = indexes.get(Math.floorMod(position, indexes.size()));
+        moveTargetToCharacterCenter(recognizedText.characters().get(index).cell().center());
     }
 
     private Optional<TextMatch> targetMatch() {

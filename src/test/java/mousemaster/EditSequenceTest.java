@@ -1804,6 +1804,20 @@ class EditSequenceTest {
         assertEquals(List.of("X a", "X b", "X c", "X d"), harness.appLines());
     }
 
+    @Test
+    void closingBracketCGoesToTheNextCursorInTheOrderOfTheText() throws IOException {
+        MousemasterHarness harness = open(List.of("ab cd", "ef gh", "ij kl"), 0, 1);
+        harness.keys("+leftshift q -leftshift j w +leftshift q -leftshift j");
+        harness.keys("] +leftshift c -leftshift");
+        assertEquals(middle(0, 1), harness.target());
+        harness.keys("] +leftshift c -leftshift");
+        assertEquals(middle(1, 3), harness.target());
+        harness.keys("[ +leftshift c -leftshift");
+        assertEquals(middle(0, 1), harness.target());
+        harness.keys("+leftctrl l -leftctrl ] +leftshift c -leftshift");
+        assertEquals(middle(1, 3), harness.target());
+    }
+
     private static List<Rectangle> cursorBoxes(MousemasterHarness harness) {
         return harness.drawnRectanglesByArea().entrySet().stream()
                 .filter(entry -> entry.getKey().size().source() == AreaSizeSource.SAVED_POSITIONS)

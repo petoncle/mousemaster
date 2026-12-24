@@ -92,6 +92,7 @@ public class CommandRunner {
                command instanceof WheelToViewportCenter || command instanceof WheelToViewportTop ||
                command instanceof WheelToViewportBottom ||
                command instanceof MoveToFirstHint || command instanceof MoveTargetToFirstHint ||
+               command instanceof MoveTargetToSavedPosition ||
                command instanceof CycleNextHint || command instanceof CyclePreviousHint ||
                command instanceof CycleNextPosition ||
                command instanceof CyclePreviousPosition ||
@@ -214,6 +215,9 @@ public class CommandRunner {
             case MoveTargetToLastSelectedHint moveTargetToLastSelectedHint -> hintManager.moveTargetToLastSelectedHint();
             case MoveTargetToOverlayCenter moveTargetToOverlayCenter -> hintManager.moveTargetToOverlayCenter();
             case MoveTargetToFirstHint moveTargetToFirstHint -> hintManager.moveTargetToFirstHint(multiplier);
+            case MoveTargetToSavedPosition moveTargetToSavedPosition ->
+                    hintManager.moveTargetToSavedPosition(moveTargetToSavedPosition.forward(),
+                            multiplier);
             case MoveTargetToCellCenter moveTargetToCellCenter -> hintManager.moveTargetToCellCenter();
             case MoveTargetToCellTop moveTargetToCellTop -> hintManager.moveTargetToCellTop();
             case MoveTargetToCellBottom moveTargetToCellBottom -> hintManager.moveTargetToCellBottom();

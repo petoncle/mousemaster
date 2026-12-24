@@ -1826,6 +1826,11 @@ syntax, all scores are 0. Of the best matches, the target goes to the first one 
     cell as for `cell-center`. If it is in no cell and no cell edge is on that side, it goes back
     to the nearest edge of that type: for `cell-left`, the nearest left edge of a cell. A right or
     bottom edge is the last pixel of its cell, so the point stays in the cell.
+  - `next-saved-position` and `previous-saved-position` (`move-target-to` only): the character of
+    the next or the previous position of the [`saved-hints`](#saved-hints) history, in the order
+    of the text, from the target. After the last one, the first one comes. With a
+    [multiplier](#multiplier) n, the n-th one. Without a position on the text apart from the
+    target, the command fails.
   - `range-start` and `range-end`: the first and the last character of the
     [range](#the-range), in the order of the text. The range stays the same: when the target
     goes to one of these characters, the other end goes to the other one. A `move-to` fails

@@ -5438,6 +5438,8 @@ public class ConfigurationParser {
                 case "braces-outer-end" ->
                         new MoveTargetToBracketOuterEnd(RecognizedText.BracketPair.BRACES);
                 case "first-hint" -> new MoveTargetToFirstHint();
+                case "next-saved-position" -> new MoveTargetToSavedPosition(true);
+                case "previous-saved-position" -> new MoveTargetToSavedPosition(false);
                 case "range-start" -> new MoveTargetToRangeStart();
                 case "range-end" -> new MoveTargetToRangeEnd();
                 case null, default -> {
