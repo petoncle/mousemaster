@@ -1496,6 +1496,25 @@ class EditSequenceTest {
         assertEquals("The xxxquick brown fox", harness.appLines().getFirst());
     }
 
+    /** As in vim: the first pasted line gets the indent of the line of the cursor. */
+    @Test
+    void bracketPPutsLinesWithTheIndentOfTheLine() throws IOException {
+        List<String> indented = List.of("top", "        target here", "end");
+        MousemasterHarness harness = open(indented, 1, 8);
+        harness.setClipboardText("  aa\n    bb\n");
+        harness.keys("] p wait-3000");
+        assertEquals(List.of("top", "        target here", "\taa", "\t  bb", "end"),
+                harness.appLines());
+        harness = open(indented, 1, 8);
+        harness.setClipboardText("  aa\n");
+        harness.keys("[ p wait-3000");
+        assertEquals(List.of("top", "\taa", "        target here", "end"), harness.appLines());
+        harness = open(indented, 1, 8);
+        harness.setClipboardText("xy");
+        harness.keys("] p wait-1500");
+        assertEquals("        txyarget here", harness.appLines().get(1));
+    }
+
     /** As in vim: the cursor goes just after the pasted text, or to the line after the lines. */
     @Test
     void gpPutsTheCursorJustAfterThePastedText() throws IOException {

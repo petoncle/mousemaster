@@ -558,6 +558,7 @@ end of the text, where the paste ends.
 |---|---|
 | `p` / `P` | Paste after / before the target character. |
 | `gp` / `gP` | Paste as `p` / `P`, then put the cursor just after the pasted text. |
+| `]p` / `[p` | Paste lines below / above, moved so that the first one gets the indent of this line. The clipboard then has the moved lines. Other text pastes as with `p` / `P`. |
 | `u` | Undo in the app (`Ctrl+Z` on Windows, `Cmd+Z` on macOS). |
 | `Ctrl+R` | Redo in the app (`Ctrl+Y` on Windows, `Cmd+Shift+Z` on macOS). |
 

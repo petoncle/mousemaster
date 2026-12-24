@@ -945,6 +945,15 @@ public class HintManager implements ModeListener, MousePositionListener {
                 comboCompletingKey, platform);
     }
 
+    public void matchRegisterIndent(String registerName, Key comboCompletingKey,
+                                    Platform platform) {
+        IndentCharacter indentCharacter = currentMode.hintMesh().indent().character();
+        String pasteSourceText = pasteSourceText(platform);
+        convertRegisterText(registerName,
+                text -> TextConversion.linesWithIndentOf(text, pasteSourceText, indentCharacter),
+                comboCompletingKey, platform);
+    }
+
     private String pasteSourceText(Platform platform) {
         return pasteSourceRegister.equals(clipboardRegister) ? platform.clipboardText() :
                 registerText(pasteSourceRegister);

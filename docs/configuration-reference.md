@@ -2766,6 +2766,10 @@ search-mode.field-range-enabled=false | _{shift} -> true
   so that each line has at most `overlay.text-width` columns (`79` by default). An empty line
   ends a paragraph. The first line keeps its indent, and the next lines get none. A word longer
   than the width gets a line of its own.
+- **`match-indent.<register>`**: Put the lines of the paste source in place of the text, moved so
+  that the first one gets the indent of the first line of the text. Each other line keeps its
+  indent beside the first one, and an empty line stays empty. The new indents are written with
+  `overlay.indent-character`.
 - **`replace-matches.<register>`**, **`replace-first-match-of-each-line.<register>`**: Replace each
   match of the [pattern](#patterns) of `overlay.match-pattern` in the text, or the first match
   of each line, with the text of the paste source. A match belongs to the line where it starts.

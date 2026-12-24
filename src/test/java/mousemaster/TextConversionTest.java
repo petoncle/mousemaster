@@ -46,6 +46,15 @@ class TextConversionTest {
         assertNull(TextConversion.INCREMENT_NUMBER.convert("no number", 1, tab));
     }
 
+    /** As ]p in vim: an empty line stays empty. */
+    @Test
+    void theLinesMoveSoThatTheFirstOneHasTheIndentOfTheText() {
+        assertEquals("\taa\n\t  bb\n\n\tcc\n", TextConversion.linesWithIndentOf(
+                "        target here\n", "  aa\n    bb\n\n  cc\n", IndentCharacter.TAB));
+        assertEquals("aa\n  bb", TextConversion.linesWithIndentOf(
+                "x", "    aa\n      bb", IndentCharacter.SPACE));
+    }
+
     /** As gq in vim with textwidth=20. */
     @Test
     void formattedLinesJoinAndBreakTheLinesOfEachParagraph() {

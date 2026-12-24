@@ -39,8 +39,10 @@ public enum TextConversion {
             case DECREMENT_NUMBER_SEQUENCE -> addToNumbers(text, -count, -count);
             case JOIN -> joinedLines(text, true);
             case JOIN_WITHOUT_SPACE -> joinedLines(text, false);
-            case INDENT -> indentedLines(text, count, indent);
-            case UNINDENT -> indentedLines(text, -count, indent);
+            case INDENT -> indentedLines(text, count * indentColumnCount(indent),
+                    indent.character());
+            case UNINDENT -> indentedLines(text, -count * indentColumnCount(indent),
+                    indent.character());
             case UPPERCASE, LOWERCASE, TOGGLE_CASE, ROT13 -> {
                 StringBuilder converted = new StringBuilder();
                 text.codePoints()
@@ -98,10 +100,7 @@ public enum TextConversion {
         if (words.isEmpty())
             return;
         StringBuilder line = new StringBuilder(indent);
-        int lineColumnCount = 0;
-        for (char character : indent.toCharArray())
-            lineColumnCount = character == '\t' ?
-                    (lineColumnCount / tabColumnCount + 1) * tabColumnCount : lineColumnCount + 1;
+        int lineColumnCount = columnCount(indent);
         boolean lineHasWord = false;
         for (String word : words) {
             if (lineHasWord && lineColumnCount + 1 + word.length() > textWidth) {
@@ -119,6 +118,14 @@ public enum TextConversion {
             lineHasWord = true;
         }
         formattedLines.add(line.toString());
+    }
+
+    private static int columnCount(String text) {
+        int columnCount = 0;
+        for (char character : text.toCharArray())
+            columnCount = character == '\t' ?
+                    (columnCount / tabColumnCount + 1) * tabColumnCount : columnCount + 1;
+        return columnCount;
     }
 
     private static String joinedLines(String text, boolean withSpace) {
@@ -142,9 +149,33 @@ public enum TextConversion {
         return joined.append(end).toString();
     }
 
-    private static String indentedLines(String text, int count, Indent indent) {
-        int addedIndentColumnCount = count * indent.length() *
-                (indent.character() == IndentCharacter.TAB ? tabColumnCount : 1);
+    private static int indentColumnCount(Indent indent) {
+        return indent.length() * (indent.character() == IndentCharacter.TAB ? tabColumnCount : 1);
+    }
+
+    /** The lines of pasteSourceText, moved left or right so that the first one has the indent of
+     *  the first line of text. Each line moves by the same number of columns. */
+    static String linesWithIndentOf(String text, String pasteSourceText,
+                                    IndentCharacter indentCharacter) {
+        return indentedLines(pasteSourceText,
+                lineIndentColumnCount(text) - lineIndentColumnCount(pasteSourceText),
+                indentCharacter);
+    }
+
+    private static int lineIndentColumnCount(String line) {
+        return columnCount(line.substring(0, indentEnd(line)));
+    }
+
+    private static int indentEnd(String line) {
+        int indentEnd = 0;
+        while (indentEnd < line.length() &&
+               (line.charAt(indentEnd) == '\t' || line.charAt(indentEnd) == ' '))
+            indentEnd++;
+        return indentEnd;
+    }
+
+    private static String indentedLines(String text, int addedIndentColumnCount,
+                                        IndentCharacter indentCharacter) {
         StringBuilder indented = new StringBuilder();
         Matcher lineBreak = lineBreakPattern.matcher(text);
         int lineStart = 0;
@@ -153,7 +184,7 @@ public enum TextConversion {
             String line = text.substring(lineStart,
                     lineBreakFound ? lineBreak.start() : text.length());
             indented.append(line.isEmpty() ? line :
-                    indentedLine(line, addedIndentColumnCount, indent.character()));
+                    indentedLine(line, addedIndentColumnCount, indentCharacter));
             if (!lineBreakFound)
                 break;
             indented.append(lineBreak.group());
@@ -164,23 +195,13 @@ public enum TextConversion {
 
     private static String indentedLine(String line, int addedIndentColumnCount,
                                        IndentCharacter indentCharacter) {
-        int indentEnd = 0;
-        int indentColumnCount = 0;
-        for (; indentEnd < line.length(); indentEnd++) {
-            char character = line.charAt(indentEnd);
-            if (character == '\t')
-                indentColumnCount = (indentColumnCount / tabColumnCount + 1) * tabColumnCount;
-            else if (character == ' ')
-                indentColumnCount++;
-            else
-                break;
-        }
-        int newIndentColumnCount = Math.max(0, indentColumnCount + addedIndentColumnCount);
+        int newIndentColumnCount =
+                Math.max(0, lineIndentColumnCount(line) + addedIndentColumnCount);
         String newIndent = indentCharacter == IndentCharacter.TAB ?
                 "\t".repeat(newIndentColumnCount / tabColumnCount) +
                 " ".repeat(newIndentColumnCount % tabColumnCount) :
                 " ".repeat(newIndentColumnCount);
-        return newIndent + line.substring(indentEnd);
+        return newIndent + line.substring(indentEnd(line));
     }
 
     /** Null when no line has a number. */
