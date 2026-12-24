@@ -295,6 +295,13 @@ class OnnxTextRecognizerTest {
                 lines("tab-border", 1, OcrEngine.FAST));
     }
 
+    /** Segoe UI at 300%, read at half size: the eye of the picture overlaps the title by half. */
+    @Test
+    void theShapesOfAPictureBesideATitleStayOutOfItsLine() throws IOException {
+        assertEquals(List.of("We try a new game today ! The first level...", "Channel"),
+                lines("picture-beside-a-title", 2, OcrEngine.FAST));
+    }
+
     /** A ring, a chevron or a dot in the text color a few pixels after a word. */
     @Test
     void anIconAfterAWordIsNoLetterOfIt() throws IOException {

@@ -65,6 +65,8 @@ public final class TextLineFinder {
     private static final int maximumBarWidth = 2;
     private static final double maximumBarWidthToHeightRatio = 0.15;
     private static final int inkColorTolerance = 90;
+    private static final int backgroundColorTolerance = 90;
+    private static final double minimumPictureRingPercent = 0.5;
     private static final double minimumColorChangeGapToRowHeightRatio = 0.2;
     private static final double minimumUnderscoreToGapWidthPercent = 0.5;
     private static final double maximumUnderscoreDepthToGlyphHeightRatio = 0.5;
@@ -109,6 +111,7 @@ public final class TextLineFinder {
     private final int height;
     private final int words;
     private final long[] ink;
+    private final DesktopCapture capture;
 
     private TextLineFinder(byte[] rgb, int width, int height) {
         this.rgb = rgb;
@@ -116,6 +119,7 @@ public final class TextLineFinder {
         this.height = height;
         words = Dilation.words(width);
         ink = InkDetector.ink(rgb, width, height);
+        capture = new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
     }
 
     /** The rows can replace the lines: a line as tall as two rows holds rows that touch, or a
@@ -410,8 +414,6 @@ public final class TextLineFinder {
     /** The median of the ink detector is dark between the thick strokes of large letters, so it
      *  marks the narrow gaps inside them: no pixel of a gap differs from the pixels around it. */
     private boolean isGap(Rectangle component) {
-        DesktopCapture capture =
-                new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
         int backgroundColor = TextBlock.backgroundColor(capture, component);
         for (int y = component.y(); y < component.y() + component.height(); y++)
             for (int x = component.x(); x < component.x() + component.width(); x++)
@@ -521,20 +523,18 @@ public final class TextLineFinder {
                                                                innerComponent.height())
                                    .min()
                                    .getAsInt();
-        DesktopCapture capture =
-                new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
         int fillColor = medianColor(component);
         int backgroundColor = TextBlock.medianColor(TextBlock.edgeColors(capture, component));
         int fillTop = component.y();
         while (fillTop < component.y() + component.height() &&
-               !isFillRow(component, fillTop, capture, fillColor, backgroundColor))
+               !isFillRow(component, fillTop, fillColor, backgroundColor))
             fillTop++;
         int fillBottom = component.y() + component.height();
         while (fillBottom > fillTop &&
-               !isFillRow(component, fillBottom - 1, capture, fillColor, backgroundColor))
+               !isFillRow(component, fillBottom - 1, fillColor, backgroundColor))
             fillBottom--;
         List<Rectangle> outsidePieces =
-                piecesOutsideFill(component, fillTop, fillBottom, capture, backgroundColor,
+                piecesOutsideFill(component, fillTop, fillBottom, backgroundColor,
                         sortedComponents);
         if (component.height() >=
             minimumPaneToInnerComponentHeightRatio * tallestInnerComponentHeight ||
@@ -570,8 +570,7 @@ public final class TextLineFinder {
         return touchingPieces;
     }
 
-    private boolean isFillRow(Rectangle component, int y, DesktopCapture capture, int fillColor,
-                              int backgroundColor) {
+    private boolean isFillRow(Rectangle component, int y, int fillColor, int backgroundColor) {
         int fillPixelCount = 0;
         for (int x = component.x(); x < component.x() + component.width(); x++) {
             int color = TextBlock.color(capture, x, y);
@@ -634,7 +633,7 @@ public final class TextLineFinder {
 
     /** Letters of the next row that touch the fill: the ink above and below its rows. */
     private List<Rectangle> piecesOutsideFill(Rectangle component, int fillTop, int fillBottom,
-                                              DesktopCapture capture, int backgroundColor,
+                                              int backgroundColor,
                                               List<Rectangle> sortedComponents) {
         if (fillTop >= fillBottom ||
             !hasInkOutsideRows(component, fillTop - backgroundEdgeRowCount,
@@ -1166,16 +1165,37 @@ public final class TextLineFinder {
             if (!lineGlyphs.isEmpty() &&
                 (gaps[i] > maximumWordGapToRowHeightRatio * rowHeight ||
                  gaps[i] >= minimumColorChangeGapToRowHeightRatio * rowHeight &&
-                 TextBlock.colorDifference(averageInkColor(sortedGlyphs.get(i - 1)),
+                 (TextBlock.colorDifference(averageInkColor(sortedGlyphs.get(i - 1)),
                          averageInkColor(sortedGlyphs.get(i))) > inkColorTolerance &&
-                 !isUnderscoreBetween(sortedGlyphs.get(i - 1).rectangle(),
-                         sortedGlyphs.get(i).rectangle(), gaps[i]))) {
+                  !isUnderscoreBetween(sortedGlyphs.get(i - 1).rectangle(),
+                          sortedGlyphs.get(i).rectangle(), gaps[i]) ||
+                  TextBlock.colorDifference(
+                          TextBlock.backgroundColor(capture, sortedGlyphs.get(i - 1).rectangle()),
+                          TextBlock.backgroundColor(capture, sortedGlyphs.get(i).rectangle())) >
+                  backgroundColorTolerance &&
+                  (isOnPicture(sortedGlyphs.get(i - 1).rectangle()) ||
+                   isOnPicture(sortedGlyphs.get(i).rectangle()))))) {
                 lines.add(Line.of(lineGlyphs));
                 lineGlyphs = new ArrayList<>();
             }
             lineGlyphs.add(sortedGlyphs.get(i));
         }
         lines.add(Line.of(lineGlyphs));
+    }
+
+    /** A highlight is one color around its letters and two at its edge, a picture more. */
+    private boolean isOnPicture(Rectangle glyphRectangle) {
+        int[] ringColors = TextBlock.edgeColors(capture, glyphRectangle);
+        int[] otherColors = ringColors;
+        for (int flatColorCount = 0; flatColorCount < 2 && otherColors.length > 0;
+             flatColorCount++) {
+            int flatColor = TextBlock.medianColor(otherColors);
+            otherColors = Arrays.stream(otherColors)
+                                .filter(color -> TextBlock.colorDifference(color, flatColor) >
+                                                 maximumEdgeInkColorDifference)
+                                .toArray();
+        }
+        return otherColors.length > minimumPictureRingPercent * ringColors.length;
     }
 
     /** An underscore is a stroke under the baseline, too thin for a glyph: it joins the glyphs
@@ -1187,8 +1207,6 @@ public final class TextLineFinder {
                 Math.max(previous.y() + previous.height(), next.y() + next.height()) - top;
         Rectangle gapRectangle = new Rectangle(next.x() - gap, top, gap, Math.min(height - top,
                 (int) (glyphHeight * (1 + maximumUnderscoreDepthToGlyphHeightRatio))));
-        DesktopCapture capture =
-                new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
         int backgroundColor = TextBlock.backgroundColor(capture, gapRectangle);
         int inkTop = -1;
         int inkBottom = -1;
