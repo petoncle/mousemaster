@@ -114,12 +114,12 @@ class HintSelectionKeysTest {
         assertEquals(List.of(Key.ofName("a")), harness.hintMesh().selectedKeySequence());
     }
 
-    /** On fr-azerty, the right Alt key types the euro sign with e on Windows and $ on macOS. */
+    /** On fr-azerty, the right Alt key types the euro sign with e. */
     @Test
     void aKeyPressedWithAltgrTypesTheSelectionKeyOfTheCharacterThatItTypes() throws IOException {
         MousemasterHarness harness = open("forced-active-keyboard-layout=fr-azerty",
                 "key-alias.selectionkey=e r t €", "grid-mode.select=+selectionkey");
-        harness.keys("g +rightalt " + (Os.macos ? "$" : "e"));
+        harness.keys("g +rightalt e");
         assertEquals(List.of(Key.ofName("€")), harness.hintMesh().selectedKeySequence());
     }
 

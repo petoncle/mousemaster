@@ -420,6 +420,7 @@ class ShippedConfigurationsTest {
      * The keys of each entry open a mode, and leftalt is still held. The app then gets leftalt
      * just before an unhandled key, and nothing at a key that is part of a combo of the mode.
      * The key comes after the jump of the mouse to the grid: a macro key waits for a jump.
+     * On macOS, leftalt with w types a character, and vim-mode eats it.
      */
     @Test
     void theAppGetsTheHeldLeftAltOfAWarpdShortcutOnlyBeforeAnUnhandledKey()
@@ -430,7 +431,7 @@ class ShippedConfigurationsTest {
                 "+leftalt x", List.of("tab"),
                 "+leftalt l", List.of("tab"),
                 "+leftalt s", List.of("tab", "b"),
-                "+leftalt v", List.of("tab", "w"),
+                "+leftalt v", Os.macos ? List.of("tab") : List.of("tab", "w"),
                 "+leftalt h", List.of("tab", "b"),
                 "+leftalt +leftshift x -leftshift", List.of("tab"),
                 "+leftalt x esc", List.of("tab", "a", "esc"));
@@ -440,7 +441,7 @@ class ShippedConfigurationsTest {
                 "+leftalt x", List.of("a", "esc", "backspace"),
                 "+leftalt l", List.of("esc"),
                 "+leftalt s", List.of("esc"),
-                "+leftalt v", List.of("c", "esc"),
+                "+leftalt v", Os.macos ? List.of("c", "esc", "w") : List.of("c", "esc"),
                 "+leftalt h", List.of("esc"),
                 "+leftalt +leftshift x -leftshift", List.of("esc"),
                 "+leftalt x esc", List.of("x"));
