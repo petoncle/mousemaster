@@ -1,5 +1,7 @@
 package mousemaster;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,6 +66,59 @@ public enum TextConversion {
             case INCREMENT_NUMBER, DECREMENT_NUMBER, INCREMENT_NUMBER_SEQUENCE,
                  DECREMENT_NUMBER_SEQUENCE, JOIN, JOIN_WITHOUT_SPACE, INDENT, UNINDENT -> codePoint;
         };
+    }
+
+    /** Each paragraph: its first line keeps its indent, and the next lines get none, as in vim. */
+    static String formattedLines(String text, int textWidth) {
+        Matcher lastLineBreak = lastLineBreakPattern.matcher(text);
+        String end = lastLineBreak.find() ? lastLineBreak.group() : "";
+        String lineBreak = text.contains("\r\n") ? "\r\n" : "\n";
+        List<String> formattedLines = new ArrayList<>();
+        List<String> words = new ArrayList<>();
+        String paragraphIndent = null;
+        for (String line : lineBreakPattern.split(text.substring(0, text.length() - end.length()),
+                -1)) {
+            if (line.isBlank()) {
+                addParagraphLines(formattedLines, paragraphIndent, words, textWidth);
+                paragraphIndent = null;
+                words.clear();
+                formattedLines.add(line);
+                continue;
+            }
+            if (paragraphIndent == null)
+                paragraphIndent = line.substring(0, line.length() - line.stripLeading().length());
+            words.addAll(List.of(line.strip().split("[ \t]+")));
+        }
+        addParagraphLines(formattedLines, paragraphIndent, words, textWidth);
+        return String.join(lineBreak, formattedLines) + end;
+    }
+
+    private static void addParagraphLines(List<String> formattedLines, String indent,
+                                          List<String> words, int textWidth) {
+        if (words.isEmpty())
+            return;
+        StringBuilder line = new StringBuilder(indent);
+        int lineColumnCount = 0;
+        for (char character : indent.toCharArray())
+            lineColumnCount = character == '\t' ?
+                    (lineColumnCount / tabColumnCount + 1) * tabColumnCount : lineColumnCount + 1;
+        boolean lineHasWord = false;
+        for (String word : words) {
+            if (lineHasWord && lineColumnCount + 1 + word.length() > textWidth) {
+                formattedLines.add(line.toString());
+                line = new StringBuilder();
+                lineColumnCount = 0;
+                lineHasWord = false;
+            }
+            if (lineHasWord) {
+                line.append(' ');
+                lineColumnCount++;
+            }
+            line.append(word);
+            lineColumnCount += word.length();
+            lineHasWord = true;
+        }
+        formattedLines.add(line.toString());
     }
 
     private static String joinedLines(String text, boolean withSpace) {

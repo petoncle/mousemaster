@@ -221,6 +221,7 @@ color-alias.vimaccent=#FF8800
 | `key-alias.vimrecordingkey` | `vimletter vimdigit` | Recording names after `q`, `Q` and `@`. |
 | `_vim-overlay-mode.overlay.indent-character` | `tab` | The indent of `>` and `<`. Set to `space` for spaces. |
 | `_vim-overlay-mode.overlay.indent-length` | `1` | The number of tabs or spaces in one indent of `>` and `<`. |
+| `_vim-overlay-mode.overlay.text-width` | `79` | The most columns in a line after `gq` and `gw`. |
 
 All keys are in [vim.properties](../src/main/resources/vim.properties). A line in your
 configuration replaces the one there.
@@ -2761,6 +2762,10 @@ search-mode.field-range-enabled=false | _{shift} -> true
   `overlay.indent-character` (`tab`, the default, or `space`) and `overlay.indent-length`
   (`1` by default) give one indent. The new indent has tabs, then spaces, or spaces only. A tab
   ends at the next column that is a multiple of 8.
+- **`format.<register>`**: Join the lines of each paragraph of the text, then break them at blanks
+  so that each line has at most `overlay.text-width` columns (`79` by default). An empty line
+  ends a paragraph. The first line keeps its indent, and the next lines get none. A word longer
+  than the width gets a line of its own.
 - **`replace-matches.<register>`**, **`replace-first-match-of-each-line.<register>`**: Replace each
   match of the [pattern](#patterns) of `overlay.match-pattern` in the text, or the first match
   of each line, with the text of the paste source. A match belongs to the line where it starts.

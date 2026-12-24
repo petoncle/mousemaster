@@ -6779,6 +6779,7 @@
             "boolean",
             "boolean",
             "mousemaster.Indent",
+            "int",
             "int"
           ]
         },
@@ -6808,6 +6809,10 @@
         },
         {
           "name": "indent",
+          "parameterTypes": []
+        },
+        {
+          "name": "textWidth",
           "parameterTypes": []
         },
         {

@@ -938,6 +938,13 @@ public class HintManager implements ModeListener, MousePositionListener {
                 comboCompletingKey, platform);
     }
 
+    public void formatRegisterText(String registerName, Key comboCompletingKey,
+                                   Platform platform) {
+        int textWidth = currentMode.hintMesh().textWidth();
+        convertRegisterText(registerName, text -> TextConversion.formattedLines(text, textWidth),
+                comboCompletingKey, platform);
+    }
+
     private String pasteSourceText(Platform platform) {
         return pasteSourceRegister.equals(clipboardRegister) ? platform.clipboardText() :
                 registerText(pasteSourceRegister);

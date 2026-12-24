@@ -46,6 +46,18 @@ class TextConversionTest {
         assertNull(TextConversion.INCREMENT_NUMBER.convert("no number", 1, tab));
     }
 
+    /** As gq in vim with textwidth=20. */
+    @Test
+    void formattedLinesJoinAndBreakTheLinesOfEachParagraph() {
+        assertEquals("aa bb cc dd ee ff gg\nhh ii short\n\n  ind one two three\nfour five\n" +
+                     "xxxxxxxxxxxxxxxxxxxxxxxx\nyy\n",
+                TextConversion.formattedLines("aa bb cc dd ee ff gg hh ii\nshort\n\n" +
+                                              "  ind one two three four five\n" +
+                                              "xxxxxxxxxxxxxxxxxxxxxxxx yy\n", 20));
+        assertEquals("aa bb\r\n\r\ncc\r\n",
+                TextConversion.formattedLines("aa\r\nbb\r\n\r\ncc\r\n", 20));
+    }
+
     /** As g Ctrl+A in a visual mode of vim: a line with no number takes no step. */
     @Test
     void aNumberSequenceAddsTheMultiplierOnceMoreOnEachLineWithANumber() {

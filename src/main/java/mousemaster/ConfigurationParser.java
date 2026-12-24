@@ -368,6 +368,7 @@ public class ConfigurationParser {
         hintMesh.rangeRectangleEnabled(false);
         hintMesh.rangeEndIncluded(true);
         hintMesh.indent().character(IndentCharacter.TAB).length(1);
+        hintMesh.textWidth(79);
         hintMesh.z(0);
         HintMeshType.HintMeshTypeBuilder hintMeshTypeBuilder = hintMesh.type();
         hintMeshTypeBuilder.type(HintMeshType.HintMeshTypeType.GRID)
@@ -4063,6 +4064,7 @@ public class ConfigurationParser {
             case "range-end-included" -> ModePropertyHandler.of(prefix.append("rangeEndIncluded"), v -> Boolean.parseBoolean(v), v -> hintMeshBuilder.rangeEndIncluded(v));
             case "indent-character" -> ModePropertyHandler.of(prefix.append("indent", "character"), v -> IndentCharacter.fromString(v), v -> hintMeshBuilder.indent().character(v));
             case "indent-length" -> ModePropertyHandler.of(prefix.append("indent", "length"), v -> parseUnsignedInteger(v, 1, 100), v -> hintMeshBuilder.indent().length(v));
+            case "text-width" -> ModePropertyHandler.of(prefix.append("textWidth"), v -> parseUnsignedInteger(v, 1, 1000), v -> hintMeshBuilder.textWidth(v));
             case "z" -> ModePropertyHandler.of(prefix.append("z"), v -> Integer.parseInt(v), v -> hintMeshBuilder.z(v));
             case "type" -> ModePropertyHandler.of(prefix.append("type"), v -> {
                 HintMeshType.HintMeshTypeType typeType =
@@ -5474,6 +5476,7 @@ public class ConfigurationParser {
                     checkedRegisterName(propertyName, argument), ReplacedMatches.FIRST_OF_EACH_LINE);
             case "replace-characters" -> new ReplaceRegisterCharacters(
                     checkedRegisterName(propertyName, argument));
+            case "format" -> new FormatRegisterText(checkedRegisterName(propertyName, argument));
             case "join" -> new ConvertRegisterText(
                     checkedRegisterName(propertyName, argument), TextConversion.JOIN);
             case "join-without-space" -> new ConvertRegisterText(
@@ -6309,6 +6312,8 @@ public class ConfigurationParser {
                 if (builder.rangeEndIncluded() == null)
                     builder.rangeEndIncluded(parent.rangeEndIncluded());
                 builder.indent().extend(parent.indent());
+                if (builder.textWidth() == null)
+                    builder.textWidth(parent.textWidth());
                 if (builder.z() == null)
                     builder.z(parent.z());
             }
@@ -6525,7 +6530,7 @@ public class ConfigurationParser {
                 "increment-number", "decrement-number", "increment-number-sequence",
                 "decrement-number-sequence", "join", "join-without-space", "indent",
                 "unindent", "replace-matches", "replace-first-match-of-each-line",
-                "replace-characters",
+                "replace-characters", "format",
                 "set-copy-destination-to",
                 "set-paste-source-to", "start-recording", "stop-recording",
                 "cancel-recording", "play",

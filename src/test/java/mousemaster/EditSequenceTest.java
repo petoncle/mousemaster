@@ -1356,6 +1356,37 @@ class EditSequenceTest {
         assertEquals(threeLines, harness.appLines());
     }
 
+    /** As in vim with textwidth=20: the cursor goes to the start of the last line. */
+    @Test
+    void gqJoinsAndBreaksTheLinesOfAParagraph() throws IOException {
+        List<String> paragraph = List.of("aa bb cc dd ee ff gg hh ii", "jj kk", "", "zz");
+        String width = "_vim-overlay-mode.overlay.text-width=20";
+        MousemasterHarness harness = open(paragraph, 0, 4, width);
+        harness.keys("g q i p wait-2000");
+        assertEquals(List.of("aa bb cc dd ee ff gg", "hh ii jj kk", "", "zz"), harness.appLines());
+        assertEquals(middle(1, 0), harness.target());
+        harness = open(paragraph, 0, 4, width);
+        harness.keys("g q q wait-2000");
+        assertEquals(List.of("aa bb cc dd ee ff gg", "hh ii", "jj kk", "", "zz"),
+                harness.appLines());
+        harness = open(paragraph, 0, 4, width);
+        harness.keys("+leftshift v -leftshift j g q wait-2000");
+        assertEquals(List.of("aa bb cc dd ee ff gg", "hh ii jj kk", "", "zz"), harness.appLines());
+    }
+
+    @Test
+    void gwLeavesTheCursorWhereItWas() throws IOException {
+        List<String> paragraph = List.of("aa bb cc dd ee ff gg hh ii", "jj kk", "", "zz");
+        MousemasterHarness harness = open(paragraph, 0, 4, "_vim-overlay-mode.overlay.text-width=20");
+        harness.keys("g w i p wait-2000");
+        assertEquals(List.of("aa bb cc dd ee ff gg", "hh ii jj kk", "", "zz"), harness.appLines());
+        assertEquals(middle(0, 4), harness.target());
+        harness = open(paragraph, 0, 4, "_vim-overlay-mode.overlay.text-width=20");
+        harness.keys("g w w wait-2000");
+        assertEquals(List.of("aa bb cc dd ee ff gg", "hh ii", "jj kk", "", "zz"),
+                harness.appLines());
+    }
+
     @Test
     void rInAVisualModePutsTheKeyInPlaceOfEachSelectedCharacter() throws IOException {
         assertEquals("The xxxxx brown fox", edited(lines, 0, 4, "v e r x"));
