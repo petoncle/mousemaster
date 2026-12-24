@@ -277,6 +277,24 @@ class OnnxTextRecognizerTest {
                 lines("large-letters", 1, OcrEngine.FAST));
     }
 
+    /** Consolas in dark blue at 300%, read at half size: the thin strokes of a W are paler than
+     *  an E. */
+    @Test
+    void anUnderscoreJoinsTheLettersOnItsTwoSidesWhateverTheirColors() throws IOException {
+        assertEquals(List.of("export SITE_PAGE_WEBHOOK_TOKEN=$(cat token)",
+                        "export TIME_ZONE_WEEK_START=$(date +%u)",
+                        "export STORE_CACHE_KEY_PREFIX=$(hostname)",
+                        "export LINE_SIZE_WIDE_MODE=$(tput cols)"),
+                lines("code-underscores", 2, OcrEngine.FAST));
+    }
+
+    /** A red ring before a black tab title, over the border line of the tabs. */
+    @Test
+    void aBorderUnderARowIsNoUnderscore() throws IOException {
+        assertEquals(List.of("Pull requests - octo-org/tools"),
+                lines("tab-border", 1, OcrEngine.FAST));
+    }
+
     /** A ring, a chevron or a dot in the text color a few pixels after a word. */
     @Test
     void anIconAfterAWordIsNoLetterOfIt() throws IOException {

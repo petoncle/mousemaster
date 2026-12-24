@@ -66,6 +66,8 @@ public final class TextLineFinder {
     private static final double maximumBarWidthToHeightRatio = 0.15;
     private static final int inkColorTolerance = 90;
     private static final double minimumColorChangeGapToRowHeightRatio = 0.2;
+    private static final double minimumUnderscoreToGapWidthPercent = 0.5;
+    private static final double maximumUnderscoreDepthToGlyphHeightRatio = 0.5;
     private static final double minimumIconToTextHeightRatio = 1.3;
     private static final double minimumIconGapToTextHeightRatio = 0.25;
     private static final double maximumIconWidthToHeightRatio = 1.5;
@@ -1165,13 +1167,57 @@ public final class TextLineFinder {
                 (gaps[i] > maximumWordGapToRowHeightRatio * rowHeight ||
                  gaps[i] >= minimumColorChangeGapToRowHeightRatio * rowHeight &&
                  TextBlock.colorDifference(averageInkColor(sortedGlyphs.get(i - 1)),
-                         averageInkColor(sortedGlyphs.get(i))) > inkColorTolerance)) {
+                         averageInkColor(sortedGlyphs.get(i))) > inkColorTolerance &&
+                 !isUnderscoreBetween(sortedGlyphs.get(i - 1).rectangle(),
+                         sortedGlyphs.get(i).rectangle(), gaps[i]))) {
                 lines.add(Line.of(lineGlyphs));
                 lineGlyphs = new ArrayList<>();
             }
             lineGlyphs.add(sortedGlyphs.get(i));
         }
         lines.add(Line.of(lineGlyphs));
+    }
+
+    /** An underscore is a stroke under the baseline, too thin for a glyph: it joins the glyphs
+     *  on its two sides, whatever their colors. */
+    private boolean isUnderscoreBetween(Rectangle previous, Rectangle next, int gap) {
+        int top = Math.min(previous.y(), next.y());
+        int baseline = Math.min(previous.y() + previous.height(), next.y() + next.height());
+        int glyphHeight =
+                Math.max(previous.y() + previous.height(), next.y() + next.height()) - top;
+        Rectangle gapRectangle = new Rectangle(next.x() - gap, top, gap, Math.min(height - top,
+                (int) (glyphHeight * (1 + maximumUnderscoreDepthToGlyphHeightRatio))));
+        DesktopCapture capture =
+                new DesktopCapture(new Rectangle(0, 0, width, height), rgb, width, height);
+        int backgroundColor = TextBlock.backgroundColor(capture, gapRectangle);
+        int inkTop = -1;
+        int inkBottom = -1;
+        boolean spansGap = false;
+        for (int y = top; y < top + gapRectangle.height(); y++) {
+            int run = 0;
+            for (int x = gapRectangle.x(); x < gapRectangle.x() + gap; x++) {
+                if (TextBlock.colorDifference(TextBlock.color(capture, x, y), backgroundColor) >
+                    InkDetector.inkThreshold) {
+                    if (inkTop < 0)
+                        inkTop = y;
+                    inkBottom = y + 1;
+                    run++;
+                    spansGap |= run > minimumUnderscoreToGapWidthPercent * gap;
+                }
+                else
+                    run = 0;
+            }
+        }
+        if (!spansGap || inkTop < baseline)
+            return false;
+        // A border under the text runs on under the glyphs.
+        for (int y = inkTop; y < inkBottom; y++)
+            for (int x : new int[]{previous.x() + previous.width() / 2,
+                                   next.x() + next.width() / 2})
+                if (TextBlock.colorDifference(TextBlock.color(capture, x, y), backgroundColor) >
+                    InkDetector.inkThreshold)
+                    return false;
+        return true;
     }
 
     private static boolean isBar(Rectangle glyphRectangle, Rectangle previousGlyphRectangle,
