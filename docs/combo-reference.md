@@ -614,7 +614,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `ismyregisterrecording`   | The register `my-register` of the [record and play](configuration-reference.md#record-and-play) example records. A register's key is `is`, its name without the hyphens, then `recording`. A register has it if a `start-recording` names it. |
 | `isplaying`                | A [`play`](configuration-reference.md#record-and-play) runs. |
 | `ismyregisterplaying`   | A play of the register `my-register` runs. A register has it if a `play` or a `type` names it. |
-| `isplaystopped`            | A key that stopped a play is held: a press during a play stops it and does nothing else. |
+| `isplaystopped`            | A key that stopped a play is held: a press during a play, or after a play is asked for and before it starts, stops it and does nothing else. |
 | `iskeyrepeating`           | A held key repeats in a mode with [key repeat](configuration-reference.md#key-repeat): from its first repeat until the repeat stops. |
 | `isosthemedark`            | The OS has its dark theme. A change of the theme draws the layers again. |
 | `iscapslockon`             | Caps Lock is on. |

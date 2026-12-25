@@ -292,24 +292,12 @@ public class KeyboardManager implements ClipboardListener {
      * parallel, settles, or waits for its commands. It also waits while a macro that another macro
      * started waits for its turn. Its combos then see what the moves did, such as a mode switch.
      * It also waits during a hint build: else its combos could render the hints again in the
-     * middle of the build. A press during a register play stops it and does nothing else.
+     * middle of the build.
      * Returns whether the platform eats the key event.
      */
     public boolean keyEvent(KeyEvent keyEvent) {
-        if (keysThatStoppedARegisterPlay.contains(keyEvent.key())) {
-            if (keyEvent.isRelease()) {
-                keysThatStoppedARegisterPlay.remove(keyEvent.key());
-                // The press and the release can come before the next update: combos see each.
-                clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
-            }
+        if (stopRegisterPlay(keyEvent))
             return true;
-        }
-        if (keyEvent.isPress() && registerPlayRunning()) {
-            keysThatStoppedARegisterPlay.add(keyEvent.key());
-            macroPlayer.stop(submittedRegisterPlay.macro());
-            clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
-            return true;
-        }
         if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
             macroPlayer.waitingBeforeNextMoves() || !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
@@ -338,6 +326,26 @@ public class KeyboardManager implements ClipboardListener {
         return false;
     }
 
+    /** Returns whether the key event stops a register play, or its key stopped one. */
+    private boolean stopRegisterPlay(KeyEvent keyEvent) {
+        if (keysThatStoppedARegisterPlay.contains(keyEvent.key())) {
+            if (keyEvent.isRelease()) {
+                keysThatStoppedARegisterPlay.remove(keyEvent.key());
+                // The press and the release can come before the next update: combos see each.
+                clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
+            }
+            return true;
+        }
+        if (!keyEvent.isPress() || !registerPlayRunning() && pendingRegisterPlay == null)
+            return false;
+        keysThatStoppedARegisterPlay.add(keyEvent.key());
+        pendingRegisterPlay = null;
+        if (registerPlayRunning())
+            macroPlayer.stop(submittedRegisterPlay.macro());
+        clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
+        return true;
+    }
+
     /** The platform ate these key events: the OS gets what they give it from mousemaster. */
     private void replayBufferedKeyEvents() {
         boolean pressesDropped = keyEventsWaitingForScan && !hintManager.bufferingKeyEvents() &&
@@ -346,6 +354,8 @@ public class KeyboardManager implements ClipboardListener {
                !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
                !macroPlayer.waitingBeforeNextMoves() && !registerPlayRunning()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
+            if (stopRegisterPlay(keyEvent))
+                continue;
             if (!pressesDropped ||
                 keyEvent.isRelease() && currentlyPressedKeys.containsKey(keyEvent.key())) {
                 List<RunningRecording> recordingsBeforeKeyEvent =

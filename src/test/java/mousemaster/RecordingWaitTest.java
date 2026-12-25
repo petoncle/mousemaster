@@ -378,6 +378,14 @@ class RecordingWaitTest {
         assertFalse(harness.pressedKeys().contains(playingKey));
     }
 
+    /** The held f23 holds back its play: a comes before the play starts. */
+    @Test
+    void aKeyBeforeAPlayStartsStopsIt() throws IOException {
+        MousemasterHarness harness = open("macro-register.text=b");
+        harness.keys("f20 +f23 a -f23 wait-500");
+        assertEquals(List.of(), harness.appKeyPresses());
+    }
+
     @Test
     void aKeyThatAPlaySendsWaitsWhileAMacroSettles() throws IOException {
         MousemasterHarness harness = open("macro-register.text=f15 x",
