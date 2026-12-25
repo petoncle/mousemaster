@@ -104,6 +104,20 @@ class BuiltInVirtualKeyTest {
     }
 
     @Test
+    void ismacrorunningIsPressedByAMacroThatEndsAtOnce() throws IOException {
+        Path configurationPath = MousemasterHarness.configurationFile(List.of(
+                "idle-mode.mouse.smooth-jump-enabled=false",
+                "idle-mode.mouse.nudge-distance=100",
+                "virtual-key.macroended=released",
+                "idle-mode.macro.instant=+f20 -> #macroended",
+                "idle-mode.nudge.right=_{macroended} -ismacrorunning"));
+        MousemasterHarness harness = new MousemasterHarness(configurationPath, List.of());
+        double x = harness.mouse().x();
+        harness.keys("f20 wait-100");
+        assertEquals(x + 100, harness.mouse().x());
+    }
+
+    @Test
     void isosthemedarkIsPressedWhileTheOsHasItsDarkTheme() throws IOException {
         Path configurationPath = MousemasterHarness.configurationFile(List.of(
                 "idle-mode.indicator.fill-color=#FFFFFF | _{isosthemedark} -> #000000"));

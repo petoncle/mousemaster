@@ -127,6 +127,8 @@ public class MacroPlayer {
         // the others. Its plays follow one another. Pressing it again starts it over.
         // A macro that restarts itself plays again at the next update.
         comboWatcher.suspendMutatedModeNotification();
+        // A macro that ends before the built-in keys refresh still presses ismacrorunning.
+        comboWatcher.setVirtualKeyPressed(BuiltInVirtualKey.IS_MACRO_RUNNING, true);
         List<SubmittedMacro> plays = new ArrayList<>();
         for (int playIndex = 0; playIndex < playCount; playIndex++)
             plays.add(new SubmittedMacro(macro, comboCompletingKeyEvent, clock.now(),
