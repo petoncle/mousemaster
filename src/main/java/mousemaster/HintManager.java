@@ -3238,6 +3238,11 @@ public class HintManager implements ModeListener, MousePositionListener {
         return register != null && register.isolation() == Isolation.COMBO_COMPLETING_KEY;
     }
 
+    public boolean keepSettlesInRecording(String registerName) {
+        RegisterConfiguration register = registerConfigurationByName.get(registerName);
+        return register == null || register.keepSettlesInRecording();
+    }
+
     public void writeField(String typedText) {
         if (fieldText == null || typedText.isEmpty())
             return;

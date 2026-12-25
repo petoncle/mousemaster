@@ -218,6 +218,17 @@ class RecordingWaitTest {
         assertEquals("f13 f14", recordingText(harness));
     }
 
+    @Test
+    void aRegisterThatKeepsNoSettlesDoesNotWatchTheScreen() throws IOException {
+        MousemasterHarness harness = open("macro-register.keep-settles-in-recording=false");
+        harness.keys("f20 f21 a wait-100");
+        harness.showApp(List.of("text"));
+        int captureCount = harness.asynchronousCaptureCount();
+        harness.keys("wait-400 b f22");
+        assertEquals(captureCount, harness.asynchronousCaptureCount());
+        assertEquals("a b", recordingText(harness));
+    }
+
     /** The two recordings watch the screen with the same captures. */
     @Test
     void twoRecordingsShareTheirCapturesOfTheScreen() throws IOException {

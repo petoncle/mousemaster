@@ -136,13 +136,17 @@ public class KeyboardManager implements ClipboardListener {
         private final Recording recording;
         private final int count;
         private final List<ResolvedMacro> startingMacros;
+        /** Without settles, the recording does not watch the screen. */
+        private final boolean settlesKept;
         private ScreenSettle screenSettle;
 
         private RunningRecording(Recording recording, int count,
-                                 List<ResolvedMacro> startingMacros, Instant now) {
+                                 List<ResolvedMacro> startingMacros, boolean settlesKept,
+                                 Instant now) {
             this.recording = recording;
             this.count = count;
             this.startingMacros = startingMacros;
+            this.settlesKept = settlesKept;
             screenSettle = new ScreenSettle(null, now, Duration.ZERO);
         }
 
@@ -155,7 +159,8 @@ public class KeyboardManager implements ClipboardListener {
             runningRecording.recording.updateKeptWait(now, waitKept(now));
             if (endedWaitBeginTime != null)
                 runningRecording.recording.keepWait(endedWaitBeginTime, now);
-            hintManager.updateScreenSettle(runningRecording.screenSettle);
+            if (runningRecording.settlesKept)
+                hintManager.updateScreenSettle(runningRecording.screenSettle);
         }
     }
 
@@ -402,7 +407,8 @@ public class KeyboardManager implements ClipboardListener {
                 new Recording(registerName,
                         comboCompletingKeyEvent == null ? null : comboCompletingKeyEvent.key(),
                         comboWatcher.getMutatedMode().keepIdleWaitsInRecording()),
-                Math.max(1, multiplier), macroPlayer.startingMacros(), clock.now()));
+                Math.max(1, multiplier), macroPlayer.startingMacros(),
+                hintManager.keepSettlesInRecording(registerName), clock.now()));
     }
 
     public void stopRecording(String registerName) {

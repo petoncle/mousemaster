@@ -2966,6 +2966,10 @@ screen recordings.
 With `<mode>.keep-idle-waits-in-recording=true`, a recording that starts in that mode keeps each
 wait as you made it. The default is `false`.
 
+With `<register>.keep-settles-in-recording=false`, the recordings of that register write no
+`settle-M`: they do not watch the screen, and a change of the screen after a key counts as an
+idle wait. The default is `true`.
+
 **Playback** waits for you to release all keys. It also waits for scans before sending
 the next key. A recorded shortcut runs the binding active at playback time.
 
