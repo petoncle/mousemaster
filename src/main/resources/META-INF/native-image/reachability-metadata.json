@@ -518,6 +518,15 @@
       ]
     },
     {
+      "type": "com.sun.jna.platform.win32.BaseTSD$SIZE_T",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.sun.jna.platform.win32.BaseTSD$ULONG_PTR",
       "methods": [
         {

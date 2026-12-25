@@ -133,6 +133,10 @@
   "methods":[{"name":"<init>","parameterTypes":[] }]
 },
 {
+  "name":"com.sun.jna.platform.win32.BaseTSD$SIZE_T",
+  "methods":[{"name":"<init>","parameterTypes":[] }]
+},
+{
   "name":"com.sun.jna.platform.win32.BaseTSD$ULONG_PTR",
   "methods":[{"name":"<init>","parameterTypes":[] }]
 },
