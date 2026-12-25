@@ -2819,11 +2819,11 @@ Record keystrokes in a register. Play them through your bindings, or
 
 ```properties
 key-alias.slot=f6 f7
-slot-register.isolation=combo-completing-key
-idle-mode.start-recording.slot-register=_{leftctrl} +slot
-idle-mode.stop-recording.slot-register=_{isrecording} +f8
-idle-mode.play.slot-register=^{leftctrl} +slot
-idle-mode.replay.slot-register=+f9
+my-register.isolation=combo-completing-key
+idle-mode.start-recording.my-register=_{leftctrl} +slot
+idle-mode.stop-recording.my-register=_{isrecording} +f8
+idle-mode.play.my-register=^{leftctrl} +slot
+idle-mode.replay.my-register=+f9
 ```
 
 1. Press **Left Ctrl+F6**, release both keys and type the keys to record. They still run.
@@ -2840,7 +2840,7 @@ idle-mode.replay.slot-register=+f9
 | `replay.<register>` | Play the current text for the same key again. Works only if the last `play` used this register. |
 
 By default, `<register>.isolation=none` gives the register one value.
-You can supply a macro in the configuration, for example `slot-register.text=@nudge-target.down`.
+You can supply a macro in the configuration, for example `my-register.text=@nudge-target.down`.
 
 With `isolation=combo-completing-key`, the final key of the combo selects a separate value.
 In the example, Left Ctrl+F6 writes to F6. This register cannot have a `text` property or
