@@ -531,14 +531,15 @@ public class RecognizedText {
 
     /**
      * The nearest line below or above the character nearest to the point, in the blocks that share
-     * columns with its block. Of the blocks side by side with the block of that line, the line is
-     * in the one nearest to columnX. Null if there is none.
+     * columns with its block, else in the nearest block on that side. Of the blocks side by side
+     * with the block of that line, the line is in the one nearest to columnX. Null if there is
+     * none.
      */
     public Rectangle nudgedLineRectangle(Point point, boolean forward, double columnX) {
         int pointCharacterIndex = nearestCharacterIndex(point);
         Rectangle character = characters.get(pointCharacterIndex).cell();
         Rectangle blockRectangle = blockRectangles.get(blockIndex(pointCharacterIndex));
-        List<BlockLine> blockLines = new ArrayList<>();
+        List<BlockLine> sideLines = new ArrayList<>();
         int lineStartCharacterIndex = 0;
         for (int characterIndex = 0; characterIndex < characters.size(); characterIndex++) {
             if (nextCharacterInSameLine(characterIndex))
@@ -549,10 +550,20 @@ public class RecognizedText {
             double centerY = lineRectangle.center().y();
             boolean onThatSide = forward ? centerY >= character.y() + character.height() :
                     centerY < character.y();
-            if (onThatSide && gap(blockRectangle.x(), blockRectangle.width(),
-                    lineBlockRectangle.x(), lineBlockRectangle.width()) == 0)
-                blockLines.add(new BlockLine(lineRectangle, lineBlockRectangle));
+            if (onThatSide)
+                sideLines.add(new BlockLine(lineRectangle, lineBlockRectangle));
             lineStartCharacterIndex = characterIndex + 1;
+        }
+        List<BlockLine> blockLines = sideLines.stream().filter(
+                blockLine -> gap(blockRectangle.x(), blockRectangle.width(),
+                        blockLine.blockRectangle().x(),
+                        blockLine.blockRectangle().width()) == 0).toList();
+        if (blockLines.isEmpty()) {
+            Rectangle nudgedBlock = nudgedBlockRectangle(blockRectangle, point, false, forward);
+            blockLines = sideLines.stream()
+                                  .filter(blockLine -> blockLine.blockRectangle()
+                                                                .equals(nudgedBlock))
+                                  .toList();
         }
         Comparator<BlockLine> byLineDistance = Comparator.comparingDouble(
                 blockLine -> Math.abs(blockLine.lineRectangle().center().y() - point.y()));

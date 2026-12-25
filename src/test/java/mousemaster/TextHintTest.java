@@ -107,10 +107,10 @@ class TextHintTest {
 
     /**
      * The second line on the left is indented. The block on the right comes first in the order of
-     * the text, but it is not below.
+     * the text, but it is not below. After the left column, gh is the nearest block below.
      */
     @Test
-    void aVerticalNudgeByCellGoesOnlyToTheLinesInTheColumnsOfItsBlock() throws IOException {
+    void aVerticalNudgeByCellGoesFirstToTheLinesInTheColumnsOfItsBlock() throws IOException {
         blocks = List.of(
                 new TextBlock(List.of(List.of(word("ab", new Rectangle(0, 0, 20, 20))),
                         List.of(word("ab", new Rectangle(40, 30, 20, 20))))),
@@ -127,10 +127,9 @@ class TextHintTest {
         hintManager.nudgeTargetDown(1);
         assertEquals(new Point(15, 70), hintManager.target());
         hintManager.nudgeTargetDown(1);
-        assertTrue(hintManager.commandFailed());
-        assertEquals(new Point(15, 70), hintManager.target());
+        assertEquals(new Point(205, 100), hintManager.target());
         hintManager.nudgeTargetUp(1);
-        assertEquals(new Point(45, 40), hintManager.target());
+        assertEquals(new Point(205, 40), hintManager.target());
     }
 
     /**

@@ -271,6 +271,20 @@ class MotionSequenceTest {
                 targetAfterCtrlW(false, 15, 110, "+leftctrl w -leftctrl j"));
     }
 
+    /** A menu on the right with a text below it on the left, as Ctrl+W j and k go. */
+    @Test
+    void jAndKGoToTheNearestBlockOnThatSideWhenNoBlockThereSharesItsColumns()
+            throws IOException {
+        List<TextBlock> menuAndText = List.of(MousemasterHarness.block(200, 0, "view"),
+                MousemasterHarness.block(0, 60, "one", "two"));
+        MousemasterHarness harness = openBlocks(menuAndText, 205, 10);
+        harness.keys("j wait-1500");
+        assertEquals(new Point(25, 70), harness.target());
+        harness = openBlocks(menuAndText, 5, 70);
+        harness.keys("k wait-1500");
+        assertEquals(new Point(205, 10), harness.target());
+    }
+
     @Test
     void ctrlWThenWOrCapitalWGoesToTheNextOrThePreviousBlockWithAWrap() throws IOException {
         assertEquals(new Point(305, 10),
