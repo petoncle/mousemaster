@@ -5199,6 +5199,15 @@ public class HintManager implements ModeListener, MousePositionListener {
         showSavedPositions(positionHistoryName);
     }
 
+    public void sortPositionsInReadingOrder(String positionHistoryName, Key comboCompletingKey) {
+        if (recognizedText.empty()) {
+            commandFailed = true;
+            return;
+        }
+        positionHistory(positionHistoryName, activeAppFinder::activeApp, comboCompletingKey)
+                .sortInReadingOrder(recognizedText);
+    }
+
     public void cycleHint(boolean forward, int multiplier) {
         List<Rectangle> hintCells = hintMesh == null ? List.of() :
                 hintMesh.hints().stream()

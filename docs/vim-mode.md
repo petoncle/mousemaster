@@ -655,6 +655,7 @@ on, and `Q` turns it off.
 | `gQ` | Put back the cursors that `Ctrl+L` took away. |
 | `q=` | Turn follow on or off. |
 | `]C` / `[C` | Go to the next or the previous cursor. After `Ctrl+L`, go to the cursors that it took away. |
+| `g Ctrl+A` | Put a number before the target and before each cursor: 1, 2, 3 and up, in the reading order. A count gives the first number. |
 
 `u` undoes the edit at one cursor at a time. A key during the edits at the cursors stops them.
 

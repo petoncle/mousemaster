@@ -1731,6 +1731,49 @@ class EditSequenceTest {
         assertEquals(List.of("Zoo bar", "Zoo baz", "Zoo qux"), harness.appLines());
     }
 
+    @Test
+    void gCtrlANumbersTheTargetAndTheCursorsInTheReadingOrder() throws IOException {
+        List<String> threeLines = List.of("foo bar", "foo baz", "foo qux");
+        MousemasterHarness harness = open(threeLines, 2, 0);
+        harness.keys("+leftshift q -leftshift k k +leftshift q -leftshift j "
+                     + "g +leftctrl a -leftctrl wait-6000");
+        assertEquals(List.of("1foo bar", "2foo baz", "3foo qux"), harness.appLines());
+        harness.keys("x wait-5000");
+        assertEquals(List.of("1oo bar", "2oo baz", "3oo qux"), harness.appLines());
+        harness = open(threeLines, 0, 0);
+        harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j "
+                     + "5 g +leftctrl a -leftctrl wait-6000");
+        assertEquals(List.of("5foo bar", "6foo baz", "7foo qux"), harness.appLines());
+    }
+
+    @Test
+    void aKeyDuringTheNumbersStopsThem() throws IOException {
+        List<String> fiveLines = List.of("a1", "b2", "c3", "d4", "e5");
+        for (int escMillis = 0; escMillis <= 400; escMillis += 80) {
+            String message = "Esc after " + escMillis + " ms";
+            MousemasterHarness harness = open(fiveLines, 0, 0);
+            harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j "
+                         + "+leftshift q -leftshift j +leftshift q -leftshift j "
+                         + "g +leftctrl a -leftctrl wait-" + escMillis + " esc wait-500");
+            List<String> stoppedLines = harness.appLines();
+            harness.keys("wait-3000");
+            assertEquals(stoppedLines, harness.appLines(), message);
+            for (int lineIndex = 0; lineIndex < fiveLines.size(); lineIndex++) {
+                String line = fiveLines.get(lineIndex);
+                List<String> wholeOrNumbered = List.of(line, (lineIndex + 1) + line);
+                assertTrue(wholeOrNumbered.contains(stoppedLines.get(lineIndex)),
+                        message + ": " + stoppedLines);
+            }
+            assertEquals("vim-mode", harness.modeName(), message);
+            // The cursor of the target went away: x edits each line once at most.
+            harness.keys("x wait-6000");
+            for (int lineIndex = 0; lineIndex < fiveLines.size(); lineIndex++)
+                assertTrue(harness.appLines().get(lineIndex).length() >=
+                           stoppedLines.get(lineIndex).length() - 1,
+                        message + ": " + harness.appLines());
+        }
+    }
+
     /** The target goes to each cursor while the edit plays there: the lens shows none of them. */
     @Test
     void theLensIsOffWhileTheEditPlaysAtTheCursors() throws IOException {

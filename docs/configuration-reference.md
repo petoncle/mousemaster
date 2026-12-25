@@ -2415,6 +2415,9 @@ The commands:
 - **`toggle-save.<history>`**: Removes the saved position that the target is on. If the target is
   not on a saved position, saves the position.
 - **`clear.<history>`**: Removes all the positions.
+- **`sort-in-reading-order.<history>`**: Puts the positions in the reading order of the last scan
+  (see [OCR UI hints](#ocr-ui-hints)): `cycle-first` then goes to the first one in the text.
+  Without a text, `iscommandfailed` is pressed.
 - **`cycle-next.<history>`** / **`cycle-previous.<history>`**: Move the target to the next or the
   previous saved position. The mouse follows, unless `mouse.follows=none`. They take the
   [multiplier](#multiplier). Without a position to go to, the target does not move, and

@@ -2889,8 +2889,8 @@ public class ConfigurationParser {
 
     private static final List<String> HISTORY_COMMAND_NAMES = List.of(
             "save", "save-hints", "save-range", "save-match-lines", "save-no-match-lines", "unsave",
-            "toggle-save", "clear", "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
-            "cycle-next-completion", "cycle-previous-completion");
+            "toggle-save", "clear", "sort-in-reading-order", "cycle-next", "cycle-previous",
+            "cycle-first", "cycle-last", "cycle-next-completion", "cycle-previous-completion");
 
     /**
      * First pass: a history exists as soon as a mode or a macro has a command for it.
@@ -5549,6 +5549,8 @@ public class ConfigurationParser {
                         new ClearPositionHistory(
                                 checkedPositionHistoryName(propertyName, argument));
             };
+            case "sort-in-reading-order" -> new SortPositionsInReadingOrder(
+                    checkedPositionHistoryName(propertyName, argument));
             case "cycle-next" -> cycleCommand(true, propertyName, argument, patternNames);
             case "cycle-previous" -> cycleCommand(false, propertyName, argument, patternNames);
             case "cycle-first" -> argument != null && isPatternName(argument) ?
@@ -6579,8 +6581,8 @@ public class ConfigurationParser {
                 "release",
                 "toggle", "start-wheel", "stop-wheel", "save", "save-hints", "save-range",
                 "save-match-lines", "save-no-match-lines", "unsave", "toggle-save", "clear",
-                "cycle-next", "cycle-previous", "cycle-first", "cycle-last",
-                "cycle-next-completion",
+                "sort-in-reading-order", "cycle-next", "cycle-previous", "cycle-first",
+                "cycle-last", "cycle-next-completion",
                 "cycle-previous-completion", "start", "stop", "scan",
                 "write", "move-caret-to", "move-field-range-to", "delete-field-to",
                 "undo", "redo", "copy", "copy-pattern", "copy-word-pattern", "cut", "paste",

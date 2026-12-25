@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -160,9 +161,7 @@ public class PositionHistory {
         if (savedPositions.size() == configuration.maxCount())
             savedPositions.removeFirst();
         savedPositions.add(savedPosition);
-        cycleIndex = configuration.cycleWrapEnabled() ? savedPositions.size() - 1 :
-                savedPositions.size();
-        cycleBetweenLastAndFirst = false;
+        moveCycleToEnd();
         logger.debug("Saved position (" + savedPosition.point().x() + ", " +
                      savedPosition.point().y() + ") to " + key);
     }
@@ -173,6 +172,18 @@ public class PositionHistory {
             return;
         cycleIndex = Math.min(cycleIndex, savedPositions.size());
         cycleBetweenLastAndFirst = true;
+    }
+
+    public void sortInReadingOrder(RecognizedText text) {
+        savedPositions.sort(Comparator.comparingInt(
+                savedPosition -> text.nearestCharacterIndex(savedPosition.point())));
+        moveCycleToEnd();
+    }
+
+    private void moveCycleToEnd() {
+        cycleIndex = configuration.cycleWrapEnabled() ? savedPositions.size() - 1 :
+                savedPositions.size();
+        cycleBetweenLastAndFirst = false;
     }
 
     public void clear() {
