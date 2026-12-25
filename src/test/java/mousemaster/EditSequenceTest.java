@@ -2201,6 +2201,14 @@ class EditSequenceTest {
                      .toList();
     }
 
+    @Test
+    void dotDeletesOneCharacterWhenTheMacroOfXOutlastsTheRepeatDelay() throws IOException {
+        MousemasterHarness harness = open(List.of("abcdefgh ij"), 0, 0,
+                "_vim-base-mode.key-repeat.delay-millis=50\n");
+        harness.keys("x wait-3000 . wait-6000");
+        assertEquals(List.of("cdefgh ij"), harness.appLines());
+    }
+
     private static MousemasterHarness open(List<String> appLines, int lineIndex, int column)
             throws IOException {
         return open(appLines, lineIndex, column, "");

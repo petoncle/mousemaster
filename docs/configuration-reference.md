@@ -555,7 +555,8 @@ normal-mode.nudge.right=^{iskeyrepeating} +l
   rate of the OS, read at each press.
 - The key that repeats is the last key that you press, if its press does not go to the app. It
   repeats until you release it or press another key. The OS repeats a key that goes to the app. A
-  `#key` that a macro holds repeats as a key that you hold: a play repeats it as often as the
+  `#key` that a macro holds repeats as a key that you hold. A play releases a key only after the
+  other macros end. During this wait, the delay stops. Thus a play repeats the key as often as the
   recording did.
 - Each repeat goes to the current mode, and the settings of that mode give the time to the next
   repeat. A mode without key repeat stops the repeat, and so does a repeat that no combo of the

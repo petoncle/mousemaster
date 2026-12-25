@@ -59,6 +59,10 @@ public class CommandRunner {
         return macroPlayer.playingWithoutHolding(key);
     }
 
+    public boolean macroWaitingWhileHolding(Key key) {
+        return macroPlayer.waitingWhileHolding(key);
+    }
+
     /**
      * A macro plays n times when nothing in it takes the multiplier: its keys go to the OS, and
      * its commands do not take the multiplier.

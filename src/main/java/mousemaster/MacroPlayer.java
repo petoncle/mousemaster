@@ -206,6 +206,12 @@ public class MacroPlayer {
                 submittedMacro -> !submittedMacro.mousemasterPressedKeys.contains(key));
     }
 
+    public boolean waitingWhileHolding(Key key) {
+        return submittedMacros().anyMatch(
+                submittedMacro -> submittedMacro.mousemasterPressedKeys.contains(key) &&
+                                  !submittedMacro.waitingMoves.isEmpty());
+    }
+
     /** The plays of the macro that did not end, in the order that they play. */
     private List<SubmittedMacro> remainingPlays(ResolvedMacro macro) {
         return submittedMacros().filter(submittedMacro -> submittedMacro.macro == macro).toList();

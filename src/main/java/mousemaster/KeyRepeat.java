@@ -17,6 +17,7 @@ public class KeyRepeat {
     private Duration keyboardDelay;
     private Duration keyboardInterval;
     private Instant lastPressTime;
+    private Instant waitCheckTime;
     private boolean repeating;
 
     public KeyRepeat(ComboWatcher comboWatcher, CommandRunner commandRunner,
@@ -36,6 +37,7 @@ public class KeyRepeat {
         keyboardDelay = keyboard.keyRepeatDelay();
         keyboardInterval = keyboard.keyRepeatInterval();
         lastPressTime = clock.now();
+        waitCheckTime = lastPressTime;
     }
 
     public boolean keyHeld() {
@@ -55,10 +57,19 @@ public class KeyRepeat {
             reset();
             return;
         }
+        Instant now = clock.now();
+        // A held key repeats after the delay.
+        // A play can hold a key longer than its recording did: it releases the key only after the
+        // other macros end. Example: the play presses x. The macro that x starts runs for 1 s. The
+        // play releases x after that macro.
+        // During this wait, the delay stops: we move lastPressTime forward.
+        // Thus x does not repeat.
+        if (commandRunner.macroWaitingWhileHolding(key))
+            lastPressTime = lastPressTime.plus(Duration.between(waitCheckTime, now));
+        waitCheckTime = now;
         Duration interval = Objects.requireNonNullElse(keyRepeat.interval(), keyboardInterval);
         Instant repeatTime = lastPressTime.plus(repeating ? interval :
                 Objects.requireNonNullElse(keyRepeat.delay(), keyboardDelay));
-        Instant now = clock.now();
         if (now.isBefore(repeatTime) || commandRunner.commandRunning() ||
             commandRunner.macroRunningWithoutHolding(key) || hintManager.waitingForUiElements() ||
             hintManager.overlayStale() || hintManager.wheelNudging())
