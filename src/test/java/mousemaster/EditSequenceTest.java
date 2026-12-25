@@ -1720,6 +1720,17 @@ class EditSequenceTest {
         assertEquals(List.of("foo bar baz qux end"), harness.appLines());
     }
 
+    @Test
+    void gPAtTheCursorsPastesAtEachOfThem() throws IOException {
+        MousemasterHarness harness = open(List.of("foo bar", "foo baz", "foo qux"), 0, 0);
+        harness.setClipboardText("Z");
+        harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j "
+                     + "g +leftshift p -leftshift wait-6000");
+        assertEquals(List.of("Zfoo bar", "Zfoo baz", "Zfoo qux"), harness.appLines());
+        harness.keys("x wait-6000");
+        assertEquals(List.of("Zoo bar", "Zoo baz", "Zoo qux"), harness.appLines());
+    }
+
     /** The target goes to each cursor while the edit plays there: the lens shows none of them. */
     @Test
     void theLensIsOffWhileTheEditPlaysAtTheCursors() throws IOException {
