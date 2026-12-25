@@ -2465,6 +2465,8 @@ text-mode.cycle-next.mark-position-history=_{rightalt} +letter
 
 - Each scan measures how far the text moved, and the position moves with it. It can go out of the
   window.
+- After an edit, a position stays on its character if the edit keeps that character. A position
+  that is saved after an edit, before the next scan, belongs to the text of that scan.
 - A cycle to a position out of the window scrolls back to it. A macro waits for the end of that
   scroll before its next move, and the keys that you type wait too, with
   `buffer-key-events-until-scan=true`.

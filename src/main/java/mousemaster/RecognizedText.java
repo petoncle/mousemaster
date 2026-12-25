@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -1029,8 +1030,12 @@ public class RecognizedText {
         return !characters.isEmpty() && characters.get(nearestCharacterIndex(point)).emptyLine();
     }
 
+    public TextCharacter nearestCharacter(Point point) {
+        return characters.get(nearestCharacterIndex(point));
+    }
+
     public Rectangle nearestCharacterRectangle(Point point) {
-        return characters.get(nearestCharacterIndex(point)).cell();
+        return nearestCharacter(point).cell();
     }
 
     /**
@@ -1043,6 +1048,66 @@ public class RecognizedText {
     public TextChange nearestChange(RecognizedText newText, Point point) {
         List<List<TextCharacter>> oldLines = linesInScreenOrder(characters);
         List<List<TextCharacter>> newLines = linesInScreenOrder(newText.characters);
+        TextChange nearestChange = null;
+        double nearestSquaredDistance = Double.MAX_VALUE;
+        for (LineChange lineChange : lineChanges(oldLines, newLines)) {
+            TextChange change = characterChange(oldLines, newLines, lineChange);
+            if (change == null)
+                continue;
+            double squaredDistance = Math.min(
+                    change.start().cell().squaredDistanceTo(point.x(), point.y()),
+                    change.end().cell().squaredDistanceTo(point.x(), point.y()));
+            if (squaredDistance < nearestSquaredDistance) {
+                nearestChange = change;
+                nearestSquaredDistance = squaredDistance;
+            }
+        }
+        return nearestChange;
+    }
+
+    public Map<TextCharacter, TextCharacter> newCharacterByCharacter(RecognizedText newText) {
+        List<List<TextCharacter>> oldLines = linesInScreenOrder(characters);
+        List<List<TextCharacter>> newLines = linesInScreenOrder(newText.characters);
+        Map<TextCharacter, TextCharacter> newCharacterByCharacter = new IdentityHashMap<>();
+        int oldLineIndex = 0;
+        int newLineIndex = 0;
+        for (LineChange lineChange : lineChanges(oldLines, newLines)) {
+            for (; oldLineIndex < lineChange.oldStartLineIndex(); oldLineIndex++, newLineIndex++)
+                putCommonCharacters(oldLines.get(oldLineIndex), newLines.get(newLineIndex),
+                        newCharacterByCharacter);
+            putCommonCharacters(
+                    lineCharacters(oldLines, lineChange.oldStartLineIndex(),
+                            lineChange.oldEndLineIndex()),
+                    lineCharacters(newLines, lineChange.newStartLineIndex(),
+                            lineChange.newEndLineIndex()),
+                    newCharacterByCharacter);
+            oldLineIndex = lineChange.oldEndLineIndex();
+            newLineIndex = lineChange.newEndLineIndex();
+        }
+        for (; oldLineIndex < oldLines.size(); oldLineIndex++, newLineIndex++)
+            putCommonCharacters(oldLines.get(oldLineIndex), newLines.get(newLineIndex),
+                    newCharacterByCharacter);
+        return newCharacterByCharacter;
+    }
+
+    private static void putCommonCharacters(
+            List<TextCharacter> oldCharacters, List<TextCharacter> newCharacters,
+            Map<TextCharacter, TextCharacter> newCharacterByCharacter) {
+        int commonStartLength = commonStartLength(oldCharacters, newCharacters);
+        int commonEndLength = commonEndLength(oldCharacters, newCharacters, commonStartLength);
+        for (int index = 0; index < commonStartLength; index++)
+            newCharacterByCharacter.put(oldCharacters.get(index), newCharacters.get(index));
+        for (int endDistance = 1; endDistance <= commonEndLength; endDistance++)
+            newCharacterByCharacter.put(oldCharacters.get(oldCharacters.size() - endDistance),
+                    newCharacters.get(newCharacters.size() - endDistance));
+    }
+
+    private record LineChange(int oldStartLineIndex, int oldEndLineIndex, int newStartLineIndex,
+                              int newEndLineIndex) {
+    }
+
+    private static List<LineChange> lineChanges(List<List<TextCharacter>> oldLines,
+                                                List<List<TextCharacter>> newLines) {
         // The longest common run of lines, not contiguous: the lines out of it changed.
         int[][] commonLineCounts = new int[oldLines.size() + 1][newLines.size() + 1];
         for (int oldLineIndex = oldLines.size() - 1; oldLineIndex >= 0; oldLineIndex--)
@@ -1052,8 +1117,7 @@ public class RecognizedText {
                                 commonLineCounts[oldLineIndex + 1][newLineIndex + 1] + 1 :
                                 Math.max(commonLineCounts[oldLineIndex + 1][newLineIndex],
                                         commonLineCounts[oldLineIndex][newLineIndex + 1]);
-        TextChange nearestChange = null;
-        double nearestSquaredDistance = Double.MAX_VALUE;
+        List<LineChange> lineChanges = new ArrayList<>();
         int oldLineIndex = 0;
         int newLineIndex = 0;
         while (oldLineIndex < oldLines.size() || newLineIndex < newLines.size()) {
@@ -1069,30 +1133,19 @@ public class RecognizedText {
                 else
                     newLineIndex++;
             }
-            List<TextChange> changes = new ArrayList<>();
-            if (oldLineIndex - changeOldLineIndex == newLineIndex - changeNewLineIndex)
-                for (int offset = 0; offset < oldLineIndex - changeOldLineIndex; offset++)
-                    changes.add(characterChange(oldLines, changeOldLineIndex + offset,
-                            changeOldLineIndex + offset + 1, newLines,
-                            changeNewLineIndex + offset, changeNewLineIndex + offset + 1));
+            int oldLineCount = oldLineIndex - changeOldLineIndex;
+            if (oldLineCount == newLineIndex - changeNewLineIndex)
+                for (int offset = 0; offset < oldLineCount; offset++)
+                    lineChanges.add(new LineChange(changeOldLineIndex + offset,
+                            changeOldLineIndex + offset + 1, changeNewLineIndex + offset,
+                            changeNewLineIndex + offset + 1));
             else
-                changes.add(characterChange(oldLines, changeOldLineIndex, oldLineIndex, newLines,
+                lineChanges.add(new LineChange(changeOldLineIndex, oldLineIndex,
                         changeNewLineIndex, newLineIndex));
-            for (TextChange change : changes) {
-                if (change == null)
-                    continue;
-                double squaredDistance = Math.min(
-                        change.start().cell().squaredDistanceTo(point.x(), point.y()),
-                        change.end().cell().squaredDistanceTo(point.x(), point.y()));
-                if (squaredDistance < nearestSquaredDistance) {
-                    nearestChange = change;
-                    nearestSquaredDistance = squaredDistance;
-                }
-            }
             oldLineIndex++;
             newLineIndex++;
         }
-        return nearestChange;
+        return lineChanges;
     }
 
     /**
@@ -1118,37 +1171,27 @@ public class RecognizedText {
         return orderedLines;
     }
 
-    /**
-     * The old lines from oldStartIndex to oldEndIndex became the new lines from newStartIndex to
-     * newEndIndex: the change is their characters that differ.
-     */
     private static TextChange characterChange(List<List<TextCharacter>> oldLines,
-                                              int oldStartIndex, int oldEndIndex,
                                               List<List<TextCharacter>> newLines,
-                                              int newStartIndex, int newEndIndex) {
-        List<TextCharacter> oldCharacters = oldLines.subList(oldStartIndex, oldEndIndex)
-                                                    .stream().flatMap(List::stream).toList();
-        List<TextCharacter> newCharacters = newLines.subList(newStartIndex, newEndIndex)
-                                                    .stream().flatMap(List::stream).toList();
-        int commonStartLength = 0;
-        while (commonStartLength < Math.min(oldCharacters.size(), newCharacters.size()) &&
-               sameCharacter(oldCharacters, commonStartLength, newCharacters, commonStartLength))
-            commonStartLength++;
-        int commonEndLength = 0;
-        while (commonEndLength <
-               Math.min(oldCharacters.size(), newCharacters.size()) - commonStartLength &&
-               sameCharacter(oldCharacters, oldCharacters.size() - 1 - commonEndLength,
-                       newCharacters, newCharacters.size() - 1 - commonEndLength))
-            commonEndLength++;
+                                              LineChange lineChange) {
+        List<TextCharacter> oldCharacters = lineCharacters(oldLines,
+                lineChange.oldStartLineIndex(), lineChange.oldEndLineIndex());
+        List<TextCharacter> newCharacters = lineCharacters(newLines,
+                lineChange.newStartLineIndex(), lineChange.newEndLineIndex());
+        int commonStartLength = commonStartLength(oldCharacters, newCharacters);
+        int commonEndLength = commonEndLength(oldCharacters, newCharacters, commonStartLength);
         int newCharacterEndIndex = newCharacters.size() - commonEndLength;
         if (commonStartLength < newCharacterEndIndex)
             return new TextChange(newCharacters.get(commonStartLength),
                     newCharacters.get(newCharacterEndIndex - 1));
         TextCharacter before = commonStartLength > 0 ? newCharacters.get(commonStartLength - 1) :
-                newStartIndex > 0 ? newLines.get(newStartIndex - 1).getLast() : null;
+                lineChange.newStartLineIndex() > 0 ?
+                        newLines.get(lineChange.newStartLineIndex() - 1).getLast() :
+                        null;
         TextCharacter after = commonStartLength < newCharacters.size() ?
                 newCharacters.get(commonStartLength) :
-                newEndIndex < newLines.size() ? newLines.get(newEndIndex).getFirst() : null;
+                lineChange.newEndLineIndex() < newLines.size() ?
+                        newLines.get(lineChange.newEndLineIndex()).getFirst() : null;
         if (before == null && after == null)
             return null;
         boolean removalAtLineEnd = commonStartLength > 0 &&
@@ -1156,6 +1199,32 @@ public class RecognizedText {
                                     afterLineBreak(newCharacters, commonStartLength));
         return new TextChange(after == null || removalAtLineEnd ? before : after,
                 before == null ? after : before);
+    }
+
+    private static List<TextCharacter> lineCharacters(List<List<TextCharacter>> lines,
+                                                      int startLineIndex, int endLineIndex) {
+        return lines.subList(startLineIndex, endLineIndex).stream().flatMap(List::stream)
+                    .toList();
+    }
+
+    private static int commonStartLength(List<TextCharacter> oldCharacters,
+                                         List<TextCharacter> newCharacters) {
+        int commonStartLength = 0;
+        while (commonStartLength < Math.min(oldCharacters.size(), newCharacters.size()) &&
+               sameCharacter(oldCharacters, commonStartLength, newCharacters, commonStartLength))
+            commonStartLength++;
+        return commonStartLength;
+    }
+
+    private static int commonEndLength(List<TextCharacter> oldCharacters,
+                                       List<TextCharacter> newCharacters, int commonStartLength) {
+        int commonEndLength = 0;
+        while (commonEndLength <
+               Math.min(oldCharacters.size(), newCharacters.size()) - commonStartLength &&
+               sameCharacter(oldCharacters, oldCharacters.size() - 1 - commonEndLength,
+                       newCharacters, newCharacters.size() - 1 - commonEndLength))
+            commonEndLength++;
+        return commonEndLength;
     }
 
     /** A line break counts as a character: the join of two lines is a change. */

@@ -2833,6 +2833,11 @@ public class HintManager implements ModeListener, MousePositionListener {
                hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR;
     }
 
+    /** overlayStale is true only once a capture saw that the screen changed. */
+    private boolean lastScanMayBeStale() {
+        return screenChangeWait != null || stillScreenWait != null || pendingUiHintQuery != null;
+    }
+
     public boolean overlayStale() {
         return (stillScreenWait != null || screenSettledAfterWheel ||
                 screenChangeWait != null && screenChangeWait.moved() ||
@@ -4257,6 +4262,10 @@ public class HintManager implements ModeListener, MousePositionListener {
                     new TextFollowState(rangeOtherEndTextFollowState.nearbyText(),
                             rangeOtherEndTextFollowState.nearbyTextPoint(), recognizedText,
                             lastScrolledViewport), rangeOtherEndOffset);
+        if (lastScanMayBeStale())
+            return new SavedPosition(point, hintCell,
+                    new TextFollowState(null, point, recognizedText, viewport),
+                    rangeOtherEndOffset);
         Point nearestCharacterCenter = text.nearestCharacterRectangle(point).center();
         return new SavedPosition(nearestCharacterCenter, hintCell, new TextFollowState(
                 text.nearbyText(nearestCharacterCenter, savedPositionNearbyLineCount),
@@ -5510,6 +5519,21 @@ public class HintManager implements ModeListener, MousePositionListener {
                     scannedAfterWheel ? null : new Offset(0, 0));
         else if (nudgeOffset == null)
             previousTextOffset = wheelNudge.expectedTextOffset();
+        // Without an offset, the scan shows another text, as another tab: the positions stay.
+        if (previousTextOffset != null && lastFollowedTexts.contains(previousText) &&
+            previousText != recognizedText && !viewportOrAreaText().empty()) {
+            RecognizedText text = viewportOrAreaText();
+            for (PositionHistory positionHistory : positionHistoryByKey.values())
+                positionHistory.moveWithoutNearbyText(previousText, recognizedText, text,
+                        savedPositionNearbyLineCount);
+            if (!nudgeScan && !scannedAfterWheel) {
+                Map<TextCharacter, TextCharacter> newCharacterByCharacter =
+                        previousText.newCharacterByCharacter(recognizedText);
+                for (PositionHistory positionHistory : positionHistoryByKey.values())
+                    positionHistory.moveWithEdit(previousText, recognizedText, text,
+                            newCharacterByCharacter, savedPositionNearbyLineCount);
+            }
+        }
         for (RecognizedText lastFollowedText : lastFollowedTexts) {
             boolean previousTextFollowed = lastFollowedText == previousText;
             // An older text is tried only when this scan shows another text than the previous scan:

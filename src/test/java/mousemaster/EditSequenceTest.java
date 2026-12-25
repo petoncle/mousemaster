@@ -1699,6 +1699,27 @@ class EditSequenceTest {
         assertEquals(List.of("ax 1y", "b 2y", "cx 3y", "d 4"), harness.appLines());
     }
 
+    @Test
+    void anEditAfterAnEditOfEachLinePlaysOnTheSameCharacters() throws IOException {
+        List<String> lines = List.of("foo1 bar", "foo2 bar", "foo3 bar", "foo4 bar", "foo5 bar",
+                "foo6 bar", "foo7 bar");
+        MousemasterHarness harness = open(lines, 0, 0);
+        harness.keys("+leftshift v -leftshift j j j j j j +leftshift q -leftshift wait-200 "
+                     + "+leftshift i -leftshift y esc wait-9000");
+        assertEquals(lines.stream().map(line -> "y" + line).toList(), harness.appLines());
+        harness.keys("x wait-9000");
+        assertEquals(lines, harness.appLines());
+    }
+
+    @Test
+    void anEditAtACursorKeepsTheTargetBeforeItOnItsCharacter() throws IOException {
+        MousemasterHarness harness = open(List.of("foo bar baz qux end"), 0, 4);
+        harness.keys("w +leftshift q -leftshift b i y esc wait-4000");
+        assertEquals(List.of("foo ybar ybaz qux end"), harness.appLines());
+        harness.keys("x wait-4000");
+        assertEquals(List.of("foo bar baz qux end"), harness.appLines());
+    }
+
     /** The target goes to each cursor while the edit plays there: the lens shows none of them. */
     @Test
     void theLensIsOffWhileTheEditPlaysAtTheCursors() throws IOException {

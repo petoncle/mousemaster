@@ -1,10 +1,12 @@
 package mousemaster;
 
+import mousemaster.RecognizedText.TextCharacter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -29,7 +31,9 @@ public class PositionHistory {
          */
         boolean near(SavedPosition other) {
             double maxPixelCount = textFollowState == null ? 0.5 :
-                    textFollowState.nearbyText.linePitch(textFollowState.nearbyTextPoint) / 2d;
+                    Objects.requireNonNullElse(textFollowState.nearbyText,
+                                    textFollowState.lastFollowedText)
+                           .linePitch(textFollowState.nearbyTextPoint) / 2d;
             return inSameText(other) &&
                    Math.abs(point.x() - other.point.x()) <= maxPixelCount &&
                    Math.abs(point.y() - other.point.y()) <= maxPixelCount;
@@ -48,6 +52,8 @@ public class PositionHistory {
          * to take, when text is lastFollowedText.
          */
         Point pointIn(RecognizedText text, Rectangle area) {
+            if (textFollowState.nearbyText == null)
+                return point;
             Point nearbyTextPoint = textFollowState.nearbyTextPoint;
             Offset expectedOffset = textFollowState.lastFollowedText != text ? null : new Offset(
                     (int) Math.round(point.x() - nearbyTextPoint.x()),
@@ -79,11 +85,18 @@ public class PositionHistory {
                     rangeOtherEndOffset);
         }
 
+        SavedPosition positionIn(Point newPoint, RecognizedText newNearbyText,
+                                 RecognizedText newText) {
+            return new SavedPosition(newPoint, hintCell, new TextFollowState(newNearbyText,
+                    newPoint, newText, textFollowState.viewport), rangeOtherEndOffset);
+        }
+
     }
 
     /**
      * What a position needs to stay on its text when the text moves.
-     * nearbyText has the lines around the position at its save, when it was at nearbyTextPoint.
+     * nearbyText has the lines around the position at its save or after its last edit, when it was
+     * at nearbyTextPoint, null when the position was saved after its text changed, before a scan.
      * lastFollowedText is the last text that the position followed, with its point moved as far as
      * the words that are also in the text before. A text without these words, as after a switch to
      * another tab, changes neither of them. viewport is the area that scrolls the position, null
@@ -267,6 +280,44 @@ public class PositionHistory {
                 savedPosition.textFollowState() == null ||
                 savedPosition.textFollowState().lastFollowedText() != text ? savedPosition :
                         savedPosition.positionAfterScan(newText, textOffset, movedTextRectangle);
+        savedPositions.replaceAll(move);
+        if (lastCycledPosition != null)
+            lastCycledPosition = move.apply(lastCycledPosition);
+    }
+
+    public void moveWithoutNearbyText(RecognizedText text, RecognizedText newText,
+                                      RecognizedText viewportText, int nearbyLineCount) {
+        UnaryOperator<SavedPosition> move = savedPosition -> {
+            TextFollowState textFollowState = savedPosition.textFollowState();
+            if (textFollowState == null || textFollowState.lastFollowedText() != text ||
+                textFollowState.nearbyText() != null)
+                return savedPosition;
+            Point newPoint = viewportText.nearestCharacterRectangle(savedPosition.point()).center();
+            return savedPosition.positionIn(newPoint,
+                    viewportText.nearbyText(newPoint, nearbyLineCount), newText);
+        };
+        savedPositions.replaceAll(move);
+        if (lastCycledPosition != null)
+            lastCycledPosition = move.apply(lastCycledPosition);
+    }
+
+    public void moveWithEdit(RecognizedText text, RecognizedText newText,
+                             RecognizedText viewportText,
+                             Map<TextCharacter, TextCharacter> newCharacterByCharacter,
+                             int nearbyLineCount) {
+        UnaryOperator<SavedPosition> move = savedPosition -> {
+            if (savedPosition.textFollowState() == null ||
+                savedPosition.textFollowState().lastFollowedText() != text)
+                return savedPosition;
+            Point point = savedPosition.point();
+            TextCharacter character = text.nearestCharacter(point);
+            TextCharacter newCharacter = newCharacterByCharacter.get(character);
+            if (newCharacter == null || !character.cell().contains(point.x(), point.y()))
+                return savedPosition;
+            Point newPoint = newCharacter.cell().center();
+            return savedPosition.positionIn(newPoint,
+                    viewportText.nearbyText(newPoint, nearbyLineCount), newText);
+        };
         savedPositions.replaceAll(move);
         if (lastCycledPosition != null)
             lastCycledPosition = move.apply(lastCycledPosition);
