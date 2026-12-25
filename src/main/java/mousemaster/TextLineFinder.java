@@ -24,6 +24,10 @@ public final class TextLineFinder {
     private static final int minimumGlyphHeight = 5;
     private static final int maximumSeparatorHeight = 3;
     private static final int minimumSeparatorAspectRatio = 12;
+    /** Fewer alike marks in a row can be the marks of letters. */
+    private static final int minimumDotCount = 5;
+    /** A width or a height on the pixel grid rounds up or down. */
+    private static final int maximumRoundingDifference = 1;
     /** 口 looks like a border, but a border around text is wider. */
     private static final double minimumBorderAspectRatio = 1.5;
     private static final int minimumBorderHeight = 8;
@@ -178,9 +182,11 @@ public final class TextLineFinder {
         List<Rectangle> sortedComponents = new ArrayList<>(components);
         sortedComponents.sort(Comparator.comparingInt(Rectangle::x));
         Set<Rectangle> dividedBorderPieces = dividedBorderPieces(sortedComponents);
+        List<Rectangle> dottedSeparators = dottedSeparators(sortedComponents);
         List<Rectangle> pieces = new ArrayList<>();
         for (Rectangle component : components) {
-            if (dividedBorderPieces.contains(component))
+            if (dividedBorderPieces.contains(component) || dottedSeparators.stream().anyMatch(
+                    dottedSeparator -> dottedSeparator.contains(component)))
                 continue;
             if (isGlyphPiece(component, sortedComponents))
                 pieces.add(component);
@@ -259,14 +265,42 @@ public final class TextLineFinder {
                rectangle.width() > minimumSeparatorAspectRatio * rectangle.height();
     }
 
+    /** The start of a rounded corner, or a dot across two pixel rows, makes a separator taller. */
+    private static boolean isThinLine(Rectangle rectangle) {
+        return rectangle.height() < minimumGlyphHeight &&
+               rectangle.width() > minimumSeparatorAspectRatio * rectangle.height();
+    }
+
+    /** The ink detector divides a dotted or dashed separator into dots. */
+    private static List<Rectangle> dottedSeparators(List<Rectangle> sortedComponents) {
+        List<Rectangle> dots = sortedComponents.stream()
+                .filter(component -> component.height() < minimumGlyphHeight)
+                .toList();
+        int[] parent = IntStream.range(0, dots.size()).toArray();
+        for (int i = 0; i < dots.size(); i++) {
+            Rectangle dot = dots.get(i);
+            for (int j = i + 1; j < dots.size() &&
+                                dots.get(j).x() <= dot.x() + dot.width() + maximumBorderPieceGap;
+                 j++) {
+                Rectangle otherDot = dots.get(j);
+                if (otherDot.y() < dot.y() + dot.height() &&
+                    dot.y() < otherDot.y() + otherDot.height() &&
+                    Math.abs(otherDot.width() - dot.width()) <= maximumRoundingDifference &&
+                    Math.abs(otherDot.height() - dot.height()) <= maximumRoundingDifference)
+                    union(parent, i, j);
+            }
+        }
+        return groups(dots, parent).stream()
+                                   .filter(run -> run.size() >= minimumDotCount)
+                                   .map(Rectangle::union)
+                                   .filter(TextLineFinder::isThinLine)
+                                   .toList();
+    }
+
     /** The ink detector misses the pale pixels of a rounded corner, which divides its border. */
     private Set<Rectangle> dividedBorderPieces(List<Rectangle> sortedComponents) {
-        // The start of a rounded corner can make an edge taller than a separator.
-        List<Rectangle> borderEdges = sortedComponents.stream()
-                .filter(component -> component.height() < minimumGlyphHeight &&
-                                     component.width() >
-                                     minimumSeparatorAspectRatio * component.height())
-                .toList();
+        List<Rectangle> borderEdges =
+                sortedComponents.stream().filter(TextLineFinder::isThinLine).toList();
         Set<Rectangle> dividedBorderPieces = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Rectangle topEdge : borderEdges) {
             Rectangle bottomEdge = bottomBorderEdge(topEdge, borderEdges);

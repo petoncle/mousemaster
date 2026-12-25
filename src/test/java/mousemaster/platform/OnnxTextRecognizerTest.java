@@ -311,6 +311,13 @@ class OnnxTextRecognizerTest {
                                       .blocks().size(), engine.name());
     }
 
+    /** Verdana bold at 300%, read at half size: a dotted border 10 pixels over two framed icons. */
+    @Test
+    void aDottedBorderOverIconsIsNotReadWithTheirRow() throws IOException {
+        assertEquals(List.of("Kiwi", "Melon", "(2019)", "Plum", "09", "Grape", "Pear", "Lemon",
+                "(2021)", "Fig", "14", "Olive"), words("dotted-border", 2, OcrEngine.FAST));
+    }
+
     /** A ring, a chevron or a dot in the text color a few pixels after a word. */
     @Test
     void anIconAfterAWordIsNoLetterOfIt() throws IOException {

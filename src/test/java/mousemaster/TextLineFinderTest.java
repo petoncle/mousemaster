@@ -294,6 +294,20 @@ class TextLineFinderTest {
     }
 
     @Test
+    void theDotsOfADottedSeparatorAboveAnIconAreNotItsMarks() {
+        for (int x = 4; x < 196; x += 8)
+            fill(x, 10, 4, 3);
+        fill(33, 11, 1, 1);
+        letter(20, 23, 30, 34);
+        fill(20, 55, 30, 2);
+        for (int x = 60; x <= 104; x += 11)
+            letter(x, 33, 9, 14);
+        fill(115, 44, 3, 3);
+        assertEquals(List.of(new Rectangle(20, 23, 30, 34), new Rectangle(60, 33, 58, 14)),
+                linesFromTop());
+    }
+
+    @Test
     void aDashUnderAWordBetweenTwoTallWordsIsNotASign() {
         letter(20, 20, 20, 40);
         letter(100, 20, 20, 40);
