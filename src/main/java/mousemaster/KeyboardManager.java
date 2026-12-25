@@ -354,6 +354,8 @@ public class KeyboardManager implements ClipboardListener {
                !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
                !macroPlayer.waitingBeforeNextMoves() && !registerPlayRunning()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
+            // The end of the macro that the key waited for can ask for a play: the key stops it.
+            clock.runAt(keyEvent.time(), modeController::updateBuiltInVirtualKeys);
             if (stopRegisterPlay(keyEvent))
                 continue;
             if (!pressesDropped ||

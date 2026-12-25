@@ -1799,6 +1799,29 @@ class EditSequenceTest {
     }
 
     @Test
+    void aKeyDuringThePutsAtTheCursorsStopsThem() throws IOException {
+        List<String> sixLines = List.of("ax 1", "bx 2", "cx 3", "dx 4", "ex 5", "fx 6");
+        for (int escMillis = 0; escMillis <= 400; escMillis += 40) {
+            String message = "Esc after " + escMillis + " ms";
+            MousemasterHarness harness = open(sixLines, 0, 1);
+            harness.setClipboardText("Z");
+            harness.keys("+leftshift q -leftshift j +leftshift q -leftshift j "
+                         + "+leftshift q -leftshift j +leftshift q -leftshift j "
+                         + "+leftshift q -leftshift j p wait-" + escMillis + " esc wait-500");
+            List<String> stoppedLines = harness.appLines();
+            harness.keys("wait-3000");
+            assertEquals(stoppedLines, harness.appLines(), message);
+            for (int lineIndex = 0; lineIndex < sixLines.size(); lineIndex++) {
+                String line = sixLines.get(lineIndex);
+                List<String> wholeOrPut = List.of(line, line.replace("x", "xZ"));
+                assertTrue(wholeOrPut.contains(stoppedLines.get(lineIndex)),
+                        message + ": " + stoppedLines);
+            }
+            assertEquals("vim-mode", harness.modeName(), message);
+        }
+    }
+
+    @Test
     void ctrlNPutsACursorOnEachMatchAndAChangeOfTheSelectionPlaysOnEach() throws IOException {
         MousemasterHarness harness = open(List.of("foo a", "b foo", "foo c", "foo d"), 0, 1);
         harness.keys("+leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
