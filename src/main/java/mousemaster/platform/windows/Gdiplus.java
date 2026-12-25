@@ -11,7 +11,6 @@ import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import com.sun.jna.win32.StdCallLibrary;
 
-import java.util.Arrays;
 import java.util.List;
 
 public interface Gdiplus extends StdCallLibrary {
@@ -84,7 +83,7 @@ public interface Gdiplus extends StdCallLibrary {
 
         @Override
         protected List<String> getFieldOrder() {
-            return Arrays.asList("GdiplusVersion", "DebugEventCallback",
+            return List.of("GdiplusVersion", "DebugEventCallback",
                     "SuppressBackgroundThread", "SuppressExternalCodecs");
         }
 
@@ -113,7 +112,7 @@ public interface Gdiplus extends StdCallLibrary {
 
         @Override
         protected List<String> getFieldOrder() {
-            return Arrays.asList("x", "y", "width", "height");
+            return List.of("x", "y", "width", "height");
         }
 
         public static class ByReference extends Gdiplus.GdiplusRectF
@@ -136,7 +135,7 @@ public interface Gdiplus extends StdCallLibrary {
 
         @Override
         protected List<String> getFieldOrder() {
-            return Arrays.asList("first", "length");
+            return List.of("first", "length");
         }
 
         public static class ByReference extends CharacterRange

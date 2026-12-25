@@ -95,9 +95,9 @@ public record TextBlock(List<List<Word>> lines) {
         });
         IntStream.range(0, ocrLines.size()).parallel().forEach(ocrLineIndex -> {
             int firstWordIndex = firstWordIndexByOcrLineIndex[ocrLineIndex];
-            List<Rectangle> sortedWordRectangles = new ArrayList<>(Arrays.asList(wordRectangles)
-                    .subList(firstWordIndex, firstWordIndex + ocrLines.get(ocrLineIndex).size()));
-            sortedWordRectangles.sort(Comparator.comparingInt(Rectangle::x));
+            List<Rectangle> sortedWordRectangles = Arrays.stream(wordRectangles, firstWordIndex,
+                    firstWordIndex + ocrLines.get(ocrLineIndex).size())
+                    .sorted(Comparator.comparingInt(Rectangle::x)).toList();
             Rectangle ocrLineRectangle = Rectangle.union(sortedWordRectangles);
             int ocrLineBackgroundColor = medianColor(edgeColors(capture, ocrLineRectangle));
             ocrLineRectangles[ocrLineIndex] = ocrLineRectangle;

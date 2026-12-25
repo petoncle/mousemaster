@@ -81,7 +81,7 @@ class ReflectionMetadataTest {
         while (!types.isEmpty()) {
             Type type = types.pop();
             if (type instanceof ParameterizedType parameterizedType) {
-                types.addAll(Arrays.asList(parameterizedType.getActualTypeArguments()));
+                types.addAll(List.of(parameterizedType.getActualTypeArguments()));
                 types.add(parameterizedType.getRawType());
             }
             else if (type instanceof Class<?> recordType && recordType.isRecord() &&
