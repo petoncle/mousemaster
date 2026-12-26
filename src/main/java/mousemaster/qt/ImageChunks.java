@@ -7,7 +7,6 @@ import mousemaster.Rectangle;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -30,26 +29,38 @@ public final class ImageChunks {
 
     private static final int threadCount = Runtime.getRuntime().availableProcessors();
 
-    private static final ExecutorService pool = Executors.newFixedThreadPool(threadCount,
-            runnable -> {
-                Thread thread = new Thread(runnable, "image-chunks");
-                thread.setDaemon(true);
-                return thread;
-            });
+    /** The threads that paint the chunks of rows of new images. Qt keeps the glyphs that each
+     *  thread painted, so the limit saves memory. On a PC with 32 threads, 16 were also faster. */
+    private static final int rowPaintingThreadCount = Math.min(16, threadCount);
+
+    private static final ExecutorService rowPaintingPool = pool(rowPaintingThreadCount);
+    /** The other threads, for work in more chunks, such as a blur. In one pool with all the
+     *  threads, each thread would paint rows at some time, and Qt would keep its glyphs. */
+    private static final ExecutorService otherThreadsPool =
+            pool(Math.max(1, threadCount - rowPaintingThreadCount));
 
     private ImageChunks() {
     }
 
-    /** The rows a thread takes of an image: each chunk but the last has this many, an even number
+    private static ExecutorService pool(int threadCount) {
+        return Executors.newFixedThreadPool(threadCount, runnable -> {
+            Thread thread = new Thread(runnable, "image-chunks");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /** The rows a thread paints of an image: each chunk but the last has this many, an even number
      *  so it starts where a row of the halved image does. */
     static int chunkHeight(int width, int height) {
-        int chunks = Math.max(1, chunks((long) width * height));
-        int chunkHeight = (height + chunks - 1) / chunks;
+        int chunkCount =
+                Math.max(1, chunkCount((long) width * height, rowPaintingThreadCount));
+        int chunkHeight = (height + chunkCount - 1) / chunkCount;
         return chunkHeight + chunkHeight % 2;
     }
 
-    private static int chunks(long pixels) {
-        return (int) Math.min(threadCount, pixels / CHUNK_PIXELS);
+    private static int chunkCount(long pixelCount, int maxChunkCount) {
+        return (int) Math.min(maxChunkCount, pixelCount / CHUNK_PIXELS);
     }
 
     public interface Range {
@@ -57,22 +68,22 @@ public final class ImageChunks {
     }
 
     public static void overRange(int count, int pixelsPerUnit, Range range) {
-        int chunks = chunks((long) count * pixelsPerUnit);
-        if (chunks <= 1) {
+        int chunkCount =
+                chunkCount((long) count * pixelsPerUnit, Math.min(count, threadCount));
+        if (chunkCount <= 1) {
             range.run(0, count);
             return;
         }
-        List<Callable<Void>> chunked = new ArrayList<>(chunks);
-        for (int chunk = 0; chunk < chunks; chunk++) {
-            int from = chunk * count / chunks, to = (chunk + 1) * count / chunks;
-            chunked.add(() -> {
-                range.run(from, to);
-                return null;
-            });
+        List<Future<?>> startedChunks = new ArrayList<>(chunkCount);
+        for (int chunk = 0; chunk < chunkCount; chunk++) {
+            int from = chunk * count / chunkCount, to = (chunk + 1) * count / chunkCount;
+            ExecutorService pool =
+                    chunk < rowPaintingThreadCount ? rowPaintingPool : otherThreadsPool;
+            startedChunks.add(pool.submit(() -> range.run(from, to)));
         }
         try {
-            for (Future<Void> chunk : pool.invokeAll(chunked))
-                chunk.get();
+            for (Future<?> startedChunk : startedChunks)
+                startedChunk.get();
         } catch (Exception e) {
             throw new IllegalStateException("Failed on the image chunk threads", e);
         }
