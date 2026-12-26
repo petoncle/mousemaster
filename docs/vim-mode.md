@@ -334,6 +334,8 @@ In `NORMAL`, these commands move the mouse to the target and keep Vim mode open.
   The mouse stays at one point. Clicks are 150 ms apart.
 - **Hold a modifier with `Enter`** to left-click with Ctrl, Shift, left Alt or left Cmd on macOS.
   You can combine Ctrl and Shift. The app decides what the click does.
+- **Make the jump smooth** with `virtual-key.vimsmoothjump=pressed` in your configuration, for
+  `gh`, a click and a text hint. An edit still puts the mouse at once.
 
 ### Make the mouse follow the target
 

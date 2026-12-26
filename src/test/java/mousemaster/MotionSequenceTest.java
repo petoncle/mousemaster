@@ -634,13 +634,13 @@ class MotionSequenceTest {
     void enterAndGThenCClickTheMiddleOfTheCharacter() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("enter wait-64");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressLeft(),
-                        new ReleaseLeft()),
+        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new MoveToTarget(),
+                        new PressLeft(), new ReleaseLeft()),
                 harness.ranCommands());
         harness = open(prose, 0, 4);
         harness.keys("g c wait-64");
         assertEquals(List.of(new ClearField(), new MoveTargetToCellCenter(), new MoveToTarget(),
-                        new PressLeft(), new ReleaseLeft()),
+                        new MoveToTarget(), new PressLeft(), new ReleaseLeft()),
                 harness.ranCommands());
     }
 
@@ -798,12 +798,12 @@ class MotionSequenceTest {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("g r");
         assertEquals(List.of(new ClearField(), new MoveTargetToCellCenter(), new MoveToTarget(),
-                        new PressRight(), new ReleaseRight()),
+                        new MoveToTarget(), new PressRight(), new ReleaseRight()),
                 harness.ranCommands());
         harness = open(prose, 0, 4);
         harness.keys("g m");
         assertEquals(List.of(new ClearField(), new MoveTargetToCellCenter(), new MoveToTarget(),
-                        new PressMiddle(), new ReleaseMiddle()),
+                        new MoveToTarget(), new PressMiddle(), new ReleaseMiddle()),
                 harness.ranCommands());
     }
 
@@ -2745,6 +2745,20 @@ class MotionSequenceTest {
         assertEquals("vim-visual-mode", dragHarness.modeName());
         dragHarness.keys("wait-200");
         assertEquals("idle-mode", dragHarness.modeName());
+    }
+
+    @Test
+    void withVimsmoothjumpATextHintJumpsSmoothly() throws IOException {
+        MousemasterHarness harness =
+                halfWindowHarness(screenScan + "\nvirtual-key.vimsmoothjump=pressed", "t");
+        Hint far = harness.hintMesh().hints().stream()
+                          .filter(hint -> hint.elementRectangle().x() >= 1200)
+                          .findFirst().orElseThrow();
+        harness.mousePoints().clear();
+        harness.keys(String.join(" ", far.keySequence().stream().map(Key::name).toList()) +
+                     " wait-1000");
+        assertTrue(harness.mousePoints().size() > 1);
+        assertEquals("idle-mode", harness.modeName());
     }
 
     /** The active window is the left half of the screen. Ctrl+Shift and the key open the mode. */

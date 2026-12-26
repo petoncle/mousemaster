@@ -337,6 +337,29 @@ class EditSequenceTest {
         return harness.drawnIndicator().layerByName().get("status-indicator").text();
     }
 
+    /** The mouse is 550 pixels from the cursor: a smooth jump there takes 220 ms. */
+    @Test
+    void withVimsmoothjumpGhAndAClickJumpSmoothlyAndAnEditPutsTheMouseAtOnce()
+            throws IOException {
+        List<String> text = List.of("The quick brown fox jumps over the lazy dog and runs away",
+                "second line of the text here", "third line");
+        for (String keys : List.of("g h", "enter")) {
+            MousemasterHarness harness = open(text, 2, 0, "virtual-key.vimsmoothjump=pressed");
+            harness.keys("g g $ wait-50");
+            harness.mousePoints().clear();
+            harness.keys(keys + " wait-500");
+            assertTrue(harness.mousePoints().size() > 1, keys);
+        }
+        MousemasterHarness harness = open(text, 2, 0, "virtual-key.vimsmoothjump=pressed");
+        harness.keys("g g $ x wait-20");
+        assertEquals("The quick brown fox jumps over the lazy dog and runs awa",
+                harness.appLines().getFirst());
+        harness.keys("j 0 g h wait-500 g g $ i wait-20");
+        assertEquals("vim-insert-mode", harness.modeName());
+        harness.keys("esc wait-500 j 0 g h wait-500 g g c w wait-20");
+        assertEquals("vim-insert-mode", harness.modeName());
+    }
+
     @Test
     void insertIsI() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
