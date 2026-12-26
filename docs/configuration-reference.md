@@ -657,7 +657,7 @@ A text can show these values:
 | `{targetcharacter}`, `{targetword}`, `{targetlongword}`, `{targetline}`, `{targetsentence}` | The [object](#points-of-the-text) at the target of a `ui-ocr` overlay. The character of the target is in `<span class=target>`, which the style sheet can style. |
 | `{matchcount}` | The number of [matches](#the-match) in the text of the last scan. |
 | `{matchindex}` | The index of the match that the target is in, from 1, or `-` if the target is in no match. |
-| `{rangesize}` | The size of the [range](#the-range) while `range-enabled` is `true`. A rectangle of 3 lines and 4 columns shows `3x4`. A range in one line shows its number of columns, unless `range-unit` is `line`. Any other range shows its number of lines. |
+| `{rangesize}` | The size of the [range](#the-range) while `range-enabled` is `true`. A range in one line shows `5 characters`, unless `range-unit` is `line`. Any other range shows `3 lines`. A rectangle of 3 lines and 4 columns shows `3 lines, 4 columns`. |
 | `{copiedtext}` | The text of the last copy. A space separates its lines. |
 | `{savedhintcount}` | The number of [saved hints](#saved-hints) of the overlay. |
 | `{fieldtext}`, `{fielderror}`, `{openedtextkey}` | The text of the field, why it is not valid, and the key of the text that it opened (see [Input fields](#input-fields)). |

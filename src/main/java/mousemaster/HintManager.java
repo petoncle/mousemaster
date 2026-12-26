@@ -3384,10 +3384,13 @@ public class HintManager implements ModeListener, MousePositionListener {
         int columnCount =
                 characters.stream().mapToInt(TextCharacter::lastColumn).max().getAsInt() -
                 characters.stream().mapToInt(TextCharacter::firstColumn).min().getAsInt() + 1;
+        String lineCountText = lineCount + (lineCount == 1 ? " line" : " lines");
         if (hintMeshConfiguration.rangeRectangleEnabled())
-            return lineCount + "x" + columnCount;
-        return String.valueOf(lineCount > 1 || hintMeshConfiguration.rangeUnit() == TextObject.LINE ?
-                lineCount : columnCount);
+            return lineCountText + ", " + columnCount +
+                   (columnCount == 1 ? " column" : " columns");
+        if (lineCount > 1 || hintMeshConfiguration.rangeUnit() == TextObject.LINE)
+            return lineCountText;
+        return columnCount + (columnCount == 1 ? " character" : " characters");
     }
 
     public boolean fieldEmpty() {

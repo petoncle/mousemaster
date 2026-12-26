@@ -34,15 +34,21 @@ class VisualSequenceTest {
     void theStatusShowsTheSizeOfTheSelection() throws IOException {
         MousemasterHarness harness = open(0, 4);
         harness.keys("+leftshift v -leftshift");
-        assertEquals("<table cellpadding=3><tr><td>1</table>", statusText(harness));
-        harness.keys("+leftshift v -leftshift v l l");
-        assertEquals("<table cellpadding=3><tr><td>3</table>", statusText(harness));
+        assertEquals("<table cellpadding=3><tr><td>1 line</table>", statusText(harness));
+        harness.keys("+leftshift v -leftshift v");
+        assertEquals("<table cellpadding=3><tr><td>1 character</table>", statusText(harness));
+        harness.keys("l l");
+        assertEquals("<table cellpadding=3><tr><td>3 characters</table>", statusText(harness));
         harness.keys("j");
-        assertEquals("<table cellpadding=3><tr><td>2</table>", statusText(harness));
+        assertEquals("<table cellpadding=3><tr><td>2 lines</table>", statusText(harness));
         harness.keys("+leftctrl v -leftctrl");
-        assertEquals("<table cellpadding=3><tr><td>2x3</table>", statusText(harness));
+        assertEquals("<table cellpadding=3><tr><td>2 lines, 3 columns</table>",
+                statusText(harness));
+        harness.keys("h h");
+        assertEquals("<table cellpadding=3><tr><td>2 lines, 1 column</table>",
+                statusText(harness));
         harness.keys("+leftshift v -leftshift");
-        assertEquals("<table cellpadding=3><tr><td>2</table>", statusText(harness));
+        assertEquals("<table cellpadding=3><tr><td>2 lines</table>", statusText(harness));
         harness.keys("5");
         assertEquals("<table cellpadding=3><tr><td>5</table>", statusText(harness));
         harness.keys("i");

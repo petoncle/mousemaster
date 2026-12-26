@@ -72,8 +72,8 @@ key changes the window. If the first scan finds no text, text hints close, and t
 ### The bar
 
 The **bar** at the bottom of the window shows the mode, such as `NORMAL`, and the keys of a command
-that is not finished, such as `3g`. In a visual mode, it shows the size of the selection: `5`
-characters, `3` lines, or `3x4` lines and columns. The bar can also ask you to do something:
+that is not finished, such as `3g`. In a visual mode, it shows the size of the selection:
+`5 characters`, `3 lines`, or `3 lines, 4 columns`. The bar can also ask you to do something:
 
 | The bar shows | What to do |
 |---|---|
