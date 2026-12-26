@@ -672,6 +672,15 @@ class EditSequenceTest {
         assertEquals("The  brown fox", edited(lines, 0, 4, "d e"));
     }
 
+    /** il is the text of the line: its line break stays. */
+    @Test
+    void anOperatorTakesTheTextOfTheLineWithIl() throws IOException {
+        assertEquals("", edited(lines, 0, 4, "d i l"));
+        assertEquals("ab", edited(lines, 0, 4, "c i l a b esc"));
+        assertEquals("THE QUICK BROWN FOX",
+                edited(lines, 0, 4, "g +leftshift u -leftshift i l"));
+    }
+
     /** cw is ce: the blank after the word stays. */
     @Test
     void cwChangesToTheEndOfTheWordThenTypes() throws IOException {
