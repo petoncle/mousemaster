@@ -2,11 +2,14 @@ package mousemaster;
 
 import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
+import com.google.gson.stream.JsonReader;
 import mousemaster.platform.windows.WindowsVirtualKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -16,55 +19,117 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class KeyboardLayout {
 
     private static final Logger logger = LoggerFactory.getLogger(KeyboardLayout.class);
 
     private static final Map<KeyboardIdentifierAndType, KeyboardLayout> keyboardLayoutByKeyboardIdentifierAndType = new HashMap<>();
+    /** A layout without a short name is loaded at its first use: all the layouts take 10 MB. */
+    private static final Map<KeyboardIdentifierAndType, String> resourceByKeyboardIdentifierAndType = new HashMap<>();
     public static final Map<String, KeyboardLayout> keyboardLayoutByShortName = new HashMap<>();
-    public static final List<KeyboardLayout> macosKeyboardLayouts = new ArrayList<>();
+    /** Kept from the startup on macOS: the first match would read the whole file a second time. */
+    private static List<KeyboardLayout> macosKeyboardLayoutsUntilFirstMatch;
 
     public static final String windowsKeyboardLayoutsResource = "windows-keyboard-layouts.json";
     public static final String macosKeyboardLayoutsResource = "macos-keyboard-layouts.json";
+    private static final Gson gson = new GsonBuilder()
+            .registerTypeAdapter(Key.class, new KeyDeserializer())
+            .create();
     private static boolean otherPlatformKeyboardLayoutsLoaded;
 
     static {
-        load(Os.macos ? macosKeyboardLayoutsResource : windowsKeyboardLayoutsResource);
+        if (Os.macos) {
+            macosKeyboardLayoutsUntilFirstMatch =
+                    readKeyboardLayouts(macosKeyboardLayoutsResource, _ -> true);
+            load(macosKeyboardLayoutsUntilFirstMatch.stream()
+                                                    .filter(layout -> layout.shortName != null)
+                                                    .toList());
+        }
+        else
+            loadNamedKeyboardLayouts(windowsKeyboardLayoutsResource);
     }
 
-    private static void load(String resource) {
-        InputStreamReader reader = new InputStreamReader(
-                MousemasterApplication.resourceStream(resource),
-                StandardCharsets.UTF_8
-        );
-        Type listType = new TypeToken<List<KeyboardLayout>>() {}.getType();
-        Gson gson = new GsonBuilder()
-                .registerTypeAdapter(Key.class, new KeyDeserializer())
-                .create();
-        long before = System.nanoTime();
-        List<KeyboardLayout> keyboardLayouts = gson.fromJson(reader, listType);
+    private static void loadNamedKeyboardLayouts(String resource) {
+        load(readKeyboardLayouts(resource, layout -> layout.shortName != null));
+    }
+
+    private static void load(List<KeyboardLayout> keyboardLayouts) {
         for (KeyboardLayout keyboardLayout : keyboardLayouts) {
             if (keyboardLayout.identifier != null)
                 keyboardLayoutByKeyboardIdentifierAndType.put(
-                        new KeyboardIdentifierAndType(keyboardLayout.identifier,
-                                keyboardLayout.keyboardType), keyboardLayout);
+                        keyboardLayout.keyboardIdentifierAndType(), keyboardLayout);
             if (keyboardLayout.shortName != null)
                 keyboardLayoutByShortName.putIfAbsent(keyboardLayout.shortName,
                         keyboardLayout);
-            if (keyboardLayout.macos)
-                macosKeyboardLayouts.add(keyboardLayout);
         }
-        long after = System.nanoTime();
+    }
+
+    /** The filter gets a layout before its keys are read: its keys are null. */
+    private static List<KeyboardLayout> readKeyboardLayouts(String resource,
+                                                            Predicate<KeyboardLayout> filter) {
+        long before = System.nanoTime();
+        List<KeyboardLayout> keyboardLayouts = new ArrayList<>();
+        try (JsonReader reader = new JsonReader(new InputStreamReader(
+                MousemasterApplication.resourceStream(resource), StandardCharsets.UTF_8))) {
+            reader.beginArray();
+            while (reader.hasNext()) {
+                KeyboardLayout keyboardLayout = readKeyboardLayout(reader, filter);
+                if (keyboardLayout.identifier != null)
+                    resourceByKeyboardIdentifierAndType.put(
+                            keyboardLayout.keyboardIdentifierAndType(), resource);
+                if (keyboardLayout.keys != null)
+                    keyboardLayouts.add(keyboardLayout);
+            }
+        }
+        catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         logger.trace("Loaded " + keyboardLayouts.size() + " keyboard layouts from " + resource +
-                     " in " + (after - before) / 1000_000 + "ms");
+                     " in " + (System.nanoTime() - before) / 1000_000 + "ms");
+        return keyboardLayouts;
+    }
+
+    /** The keys are null when the filter does not keep the layout. */
+    private static KeyboardLayout readKeyboardLayout(JsonReader reader,
+                                                     Predicate<KeyboardLayout> filter)
+            throws IOException {
+        String identifier = null, displayName = null, driverName = null, shortName = null;
+        Integer keyboardType = null;
+        boolean macos = false;
+        List<KeyboardLayoutKey> keys = null;
+        reader.beginObject();
+        while (reader.hasNext()) {
+            switch (reader.nextName()) {
+                case "identifier" -> identifier = reader.nextString();
+                case "displayName" -> displayName = reader.nextString();
+                case "driverName" -> driverName = reader.nextString();
+                case "shortName" -> shortName = reader.nextString();
+                case "keyboardType" -> keyboardType = reader.nextInt();
+                case "macos" -> macos = reader.nextBoolean();
+                // The last field of a layout.
+                case "keys" -> {
+                    if (filter.test(new KeyboardLayout(identifier, displayName, driverName,
+                            shortName, keyboardType, macos, null)))
+                        keys = gson.fromJson(reader, new TypeToken<>() {});
+                    else
+                        reader.skipValue();
+                }
+                default -> reader.skipValue();
+            }
+        }
+        reader.endObject();
+        return new KeyboardLayout(identifier, displayName, driverName, shortName, keyboardType,
+                macos, keys);
     }
 
     public static KeyboardLayout keyboardLayoutFromName(String name) {
         if (!otherPlatformKeyboardLayoutsLoaded && !keyboardLayoutByShortName.containsKey(name) &&
             keyboardLayout(name, null) == null) {
             otherPlatformKeyboardLayoutsLoaded = true;
-            load(Os.macos ? windowsKeyboardLayoutsResource : macosKeyboardLayoutsResource);
+            loadNamedKeyboardLayouts(Os.macos ? windowsKeyboardLayoutsResource :
+                    macosKeyboardLayoutsResource);
         }
         KeyboardLayout keyboardLayout = keyboardLayoutByShortName.get(name);
         return keyboardLayout != null ? keyboardLayout : keyboardLayout(name, null);
@@ -74,6 +139,10 @@ public final class KeyboardLayout {
     public static KeyboardLayout macosKeyboardLayoutFromTypedTexts(
             String inputSourceName,
             Map<Set<Key>, Map<Integer, String>> typedTextByScanCodeByModifierKeys) {
+        List<KeyboardLayout> macosKeyboardLayouts = macosKeyboardLayoutsUntilFirstMatch != null ?
+                macosKeyboardLayoutsUntilFirstMatch :
+                readKeyboardLayouts(macosKeyboardLayoutsResource, _ -> true);
+        macosKeyboardLayoutsUntilFirstMatch = null;
         KeyboardLayout closestKeyboardLayout = null;
         int closestEqualTextCount = -1;
         boolean closestNamed = false;
@@ -111,12 +180,25 @@ public final class KeyboardLayout {
 
     public static KeyboardLayout keyboardLayout(String keyboardIdentifier,
                                                 Integer keyboardType) {
-        KeyboardLayout keyboardLayout = keyboardLayoutByKeyboardIdentifierAndType.get(
+        KeyboardLayout keyboardLayout = keyboardLayout(
                 new KeyboardIdentifierAndType(keyboardIdentifier, keyboardType));
         if (keyboardLayout != null)
             return keyboardLayout;
-        return keyboardLayoutByKeyboardIdentifierAndType.get(
-                new KeyboardIdentifierAndType(keyboardIdentifier, null));
+        return keyboardLayout(new KeyboardIdentifierAndType(keyboardIdentifier, null));
+    }
+
+    private static KeyboardLayout keyboardLayout(
+            KeyboardIdentifierAndType keyboardIdentifierAndType) {
+        String resource = resourceByKeyboardIdentifierAndType.get(keyboardIdentifierAndType);
+        if (resource != null &&
+            !keyboardLayoutByKeyboardIdentifierAndType.containsKey(keyboardIdentifierAndType))
+            load(readKeyboardLayouts(resource, layout -> keyboardIdentifierAndType.equals(
+                    layout.keyboardIdentifierAndType())));
+        return keyboardLayoutByKeyboardIdentifierAndType.get(keyboardIdentifierAndType);
+    }
+
+    private KeyboardIdentifierAndType keyboardIdentifierAndType() {
+        return new KeyboardIdentifierAndType(identifier, keyboardType);
     }
 
     public static class KeySerializer implements JsonSerializer<Key> {
