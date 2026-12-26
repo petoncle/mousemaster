@@ -151,9 +151,9 @@ class RecordingWaitTest {
         assertEquals(distance, harness.mouse().y());
     }
 
-    /** The jump to the hint takes 550 ms, a comes up 48 ms after its press, and the click leads
-     *  to after-mode 300 ms after the jump. The play starts at the same mouse position: the
-     *  harness reports a mouse move at the end of an update. */
+    /** The jump to the hint takes 550 ms, a comes up 48 ms after its press, the screen changes
+     *  during the jump, and the click leads to after-mode 300 ms after the jump. The play starts
+     *  at the same mouse position: the harness reports a mouse move at the end of an update. */
     @Test
     void aPlayOfAHintClickClicksAndGoesOnInTheModeAfterTheClick() throws IOException {
         MousemasterHarness harness = open("test-mode.to.pick-mode=+h",
@@ -165,7 +165,9 @@ class RecordingWaitTest {
                 "pick-mode.press.left=+a", "pick-mode.release.left=+a-0-200 -a",
                 "pick-mode.to.after-mode=-isleftmousepressed wait-300",
                 "after-mode.macro.typex=+b -> +x -x", "after-mode.to.test-mode=+f20");
-        harness.keys("f20 f21 h +a wait-32 -a wait-1500 b f20 f22");
+        harness.keys("f20 f21 h +a wait-32 -a wait-200");
+        harness.setBlocks(List.of(MousemasterHarness.block(100, 100, "Loading")));
+        harness.keys("wait-1300 b f20 f22");
         harness.moveMouse(960, 540);
         harness.keys("wait-16 f23 wait-3000");
         assertEquals(2, harness.leftReleaseCount(), recordingText(harness));

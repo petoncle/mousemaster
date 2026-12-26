@@ -126,17 +126,22 @@ final class Recording {
             RecordedParallel recordedParallel = parallelsWithReleases.get(index);
             Instant nextTime = parallelsWithReleases.get(index + 1).time();
             Duration recordedWaitDuration = Duration.between(recordedParallel.time(), nextTime);
+            // A key that waited for a jump or a scan is recorded after the screen changes that
+            // came after it: the wait still ends at the key.
+            Instant screenStillTime = recordedParallel.screenStillTime() == null ||
+                                      recordedParallel.screenStillTime().isBefore(nextTime) ?
+                    recordedParallel.screenStillTime() : nextTime;
             if (idleWaitsKept)
                 macroParallels.add(
                         new MacroParallel(recordedParallel.moves(), null, recordedWaitDuration));
-            else if (recordedParallel.screenStillTime() == null)
+            else if (screenStillTime == null)
                 macroParallels.add(new MacroParallel(recordedParallel.moves(), null,
                         keptWaitDuration(recordedParallel.time(), nextTime)));
             else {
-                Duration keptWaitDurationBeforeStill = keptWaitDuration(recordedParallel.time(),
-                        recordedParallel.screenStillTime());
+                Duration keptWaitDurationBeforeStill =
+                        keptWaitDuration(recordedParallel.time(), screenStillTime);
                 Duration keptWaitDurationAfterStill =
-                        keptWaitDuration(recordedParallel.screenStillTime(), nextTime);
+                        keptWaitDuration(screenStillTime, nextTime);
                 Duration maxSettleDuration = Duration.ofMillis(recordedWaitDuration
                         .minus(keptWaitDurationBeforeStill).minus(keptWaitDurationAfterStill)
                         .toMillis());
@@ -144,7 +149,7 @@ final class Recording {
                         keptWaitDurationBeforeStill));
                 Duration minSettleDuration = !recordedParallel.screenChangedAfterStill() ?
                         Duration.ZERO : Duration.ofMillis(Math.max(0, Duration.between(
-                                recordedParallel.time(), recordedParallel.screenStillTime())
+                                recordedParallel.time(), screenStillTime)
                                 .minus(keptWaitDurationBeforeStill).toMillis()));
                 if (maxSettleDuration.isPositive())
                     macroParallels.add(new MacroParallel(List.of(), minSettleDuration,
