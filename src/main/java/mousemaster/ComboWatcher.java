@@ -969,7 +969,7 @@ public class ComboWatcher {
         }
         Map<String, String> deadKeyTable =
                 activeKeyboardLayout.deadKeyTable(key, currentlyPressedComboKeys, capslockOn);
-        if (deadKeyTable == null)
+        if (deadKeyTable == null || !mutatedMode.deadKeysEnabled())
             return typedText;
         waitingDeadKeyTable = deadKeyTable;
         waitingDeadKeyAccent = typedText;

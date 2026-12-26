@@ -177,6 +177,7 @@ hint2-mode.to.previous-mode-from-history-stack=+rightalt -rightalt
 normal-mode.stop.commands=_{leftctrl iscommandrunning} +c
 normal-mode.stop.macros=_{leftctrl ismacrorunning} +c
 normal-mode.mode-after-unhandled-key-press=idle-mode
+normal-mode.dead-keys-enabled=false
 ```
 
 - **`stop.commands`**: Stops the moves of the mouse, the target and the hotspots and the wheel
@@ -188,6 +189,9 @@ normal-mode.mode-after-unhandled-key-press=idle-mode
     continues. The release of that key comes in `idle-mode`, where no combo stops the move.
 - **`mode-after-unhandled-key-press`**: The mode to switch to when you press a key that no combo of
   the mode can use at that time.
+- **`dead-keys-enabled`**: If `false`, a
+  [dead key](combo-reference.md#the-press-of-a-key-that-types-characterkey) does not wait for the
+  key after it: its press types its character. Default: `true`.
 
 ## Vim mode
 

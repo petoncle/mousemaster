@@ -105,6 +105,15 @@ class FieldTest {
                           .noneMatch(keyEvent -> keyEvent.key().equals(Key.ofName("^"))));
     }
 
+    /** On fr-azerty, ^ is a dead key. F2 enables the dead keys while it is held. */
+    @Test
+    void aDeadKeyWaitsOnlyWhileDeadKeysAreEnabled() throws IOException {
+        MousemasterHarness harness = open("forced-active-keyboard-layout=fr-azerty",
+                "search-mode.dead-keys-enabled=false | _{f2} -> true");
+        harness.keys("^ e +f2 ^ -f2 e");
+        assertEquals("^eê", harness.fieldText());
+    }
+
     /** On BÉPO (0002040C), AltGr+é is the dead key ´, and ´ then ´ waits for one more key. */
     @Test
     void aChainedDeadKeyWritesWithTheKeysAfterIt() throws IOException {

@@ -333,6 +333,9 @@ the dead key: ^ then Shift+e types Ê. Another key that types no character cance
 While a dead key waits, `iscomposing` is pressed. In a mode that waits for one character,
 `^{iscomposing} +characterkey` completes at the character, not at the dead key.
 
+In a mode with [`dead-keys-enabled=false`](configuration-reference.md#other-mode-properties), a
+dead key does not wait: ^ types ^, and e after it types e.
+
 ### The press of an unhandled key: `+unhandledkey`
 
 `unhandledkey` is a built-in alias: the press of a key that is not part of any other combo of

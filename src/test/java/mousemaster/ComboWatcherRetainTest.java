@@ -40,7 +40,7 @@ class ComboWatcherRetainTest {
             map.put(combo, List.of());
         }
         Mode mode = new Mode("test-mode", false, null, null, false, null, null, List.of(), false,
-                null, new ComboMap(map), null, null, null, null, null, null, null, null, null,
+                true, null, new ComboMap(map), null, null, null, null, null, null, null, null, null,
                 Map.of());
         return new ModeMap(Set.of(mode));
     }

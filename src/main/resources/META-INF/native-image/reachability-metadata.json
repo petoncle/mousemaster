@@ -7749,6 +7749,7 @@
             "java.lang.String",
             "java.util.List",
             "boolean",
+            "boolean",
             "mousemaster.KeyRepeatConfiguration",
             "mousemaster.ComboMap",
             "mousemaster.MovementConfiguration",
@@ -7765,6 +7766,10 @@
         },
         {
           "name": "comboMap",
+          "parameterTypes": []
+        },
+        {
+          "name": "deadKeysEnabled",
           "parameterTypes": []
         },
         {

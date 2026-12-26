@@ -89,6 +89,7 @@ public class ConfigurationParser {
         AtomicReference<String> fieldRegister = new AtomicReference<>();
         AtomicReference<Boolean> fieldRangeEnabled = new AtomicReference<>(false);
         AtomicReference<Boolean> keepIdleWaitsInRecording = new AtomicReference<>(false);
+        AtomicReference<Boolean> deadKeysEnabled = new AtomicReference<>(true);
         AtomicReference<FieldSyntax> fieldSyntax = new AtomicReference<>(FieldSyntax.TEXT);
         AtomicReference<String> fieldCaretText = new AtomicReference<>("");
         AtomicReference<List<Key>> multiplierKeys = new AtomicReference<>(Stream.of(
@@ -215,6 +216,7 @@ public class ConfigurationParser {
                 new Property<>("field-register", fieldRegister),
                 new Property<>("field-range-enabled", fieldRangeEnabled),
                 new Property<>("keep-idle-waits-in-recording", keepIdleWaitsInRecording),
+                new Property<>("dead-keys-enabled", deadKeysEnabled),
                 new Property<>("field-syntax", fieldSyntax),
                 new Property<>("field-caret-text", fieldCaretText),
                 new Property<>("multiplier-keys", multiplierKeys),
@@ -826,6 +828,7 @@ public class ConfigurationParser {
                     mode.fieldRegister,
                     mode.fieldRangeEnabled,
                     mode.keepIdleWaitsInRecording,
+                    mode.deadKeysEnabled,
                     mode.fieldSyntax,
                     mode.fieldCaretText,
                     mode.multiplierKeys,
@@ -2132,6 +2135,21 @@ public class ConfigurationParser {
                                         v -> builder.set(Boolean.parseBoolean(v)),
                                         mode.pushModeToHistoryStack.mutateModeCommands,
                                         mode.pushModeToHistoryStack.setPropertyPaths,
+                                        defaultComboMoveDuration, keyAliases, appAliases,
+                                        keyResolver, allVariableNames, null))
+                                    builder.set(Boolean.parseBoolean(propertyValue));
+                            },
+                            childPropertiesByParentProperty,
+                            nonRootPropertyKeys);
+            case "dead-keys-enabled" ->
+                    mode.deadKeysEnabled.parseReferenceOr(propertyKey,
+                            propertyValue, builder -> {
+                                if (!tryParseComboProperty(propertyValue, modeName,
+                                        new ModePropertyPath(List.of("deadKeysEnabled")),
+                                        v -> Boolean.parseBoolean(v),
+                                        v -> builder.set(Boolean.parseBoolean(v)),
+                                        mode.deadKeysEnabled.mutateModeCommands,
+                                        mode.deadKeysEnabled.setPropertyPaths,
                                         defaultComboMoveDuration, keyAliases, appAliases,
                                         keyResolver, allVariableNames, null))
                                     builder.set(Boolean.parseBoolean(propertyValue));
@@ -5701,6 +5719,7 @@ public class ConfigurationParser {
         Property<AtomicReference<String>> fieldRegister;
         Property<AtomicReference<Boolean>> fieldRangeEnabled;
         Property<AtomicReference<Boolean>> keepIdleWaitsInRecording;
+        Property<AtomicReference<Boolean>> deadKeysEnabled;
         Property<AtomicReference<FieldSyntax>> fieldSyntax;
         Property<AtomicReference<String>> fieldCaretText;
         Property<AtomicReference<List<Key>>> multiplierKeys;
@@ -5780,6 +5799,15 @@ public class ConfigurationParser {
                 }
             };
             keepIdleWaitsInRecording = new Property<>("keep-idle-waits-in-recording", modeName,
+                    propertyByKey, new AtomicReference<>()) {
+                @Override
+                void extend(Object parent_) {
+                    AtomicReference<Boolean> parent = (AtomicReference<Boolean>) parent_;
+                    if (builder.get() == null)
+                        builder.set(parent.get());
+                }
+            };
+            deadKeysEnabled = new Property<>("dead-keys-enabled", modeName,
                     propertyByKey, new AtomicReference<>()) {
                 @Override
                 void extend(Object parent_) {
@@ -5903,7 +5931,8 @@ public class ConfigurationParser {
                     modeAfterUnhandledKeyPress.builder.get(), fieldRegister.builder.get(),
                     fieldRangeEnabled.builder.get(), fieldSyntax.builder.get(),
                     fieldCaretText.builder.get(), multiplierKeys.builder.get(),
-                    keepIdleWaitsInRecording.builder.get(), keyRepeat.builder.build(),
+                    keepIdleWaitsInRecording.builder.get(), deadKeysEnabled.builder.get(),
+                    keyRepeat.builder.build(),
                     comboMap.build(),
                     mouse.builder.build(), target.builder.build(),
                     hotspots.builder.build(), wheel.builder.build(),

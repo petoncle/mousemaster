@@ -2261,6 +2261,18 @@ class EditSequenceTest {
         assertEquals("<table cellpadding=3><tr><td>cf</table>", statusText(harness));
     }
 
+    /** On US-International (00020409), ' is a dead key. */
+    @Test
+    void aDeadKeyWaitsOnlyInAPatternOrAReplacementOfTheLineOfColon() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4, "forced-active-keyboard-layout=00020409");
+        harness.keys(": '");
+        assertEquals("'", harness.fieldText());
+        harness.keys("esc : s / ' a");
+        assertEquals("á", harness.fieldText());
+        harness.keys("/ x / ' g");
+        assertEquals("g", harness.fieldText());
+    }
+
     @Test
     void theStatusShowsTheKeysOfAFormatThatWaits() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
