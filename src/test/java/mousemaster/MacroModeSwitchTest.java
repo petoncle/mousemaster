@@ -86,7 +86,7 @@ class MacroModeSwitchTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                new HeapShrinker(() -> now), new KeyEventClock(() -> now));
+                new IdleMemoryReleaser(() -> now, null), new KeyEventClock(() -> now));
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());

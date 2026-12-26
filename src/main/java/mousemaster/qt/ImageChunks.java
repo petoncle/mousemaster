@@ -9,7 +9,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -24,11 +26,13 @@ public final class ImageChunks {
     private static final int CHUNK_PIXELS = 1 << 16;
     /** A line crosses about as many square chunks in any direction. */
     private static final int CHUNK_SIDE = (int) Math.sqrt(CHUNK_PIXELS);
-    /** QtJambi serializes creating and disposing its objects, so each thread reuses its own. */
-    private static final ThreadLocal<QImage> chunkImage = ThreadLocal.withInitial(
-            () -> new QImage(CHUNK_SIDE, CHUNK_SIDE, QImage.Format.Format_ARGB32_Premultiplied));
+    /** Images of square chunks that no thread paints now. QtJambi serializes creating and disposing
+     *  its objects, so the threads reuse them. */
+    private static final Deque<QImage> freeChunkImages = new ConcurrentLinkedDeque<>();
     private static final ThreadLocal<QPainter> chunkImagePainter =
             ThreadLocal.withInitial(QPainter::new);
+
+    private static final int pagePixelCount = 4096 / Integer.BYTES;
 
     private static final int threadCount = Runtime.getRuntime().availableProcessors();
 
@@ -101,6 +105,17 @@ public final class ImageChunks {
                      .asIntBuffer();
     }
 
+    /** Makes the system give a new image its memory, which it does at the first write to each
+     *  page. */
+    static void writePages(QImage image) {
+        IntBuffer pixels = pixels(image);
+        int width = image.width();
+        overRange(image.height(), width, (from, to) -> {
+            for (int position = from * width; position < to * width; position += pagePixelCount)
+                pixels.put(position, 0);
+        });
+    }
+
     /**
      * Paints the area in chunks of rows from the top, one per thread, at devicePixelRatio and
      * dotsPerMeter: paintChunk paints each chunk, given the part of the area it covers.
@@ -151,7 +166,9 @@ public final class ImageChunks {
                         Math.min(CHUNK_SIDE, area.y() + area.height() - y)));
         AtomicInteger nextChunk = new AtomicInteger();
         overRange(chunkAreas.size(), CHUNK_PIXELS, (from, to) -> {
-            QImage image = chunkImage.get();
+            QImage freeImage = freeChunkImages.pollFirst();
+            QImage image = freeImage != null ? freeImage : new QImage(CHUNK_SIDE, CHUNK_SIDE,
+                    QImage.Format.Format_ARGB32_Premultiplied);
             QPainter painter = chunkImagePainter.get();
             for (int chunk; (chunk = nextChunk.getAndIncrement()) < chunkAreas.size(); ) {
                 Rectangle chunkArea = chunkAreas.get(chunk);
@@ -165,6 +182,13 @@ public final class ImageChunks {
                     pixels.put(4 * ((chunkArea.y() + row) * width + chunkArea.x()), bits,
                             4 * row * CHUNK_SIDE, 4 * chunkArea.width());
             }
+            freeChunkImages.addFirst(image);
         });
     }
+
+    public static void disposeFreeChunkImages() {
+        for (QImage image; (image = freeChunkImages.pollFirst()) != null; )
+            image.dispose();
+    }
+
 }

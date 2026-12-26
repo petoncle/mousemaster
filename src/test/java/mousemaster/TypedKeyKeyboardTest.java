@@ -124,7 +124,7 @@ class TypedKeyKeyboardTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
-                new HeapShrinker(() -> now), new KeyEventClock(() -> now));
+                new IdleMemoryReleaser(() -> now, null), new KeyEventClock(() -> now));
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 new KeyRedactor(KeyRedaction.NONE), configuration.activeKeyboardLayout());

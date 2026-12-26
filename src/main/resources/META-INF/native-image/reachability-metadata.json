@@ -2701,6 +2701,18 @@
       ]
     },
     {
+      "type": "io.qt.gui.QBackingStore",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
       "type": "io.qt.gui.QPaintEngine",
       "jniAccessible": true,
       "methods": [
@@ -2726,6 +2738,10 @@
     },
     {
       "type": "io.qt.gui.QPaintEngine$PaintEngineFeatures",
+      "jniAccessible": true
+    },
+    {
+      "type": "io.qt.gui.QWindow",
       "jniAccessible": true
     },
     {

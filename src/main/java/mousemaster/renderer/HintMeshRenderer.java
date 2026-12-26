@@ -975,6 +975,8 @@ public final class HintMeshRenderer {
         int backgroundBorderThickness =
                 scaledLength(style.backgroundBorderThickness(), screenScale / qtScaleFactor);
         if (hintMeshWindow.hints().isEmpty()) {
+            if (backgroundRectangle != null)
+                WindowBackingStore.reserve(window);
             showBackground(window, backgroundColor, backgroundRectangle, backgroundRadius,
                     backgroundBorderColor, backgroundBorderThickness);
             showInLayeredWindow(window, null);
@@ -1153,6 +1155,8 @@ public final class HintMeshRenderer {
                                                  TransparentWindow window,
                                                  HintMeshWindow hintMeshWindow,
                                                  Transition transition) {
+        if (!newContainer.inLayeredWindow)
+            WindowBackingStore.reserve(window);
         // TODO Should use .geometry() instead of .rect() which is relative to the widget
         //  itself, where geometry() is relative to the parent.
         if (oldContainer != null) {

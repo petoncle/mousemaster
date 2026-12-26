@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WindowsLayeredWindowTest {
@@ -89,6 +90,27 @@ class WindowsLayeredWindowTest {
         Rectangle paintedArea = paintedArea(window, rectangle, new Rectangle(600, 700, 50, 50));
         assertTrue(paintedArea.contains(second));
         assertTrue(paintedArea.intersection(first).isEmpty());
+    }
+
+    /** The window is never shown: its image goes to Windows with an alpha of 0. */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void aWindowDrawsAgainAfterItsImageIsReleased() {
+        MousemasterApplication.tempDirectory =
+                System.getProperty("java.io.tmpdir") + "/mousemaster-layered-window-test";
+        try {
+            QtManager.initialize();
+        } catch (Throwable alreadyInitializedByAnotherTest) {
+        }
+        WindowsLayeredWindow window = new WindowsLayeredWindow(false);
+        Rectangle rectangle = new Rectangle(0, 0, 1000, 1000);
+        Rectangle first = new Rectangle(100, 100, 50, 50);
+        paintedArea(window, rectangle, first);
+        window.clear();
+        window.preload();
+        assertFalse(window.changed());
+        window.releaseImage();
+        assertTrue(paintedArea(window, rectangle, new Rectangle(600, 600, 50, 50)).contains(first));
     }
 
     private static Rectangle paintedArea(WindowsLayeredWindow window, Rectangle rectangle,

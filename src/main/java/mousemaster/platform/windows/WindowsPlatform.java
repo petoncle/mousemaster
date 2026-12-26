@@ -376,6 +376,17 @@ public class WindowsPlatform implements Platform {
         killProcess(0);
     }
 
+    /** Only the default heap: a library may use its own heaps without a lock. */
+    @Override
+    public void compactNativeHeap() {
+        // Version 1, no flags.
+        int[] information = {1, 0};
+        ExtendedKernel32.INSTANCE.HeapSetInformation(null,
+                ExtendedKernel32.HeapOptimizeResources, information,
+                (long) information.length * Integer.BYTES);
+        ExtendedKernel32.INSTANCE.HeapCompact(ExtendedKernel32.INSTANCE.GetProcessHeap(), 0);
+    }
+
     @Override
     public void requestKillProcess() {
         killProcessRequested = true;

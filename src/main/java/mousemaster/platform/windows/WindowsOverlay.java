@@ -646,6 +646,13 @@ public class WindowsOverlay implements Overlay {
     }
 
     @Override
+    public void releaseUnusedImages() {
+        hintMeshRenderer.windows().forEach(WindowBackingStore::release);
+        hintMeshLayeredWindows.forEach(WindowsLayeredWindow::releaseImage);
+        ImageChunks.disposeFreeChunkImages();
+    }
+
+    @Override
     public void setHintMesh(HintMesh hintMesh, Zoom zoom, boolean animate) {
         if (hintMesh.excludeFromCapture() != hintMeshExcludedFromCapture) {
             hintMeshExcludedFromCapture = hintMesh.excludeFromCapture();

@@ -25,7 +25,7 @@ public class KeyboardManager implements ClipboardListener {
     private final HintManager hintManager;
     private final KeyRegurgitator keyRegurgitator;
     private final KeyRepeat keyRepeat;
-    private final HeapShrinker heapShrinker;
+    private final IdleMemoryReleaser idleMemoryReleaser;
     private final KeyEventClock clock;
     private static final Duration maxOsAutoRepeatDelay = Duration.ofSeconds(1);
     private KeyEvent lastOsAutoRepeat;
@@ -76,12 +76,12 @@ public class KeyboardManager implements ClipboardListener {
 
     public KeyboardManager(ComboWatcher comboWatcher, HintManager hintManager,
                            KeyRegurgitator keyRegurgitator, KeyRepeat keyRepeat,
-                           HeapShrinker heapShrinker, KeyEventClock clock) {
+                           IdleMemoryReleaser idleMemoryReleaser, KeyEventClock clock) {
         this.comboWatcher = comboWatcher;
         this.hintManager = hintManager;
         this.keyRegurgitator = keyRegurgitator;
         this.keyRepeat = keyRepeat;
-        this.heapShrinker = heapShrinker;
+        this.idleMemoryReleaser = idleMemoryReleaser;
         this.clock = clock;
     }
 
@@ -298,7 +298,7 @@ public class KeyboardManager implements ClipboardListener {
      * Returns whether the platform eats the key event.
      */
     public boolean keyEvent(KeyEvent keyEvent) {
-        heapShrinker.inputReceived();
+        idleMemoryReleaser.inputReceived();
         if (stopRegisterPlay(keyEvent))
             return true;
         if (waitingForHints() || comboWatcher.commandsDeferred() || macroPlayer.playingParallel() ||

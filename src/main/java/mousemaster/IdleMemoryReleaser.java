@@ -5,9 +5,9 @@ import mousemaster.platform.NativeImageHeap;
 import java.time.Duration;
 import java.time.Instant;
 
-/** Keeps the Java heap small while no key and no mouse move comes. The full collection stops every
- *  thread, which would delay a key or a frame of an animation. */
-class HeapShrinker implements MousePositionListener {
+/** Frees memory after a time without a key, a mouse move or an animation. Not earlier: the full
+ *  collection stops every thread, which would delay a key or a frame of an animation. */
+class IdleMemoryReleaser implements MousePositionListener {
 
     private static final Duration idleDelay = Duration.ofSeconds(10);
     /** Below this growth since the last full collection, a pause does not start another. */
@@ -16,12 +16,14 @@ class HeapShrinker implements MousePositionListener {
     private static final long idleMaxNewByteCount = 16 * 1024 * 1024;
 
     private final Clock clock;
+    private final Platform platform;
     private Instant lastInputTime;
     private boolean idle;
     private long shrunkHeapByteCount;
 
-    HeapShrinker(Clock clock) {
+    IdleMemoryReleaser(Clock clock, Platform platform) {
         this.clock = clock;
+        this.platform = platform;
         lastInputTime = clock.now();
     }
 
@@ -36,14 +38,22 @@ class HeapShrinker implements MousePositionListener {
         if (!idle)
             return;
         idle = false;
-        NativeImageHeap.setMaxNewSize(0);
+        if (NativeImageHeap.inNativeImage)
+            NativeImageHeap.setMaxNewSize(0);
     }
 
     void update(boolean animating) {
-        if (!NativeImageHeap.inNativeImage || idle || animating ||
+        if (idle || animating ||
             clock.now().isBefore(lastInputTime.plus(idleDelay)))
             return;
         idle = true;
+        platform.overlay().releaseUnusedImages();
+        if (NativeImageHeap.inNativeImage)
+            shrinkHeap();
+        platform.compactNativeHeap();
+    }
+
+    private void shrinkHeap() {
         if (usedHeapByteCount() - shrunkHeapByteCount >= minHeapGrowthByteCount) {
             NativeImageHeap.shrink();
             shrunkHeapByteCount = usedHeapByteCount();

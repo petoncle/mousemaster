@@ -10,12 +10,14 @@ import mousemaster.HintMesh;
 import mousemaster.Key;
 import mousemaster.KeyboardLayout;
 import mousemaster.MousemasterApplication;
+import mousemaster.Os;
 import mousemaster.PropertiesReader;
 import mousemaster.QtManager;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
 import mousemaster.Zoom;
 import mousemaster.qt.TransparentWindow;
+import mousemaster.qt.WindowBackingStore;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -127,15 +129,25 @@ class PreWarmedHintMeshTest {
     }
 
     /** The image of the window once the grid shows, from its pixmaps or its packed image. */
-    private static QImage windowImage(boolean packed) throws Exception {
+    private static QImage windowImage(boolean packed, boolean released) throws Exception {
         List<TransparentWindow> windows = new ArrayList<>();
         HintMeshRenderer hintMeshRenderer = hintMeshRenderer(windows);
         HintMesh hintMesh = hintMesh(true);
         hintMeshRenderer.preWarmHintMesh(hintMesh, zoom, Set.of(screen));
         if (packed)
             waitForPackedImages(hintMeshRenderer);
+        if (released) {
+            TransparentWindow window = windows.getFirst();
+            window.show();
+            QApplication.processEvents();
+            WindowBackingStore.release(window);
+            assertEquals(1, window.backingStore().size().width());
+        }
         hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
         assertFalse(hintMeshRenderer.buildPending());
+        windowImage(windows.getFirst());
+        // The window shows the grid now: it keeps its image.
+        WindowBackingStore.release(windows.getFirst());
         QImage image = windowImage(windows.getFirst());
         hintMeshRenderer.hideHintMesh(true);
         hintMeshRenderer.flushCache();
@@ -145,8 +157,8 @@ class PreWarmedHintMeshTest {
     @Test
     void aPackedGridShowsThePixelsOfItsPixmaps() throws Exception {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        QImage pixmapsImage = windowImage(false);
-        QImage packedImage = windowImage(true);
+        QImage pixmapsImage = windowImage(false, false);
+        QImage packedImage = windowImage(true, false);
         assertNotEquals(0, pixmapsImage.pixel(80, 45));
         assertTrue(pixmapsImage.equals(packedImage));
     }
@@ -211,6 +223,15 @@ class PreWarmedHintMeshTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         assertPackedTransitionShowsThePixelsOfItsPixmaps(new Rectangle(480, 270, 960, 540),
                 new Rectangle(0, 0, 1280, 720));
+    }
+
+    @Test
+    void aWindowWithAReleasedImageShowsTheSameGrid() throws Exception {
+        assumeTrue(qtAvailable && Os.windows, "Qt natives are unavailable here");
+        QImage image = windowImage(true, false);
+        QImage releasedImage = windowImage(true, true);
+        assertEquals(screen.rectangle().width(), releasedImage.width());
+        assertTrue(image.equals(releasedImage));
     }
 
     @Test

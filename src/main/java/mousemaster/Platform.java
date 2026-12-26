@@ -41,6 +41,10 @@ public interface Platform extends ModeListener {
      */
     void killProcess(int exitCode);
 
+    /** Gives the free memory of the native heap to the system. */
+    default void compactNativeHeap() {
+    }
+
     void requestKillProcess();
 
     void requestRestartProcess();

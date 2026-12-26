@@ -283,11 +283,7 @@ final class WindowsLayeredWindow implements LayeredWindow {
             return;
         width = Math.max(width, dibWidth);
         height = Math.max(height, dibHeight);
-        if (dib != null) {
-            GDI32.INSTANCE.SelectObject(memoryDc, previousBitmap);
-            GDI32.INSTANCE.DeleteObject(dib);
-            GDI32.INSTANCE.DeleteDC(memoryDc);
-        }
+        deleteDib();
         WinGDI.BITMAPINFO bitmapInfo = new WinGDI.BITMAPINFO();
         bitmapInfo.bmiHeader.biSize = bitmapInfo.bmiHeader.size();
         bitmapInfo.bmiHeader.biWidth = width;
@@ -304,6 +300,24 @@ final class WindowsLayeredWindow implements LayeredWindow {
         dibBuffer = dibBits.getByteBuffer(0, 4L * width * height);
         dibWidth = width;
         dibHeight = height;
+    }
+
+    private void deleteDib() {
+        if (dib == null)
+            return;
+        GDI32.INSTANCE.SelectObject(memoryDc, previousBitmap);
+        GDI32.INSTANCE.DeleteObject(dib);
+        GDI32.INSTANCE.DeleteDC(memoryDc);
+        dib = null;
+        dibBuffer = null;
+        dibWidth = 0;
+        dibHeight = 0;
+    }
+
+    /** Frees the image of a window that shows nothing. {@link #draw} makes it again. */
+    void releaseImage() {
+        if (cleared && !changed() && !onScreen())
+            deleteDib();
     }
 
 }

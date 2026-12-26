@@ -33,6 +33,15 @@ public interface ExtendedKernel32 extends StdCallLibrary {
 
     boolean GlobalUnlock(Pointer hMem);
 
+    int HeapOptimizeResources = 3;
+
+    Pointer GetProcessHeap();
+
+    boolean HeapSetInformation(Pointer HeapHandle, int HeapInformationClass,
+                               int[] HeapInformation, long HeapInformationLength);
+
+    long HeapCompact(Pointer hHeap, int dwFlags);
+
     interface PhandlerRoutine extends StdCallCallback {
         boolean callback(int dwCtrlType);
     }

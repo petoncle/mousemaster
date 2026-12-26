@@ -29,6 +29,10 @@ public interface Overlay {
 
     void setTopmost();
 
+    /** Frees images that are not in use. The next drawing makes them again. */
+    default void releaseUnusedImages() {
+    }
+
     void setMessagePump(Runnable pump);
 
     void preWarmFontsAndWindows(Set<HintMeshConfiguration> hintMeshConfigurations);
