@@ -61,6 +61,13 @@ class MultiplierTest {
     }
 
     @Test
+    void aKeyThatOnlyRunsANoopDoesNotEndTheNumber() throws IOException {
+        MousemasterHarness harness = open("idle-mode.noop.eat=+leftshift",
+                "idle-mode.nudge.right=+l");
+        assertEquals(12, nudgedDistance(harness, "1 leftshift 2 l"));
+    }
+
+    @Test
     void aMacroWritesTheDigitOfTheKeyThatStartedItAfterATap() throws IOException {
         MousemasterHarness harness = open("virtual-key.tapped=released",
                 "idle-mode.to.other-mode=+o",

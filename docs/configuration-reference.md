@@ -515,7 +515,7 @@ normal-mode.nudge.down=+j
 - `multiplier-keys` lists the digit keys in groups of ten, from 0 to 9. By default the first
   group is `0` to `9` and the second is `numpad0` to `numpad9`.
 - A key that runs another command ends the number. Numbers multiply: `2`, a switch to another mode,
-  then `3` give 6.
+  then `3` give 6. A `noop` does not end the number.
 - `{multiplier}` in an [indicator text](#text) shows the multiplier, or nothing without one.
 - The first command that uses the multiplier removes it. Commands on the same key share it.
   `clear.multiplier` removes it before the other commands of its key run.

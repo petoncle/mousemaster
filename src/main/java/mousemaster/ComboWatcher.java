@@ -1734,8 +1734,8 @@ public class ComboWatcher {
         commands.removeIf(Command.FieldCommand.class::isInstance);
         if (commands.stream().anyMatch(Command.WriteMultiplier.class::isInstance))
             writeMultiplier(comboCompletingKeyEvent);
-        else if (ofKeyEvent && !newCommands.isEmpty() &&
-                 !virtualKeys.contains(comboCompletingKeyEvent.key()))
+        else if (ofKeyEvent && !virtualKeys.contains(comboCompletingKeyEvent.key()) &&
+                 !newCommands.stream().allMatch(Command.Noop.class::isInstance))
             multiplierNumberEnded = true;
         updateMultiplyingKey();
         int multiplier = multiplier();
