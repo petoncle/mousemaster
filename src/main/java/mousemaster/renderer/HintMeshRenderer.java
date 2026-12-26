@@ -14,6 +14,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
@@ -45,7 +48,16 @@ public final class HintMeshRenderer {
             ThreadLocal.withInitial(QRectF::new);
     private static final ThreadLocal<QPointF> paintedLineEnd = ThreadLocal.withInitial(QPointF::new);
 
+    private static final ExecutorService packingThread =
+            Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "packed-images");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.MIN_PRIORITY);
+                return thread;
+            });
+
     private final Map<PixmapKey, PixmapsAndPosition> hintMeshPixmaps = new HashMap<>();
+    private final List<PixmapPacking> pixmapPackings = new ArrayList<>();
     private final Set<PixmapKey> preWarmedPixmapKeys = new HashSet<>();
     private final Map<ShadowKey, List<QPixmap>> boxShadowPixmaps = new HashMap<>();
     /** In the pixels of the container the boxes are drawn in. */
@@ -219,6 +231,7 @@ public final class HintMeshRenderer {
     }
 
     public void update(double delta) {
+        keepPackedImages();
         if (!transitionAnimating()) {
             frameDelta = 0;
             return;
@@ -313,6 +326,7 @@ public final class HintMeshRenderer {
         for (PixmapsAndPosition pixmapsAndPosition : hintMeshPixmaps.values())
             pixmapsAndPosition.pixelRowChunks().forEach(QPixmap::dispose);
         hintMeshPixmaps.clear();
+        pixmapPackings.clear();
         preWarmedPixmapKeys.clear();
         clearBoxShadowPixmaps();
         hintBoxRectanglesByHintMeshKey.clear();
@@ -746,6 +760,8 @@ public final class HintMeshRenderer {
         }
 
         private List<QPixmap> pixelRowChunks = List.of();
+        /** Drawn instead of the pixmaps when not null. */
+        private PackedImage packedImage;
         /** Crop region, clipped in paintEvent instead of via setMask (which recomposites the whole
          *  window). Null paints the whole label. */
         private QRect crop;
@@ -768,6 +784,7 @@ public final class HintMeshRenderer {
         void disposeBuffers() {
             pixelRowChunks.forEach(QPixmap::dispose);
             pixelRowChunks = List.of();
+            packedImage = null;
             belowHotspotImages.forEach(QImage::dispose);
             belowHotspotImages = List.of();
             aboveHotspotImages.forEach(QImage::dispose);
@@ -811,12 +828,16 @@ public final class HintMeshRenderer {
         private void paint(QPaintEvent event) {
             QPainter painter = new QPainter(this);
             // Clear what's behind (when we're drawing the old container behind).
-            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear);
-            painter.fillRect(event.rect(), QtColorUtil.qBrush(0));
-            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);
+            if (packedImage == null || crop != null || !packedImage.replacesPixels(painter)) {
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear);
+                painter.fillRect(event.rect(), QtColorUtil.qBrush(0));
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);
+            }
             QRect drawRegion = crop != null ? crop.intersected(event.rect()) : rect();
             if (!drawRegion.isEmpty()) {
                 painter.setClipRect(drawRegion);
+                if (packedImage != null)
+                    packedImage.paint(painter, event.region(), drawRegion);
                 int y = 0;
                 for (QPixmap pixelRowChunk : pixelRowChunks) {
                     painter.drawPixmap(0, y, pixelRowChunk);
@@ -979,6 +1000,7 @@ public final class HintMeshRenderer {
             ClearBackgroundQLabel pixmapLabel = new ClearBackgroundQLabel(window);
             pixmapLabel.setPixelRowChunks(
                     pixmapsAndPosition.pixelRowChunks().stream().map(QPixmap::new).toList());
+            pixmapLabel.packedImage = pixmapsAndPosition.packedImage();
             Hint originalFirstHint = roundedHint(
                     pixmapsAndPosition.originalHintMesh.hints().getFirst(), style, screenScale);
             int originalWindowX = pixmapsAndPosition.windowX;
@@ -989,8 +1011,7 @@ public final class HintMeshRenderer {
             // Hints are in pixels, the label and the window in points. The pixmaps are in the
             // pixels of the screen they were painted on, which is not always this one: a mesh is
             // cached by its hints alone, and a screen of another scale paints it at another ratio.
-            double pixmapScale =
-                    pixmapsAndPosition.pixelRowChunks().getFirst().devicePixelRatio();
+            double pixmapScale = pixmapsAndPosition.devicePixelRatio();
             pixmapLabel.setGeometry(pixmapsAndPosition.x() + (int) Math.round(
                             (newFirstHint.centerX() - originalFirstHint.centerX()
                              - window.xInPixels() + originalWindowX) / qtScaleFactor),
@@ -2817,13 +2838,49 @@ public final class HintMeshRenderer {
                               List<HintBox> boxes, List<Rectangle> enclosingInk) {
         // Copies: the container disposes its own.
         PixmapsAndPosition pixmapsAndPosition = new PixmapsAndPosition(
-                container.pixelRowChunks.stream().map(QPixmap::new).toList(), container.x(),
-                container.y(), boxes, enclosingInk, hintMesh, window.xInPixels(),
+                container.pixelRowChunks.stream().map(QPixmap::new).toList(), null,
+                container.x(), container.y(), boxes, enclosingInk, hintMesh, window.xInPixels(),
                 window.yInPixels());
-        hintMeshPixmaps.put(pixmapKey(hintMeshKey, screenScale), pixmapsAndPosition);
+        PixmapKey pixmapKey = pixmapKey(hintMeshKey, screenScale);
+        hintMeshPixmaps.put(pixmapKey, pixmapsAndPosition);
+        packPixmaps(pixmapKey, pixmapsAndPosition);
         if (!preWarming)
             logger.debug("Cached hint mesh pixmaps " + pixmapsAndPosition +
                          ", cache size is " + hintMeshPixmaps.size());
+    }
+
+    private void packPixmaps(PixmapKey pixmapKey, PixmapsAndPosition pixmapsAndPosition) {
+        List<QImage> images =
+                pixmapsAndPosition.pixelRowChunks().stream().map(QPixmap::toImage).toList();
+        pixmapPackings.add(new PixmapPacking(pixmapKey, pixmapsAndPosition,
+                packingThread.submit(() -> {
+                    try {
+                        return PackedImage.pack(images);
+                    } finally {
+                        images.forEach(QImage::dispose);
+                    }
+                })));
+    }
+
+    boolean packingPixmaps() {
+        return !pixmapPackings.isEmpty();
+    }
+
+    private void keepPackedImages() {
+        pixmapPackings.removeIf(pixmapPacking -> {
+            if (!pixmapPacking.packedImage().isDone())
+                return false;
+            PackedImage packedImage = pixmapPacking.packedImage().resultNow();
+            PixmapsAndPosition pixmapsAndPosition = pixmapPacking.pixmapsAndPosition();
+            if (hintMeshPixmaps.replace(pixmapPacking.pixmapKey(), pixmapsAndPosition,
+                    pixmapsAndPosition.withPackedImage(packedImage)))
+                pixmapsAndPosition.pixelRowChunks().forEach(QPixmap::dispose);
+            return true;
+        });
+    }
+
+    private record PixmapPacking(PixmapKey pixmapKey, PixmapsAndPosition pixmapsAndPosition,
+                                 Future<PackedImage> packedImage) {
     }
 
     /** The box rectangles of a mesh are needed while a window shows it, and while its image is
@@ -2983,17 +3040,30 @@ public final class HintMeshRenderer {
     }
 
     /** boxes is the live box layer's boxes for a morphing grid, redrawn on a cache hit; null otherwise.
-     *  enclosingInk is where the borders enclosing them put ink, in container coordinates. */
-    private record PixmapsAndPosition(List<QPixmap> pixelRowChunks, int x, int y,
+     *  enclosingInk is where the borders enclosing them put ink, in container coordinates.
+     *  packedImage replaces the pixmaps when not null. */
+    private record PixmapsAndPosition(List<QPixmap> pixelRowChunks, PackedImage packedImage,
+                                      int x, int y,
                                       List<HintBox> boxes,
                                       List<Rectangle> enclosingInk,
                                       HintMesh originalHintMesh, int windowX, int windowY) {
+        PixmapsAndPosition withPackedImage(PackedImage packedImage) {
+            return new PixmapsAndPosition(List.of(), packedImage, x, y, boxes, enclosingInk,
+                    originalHintMesh, windowX, windowY);
+        }
+
         int width() {
-            return pixelRowChunks.getFirst().width();
+            return packedImage != null ? packedImage.width() : pixelRowChunks.getFirst().width();
         }
 
         int height() {
-            return pixelRowChunks.stream().mapToInt(QPixmap::height).sum();
+            return packedImage != null ? packedImage.height() :
+                    pixelRowChunks.stream().mapToInt(QPixmap::height).sum();
+        }
+
+        double devicePixelRatio() {
+            return packedImage != null ? packedImage.devicePixelRatio() :
+                    pixelRowChunks.getFirst().devicePixelRatio();
         }
 
         @Override
@@ -5061,7 +5131,7 @@ public final class HintMeshRenderer {
         containerBoxRect.dispose();
         HintMesh hintMesh = currentHintMesh.builder().hints(List.of(hint)).build();
         PixmapsAndPosition pixmapsAndPosition =
-                new PixmapsAndPosition(List.of(pixmap), boxWindowX, boxWindowY, null, List.of(),
+                new PixmapsAndPosition(List.of(pixmap), null, boxWindowX, boxWindowY, null, List.of(),
                         hintMesh, hintMeshWindow.window.xInPixels(),
                         hintMeshWindow.window.yInPixels());
         setHintMeshWindow(hintMeshWindow, hintMesh, screen.scale(), style, true,

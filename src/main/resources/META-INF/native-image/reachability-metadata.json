@@ -2701,6 +2701,34 @@
       ]
     },
     {
+      "type": "io.qt.gui.QPaintEngine",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QPaintEngine$ConcreteWrapper",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.qt.QtObject$QPrivateConstructor"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.qt.gui.QPaintEngine$PaintEngineFeatures",
+      "jniAccessible": true
+    },
+    {
       "type": "io.qt.gui.QImage",
       "jniAccessible": true,
       "methods": [
@@ -2845,6 +2873,14 @@
           "parameterTypes": [
             "io.qt.QtObject$QPrivateConstructor"
           ]
+        },
+        {
+          "name": "begin",
+          "parameterTypes": []
+        },
+        {
+          "name": "end",
+          "parameterTypes": []
         }
       ]
     },

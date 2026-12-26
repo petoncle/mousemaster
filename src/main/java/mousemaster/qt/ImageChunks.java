@@ -1,10 +1,13 @@
 package mousemaster.qt;
 
+import com.sun.jna.Native;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import mousemaster.Rectangle;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -87,6 +90,15 @@ public final class ImageChunks {
         } catch (Exception e) {
             throw new IllegalStateException("Failed on the image chunk threads", e);
         }
+    }
+
+    /** The pixels of an image of 32 bits a pixel. QtJambi gives a read-only buffer. */
+    static IntBuffer pixels(QImage image) {
+        ByteBuffer bits = image.bits();
+        return Native.getDirectBufferPointer(bits)
+                     .getByteBuffer(0, bits.capacity())
+                     .order(ByteOrder.nativeOrder())
+                     .asIntBuffer();
     }
 
     /**

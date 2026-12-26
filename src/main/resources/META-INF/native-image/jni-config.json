@@ -401,6 +401,17 @@
   "name":"io.qt.gui.QPaintDeviceWindow"
 },
 {
+  "name":"io.qt.gui.QPaintEngine",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QPaintEngine$ConcreteWrapper",
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+},
+{
+  "name":"io.qt.gui.QPaintEngine$PaintEngineFeatures"
+},
+{
   "name":"io.qt.gui.QPaintEvent",
   "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
 },
@@ -435,7 +446,7 @@
 },
 {
   "name":"io.qt.gui.QRegion",
-  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }]
+  "methods":[{"name":"<init>","parameterTypes":["io.qt.QtObject$QPrivateConstructor"] }, {"name":"begin","parameterTypes":[] }, {"name":"end","parameterTypes":[] }]
 },
 {
   "name":"io.qt.gui.QRegion$RegionType",

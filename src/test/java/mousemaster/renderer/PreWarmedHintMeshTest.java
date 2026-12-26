@@ -2,6 +2,7 @@ package mousemaster.renderer;
 
 import io.qt.core.Qt;
 import io.qt.gui.QImage;
+import io.qt.widgets.QApplication;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
 import mousemaster.Hint;
@@ -25,7 +26,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -82,14 +85,33 @@ class PreWarmedHintMeshTest {
                 .build();
     }
 
-    private static boolean buildPendingAfterPreWarmedShow(boolean grid) throws IOException {
-        HintMesh hintMesh = hintMesh(grid);
-        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(() -> {
+    private static HintMeshRenderer hintMeshRenderer(List<TransparentWindow> windows) {
+        return new HintMeshRenderer(() -> {
             TransparentWindow window = new TransparentWindow();
             window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            windows.add(window);
             return window;
         }, null, () -> {
         });
+    }
+
+    private static void waitForPackedImages(HintMeshRenderer hintMeshRenderer)
+            throws InterruptedException {
+        while (hintMeshRenderer.packingPixmaps()) {
+            Thread.sleep(1);
+            hintMeshRenderer.update(0);
+        }
+    }
+
+    private static QImage windowImage(TransparentWindow window) {
+        for (int event = 0; event < 10; event++)
+            QApplication.processEvents();
+        return ((QImage) window.backingStore().paintDevice()).copy();
+    }
+
+    private static boolean buildPendingAfterPreWarmedShow(boolean grid) throws IOException {
+        HintMesh hintMesh = hintMesh(grid);
+        HintMeshRenderer hintMeshRenderer = hintMeshRenderer(new ArrayList<>());
         hintMeshRenderer.preWarmHintMesh(hintMesh, zoom, Set.of(screen));
         hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
         boolean buildPending = hintMeshRenderer.buildPending();
@@ -102,6 +124,93 @@ class PreWarmedHintMeshTest {
     void aPreWarmedGridShowsItsCachedImage() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         assertFalse(buildPendingAfterPreWarmedShow(true));
+    }
+
+    /** The image of the window once the grid shows, from its pixmaps or its packed image. */
+    private static QImage windowImage(boolean packed) throws Exception {
+        List<TransparentWindow> windows = new ArrayList<>();
+        HintMeshRenderer hintMeshRenderer = hintMeshRenderer(windows);
+        HintMesh hintMesh = hintMesh(true);
+        hintMeshRenderer.preWarmHintMesh(hintMesh, zoom, Set.of(screen));
+        if (packed)
+            waitForPackedImages(hintMeshRenderer);
+        hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
+        assertFalse(hintMeshRenderer.buildPending());
+        QImage image = windowImage(windows.getFirst());
+        hintMeshRenderer.hideHintMesh(true);
+        hintMeshRenderer.flushCache();
+        return image;
+    }
+
+    @Test
+    void aPackedGridShowsThePixelsOfItsPixmaps() throws Exception {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        QImage pixmapsImage = windowImage(false);
+        QImage packedImage = windowImage(true);
+        assertNotEquals(0, pixmapsImage.pixel(80, 45));
+        assertTrue(pixmapsImage.equals(packedImage));
+    }
+
+    private static HintMesh gridPart(HintMesh grid, Rectangle area) {
+        return grid.builder().hints(grid.hints().stream()
+                .filter(hint -> area.contains((int) hint.centerX(), (int) hint.centerY()))
+                .toList()).build();
+    }
+
+    /** The image of the window at each frame of the transition between two parts of the grid. */
+    private static List<QImage> transitionImages(Rectangle oldArea, Rectangle newArea,
+                                                 boolean packed) throws Exception {
+        List<TransparentWindow> windows = new ArrayList<>();
+        HintMeshRenderer hintMeshRenderer = hintMeshRenderer(windows);
+        HintMesh oldGrid = gridPart(hintMesh(true), oldArea);
+        HintMesh newGrid = gridPart(hintMesh(true), newArea);
+        for (HintMesh hintMesh : List.of(newGrid, oldGrid)) {
+            hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
+            hintMeshRenderer.runPendingWork();
+            windowImage(windows.getFirst());
+        }
+        if (packed) {
+            waitForPackedImages(hintMeshRenderer);
+            hintMeshRenderer.hideHintMesh(true);
+            hintMeshRenderer.setHintMesh(oldGrid, zoom, false, Set.of(screen));
+            windowImage(windows.getFirst());
+        }
+        List<QImage> images = new ArrayList<>();
+        hintMeshRenderer.setHintMesh(newGrid, zoom, true, Set.of(screen));
+        while (hintMeshRenderer.transitionAnimating()) {
+            images.add(windowImage(windows.getFirst()));
+            hintMeshRenderer.update(0.02);
+        }
+        images.add(windowImage(windows.getFirst()));
+        hintMeshRenderer.hideHintMesh(true);
+        hintMeshRenderer.flushCache();
+        return images;
+    }
+
+    private static void assertPackedTransitionShowsThePixelsOfItsPixmaps(Rectangle oldArea,
+                                                                         Rectangle newArea)
+            throws Exception {
+        List<QImage> pixmapImages = transitionImages(oldArea, newArea, false);
+        List<QImage> packedImages = transitionImages(oldArea, newArea, true);
+        assertTrue(pixmapImages.size() > 3);
+        assertFalse(pixmapImages.get(1).equals(pixmapImages.get(2)));
+        assertEquals(pixmapImages.size(), packedImages.size());
+        for (int frame = 0; frame < pixmapImages.size(); frame++)
+            assertTrue(pixmapImages.get(frame).equals(packedImages.get(frame)), "frame " + frame);
+    }
+
+    @Test
+    void aPackedGridShrinksWithThePixelsOfItsPixmaps() throws Exception {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        assertPackedTransitionShowsThePixelsOfItsPixmaps(screen.rectangle(),
+                new Rectangle(480, 270, 960, 540));
+    }
+
+    @Test
+    void aPackedGridMovesWithThePixelsOfItsPixmaps() throws Exception {
+        assumeTrue(qtAvailable, "Qt natives are unavailable here");
+        assertPackedTransitionShowsThePixelsOfItsPixmaps(new Rectangle(480, 270, 960, 540),
+                new Rectangle(0, 0, 1280, 720));
     }
 
     @Test
