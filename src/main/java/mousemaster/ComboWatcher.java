@@ -2047,13 +2047,32 @@ public class ComboWatcher {
         return false;
     }
 
+    /** The pressed modifier keys that typed a key of the sequence: a shift for +. on fr-azerty. */
+    private Set<Key> typingModifierKeys(ComboSequence sequence) {
+        if (modifiedTypedKeyByModifiedKey.isEmpty() || sequence.modifierKeys().isEmpty())
+            return Set.of();
+        Set<Key> sequenceKeys = sequence.allKeys();
+        Set<Key> modifierKeys = new HashSet<>();
+        for (Key typedKey : modifiedTypedKeyByModifiedKey.values()) {
+            if (!sequenceKeys.contains(typedKey))
+                continue;
+            ModifiedKeyPress modifiedKeyPress =
+                    activeKeyboardLayout.modifiedKeyPressFromTypedKey(typedKey);
+            if (modifiedKeyPress != null)
+                modifiedKeyPress.modifierKeySets().forEach(modifierKeys::addAll);
+        }
+        return modifierKeys;
+    }
+
     private boolean comboUnpressedPreconditionSatisfied(Combo combo,
                                                         Set<Key> currentlyPressedComboKeys,
                                                         List<ResolvedKeyComboMove> matchedKeyMoves) {
+        Set<Key> typingModifierKeys = typingModifierKeys(combo.sequence());
         for (Key unpressedPreconditionKey : combo.precondition()
                                                  .keyPrecondition()
                                                  .unpressedKeySet()) {
-            if (isPressedOrModifiedTyped(unpressedPreconditionKey, currentlyPressedComboKeys) &&
+            if (!typingModifierKeys.contains(unpressedPreconditionKey) &&
+                isPressedOrModifiedTyped(unpressedPreconditionKey, currentlyPressedComboKeys) &&
                 !combo.keysPressedAfterMoves(Set.of(),
                         matchedKeyMoves).contains(unpressedPreconditionKey))
                 return false;

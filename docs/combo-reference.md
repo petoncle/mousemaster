@@ -436,6 +436,9 @@ All listed keys must **not** be pressed.
 ^{directionkey} +left        no key from directionkey alias may be pressed
 ```
 
+A Shift or AltGr key that types a key of the combo does not count as pressed. On `fr-azerty`,
+Shift and `;` type `.`, so `^{leftshift} +.` completes with them.
+
 ### Pressed precondition: `_{keys}`
 
 Specifies keys that must be pressed. Supports groups separated by `|` (OR logic).

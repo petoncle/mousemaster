@@ -1490,6 +1490,16 @@ class MotionSequenceTest {
         assertEquals(middle(page, 0, 4), harness.target());
     }
 
+    /** On fr-azerty, Shift and é type 2, and Shift and : type /. */
+    @Test
+    void aCountAndASearchTakeTheKeysThatALayoutTypesWithShift() throws IOException {
+        MousemasterHarness harness = openOnLayout("fr-azerty", prose);
+        harness.keys("+leftshift é -leftshift j");
+        assertEquals(middle(prose, 2, 0), harness.target());
+        harness.keys("+leftshift : -leftshift b e s t enter");
+        assertEquals(middle(prose, 1, 11), harness.target());
+    }
+
     @Test
     void rWaitsForTheKeyAfterADeadKey() throws IOException {
         MousemasterHarness harness = openOnLayout("fr-azerty", List.of("La fete est la."));

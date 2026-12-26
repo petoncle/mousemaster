@@ -254,6 +254,20 @@ class KeyAliasCharacterTest {
         assertEquals(List.of(), ranCommands);
     }
 
+    /** On fr-azerty, Shift and ; type the period. On us-qwerty, Shift and . type >. */
+    @Test
+    void anUnpressedPreconditionDoesNotExcludeTheShiftThatTypesTheKey() {
+        load("fr-azerty", "idle-mode.press.middle=^{leftshift rightshift leftctrl} +.");
+        press("leftshift");
+        press(";");
+        assertEquals(PRESS, ranCommands);
+        ranCommands.clear();
+        load("us-qwerty", "idle-mode.press.middle=^{leftshift rightshift leftctrl} +.");
+        press("leftshift");
+        press(".");
+        assertEquals(List.of(), ranCommands);
+    }
+
     @Test
     void anUnpressedPreconditionDoesNotExcludeTheReleasedCharacter() {
         load("us-qwerty", "idle-mode.press.middle=^{questionmark} +b");
