@@ -907,6 +907,7 @@ public class ConfigurationParser {
                                     .map(ModeBuilder::build)
                                     .collect(Collectors.toSet());
         modes.forEach(ConfigurationParser::checkModeSwitchCombos);
+        modes.forEach(ConfigurationParser::checkGridOverlayArea);
         Set<Key> virtualKeys = new HashSet<>(BuiltInVirtualKey.STATIC_KEYS);
         declaredVirtualKeyNames.names()
                                .forEach(name -> virtualKeys.add(keyResolver.resolve(name)));
@@ -1297,6 +1298,41 @@ public class ConfigurationParser {
                 throw new IllegalArgumentException("In " + mode.name() +
                         ", +isleavingmode cannot switch to another mode: " + combo);
         });
+    }
+
+    /** A grid has no text of its own, and the cell of the target would be one of its cells. */
+    private static void checkGridOverlayArea(Mode mode) {
+        Set<Boolean> enabledValues = new HashSet<>(Set.of(mode.hintMesh().enabled()));
+        Set<HintMeshType.HintMeshTypeType> types =
+                new HashSet<>(Set.of(mode.hintMesh().type().type()));
+        Set<AreaSizeSource> areaSizeSources =
+                new HashSet<>(Set.of(mode.hintMesh().type().area().size().source()));
+        for (List<Command> commands : mode.comboMap().commandsByCombo().values()) {
+            for (Command command : commands) {
+                if (!(command instanceof Command.MutateMode mutateMode) ||
+                    !mutateMode.propertyPath().fieldNames().getFirst().equals("hintMesh"))
+                    continue;
+                if (mutateMode.newPropertyValue() instanceof HintMeshType.TypeChange typeChange)
+                    types.add(typeChange.type());
+                else if (mutateMode.newPropertyValue() instanceof AreaSizeSource areaSizeSource)
+                    areaSizeSources.add(areaSizeSource);
+                else if (mutateMode.propertyPath().fieldNames().equals(
+                        List.of("hintMesh", "enabled")))
+                    enabledValues.add((Boolean) mutateMode.newPropertyValue());
+            }
+        }
+        if (!enabledValues.contains(true) ||
+            !types.contains(HintMeshType.HintMeshTypeType.GRID))
+            return;
+        for (AreaSizeSource areaSizeSource : List.of(AreaSizeSource.TARGET_CELL,
+                AreaSizeSource.TARGET_CHARACTER, AreaSizeSource.TARGET_WORD,
+                AreaSizeSource.TARGET_LINE, AreaSizeSource.TARGET_PARAGRAPH,
+                AreaSizeSource.TARGET_BLOCK)) {
+            if (areaSizeSources.contains(areaSizeSource))
+                throw new IllegalArgumentException("Invalid property value in " + mode.name() +
+                        ".overlay.area=" + areaSizeSource.name().toLowerCase().replace('_', '-') +
+                        ": a grid overlay does not have this area");
+        }
     }
 
     private static final Map<String, String> builtInVirtualKeyNameByDeprecatedName = Map.of(

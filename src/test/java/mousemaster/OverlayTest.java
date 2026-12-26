@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OverlayTest {
 
@@ -43,6 +45,28 @@ class OverlayTest {
                 "idle-mode.to.grid-mode=+g",
                 "grid-mode.overlay.area=active-screen | _{300%} -> all-screens")
                 .type().area().size().source());
+    }
+
+    @Test
+    void aGridOverlayDoesNotHaveTheAreasOfTheTarget() {
+        for (String area : List.of("target-cell", "target-character", "target-word",
+                "target-line", "target-paragraph", "target-block")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> overlay("grid-mode", "idle-mode.to.grid-mode=+g",
+                            "grid-mode.overlay.area=" + area));
+            assertTrue(e.getMessage().endsWith("grid-mode.overlay.area=" + area +
+                                               ": a grid overlay does not have this area"),
+                    e.getMessage());
+        }
+        assertThrows(IllegalArgumentException.class, () -> overlay("grid-mode",
+                "idle-mode.to.grid-mode=+g",
+                "grid-mode.overlay.area=active-screen | _{leftshift} -> target-word"));
+        assertThrows(IllegalArgumentException.class, () -> overlay("hint-mode",
+                "idle-mode.to.hint-mode=+g", "hint-mode.overlay.area=target-word",
+                "hint-mode.overlay.type=ui-ocr | _{leftshift} -> grid"));
+        assertEquals(AreaSizeSource.TARGET_WORD, overlay("hint-mode",
+                "idle-mode.to.hint-mode=+g", "hint-mode.overlay.type=ui-ocr",
+                "hint-mode.overlay.area=target-word").type().area().size().source());
     }
 
     @Test
