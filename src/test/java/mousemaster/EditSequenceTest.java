@@ -1070,6 +1070,14 @@ class EditSequenceTest {
         }
     }
 
+    /** As in vim: the count takes the lines after the empty line too. */
+    @Test
+    void aCountBeforeCapitalCOnAnEmptyLineChangesThatManyLines() throws IOException {
+        MousemasterHarness harness = open(List.of("aa xx", "bb yy", "", "cc zz", "dd ww"), 2, 0);
+        harness.keys("3 +leftshift c -leftshift z esc wait-300");
+        assertEquals(List.of("aa xx", "bb yy", "z"), harness.appLines());
+    }
+
     @Test
     void aConversionOfAnEmptyLineDoesNothing() throws IOException {
         List<String> gapLines = List.of("aa xx", "bb yy", "", "cc zz", "dd ww");
