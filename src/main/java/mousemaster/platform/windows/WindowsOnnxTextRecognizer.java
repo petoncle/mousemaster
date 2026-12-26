@@ -16,6 +16,7 @@ import mousemaster.platform.TextRecognizer;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -47,9 +48,8 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
     public static TextRecognizer textRecognizer() {
         if (!OnnxModel.vectorApiCompiled) {
             Path libraryPath = MousemasterApplication.extractPath(libraryResourcePath);
-            try (InputStream stream = MousemasterApplication.resourceStream(libraryResourcePath)) {
-                if (!Files.exists(libraryPath) ||
-                    !Arrays.equals(Files.readAllBytes(libraryPath), stream.readAllBytes()))
+            try {
+                if (!Files.exists(libraryPath) || !isLibrary(libraryPath))
                     MousemasterApplication.extractResource(libraryResourcePath, libraryPath);
             }
             catch (IOException e) {
@@ -63,6 +63,14 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
                 return new WindowsOnnxTextRecognizer(dll, isolate.getValue(), thread.getValue());
         }
         return new OnnxTextRecognizer(MousemasterApplication::resourceStream);
+    }
+
+    /** Files.readAllBytes would keep a native buffer of the size of the file for this thread. */
+    private static boolean isLibrary(Path path) throws IOException {
+        try (InputStream file = new FileInputStream(path.toFile());
+             InputStream library = MousemasterApplication.resourceStream(libraryResourcePath)) {
+            return Arrays.equals(file.readAllBytes(), library.readAllBytes());
+        }
     }
 
     interface OnnxTextRecognizerDll extends com.sun.jna.Library {
