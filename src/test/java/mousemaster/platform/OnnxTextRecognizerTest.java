@@ -318,6 +318,15 @@ class OnnxTextRecognizerTest {
                 "(2021)", "Fig", "14", "Olive"), words("dotted-border", 2, OcrEngine.FAST));
     }
 
+    /** Verdana at 300%, read at half size: the FAST model is surer of an o than the ACCURATE model
+     *  is of the 0. */
+    @Test
+    void aLoneZeroIsNotReadAsALetter() throws IOException {
+        assertEquals(List.of("Kiwi", "Melon", "Plum", "Pear", "Lemon", "Fig", "0", "0", "412",
+                "275", "Olive", "Grape", "Lime", "0", "96"),
+                words("zero-counts", 2, OcrEngine.FAST));
+    }
+
     /** A ring, a chevron or a dot in the text color a few pixels after a word. */
     @Test
     void anIconAfterAWordIsNoLetterOfIt() throws IOException {

@@ -111,6 +111,9 @@ public class OnnxTextRecognizer implements TextRecognizer {
             "HНΗ", "IІΙ", "JЈ", "KКΚ", "MМΜ", "NΝ", "OОΟ", "PРΡ", "SЅ", "TТΤ", "XХΧ", "YУΥ", "ZΖ",
             "ГΓ", "ПΠ", "ФΦ", "aа", "cс", "eе", "iі", "jј", "oоο", "pрρ", "sѕ", "vν", "xх", "yу",
             "3З");
+    /** The FAST model reads a lone 0 of some fonts as one of these letters, and the ACCURATE
+     *  model does not. */
+    private static final List<String> zeroLookAlikeLetters = List.of("o", "ο");
     /** Latin letters and the Cyrillic letters that look like them in their Bulgarian or italic
      *  forms. */
     private static final List<String> variantFormLookAlikeGroups = List.of("gд", "mт", "nп", "uи");
@@ -760,7 +763,8 @@ public class OnnxTextRecognizer implements TextRecognizer {
         if (lineText.scriptGroup() == ScriptGroup.LATIN_CYRILLIC) {
             LineText accurateLineText = readLine(capture, line, pixels,
                     ScriptGroup.LATIN_CYRILLIC, OcrEngine.ACCURATE, arrayPool, lineTextByKey);
-            if (accurateLineText.confidence() > surerLineText.confidence())
+            if (accurateLineText.confidence() > surerLineText.confidence() ||
+                zeroLookAlikeLetters.contains(String.join("", surerLineText.text())))
                 surerLineText = accurateLineText;
         }
         if (!koreanCapture || surerLineText.scriptGroup() != ScriptGroup.KOREAN)
