@@ -9212,6 +9212,13 @@
     {
       "type": {
         "proxy": [
+          "mousemaster.platform.windows.WindowsMessagePump$MessageUser32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
           "mousemaster.platform.windows.WindowsOnnxTextRecognizer$OnnxTextRecognizerDll"
         ]
       }

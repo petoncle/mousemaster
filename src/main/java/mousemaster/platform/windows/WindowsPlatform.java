@@ -70,7 +70,7 @@ public class WindowsPlatform implements Platform {
     private WinUser.LowLevelMouseProc mouseHookCallback;
     private WinUser.LowLevelKeyboardProc keyboardHookCallback;
     private WinNT.HANDLE singleInstanceMutex;
-    private final WinUser.MSG msg = new WinUser.MSG();
+    private final WindowsMessagePump messagePump = new WindowsMessagePump();
     private double enforceWindowsTopmostTimer;
     private boolean mustEatNextReleaseOfRightalt;
     private boolean altgrLeftctrlPressEaten;
@@ -136,12 +136,8 @@ public class WindowsPlatform implements Platform {
 
     @Override
     public void pumpEvents() {
-        while (User32.INSTANCE.PeekMessage(msg, null, 0, 0, ExtendedUser32.PM_REMOVE)) {
-            User32.INSTANCE.TranslateMessage(msg);
-            User32.INSTANCE.DispatchMessage(msg);
-        }
+        messagePump.pump();
     }
-
 
     @Override
     public void sleep() throws InterruptedException {

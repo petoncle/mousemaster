@@ -5,7 +5,7 @@ import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.platform.win32.WinNT;
-import com.sun.jna.platform.win32.WinUser;
+import com.sun.jna.ptr.PointerByReference;
 import mousemaster.*;
 import mousemaster.Color.LastSelectedHintColors;
 import mousemaster.renderer.IndicatorRenderer;
@@ -72,6 +72,8 @@ final class WindowsIndicatorLoop {
     private final Thread thread = new Thread(this::run, "indicator");
     private final WinNT.HANDLE requestEvent =
             Kernel32.INSTANCE.CreateEvent(null, false, false, null);
+    private final PointerByReference requestEventReference =
+            new PointerByReference(requestEvent.getPointer());
     private volatile IndicatorDraw latestIndicatorDraw;
     private volatile WinDef.POINT latestMousePosition;
     private volatile boolean topmostRequested;
@@ -163,14 +165,11 @@ final class WindowsIndicatorLoop {
         createIndicatorWindow(groupWindows(false, 0), true);
         logger.debug("Pre-warmed the indicator window in " +
                      (long) ((System.nanoTime() - before) / 1e6) + "ms");
-        WinUser.MSG message = new WinUser.MSG();
+        WindowsMessagePump messagePump = new WindowsMessagePump();
         long drawnFrameTime = 0;
         long nextFrameTime = 0;
         while (true) {
-            while (User32.INSTANCE.PeekMessage(message, null, 0, 0, ExtendedUser32.PM_REMOVE)) {
-                User32.INSTANCE.TranslateMessage(message);
-                User32.INSTANCE.DispatchMessage(message);
-            }
+            messagePump.pump();
             IndicatorDraw indicatorDraw = latestIndicatorDraw;
             if (topmostRequested) {
                 topmostRequested = false;
@@ -194,7 +193,7 @@ final class WindowsIndicatorLoop {
                     Math.ceilDiv(nextFrameTime - System.nanoTime(),
                             TimeUnit.MILLISECONDS.toNanos(1))) : WinBase.INFINITE;
             ExtendedUser32.INSTANCE.MsgWaitForMultipleObjects(1,
-                    new WinNT.HANDLE[] {requestEvent}, false, timeout, ExtendedUser32.QS_ALLINPUT);
+                    requestEventReference, false, timeout, ExtendedUser32.QS_ALLINPUT);
         }
     }
 

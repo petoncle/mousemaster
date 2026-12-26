@@ -720,11 +720,14 @@ public class WindowsMouseController implements MouseController {
 
     /** Null while another desktop has the input. */
     public WinDef.POINT tryFindMousePosition() {
-        WinDef.POINT mousePosition = new WinDef.POINT();
-        boolean getCursorPosResult = User32.INSTANCE.GetCursorPos(mousePosition);
-        if (!getCursorPosResult)
+        int[] position = new int[2];
+        if (!ExtendedUser32.INSTANCE.GetCursorPos(position))
             return null;
-        lastMousePosition = new WinDef.POINT(mousePosition.x, mousePosition.y);
+        WinDef.POINT mousePosition = lastMousePosition;
+        if (mousePosition.x != position[0] || mousePosition.y != position[1]) {
+            mousePosition = new WinDef.POINT(position[0], position[1]);
+            lastMousePosition = mousePosition;
+        }
         return mousePosition;
     }
 
@@ -788,6 +791,8 @@ public class WindowsMouseController implements MouseController {
     }
 
     private final Map<Pointer, Point> centerByCursorHandle = new ConcurrentHashMap<>();
+    private final ThreadLocal<ExtendedUser32.CURSORINFO> cursorInfos =
+            ThreadLocal.withInitial(ExtendedUser32.CURSORINFO::new);
 
     /**
      * Returns the visual center of the current cursor relative to its hotspot,
@@ -795,7 +800,9 @@ public class WindowsMouseController implements MouseController {
      * Results are cached per cursor handle.
      */
     Point cursorVisualCenter() {
-        ExtendedUser32.CURSORINFO cursorInfo = new ExtendedUser32.CURSORINFO();
+        ExtendedUser32.CURSORINFO cursorInfo = cursorInfos.get();
+        // GetCursorInfo sets it to 0, and fails with 0.
+        cursorInfo.cbSize = cursorInfo.size();
         if (!ExtendedUser32.INSTANCE.GetCursorInfo(cursorInfo) ||
             cursorInfo.hCursor == null)
             return new Point(0, 0);
