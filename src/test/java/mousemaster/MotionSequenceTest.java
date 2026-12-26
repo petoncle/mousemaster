@@ -879,6 +879,8 @@ class MotionSequenceTest {
         harness.keys("3 esc j");
         assertEquals("vim-mode", harness.modeName());
         assertEquals(middle(prose, 1, 4), harness.target());
+        harness.keys("2 g esc j");
+        assertEquals(middle(prose, 2, 4), harness.target());
     }
 
     @Test
