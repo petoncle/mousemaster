@@ -1905,7 +1905,7 @@ class EditSequenceTest {
     void ctrlNInAVisualModeSearchesTheSelection() throws IOException {
         MousemasterHarness harness = open(List.of("xa b1", "a b2", "a b3"), 0, 1);
         harness.keys("v l l +leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
-                     + "c Z esc wait-6000");
+                     + "c +leftshift z -leftshift esc wait-6000");
         assertEquals(List.of("xZ1", "Z2", "Z3"), harness.appLines());
     }
 
@@ -1914,7 +1914,7 @@ class EditSequenceTest {
         MousemasterHarness harness =
                 open(List.of("foo a", "foo b", "bar c", "bar d"), 0, 1);
         harness.keys("q a +leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
-                     + "c X esc wait-6000 q");
+                     + "c +leftshift x -leftshift esc wait-6000 q");
         assertEquals(List.of("X a", "X b", "bar c", "bar d"), harness.appLines());
         harness.keys("+leftshift g -leftshift k +leftshift 2 -leftshift a wait-8000");
         assertEquals(List.of("X a", "X b", "X c", "X d"), harness.appLines());
@@ -2261,6 +2261,14 @@ class EditSequenceTest {
         assertEquals("<table cellpadding=3><tr><td>cf</table>", statusText(harness));
     }
 
+    /** On fr-azerty, Shift and & type 1. */
+    @Test
+    void aDigitThatALayoutTypesWithShiftWritesOneDigitInTheLineOfColon() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4, "forced-active-keyboard-layout=fr-azerty");
+        harness.keys(": +leftshift & -leftshift");
+        assertEquals("1", harness.fieldText());
+    }
+
     /** On US-International (00020409), ' is a dead key. */
     @Test
     void aDeadKeyWaitsOnlyInAPatternOrAReplacementOfTheLineOfColon() throws IOException {
@@ -2271,6 +2279,16 @@ class EditSequenceTest {
         assertEquals("á", harness.fieldText());
         harness.keys("/ x / ' g");
         assertEquals("g", harness.fieldText());
+    }
+
+    /** On fr-azerty, Shift and é type 2, and the dead key ^ then e type ê. */
+    @Test
+    void rReplacesWithTheCharacterThatTheLayoutTypes() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4, "forced-active-keyboard-layout=fr-azerty");
+        harness.keys("r +leftshift é -leftshift wait-300");
+        assertEquals("The 2uick brown fox", harness.appLines().getFirst());
+        harness.keys("r ^ e wait-300");
+        assertEquals("The êuick brown fox", harness.appLines().getFirst());
     }
 
     @Test

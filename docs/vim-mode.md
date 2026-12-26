@@ -32,6 +32,7 @@ Try copying a word from this sentence.
 
 Press `y`, `i`, `w` in order for `yiw`. Hold keys together for `Ctrl+D`.
 Use **left Ctrl** for Ctrl commands. Capitals mean Shift. Numpad digits and Enter also work.
+Each key is the character that your keyboard layout types: on `fr-azerty`, Shift and `é` are `2`.
 
 | Task | Keys |
 |---|---|

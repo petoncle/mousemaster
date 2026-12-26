@@ -1500,6 +1500,55 @@ class MotionSequenceTest {
         assertEquals(middle(prose, 1, 11), harness.target());
     }
 
+    /** On fr-azerty, Shift and ( type 5. */
+    @Test
+    void aDigitThatALayoutTypesWithShiftDoesNotRunTheCommandOfItsKey() throws IOException {
+        MousemasterHarness harness = openOnLayout("fr-azerty", prose);
+        harness.keys("+leftshift ( -leftshift l");
+        assertEquals(middle(prose, 0, 5), harness.target());
+    }
+
+    /** On fr-azerty, Shift and & type 1, and Shift and é type 2. */
+    @Test
+    void twoDigitsThatALayoutTypesWithShiftMakeOneCount() throws IOException {
+        MousemasterHarness harness = openOnLayout("fr-azerty", prose);
+        harness.keys("+leftshift & -leftshift +leftshift é -leftshift l");
+        assertEquals(middle(prose, 0, 12), harness.target());
+    }
+
+    /** On fr-azerty, AltGr and _ type a backslash, and AltGr and ( type [. */
+    @Test
+    void aKeyThatALayoutTypesWithAltGrDoesNotRunTheCommandOfItsKey() throws IOException {
+        MousemasterHarness harness = open("forced-active-keyboard-layout=fr-azerty", code, 0, 13);
+        harness.keys("+rightalt _ -rightalt");
+        assertEquals(middle(code, 0, 13), harness.target());
+        harness.keys("+rightalt ( -rightalt (");
+        assertEquals(middle(code, 0, 11), harness.target());
+    }
+
+    /** On de-qwertz, Shift and # type the quote. */
+    @Test
+    void theQuoteThatALayoutTypesWithShiftDoesNotSearch() throws IOException {
+        MousemasterHarness harness = open("forced-active-keyboard-layout=de-qwertz", prose, 1, 29);
+        harness.keys("+leftshift # -leftshift");
+        assertEquals(middle(prose, 1, 29), harness.target());
+        assertEquals("<table cellpadding=3><tr><td>'</table>", statusText(harness));
+    }
+
+    /** On fr-azerty, ^ and ¨ (Shift and ^) are dead keys, and AltGr and é are the dead key ~. */
+    @Test
+    void aDeadKeyDoesNotWaitWhereAKeyIsACommand() throws IOException {
+        MousemasterHarness harness = open("forced-active-keyboard-layout=fr-azerty", prose, 0, 4);
+        harness.keys("^");
+        assertEquals(middle(prose, 0, 0), harness.target());
+        harness.keys("d");
+        assertEquals("<table cellpadding=3><tr><td>d</table>", statusText(harness));
+        harness.keys("esc +leftshift ^ -leftshift d");
+        assertEquals("<table cellpadding=3><tr><td>d</table>", statusText(harness));
+        harness.keys("esc g +rightalt é -rightalt");
+        assertEquals("<table cellpadding=3><tr><td>g~</table>", statusText(harness));
+    }
+
     @Test
     void rWaitsForTheKeyAfterADeadKey() throws IOException {
         MousemasterHarness harness = openOnLayout("fr-azerty", List.of("La fete est la."));

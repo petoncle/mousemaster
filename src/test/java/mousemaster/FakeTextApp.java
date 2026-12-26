@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -41,14 +42,19 @@ class FakeTextApp {
     /** The lines before each change, the last change first. */
     private final Deque<List<String>> linesBeforeChanges = new ArrayDeque<>();
     private final Set<Key> pressedModifierKeys = new HashSet<>();
+    private final KeyboardLayout keyboardLayout;
+    /** Null while no dead key waits. */
+    private Map<String, String> waitingDeadKeyTable;
+    private String waitingDeadKeyAccent;
     private Caret caret = new Caret(0, 0);
     /** Null without a selection. */
     private Caret selectionOtherEnd;
     private Caret pressCaret;
 
-    FakeTextApp(List<String> lines) {
+    FakeTextApp(List<String> lines, KeyboardLayout keyboardLayout) {
         for (String line : lines)
             this.lines.add(new StringBuilder(line));
+        this.keyboardLayout = keyboardLayout;
     }
 
     List<String> lines() {
@@ -213,15 +219,29 @@ class FakeTextApp {
             breakLine(lines.get(caret.lineIndex).substring(0, caret.column)
                            .replaceAll("\\S.*", ""));
         }
-        else if (!pressed(Key.leftctrl, Key.rightctrl, Key.leftwin, Key.rightwin) &&
-                 (key.equals(Key.space) || key.name().length() == 1)) {
-            deleteSelection();
-            String character = key.equals(Key.space) ? " " : key.name();
-            lines.get(caret.lineIndex)
-                 .insert(caret.column, shift ? character.toUpperCase() : character);
-            caret = new Caret(caret.lineIndex, caret.column + 1);
-        }
+        else
+            type(key);
         return copiedText;
+    }
+
+    private void type(Key key) {
+        String text = keyboardLayout.typedText(key, pressedModifierKeys, false);
+        if (text == null)
+            return;
+        Map<String, String> deadKeyTable =
+                keyboardLayout.deadKeyTable(key, pressedModifierKeys, false);
+        if (waitingDeadKeyTable != null) {
+            text = waitingDeadKeyTable.getOrDefault(text, waitingDeadKeyAccent + text);
+            waitingDeadKeyTable = null;
+        }
+        else if (deadKeyTable != null) {
+            waitingDeadKeyTable = deadKeyTable;
+            waitingDeadKeyAccent = text;
+            return;
+        }
+        deleteSelection();
+        lines.get(caret.lineIndex).insert(caret.column, text);
+        caret = new Caret(caret.lineIndex, caret.column + text.length());
     }
 
     private void moveCaret(Caret newCaret, boolean shift) {

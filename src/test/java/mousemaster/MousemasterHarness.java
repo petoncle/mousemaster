@@ -233,7 +233,7 @@ class MousemasterHarness {
      * cut and its copy write the clipboard as another app does.
      */
     void showApp(List<String> lines) {
-        app = new FakeTextApp(lines);
+        app = new FakeTextApp(lines, (KeyboardLayout) field(mousemaster, "activeKeyboardLayout"));
         setBlocks(List.of(app.block()));
     }
 
