@@ -408,6 +408,15 @@ class RecordingWaitTest {
         assertEquals(List.of(), harness.appKeyPresses());
     }
 
+    /** The second +f23 is a repeat of the OS: f23 is still down. */
+    @Test
+    void aRepeatOfTheKeyThatAsksForAPlayDoesNotStopIt() throws IOException {
+        MousemasterHarness harness = open("macro-register.text=b");
+        harness.keys("f20 +f23 wait-500 +f23 wait-100 -f23 wait-500");
+        assertEquals(List.of(Key.ofName("b")), harness.appKeyPresses());
+        assertFalse(harness.pressedKeys().contains(Key.ofName("f23")));
+    }
+
     @Test
     void aKeyThatAPlaySendsWaitsWhileAMacroSettles() throws IOException {
         MousemasterHarness harness = open("macro-register.text=f15 x",

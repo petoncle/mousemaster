@@ -336,7 +336,8 @@ public class KeyboardManager implements ClipboardListener {
             }
             return true;
         }
-        if (!keyEvent.isPress() || !registerPlayRunning() && pendingRegisterPlay == null)
+        if (!keyEvent.isPress() || osAutoRepeat(keyEvent) ||
+            !registerPlayRunning() && pendingRegisterPlay == null)
             return false;
         keysThatStoppedARegisterPlay.add(keyEvent.key());
         pendingRegisterPlay = null;
@@ -604,6 +605,11 @@ public class KeyboardManager implements ClipboardListener {
         }
     }
 
+    /** The OS repeats a held key as presses: a repeat is not a new press. */
+    private boolean osAutoRepeat(KeyEvent keyEvent) {
+        return keyEvent.isPress() && currentlyPressedKeys.containsKey(keyEvent.key());
+    }
+
     /** Returns whether the key event is eaten. The repeats and the waits that end before the
      *  key run first. */
     private boolean processKeyEvent(KeyEvent keyEvent) {
@@ -611,8 +617,7 @@ public class KeyboardManager implements ClipboardListener {
             keyRepeat.update();
             updateCombosAtWaitEnds();
             updateCombos(0);
-            boolean osAutoRepeat = keyEvent.isPress() &&
-                                   currentlyPressedKeys.containsKey(keyEvent.key());
+            boolean osAutoRepeat = osAutoRepeat(keyEvent);
             lastOsAutoRepeat = osAutoRepeat ? keyEvent : null;
             handlingKeyEvent = true;
             boolean eaten = singleKeyEvent(keyEvent);
