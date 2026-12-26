@@ -2550,7 +2550,9 @@ repeat rate of the OS.
 The combos get a `#key` or `~key` move as a key of the keyboard, and the OS gets it when no combo
 eats it. It waits as a key of the keyboard does: while the hints build, while
 `buffer-key-events-until-scan` holds the keys and while a command waits for a smooth jump. A
-virtual key does not wait, and the OS never gets it.
+virtual key does not wait, and the OS never gets it. When a key of the macro starts a jump, the
+key after it keeps the time at which it was due, as a key that you type during a jump keeps its
+time: `a-40` stays a 40 ms tap for `+a-0-200 -a`.
 
 A command of the output runs as the same command of a combo runs, in the mode that is current when
 the macro reaches it. A command that reads the key, as `select` does, gets the key that completed

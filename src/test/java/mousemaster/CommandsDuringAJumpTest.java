@@ -414,4 +414,25 @@ class CommandsDuringAJumpTest {
         assertEquals(List.of("pressLeft", "releaseLeft"), osMoves);
     }
 
+    /** The release of the tap waits for the jump that its press starts, and keeps its time. */
+    @Test
+    void aTapOfAMacroThatStartsAJumpIsAClick() throws IOException {
+        start("""
+                idle-mode.to.hint-mode=+h
+                hint-mode.mouse.smooth-jump-velocity=1000
+                hint-mode.overlay.selection-keys=a b c d
+                hint-mode.overlay.grid-cell-sizing=fit
+                hint-mode.overlay.grid-max-row-count=2
+                hint-mode.overlay.grid-max-column-count=2
+                hint-mode.press.left=+a
+                hint-mode.release.left=+a-0-200 -a
+                hint-mode.macro.clicka=+w -> a
+                """);
+        tap("h");
+        tap("w");
+        assertTrue(mouseManager.jumping());
+        tickUntilTheMacrosEnd();
+        assertEquals(List.of("pressLeft", "releaseLeft"), osMoves);
+    }
+
 }

@@ -88,6 +88,11 @@ public class MacroPlayer {
          * Windows 11 can do the Backspace first.
          */
         private List<ResolvedMacroMove> waitingMoves = List.of();
+        private Instant waitingMovesTime;
+        /** A key of the macro started the jump that the commands wait for. */
+        private boolean jumpStartedByKey;
+        /** How long that jump stopped the current wait. */
+        private Duration keyJumpPause = Duration.ZERO;
         /** The moves after a command wait for its scrolls and its scans to end. */
         private boolean waitingForCommands;
         private final Set<Key> mousemasterPressedKeys = new HashSet<>();
@@ -116,6 +121,7 @@ public class MacroPlayer {
         private void startWait(Instant time) {
             waitEndTime = time.plus(currentParallel().maxDuration());
             waitCheckTime = time;
+            keyJumpPause = Duration.ZERO;
         }
     }
 
@@ -529,6 +535,7 @@ public class MacroPlayer {
             startedMacros.add(macroSendingToOs);
         boolean macroSendingToOsPlayed = false;
         for (SubmittedMacro submittedMacro : startedMacros) {
+            Instant time = waitingMovesTime(submittedMacro);
             if (submittedMacro.waitingForCommands) {
                 if (commandsRunning())
                     continue;
@@ -541,7 +548,7 @@ public class MacroPlayer {
             else if (submittedMacro.waitingMoves.isEmpty() ||
                      !isMousemasterKeyMove(submittedMacro.waitingMoves.getFirst()))
                 continue;
-            playMoves(submittedMacro, submittedMacro.waitingMoves, clock.now());
+            playMoves(submittedMacro, submittedMacro.waitingMoves, time);
             submittedMacro.startWait(clock.now());
             macroSendingToOsPlayed |= submittedMacro == macroSendingToOs;
         }
@@ -573,17 +580,27 @@ public class MacroPlayer {
                !comboWatcher.isVirtualKey(keyMove.key());
     }
 
+    /** The moves that waited for the jump of a key of their macro keep the time they were due. */
+    private Instant waitingMovesTime(SubmittedMacro submittedMacro) {
+        return submittedMacro.jumpStartedByKey && !submittedMacro.waitingForCommands ?
+                submittedMacro.waitingMovesTime : clock.now();
+    }
+
     private boolean advance(SubmittedMacro submittedMacro, boolean playElapsedParallels) {
         if (comboWatcher.waitingForJump() || submittedMacro.waitingForCommands) {
             // The wait does not count while the macro waits for a jump or for its commands.
-            submittedMacro.waitEndTime = submittedMacro.waitEndTime.plus(
-                    Duration.between(submittedMacro.waitCheckTime, clock.now()));
+            Duration pause = Duration.between(submittedMacro.waitCheckTime, clock.now());
+            submittedMacro.waitEndTime = submittedMacro.waitEndTime.plus(pause);
+            if (submittedMacro.jumpStartedByKey && !submittedMacro.waitingForCommands)
+                submittedMacro.keyJumpPause = submittedMacro.keyJumpPause.plus(pause);
             submittedMacro.waitCheckTime = clock.now();
             return true;
         }
         submittedMacro.waitCheckTime = clock.now();
+        Instant waitingMovesTime = waitingMovesTime(submittedMacro);
+        submittedMacro.jumpStartedByKey = false;
         if (!submittedMacro.waitingMoves.isEmpty()) {
-            playMoves(submittedMacro, submittedMacro.waitingMoves, clock.now());
+            playMoves(submittedMacro, submittedMacro.waitingMoves, waitingMovesTime);
             // The wait of the parallel starts after its last move.
             submittedMacro.startWait(clock.now());
             return !stopped(submittedMacro);
@@ -642,13 +659,17 @@ public class MacroPlayer {
             ResolvedMacroParallel parallel = submittedMacro.currentParallel();
             submittedMacro.screenSettle = null;
             Instant parallelTime = playElapsedParallels ? submittedMacro.waitEndTime : clock.now();
+            // After a wait that the jump of a key of the macro stopped, the moves keep the time
+            // they were due, as the keys that you type during a jump keep theirs.
+            Instant movesTime = submittedMacro.keyJumpPause.isPositive() ?
+                    submittedMacro.waitEndTime.minus(submittedMacro.keyJumpPause) : parallelTime;
             submittedMacro.startWait(parallelTime);
             logger.debug("Playing macro parallel: " + parallel);
             List<ResolvedMacroMove> moves = expandTypedKeyMoves(parallel.moves());
             List<ResolvedMacroParallel> parallels = submittedMacro.macro.output().parallels();
             if (submittedMacro.currentIndex == 0 && settlesAfterMoves(parallels, 0))
                 startFirstSettleCapture(submittedMacro);
-            playMoves(submittedMacro, moves, parallelTime);
+            playMoves(submittedMacro, moves, movesTime);
             if (stopped(submittedMacro)) {
                 parallelLeft = false;
                 break;
@@ -751,6 +772,7 @@ public class MacroPlayer {
     private void playMoves(SubmittedMacro submittedMacro, List<ResolvedMacroMove> moves,
                            Instant time) {
         submittedMacro.waitingMoves = List.of();
+        submittedMacro.waitingMovesTime = time;
         // A tap that replaces a press goes in one SendInput.
         List<ResolvedMacroMove> osMoves = new ArrayList<>();
         boolean osMovesSent = false;
@@ -878,6 +900,8 @@ public class MacroPlayer {
                                         new ReleaseKeyEvent(time, keyMove.key()), submittedMacro);
                             return;
                         }
+                        if (isMousemasterKeyMove(move) && comboWatcher.waitingForJump())
+                            submittedMacro.jumpStartedByKey = true;
                         if (keyMove.press())
                             submittedMacro.mousemasterPressedKeys.add(keyMove.key());
                         else

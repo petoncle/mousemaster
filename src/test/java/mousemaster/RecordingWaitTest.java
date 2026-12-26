@@ -151,6 +151,28 @@ class RecordingWaitTest {
         assertEquals(distance, harness.mouse().y());
     }
 
+    /** The jump to the hint takes 550 ms, a comes up 48 ms after its press, and the click leads
+     *  to after-mode 300 ms after the jump. The play starts at the same mouse position: the
+     *  harness reports a mouse move at the end of an update. */
+    @Test
+    void aPlayOfAHintClickClicksAndGoesOnInTheModeAfterTheClick() throws IOException {
+        MousemasterHarness harness = open("test-mode.to.pick-mode=+h",
+                "pick-mode.mouse.smooth-jump-velocity=1000",
+                "pick-mode.overlay.selection-keys=a b c d",
+                "pick-mode.overlay.grid-cell-sizing=fit",
+                "pick-mode.overlay.grid-max-row-count=2",
+                "pick-mode.overlay.grid-max-column-count=2",
+                "pick-mode.press.left=+a", "pick-mode.release.left=+a-0-200 -a",
+                "pick-mode.to.after-mode=-isleftmousepressed wait-300",
+                "after-mode.macro.typex=+b -> +x -x", "after-mode.to.test-mode=+f20");
+        harness.keys("f20 f21 h +a wait-32 -a wait-1500 b f20 f22");
+        harness.moveMouse(960, 540);
+        harness.keys("wait-16 f23 wait-3000");
+        assertEquals(2, harness.leftReleaseCount(), recordingText(harness));
+        assertEquals(List.of(Key.ofName("x"), Key.ofName("x")), harness.appKeyPresses(),
+                recordingText(harness));
+    }
+
     /** l is released 5 ms after its move starts. The recording turns every millisecond, and the
      *  play every 16 ms. */
     @Test
