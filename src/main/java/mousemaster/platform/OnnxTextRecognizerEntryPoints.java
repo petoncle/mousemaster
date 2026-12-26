@@ -24,11 +24,14 @@ import java.io.PrintStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -38,13 +41,16 @@ import java.util.function.BooleanSupplier;
  * add_resource on the thread of the request.
  * read_blocks gives a result, which copy_result copies: 1 then its output, or 0 then the stack
  * trace of its exception. The result holds the stack trace because an exception cannot leave the
- * library. copy_result then starts a full collection on another thread: the caller does not wait
+ * library. A full collection runs on another thread after each result: the caller does not wait
  * for it.
  */
 public class OnnxTextRecognizerEntryPoints {
 
     private static final Map<String, byte[]> resourceByPath = new ConcurrentHashMap<>();
     private static ResourceRequest resourceRequest;
+    private static final Duration heapShrinkDelay = Duration.ofSeconds(30);
+    private static final Semaphore copiedResults = new Semaphore(0);
+    private static Thread collectionThread;
     private static final OnnxTextRecognizer recognizer = new OnnxTextRecognizer(resourcePath -> {
         try (CTypeConversion.CCharPointerHolder path = CTypeConversion.toCString(resourcePath)) {
             resourceRequest.invoke(CurrentIsolate.getCurrentThread(), path.get());
@@ -148,7 +154,28 @@ public class OnnxTextRecognizerEntryPoints {
         byte[] bytes = ObjectHandles.getGlobal().get(result);
         ObjectHandles.getGlobal().destroy(result);
         CTypeConversion.asByteBuffer(buffer, bytes.length).put(bytes);
-        Thread.ofPlatform().start(System::gc);
+        if (collectionThread == null)
+            collectionThread = Thread.ofPlatform().daemon().start(
+                    OnnxTextRecognizerEntryPoints::collectAfterResults);
+        copiedResults.release();
+    }
+
+    /** Shrinks the heap when no result follows for a while. */
+    private static void collectAfterResults() {
+        try {
+            while (true) {
+                copiedResults.acquire();
+                do {
+                    copiedResults.drainPermits();
+                    System.gc();
+                } while (copiedResults.tryAcquire(heapShrinkDelay.toMillis(),
+                        TimeUnit.MILLISECONDS));
+                NativeImageHeap.shrink();
+            }
+        }
+        catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
 }
