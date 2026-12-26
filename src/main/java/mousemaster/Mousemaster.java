@@ -30,6 +30,7 @@ public class Mousemaster {
     private List<String> configurationProperties;
     private KeyboardLayout activeKeyboardLayout;
     private KeyboardLayout forcedActiveKeyboardLayout;
+    private final HeapShrinker heapShrinker;
     private final boolean preWarmHints;
     private final boolean keyRegurgitationEnabled;
     private boolean logToFileEnabledByConfiguration;
@@ -41,6 +42,7 @@ public class Mousemaster {
         this.configurationPath = configurationPath;
         this.platform = platform;
         clock = new KeyEventClock(platform.clock());
+        heapShrinker = new HeapShrinker(clock);
         this.preWarmHints = preWarmHints;
         this.keyRegurgitationEnabled = keyRegurgitationEnabled;
         this.activeKeyboardLayout = platform.activeKeyboardLayout();
@@ -139,6 +141,7 @@ public class Mousemaster {
                              "zoomManagerDuration = " + zoomManagerDuration + "ms, " +
                              "macroPlayerDuration = " + macroPlayerDuration + "ms");
             }
+            heapShrinker.update(indicatorManager.animating());
             platform.sleep();
         }
     }
@@ -283,7 +286,7 @@ public class Mousemaster {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager, keyRegurgitator,
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, platform.keyboard(),
                         clock),
-                clock);
+                heapShrinker, clock);
         macroPlayer = new MacroPlayer(clock, comboWatcher, hintManager, keyboardManager,
                 platform.keyboard(), keyRedactor, configuration.activeKeyboardLayout());
         keyboardManager.setMacroPlayer(macroPlayer);
@@ -325,7 +328,7 @@ public class Mousemaster {
                 zoomManager,
                 indicatorManager,
                 hintManager,
-                List.of(mouseManager, hintManager, screenManager, zoomManager),
+                List.of(mouseManager, hintManager, screenManager, zoomManager, heapShrinker),
                 activeKeyboardLayout);
         if (preWarmHints)
             hintManager.preWarmHintMeshes(configuration.modeMap());

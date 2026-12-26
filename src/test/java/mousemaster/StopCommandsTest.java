@@ -91,7 +91,7 @@ class StopCommandsTest {
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
-                clock);
+                new HeapShrinker(clock), clock);
         macroPlayer = new MacroPlayer(() -> now, comboWatcher, hintManager,
                 keyboardManager, keyboard,
                 keyRedactor, configuration.activeKeyboardLayout());
