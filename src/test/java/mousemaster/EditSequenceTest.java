@@ -2262,6 +2262,15 @@ class EditSequenceTest {
     }
 
     @Test
+    void theStatusShowsTheKeysOfAFormatThatWaits() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("g q");
+        assertEquals("<table cellpadding=3><tr><td>gq</table>", statusText(harness));
+        harness.keys("esc g w 2 i");
+        assertEquals("<table cellpadding=3><tr><td>gw2i</table>", statusText(harness));
+    }
+
+    @Test
     void dTakesTheMotionsThatSearch() throws IOException {
         assertEquals("The own fox", edited(lines, 0, 4, "d t o"));
         assertEquals("The wn fox", edited(lines, 0, 4, "d f o"));

@@ -639,8 +639,8 @@ class MotionSequenceTest {
                 harness.ranCommands());
         harness = open(prose, 0, 4);
         harness.keys("g c wait-64");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressLeft(),
-                        new ReleaseLeft()),
+        assertEquals(List.of(new ClearField(), new MoveTargetToCellCenter(), new MoveToTarget(),
+                        new PressLeft(), new ReleaseLeft()),
                 harness.ranCommands());
     }
 
@@ -797,13 +797,13 @@ class MotionSequenceTest {
     void gThenRAndGThenMClickWithTheRightAndTheMiddleButton() throws IOException {
         MousemasterHarness harness = open(prose, 0, 4);
         harness.keys("g r");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressRight(),
-                        new ReleaseRight()),
+        assertEquals(List.of(new ClearField(), new MoveTargetToCellCenter(), new MoveToTarget(),
+                        new PressRight(), new ReleaseRight()),
                 harness.ranCommands());
         harness = open(prose, 0, 4);
         harness.keys("g m");
-        assertEquals(List.of(new MoveTargetToCellCenter(), new MoveToTarget(), new PressMiddle(),
-                        new ReleaseMiddle()),
+        assertEquals(List.of(new ClearField(), new MoveTargetToCellCenter(), new MoveToTarget(),
+                        new PressMiddle(), new ReleaseMiddle()),
                 harness.ranCommands());
     }
 
