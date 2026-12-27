@@ -156,19 +156,9 @@ public class MousemasterApplication {
         startWithCurrentPattern(encoder);
         FileAppender<ILoggingEvent> fileAppender = new FileAppender<>();
         fileAppender.setName("FILE");
-        fileAppender.setContext(context);
         fileAppender.setFile("mousemaster.log");
-        fileAppender.setEncoder(encoder);
         fileAppender.setAppend(true);
-        fileAppender.start();
-        AsyncAppender asyncAppender = new AsyncAppender();
-        asyncAppender.setName("ASYNC_FILE");
-        asyncAppender.setContext(context);
-        asyncAppender.setQueueSize(4096);
-        asyncAppender.setDiscardingThreshold(0);
-        asyncAppender.addAppender(fileAppender);
-        asyncAppender.start();
-        rootLogger.addAppender(asyncAppender);
+        LogConfigurator.addAsyncAppender(rootLogger, "ASYNC_FILE", fileAppender, encoder);
     }
 
     public static void disableLogToFile() {
