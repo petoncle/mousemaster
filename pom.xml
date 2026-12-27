@@ -14,7 +14,6 @@
     GRAALVM_HOME=~/Documents/tools/graalvm-25.4.4.1.1+1.1/ JAVA_HOME=~/Documents/tools/graalvm-25.4.4.1.1+1.1/ ./mvnw -Pnative -Dagent package -DskipTests
     The GRAALVM_HOME environment variable takes precedence over JAVA_HOME for native-maven-plugin.
     https://github.com/oracle/graal/issues/1762#issuecomment-1297370039
-    ./windows/pefrmdllembed/pefrmdllembed.exe -impinj -nores target/mousemaster.exe ./windows/pefrmdllembed/VCRUNTIME140.dll target/mousemaster-with-vcruntime140.exe
 
     On macOS, with JAVA_HOME set to a GraalVM, the same two builds then the bundle that carries
     the Qt frameworks the image links against:
@@ -34,8 +33,9 @@
         <mainClass>mousemaster.platform.windows.WindowsMain</mainClass>
         <jna.version>5.13.0</jna.version> <!-- Check https://www.graalvm.org/latest/reference-manual/native-image/metadata/ -->
         <qtjambi.version>6.8.2</qtjambi.version>
+        <xz.version>1.9</xz.version>
         <argLine/>
-        <skipOnnxTextRecognizerLibrary>true</skipOnnxTextRecognizerLibrary>
+        <skipWindowsExecutable>true</skipWindowsExecutable>
     </properties>
     <dependencies>
         <dependency>
@@ -125,15 +125,18 @@
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
                         <configuration>
-                            <!-- native-image has no option for the executable's VERSIONINFO
-                            resource, so the compiled resource is handed to the linker. See
-                            windows/versioninfo/mousemaster.rc. The profiles come from an
-                            instrumented build: a session of use, and vision scans of the test
-                            screens. GraalVM builds for x86-64-v3 by default, which a processor
-                            without AVX2 cannot run (issue #2). -->
+                            <!-- The launcher runs the image, see windows/launcher/launcher.c. -->
+                            <sharedLibrary>true</sharedLibrary>
+                            <!-- The profiles come from an instrumented build: a session of use,
+                            and vision scans of the test screens. GraalVM builds for x86-64-v3 by
+                            default, which a processor without AVX2 cannot run (issue #2). -->
                             <buildArgs>
                                 <buildArg>-march=compatibility</buildArg>
-                                <buildArg>-H:NativeLinkerOption=${project.build.directory}/mousemaster.res</buildArg>
+                                <!-- The launcher unpacks the OCR models. -->
+                                <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
+                                <buildArg>-H:ExcludeResources=text-.+[.]onnx</buildArg>
+                                <buildArg>-H:ExcludeResources=text-context[.]bin</buildArg>
+                                <buildArg>-H:-UnlockExperimentalVMOptions</buildArg>
                                 <buildArg>--pgo=${project.basedir}/windows/pgo/session.iprof.gz,${project.basedir}/windows/pgo/vision.iprof.gz</buildArg>
                             </buildArgs>
                         </configuration>
@@ -179,25 +182,19 @@
                                     </target>
                                 </configuration>
                             </execution>
-                            <execution>
-                                <id>compress-onnx-text-recognizer-library</id>
-                                <phase>prepare-package</phase>
-                                <goals>
-                                    <goal>run</goal>
-                                </goals>
-                                <configuration>
-                                    <skip>${skipOnnxTextRecognizerLibrary}</skip>
-                                    <target>
-                                        <gzip src="${project.build.directory}/onnx-text-recognizer.dll"
-                                              destfile="${project.build.outputDirectory}/onnx-text-recognizer.dll.gz"/>
-                                    </target>
-                                </configuration>
-                            </execution>
                         </executions>
                     </plugin>
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
+                        <dependencies>
+                            <!-- For windows/launcher/Packer.java. -->
+                            <dependency>
+                                <groupId>org.tukaani</groupId>
+                                <artifactId>xz</artifactId>
+                                <version>${xz.version}</version>
+                            </dependency>
+                        </dependencies>
                         <executions>
                             <!-- The library of WindowsOnnxTextRecognizer. The configuration in
                             the classes is for the executable, so the library leaves it out. The
@@ -212,7 +209,7 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <skip>${skipOnnxTextRecognizerLibrary}</skip>
+                                    <skip>${skipWindowsExecutable}</skip>
                                     <executable>${java.home}/bin/native-image.cmd</executable>
                                     <arguments>
                                         <argument>--shared</argument>
@@ -239,6 +236,7 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${skipWindowsExecutable}</skip>
                                     <executable>powershell</executable>
                                     <arguments>
                                         <argument>-NoProfile</argument>
@@ -250,6 +248,30 @@
                                         <argument>${project.version}</argument>
                                         <argument>-outputFile</argument>
                                         <argument>${project.build.directory}/mousemaster.res</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>build-launcher</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipWindowsExecutable}</skip>
+                                    <executable>powershell</executable>
+                                    <arguments>
+                                        <argument>-NoProfile</argument>
+                                        <argument>-ExecutionPolicy</argument>
+                                        <argument>Bypass</argument>
+                                        <argument>-File</argument>
+                                        <argument>${project.basedir}/windows/launcher/build.ps1</argument>
+                                        <argument>-targetDirectory</argument>
+                                        <argument>${project.build.directory}</argument>
+                                        <argument>-imageName</argument>
+                                        <argument>${imageName}</argument>
+                                        <argument>-xzJar</argument>
+                                        <argument>${settings.localRepository}/org/tukaani/xz/${xz.version}/xz-${xz.version}.jar</argument>
                                     </arguments>
                                 </configuration>
                             </execution>
@@ -280,7 +302,7 @@
         <profile>
             <id>native</id>
             <properties>
-                <skipOnnxTextRecognizerLibrary>false</skipOnnxTextRecognizerLibrary>
+                <skipWindowsExecutable>false</skipWindowsExecutable>
             </properties>
             <build>
                 <plugins>
@@ -415,44 +437,6 @@
             </plugin>
 
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.0.0</version>
-                <executions>
-                    <execution>
-                        <id>java-agent</id>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>java</executable>
-                            <arguments>
-                                <argument>--add-modules</argument>
-                                <argument>jdk.incubator.vector</argument>
-                                <argument>-classpath</argument>
-                                <classpath/>
-                                <argument>${mainClass}</argument>
-                                <argument>--graalvm-agent-run</argument>
-                                <argument>--configuration-file=configuration/author.properties</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>native</id>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>${project.build.directory}/${imageName}
-                            </executable>
-                            <workingDirectory>${project.build.directory}
-                            </workingDirectory>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.8.1</version>
@@ -518,6 +502,52 @@
                         <descriptorRef>jar-with-dependencies</descriptorRef>
                     </descriptorRefs>
                 </configuration>
+            </plugin>
+
+            <!-- Maven runs the plugins of a phase in this order: the launcher that exec builds
+            needs the native image. -->
+            <plugin>
+                <groupId>org.graalvm.buildtools</groupId>
+                <artifactId>native-maven-plugin</artifactId>
+                <version>${native.maven.plugin.version}</version>
+            </plugin>
+
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.0.0</version>
+                <executions>
+                    <execution>
+                        <id>java-agent</id>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>java</executable>
+                            <arguments>
+                                <argument>--add-modules</argument>
+                                <argument>jdk.incubator.vector</argument>
+                                <argument>-classpath</argument>
+                                <classpath/>
+                                <argument>${mainClass}</argument>
+                                <argument>--graalvm-agent-run</argument>
+                                <argument>--configuration-file=configuration/author.properties</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>native</id>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${project.build.directory}/${imageName}
+                            </executable>
+                            <workingDirectory>${project.build.directory}
+                            </workingDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
         </plugins>

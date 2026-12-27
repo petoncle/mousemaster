@@ -1,4 +1,4 @@
-# Compiles mousemaster.rc into the .res file that pom.xml passes to the native-image linker.
+# Compiles mousemaster.rc into the .res file that windows/launcher/build.ps1 links.
 # rc.exe comes with the Windows SDK, which native-image already needs to link the executable.
 param([Parameter(Mandatory)] [string] $version,
       [Parameter(Mandatory)] [string] $outputFile)

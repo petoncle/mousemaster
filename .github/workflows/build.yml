@@ -48,14 +48,6 @@ jobs:
       - name: Build GraalVM native executable
         run: mvnw -Pnative -Dagent package -DskipTests
         shell: cmd
-      - name: Rename GraalVM executable
-        run: ren target\mousemaster.exe mousemaster-without-vcruntime140.exe
-      # -nores keeps mousemaster's own version information: without it, the DLL's
-      # VERSIONINFO replaces it and Task Manager lists mousemaster as
-      # "Microsoft(R) C Runtime Library".
-      - name: Embed VCRUNTIME140.dll
-        run: windows\pefrmdllembed\pefrmdllembed.exe -impinj -nores target/mousemaster-without-vcruntime140.exe ./windows/pefrmdllembed/VCRUNTIME140.dll target/mousemaster.exe
-        shell: cmd
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
@@ -94,7 +86,7 @@ jobs:
           retention-days: 7
 
   # A separate job rather than another matrix entry: every step above is Windows shaped
-  # (cmd, ren, pefrmdllembed). It cannot run the functional suite, which needs the Karabiner
+  # (cmd). It cannot run the functional suite, which needs the Karabiner
   # driver extension, root, Input Monitoring and a logged in console session.
   build-macos-arm:
     name: mousemaster on macos-latest

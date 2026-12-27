@@ -44,7 +44,8 @@ public class QtManager {
         if (!Os.macos) {
             File extractDirectory = createExtractDirectory(
                     MousemasterApplication.tempDirectory);
-            extractQtFiles(extractDirectory);
+            if (!MousemasterApplication.librariesUnpacked)
+                extractQtFiles(extractDirectory);
             System.setProperty("io.qt.library-path-override",
                     extractDirectory.getAbsolutePath() + "/qt/bin");
         }

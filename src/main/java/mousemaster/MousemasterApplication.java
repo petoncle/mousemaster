@@ -34,6 +34,10 @@ public class MousemasterApplication {
     private static final int extractRetryCount = 100;
     private static final Duration extractRetryDelay = Duration.ofMillis(50);
     public static String tempDirectory;
+    /** The launcher of mousemaster.exe has unpacked the libraries and the OCR models in the temp
+     *  directory. */
+    public static final boolean librariesUnpacked = Os.windows &&
+            System.getProperty("org.graalvm.nativeimage.imagecode") != null;
     private static int modeColumnWidth;
 
     static {
@@ -66,6 +70,14 @@ public class MousemasterApplication {
 
     /** The build gzips the large resources; an IDE build of the classes directory leaves them raw. */
     public static InputStream resourceStream(String resourcePath) {
+        if (librariesUnpacked && Files.exists(extractPath(resourcePath))) {
+            try {
+                return Files.newInputStream(extractPath(resourcePath));
+            }
+            catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
         ClassLoader classLoader = MousemasterApplication.class.getClassLoader();
         InputStream inputStream = classLoader.getResourceAsStream(resourcePath);
         if (inputStream != null)

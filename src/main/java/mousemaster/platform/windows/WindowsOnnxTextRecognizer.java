@@ -16,16 +16,12 @@ import mousemaster.platform.TextRecognizer;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -33,12 +29,9 @@ import java.util.Locale;
  * Reads text with OnnxTextRecognizer in its library built for x86-64-v3,
  * OnnxTextRecognizerEntryPoints. An executable built for any x86-64 processor reads text there.
  * When the isolate of the library does not start (no x86-64-v3), textRecognizer gives an
- * OnnxTextRecognizer in the process. The library is written again when its file differs: an
- * executable never loads the library of another build.
+ * OnnxTextRecognizer in the process. The launcher of the executable has unpacked the library.
  */
 public class WindowsOnnxTextRecognizer implements TextRecognizer {
-
-    private static final String libraryResourcePath = "onnx-text-recognizer.dll";
 
     private final OnnxTextRecognizerDll dll;
     private final Pointer isolate;
@@ -47,30 +40,15 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
 
     public static TextRecognizer textRecognizer() {
         if (!OnnxModel.vectorApiCompiled) {
-            Path libraryPath = MousemasterApplication.extractPath(libraryResourcePath);
-            try {
-                if (!Files.exists(libraryPath) || !isLibrary(libraryPath))
-                    MousemasterApplication.extractResource(libraryResourcePath, libraryPath);
-            }
-            catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-            OnnxTextRecognizerDll dll =
-                    Native.load(libraryPath.toString(), OnnxTextRecognizerDll.class);
+            OnnxTextRecognizerDll dll = Native.load(
+                    MousemasterApplication.extractPath("onnx-text-recognizer.dll").toString(),
+                    OnnxTextRecognizerDll.class);
             PointerByReference isolate = new PointerByReference();
             PointerByReference thread = new PointerByReference();
             if (dll.graal_create_isolate(null, isolate, thread) == 0)
                 return new WindowsOnnxTextRecognizer(dll, isolate.getValue(), thread.getValue());
         }
         return new OnnxTextRecognizer(MousemasterApplication::resourceStream);
-    }
-
-    /** Files.readAllBytes would keep a native buffer of the size of the file for this thread. */
-    private static boolean isLibrary(Path path) throws IOException {
-        try (InputStream file = new FileInputStream(path.toFile());
-             InputStream library = MousemasterApplication.resourceStream(libraryResourcePath)) {
-            return Arrays.equals(file.readAllBytes(), library.readAllBytes());
-        }
     }
 
     interface OnnxTextRecognizerDll extends com.sun.jna.Library {
