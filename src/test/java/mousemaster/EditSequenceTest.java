@@ -998,6 +998,38 @@ class EditSequenceTest {
         }
     }
 
+    /** As on macOS: TextEdit selects this way, and the platform holds each click 20 ms. */
+    @Test
+    void aLineEditTakesEachLineOfAnAppWhoseShiftClickPutsTheCaretAtTheStart() throws IOException {
+        record Edit(String keys, String clipboardText, List<String> appLines) {
+        }
+        String visualLines = "+leftshift v -leftshift j ";
+        for (Duration turnDuration : List.of(Duration.ofMillis(16), Duration.ofMillis(1))) {
+            for (Edit edit : List.of(new Edit(visualLines + "d", "", List.of("c c")),
+                    new Edit(visualLines + "c x esc", "", List.of("x", "c c")),
+                    new Edit(visualLines + "p", "y y\n", List.of("y y", "c c")),
+                    new Edit(visualLines + "p", "y y", List.of("y y", "c c")),
+                    new Edit("2 d d", "", List.of("c c")),
+                    new Edit("2 +leftshift s -leftshift x esc", "", List.of("x", "c c")),
+                    new Edit("+leftshift j -leftshift", "", List.of("a a b b", "c c")))) {
+                MousemasterHarness harness = open(List.of("a a", "b b", "c c"), 0, 0);
+                harness.setTurnDuration(turnDuration);
+                harness.setMinButtonHoldDuration(Duration.ofMillis(20));
+                harness.setAppShiftClickPutsTheCaretAtTheStart(true);
+                harness.setClipboardText(edit.clipboardText());
+                harness.keys(edit.keys() + " wait-1000");
+                assertEquals(edit.appLines(), harness.appLines(), turnDuration + " " + edit);
+            }
+            MousemasterHarness harness = open(List.of("item 0", "item 0", "item 0"), 0, 0);
+            harness.setTurnDuration(turnDuration);
+            harness.setMinButtonHoldDuration(Duration.ofMillis(20));
+            harness.setAppShiftClickPutsTheCaretAtTheStart(true);
+            harness.keys(visualLines + "j g +leftctrl a -leftctrl wait-1000");
+            assertEquals(List.of("item 1", "item 2", "item 3"), harness.appLines(),
+                    turnDuration.toString());
+        }
+    }
+
     @Test
     void uAndCapitalUInAVisualModeChangeTheCaseOfTheSelection() throws IOException {
         assertEquals("The QUICK brown fox", edited(lines, 0, 4, "v e +leftshift u -leftshift"));

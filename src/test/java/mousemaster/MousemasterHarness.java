@@ -263,6 +263,10 @@ class MousemasterHarness {
         return app.lines();
     }
 
+    void setAppShiftClickPutsTheCaretAtTheStart(boolean shiftClickPutsTheCaretAtTheStart) {
+        app.setShiftClickPutsTheCaretAtTheStart(shiftClickPutsTheCaretAtTheStart);
+    }
+
     String appSelection() {
         return app.selection();
     }

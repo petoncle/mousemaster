@@ -46,6 +46,7 @@ class FakeTextApp {
     /** Null without a selection. */
     private Caret selectionOtherEnd;
     private Caret pressCaret;
+    private boolean shiftClickPutsTheCaretAtTheStart;
 
     FakeTextApp(List<String> lines, KeyboardLayout keyboardLayout) {
         for (String line : lines)
@@ -69,9 +70,20 @@ class FakeTextApp {
                                                .toList());
     }
 
+    /** As TextEdit on macOS. */
+    void setShiftClickPutsTheCaretAtTheStart(boolean shiftClickPutsTheCaretAtTheStart) {
+        this.shiftClickPutsTheCaretAtTheStart = shiftClickPutsTheCaretAtTheStart;
+    }
+
     void press(int x, int y, boolean shift) {
         Caret pressedCaret = caretAt(x, y);
         moveCaret(pressedCaret, shift);
+        if (shift && shiftClickPutsTheCaretAtTheStart && selectionOtherEnd != null &&
+            selectionOtherEnd.compareTo(caret) < 0) {
+            Caret start = selectionOtherEnd;
+            selectionOtherEnd = caret;
+            caret = start;
+        }
         pressCaret = shift ? null : pressedCaret;
     }
 
