@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs every macOS suite and prints one line per suite, so a whole parity check is one command.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-all.sh
+#   ./macos/test/run-all.sh
 #
 # BINARY=target/mousemaster.app/Contents/MacOS/mousemaster runs every suite against the built app,
 # which is what ships and resolves the Objective-C classes at a different time.

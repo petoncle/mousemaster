@@ -3,7 +3,7 @@
 # down screen enumeration, the direction of the y axis and the scale factor on macos. The expected
 # positions are derived from the screens mousemaster reports, so the test follows the display setup.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-hint-geometry.sh
+#   ./macos/test/run-hint-geometry.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring.
 set -u

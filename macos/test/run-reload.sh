@@ -2,7 +2,7 @@
 # Asserts that editing the configuration file reloads it. The java watch service has no native
 # backend on macOS, so it polls: the edit below is noticed about a second later.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-reload.sh
+#   ./macos/test/run-reload.sh
 #
 # The appended mode is reached by a key the original configuration does not bind, so the switch is
 # proof the new file was read rather than just noticed.

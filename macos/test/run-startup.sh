@@ -2,7 +2,7 @@
 # Asserts what mousemaster refuses to start on. These checks run before it grabs anything, so no
 # other suite ever reaches them.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-startup.sh
+#   ./macos/test/run-startup.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring. A second user is needed too:
 # whoever owns /dev/console, which is who the not-root case runs as.
@@ -24,7 +24,7 @@ launch_as() { # $1=output file, $2=user, rest=extra arguments
             --log-level=debug --pause-on-error=false > "$out" 2>&1 &
     else
         sudo -u "$user" -E env QT_ENABLE_HIGHDPI_SCALING=0 "$JAVA" -XstartOnFirstThread \
-            -Djava.library.path="$QT_LIB" \
+            -Djava.library.path="$PWD/target/qt" \
             -cp "target/classes:target/test-classes:$(cat cp.txt)" \
             mousemaster.platform.macos.MacosMain \
             --configuration-file="$CONFIG" "$@" \

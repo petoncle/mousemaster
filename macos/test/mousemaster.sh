@@ -1,7 +1,6 @@
 # Sourced by every suite. Runs mousemaster on $CONFIG with a simulation script, from BINARY if that
 # is set so a suite can run against the built app, which resolves the Objective-C classes at a
 # different time than the classes do.
-QT_LIB=${QT_LIB:-$HOME/Qt/6.8.2/macos/lib}
 JAVA=${JAVA_HOME:-$HOME/tools/jdk25/Contents/Home}/bin/java
 BINARY=${BINARY:-}
 
@@ -29,7 +28,7 @@ start_mousemaster() { # $1=output file, $2=simulation key events
     else
         sudo -E env QT_ENABLE_HIGHDPI_SCALING=0 "$JAVA" -XstartOnFirstThread \
             --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector \
-            -Djava.library.path="$QT_LIB" \
+            -Djava.library.path="$PWD/target/qt" \
             -cp "target/classes:target/test-classes:$(cat cp.txt)" \
             mousemaster.platform.macos.MacosMain \
             --configuration-file="$CONFIG" --simulation-key-events="$2" \

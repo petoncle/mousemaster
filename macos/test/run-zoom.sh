@@ -6,7 +6,7 @@
 # What is not asserted is that a frame was captured at all, which nothing here can see: consent for
 # screen recording is asked again per capture over ssh, and an unanswered prompt blocks every one.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-zoom.sh
+#   ./macos/test/run-zoom.sh
 #
 # Needs the karabiner driver activated, root, Input Monitoring and Screen Recording.
 set -u

@@ -3,7 +3,7 @@
 # device a key came from, so sending the usage through the virtual keyboard, which has no led,
 # leaves both the led and the state alone.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-caps-lock.sh
+#   ./macos/test/run-caps-lock.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring. What the state ends up as is
 # not asserted: a keyboard shared over a kvm re-syncs it, so the state read back a second later is

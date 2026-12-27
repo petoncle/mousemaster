@@ -7,7 +7,7 @@
 # apart from matching everything. Phase 3 covers the cases a single key at a time misses:
 # overlapping presses, combos sharing a prefix, and a key held across a mode switch.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-combo-suite.sh
+#   ./macos/test/run-combo-suite.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring. A locked screen makes
 # every case vacuous (keys are passed through), which the sanity check below catches.

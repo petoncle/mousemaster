@@ -3,7 +3,7 @@
 # checks the vertical axis by its effect on a window; nothing reachable over ssh scrolls
 # horizontally, so the horizontal axis is read from the posted event instead.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-wheel-axis.sh
+#   ./macos/test/run-wheel-axis.sh
 #
 # Needs the karabiner driver activated, root, Input Monitoring and Accessibility.
 set -u

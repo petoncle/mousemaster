@@ -2,7 +2,7 @@
 # Asserts that an app precondition follows the frontmost application on macOS: the same key reaches
 # a different mode once another application comes to the front.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-app-precondition.sh
+#   ./macos/test/run-app-precondition.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring.
 set -u

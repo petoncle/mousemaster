@@ -4,7 +4,7 @@
 # command key while the other is down. One release comes after a keyboard layout change, which
 # resets the keyboard.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-injected-modifier.sh
+#   ./macos/test/run-injected-modifier.sh
 #
 # Needs the karabiner driver activated, root, Input Monitoring and Accessibility.
 set -u

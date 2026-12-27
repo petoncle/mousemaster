@@ -2,7 +2,7 @@
 # Asserts that the wheel scrolls the way its command is named. macOS takes a scroll delta as the
 # movement of the content, so the axis 1 sign is the opposite of the direction the view goes.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-wheel.sh
+#   ./macos/test/run-wheel.sh
 #
 # A scroll event goes to the window under the cursor rather than the focused one, so this runs
 # headless. Finder on a folder of many items is the target, scrolled by a window-centered grid.

@@ -23,8 +23,8 @@ for one group of scripts. It reads lines 32 pixels high and gives one output eve
 pixels for cjk and korean. Its output layer keeps the characters of the .txt file of the same name.
 Its training continued on screen text.
 
-Qt and QtJambi are embedded unmodified, on Windows as one library with only the parts that
-mousemaster uses, which `windows/qt/build.ps1` builds. Their source is available from
+Qt and QtJambi are embedded unmodified, as one library with only the parts that mousemaster uses,
+which `windows/qt/build.ps1` and `macos/qt/build.sh` build. Their source is available from
 https://code.qt.io/cgit/qt/qtbase.git and https://github.com/OmixVisualization/qtjambi.
 
 `src/main/java/mousemaster/qt/ExpBlur.java` and `QtDropShadowFilter.java` are ports of Qt source,

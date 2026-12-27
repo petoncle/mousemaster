@@ -2,7 +2,7 @@
 # Asserts that a grid on the active window is inset and sized the way its properties say. Every
 # check below is a difference between two centers, so none of them needs to know where the window is.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-window-area.sh
+#   ./macos/test/run-window-area.sh
 #
 # Needs the karabiner driver activated, root, Input Monitoring, and Finder for a window to measure.
 set -u

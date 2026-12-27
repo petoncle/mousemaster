@@ -99,9 +99,10 @@ permissions are needed. The driver needs macOS 13 or later.
 
 1. Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), which installs the virtual HID
    device, and allow its system extension when macOS asks.
-2. Download and unzip **mousemaster-macos.zip** into **/Applications**:
+2. Download **mousemaster-macos-arm64.zip** (Apple processor) or **mousemaster-macos-x86_64.zip**
+   (Intel processor), and unzip it into **/Applications**. These commands choose the right one:
    ```
-   curl -L -o mousemaster-macos.zip https://github.com/petoncle/mousemaster/releases/latest/download/mousemaster-macos.zip
+   curl -L -o mousemaster-macos.zip https://github.com/petoncle/mousemaster/releases/latest/download/mousemaster-macos-$(uname -m).zip
    unzip mousemaster-macos.zip -d /Applications
    ```
    Downloading it in a browser instead marks the app as quarantined, and macOS refuses to start a

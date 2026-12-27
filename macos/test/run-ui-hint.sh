@@ -2,7 +2,7 @@
 # Asserts that ui hints find the elements of a real window through the Accessibility API. The
 # painted box count is the observable: one box per element, so finding none paints none.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-ui-hint.sh
+#   ./macos/test/run-ui-hint.sh
 #
 # Needs the karabiner driver activated, root, Input Monitoring and Accessibility. Finder on a
 # folder of many items is the window the elements are looked for in.

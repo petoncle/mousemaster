@@ -38,6 +38,9 @@ public class QtManager {
             System.setProperty("io.qt.library-path-override",
                     extractDirectory.getAbsolutePath() + "/qt/bin");
         }
+        // An earlier build can have left the native jar of QtJambi in the local Maven repository:
+        // without this, QtJambi loads the library of that jar instead of ours.
+        System.setProperty("io.qt.no-native-deployment", "true");
         // The host of a native image resource URL is its module name, and QtJambi's classpath
         // scan hashes such URLs: a DNS lookup each, which can take seconds.
         System.setProperty("io.qt.no-classpath-to-resourcepath", "true");

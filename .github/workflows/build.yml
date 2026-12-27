@@ -61,126 +61,66 @@ jobs:
           path: target/mousemaster.exe
           retention-days: 7
 
-  # Only the executable: native-image cannot cross compile, so the Intel half of the universal
-  # binary has to be built on an Intel runner and handed to build-macos. GraalVM builds it for
-  # x86-64-v3 by default. The virtual HID driver of libdriverkit needs macOS 13 or later, and each
-  # Intel Mac with macOS 13 has x86-64-v3.
-  build-macos-intel:
-    name: mousemaster on macos-15-intel
-    runs-on: macos-15-intel
-    steps:
-      - uses: graalvm/setup-graalvm@v1
-        with:
-          # 25.0.1 is the last release built for macOS Intel, so this one stays behind the others.
-          java-version: '25.0.1'
-          distribution: 'graalvm'
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          native-image-job-reports: 'true'
-      - name: Checkout source
-        uses: actions/checkout@v4
-      - name: Make the maven wrapper executable
-        run: chmod +x ./mvnw
-      - name: Build jar
-        run: ./mvnw clean package -DskipTests
-      - name: Build GraalVM native executable
-        run: ./mvnw -Pnative -Dagent package -DskipTests
-      - name: Upload the Intel executable
-        uses: actions/upload-artifact@v4
-        with:
-          name: mousemaster-macos-x86_64
-          path: target/mousemaster
-          retention-days: 7
-
   # A separate job rather than another matrix entry: every step above is Windows shaped
   # (cmd). It cannot run the functional suite, which needs the Karabiner
   # driver extension, root, Input Monitoring and a logged in console session.
-  build-macos-arm:
-    name: mousemaster on macos-latest
-    runs-on: macos-latest
+  # One app for each processor: native-image cannot cross compile, and an app for both would be
+  # almost twice as large.
+  build-macos:
+    name: mousemaster on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            processor: arm64
+            java-version: '25'
+            # The release the Windows job builds with.
+            graalvm-version: '25.4'
+          # GraalVM builds it for x86-64-v3 by default. The virtual HID driver of libdriverkit needs
+          # macOS 13 or later, and each Intel Mac with macOS 13 has x86-64-v3.
+          - os: macos-15-intel
+            processor: x86_64
+            # The last release built for macOS Intel, so this one stays behind the others.
+            java-version: '25.0.1'
+            package-options: -DskipTests
     steps:
       - uses: graalvm/setup-graalvm@v1
         with:
-          java-version: '25'
-          # The release the Windows job builds with.
-          version: '25.4'
+          java-version: ${{ matrix.java-version }}
+          version: ${{ matrix.graalvm-version }}
           distribution: 'graalvm'
           github-token: ${{ secrets.GITHUB_TOKEN }}
           native-image-job-reports: 'true'
       - name: Checkout source
         uses: actions/checkout@v4
+      - name: Cache the Qt libraries
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/mousemaster-qt
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('qt/**', 'macos/qt/**') }}
+      - name: Install Ninja for the build of Qt
+        run: brew install ninja
       # mvnw is committed without the executable bit, which only the Windows job can ignore.
       - name: Make the maven wrapper executable
         run: chmod +x ./mvnw
-      # Before the tests: Qt draws the hints in the renderer tests, and the harness tests start
-      # Qt with the rest of mousemaster. The app bundle below carries the same frameworks.
-      - name: Install Qt
-        run: |
-          python3 -m pip install --break-system-packages aqtinstall
-          python3 -m aqt install-qt mac desktop 6.8.2 -O "$HOME/Qt"
-      - name: Build jar and run the tests
-        run: >-
-          ./mvnw clean package
-          "-DargLine=-XstartOnFirstThread -Djava.library.path=$HOME/Qt/6.8.2/macos/lib
-          --enable-native-access=ALL-UNNAMED"
+      - name: Build jar
+        run: ./mvnw clean package ${{ matrix.package-options }}
       # Skipped: the tests ran in the step above, and -Dagent would run them again under the
       # tracing agent, which is minutes slower.
       - name: Build GraalVM native executable
         run: ./mvnw -Pnative -Dagent package -DskipTests
-      # The native image links against the Qt frameworks, which the .app carries: on its own it
-      # cannot even start.
+      # The native image needs the Qt frameworks, which the .app carries: on its own it cannot
+      # even start.
       - name: Assemble the app bundle
-        run: QT=$HOME/Qt/6.8.2/macos ./macos/build-app.sh
+        run: ./macos/build-app.sh
       # ditto rather than zip: a framework is symlinks, an executable bit and a signature, none
       # of which survive being uploaded as a directory.
       - name: Zip the app bundle
-        run: ditto -c -k --keepParent target/mousemaster.app target/mousemaster-macos-arm64.zip
-      - name: Upload the Apple Silicon app bundle
+        run: ditto -c -k --keepParent target/mousemaster.app target/mousemaster-macos-${{ matrix.processor }}.zip
+      - name: Upload the app bundle
         uses: actions/upload-artifact@v4
         with:
-          name: mousemaster-macos-arm64
-          path: target/mousemaster-macos-arm64.zip
-          retention-days: 7
-
-  # A third job so both native image builds run at the same time: a lipo at the end of
-  # build-macos-arm would have to wait for the whole Intel job first.
-  build-macos:
-    name: mousemaster universal app bundle
-    runs-on: macos-latest
-    needs: [build-macos-intel, build-macos-arm]
-    steps:
-      - name: Download the Apple Silicon app bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: mousemaster-macos-arm64
-          path: target
-      - name: Download the Intel executable
-        uses: actions/download-artifact@v4
-        with:
-          name: mousemaster-macos-x86_64
-          path: target/x86_64
-      # One bundle for both architectures, so nobody has to know which Mac they are on. The Qt
-      # frameworks and the Karabiner shim are already universal.
-      - name: Make the bundled executable universal
-        run: |
-          cd target
-          ditto -x -k mousemaster-macos-arm64.zip .
-          lipo -create -output mousemaster.universal \
-              mousemaster.app/Contents/MacOS/mousemaster x86_64/mousemaster
-          mv mousemaster.universal mousemaster.app/Contents/MacOS/mousemaster
-          chmod +x mousemaster.app/Contents/MacOS/mousemaster
-          lipo -archs mousemaster.app/Contents/MacOS/mousemaster
-      # Replacing the executable invalidates the signature build-app.sh made, which Apple Silicon
-      # requires. The nested frameworks keep theirs.
-      - name: Re-sign the app bundle
-        run: |
-          codesign --force --sign - target/mousemaster.app
-          codesign --verify --strict target/mousemaster.app
-          codesign -dvv target/mousemaster.app 2>&1 | grep -E "Identifier=|Signature=|CDHash="
-      - name: Zip the app bundle
-        run: ditto -c -k --keepParent target/mousemaster.app target/mousemaster-macos.zip
-      - name: Upload app bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: mousemaster-macos
-          path: target/mousemaster-macos.zip
+          name: mousemaster-macos-${{ matrix.processor }}
+          path: target/mousemaster-macos-${{ matrix.processor }}.zip
           retention-days: 7

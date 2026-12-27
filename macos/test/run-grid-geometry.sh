@@ -2,7 +2,7 @@
 # Asserts that shrinking the grid keeps the half the direction names and that its center lands
 # where the arithmetic says, which is the grid's side of the screen geometry the hint test covers.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-grid-geometry.sh
+#   ./macos/test/run-grid-geometry.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring.
 set -u

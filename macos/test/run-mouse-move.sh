@@ -3,7 +3,7 @@
 # wheel had its two axes swapped and both directions inverted on macos, and nothing would have
 # caught the same mistake in the move commands.
 #
-#   QT_LIB=~/Qt/6.8.2/macos/lib ./macos/test/run-mouse-move.sh
+#   ./macos/test/run-mouse-move.sh
 #
 # Needs the karabiner driver activated, root, and Input Monitoring.
 set -u
