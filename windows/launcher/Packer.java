@@ -91,8 +91,7 @@ public class Packer {
         }
     }
 
-    /** Arguments: the target directory, the name of the native image, the directory of the
-     *  VCRUNTIME140 libraries, and the payload to write. */
+    /** Arguments: the target directory, the name of the native image, and the payload to write. */
     public static void main(String[] args) throws Exception {
         Path targetDirectory = Path.of(args[0]), classes = targetDirectory.resolve("classes");
         List<PackedFile> images = new ArrayList<>(List.of(
@@ -100,8 +99,6 @@ public class Packer {
                 file("onnx-text-recognizer.dll",
                         targetDirectory.resolve("onnx-text-recognizer.dll"))));
         List<PackedFile> qtLibraries = new ArrayList<>();
-        for (Path path : list(Path.of(args[2]), ".*\\.dll"))
-            qtLibraries.add(file(path.getFileName().toString(), path));
         for (Path path : list(classes.resolve("qt"), ".*\\.dll\\.gz"))
             qtLibraries.add(file(classes.relativize(path).toString().replace(".gz", ""), path));
         List<PackedStream> streams = new ArrayList<>(List.of(
@@ -141,7 +138,7 @@ public class Packer {
         ByteArrayOutputStream payload = new ByteArrayOutputStream();
         payload.writeBytes(header.array());
         packedStreams.forEach(payload::writeBytes);
-        Files.write(Path.of(args[3]), payload.toByteArray());
+        Files.write(Path.of(args[2]), payload.toByteArray());
         for (int index = 0; index < streams.size(); index++)
             System.out.printf("%-45s %6.2f -> %5.2f MB%n",
                     streams.get(index).files.getFirst().path, streams.get(index).bytes().length / 1e6,

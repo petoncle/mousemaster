@@ -131,6 +131,12 @@
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
                                 <buildArg>-H:ExcludeResources=text-.+[.]onnx</buildArg>
                                 <buildArg>-H:ExcludeResources=text-context[.]bin</buildArg>
+                                <!-- The image contains the code of the VCRUNTIME140 libraries,
+                                which Windows does not come with. -->
+                                <buildArg>-H:NativeLinkerOption=/NODEFAULTLIB:msvcrt.lib</buildArg>
+                                <buildArg>-H:NativeLinkerOption=/NODEFAULTLIB:libucrt.lib</buildArg>
+                                <buildArg>-H:NativeLinkerOption=libcmt.lib</buildArg>
+                                <buildArg>-H:NativeLinkerOption=ucrt.lib</buildArg>
                                 <buildArg>-H:-UnlockExperimentalVMOptions</buildArg>
                                 <buildArg>--pgo=${project.basedir}/windows/pgo/session.iprof.gz,${project.basedir}/windows/pgo/vision.iprof.gz</buildArg>
                             </buildArgs>
@@ -212,6 +218,12 @@
                                         <argument>--shared</argument>
                                         <argument>-march=x86-64-v3</argument>
                                         <argument>--link-at-build-time</argument>
+                                        <argument>-H:+UnlockExperimentalVMOptions</argument>
+                                        <argument>-H:NativeLinkerOption=/NODEFAULTLIB:msvcrt.lib</argument>
+                                        <argument>-H:NativeLinkerOption=/NODEFAULTLIB:libucrt.lib</argument>
+                                        <argument>-H:NativeLinkerOption=libcmt.lib</argument>
+                                        <argument>-H:NativeLinkerOption=ucrt.lib</argument>
+                                        <argument>-H:-UnlockExperimentalVMOptions</argument>
                                         <argument>--initialize-at-build-time=mousemaster.Os</argument>
                                         <argument>--pgo=${project.basedir}/windows/pgo/onnx-text-recognizer.iprof.gz</argument>
                                         <argument>--add-modules</argument>

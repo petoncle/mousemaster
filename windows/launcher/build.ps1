@@ -6,7 +6,7 @@ param([Parameter(Mandatory)] [string] $targetDirectory,
 $ErrorActionPreference = 'Stop'
 $launcherDirectory = New-Item -ItemType Directory -Force "$targetDirectory\launcher"
 & "$env:JAVA_HOME\bin\java" -Xmx4g -cp $xzJar "$PSScriptRoot\Packer.java" $targetDirectory $imageName `
-        "$PSScriptRoot\..\vcruntime" "$launcherDirectory\payload.bin"
+        "$launcherDirectory\payload.bin"
 if ($LASTEXITCODE -ne 0) {
     throw "The payload is not packed"
 }
