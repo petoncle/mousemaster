@@ -389,6 +389,10 @@
             <resource>
                 <directory>${platformResources}</directory>
             </resource>
+            <resource>
+                <!-- The Karabiner library for the processor of this computer. -->
+                <directory>${platformResources}-${os.arch}</directory>
+            </resource>
         </resources>
         <plugins>
             <plugin>
