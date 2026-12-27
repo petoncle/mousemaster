@@ -19,7 +19,7 @@ public class WindowsUiAccess {
      * on top of the Windows start menu, the Windows notifications, the Win + Tab menu, etc.
      */
     public static void checkAndTryToGetUiAccess() {
-        String commandLine = ExtendedKernel32.INSTANCE.GetCommandLineA();
+        String commandLine = ExtendedKernel32.INSTANCE.GetCommandLineW().toString();
         if (commandLine.contains(respawnFlag)) {
             if (!currentProcessHasUiAccess()) {
                 logger.error("Current process is the respawned process but still does not have UI access");

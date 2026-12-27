@@ -16,7 +16,7 @@ public class WindowsActiveAppFinder implements ActiveAppFinder {
     private static final Logger logger = LoggerFactory.getLogger(WindowsActiveAppFinder.class);
 
     private IntByReference processId = new IntByReference();
-    private byte[] executableNameBytes = new byte[1024];
+    private char[] executableNameChars = new char[1024];
     String lastExecutableName;
     private WinDef.HWND lastHwnd;
     private String lastIgnoredExecutableName;
@@ -39,9 +39,9 @@ public class WindowsActiveAppFinder implements ActiveAppFinder {
             lastExecutableName = null;
             return null;
         }
-        if (ExtendedPsapi.INSTANCE.GetModuleBaseNameA(processHandle, null,
-                executableNameBytes,
-                executableNameBytes.length) == 0) {
+        if (ExtendedPsapi.INSTANCE.GetModuleBaseNameW(processHandle, null,
+                executableNameChars,
+                executableNameChars.length) == 0) {
             Kernel32.INSTANCE.CloseHandle(processHandle);
             if (!lastAttemptFailed)
                 logger.info("Unable to find the name of the active app");
@@ -50,7 +50,7 @@ public class WindowsActiveAppFinder implements ActiveAppFinder {
             return null;
         }
         lastAttemptFailed = false;
-        String executableName = Native.toString(executableNameBytes).replaceAll(" ", "");
+        String executableName = Native.toString(executableNameChars).replaceAll(" ", "");
         Kernel32.INSTANCE.CloseHandle(processHandle);
         WinDef.RECT windowRect = WindowsOverlay.windowRectExcludingShadow(hwnd);
         if (windowRect.right - windowRect.left == 0 ||

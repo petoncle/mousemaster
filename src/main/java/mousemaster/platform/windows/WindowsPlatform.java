@@ -367,7 +367,7 @@ public class WindowsPlatform implements Platform {
 
     private void restartProcess() {
         shutdown();
-        String commandLine = ExtendedKernel32.INSTANCE.GetCommandLineA()
+        String commandLine = ExtendedKernel32.INSTANCE.GetCommandLineW().toString()
                                                       .replace(" " + WindowsUiAccess.respawnFlag, "");
         if (!Kernel32.INSTANCE.CreateProcess(null, commandLine, null, null, false,
                 new WinDef.DWORD(0), null, null, new WinBase.STARTUPINFO(),

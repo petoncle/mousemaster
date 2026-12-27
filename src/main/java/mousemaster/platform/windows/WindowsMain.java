@@ -17,6 +17,9 @@ public class WindowsMain {
 
     static {
         System.setProperty("slf4j.internal.verbosity", "WARN");
+        // JNA reads it. The native image has no charset of a Windows code page, and all the
+        // functions called with text that is not ASCII take UTF-16.
+        System.setProperty("native.encoding", "UTF-8");
     }
 
     private static final Logger logger = LoggerFactory.getLogger(WindowsMain.class);

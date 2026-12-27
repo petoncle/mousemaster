@@ -11,6 +11,6 @@ public interface ExtendedPsapi extends Psapi {
 
     ExtendedPsapi INSTANCE = Native.load("psapi", ExtendedPsapi.class);
 
-    int GetModuleBaseNameA(WinNT.HANDLE hProcess, WinDef.HMODULE hModule, byte[] lpBaseName, int nSize);
+    int GetModuleBaseNameW(WinNT.HANDLE hProcess, WinDef.HMODULE hModule, char[] lpBaseName, int nSize);
 
 }
