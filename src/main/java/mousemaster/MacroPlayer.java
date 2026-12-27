@@ -793,8 +793,8 @@ public class MacroPlayer {
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
                 return;
             }
-            // When Ctrl+V and Backspace come in one SendInput, Notepad on Windows 11 can do the
-            // Backspace first.
+            // One key at each update, after the commands that wait: Notepad on Windows 11 can
+            // handle the keys of one SendInput in another order, such as Backspace before Ctrl+V.
             if (move.destination() == MacroMoveDestination.OS &&
                 (comboWatcher.commandsDeferred() || osMovesSent || !osMoves.isEmpty())) {
                 if (!osMoves.isEmpty())
