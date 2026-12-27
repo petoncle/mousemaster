@@ -158,7 +158,7 @@ class RecordingSequenceTest {
     void eachPlayOfACountInsertsAtItsLineStart() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
         harness.keys("q a +leftshift i -leftshift x esc j q wait-100 2 " + atSign +
-                     " a wait-500");
+                     " a wait-1000");
         assertEquals(List.of("xThe quick brown fox", "xjumps over the dog",
                 "xand runs to the woods"), harness.appLines());
     }

@@ -252,7 +252,8 @@ class IndicatorWindowImageTest {
         assertTrue(tallestColumn(afterM) > tallestColumn(afterI));
     }
 
-    /** The pen position of a glyph can be a part of a pixel. The caret is a blank with no ink. */
+    /** The pen position of a glyph can be a part of a pixel. The caret is a blank with no ink. The
+     *  text is black, or white with a dark theme. */
     @Test
     void aCaretLineCoversWholePixels() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
@@ -264,12 +265,10 @@ class IndicatorWindowImageTest {
         for (double scale : new double[] {1, 1.25, 1.5}) {
             WindowImage image = renderInWindow(indicator, Map.of(), Set.of(new Screen(
                     new Rectangle(0, 0, 3840, 2160), (int) (96 * scale), scale)));
-            int[] pixels = argb(image).argb();
-            assertTrue(Arrays.stream(pixels).anyMatch(pixel ->
-                    pixel >>> 24 == 255 && (pixel >> 16 & 0xFF) > 200), "" + scale);
-            assertTrue(Arrays.stream(pixels).noneMatch(pixel ->
-                            pixel >>> 24 > 0 && pixel >>> 24 < 255 && (pixel >> 16 & 0xFF) > 16),
-                    "" + scale);
+            int[] redPixels = Arrays.stream(argb(image).argb()).filter(pixel ->
+                    (pixel >> 16 & 0xFF) - (pixel >> 8 & 0xFF) > 16).toArray();
+            assertTrue(redPixels.length > 0, "" + scale);
+            assertTrue(Arrays.stream(redPixels).allMatch(pixel -> pixel >>> 24 == 255), "" + scale);
         }
     }
 
