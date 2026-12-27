@@ -22,16 +22,8 @@ public class QtManager {
             "qt/bin/Qt6Gui.dll",
             "qt/bin/QtJambi6.dll",
             "qt/bin/QtJambiCore6.dll",
-            "qt/bin/QtJambiGui6.dll",
-            "qt/plugins/platforms/qwindows.dll"
+            "qt/bin/QtJambiGui6.dll"
     );
-
-    private static final List<String> msvcpDllPaths = List.of(
-            "qt-msvcp/msvcp140.dll",
-            "qt-msvcp/msvcp140_1.dll",
-            "qt-msvcp/msvcp140_2.dll"
-    );
-
 
     private static boolean initialized;
 
@@ -46,7 +38,6 @@ public class QtManager {
             System.setProperty("io.qt.library-path-override",
                     extractDirectory.getAbsolutePath() + "/qt/bin");
         }
-        // QtJambi expects DLLs in io.qt.library-path-override, and io.qt.library-path-override/../plugins/platforms
         // The host of a native image resource URL is its module name, and QtJambi's classpath
         // scan hashes such URLs: a DNS lookup each, which can take seconds.
         System.setProperty("io.qt.no-classpath-to-resourcepath", "true");
@@ -56,21 +47,8 @@ public class QtManager {
 //        System.setProperty("QT_AUTO_SCREEN_SCALE_FACTOR", "0");
 //        System.setProperty("QT_SCALE_FACTOR", "1");
         // https://forum.qt.io/topic/141511/qt_enable_highdpi_scaling-has-no-effect
-        try {
-            // Just to trigger the static initializer which loads DLLs.
-            QtUtilities.jambiDeploymentDir();
-        } catch (UnsatisfiedLinkError e) {
-            if (Os.macos)
-                throw e;
-            for (String msvcpDllResourcePath : msvcpDllPaths) {
-                MousemasterApplication.extractResource(msvcpDllResourcePath,
-                        Paths.get(msvcpDllResourcePath.replaceAll(".*/", "")));
-            }
-            UnsatisfiedLinkError e2 =
-                    new UnsatisfiedLinkError("Unable to initialize Qt. msvcp DLLs have been extracted next to mousemaster.exe. Try to restart mousemaster. " + e.getMessage());
-            e2.setStackTrace(e.getStackTrace());
-            throw e2;
-        }
+        // Just to trigger the static initializer which loads DLLs.
+        QtUtilities.jambiDeploymentDir();
         QtUtilities.putenv("QT_ENABLE_HIGHDPI_SCALING", "0"); // Only works on Windows?
         // Qt's raster engine caches glyph masks only below this size and otherwise falls back to
         // filling a path per glyph, ~50x slower. The default 64 is reached by a 16pt font at 300%

@@ -1,0 +1,16 @@
+The writers of QtJambi's generator run at the same time and change the same classes, which
+sometimes crashes: each writer waits for the previous one.
+
+diff --git a/src/cpp/QtJambiGenerator/generator.cpp b/src/cpp/QtJambiGenerator/generator.cpp
+index 6b922ae..db31e3c 100644
+--- a/src/cpp/QtJambiGenerator/generator.cpp
++++ b/src/cpp/QtJambiGenerator/generator.cpp
+@@ -784,6 +784,8 @@ int GeneratorApplication::generate() {
+                     ReportHandler::setContext(contexts.at(i));
+                     generator->printClasses();
+                 }else{
++                    if (!generated.isEmpty())
++                        generated.last().waitForFinished();
+                     QString context = contexts.at(i);
+                     generated << concurrent_run([generator, context](){
+                                  ReportHandler::setContext(context);

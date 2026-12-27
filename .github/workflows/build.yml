@@ -29,6 +29,12 @@ jobs:
           native-image-job-reports: 'true'
       - name: Checkout source
         uses: actions/checkout@v4
+      # The build of the Qt libraries takes much longer than the rest of this job.
+      - name: Cache the Qt libraries
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\mousemaster-qt
+          key: qt-${{ runner.os }}-${{ hashFiles('qt/**', 'windows/qt/**') }}
       - name: Build jar
         run: mvnw clean package
         shell: cmd

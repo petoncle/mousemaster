@@ -1,0 +1,2 @@
+qtbase https://github.com/qt/qtbase.git f1136de66638060b8a1ab9bc0cdf1a91dcb5ec01
+qtjambi https://github.com/OmixVisualization/qtjambi.git ca6c0289d1570da11332d100c7a6d4fd581affc5

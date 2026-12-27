@@ -34,6 +34,9 @@ build/
 
 notes.txt
 
+### Qt libraries, copied by windows/qt/copy-libraries.ps1 ###
+src/main/resources-windows/qt/
+
 ### Language pages rendered by CaptureCorpus ###
 src/test/resources/vision/language-*
 !src/test/resources/vision/language-*.html

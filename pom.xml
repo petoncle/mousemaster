@@ -20,6 +20,8 @@
     ./mvnw clean package
     ./mvnw -Pnative -Dagent package -DskipTests
     QT=~/Qt/6.8.2/macos ./macos/build-app.sh
+    The first build on a Windows computer also builds Qt, which needs Visual Studio with its C++
+    tools.
     Outside a git checkout, add -Dmaven.gitcommitid.skip=true to both builds.
     macos/build-libdriverkit.sh rebuilds the committed Karabiner shim, which rarely changes.
     -->
@@ -111,13 +113,6 @@
             <properties>
                 <platformResources>src/main/resources-windows</platformResources>
             </properties>
-            <dependencies>
-                <dependency>
-                    <groupId>io.qtjambi</groupId>
-                    <artifactId>qtjambi-native-windows-x64</artifactId>
-                    <version>${qtjambi.version}</version>
-                </dependency>
-            </dependencies>
             <!-- Here rather than in the native profile, which macOS activates too. -->
             <build>
                 <plugins>
@@ -153,26 +148,11 @@
                                 </goals>
                                 <configuration>
                                     <target>
-                                        <!-- The QtJambi libraries are not committed like the Qt
-                                        ones: they come out of the native jar, whose bin
-                                        directory lands next to the Qt one. -->
-                                        <unzip dest="${project.build.outputDirectory}/qt"
-                                               src="${settings.localRepository}/io/qtjambi/qtjambi-native-windows-x64/${qtjambi.version}/qtjambi-native-windows-x64-${qtjambi.version}.jar">
-                                            <patternset>
-                                                <include name="bin/QtJambi6.dll"/>
-                                                <include name="bin/QtJambiCore6.dll"/>
-                                                <include name="bin/QtJambiGui6.dll"/>
-                                            </patternset>
-                                        </unzip>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/QtJambi6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambi6.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/QtJambiCore6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambiCore6.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/QtJambiGui6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambiGui6.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/Qt6Core.dll" destfile="${project.build.outputDirectory}/qt/bin/Qt6Core.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/Qt6Gui.dll" destfile="${project.build.outputDirectory}/qt/bin/Qt6Gui.dll.gz"/>
-                                        <gzip src="${project.build.outputDirectory}/qt/plugins/platforms/qwindows.dll" destfile="${project.build.outputDirectory}/qt/plugins/platforms/qwindows.dll.gz"/>
-                                        <gzip src="${project.build.outputDirectory}/qt-msvcp/msvcp140.dll" destfile="${project.build.outputDirectory}/qt-msvcp/msvcp140.dll.gz"/>
-                                        <gzip src="${project.build.outputDirectory}/qt-msvcp/msvcp140_1.dll" destfile="${project.build.outputDirectory}/qt-msvcp/msvcp140_1.dll.gz"/>
-                                        <gzip src="${project.build.outputDirectory}/qt-msvcp/msvcp140_2.dll" destfile="${project.build.outputDirectory}/qt-msvcp/msvcp140_2.dll.gz"/>
                                         <delete>
                                             <fileset dir="${project.build.outputDirectory}" includes="**/*.dll"/>
                                         </delete>
@@ -193,6 +173,26 @@
                             </dependency>
                         </dependencies>
                         <executions>
+                            <execution>
+                                <id>copy-qt-libraries</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>powershell</executable>
+                                    <arguments>
+                                        <argument>-NoProfile</argument>
+                                        <argument>-ExecutionPolicy</argument>
+                                        <argument>Bypass</argument>
+                                        <argument>-File</argument>
+                                        <argument>${project.basedir}/windows/qt/copy-libraries.ps1</argument>
+                                    </arguments>
+                                    <environmentVariables>
+                                        <JAVA_HOME>${java.home}</JAVA_HOME>
+                                    </environmentVariables>
+                                </configuration>
+                            </execution>
                             <!-- The library of WindowsOnnxTextRecognizer. The configuration in
                             the classes is for the executable, so the library leaves it out. The
                             paths of the configuration files have backslashes on Windows, and the

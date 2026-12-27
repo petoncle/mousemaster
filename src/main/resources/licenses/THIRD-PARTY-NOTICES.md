@@ -23,7 +23,8 @@ for one group of scripts. It reads lines 32 pixels high and gives one output eve
 pixels for cjk and korean. Its output layer keeps the characters of the .txt file of the same name.
 Its training continued on screen text.
 
-Qt and QtJambi are embedded unmodified. Their source is available from
+Qt and QtJambi are embedded unmodified, on Windows as one library with only the parts that
+mousemaster uses, which `windows/qt/build.ps1` builds. Their source is available from
 https://code.qt.io/cgit/qt/qtbase.git and https://github.com/OmixVisualization/qtjambi.
 
 `src/main/java/mousemaster/qt/ExpBlur.java` and `QtDropShadowFilter.java` are ports of Qt source,
@@ -34,4 +35,4 @@ licensed LGPL-3.0-only.
 As required by LGPL-3.0 section 4(d)(0) and LGPL-2.1 section 6(a): you may modify Qt or QtJambi,
 rebuild mousemaster from https://github.com/petoncle/mousemaster against your modified version, and
 use the result; and you may reverse engineer **mousemaster.exe** as far as needed to debug such
-modifications. The README's "Building from source" section has the build steps.
+modifications. The comment at the top of `pom.xml` has the build steps.
