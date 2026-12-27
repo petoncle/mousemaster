@@ -163,10 +163,6 @@ public class WindowsKeyboardController implements KeyboardController {
      */
     private boolean suppressExternalLeftalt;
 
-    private static final Set<Key> modifierKeys =
-            Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl,
-                    Key.leftalt, Key.rightalt, Key.leftwin, Key.rightwin);
-
     /**
      * Returns true if this injected +leftalt event is from an external app
      * and should be eaten to prevent apps from seeing alt+key.
@@ -244,7 +240,7 @@ public class WindowsKeyboardController implements KeyboardController {
             // a modifier release from inside the same modifier's press hook
             // callback can leave the key stuck because Windows hasn't fully
             // committed the press.
-            boolean nextIsSameModifier = modifierKeys.contains(keyEvent.key())
+            boolean nextIsSameModifier = Key.modifierKeys.contains(keyEvent.key())
  /*                   && !sendInputQueue.isEmpty()
                     && sendInputQueue.getFirst().move() instanceof ResolvedKeyMacroMove next
                     && next.key().equals(keyEvent.key())*/;

@@ -124,6 +124,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             /** A capture starts two turns late. First the combos get isscanning. Then the layers
              *  that isscanning shows are drawn. */
             int turnsBeforeStart,
+            /** Null if no capture can miss the last key or click. */
+            ScreenChangeWait screenChangeWaitBeforeScan,
             HintMeshConfiguration hintMeshConfiguration,
             Zoom zoom,
             ScreenFilter screenFilter,
@@ -132,6 +134,9 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private PendingUiHintQuery pendingUiHintQuery;
+    private Instant lastInputSentToAppTime;
+    /** The start of the last capture that found the area still. */
+    private Instant lastStillCaptureTime;
     private List<UiElement> lastUiElements = List.of();
     private RecognizedText recognizedText = new RecognizedText(List.of());
     private PatternConfiguration overlayPattern;
@@ -1990,8 +1995,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                 screenFilter = newScreenFilter;
                 // Future unchanged.
                 pendingUiHintQuery = new PendingUiHintQuery(pendingUiHintQuery.future,
-                        pendingUiHintQuery.turnsBeforeStart, hintMeshConfiguration, newZoom,
-                        newScreenFilter, pendingUiHintQuery.afterWheel,
+                        pendingUiHintQuery.turnsBeforeStart,
+                        pendingUiHintQuery.screenChangeWaitBeforeScan, hintMeshConfiguration,
+                        newZoom, newScreenFilter, pendingUiHintQuery.afterWheel,
                         pendingUiHintQuery.overlayStale);
                 // completePendingUiHintQuery() will use the new mode's configuration/zoom/screenFilter.
                 return;
@@ -2215,11 +2221,20 @@ public class HintManager implements ModeListener, MousePositionListener {
     public void completePendingUiHintQuery() {
         if (pendingUiHintQuery == null)
             return;
+        ScreenChangeWait screenChangeWaitBeforeScan =
+                pendingUiHintQuery.screenChangeWaitBeforeScan();
+        if (screenChangeWaitBeforeScan != null && !screenChangeWaitBeforeScan.settled()) {
+            updateScreenChangeWaitBeforeScan(screenChangeWaitBeforeScan,
+                    pendingUiHintQuery.hintMeshConfiguration().type());
+            if (!screenChangeWaitBeforeScan.settled())
+                return;
+        }
         if (pendingUiHintQuery.turnsBeforeStart() > 0) {
             int turnsBeforeStart = pendingUiHintQuery.turnsBeforeStart() - 1;
             pendingUiHintQuery = new PendingUiHintQuery(turnsBeforeStart > 0 ? null :
                     startUiElementQuery(pendingUiHintQuery.hintMeshConfiguration().type()),
-                    turnsBeforeStart, pendingUiHintQuery.hintMeshConfiguration(),
+                    turnsBeforeStart, screenChangeWaitBeforeScan,
+                    pendingUiHintQuery.hintMeshConfiguration(),
                     pendingUiHintQuery.zoom(), pendingUiHintQuery.screenFilter(),
                     pendingUiHintQuery.afterWheel(), pendingUiHintQuery.overlayStale());
             return;
@@ -2850,7 +2865,17 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void inputSentToApp() {
+        lastInputSentToAppTime = clock.now();
         startScreenChangeWait(false);
+    }
+
+    /** A scan does not wait for a modifier alone: a mode key as Ctrl+Shift+V sends Ctrl and
+     *  Shift to the app. */
+    public void keyPressesSentToApp(List<Key> keys) {
+        if (keys.stream().anyMatch(key -> !Key.modifierKeys.contains(key)))
+            inputSentToApp();
+        else
+            startScreenChangeWait(false);
     }
 
     public Future<DesktopCapture> startScreenSettleCapture() {
@@ -2863,6 +2888,7 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public void updateScreenSettle(ScreenSettle screenSettle) {
         screenSettle.addDoneCapture();
+        updateLastStillCaptureTime(screenSettle.stillTime());
         // Captures cost frames of the animation, such as the click burst.
         if (animationPlayer.finiteAnimationRunning())
             screenSettle.restart(clock.now());
@@ -2905,7 +2931,9 @@ public class HintManager implements ModeListener, MousePositionListener {
             screenChangeWait.restart(clock.now());
             return;
         }
-        if (screenChangeWait.addDoneCapture() == ScreenChangeWait.State.UNCHANGED) {
+        ScreenChangeWait.State state = screenChangeWait.addDoneCapture();
+        updateLastStillCaptureTime(screenChangeWait.stillTime());
+        if (state == ScreenChangeWait.State.UNCHANGED) {
             screenChangeWait = null;
             return;
         }
@@ -3540,11 +3568,37 @@ public class HintManager implements ModeListener, MousePositionListener {
     private PendingUiHintQuery pendingUiHintQuery(HintMeshConfiguration hintMeshConfiguration,
                                                   Zoom zoom, ScreenFilter screenFilter,
                                                   boolean afterWheel, boolean overlayStale) {
-        return capturesTheScreen(hintMeshConfiguration.type()) ?
-                new PendingUiHintQuery(null, 2, hintMeshConfiguration, zoom, screenFilter,
-                        afterWheel, overlayStale) :
-                new PendingUiHintQuery(startUiElementQuery(hintMeshConfiguration.type()), 0,
-                        hintMeshConfiguration, zoom, screenFilter, afterWheel, overlayStale);
+        if (!capturesTheScreen(hintMeshConfiguration.type()))
+            return new PendingUiHintQuery(startUiElementQuery(hintMeshConfiguration.type()), 0,
+                    null, hintMeshConfiguration, zoom, screenFilter, afterWheel, overlayStale);
+        // A capture can show the screen before the app shows a key or a click that it got.
+        Instant now = clock.now();
+        boolean captureCanMissInput = lastInputSentToAppTime != null &&
+                now.isBefore(lastInputSentToAppTime.plus(StillScreenWait.maxWaitDuration)) &&
+                (lastStillCaptureTime == null ||
+                 !lastStillCaptureTime.isAfter(lastInputSentToAppTime));
+        return new PendingUiHintQuery(null, 2,
+                captureCanMissInput ? new ScreenChangeWait(null, now) : null,
+                hintMeshConfiguration, zoom, screenFilter, afterWheel, overlayStale);
+    }
+
+    private void updateScreenChangeWaitBeforeScan(ScreenChangeWait screenChangeWaitBeforeScan,
+                                                  HintMeshType type) {
+        // Captures cost frames of the animation, such as the click burst.
+        if (animationPlayer.finiteAnimationRunning())
+            screenChangeWaitBeforeScan.restart(clock.now());
+        else if (screenChangeWaitBeforeScan.addDoneCapture() != ScreenChangeWait.State.WAITING)
+            updateLastStillCaptureTime(screenChangeWaitBeforeScan.stillTime());
+        else if (screenChangeWaitBeforeScan.captureDue(clock.now()))
+            screenChangeWaitBeforeScan.setRunningCapture(new WaitCapture(
+                    startThumbnailCapture(Rectangle.union(uiElementQueryRectangles(type))),
+                    clock.now()));
+    }
+
+    private void updateLastStillCaptureTime(Instant captureTime) {
+        if (captureTime != null &&
+            (lastStillCaptureTime == null || captureTime.isAfter(lastStillCaptureTime)))
+            lastStillCaptureTime = captureTime;
     }
 
     private Area scannedArea(Area area) {

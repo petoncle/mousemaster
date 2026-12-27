@@ -92,6 +92,10 @@ public record Key(String staticName, String staticSingleCharacterName, String ch
     public static final Key greaterthan = new Key("greaterthan", null, ">");
     public static final Key backtick = new Key("backtick", null, "`");
 
+    public static final Set<Key> modifierKeys =
+            Set.of(leftshift, rightshift, leftctrl, rightctrl, leftalt, rightalt, leftwin,
+                    rightwin);
+
     public static final Set<Key> keyboardLayoutIndependentKeys = Set.of(
             // @formatter:off
             break_,

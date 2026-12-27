@@ -26,10 +26,6 @@ import java.util.Set;
  */
 class FakeTextApp {
 
-    private static final Set<Key> modifierKeys =
-            Set.of(Key.leftshift, Key.rightshift, Key.leftctrl, Key.rightctrl, Key.leftalt,
-                    Key.rightalt, Key.leftwin, Key.rightwin);
-
     private record Caret(int lineIndex, int column) implements Comparable<Caret> {
         @Override
         public int compareTo(Caret other) {
@@ -97,7 +93,7 @@ class FakeTextApp {
 
     /** Returns the text that a cut or a copy puts into the clipboard, or null. */
     String key(Key key, boolean press, String clipboardText) {
-        if (modifierKeys.contains(key)) {
+        if (Key.modifierKeys.contains(key)) {
             if (press)
                 pressedModifierKeys.add(key);
             else

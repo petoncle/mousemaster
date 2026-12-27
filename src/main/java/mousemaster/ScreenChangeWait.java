@@ -19,6 +19,7 @@ class ScreenChangeWait {
     private boolean moved;
     private int unchangedCaptureCount;
     private boolean settled;
+    private Instant stillTime;
 
     ScreenChangeWait(DesktopCapture thumbnailOfScan, Instant now) {
         this.thumbnailOfScan = thumbnailOfScan;
@@ -58,6 +59,11 @@ class ScreenChangeWait {
         return settled;
     }
 
+    /** The start of the capture that found the area still, null until then. */
+    Instant stillTime() {
+        return stillTime;
+    }
+
     /** SETTLED and UNCHANGED compare with the scan: a menu that opens and closes is no change. */
     State add(DesktopCapture thumbnail, Instant now) {
         lastCaptureTime = now;
@@ -78,8 +84,9 @@ class ScreenChangeWait {
         moved |= thumbnailOfScan == null ||
                  StillScreenWait.differ(thumbnailOfScan, thumbnail);
         lastThumbnail = thumbnail;
-        if (unchangedCaptureCount < StillScreenWait.stillCaptureCount &&
-            now.isBefore(waitStartTime.plus(StillScreenWait.maxWaitDuration)))
+        if (unchangedCaptureCount >= StillScreenWait.stillCaptureCount)
+            stillTime = now;
+        else if (now.isBefore(waitStartTime.plus(StillScreenWait.maxWaitDuration)))
             return State.WAITING;
         settled = changedFromScan;
         return changedFromScan ? State.SETTLED : State.UNCHANGED;

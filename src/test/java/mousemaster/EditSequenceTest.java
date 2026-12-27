@@ -1947,6 +1947,47 @@ class EditSequenceTest {
     }
 
     @Test
+    void ctrlLRightAfterEscapeScansWithoutASecondWait() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.keys("i a esc wait-150");
+        int scanCount = scanCount(harness);
+        harness.keys("+leftctrl l -leftctrl wait-70");
+        assertEquals(scanCount + 1, scanCount(harness));
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+    }
+
+    /** A slow app shows the key 100 ms late. */
+    @Test
+    void theFirstScanOfTheVimModeRightAfterAKeyShowsTheKey() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("src/test/resources/vim-only.properties"), List.of());
+        harness.showApp(List.of("abc"));
+        harness.setAppDrawDelay(Duration.ofMillis(100));
+        Point start = middle(0, 0);
+        harness.moveMouse((int) start.x(), (int) start.y());
+        harness.keys("d +leftctrl +leftshift v -leftshift -leftctrl wait-500");
+        harness.keys("+leftshift 4 -leftshift wait-100");
+        assertEquals(middle(0, 3), harness.target());
+    }
+
+    /** As Firefox on macOS, the app shows the keys 30 ms late. */
+    @Test
+    void aChangeOfACtrlNSelectionPlaysOnEachMatchOfAnAppThatShowsTheKeysLate()
+            throws IOException {
+        for (Duration turnDuration : List.of(Duration.ofMillis(16), Duration.ofMillis(1))) {
+            MousemasterHarness harness =
+                    open(List.of("a Tuesday b Tuesday c", "d Tuesday e"), 0, 2);
+            harness.setTurnDuration(turnDuration);
+            harness.setAppDrawDelay(Duration.ofMillis(30));
+            harness.keys("+leftctrl n -leftctrl wait-200 +leftctrl n -leftctrl wait-200 "
+                         + "+leftctrl n -leftctrl wait-200");
+            harness.keys("c +leftshift t -leftshift h u r s d a y esc wait-6000");
+            assertEquals(List.of("a Thursday b Thursday c", "d Thursday e"), harness.appLines(),
+                    turnDuration.toString());
+        }
+    }
+
+    @Test
     void dotChangesTheNextMatchAfterAChangeOfACtrlNSelection() throws IOException {
         MousemasterHarness harness =
                 open(List.of("foo a", "foo b", "foo c", "foo d", "foo e"), 0, 1);

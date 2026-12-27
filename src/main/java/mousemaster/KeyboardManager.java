@@ -322,7 +322,7 @@ public class KeyboardManager implements ClipboardListener {
         }
         updateKeysPressedInOs(List.of(keyEvent));
         if (keyEvent.isPress())
-            hintManager.inputSentToApp();
+            hintManager.keyPressesSentToApp(List.of(keyEvent.key()));
         return false;
     }
 
@@ -582,17 +582,23 @@ public class KeyboardManager implements ClipboardListener {
     }
 
     public void macroMovesSentToOs(List<ResolvedMacroMove> moves) {
-        if (moves.stream().anyMatch(move -> move instanceof StringMacroMove ||
-                                            move instanceof ResolvedKeyMacroMove keyMove &&
-                                            keyMove.press()))
+        List<Key> pressedKeys = moves.stream()
+                .filter(move -> move instanceof ResolvedKeyMacroMove keyMove && keyMove.press())
+                .map(move -> ((ResolvedKeyMacroMove) move).key())
+                .toList();
+        if (moves.stream().anyMatch(move -> move instanceof StringMacroMove))
             hintManager.inputSentToApp();
+        else if (!pressedKeys.isEmpty())
+            hintManager.keyPressesSentToApp(pressedKeys);
     }
 
     public void sendKeyEventsForOsInOrder(List<KeyEvent> keyEventsForOs) {
         keyRegurgitator.regurgitate(keyEventsForOs);
         updateKeysPressedInOs(keyEventsForOs);
-        if (keyEventsForOs.stream().anyMatch(KeyEvent::isPress))
-            hintManager.inputSentToApp();
+        List<Key> pressedKeys =
+                keyEventsForOs.stream().filter(KeyEvent::isPress).map(KeyEvent::key).toList();
+        if (!pressedKeys.isEmpty())
+            hintManager.keyPressesSentToApp(pressedKeys);
     }
 
     /** The OS gets keyEventsForOs now. */

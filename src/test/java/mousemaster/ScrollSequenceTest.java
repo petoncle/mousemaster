@@ -2388,6 +2388,16 @@ class ScrollSequenceTest {
         assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
+    /** The captures of the wait before a scan would cost frames of the animation. */
+    @Test
+    void aScanRightAfterAClickWaitsUntilTheAnimationOfTheClickEnds() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(300, "text-mode.macro.rescan=+s -> @scan");
+        harness.keys("+c -c s wait-200");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        harness.keys("wait-300");
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+    }
+
     /** The 500 ms of the wait start when the animation ends. */
     @Test
     void aChangeAfterALongAnimationOfTheClickIsScanned() throws IOException {

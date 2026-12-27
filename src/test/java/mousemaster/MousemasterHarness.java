@@ -69,6 +69,8 @@ class MousemasterHarness {
     private final List<SlowCapture> slowCaptures = new ArrayList<>();
     private Duration keyEventsForOsDelay = Duration.ZERO;
     private final List<KeyEvent> pendingKeyEventsForOs = new ArrayList<>();
+    private Duration appDrawDelay = Duration.ZERO;
+    private final List<AppDraw> pendingAppDraws = new ArrayList<>();
     private Duration minButtonHoldDuration = Duration.ZERO;
     private Instant leftPressTime;
     private boolean leftPressing;
@@ -77,6 +79,9 @@ class MousemasterHarness {
     /** A scan that the hint manager sees end once the harness reaches its end time. */
     private record SlowScan(Instant endTime, Future<List<UiElement>> elements,
                             CompletableFuture<List<UiElement>> endedElements) {
+    }
+
+    private record AppDraw(Instant time, TextBlock block) {
     }
 
     /** A capture in the background that the hint manager sees end at its end time. */
@@ -292,7 +297,13 @@ class MousemasterHarness {
             else
                 delayedAppCopies.add(copiedText);
         }
-        setBlocks(List.of(app.block()));
+        pendingAppDraws.add(new AppDraw(now.plus(appDrawDelay), app.block()));
+        showDueAppDraws();
+    }
+
+    private void showDueAppDraws() {
+        while (!pendingAppDraws.isEmpty() && !now.isBefore(pendingAppDraws.getFirst().time()))
+            setBlocks(List.of(pendingAppDraws.removeFirst().block()));
     }
 
     void setBlocks(List<TextBlock> blocks) {
@@ -358,6 +369,11 @@ class MousemasterHarness {
 
     void setKeyEventsForOsDelay(Duration keyEventsForOsDelay) {
         this.keyEventsForOsDelay = keyEventsForOsDelay;
+    }
+
+    /** The app shows a key that long after it gets it, as Firefox on macOS. */
+    void setAppDrawDelay(Duration appDrawDelay) {
+        this.appDrawDelay = appDrawDelay;
     }
 
     /**
@@ -633,6 +649,7 @@ class MousemasterHarness {
         long turnMillis = macroPlayer.playingParallel() ? 1 : turnDuration.toMillis();
         double delta = turnMillis / 1000d;
         now = now.plusMillis(turnMillis);
+        showDueAppDraws();
         for (SlowScan slowScan : List.copyOf(slowScans)) {
             if (now.isBefore(slowScan.endTime()))
                 continue;
