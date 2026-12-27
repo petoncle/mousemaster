@@ -47,6 +47,7 @@ class FakeTextApp {
     private Caret selectionOtherEnd;
     private Caret pressCaret;
     private boolean shiftClickPutsTheCaretAtTheStart;
+    private boolean lineStartSelectsTheLineAboveFromAnEmptyLastLine;
 
     FakeTextApp(List<String> lines, KeyboardLayout keyboardLayout) {
         for (String line : lines)
@@ -73,6 +74,13 @@ class FakeTextApp {
     /** As TextEdit on macOS. */
     void setShiftClickPutsTheCaretAtTheStart(boolean shiftClickPutsTheCaretAtTheStart) {
         this.shiftClickPutsTheCaretAtTheStart = shiftClickPutsTheCaretAtTheStart;
+    }
+
+    /** As a text area of Firefox, with Shift. */
+    void setLineStartSelectsTheLineAboveFromAnEmptyLastLine(
+            boolean lineStartSelectsTheLineAboveFromAnEmptyLastLine) {
+        this.lineStartSelectsTheLineAboveFromAnEmptyLastLine =
+                lineStartSelectsTheLineAboveFromAnEmptyLastLine;
     }
 
     void press(int x, int y, boolean shift) {
@@ -161,8 +169,12 @@ class FakeTextApp {
                 key.equals(Key.home);
         boolean lineEnd = Os.macos ? key.equals(Key.rightarrow) && shortcut :
                 key.equals(Key.end);
-        if (lineStart)
-            moveCaret(new Caret(caret.lineIndex, 0), shift);
+        if (lineStart) {
+            boolean lineAbove = shift && lineStartSelectsTheLineAboveFromAnEmptyLastLine &&
+                                caret.lineIndex > 0 && caret.lineIndex == lines.size() - 1 &&
+                                lines.getLast().isEmpty();
+            moveCaret(new Caret(lineAbove ? caret.lineIndex - 1 : caret.lineIndex, 0), shift);
+        }
         else if (lineEnd)
             moveCaret(new Caret(caret.lineIndex, lines.get(caret.lineIndex).length()), shift);
         else if (key.equals(Key.rightarrow))

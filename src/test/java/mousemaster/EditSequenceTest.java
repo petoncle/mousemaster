@@ -1030,6 +1030,17 @@ class EditSequenceTest {
         }
     }
 
+    /** The app selects as a text area of Firefox. */
+    @Test
+    void aPutBelowTheLastLineKeepsTheLineAboveInAnAppThatSelectsItFromAnEmptyLastLine()
+            throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setAppLineStartSelectsTheLineAboveFromAnEmptyLastLine(true);
+        harness.keys("y y j p wait-1000");
+        assertEquals(List.of("The quick brown fox", "jumps over the dog", "The quick brown fox"),
+                harness.appLines());
+    }
+
     @Test
     void uAndCapitalUInAVisualModeChangeTheCaseOfTheSelection() throws IOException {
         assertEquals("The QUICK brown fox", edited(lines, 0, 4, "v e +leftshift u -leftshift"));

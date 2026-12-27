@@ -267,6 +267,12 @@ class MousemasterHarness {
         app.setShiftClickPutsTheCaretAtTheStart(shiftClickPutsTheCaretAtTheStart);
     }
 
+    void setAppLineStartSelectsTheLineAboveFromAnEmptyLastLine(
+            boolean lineStartSelectsTheLineAboveFromAnEmptyLastLine) {
+        app.setLineStartSelectsTheLineAboveFromAnEmptyLastLine(
+                lineStartSelectsTheLineAboveFromAnEmptyLastLine);
+    }
+
     String appSelection() {
         return app.selection();
     }
