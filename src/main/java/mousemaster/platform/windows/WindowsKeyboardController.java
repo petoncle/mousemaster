@@ -107,6 +107,11 @@ public class WindowsKeyboardController implements KeyboardController {
             processOneSendInputMove();
     }
 
+    @Override
+    public boolean keyEventsForOsPending() {
+        return !sendInputQueue.isEmpty();
+    }
+
     private Key pressedKeyToRepeat;
     private double durationUntilNextKeyPressRepeat;
     private double keyPressRepeatInterval;

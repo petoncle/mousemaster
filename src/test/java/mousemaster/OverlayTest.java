@@ -289,7 +289,8 @@ class OverlayTest {
         Configuration configuration = ConfigurationParser.parse(allLines,
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, null, () -> new App("test.exe"), null, new KeyEventClock(Instant::now),
+                new ComboWatcher(null, null, () -> new App("test.exe"), null, null,
+                        new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),

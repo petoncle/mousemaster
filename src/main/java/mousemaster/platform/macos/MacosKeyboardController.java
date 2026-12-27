@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -29,13 +30,28 @@ public class MacosKeyboardController implements KeyboardController {
     private static final Pointer keyRepeatDelay = objectiveC.sel_registerName("keyRepeatDelay");
     private static final Pointer keyRepeatInterval =
             objectiveC.sel_registerName("keyRepeatInterval");
+    private static final Duration maxWaitDurationForHidEvent = Duration.ofMillis(200);
+    /** The key hook knows an event by its virtual key code, and a modifier by its flag: Caps
+     *  Lock has none. */
+    private static final Set<MacosHidUsage> hidUsagesSeenByKeyHook = EnumSet.copyOf(
+            MacosHidUsage.byVirtualKeyCode.values().stream()
+                                          .filter(hidUsage -> hidUsage != MacosHidUsage.capslock)
+                                          .toList());
 
     public KeyboardLayout activeKeyboardLayout;
     public KeyRedactor keyRedactor;
+    public boolean keyHookInstalled;
 
     private final List<ResolvedMacroMove> sendInputQueue = new ArrayList<>();
     private final Set<Key> earlyReleasedQueuedKeys = new HashSet<>();
+    private final Set<MacosHidUsage> pressedHidUsages = new HashSet<>();
+    /** The OS gets an HID event of the virtual keyboard up to 15 ms later than a click sent at
+     *  the same time. */
+    private final List<HidEvent> pendingHidEvents = new ArrayList<>();
     private int hidSystemConnect;
+
+    private record HidEvent(Key key, MacosHidUsage hidUsage, boolean press, long sendTime) {
+    }
 
     @Override
     public void reset() {
@@ -47,6 +63,20 @@ public class MacosKeyboardController implements KeyboardController {
     @Override
     public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
         sendInputQueue.addAll(moves);
+    }
+
+    @Override
+    public boolean keyEventsForOsPending() {
+        return !sendInputQueue.isEmpty() || !pendingHidEvents.isEmpty();
+    }
+
+    public void hidEventReachedOs(MacosHidUsage hidUsage, boolean press) {
+        for (HidEvent pendingHidEvent : pendingHidEvents) {
+            if (pendingHidEvent.hidUsage() == hidUsage && pendingHidEvent.press() == press) {
+                pendingHidEvents.remove(pendingHidEvent);
+                return;
+            }
+        }
     }
 
     @Override
@@ -90,6 +120,14 @@ public class MacosKeyboardController implements KeyboardController {
     @Override
     public void update(double delta) {
         sendQueuedMoves();
+        long now = System.nanoTime();
+        while (!pendingHidEvents.isEmpty() && now - pendingHidEvents.getFirst().sendTime() >
+                                              maxWaitDurationForHidEvent.toNanos()) {
+            HidEvent pendingHidEvent = pendingHidEvents.removeFirst();
+            logger.debug("Gave up waiting for the key hook to see " +
+                         (pendingHidEvent.press() ? "+" : "-") +
+                         keyRedactor.key(pendingHidEvent.key()));
+        }
     }
 
     public void sendQueuedMoves() {
@@ -198,10 +236,21 @@ public class MacosKeyboardController implements KeyboardController {
         event.page = MacosHidUsage.keyboardPage;
         event.code = hidUsage.usage;
         int result = Driverkit.INSTANCE.send_key(event);
-        if (result != 0)
+        if (result != 0) {
             logger.debug("Unable to send " + (press ? "+" : "-") +
                          keyRedactor.key(key) +
                          ", send_key returned " + result);
+            return;
+        }
+        boolean pressedHidUsagesChanged = press ? pressedHidUsages.add(hidUsage) :
+                pressedHidUsages.remove(hidUsage);
+        // The virtual keyboard sends an event only for a press or a release that changes its state.
+        // Secure keyboard entry hides the keys from the key hook, but not the modifiers.
+        if (keyHookInstalled && pressedHidUsagesChanged &&
+            hidUsagesSeenByKeyHook.contains(hidUsage) &&
+            (MacosHidUsage.flagMaskByModifierKey.containsKey(key) ||
+             !Carbon.INSTANCE.IsSecureEventInputEnabled()))
+            pendingHidEvents.add(new HidEvent(key, hidUsage, press, System.nanoTime()));
     }
 
 }

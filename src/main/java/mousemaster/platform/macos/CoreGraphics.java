@@ -84,6 +84,8 @@ public interface CoreGraphics extends Library {
 
     boolean CGEventSourceButtonState(int stateId, int button);
 
+    long CGEventSourceFlagsState(int stateId);
+
     /** The session of the caller, or null when it has no quartz session. */
     Pointer CGSessionCopyCurrentDictionary();
 
@@ -161,6 +163,8 @@ public interface CoreGraphics extends Library {
     long eventFlagMaskCommand = 0x100000;
 
     long CGEventGetFlags(Pointer event);
+
+    void CGEventSetFlags(Pointer event, long flags);
 
     /** The non-variadic variant: arm64 passes variadic arguments on the stack. */
     Pointer CGEventCreateScrollWheelEvent2(Pointer source, int units, int wheelCount,

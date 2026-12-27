@@ -75,7 +75,8 @@ class PreconditionOnlyMutationTest {
                 return false;
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, new KeyEventClock(clock),
+        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, null,
+                new KeyEventClock(clock),
                 unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),

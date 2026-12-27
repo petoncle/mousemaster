@@ -100,9 +100,9 @@ public class MacosPlatform implements Platform {
     private double grabPausedCheckTimer;
     private volatile boolean regrabbed;
     private Thread hidThread;
-    private Pointer injectedKeyHook;
-    private CoreGraphics.EventTapCallback injectedKeyHookCallback;
-    private double injectedKeyHookCheckTimer;
+    private Pointer keyHook;
+    private CoreGraphics.EventTapCallback keyHookCallback;
+    private double keyHookCheckTimer;
     private Thread simulationThread;
     private volatile boolean grabbed;
     /** Read by the hid thread, which regrabs a released library if it misses the write. */
@@ -184,7 +184,7 @@ public class MacosPlatform implements Platform {
         if (killProcessRequested)
             killProcess(0);
         updateGrabPaused(delta);
-        updateInjectedKeyHook(delta);
+        updateKeyHook(delta);
         updateCapslock();
         for (Driverkit.DKEvent unmapped; (unmapped = unmappedEventQueue.poll()) != null;)
             Driverkit.INSTANCE.send_key(unmapped);
@@ -219,17 +219,17 @@ public class MacosPlatform implements Platform {
     }
 
     /** The Accessibility permission can come after the start. */
-    private void updateInjectedKeyHook(double delta) {
-        if (ignoreInjectedEvents || injectedKeyHook != null)
+    private void updateKeyHook(double delta) {
+        if (keyHook != null)
             return;
-        injectedKeyHookCheckTimer -= delta;
-        if (injectedKeyHookCheckTimer > 0)
+        keyHookCheckTimer -= delta;
+        if (keyHookCheckTimer > 0)
             return;
-        injectedKeyHookCheckTimer = 0.2d;
+        keyHookCheckTimer = 0.2d;
         if (!ApplicationServices.INSTANCE.AXIsProcessTrusted())
             return;
-        installInjectedKeyHook();
-        if (injectedKeyHook != null)
+        installKeyHook();
+        if (keyHook != null && !ignoreInjectedEvents)
             logger.info("Reading the keys that other apps send");
     }
 
@@ -343,9 +343,9 @@ public class MacosPlatform implements Platform {
         overlay.setMessagePump(QtManager::processEvents);
         if (hidThread == null)
             startHidThread();
-        if (injectedKeyHookCallback == null && !ignoreInjectedEvents) {
-            installInjectedKeyHook();
-            if (injectedKeyHook == null)
+        if (keyHookCallback == null) {
+            installKeyHook();
+            if (keyHook == null && !ignoreInjectedEvents)
                 logger.info("Unable to read the keys that other apps send, mousemaster needs " +
                             "the Accessibility permission");
         }
@@ -415,33 +415,31 @@ public class MacosPlatform implements Platform {
         }
     }
 
-    private void installInjectedKeyHook() {
-        injectedKeyHookCallback = this::injectedKeyHookCallback;
-        injectedKeyHook = CoreGraphics.INSTANCE.CGEventTapCreate(CoreGraphics.sessionEventTap,
+    private void installKeyHook() {
+        keyHookCallback = this::keyHookCallback;
+        keyHook = CoreGraphics.INSTANCE.CGEventTapCreate(CoreGraphics.sessionEventTap,
                 CoreGraphics.headInsertEventTap, CoreGraphics.eventTapOptionDefault,
                 1L << CoreGraphics.keyDown | 1L << CoreGraphics.keyUp |
-                1L << CoreGraphics.flagsChanged, injectedKeyHookCallback, null);
-        if (injectedKeyHook == null)
+                1L << CoreGraphics.flagsChanged, keyHookCallback, null);
+        if (keyHook == null)
             return;
         CoreFoundation coreFoundation = CoreFoundation.INSTANCE;
         coreFoundation.CFRunLoopAddSource(coreFoundation.CFRunLoopGetMain(),
-                coreFoundation.CFMachPortCreateRunLoopSource(null, injectedKeyHook, 0),
+                coreFoundation.CFMachPortCreateRunLoopSource(null, keyHook, 0),
                 CoreFoundation.runLoopCommonModes);
+        keyboard.keyHookInstalled = true;
     }
 
     /** Called on the loop thread, while Qt processes events. */
-    private Pointer injectedKeyHookCallback(Pointer proxy, int type, Pointer event,
-                                            Pointer userInfo) {
+    private Pointer keyHookCallback(Pointer proxy, int type, Pointer event,
+                                    Pointer userInfo) {
         if (type == CoreGraphics.eventTapDisabledByTimeout ||
             type == CoreGraphics.eventTapDisabledByUserInput) {
-            CoreGraphics.INSTANCE.CGEventTapEnable(injectedKeyHook, true);
+            CoreGraphics.INSTANCE.CGEventTapEnable(keyHook, true);
             return event;
         }
         long sourceProcessId = CoreGraphics.INSTANCE.CGEventGetIntegerValueField(event,
                 CoreGraphics.eventSourceUnixProcessId);
-        // The events of a keyboard, the sink included, have process 0.
-        if (grabPaused || sourceProcessId == 0 || sourceProcessId == ownProcessId)
-            return event;
         int virtualKeyCode = (int) CoreGraphics.INSTANCE.CGEventGetIntegerValueField(event,
                 CoreGraphics.keyboardEventKeycode);
         Key key = MacosHidUsage.keyFromVirtualKeyCode(virtualKeyCode,
@@ -451,6 +449,15 @@ public class MacosPlatform implements Platform {
                            !MacosHidUsage.flagMaskByModifierKey.containsKey(key))
             return event;
         long flags = CoreGraphics.INSTANCE.CGEventGetFlags(event);
+        // The events of a keyboard, the sink included, have process 0.
+        if (sourceProcessId == 0) {
+            boolean press = type == CoreGraphics.flagsChanged ?
+                    MacosHidUsage.isModifierFlagSet(key, flags) : type == CoreGraphics.keyDown;
+            keyboard.hidEventReachedOs(MacosHidUsage.byVirtualKeyCode.get(virtualKeyCode), press);
+            return event;
+        }
+        if (ignoreInjectedEvents || grabPaused || sourceProcessId == ownProcessId)
+            return event;
         // An app that types text sets the characters of the event, whatever its key:
         // such an event passes as it is.
         if (type != CoreGraphics.flagsChanged &&

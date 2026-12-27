@@ -87,6 +87,20 @@ class NeverclickTest {
         }
     }
 
+    /** The click comes 20 ms after neverclick sends Ctrl, which reaches the app 60 ms later. */
+    @Test
+    void aCtrlClickWaitsForTheCtrlThatTheAppHasNotGot() throws IOException {
+        for (Duration turnDuration : List.of(Duration.ofMillis(16), Duration.ofMillis(1))) {
+            MousemasterHarness harness = openOnWords(turnDuration);
+            harness.setKeyEventsForOsDelay(Duration.ofMillis(60));
+            harness.keys("+leftalt enter -leftalt wait-300");
+            Hint hint = harness.hintMesh().hints().get(2);
+            harness.keys(hint.keySequence().getFirst().name() + " wait-600");
+            assertEquals(List.of(Set.of(Key.leftctrl), Set.of(Key.leftctrl)),
+                    harness.leftButtonAppPressedKeys(), turnDuration.toString());
+        }
+    }
+
     @Test
     void aMultiSelectClicksEachPickOneTimeWhateverTheFrame() throws IOException {
         for (Duration turnDuration : turnDurations) {

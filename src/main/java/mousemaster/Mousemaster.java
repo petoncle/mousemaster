@@ -272,7 +272,7 @@ public class Mousemaster {
         }
         ComboWatcher comboWatcher =
                 new ComboWatcher(commandRunner, hintManager, platform.activeAppFinder(),
-                        screenManager, clock,
+                        platform.keyboard(), screenManager, clock,
                         unpressedComboPreconditionKeys,
                         pressedComboPreconditionKeys, keyRedactor,
                         configuration.modeMap(), configuration.initiallySetVariables(),

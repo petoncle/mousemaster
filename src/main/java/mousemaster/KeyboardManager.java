@@ -298,7 +298,7 @@ public class KeyboardManager implements ClipboardListener {
     public boolean keyEvent(KeyEvent keyEvent) {
         if (stopRegisterPlay(keyEvent))
             return true;
-        if (waitingForHints() || comboWatcher.waitingForJump() || macroPlayer.playingParallel() ||
+        if (waitingForHints() || comboWatcher.commandsDeferred() || macroPlayer.playingParallel() ||
             macroPlayer.waitingBeforeNextMoves() || !bufferedKeyEvents.isEmpty()) {
             keyEventsWaitingForScan |= hintManager.bufferingKeyEvents();
             bufferedKeyEvents.add(keyEvent);
@@ -352,7 +352,7 @@ public class KeyboardManager implements ClipboardListener {
         boolean pressesDropped = keyEventsWaitingForScan && !hintManager.bufferingKeyEvents() &&
                 hintManager.lastScanFoundNoElement();
         while (!bufferedKeyEvents.isEmpty() && !hintManager.bufferingKeyEvents() &&
-               !comboWatcher.waitingForJump() && !macroPlayer.playingParallel() &&
+               !comboWatcher.commandsDeferred() && !macroPlayer.playingParallel() &&
                !macroPlayer.waitingBeforeNextMoves() && !registerPlayRunning()) {
             KeyEvent keyEvent = bufferedKeyEvents.removeFirst();
             // The end of the macro that the key waited for can ask for a play: the key stops it.

@@ -7,15 +7,17 @@ public sealed interface Command {
 
     record SwitchMode(String modeName) implements Command {}
 
-    record StartMoveUp() implements Command {}
-    record StartMoveDown() implements Command {}
-    record StartMoveLeft() implements Command {}
-    record StartMoveRight() implements Command {}
+    sealed interface MouseCommand extends Command {}
 
-    record StopMoveUp() implements Command {}
-    record StopMoveDown() implements Command {}
-    record StopMoveLeft() implements Command {}
-    record StopMoveRight() implements Command {}
+    record StartMoveUp() implements MouseCommand {}
+    record StartMoveDown() implements MouseCommand {}
+    record StartMoveLeft() implements MouseCommand {}
+    record StartMoveRight() implements MouseCommand {}
+
+    record StopMoveUp() implements MouseCommand {}
+    record StopMoveDown() implements MouseCommand {}
+    record StopMoveLeft() implements MouseCommand {}
+    record StopMoveRight() implements MouseCommand {}
 
     record StartMoveTargetUp() implements Command {}
     record StartMoveTargetDown() implements Command {}
@@ -37,27 +39,27 @@ public sealed interface Command {
     record StopMoveHotspotsLeft() implements Command {}
     record StopMoveHotspotsRight() implements Command {}
 
-    record PressLeft() implements Command {}
-    record PressMiddle() implements Command {}
-    record PressRight() implements Command {}
+    record PressLeft() implements MouseCommand {}
+    record PressMiddle() implements MouseCommand {}
+    record PressRight() implements MouseCommand {}
 
-    record ReleaseLeft() implements Command {}
-    record ReleaseMiddle() implements Command {}
-    record ReleaseRight() implements Command {}
+    record ReleaseLeft() implements MouseCommand {}
+    record ReleaseMiddle() implements MouseCommand {}
+    record ReleaseRight() implements MouseCommand {}
 
-    record ToggleLeft() implements Command {}
-    record ToggleMiddle() implements Command {}
-    record ToggleRight() implements Command {}
+    record ToggleLeft() implements MouseCommand {}
+    record ToggleMiddle() implements MouseCommand {}
+    record ToggleRight() implements MouseCommand {}
 
-    record StartWheelUp() implements Command {}
-    record StartWheelDown() implements Command {}
-    record StartWheelLeft() implements Command {}
-    record StartWheelRight() implements Command {}
+    record StartWheelUp() implements MouseCommand {}
+    record StartWheelDown() implements MouseCommand {}
+    record StartWheelLeft() implements MouseCommand {}
+    record StartWheelRight() implements MouseCommand {}
 
-    record StopWheelUp() implements Command {}
-    record StopWheelDown() implements Command {}
-    record StopWheelLeft() implements Command {}
-    record StopWheelRight() implements Command {}
+    record StopWheelUp() implements MouseCommand {}
+    record StopWheelDown() implements MouseCommand {}
+    record StopWheelLeft() implements MouseCommand {}
+    record StopWheelRight() implements MouseCommand {}
 
     record ShrinkOverlayUp() implements Command {}
     record ShrinkOverlayDown() implements Command {}
@@ -70,17 +72,17 @@ public sealed interface Command {
     record MoveOverlayToAreaRight() implements Command {}
     record Scan() implements Command {}
 
-    record MoveToTarget() implements Command {}
-    record MoveToLastSelectedHint() implements Command {}
-    record MoveToOverlayCenter() implements Command {}
-    record MoveToFirstHint() implements Command {}
-    record MoveToRangeStart() implements Command {}
-    record MoveToRangeEnd() implements Command {}
-    record MoveToCellCenter() implements Command {}
-    record MoveToCellTop() implements Command {}
-    record MoveToCellBottom() implements Command {}
-    record MoveToCellLeft() implements Command {}
-    record MoveToCellRight() implements Command {}
+    record MoveToTarget() implements MouseCommand {}
+    record MoveToLastSelectedHint() implements MouseCommand {}
+    record MoveToOverlayCenter() implements MouseCommand {}
+    record MoveToFirstHint() implements MouseCommand {}
+    record MoveToRangeStart() implements MouseCommand {}
+    record MoveToRangeEnd() implements MouseCommand {}
+    record MoveToCellCenter() implements MouseCommand {}
+    record MoveToCellTop() implements MouseCommand {}
+    record MoveToCellBottom() implements MouseCommand {}
+    record MoveToCellLeft() implements MouseCommand {}
+    record MoveToCellRight() implements MouseCommand {}
 
     record MoveTargetToMouse() implements Command {}
     record MoveTargetToChangeStart() implements Command {}
@@ -131,10 +133,10 @@ public sealed interface Command {
             implements Command {}
     record SwapRangeColumns() implements Command {}
 
-    record NudgeUp() implements Command {}
-    record NudgeDown() implements Command {}
-    record NudgeLeft() implements Command {}
-    record NudgeRight() implements Command {}
+    record NudgeUp() implements MouseCommand {}
+    record NudgeDown() implements MouseCommand {}
+    record NudgeLeft() implements MouseCommand {}
+    record NudgeRight() implements MouseCommand {}
 
     record NudgeTargetUp() implements Command {}
     record NudgeTargetDown() implements Command {}
@@ -146,16 +148,16 @@ public sealed interface Command {
     record NudgeHotspotsLeft() implements Command {}
     record NudgeHotspotsRight() implements Command {}
 
-    record NudgeWheelUp() implements Command {}
-    record NudgeWheelDown() implements Command {}
-    record NudgeWheelLeft() implements Command {}
-    record NudgeWheelRight() implements Command {}
+    record NudgeWheelUp() implements MouseCommand {}
+    record NudgeWheelDown() implements MouseCommand {}
+    record NudgeWheelLeft() implements MouseCommand {}
+    record NudgeWheelRight() implements MouseCommand {}
 
-    record WheelToViewportCenter() implements Command {}
-    record WheelToViewportTop() implements Command {}
-    record WheelToViewportBottom() implements Command {}
-    record WheelToViewportLeft() implements Command {}
-    record WheelToViewportRight() implements Command {}
+    record WheelToViewportCenter() implements MouseCommand {}
+    record WheelToViewportTop() implements MouseCommand {}
+    record WheelToViewportBottom() implements MouseCommand {}
+    record WheelToViewportLeft() implements MouseCommand {}
+    record WheelToViewportRight() implements MouseCommand {}
 
     record SavePosition(String positionHistoryName) implements Command {}
     record SaveHints(String positionHistoryName) implements Command {}

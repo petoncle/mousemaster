@@ -97,7 +97,7 @@ class OverlayEmptyVirtualKeyTest {
                                                     .allKeys());
             }
         }
-        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, screenManager,
+        comboWatcher = new ComboWatcher(commandRunner, hintManager, noApp, null, screenManager,
                 new KeyEventClock(Instant::now), unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),

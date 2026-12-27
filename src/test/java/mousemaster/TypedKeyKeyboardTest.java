@@ -52,14 +52,6 @@ class TypedKeyKeyboardTest {
                 ranCommands.add(command);
             }
         };
-        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, null,
-                () -> new App("test.exe"), null, new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys,
-                new KeyRedactor(KeyRedaction.NONE), modeMap,
-                configuration.initiallySetVariables(), configuration.virtualKeys(),
-                configuration.initiallyPressedVirtualKeys(),
-                configuration.activeKeyboardLayout());
-        comboWatcher.setModeListeners(List.of());
-        comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
         KeyboardController keyboard = new KeyboardController() {
             @Override
             public void update(double delta) {
@@ -72,6 +64,11 @@ class TypedKeyKeyboardTest {
             @Override
             public void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat) {
                 sentMoves.addAll(moves);
+            }
+
+            @Override
+            public boolean keyEventsForOsPending() {
+                return false;
             }
 
             @Override
@@ -100,6 +97,15 @@ class TypedKeyKeyboardTest {
                 return null;
             }
         };
+        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, null,
+                () -> new App("test.exe"), keyboard, null, new KeyEventClock(() -> now), Set.of(),
+                pressedPreconditionKeys,
+                new KeyRedactor(KeyRedaction.NONE), modeMap,
+                configuration.initiallySetVariables(), configuration.virtualKeys(),
+                configuration.initiallyPressedVirtualKeys(),
+                configuration.activeKeyboardLayout());
+        comboWatcher.setModeListeners(List.of());
+        comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);

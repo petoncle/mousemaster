@@ -44,17 +44,19 @@ class UnhandledKeyTest {
                 ranCommands.add(command);
             }
         };
+        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
+                KeyboardController.class.getClassLoader(),
+                new Class<?>[] {KeyboardController.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, null,
-                () -> new App("test.exe"), null, new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys,
+                () -> new App("test.exe"), keyboard, null, new KeyEventClock(() -> now), Set.of(),
+                pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
         comboWatcher.setModeListeners(List.of());
         comboWatcher.modeChanged(modeMap.get(Mode.IDLE_MODE_NAME));
-        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
-                KeyboardController.class.getClassLoader(),
-                new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> null);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);

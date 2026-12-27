@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -855,12 +856,22 @@ class EditSequenceTest {
     @Test
     void capitalIAndCapitalAInARectangleTypeOnEachLine() throws IOException {
         MousemasterHarness harness = open(lines, 0, 4);
+        harness.setKeyEventsForOsDelay(Duration.ofMillis(60));
         harness.keys("+leftctrl v -leftctrl j +leftshift i -leftshift x y esc wait-1500");
         assertEquals(List.of("The xyquick brown fox", "jumpxys over the dog"), harness.appLines());
         assertEquals("vim-mode", harness.modeName());
         harness = open(lines, 0, 4);
+        harness.setKeyEventsForOsDelay(Duration.ofMillis(60));
         harness.keys("+leftctrl v -leftctrl j +leftshift a -leftshift z esc wait-1500");
         assertEquals(List.of("The qzuick brown fox", "jumpsz over the dog"), harness.appLines());
+    }
+
+    @Test
+    void aKeyAfterEscapeActsOnTheTextTypedBeforeEscape() throws IOException {
+        MousemasterHarness harness = open(lines, 0, 4);
+        harness.setKeyEventsForOsDelay(Duration.ofMillis(60));
+        harness.keys("i x y esc x wait-1500");
+        assertEquals("The xquick brown fox", harness.appLines().getFirst());
     }
 
     @Test

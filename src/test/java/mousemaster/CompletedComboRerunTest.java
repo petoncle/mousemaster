@@ -1,8 +1,10 @@
 package mousemaster;
 
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.KeyboardController;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -56,7 +58,12 @@ class CompletedComboRerunTest {
                     comboWatcher.modeChanged(modeMap.get(switchMode.modeName()));
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, null, noApp, null, new KeyEventClock(() -> now),
+        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
+                KeyboardController.class.getClassLoader(),
+                new Class<?>[] {KeyboardController.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
+        comboWatcher = new ComboWatcher(commandRunner, null, noApp, keyboard, null,
+                new KeyEventClock(() -> now),
                 unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),

@@ -73,19 +73,20 @@ class StopCommandsTest {
                                                     .allKeys());
             }
         }
-        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, clock, unpressedPreconditionKeys,
-                pressedPreconditionKeys, keyRedactor, modeMap,
-                configuration.initiallySetVariables(), configuration.virtualKeys(),
-                configuration.initiallyPressedVirtualKeys(),
-                configuration.activeKeyboardLayout());
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
                     if (method.getName().equals("sendMovesInOrder"))
                         sentMoves.addAll((List<ResolvedMacroMove>) args[0]);
-                    return null;
+                    return method.getReturnType() == boolean.class ? false : null;
                 });
+        ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
+                () -> new App("test.exe"), keyboard, screenManager, clock,
+                unpressedPreconditionKeys,
+                pressedPreconditionKeys, keyRedactor, modeMap,
+                configuration.initiallySetVariables(), configuration.virtualKeys(),
+                configuration.initiallyPressedVirtualKeys(),
+                configuration.activeKeyboardLayout());
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),

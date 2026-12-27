@@ -98,12 +98,6 @@ class CommandsDuringAJumpTest {
                                                     .allKeys());
             }
         }
-        comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App(activeApp), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
-                pressedPreconditionKeys, keyRedactor, modeMap,
-                configuration.initiallySetVariables(), configuration.virtualKeys(),
-                configuration.initiallyPressedVirtualKeys(),
-                configuration.activeKeyboardLayout());
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
@@ -113,6 +107,13 @@ class CommandsDuringAJumpTest {
                                 osMoves.add((keyMove.press() ? "+" : "-") + keyMove.key());
                     return method.getReturnType() == boolean.class ? false : null;
                 });
+        comboWatcher = new ComboWatcher(commandRunner, hintManager,
+                () -> new App(activeApp), keyboard, screenManager, new KeyEventClock(() -> now),
+                unpressedPreconditionKeys,
+                pressedPreconditionKeys, keyRedactor, modeMap,
+                configuration.initiallySetVariables(), configuration.virtualKeys(),
+                configuration.initiallyPressedVirtualKeys(),
+                configuration.activeKeyboardLayout());
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
@@ -167,7 +168,7 @@ class CommandsDuringAJumpTest {
     }
 
     private void tickUntilTheJumpEnds() {
-        while (mouseManager.jumping() || comboWatcher.waitingForJump())
+        while (mouseManager.jumping() || comboWatcher.commandsDeferred())
             tick();
         tick();
     }
@@ -284,7 +285,7 @@ class CommandsDuringAJumpTest {
             """;
 
     private void tickUntilTheMacrosEnd() {
-        while (mouseManager.jumping() || comboWatcher.waitingForJump() || macroPlayer.playing())
+        while (mouseManager.jumping() || comboWatcher.commandsDeferred() || macroPlayer.playing())
             tick();
         tick();
     }

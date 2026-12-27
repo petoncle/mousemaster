@@ -269,6 +269,10 @@ public class MacosMouseController implements MouseController {
     }
 
     private void post(Pointer event) {
+        // An event made with no source has the modifiers of the combined session state. That
+        // state can get a key of the virtual keyboard after the key hook sees it.
+        coreGraphics.CGEventSetFlags(event,
+                coreGraphics.CGEventSourceFlagsState(CoreGraphics.hidSystemState));
         coreGraphics.CGEventPost(CoreGraphics.hidEventTap, event);
         CoreFoundation.INSTANCE.CFRelease(event);
     }

@@ -67,6 +67,8 @@ class MousemasterHarness {
     private Duration captureDuration = Duration.ZERO;
     private Duration turnDuration = Duration.ofMillis(16);
     private final List<SlowCapture> slowCaptures = new ArrayList<>();
+    private Duration keyEventsForOsDelay = Duration.ZERO;
+    private final List<KeyEvent> pendingKeyEventsForOs = new ArrayList<>();
 
     /** A scan that the hint manager sees end once the harness reaches its end time. */
     private record SlowScan(Instant endTime, Future<List<UiElement>> elements,
@@ -256,6 +258,20 @@ class MousemasterHarness {
         return app.selection();
     }
 
+    private void sendKeyEventForOsInOrder(Key key, boolean press) {
+        pendingKeyEventsForOs.add(press ? new KeyEvent.PressKeyEvent(now, key) :
+                new KeyEvent.ReleaseKeyEvent(now, key));
+        sendDueKeyEventsToApp();
+    }
+
+    private void sendDueKeyEventsToApp() {
+        while (!pendingKeyEventsForOs.isEmpty() &&
+               !now.isBefore(pendingKeyEventsForOs.getFirst().time().plus(keyEventsForOsDelay))) {
+            KeyEvent keyEvent = pendingKeyEventsForOs.removeFirst();
+            keyReachedApp(keyEvent.key(), keyEvent.isPress());
+        }
+    }
+
     private void keyReachedApp(Key key, boolean press) {
         if (press) {
             appPressedKeys.add(key);
@@ -334,6 +350,10 @@ class MousemasterHarness {
 
     void setTurnDuration(Duration turnDuration) {
         this.turnDuration = turnDuration;
+    }
+
+    void setKeyEventsForOsDelay(Duration keyEventsForOsDelay) {
+        this.keyEventsForOsDelay = keyEventsForOsDelay;
     }
 
     void setScansFail(boolean scansFail) {
@@ -618,10 +638,11 @@ class MousemasterHarness {
             slowCapture.endedCapture().complete(slowCapture.desktopCapture());
         }
         animationPlayer().update(TimeUnit.SECONDS.toNanos(now.getEpochSecond()) + now.getNano());
+        sendDueKeyEventsToApp();
         for (KeyEvent keyEvent : keyEvents)
             if (!keyboardManager.keyEvent(keyEvent)) {
                 passedKeyEvents.add(keyEvent);
-                keyReachedApp(keyEvent.key(), keyEvent.isPress());
+                sendKeyEventForOsInOrder(keyEvent.key(), keyEvent.isPress());
             }
         ModeController modeController = modeController();
         hintManager.completePendingUiHintQuery();
@@ -773,7 +794,10 @@ class MousemasterHarness {
                     sentMacroMoves.addAll((List<ResolvedMacroMove>) args[0]);
                     for (ResolvedMacroMove move : (List<ResolvedMacroMove>) args[0])
                         if (move instanceof ResolvedKeyMacroMove keyMove)
-                            keyReachedApp(keyMove.key(), keyMove.press());
+                            sendKeyEventForOsInOrder(keyMove.key(), keyMove.press());
+                }
+                case "keyEventsForOsPending" -> {
+                    return !pendingKeyEventsForOs.isEmpty();
                 }
                 case "keyRepeatDelay" -> {
                     return keyRepeatDelay;

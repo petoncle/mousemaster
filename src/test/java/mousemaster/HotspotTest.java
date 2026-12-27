@@ -732,7 +732,7 @@ class HotspotTest {
                     super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"),
+        comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,
                 null, new KeyEventClock(() -> now), unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),

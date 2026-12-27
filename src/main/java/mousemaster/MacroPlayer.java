@@ -82,19 +82,17 @@ public class MacroPlayer {
         private int currentIndex = -1;
         private Instant waitEndTime;
         private Instant waitCheckTime;
-        /**
-         * The moves of the current parallel that wait for a jump, or for the next update after
-         * a move to the OS: when Ctrl+V and Backspace come in one SendInput, Notepad on
-         * Windows 11 can do the Backspace first.
-         */
         private List<ResolvedMacroMove> waitingMoves = List.of();
         private Instant waitingMovesTime;
-        /** A key of the macro started the jump that the commands wait for. */
-        private boolean jumpStartedByKey;
-        /** How long that jump stopped the current wait. */
-        private Duration keyJumpPause = Duration.ZERO;
+        /** The commands of a key of the macro are deferred. */
+        private boolean keyCommandsDeferred;
+        /** How long those commands stopped the current wait. */
+        private Duration keyCommandsPause = Duration.ZERO;
         /** The moves after a command wait for its scrolls and its scans to end. */
         private boolean waitingForCommands;
+        /** The app can get a mouse event, and a scan can read the screen, before the keys sent
+         *  earlier. */
+        private boolean waitingForKeyEventsForOs;
         private final Set<Key> mousemasterPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
@@ -121,7 +119,7 @@ public class MacroPlayer {
         private void startWait(Instant time) {
             waitEndTime = time.plus(currentParallel().maxDuration());
             waitCheckTime = time;
-            keyJumpPause = Duration.ZERO;
+            keyCommandsPause = Duration.ZERO;
         }
     }
 
@@ -287,6 +285,7 @@ public class MacroPlayer {
                 Stream.concat(Stream.ofNullable(macroSendingToOs),
                               startedMacrosSendingNothingToOs().stream())
                       .filter(submittedMacro -> submittedMacro.waitingForCommands ||
+                                                submittedMacro.waitingForKeyEventsForOs ||
                                                 beforeMovesAfterSettle(submittedMacro)))
                 .toList();
     }
@@ -580,25 +579,27 @@ public class MacroPlayer {
                !comboWatcher.isVirtualKey(keyMove.key());
     }
 
-    /** The moves that waited for the jump of a key of their macro keep the time they were due. */
+    /** The moves that waited for the deferred commands of a key of their macro keep their due
+     *  time. */
     private Instant waitingMovesTime(SubmittedMacro submittedMacro) {
-        return submittedMacro.jumpStartedByKey && !submittedMacro.waitingForCommands ?
+        return submittedMacro.keyCommandsDeferred && !submittedMacro.waitingForCommands ?
                 submittedMacro.waitingMovesTime : clock.now();
     }
 
     private boolean advance(SubmittedMacro submittedMacro, boolean playElapsedParallels) {
-        if (comboWatcher.waitingForJump() || submittedMacro.waitingForCommands) {
-            // The wait does not count while the macro waits for a jump or for its commands.
+        if (comboWatcher.commandsDeferred() || submittedMacro.waitingForCommands) {
+            // The wait does not count while commands are deferred or the macro waits for its
+            // own commands.
             Duration pause = Duration.between(submittedMacro.waitCheckTime, clock.now());
             submittedMacro.waitEndTime = submittedMacro.waitEndTime.plus(pause);
-            if (submittedMacro.jumpStartedByKey && !submittedMacro.waitingForCommands)
-                submittedMacro.keyJumpPause = submittedMacro.keyJumpPause.plus(pause);
+            if (submittedMacro.keyCommandsDeferred && !submittedMacro.waitingForCommands)
+                submittedMacro.keyCommandsPause = submittedMacro.keyCommandsPause.plus(pause);
             submittedMacro.waitCheckTime = clock.now();
             return true;
         }
         submittedMacro.waitCheckTime = clock.now();
         Instant waitingMovesTime = waitingMovesTime(submittedMacro);
-        submittedMacro.jumpStartedByKey = false;
+        submittedMacro.keyCommandsDeferred = false;
         if (!submittedMacro.waitingMoves.isEmpty()) {
             playMoves(submittedMacro, submittedMacro.waitingMoves, waitingMovesTime);
             // The wait of the parallel starts after its last move.
@@ -648,7 +649,7 @@ public class MacroPlayer {
         boolean parallelLeft = true;
         do {
             if (clock.now().isBefore(submittedMacro.waitEndTime) ||
-                comboWatcher.waitingForJump())
+                comboWatcher.commandsDeferred())
                 break;
             if (submittedMacro.currentIndex ==
                 submittedMacro.macro.output().parallels().size() - 1) {
@@ -659,10 +660,12 @@ public class MacroPlayer {
             ResolvedMacroParallel parallel = submittedMacro.currentParallel();
             submittedMacro.screenSettle = null;
             Instant parallelTime = playElapsedParallels ? submittedMacro.waitEndTime : clock.now();
-            // After a wait that the jump of a key of the macro stopped, the moves keep the time
-            // they were due, as the keys that you type during a jump keep theirs.
-            Instant movesTime = submittedMacro.keyJumpPause.isPositive() ?
-                    submittedMacro.waitEndTime.minus(submittedMacro.keyJumpPause) : parallelTime;
+            // After a wait that the deferred commands of a key of the macro stopped, the moves
+            // keep their due time. The keys that you type while commands are deferred keep
+            // theirs too.
+            Instant movesTime = submittedMacro.keyCommandsPause.isPositive() ?
+                    submittedMacro.waitEndTime.minus(submittedMacro.keyCommandsPause) :
+                    parallelTime;
             submittedMacro.startWait(parallelTime);
             logger.debug("Playing macro parallel: " + parallel);
             List<ResolvedMacroMove> moves = expandTypedKeyMoves(parallel.moves());
@@ -772,6 +775,7 @@ public class MacroPlayer {
     private void playMoves(SubmittedMacro submittedMacro, List<ResolvedMacroMove> moves,
                            Instant time) {
         submittedMacro.waitingMoves = List.of();
+        submittedMacro.waitingForKeyEventsForOs = false;
         submittedMacro.waitingMovesTime = time;
         // A tap that replaces a press goes in one SendInput.
         List<ResolvedMacroMove> osMoves = new ArrayList<>();
@@ -781,7 +785,7 @@ public class MacroPlayer {
             // As a key of the keyboard, a key waits for another macro.
             if (isMousemasterKeyMove(move) &&
                 (keyboardManager.waitingForHints() || keyboardManager.handlingKeyEvent() ||
-                 comboWatcher.waitingForJump() ||
+                 comboWatcher.commandsDeferred() ||
                  keyboardManager.registerPlayWaitingForScan() ||
                  submittedMacro != macroSendingToOs && osMovesWaiting() ||
                  macrosWaitingBeforeNextMoves().stream().anyMatch(
@@ -791,8 +795,10 @@ public class MacroPlayer {
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
                 return;
             }
+            // When Ctrl+V and Backspace come in one SendInput, Notepad on Windows 11 can do the
+            // Backspace first.
             if (move.destination() == MacroMoveDestination.OS &&
-                (comboWatcher.waitingForJump() || osMovesSent || !osMoves.isEmpty())) {
+                (comboWatcher.commandsDeferred() || osMovesSent || !osMoves.isEmpty())) {
                 if (!osMoves.isEmpty())
                     sendPlayedMovesToOs(osMoves);
                 submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
@@ -807,6 +813,13 @@ public class MacroPlayer {
                         sendPlayedMovesToOs(osMoves);
                         osMoves.clear();
                         osMovesSent = true;
+                    }
+                    if ((commandMove.command() instanceof Command.MouseCommand ||
+                         commandMove.command() instanceof Command.Scan) &&
+                        keyboard.keyEventsForOsPending()) {
+                        submittedMacro.waitingForKeyEventsForOs = true;
+                        submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
+                        return;
                     }
                     SubmittedMacro previousMacroOfRunningMove = macroOfRunningMove;
                     macroOfRunningMove = submittedMacro;
@@ -900,8 +913,8 @@ public class MacroPlayer {
                                         new ReleaseKeyEvent(time, keyMove.key()), submittedMacro);
                             return;
                         }
-                        if (isMousemasterKeyMove(move) && comboWatcher.waitingForJump())
-                            submittedMacro.jumpStartedByKey = true;
+                        if (isMousemasterKeyMove(move) && comboWatcher.commandsDeferred())
+                            submittedMacro.keyCommandsDeferred = true;
                         if (keyMove.press())
                             submittedMacro.mousemasterPressedKeys.add(keyMove.key());
                         else

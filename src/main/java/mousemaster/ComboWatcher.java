@@ -3,6 +3,7 @@ package mousemaster;
 import mousemaster.ComboMove.WaitComboMove;
 import mousemaster.ResolvedKeyComboMove.ResolvedPressComboMove;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,6 +28,7 @@ public class ComboWatcher {
     private final CommandRunner commandRunner;
     private final HintManager hintManager;
     private final ActiveAppFinder activeAppFinder;
+    private final KeyboardController keyboard;
     private final ScreenManager screenManager;
     private final KeyEventClock clock;
     /**
@@ -118,7 +120,7 @@ public class ComboWatcher {
      * re-read the preparation without a key event.
      */
     private Set<Combo> combosBlockedFromRerunningCommand = new HashSet<>();
-    private List<Command> commandsWaitingForJump = new ArrayList<>();
+    private List<Command> deferredCommands = new ArrayList<>();
 
     private Set<Key> currentlyPressedCompletedComboKeys = new HashSet<>();
     private Set<Key> currentlyPressedComboKeys = new HashSet<>();
@@ -211,6 +213,7 @@ public class ComboWatcher {
 
     public ComboWatcher(CommandRunner commandRunner, HintManager hintManager,
                         ActiveAppFinder activeAppFinder,
+                        KeyboardController keyboard,
                         ScreenManager screenManager,
                         KeyEventClock clock,
                         Set<Key> unpressedComboPreconditionKeys,
@@ -236,6 +239,7 @@ public class ComboWatcher {
         this.commandRunner = commandRunner;
         this.hintManager = hintManager;
         this.activeAppFinder = activeAppFinder;
+        this.keyboard = keyboard;
         this.screenManager = screenManager;
         this.clock = clock;
         this.unpressedComboPreconditionKeys =
@@ -794,7 +798,7 @@ public class ComboWatcher {
                     new ComboAndCommands(combo, entry.getValue(), ComboSequenceMatch.noMatch()));
             combosBlockedFromRerunningCommand.add(combo);
         }
-        List<Command> commandsToRun = new ArrayList<>(commandsWaitingForJump);
+        List<Command> commandsToRun = new ArrayList<>(deferredCommands);
         List<Command> completedCombosCommands = longestComboCommandsLastAndDeduplicate(completedComboAndCommands);
         commandsToRun.addAll(completedCombosCommands);
         List<ComboAndMatch> completedCombos =
@@ -802,7 +806,7 @@ public class ComboWatcher {
                                          .map(cac -> new ComboAndMatch(cac.combo, cac.match))
                                          .collect(Collectors.toCollection(ArrayList::new));
         if ((!completedCombosCommands.isEmpty() ||
-             !commandsToRun.isEmpty() && !commandRunner.mouseJumping()) &&
+             !commandsToRun.isEmpty() && !mustDefer(commandsToRun.getFirst())) &&
             logger.isDebugEnabled()) {
             StringBuilder message = new StringBuilder("Asynchronous combos");
             appendCombos(message, "completed", completedCombos.stream()
@@ -1070,8 +1074,8 @@ public class ComboWatcher {
             });
         }
         // A modifier key event types a key of sequences that do not see it, so it does not
-        // break the gap between the events around it. A key event that waited for a jump or a
-        // scan comes after the events of the wait, which are later than it.
+        // break the gap between the events around it. A key event that waited for deferred
+        // commands or a scan comes after the events of the wait, which are later than it.
         KeyEvent previousEvent = null;
         if (!sequenceModifierKeys.contains(event.key())) {
             List<KeyEvent> events = comboPreparation.events();
@@ -1576,7 +1580,7 @@ public class ComboWatcher {
             ignoredWaitMoves = newIgnoredWaitMoves;
         }
         long afterLoopNanos = System.nanoTime();
-        List<Command> commandsToRun = new ArrayList<>(commandsWaitingForJump);
+        List<Command> commandsToRun = new ArrayList<>(deferredCommands);
         List<Command> completeCombosCommandsToRun =
                 longestComboCommandsLastAndDeduplicate(comboAndCommandsToRun);
         commandsToRun.addAll(completeCombosCommandsToRun);
@@ -1670,9 +1674,9 @@ public class ComboWatcher {
      *  start does not count. */
     boolean runCommands(List<Command> newCommands, boolean ofKeyEvent,
                         KeyEvent comboCompletingKeyEvent) {
-        List<Command> commands = new ArrayList<>(commandsWaitingForJump);
-        commandsWaitingForJump.clear();
-        int waitingCommandCount = commands.size();
+        List<Command> commands = new ArrayList<>(deferredCommands);
+        deferredCommands.clear();
+        int deferredCommandCount = commands.size();
         commands.addAll(newCommands);
         if (commands.isEmpty())
             return false;
@@ -1684,12 +1688,12 @@ public class ComboWatcher {
                 !lastPressFollowedDeadKey)
                 commands.removeIf(Command.WriteField.class::isInstance);
             else
-                commands.subList(waitingCommandCount, commands.size())
+                commands.subList(deferredCommandCount, commands.size())
                         .removeIf(command -> !(command instanceof Command.WriteField));
         }
         // Run hint selection/deselection commands first, before variable and
         // mutation commands. If a hint command supersedes the other commands of
-        // its key event, skip them: the commands still waiting from earlier events run.
+        // its key event, skip them: the commands deferred from earlier events run.
         for (int i = 0; i < commands.size(); i++) {
             Command command = commands.get(i);
             if (command instanceof Command.SelectHintKey ||
@@ -1701,7 +1705,7 @@ public class ComboWatcher {
                 i--;
                 if (hintManager.pollLastHintCommandSupercedesOtherCommands() && ofKeyEvent) {
                     List<Command> supersededCommands =
-                            commands.subList(waitingCommandCount, commands.size());
+                            commands.subList(deferredCommandCount, commands.size());
                     if (!supersededCommands.isEmpty() && logger.isDebugEnabled())
                         logger.debug("Ignoring commands (superseded by hint command): " +
                                      summarizeCommands(supersededCommands));
@@ -1802,8 +1806,7 @@ public class ComboWatcher {
         }
         if (anyStateChange)
             refreshPreconditionOnlyMutations();
-        while (!commands.isEmpty() && (!commandRunner.mouseJumping() ||
-                                       !mustWaitForJump(commands.getFirst()))) {
+        while (!commands.isEmpty() && !mustDefer(commands.getFirst())) {
             Command command = commands.removeFirst();
             long commandBefore = System.nanoTime();
             Mode modeBeforeCommand = baseMode;
@@ -1822,7 +1825,7 @@ public class ComboWatcher {
             multiplierNumbers.clear();
             updateMultiplyingKey();
         }
-        commandsWaitingForJump.addAll(commands);
+        deferredCommands.addAll(commands);
         return switchedMode;
     }
 
@@ -1862,8 +1865,16 @@ public class ComboWatcher {
         multiplierNumberEnded = false;
     }
 
-    public boolean waitingForJump() {
-        return !commandsWaitingForJump.isEmpty();
+    public boolean commandsDeferred() {
+        return !deferredCommands.isEmpty();
+    }
+
+    private boolean mustDefer(Command command) {
+        // The app can get a mouse event, and a scan can read the screen, before the keys sent
+        // earlier.
+        return commandRunner.mouseJumping() && mustWaitForJump(command) ||
+               (command instanceof Command.MouseCommand || command instanceof Command.Scan) &&
+               keyboard.keyEventsForOsPending();
     }
 
     /**

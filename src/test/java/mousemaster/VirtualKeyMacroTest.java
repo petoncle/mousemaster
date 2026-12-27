@@ -54,7 +54,7 @@ class VirtualKeyMacroTest {
                     macroPlayer.stopMacros();
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null,
+        comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null, null,
                 new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),

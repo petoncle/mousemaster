@@ -22,6 +22,7 @@ class CommandMacroMoveTest {
     private final List<Object> timeline = new ArrayList<>();
     private KeyboardManager keyboardManager;
     private boolean hintMeshBuildRunning;
+    private boolean keyEventsForOsPending;
     private MacroPlayer macroPlayer;
     private ComboWatcher comboWatcher;
     private HintManager hintManager;
@@ -76,19 +77,21 @@ class CommandMacroMoveTest {
                 super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
-        comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
-                pressedPreconditionKeys, keyRedactor, modeMap,
-                configuration.initiallySetVariables(), configuration.virtualKeys(),
-                configuration.initiallyPressedVirtualKeys(),
-                configuration.activeKeyboardLayout());
         KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> {
                     if (method.getName().equals("sendMovesInOrder"))
                         timeline.addAll((List<?>) args[0]);
+                    if (method.getName().equals("keyEventsForOsPending"))
+                        return keyEventsForOsPending;
                     return null;
                 });
+        comboWatcher = new ComboWatcher(commandRunner, hintManager,
+                () -> new App("test.exe"), keyboard, screenManager, new KeyEventClock(() -> now),
+                unpressedPreconditionKeys, pressedPreconditionKeys, keyRedactor, modeMap,
+                configuration.initiallySetVariables(), configuration.virtualKeys(),
+                configuration.initiallyPressedVirtualKeys(),
+                configuration.activeKeyboardLayout());
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),
@@ -311,6 +314,66 @@ class CommandMacroMoveTest {
         press("f8");
         assertEquals(List.of(new RanCommand(new Command.StopMacros(), Key.ofName("f7")),
                 new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("f8"))),
+                timeline);
+    }
+
+    @Test
+    void aMouseCommandAndAScanWaitForTheKeysThatTheOsHasNotGot() {
+        load("idle-mode.macro.clickandscan=+a -> +b -b @to.other-mode @press.left @scan",
+                "other-mode.to.idle-mode=+esc");
+        keyEventsForOsPending = true;
+        press("a");
+        macroPlayer.update();
+        List<Object> movesAndModeSwitch = List.of(
+                new ResolvedKeyMacroMove(Key.ofName("b"), true, MacroMoveDestination.OS),
+                new ResolvedKeyMacroMove(Key.ofName("b"), false, MacroMoveDestination.OS),
+                new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("a")));
+        assertEquals(movesAndModeSwitch, timeline);
+        keyEventsForOsPending = false;
+        macroPlayer.update();
+        List<Object> allMoves = new ArrayList<>(movesAndModeSwitch);
+        allMoves.add(new RanCommand(new Command.PressLeft(), Key.ofName("a")));
+        allMoves.add(new RanCommand(new Command.Scan(), Key.ofName("a")));
+        assertEquals(allMoves, timeline);
+        load("idle-mode.macro.typeandscan=+a -> +b -b @scan");
+        keyEventsForOsPending = true;
+        press("a");
+        macroPlayer.update();
+        assertEquals(movesAndModeSwitch.subList(0, 2), timeline);
+    }
+
+    /** Key c, pressed while the click of key a waits, switches the mode after the click. */
+    @Test
+    void aMouseCommandAndAScanOfAComboWaitForTheKeysThatTheOsHasNotGot() {
+        load("idle-mode.press.left=+a", "idle-mode.scan=+b", "idle-mode.to.other-mode=+c",
+                "other-mode.to.idle-mode=+esc");
+        keyEventsForOsPending = true;
+        press("b");
+        update(0.016);
+        assertEquals(List.of(), timeline);
+        keyEventsForOsPending = false;
+        update(0.016);
+        assertEquals(List.of(new RanCommand(new Command.Scan(), Key.ofName("b"))), timeline);
+        release("b");
+        timeline.clear();
+        keyEventsForOsPending = true;
+        press("a");
+        press("c");
+        update(0.016);
+        assertEquals(List.of(), timeline);
+        keyEventsForOsPending = false;
+        update(0.016);
+        update(0.016);
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("a")),
+                new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))), timeline);
+        release("a");
+        release("c");
+        press("esc");
+        release("esc");
+        timeline.clear();
+        keyEventsForOsPending = true;
+        press("c");
+        assertEquals(List.of(new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))),
                 timeline);
     }
 

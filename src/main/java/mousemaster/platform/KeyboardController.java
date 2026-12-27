@@ -14,6 +14,8 @@ public interface KeyboardController {
 
     void sendMovesInOrder(List<ResolvedMacroMove> moves, boolean startRepeat);
 
+    boolean keyEventsForOsPending();
+
     void keyPressedNotEaten(Key key);
 
     void keyReleasedNotEaten(Key key);

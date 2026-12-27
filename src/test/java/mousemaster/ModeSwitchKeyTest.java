@@ -71,15 +71,17 @@ class ModeSwitchKeyTest {
                 super.run(command, comboCompletingKeyEvent, multiplier);
             }
         };
+        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
+                KeyboardController.class.getClassLoader(),
+                new Class<?>[] {KeyboardController.class}, (proxy, method, args) ->
+                        method.getReturnType() == boolean.class ? false : null);
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), screenManager, new KeyEventClock(() -> now), unpressedPreconditionKeys,
+                () -> new App("test.exe"), keyboard, screenManager, new KeyEventClock(() -> now),
+                unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
-        KeyboardController keyboard = (KeyboardController) Proxy.newProxyInstance(
-                KeyboardController.class.getClassLoader(),
-                new Class<?>[] {KeyboardController.class}, (proxy, method, args) -> null);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, keyRedactor, true),
                 new KeyRepeat(comboWatcher, commandRunner, hintManager, keyboard, () -> now),

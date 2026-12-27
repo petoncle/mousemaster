@@ -89,7 +89,8 @@ public class PositionHistoryTest {
                 """);
         App[] activeApp = {new App("notepad.exe")};
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, null, () -> activeApp[0], null, new KeyEventClock(Instant::now),
+                new ComboWatcher(null, null, () -> activeApp[0], null, null,
+                        new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),
                         configuration.initiallySetVariables(), configuration.virtualKeys(),
@@ -166,7 +167,7 @@ public class PositionHistoryTest {
                     public boolean macroRunning() {
                         return false;
                     }
-                }, hintManager, () -> activeApp[0], null,
+                }, hintManager, () -> activeApp[0], null, null,
                         new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),

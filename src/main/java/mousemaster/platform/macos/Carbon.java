@@ -36,6 +36,8 @@ public interface Carbon extends Library {
 
     int LMGetKbdType();
 
+    boolean IsSecureEventInputEnabled();
+
     /** Array out parameters: JNA instantiates a pointer holder reflectively. */
     int UCKeyTranslate(Pointer keyLayout, short virtualKeyCode, short keyAction,
                        int modifierKeyState, int keyboardType, int options,
