@@ -5,7 +5,7 @@ shown.
 
 | Component | Version | Copyright | License |
 | --- | --- | --- | --- |
-| [Qt](https://www.qt.io) (Qt6Core, Qt6Gui, Qt6Widgets and the Qt platform plugins) | 6.8.2 | (C) The Qt Company Ltd. and other contributors | LGPL-3.0-only |
+| [Qt](https://www.qt.io) (Qt6Core, Qt6Gui and the Qt platform plugins) | 6.8.2 | (C) The Qt Company Ltd. and other contributors | LGPL-3.0-only |
 | [QtJambi](https://github.com/OmixVisualization/qtjambi) | 6.8.2 | (C) OmixVisualization and other contributors | LGPL-2.1 (elected) or GPL-3.0 |
 | [JNA](https://github.com/java-native-access/jna) | 5.13.0 | (C) Timothy Wall and other contributors | Apache-2.0 (elected) or LGPL-2.1-or-later |
 | [logback](https://logback.qos.ch) | 1.5.15 | (C) QOS.ch Sarl | EPL-1.0 (elected) or LGPL-2.1 |

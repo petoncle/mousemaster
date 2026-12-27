@@ -1,8 +1,7 @@
 package mousemaster.renderer;
 
-import io.qt.core.Qt;
+import io.qt.core.QCoreApplication;
 import io.qt.gui.QImage;
-import io.qt.widgets.QApplication;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
 import mousemaster.Hint;
@@ -89,8 +88,7 @@ class PreWarmedHintMeshTest {
 
     private static HintMeshRenderer hintMeshRenderer(List<TransparentWindow> windows) {
         return new HintMeshRenderer(() -> {
-            TransparentWindow window = new TransparentWindow();
-            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            TransparentWindow window = new OffScreenWindow();
             windows.add(window);
             return window;
         }, null, () -> {
@@ -107,7 +105,7 @@ class PreWarmedHintMeshTest {
 
     private static QImage windowImage(TransparentWindow window) {
         for (int event = 0; event < 10; event++)
-            QApplication.processEvents();
+            QCoreApplication.processEvents();
         return ((QImage) window.backingStore().paintDevice()).copy();
     }
 
@@ -139,7 +137,7 @@ class PreWarmedHintMeshTest {
         if (released) {
             TransparentWindow window = windows.getFirst();
             window.show();
-            QApplication.processEvents();
+            QCoreApplication.processEvents();
             WindowBackingStore.release(window);
             assertEquals(1, window.backingStore().size().width());
         }

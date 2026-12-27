@@ -1,9 +1,7 @@
 package mousemaster.qt;
 
-import io.qt.core.QRect;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
-import io.qt.gui.QRegion;
 import io.qt.gui.QTransform;
 import mousemaster.Rectangle;
 
@@ -76,33 +74,30 @@ public final class PackedImage {
                painter.deviceTransform().m11() == devicePixelRatio;
     }
 
-    /** Paints the image at (0, 0), in the part of the region that is in the rectangle. */
-    public void paint(QPainter painter, QRegion region, QRect rect) {
-        Rectangle rectangle = pixelRectangle(rect);
+    /** Paints the image at (0, 0), only in the rectangle. */
+    public void paint(QPainter painter, Rectangle rectangle) {
+        Rectangle area = pixelRectangle(rectangle);
         if (!replacesPixels(painter)) {
-            QImage image = new QImage(rectangle.width(), rectangle.height(),
+            QImage image = new QImage(area.width(), area.height(),
                     QImage.Format.Format_ARGB32_Premultiplied);
             image.fill(0);
-            unpack(image, -rectangle.x(), -rectangle.y(),
-                    new Rectangle(0, 0, rectangle.width(), rectangle.height()));
+            unpack(image, -area.x(), -area.y(),
+                    new Rectangle(0, 0, area.width(), area.height()));
             image.setDevicePixelRatio(devicePixelRatio);
-            painter.drawImage(rect.x(), rect.y(), image);
+            painter.drawImage(rectangle.x(), rectangle.y(), image);
             image.dispose();
             return;
         }
         QImage target = (QImage) painter.paintEngine().paintDevice();
         QTransform transform = painter.deviceTransform();
         int x = (int) transform.dx(), y = (int) transform.dy();
-        for (QRect regionRect : region) {
-            Rectangle area = pixelRectangle(regionRect).intersection(rectangle);
-            unpack(target, x, y, new Rectangle(x + area.x(), y + area.y(), area.width(),
-                    area.height()));
-        }
+        unpack(target, x, y, new Rectangle(x + area.x(), y + area.y(), area.width(),
+                area.height()));
     }
 
-    private Rectangle pixelRectangle(QRect rect) {
-        return new Rectangle(pixelCount(rect.x()), pixelCount(rect.y()), pixelCount(rect.width()),
-                pixelCount(rect.height()));
+    private Rectangle pixelRectangle(Rectangle rectangle) {
+        return new Rectangle(pixelCount(rectangle.x()), pixelCount(rectangle.y()),
+                pixelCount(rectangle.width()), pixelCount(rectangle.height()));
     }
 
     private int pixelCount(int length) {

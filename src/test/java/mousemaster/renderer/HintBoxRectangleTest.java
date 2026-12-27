@@ -1,10 +1,9 @@
 package mousemaster.renderer;
 
-import io.qt.core.Qt;
+import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPixmap;
-import io.qt.widgets.QApplication;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
 import mousemaster.Hint;
@@ -83,7 +82,7 @@ class HintBoxRectangleTest {
     private static void show(HintMeshRenderer hintMeshRenderer, HintMesh hintMesh) {
         hintMeshRenderer.setHintMesh(hintMesh, zoom, false, Set.of(screen));
         for (int frame = 0; frame < 10 || hintMeshRenderer.buildPending(); frame++) {
-            QApplication.processEvents();
+            QGuiApplication.processEvents();
             hintMeshRenderer.update(Mousemaster.FRAME_INTERVAL);
             hintMeshRenderer.runPendingWork();
         }
@@ -160,9 +159,9 @@ class HintBoxRectangleTest {
         image.fill(0);
         QPainter painter = new QPainter(image);
         for (TransparentWindow window : hintMeshRenderer.windows()) {
-            if (!window.isVisible())
+            if (window.isHidden())
                 continue;
-            QPixmap pixmap = window.grab();
+            QPixmap pixmap = window.grab(window.bounds());
             painter.drawPixmap(window.xInPixels(), window.yInPixels(), pixmap);
             pixmap.dispose();
         }
@@ -174,18 +173,14 @@ class HintBoxRectangleTest {
     }
 
     private static HintMeshRenderer hintMeshRenderer() {
-        return new HintMeshRenderer(() -> {
-            TransparentWindow window = new TransparentWindow();
-            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
-            return window;
-        }, null, () -> {
+        return new HintMeshRenderer(OffScreenWindow::new, null, () -> {
         });
     }
 
     private static void dispose(HintMeshRenderer hintMeshRenderer) {
         hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
     }
 
     /** A saved position is a hint without a cell. */

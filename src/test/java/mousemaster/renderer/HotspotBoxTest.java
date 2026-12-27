@@ -1,10 +1,9 @@
 package mousemaster.renderer;
 
-import io.qt.core.Qt;
+import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPixmap;
-import io.qt.widgets.QApplication;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
 import mousemaster.Hint;
@@ -142,9 +141,9 @@ class HotspotBoxTest {
             layeredWindowImage.dispose();
         }
         for (TransparentWindow window : hintMeshRenderer.windows()) {
-            if (!window.isVisible())
+            if (window.isHidden())
                 continue;
-            QPixmap pixmap = window.grab();
+            QPixmap pixmap = window.grab(window.bounds());
             painter.drawPixmap(window.xInPixels(), window.yInPixels(), pixmap);
             pixmap.dispose();
         }
@@ -156,7 +155,7 @@ class HotspotBoxTest {
         image.dispose();
         hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
         QtManager.processEvents();
         return colors;
     }
@@ -165,8 +164,7 @@ class HotspotBoxTest {
     private static HintMeshRenderer hintMeshRenderer(List<BufferLayeredWindow> layeredWindows,
                                                      Runnable beforePaint) {
         return new HintMeshRenderer(() -> {
-            TransparentWindow window = new TransparentWindow();
-            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
+            TransparentWindow window = new OffScreenWindow();
             window.setBeforePaint(beforePaint);
             return window;
         }, layeredWindows == null ? null : () -> {
@@ -182,7 +180,7 @@ class HotspotBoxTest {
         hintMeshRenderer.setHintMesh(hintMesh,
                 new Zoom(1, screen.rectangle().center(), screen.rectangle()), false, screens);
         for (int frame = 0; frame < 10 || hintMeshRenderer.buildPending(); frame++) {
-            QApplication.processEvents();
+            QGuiApplication.processEvents();
             hintMeshRenderer.update(Mousemaster.FRAME_INTERVAL);
             hintMeshRenderer.runPendingWork();
         }
@@ -302,7 +300,7 @@ class HotspotBoxTest {
             assertEquals(0, layeredWindow.pixels.getInt(4 * (300 * 1920 + 380)));
         hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
     }
 
     @Test
@@ -331,10 +329,10 @@ class HotspotBoxTest {
         paintCount[0] = 0;
         show(hintMeshRenderer, hintMesh.hints(List.of(hint)).build(), Set.of(screen));
         hintMeshRenderer.hideHintMesh(true);
-        QApplication.processEvents();
+        QGuiApplication.processEvents();
         assertEquals(0, paintCount[0]);
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
     }
 
     @Test
@@ -362,7 +360,7 @@ class HotspotBoxTest {
         assertTrue(hintMeshRenderer.windows().iterator().next().showsNothing());
         hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
     }
 
     @Test

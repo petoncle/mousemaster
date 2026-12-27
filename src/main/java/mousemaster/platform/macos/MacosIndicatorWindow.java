@@ -1,8 +1,6 @@
 package mousemaster.platform.macos;
 
-import io.qt.core.QRect;
 import io.qt.gui.QColor;
-import io.qt.gui.QPaintEvent;
 import io.qt.gui.QPainter;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
@@ -34,27 +32,21 @@ final class MacosIndicatorWindow extends TransparentWindow {
             dirty = screen.rectangle();
         }
         this.windowImages = windowImages;
-        if (!isVisible())
-            show();
+        show();
         if (dirty.isEmpty())
             return;
         Rectangle screenRectangle = screen.rectangle();
         double scale = screen.scale();
-        Rectangle dirtyInPoints = Rectangle.covering((dirty.x() - screenRectangle.x()) / scale,
+        update(Rectangle.covering((dirty.x() - screenRectangle.x()) / scale,
                 (dirty.y() - screenRectangle.y()) / scale, dirty.width() / scale,
-                dirty.height() / scale);
-        update(dirtyInPoints.x(), dirtyInPoints.y(), dirtyInPoints.width(),
-                dirtyInPoints.height());
+                dirty.height() / scale));
     }
 
     @Override
-    protected void paintEvent(QPaintEvent event) {
-        QPainter painter = new QPainter(this);
-        QRect area = event.rect();
+    protected void paint(QPainter painter, Rectangle dirty) {
         QColor transparent = new QColor(0, 0, 0, 0);
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);
-        painter.fillRect(area, transparent);
-        area.dispose();
+        painter.fillRect(dirty.x(), dirty.y(), dirty.width(), dirty.height(), transparent);
         transparent.dispose();
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);
         Rectangle screenRectangle = screen.rectangle();
@@ -62,8 +54,6 @@ final class MacosIndicatorWindow extends TransparentWindow {
         for (WindowImage windowImage : windowImages)
             painter.drawImage(windowImage.x() - screenRectangle.x(),
                     windowImage.y() - screenRectangle.y(), windowImage.image());
-        painter.end();
-        painter.dispose();
     }
 
 }

@@ -3,11 +3,10 @@ package mousemaster.platform.windows;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.*;
 import com.sun.jna.ptr.IntByReference;
-import io.qt.core.QEvent;
 import io.qt.core.Qt;
+import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPixmap;
-import io.qt.widgets.QApplication;
 import mousemaster.*;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.DesktopCapture;
@@ -49,7 +48,7 @@ public class WindowsOverlay implements Overlay {
     private boolean dwmFlushed;
     private boolean indicatorExcludedFromCapture;
     private boolean hintMeshExcludedFromCapture;
-    /** Owns no QWidget, so it can be created eagerly (no QtJambi native-load ordering). */
+    /** Owns no Qt window, so it can be created eagerly (no QtJambi native-load ordering). */
     private final HintMeshRenderer hintMeshRenderer;
     private WinDef.HWND zoomHwnd;
     private WinUser.WindowProc zoomWindowProc;
@@ -322,10 +321,7 @@ public class WindowsOverlay implements Overlay {
         dwmFlushNeeded = !windows.isEmpty();
         if (!windows.isEmpty())
             awaitIndicatorDraw();
-        // Qt shows a widget with a paint request that it sends later.
-        QApplication.sendPostedEvents(null, QEvent.Type.UpdateLater);
-        for (TransparentWindow window : hintMeshRenderer.windows())
-            QApplication.sendPostedEvents(window, QEvent.Type.UpdateRequest);
+        hintMeshRenderer.windows().forEach(TransparentWindow::paintUpdates);
         boolean indicatorOrderChanged = indicatorWindowChange != null &&
                                         indicatorWindowChange.orderChanged();
         if (indicatorOrderChanged || !opacityByInvisibleHintMeshWindow.isEmpty())
@@ -813,7 +809,7 @@ public class WindowsOverlay implements Overlay {
     /** Qt grab of the desktop under the capture rectangle, with our windows WDA-excluded. */
     private byte[] qtGrabbedRgb(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
         Dwmapi.INSTANCE.DwmFlush();
-        QPixmap capture = QApplication.primaryScreen().grabWindow(
+        QPixmap capture = QGuiApplication.primaryScreen().grabWindow(
                 0, captureRectangle.x(), captureRectangle.y(), captureRectangle.width(),
                 captureRectangle.height());
         QImage image = capture.toImage();

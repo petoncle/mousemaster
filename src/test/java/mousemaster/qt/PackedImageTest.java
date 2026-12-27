@@ -3,7 +3,6 @@ package mousemaster.qt;
 import io.qt.core.QRect;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
-import io.qt.gui.QRegion;
 import mousemaster.MousemasterApplication;
 import mousemaster.QtManager;
 import mousemaster.Rectangle;
@@ -114,14 +113,14 @@ class PackedImageTest {
                 painter.drawImage(0, 0, image);
             else {
                 assertEquals(replacesPixels, packedImage.replacesPixels(painter));
-                packedImage.paint(painter, new QRegion(new QRect(0, 0, 150, 40)), rect);
+                packedImage.paint(painter, new Rectangle(5, 7, 90, 33));
             }
             painter.end();
         }
         for (int y = 0; y < 600; y++)
             for (int x = 0; x < 800; x++) {
-                boolean inRegion = !replacesPixels || y < 2 * (20 + 40);
-                assertEquals(inRegion ? expected.pixel(x, y) : 0, actual.pixel(x, y), x + " " + y);
+                boolean painted = y < 2 * (20 + 40);
+                assertEquals(painted ? expected.pixel(x, y) : 0, actual.pixel(x, y), x + " " + y);
             }
     }
 

@@ -1,8 +1,7 @@
 package mousemaster.renderer;
 
-import io.qt.core.Qt;
+import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
-import io.qt.widgets.QApplication;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
 import mousemaster.Hint;
@@ -61,16 +60,12 @@ class HintMeshHideTest {
     @BeforeEach
     void showAGrid() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
-        hintMeshRenderer = new HintMeshRenderer(() -> {
-            TransparentWindow window = new TransparentWindow();
-            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
-            return window;
-        }, null, () -> {
+        hintMeshRenderer = new HintMeshRenderer(OffScreenWindow::new, null, () -> {
         });
         hintMeshRenderer.setHintMesh(grid(), zoom, true, Set.of(screen));
         for (int frame = 0; frame < 10 || hintMeshRenderer.buildPending() ||
                                 hintMeshRenderer.transitionAnimating(); frame++) {
-            QApplication.processEvents();
+            QGuiApplication.processEvents();
             hintMeshRenderer.update(Mousemaster.FRAME_INTERVAL);
             hintMeshRenderer.runPendingWork();
         }
@@ -81,7 +76,7 @@ class HintMeshHideTest {
         if (hintMeshRenderer == null)
             return;
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
     }
 
     private static HintMesh grid() throws IOException {

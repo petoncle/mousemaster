@@ -1,16 +1,22 @@
 package mousemaster.qt;
 
-import io.qt.core.QObject;
+import io.qt.core.QCoreApplication;
+import io.qt.core.QEvent;
 import io.qt.core.QRect;
 import io.qt.core.QRectF;
+import io.qt.core.QSize;
 import io.qt.core.Qt;
+import io.qt.gui.QBackingStore;
 import io.qt.gui.QBrush;
-import io.qt.gui.QPaintEvent;
+import io.qt.gui.QExposeEvent;
+import io.qt.gui.QPaintDevice;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPen;
 import io.qt.gui.QGuiApplication;
+import io.qt.gui.QRegion;
 import io.qt.gui.QScreen;
-import io.qt.widgets.QWidget;
+import io.qt.gui.QSurfaceFormat;
+import io.qt.gui.QWindow;
 import mousemaster.Os;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
@@ -20,10 +26,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-public class TransparentWindow extends QWidget {
+public class TransparentWindow extends PaintedArea {
 
+    private final QtWindow qtWindow = new QtWindow();
+    private boolean paintPosted;
     private QBrush backgroundColor;
-    private QRect backgroundRect;
+    private Rectangle backgroundRectangle;
     private int backgroundRadius;
     private QBrush backgroundBorderColor;
     private int backgroundBorderThickness;
@@ -33,9 +41,75 @@ public class TransparentWindow extends QWidget {
     private Runnable beforePaint = () -> {};
 
     public TransparentWindow() {
-        // WindowDoesNotAcceptFocus is not implemented for Windows.
-        setWindowFlags(Qt.WindowType.FramelessWindowHint);
-        setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground);
+        super(null);
+    }
+
+    private final class QtWindow extends QWindow {
+
+        private final QBackingStore backingStore = new QBackingStore(this);
+        private QRegion dirtyRegion = new QRegion();
+        /** Kept, because Qt Jambi ends the painter when Java frees its paint device. */
+        private QPaintDevice paintDevice;
+
+        QtWindow() {
+            // WindowDoesNotAcceptFocus is not implemented for Windows.
+            setFlags(Qt.WindowType.Window, Qt.WindowType.FramelessWindowHint);
+            QSurfaceFormat format = new QSurfaceFormat();
+            format.setAlphaBufferSize(8);
+            setFormat(format);
+            format.dispose();
+        }
+
+        @Override
+        protected void exposeEvent(QExposeEvent event) {
+            if (!isExposed())
+                return;
+            update();
+            paint();
+        }
+
+        /** Not event(QEvent), which would need the native image to know every type of event. */
+        @Override
+        protected void customEvent(QEvent event) {
+            paintPosted = false;
+            paint();
+        }
+
+        void addDirty(Rectangle dirty) {
+            QRect rect = new QRect(dirty.x(), dirty.y(), dirty.width(), dirty.height());
+            QRegion oldDirtyRegion = dirtyRegion;
+            dirtyRegion = oldDirtyRegion.united(rect);
+            oldDirtyRegion.dispose();
+            rect.dispose();
+        }
+
+        void clearDirty() {
+            dirtyRegion.dispose();
+            dirtyRegion = new QRegion();
+        }
+
+        private void paint() {
+            if (dirtyRegion.isEmpty())
+                return;
+            beforePaint.run();
+            QRegion paintedRegion = dirtyRegion;
+            dirtyRegion = new QRegion();
+            QSize size = size();
+            backingStore.resize(size);
+            size.dispose();
+            backingStore.beginPaint(paintedRegion);
+            paintDevice = backingStore.paintDevice();
+            QPainter painter = new QPainter(paintDevice);
+            for (QRect rect : paintedRegion)
+                paintWithChildren(painter,
+                        new Rectangle(rect.x(), rect.y(), rect.width(), rect.height()));
+            painter.end();
+            painter.dispose();
+            backingStore.endPaint();
+            backingStore.flush(paintedRegion);
+            paintedRegion.dispose();
+        }
+
     }
 
     /** Runs before each paint of the window, which Qt then puts on the screen. */
@@ -43,24 +117,95 @@ public class TransparentWindow extends QWidget {
         this.beforePaint = beforePaint;
     }
 
-    /** A null color paints nothing. */
-    public void setBackground(QBrush color, QRect rect, int radius, QBrush borderColor,
-                              int borderThickness) {
-        if (Objects.equals(color, backgroundColor) && Objects.equals(rect, backgroundRect) &&
-            radius == backgroundRadius && Objects.equals(borderColor, backgroundBorderColor) &&
-            borderThickness == backgroundBorderThickness) {
-            if (rect != null)
-                rect.dispose();
+    @Override
+    public TransparentWindow window() {
+        return this;
+    }
+
+    @Override
+    public double devicePixelRatio() {
+        return qtWindow.devicePixelRatio();
+    }
+
+    public long winId() {
+        return qtWindow.winId();
+    }
+
+    public QBackingStore backingStore() {
+        return qtWindow.backingStore;
+    }
+
+    public double windowOpacity() {
+        return qtWindow.opacity();
+    }
+
+    public void setWindowOpacity(double opacity) {
+        qtWindow.setOpacity(opacity);
+    }
+
+    public void dispose() {
+        qtWindow.backingStore.dispose();
+        qtWindow.dispose();
+    }
+
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible != isHidden())
             return;
+        super.setVisible(visible);
+        qtWindow.create();
+        setVisibleOnScreen(visible);
+    }
+
+    protected void setVisibleOnScreen(boolean visible) {
+        qtWindow.setVisible(visible);
+    }
+
+    /** The move first: Windows resizes a window that goes to a screen of another scale. */
+    @Override
+    public void setGeometry(int x, int y, int width, int height) {
+        boolean resized = width != width() || height != height();
+        geometry = new Rectangle(x, y, width, height);
+        qtWindow.setPosition(x, y);
+        qtWindow.resize(width, height);
+        if (resized) {
+            qtWindow.clearDirty();
+            update();
         }
-        if (this.backgroundRect != null) {
-            update(this.backgroundRect);
-            this.backgroundRect.dispose();
-        }
-        if (rect != null)
-            update(rect);
+    }
+
+    @Override
+    public void update(Rectangle dirty) {
+        Rectangle visible = dirty.intersection(bounds());
+        if (isHidden() || visible.isEmpty())
+            return;
+        qtWindow.addDirty(visible);
+        if (paintPosted)
+            return;
+        paintPosted = true;
+        QCoreApplication.postEvent(qtWindow, new QEvent(QEvent.Type.User),
+                Qt.EventPriority.LowEventPriority.value());
+    }
+
+    /** Paints now what the updates left to paint. */
+    public void paintUpdates() {
+        qtWindow.paint();
+    }
+
+    /** A null color paints nothing. */
+    public void setBackground(QBrush color, Rectangle rectangle, int radius, QBrush borderColor,
+                              int borderThickness) {
+        if (Objects.equals(color, backgroundColor) &&
+            Objects.equals(rectangle, backgroundRectangle) &&
+            radius == backgroundRadius && Objects.equals(borderColor, backgroundBorderColor) &&
+            borderThickness == backgroundBorderThickness)
+            return;
+        if (this.backgroundRectangle != null)
+            update(this.backgroundRectangle);
+        if (rectangle != null)
+            update(rectangle);
         this.backgroundColor = color;
-        this.backgroundRect = rect;
+        this.backgroundRectangle = rectangle;
         this.backgroundRadius = radius;
         this.backgroundBorderColor = borderColor;
         this.backgroundBorderThickness = borderThickness;
@@ -99,9 +244,9 @@ public class TransparentWindow extends QWidget {
         pointsPerPixel = Os.macos ? screen.scale() : 1;
         screenRectangle = screen.rectangle();
         screenGeometry = logicalGeometry(screenRectangle);
-        move(screenGeometry.x() + toPoints(x - screenRectangle.x()),
-                screenGeometry.y() + toPoints(y - screenRectangle.y()));
-        resize(toPoints(width), toPoints(height));
+        setGeometry(screenGeometry.x() + toPoints(x - screenRectangle.x()),
+                screenGeometry.y() + toPoints(y - screenRectangle.y()), toPoints(width),
+                toPoints(height));
     }
 
     /** Where Qt itself puts the screen, rather than a second guess at its arrangement. */
@@ -206,54 +351,35 @@ public class TransparentWindow extends QWidget {
     }
 
     @Override
-    protected void paintEvent(QPaintEvent event) {
-        beforePaint.run();
-        if (backgroundRect != null) {
-            QPainter painter = new QPainter(this);
-            paintBackground(painter, backgroundColor, backgroundRect, backgroundRadius,
+    protected void paint(QPainter painter, Rectangle dirty) {
+        if (backgroundRectangle != null)
+            paintBackground(painter, backgroundColor, backgroundRectangle, backgroundRadius,
                     backgroundBorderColor, backgroundBorderThickness);
-            painter.end();
-            painter.dispose();
-        }
     }
 
-    public static void paintBackground(QPainter painter, QBrush color, QRect rect, int radius,
-                                       QBrush borderColor, int borderThickness) {
+    public static void paintBackground(QPainter painter, QBrush color, Rectangle rectangle,
+                                       int radius, QBrush borderColor, int borderThickness) {
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, radius > 0);
         if (color != null) {
             painter.setPen(Qt.PenStyle.NoPen);
             painter.setBrush(color);
-            painter.drawRoundedRect(rect.x(), rect.y(), rect.width(), rect.height(), radius,
-                    radius);
+            painter.drawRoundedRect(rectangle.x(), rectangle.y(), rectangle.width(),
+                    rectangle.height(), radius, radius);
         }
-        paintBorder(painter, borderColor, borderThickness, rect.x(), rect.y(), rect.width(),
-                rect.height(), radius);
+        paintBorder(painter, borderColor, borderThickness, rectangle.x(), rectangle.y(),
+                rectangle.width(), rectangle.height(), radius);
     }
 
     public boolean showsNothing() {
-        if (backgroundRect != null)
-            return false;
-        for (QObject child : children())
-            if (child instanceof QWidget widget && !widget.isHidden())
-                return false;
-        return true;
+        return backgroundRectangle == null && children().stream().allMatch(PaintedArea::isHidden);
     }
 
     public void hideChildren() {
-        for (QObject child : children()) {
-            if (child instanceof QWidget widget) {
-                widget.hide();
-            }
-        }
-
+        children().forEach(PaintedArea::hide);
     }
 
     public void clearWindow() {
-        for (QObject child : children()) {
-            if (child instanceof QWidget widget) {
-                widget.setParent(null);
-            }
-        }
+        children().forEach(child -> child.setParent(null));
     }
 
 }

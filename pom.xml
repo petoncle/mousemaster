@@ -162,16 +162,13 @@
                                                 <include name="bin/QtJambi6.dll"/>
                                                 <include name="bin/QtJambiCore6.dll"/>
                                                 <include name="bin/QtJambiGui6.dll"/>
-                                                <include name="bin/QtJambiWidgets6.dll"/>
                                             </patternset>
                                         </unzip>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/QtJambi6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambi6.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/QtJambiCore6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambiCore6.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/QtJambiGui6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambiGui6.dll.gz"/>
-                                        <gzip src="${project.build.outputDirectory}/qt/bin/QtJambiWidgets6.dll" destfile="${project.build.outputDirectory}/qt/bin/QtJambiWidgets6.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/Qt6Core.dll" destfile="${project.build.outputDirectory}/qt/bin/Qt6Core.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/bin/Qt6Gui.dll" destfile="${project.build.outputDirectory}/qt/bin/Qt6Gui.dll.gz"/>
-                                        <gzip src="${project.build.outputDirectory}/qt/bin/Qt6Widgets.dll" destfile="${project.build.outputDirectory}/qt/bin/Qt6Widgets.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt/plugins/platforms/qwindows.dll" destfile="${project.build.outputDirectory}/qt/plugins/platforms/qwindows.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt-msvcp/msvcp140.dll" destfile="${project.build.outputDirectory}/qt-msvcp/msvcp140.dll.gz"/>
                                         <gzip src="${project.build.outputDirectory}/qt-msvcp/msvcp140_1.dll" destfile="${project.build.outputDirectory}/qt-msvcp/msvcp140_1.dll.gz"/>

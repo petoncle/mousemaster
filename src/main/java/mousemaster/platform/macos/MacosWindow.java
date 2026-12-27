@@ -1,7 +1,7 @@
 package mousemaster.platform.macos;
 
 import com.sun.jna.Pointer;
-import io.qt.widgets.QWidget;
+import mousemaster.qt.TransparentWindow;
 
 /**
  * The overlay properties of a window, the counterpart of the extended styles Windows
@@ -47,9 +47,9 @@ public final class MacosWindow {
     private MacosWindow() {
     }
 
-    /** The widget must be shown once for winId to have a window behind it. */
-    public static Pointer nsWindow(QWidget widget) {
-        return objectiveC.objc_msgSend(new Pointer(widget.winId()), window);
+    /** The window must be shown once for winId to have a window behind it. */
+    public static Pointer nsWindow(TransparentWindow overlayWindow) {
+        return objectiveC.objc_msgSend(new Pointer(overlayWindow.winId()), window);
     }
 
     /**
@@ -62,14 +62,14 @@ public final class MacosWindow {
         objectiveC.objc_msgSend(application, setActivationPolicy, accessoryPolicy);
     }
 
-    public static void applyOverlayProperties(QWidget widget) {
-        applyOverlayProperties(widget, screenSaverLevel);
+    public static void applyOverlayProperties(TransparentWindow overlayWindow) {
+        applyOverlayProperties(overlayWindow, screenSaverLevel);
     }
 
     /** The zoom goes below the overlays it magnifies the screen for, and the indicator layers
      *  below the overlay or above it. */
-    public static void applyOverlayProperties(QWidget widget, long level) {
-        Pointer nsWindow = nsWindow(widget);
+    public static void applyOverlayProperties(TransparentWindow overlayWindow, long level) {
+        Pointer nsWindow = nsWindow(overlayWindow);
         if (nsWindow == null)
             return;
         objectiveC.objc_msgSend(nsWindow, setLevel, level);
@@ -80,13 +80,13 @@ public final class MacosWindow {
         objectiveC.objc_msgSend(nsWindow, setAnimationBehavior, animationBehaviorNone);
     }
 
-    /** QWidget.raise also activates the application. */
-    public static void orderFront(QWidget widget) {
-        objectiveC.objc_msgSend(nsWindow(widget), orderFront, Pointer.NULL);
+    /** QWindow.raise also activates the application. */
+    public static void orderFront(TransparentWindow overlayWindow) {
+        objectiveC.objc_msgSend(nsWindow(overlayWindow), orderFront, Pointer.NULL);
     }
 
-    public static void setExcludedFromCapture(QWidget widget, boolean excluded) {
-        Pointer nsWindow = nsWindow(widget);
+    public static void setExcludedFromCapture(TransparentWindow overlayWindow, boolean excluded) {
+        Pointer nsWindow = nsWindow(overlayWindow);
         if (nsWindow == null)
             return;
         objectiveC.objc_msgSend(nsWindow, setSharingType,

@@ -1,8 +1,7 @@
 package mousemaster;
 
-import io.qt.core.QEvent;
 import io.qt.QtUtilities;
-import io.qt.widgets.QApplication;
+import io.qt.gui.QGuiApplication;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,11 +20,9 @@ public class QtManager {
     private static final List<String> qtResourcesPaths = List.of(
             "qt/bin/Qt6Core.dll",
             "qt/bin/Qt6Gui.dll",
-            "qt/bin/Qt6Widgets.dll",
             "qt/bin/QtJambi6.dll",
             "qt/bin/QtJambiCore6.dll",
             "qt/bin/QtJambiGui6.dll",
-            "qt/bin/QtJambiWidgets6.dll",
             "qt/plugins/platforms/qwindows.dll"
     );
 
@@ -81,9 +78,9 @@ public class QtManager {
         QtUtilities.putenv("QT_MAX_CACHED_GLYPH_SIZE", "256");
         // Otherwise Qt activates mousemaster when it starts, and the terminal loses the keyboard.
         QtUtilities.putenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
-        logger.trace("High DPI scale factor rounding policy is " + QApplication.highDpiScaleFactorRoundingPolicy());
+        logger.trace("High DPI scale factor rounding policy is " + QGuiApplication.highDpiScaleFactorRoundingPolicy());
         // Default font engine on Windows is directwrite. Antialiasing seems better with gdi.
-        QApplication.initialize(Os.macos ? new String[] {} :
+        QGuiApplication.initialize(Os.macos ? new String[] {} :
                 new String[] { "-platform", "windows:fontengine=gdi" });
         initialized = true;
     }
@@ -120,14 +117,11 @@ public class QtManager {
     }
 
     public static void stop() {
-        QApplication.shutdown();
+        QGuiApplication.shutdown();
     }
 
     public static void processEvents() {
-        QApplication.processEvents();
-        // disposeLater posts a deletion that only an exec() loop returning to itself carries
-        // out, and this application never runs one: without this the widgets pile up.
-        QApplication.sendPostedEvents(null, QEvent.Type.DeferredDispose);
+        QGuiApplication.processEvents();
     }
 
     private static File createExtractDirectory(String tempDirectory) throws IOException {

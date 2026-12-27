@@ -42,7 +42,7 @@ public final class MacosZoomRenderer {
 
     private static final int ownProcessId = (int) ProcessHandle.current().pid();
 
-    private final TransparentWindow widget = new TransparentWindow();
+    private final TransparentWindow window = new TransparentWindow();
     private final Pointer frameDispatchQueue =
             Libc.INSTANCE.dispatch_queue_create("mousemaster.zoom", null);
 
@@ -93,16 +93,16 @@ public final class MacosZoomRenderer {
 
     public MacosZoomRenderer() {
         // Showing the window before it holds a frame would flash whatever it last held.
-        widget.setWindowOpacity(0);
+        window.setWindowOpacity(0);
     }
 
     public void render(Zoom zoom) {
         Rectangle screenRectangle = zoom.screenRectangle();
         if (!screenRectangle.equals(windowRectangle)) {
             hide();
-            widget.coverInPixels(MacosScreens.findActiveScreen(
+            window.coverInPixels(MacosScreens.findActiveScreen(
                     new QPoint(screenRectangle.x(), screenRectangle.y())));
-            widget.show();
+            window.show();
             createContentLayer();
             windowRectangle = screenRectangle;
             requestStream();
@@ -123,7 +123,7 @@ public final class MacosZoomRenderer {
         objectiveC.objc_msgSend(transaction, commit);
         if (holdsFrame && !showing) {
             showing = true;
-            widget.setWindowOpacity(1);
+            window.setWindowOpacity(1);
         }
     }
 
@@ -245,21 +245,21 @@ public final class MacosZoomRenderer {
     /** Kept shown but clear, the way the layered zoom window keeps its place on Windows. */
     public void hide() {
         showing = false;
-        widget.setWindowOpacity(0);
+        window.setWindowOpacity(0);
     }
 
     private void createContentLayer() {
-        Pointer view = new Pointer(widget.winId());
+        Pointer view = new Pointer(window.winId());
         objectiveC.objc_msgSend(view, setWantsLayer, 1);
         if (contentLayer == null) {
             contentLayer = objectiveC.objc_msgSend(objectiveC.objc_msgSend(
                     objectiveC.objc_getClass("CALayer"), alloc), init);
             objectiveC.objc_msgSend(objectiveC.objc_msgSend(view, layer), addSublayer,
                     contentLayer);
-            MacosWindow.applyOverlayProperties(widget, MacosWindow.zoomWindowLevel);
+            MacosWindow.applyOverlayProperties(window, MacosWindow.zoomWindowLevel);
         }
         objectiveC.objc_msgSend(contentLayer, setFrame,
-                new CoreGraphics.CGRect.ByValue(0, 0, widget.width(), widget.height()));
+                new CoreGraphics.CGRect.ByValue(0, 0, window.width(), window.height()));
     }
 
 }

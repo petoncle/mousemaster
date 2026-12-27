@@ -10,10 +10,10 @@ import io.qt.gui.QFont;
 import io.qt.gui.QFontDatabase;
 import io.qt.gui.QFontMetrics;
 import io.qt.gui.QFontMetricsF;
+import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPainterPath;
-import io.qt.widgets.QApplication;
 import mousemaster.FontStyle;
 import mousemaster.FontWeight;
 import mousemaster.HintFontStyle;
@@ -415,7 +415,7 @@ public final class QtHintFont {
     private static QFontMetrics correctedFontMetricsForScreenDpi(QFont renderFont,
                                                                  double fontSizePoints,
                                                                  double screenScale) {
-        double primaryScreenDpi = QApplication.primaryScreen().logicalDotsPerInchX();
+        double primaryScreenDpi = QGuiApplication.primaryScreen().logicalDotsPerInchX();
         // Kept per font so rebuilds share one instance, and with it everything measured through it.
         return metricsByFont.computeIfAbsent(
                 new FontKey(renderFont.family(), renderFont.weight().value(), fontSizePoints,

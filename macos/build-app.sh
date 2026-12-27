@@ -18,12 +18,12 @@ VERSION=$(sed -n 's/^version=//p' "$root/target/classes/application.properties")
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources" \
-         "$APP/Contents/PlugIns/platforms" "$APP/Contents/PlugIns/styles"
+         "$APP/Contents/PlugIns/platforms"
 
 cp "$root/target/mousemaster" "$APP/Contents/MacOS/mousemaster"
 
 # Only what the process actually loads, found with vmmap on a running instance.
-for framework in QtCore QtDBus QtGui QtWidgets; do
+for framework in QtCore QtDBus QtGui; do
     cp -R "$QT/lib/$framework.framework" "$APP/Contents/Frameworks/"
 done
 QTJAMBI=$root/target/qtjambi/lib
@@ -32,7 +32,7 @@ if [ ! -d "$QTJAMBI" ]; then
     mkdir -p "$(dirname "$QTJAMBI")"
     (cd "$(dirname "$QTJAMBI")" && unzip -q "$JAR" "lib/*")
 fi
-for framework in QtJambi QtJambiCore QtJambiGui QtJambiWidgets; do
+for framework in QtJambi QtJambiCore QtJambiGui; do
     cp -R "$QTJAMBI/$framework.framework" "$APP/Contents/Frameworks/"
     # A jar cannot carry symlinks, and without them a framework is not a bundle that
     # codesign will accept - which leaves the whole app unsealed.
@@ -50,7 +50,6 @@ for framework in "$APP"/Contents/Frameworks/*.framework; do
     strip -x "$framework"/Versions/*/"$name"
 done
 cp "$QT/plugins/platforms/libqcocoa.dylib" "$APP/Contents/PlugIns/platforms/"
-cp "$QT/plugins/styles/libqmacstyle.dylib" "$APP/Contents/PlugIns/styles/"
 
 # Qt reads this relative to the executable, which is how it finds the cocoa platform plugin.
 cat > "$APP/Contents/Resources/qt.conf" <<'CONF'

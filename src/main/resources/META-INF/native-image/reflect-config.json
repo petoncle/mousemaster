@@ -563,47 +563,6 @@
   "name":"io.qt.qml.QQmlListProperty"
 },
 {
-  "name":"io.qt.widgets.QApplication",
-  "fields":[{"name":"focusChanged"}]
-},
-{
-  "name":"io.qt.widgets.QFrame",
-  "queryAllDeclaredMethods":true,
-  "methods":[{"name":"clearCrop","parameterTypes":[] }, {"name":"initStyleOption","parameterTypes":["io.qt.widgets.QStyleOptionFrame"] }, {"name":"setClearColor","parameterTypes":["io.qt.gui.QColor"] }, {"name":"setCrop","parameterTypes":["io.qt.core.QRect"] }]
-},
-{
-  "name":"io.qt.widgets.QGraphicsDropShadowEffect",
-  "queryAllDeclaredMethods":true,
-  "fields":[{"name":"blurRadiusChanged"}, {"name":"colorChanged"}, {"name":"offsetChanged"}],
-  "methods":[{"name":"boundingRectFor","parameterTypes":["io.qt.core.QRectF"] }, {"name":"draw","parameterTypes":["io.qt.gui.QPainter"] }, {"name":"redrawSourceOverShadow","parameterTypes":["io.qt.gui.QPainter"] }, {"name":"setColors","parameterTypes":["io.qt.gui.QColor","io.qt.gui.QColor","io.qt.gui.QColor"] }, {"name":"setFillColor","parameterTypes":["io.qt.gui.QColor"] }, {"name":"setStackCount","parameterTypes":["int"] }, {"name":"setStackedOpacity","parameterTypes":["double"] }, {"name":"setTransparencyOnly","parameterTypes":["boolean"] }]
-},
-{
-  "name":"io.qt.widgets.QGraphicsEffect",
-  "queryAllDeclaredMethods":true,
-  "fields":[{"name":"enabledChanged"}],
-  "methods":[{"name":"draw","parameterTypes":["io.qt.gui.QPainter"] }, {"name":"redrawSourceOverShadow","parameterTypes":["io.qt.gui.QPainter"] }, {"name":"setColors","parameterTypes":["io.qt.gui.QColor","io.qt.gui.QColor","io.qt.gui.QColor"] }, {"name":"setFillColor","parameterTypes":["io.qt.gui.QColor"] }, {"name":"setStackCount","parameterTypes":["int"] }, {"name":"setStackedOpacity","parameterTypes":["double"] }, {"name":"setTransparencyOnly","parameterTypes":["boolean"] }, {"name":"sourceChanged","parameterTypes":["io.qt.widgets.QGraphicsEffect$ChangeFlags"] }]
-},
-{
-  "name":"io.qt.widgets.QGraphicsScene",
-  "fields":[{"name":"changed"}, {"name":"focusItemChanged"}, {"name":"sceneRectChanged"}, {"name":"selectionChanged"}]
-},
-{
-  "name":"io.qt.widgets.QLabel",
-  "queryAllDeclaredMethods":true,
-  "fields":[{"name":"linkActivated"}, {"name":"linkHovered"}],
-  "methods":[{"name":"changeEvent","parameterTypes":["io.qt.core.QEvent"] }, {"name":"clearCrop","parameterTypes":[] }, {"name":"contextMenuEvent","parameterTypes":["io.qt.gui.QContextMenuEvent"] }, {"name":"event","parameterTypes":["io.qt.core.QEvent"] }, {"name":"focusInEvent","parameterTypes":["io.qt.gui.QFocusEvent"] }, {"name":"focusNextPrevChild","parameterTypes":["boolean"] }, {"name":"focusOutEvent","parameterTypes":["io.qt.gui.QFocusEvent"] }, {"name":"heightForWidth","parameterTypes":["int"] }, {"name":"keyPressEvent","parameterTypes":["io.qt.gui.QKeyEvent"] }, {"name":"minimumSizeHint","parameterTypes":[] }, {"name":"mouseMoveEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"mousePressEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"mouseReleaseEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }, {"name":"setClearColor","parameterTypes":["io.qt.gui.QColor"] }, {"name":"setCrop","parameterTypes":["io.qt.core.QRect"] }, {"name":"sizeHint","parameterTypes":[] }]
-},
-{
-  "name":"io.qt.widgets.QWidget",
-  "queryAllDeclaredMethods":true,
-  "fields":[{"name":"customContextMenuRequested"}, {"name":"windowIconChanged"}, {"name":"windowIconTextChanged"}, {"name":"windowTitleChanged"}],
-  "methods":[{"name":"actionEvent","parameterTypes":["io.qt.gui.QActionEvent"] }, {"name":"changeEvent","parameterTypes":["io.qt.core.QEvent"] }, {"name":"clearCrop","parameterTypes":[] }, {"name":"clearWindow","parameterTypes":[] }, {"name":"clipAll","parameterTypes":["io.qt.core.QRect"] }, {"name":"closeEvent","parameterTypes":["io.qt.gui.QCloseEvent"] }, {"name":"contextMenuEvent","parameterTypes":["io.qt.gui.QContextMenuEvent"] }, {"name":"coverVirtualDesktop","parameterTypes":["mousemaster.Rectangle"] }, {"name":"dragEnterEvent","parameterTypes":["io.qt.gui.QDragEnterEvent"] }, {"name":"dragLeaveEvent","parameterTypes":["io.qt.gui.QDragLeaveEvent"] }, {"name":"dragMoveEvent","parameterTypes":["io.qt.gui.QDragMoveEvent"] }, {"name":"drawContent","parameterTypes":["io.qt.gui.QPainter","io.qt.gui.QColor","io.qt.gui.QColor","io.qt.gui.QColor"] }, {"name":"drawContent","parameterTypes":["io.qt.gui.QPainter","io.qt.gui.QColor","io.qt.gui.QColor","io.qt.gui.QColor","boolean"] }, {"name":"dropEvent","parameterTypes":["io.qt.gui.QDropEvent"] }, {"name":"enterEvent","parameterTypes":["io.qt.gui.QEnterEvent"] }, {"name":"event","parameterTypes":["io.qt.core.QEvent"] }, {"name":"focusInEvent","parameterTypes":["io.qt.gui.QFocusEvent"] }, {"name":"focusNextPrevChild","parameterTypes":["boolean"] }, {"name":"focusOutEvent","parameterTypes":["io.qt.gui.QFocusEvent"] }, {"name":"hasHeightForWidth","parameterTypes":[] }, {"name":"heightForWidth","parameterTypes":["int"] }, {"name":"hideChildren","parameterTypes":[] }, {"name":"hideEvent","parameterTypes":["io.qt.gui.QHideEvent"] }, {"name":"initPainter","parameterTypes":["io.qt.gui.QPainter"] }, {"name":"inputMethodEvent","parameterTypes":["io.qt.gui.QInputMethodEvent"] }, {"name":"inputMethodQuery","parameterTypes":["io.qt.core.Qt$InputMethodQuery"] }, {"name":"keyPressEvent","parameterTypes":["io.qt.gui.QKeyEvent"] }, {"name":"keyReleaseEvent","parameterTypes":["io.qt.gui.QKeyEvent"] }, {"name":"leaveEvent","parameterTypes":["io.qt.core.QEvent"] }, {"name":"metric","parameterTypes":["io.qt.gui.QPaintDevice$PaintDeviceMetric"] }, {"name":"minimumSizeHint","parameterTypes":[] }, {"name":"mouseDoubleClickEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"mouseMoveEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"mousePressEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"mouseReleaseEvent","parameterTypes":["io.qt.gui.QMouseEvent"] }, {"name":"moveEvent","parameterTypes":["io.qt.gui.QMoveEvent"] }, {"name":"paintEngine","parameterTypes":[] }, {"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }, {"name":"redirected","parameterTypes":["io.qt.core.QPoint"] }, {"name":"resizeEvent","parameterTypes":["io.qt.gui.QResizeEvent"] }, {"name":"setBackground","parameterTypes":["io.qt.gui.QColor","io.qt.core.QRect"] }, {"name":"setBoxPaint","parameterTypes":["mousemaster.renderer.HintMeshRenderer$BoxPaint"] }, {"name":"setClearColor","parameterTypes":["io.qt.gui.QColor"] }, {"name":"setColor","parameterTypes":["io.qt.gui.QColor"] }, {"name":"setCrop","parameterTypes":["io.qt.core.QRect"] }, {"name":"setEdgeCount","parameterTypes":["int"] }, {"name":"setIndicatorOutlinePadding","parameterTypes":["int"] }, {"name":"setLabel","parameterTypes":["java.lang.String","io.qt.gui.QFont","double","io.qt.gui.QColor","int","io.qt.gui.QColor","int"] }, {"name":"setLabelFontScale","parameterTypes":["double"] }, {"name":"setOutgoing","parameterTypes":["java.util.List"] }, {"name":"setOutgoingCrop","parameterTypes":["io.qt.core.QRect"] }, {"name":"setOutlineScale","parameterTypes":["double"] }, {"name":"setOutlines","parameterTypes":["double","io.qt.gui.QColor","double","double","io.qt.gui.QColor","double"] }, {"name":"setOutlines","parameterTypes":["double","io.qt.gui.QColor","double","double","mousemaster.FillDirection","double","io.qt.gui.QColor","double","double","mousemaster.FillDirection"] }, {"name":"setScreenshot","parameterTypes":["io.qt.gui.QPixmap","mousemaster.Rectangle"] }, {"name":"setShadowPixmap","parameterTypes":["io.qt.gui.QPixmap","int","int"] }, {"name":"setVisible","parameterTypes":["boolean"] }, {"name":"setZoom","parameterTypes":["mousemaster.Zoom"] }, {"name":"sharedPainter","parameterTypes":[] }, {"name":"showEvent","parameterTypes":["io.qt.gui.QShowEvent"] }, {"name":"sizeHint","parameterTypes":[] }, {"name":"tabletEvent","parameterTypes":["io.qt.gui.QTabletEvent"] }, {"name":"wheelEvent","parameterTypes":["io.qt.gui.QWheelEvent"] }]
-},
-{
-  "name":"io.qt.widgets.QtJambi_LibraryUtilities",
-  "methods":[{"name":"initialize","parameterTypes":[] }]
-},
-{
   "name":"java.io.FilePermission"
 },
 {
@@ -1052,36 +1011,8 @@
   "name":"mousemaster.qt.ScreenshotWidget$WhenMappings"
 },
 {
-  "name":"mousemaster.qt.TransparentWindow",
-  "allDeclaredFields":true,
-  "allDeclaredClasses":true,
-  "queryAllDeclaredMethods":true,
-  "queryAllDeclaredConstructors":true,
-  "methods":[{"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }]
-},
-{
-  "name":"mousemaster.qt.TransparentWindow$1"
-},
-{
-  "name":"mousemaster.qt.TransparentWindow$WhenMappings"
-},
-{
   "name":"mousemaster.renderer.HintMeshRenderer",
   "methods":[{"name":"lambda$followContentCrop$d48fc74f$1","parameterTypes":["java.lang.Runnable","java.lang.Object"] }, {"name":"lambda$morphBorders$4e270ae3$1","parameterTypes":["int","java.util.List","java.util.List","java.util.List","mousemaster.renderer.HintMeshRenderer$HintPaintLayer","mousemaster.Rectangle","java.lang.Object"] }, {"name":"lambda$morphBorders$efcd5d23$1","parameterTypes":["int","java.util.List","java.util.List","java.util.List","mousemaster.renderer.HintMeshRenderer$HintPaintLayer","int","int","int","int","java.lang.Object"] }, {"name":"lambda$morphLines$48997885$1","parameterTypes":["int","int[][]","int[][]","java.util.List","mousemaster.renderer.HintMeshRenderer$HintPaintLayer","int","int","int","int","java.lang.Object"] }]
-},
-{
-  "name":"mousemaster.renderer.HintMeshRenderer$ClearBackgroundQLabel",
-  "allDeclaredFields":true,
-  "allDeclaredClasses":true,
-  "queryAllDeclaredMethods":true,
-  "queryAllDeclaredConstructors":true,
-  "methods":[{"name":"clearColor","parameterTypes":[] }, {"name":"crop","parameterTypes":[] }, {"name":"getClearColor","parameterTypes":[] }, {"name":"getCrop","parameterTypes":[] }, {"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }]
-},
-{
-  "name":"mousemaster.renderer.HintMeshRenderer$ClearBackgroundQLabel$1"
-},
-{
-  "name":"mousemaster.renderer.HintMeshRenderer$ClearBackgroundQLabel$WhenMappings"
 },
 {
   "name":"mousemaster.renderer.HintMeshRenderer$HintBox",
@@ -1116,20 +1047,6 @@
 },
 {
   "name":"mousemaster.renderer.HintMeshRenderer$HintLabel$WhenMappings"
-},
-{
-  "name":"mousemaster.renderer.HintMeshRenderer$HintPaintLayer",
-  "allDeclaredFields":true,
-  "allDeclaredClasses":true,
-  "queryAllDeclaredMethods":true,
-  "queryAllDeclaredConstructors":true,
-  "methods":[{"name":"boxPaint","parameterTypes":[] }, {"name":"crop","parameterTypes":[] }, {"name":"getBoxPaint","parameterTypes":[] }, {"name":"getCrop","parameterTypes":[] }, {"name":"getOutgoing","parameterTypes":[] }, {"name":"getOutgoingCrop","parameterTypes":[] }, {"name":"outgoing","parameterTypes":[] }, {"name":"outgoingCrop","parameterTypes":[] }, {"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }]
-},
-{
-  "name":"mousemaster.renderer.HintMeshRenderer$HintPaintLayer$1"
-},
-{
-  "name":"mousemaster.renderer.HintMeshRenderer$HintPaintLayer$WhenMappings"
 },
 {
   "name":"mousemaster.renderer.QtJambi_LibraryUtilities"

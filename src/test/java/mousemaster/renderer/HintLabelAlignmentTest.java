@@ -1,13 +1,12 @@
 package mousemaster.renderer;
 
 import io.qt.core.QPointF;
-import io.qt.core.Qt;
 import io.qt.gui.QColor;
 import io.qt.gui.QFontMetrics;
+import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPixmap;
-import io.qt.widgets.QApplication;
 import mousemaster.Color;
 import mousemaster.Configuration;
 import mousemaster.ConfigurationParser;
@@ -409,8 +408,8 @@ class HintLabelAlignmentTest {
      * draws a window at the pixel ratio of its screen.
      */
     static double screenScale() {
-        return Os.macos ? QApplication.primaryScreen().devicePixelRatio() :
-                QApplication.primaryScreen().logicalDotsPerInchX() / 96;
+        return Os.macos ? QGuiApplication.primaryScreen().devicePixelRatio() :
+                QGuiApplication.primaryScreen().logicalDotsPerInchX() / 96;
     }
 
     static <T> T drawn(String properties, HintMesh.HintMeshBuilder hintMeshBuilder,
@@ -425,17 +424,13 @@ class HintLabelAlignmentTest {
                 .styleByFilter(configuration.modeMap().get("hint-mode").hintMesh()
                                             .styleByFilter())
                 .build();
-        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(() -> {
-            TransparentWindow window = new TransparentWindow();
-            window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen);
-            return window;
-        }, null, () -> {
+        HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(OffScreenWindow::new, null, () -> {
         });
         hintMeshRenderer.setHintMesh(hintMesh,
                 new Zoom(1, screen.rectangle().center(), screen.rectangle()), false,
                 Set.of(screen));
         for (int frame = 0; frame < 10 || hintMeshRenderer.buildPending(); frame++) {
-            QApplication.processEvents();
+            QGuiApplication.processEvents();
             hintMeshRenderer.update(Mousemaster.FRAME_INTERVAL);
             hintMeshRenderer.runPendingWork();
         }
@@ -444,9 +439,9 @@ class HintLabelAlignmentTest {
         image.fill(0);
         QPainter painter = new QPainter(image);
         for (TransparentWindow window : hintMeshRenderer.windows()) {
-            if (!window.isVisible())
+            if (window.isHidden())
                 continue;
-            QPixmap pixmap = window.grab();
+            QPixmap pixmap = window.grab(window.bounds());
             painter.drawPixmap(window.xInPixels(), window.yInPixels(), pixmap);
             pixmap.dispose();
         }
@@ -456,7 +451,7 @@ class HintLabelAlignmentTest {
         image.dispose();
         hintMeshRenderer.hideHintMesh(true);
         for (TransparentWindow window : hintMeshRenderer.windows())
-            window.disposeLater();
+            window.dispose();
         return found;
     }
 
