@@ -144,6 +144,19 @@ public class OnnxModel {
         }
         if (nodes.getLast().operation().equals("Softmax"))
             outputName = nodes.removeLast().inputs().getFirst();
+        // A weight in half precision has a Cast node, and one in 8 bits a DequantizeLinear node.
+        // Its tensor already has floats.
+        nodes.removeIf(node -> {
+            boolean scaled = node.operation().equals("DequantizeLinear");
+            if (!scaled && !node.operation().equals("Cast"))
+                return false;
+            Tensor weight = initializerByName.remove(node.inputs().getFirst());
+            if (scaled)
+                scale(weight, initializerByName.remove(node.inputs().get(1)).data(),
+                        node.ints("axis", 1)[0]);
+            initializerByName.put(node.output(), weight);
+            return true;
+        });
         fuseGelus();
         fuseConcatenations();
         fuseIntoConvolutions();
@@ -421,6 +434,16 @@ public class OnnxModel {
         return name;
     }
 
+    /** Multiplies by one scale for each index of the axis. */
+    private static void scale(Tensor tensor, float[] scales, int axis) {
+        int stride = 1;
+        for (int dimension = axis + 1; dimension < tensor.shape().length; dimension++)
+            stride *= tensor.shape()[dimension];
+        float[] data = tensor.data();
+        for (int index = 0; index < data.length; index++)
+            data[index] *= scales[index / stride % scales.length];
+    }
+
     private static Tensor tensor(Reader reader) {
         List<Integer> dimensions = new ArrayList<>();
         int dataType = 1;
@@ -463,9 +486,19 @@ public class OnnxModel {
         }
         else {
             Reader rawReader = new Reader(raw, 0, raw.length);
-            data = new float[raw.length / (dataType == 7 ? 8 : 4)];
+            data = new float[raw.length / switch (dataType) {
+                case 3 -> Byte.BYTES;
+                case 7 -> Long.BYTES;
+                case 10 -> Short.BYTES;
+                default -> Float.BYTES;
+            }];
             for (int index = 0; index < data.length; index++)
-                data[index] = dataType == 7 ? rawReader.fixedLong() : rawReader.fixedFloat();
+                data[index] = switch (dataType) {
+                    case 3 -> rawReader.fixedInt8();
+                    case 7 -> rawReader.fixedLong();
+                    case 10 -> rawReader.fixedFloat16();
+                    default -> rawReader.fixedFloat();
+                };
         }
         return new Tensor(shape, data);
     }
@@ -1537,6 +1570,16 @@ public class OnnxModel {
                        (bytes[position + 2] & 0xff) << 16 | (bytes[position + 3] & 0xff) << 24;
             position += 4;
             return Float.intBitsToFloat(bits);
+        }
+
+        float fixedInt8() {
+            return bytes[position++];
+        }
+
+        float fixedFloat16() {
+            int bits = (bytes[position] & 0xff) | (bytes[position + 1] & 0xff) << 8;
+            position += 2;
+            return Float.float16ToFloat((short) bits);
         }
 
         long fixedLong() {
