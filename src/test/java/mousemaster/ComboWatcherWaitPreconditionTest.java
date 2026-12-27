@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.MouseController;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -57,8 +58,11 @@ class ComboWatcherWaitPreconditionTest {
                 KeyboardController.class.getClassLoader(),
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);
+        MouseController mouseController = (MouseController) Proxy.newProxyInstance(
+                MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), keyboard,
-                null,
+                mouseController, null,
                 new KeyEventClock(() -> now), unpressedPreconditionKeys, pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE),
                 modeMap, configuration.initiallySetVariables(), configuration.virtualKeys(),

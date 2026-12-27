@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
 import org.junit.jupiter.api.Test;
 
@@ -97,8 +98,12 @@ class TypedKeyKeyboardTest {
                 return null;
             }
         };
+        MouseController mouseController = (MouseController) Proxy.newProxyInstance(
+                MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, null,
-                () -> new App("test.exe"), keyboard, null, new KeyEventClock(() -> now), Set.of(),
+                () -> new App("test.exe"), keyboard, mouseController, null,
+                new KeyEventClock(() -> now), Set.of(),
                 pressedPreconditionKeys,
                 new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),

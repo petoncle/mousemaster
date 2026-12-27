@@ -190,6 +190,11 @@ public class WindowsMouseController implements MouseController {
         sendInOrder(0, 0, 0, ExtendedUser32.MOUSEEVENTF_RIGHTUP);
     }
 
+    @Override
+    public boolean buttonPressedTooRecently() {
+        return false;
+    }
+
     /**
      * For an unknown reason, SendInput() for wheel inputs can take up to 0.3s to execute.
      * On top of that, if it is executed from the same thread that listens for keyboard and mouse events,

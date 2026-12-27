@@ -31,7 +31,8 @@ class HeldLastMoveEvictionTest {
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ModeMap modeMap = configuration.modeMap();
         ActiveAppFinder noApp = () -> new App("test.exe");
-        comboWatcher = new ComboWatcher(null, null, noApp, null, null, new KeyEventClock(() -> now),
+        comboWatcher = new ComboWatcher(null, null, noApp, null, null, null,
+                new KeyEventClock(() -> now),
                 Set.of(), Set.of(),
                 new KeyRedactor(KeyRedaction.NONE), modeMap, configuration.initiallySetVariables(),
                 configuration.virtualKeys(), configuration.initiallyPressedVirtualKeys(),

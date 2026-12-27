@@ -23,6 +23,8 @@ class CommandMacroMoveTest {
     private KeyboardManager keyboardManager;
     private boolean hintMeshBuildRunning;
     private boolean keyEventsForOsPending;
+    private boolean pressTooRecent;
+    private boolean buttonPressing;
     private MacroPlayer macroPlayer;
     private ComboWatcher comboWatcher;
     private HintManager hintManager;
@@ -50,10 +52,18 @@ class CommandMacroMoveTest {
         }
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        MouseManager mouseManager = new MouseManager(screenManager,
-                (MouseController) Proxy.newProxyInstance(MouseController.class.getClassLoader(),
-                        new Class<?>[] {MouseController.class}, (proxy, method, args) ->
-                                method.getReturnType() == boolean.class ? false : null), () -> now);
+        MouseController mouse = (MouseController) Proxy.newProxyInstance(
+                MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
+                (proxy, method, args) -> {
+                    if (method.getName().matches("press(Left|Middle|Right)"))
+                        buttonPressing = true;
+                    else if (method.getName().matches("release(Left|Middle|Right)"))
+                        buttonPressing = false;
+                    else if (method.getName().equals("buttonPressedTooRecently"))
+                        return pressTooRecent && buttonPressing;
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
+        MouseManager mouseManager = new MouseManager(screenManager, mouse, () -> now);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
                     if (method.getName().equals("hintMeshBuildRunning"))
@@ -87,8 +97,9 @@ class CommandMacroMoveTest {
                     return null;
                 });
         comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), keyboard, screenManager, new KeyEventClock(() -> now),
-                unpressedPreconditionKeys, pressedPreconditionKeys, keyRedactor, modeMap,
+                () -> new App("test.exe"), keyboard, mouse, screenManager,
+                new KeyEventClock(() -> now), unpressedPreconditionKeys, pressedPreconditionKeys,
+                keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());
@@ -374,6 +385,57 @@ class CommandMacroMoveTest {
         keyEventsForOsPending = true;
         press("c");
         assertEquals(List.of(new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))),
+                timeline);
+    }
+
+    /** A press of the right button releases the left one first. */
+    @Test
+    void aReleaseAndStopCommandsWaitWhileTheButtonWasPressedTooRecently() {
+        load("idle-mode.press.left=+a", "idle-mode.release.left=-a", "idle-mode.press.right=+r",
+                "idle-mode.macro.click=+b -> @press.left @release.left",
+                "idle-mode.to.other-mode=+c", "other-mode.stop.commands=+s",
+                "other-mode.to.idle-mode=+esc");
+        pressTooRecent = true;
+        press("a");
+        release("a");
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("a"))), timeline);
+        pressTooRecent = false;
+        update(0.016);
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("a")),
+                new RanCommand(new Command.ReleaseLeft(), Key.ofName("a"))), timeline);
+        timeline.clear();
+        pressTooRecent = true;
+        press("b");
+        macroPlayer.update();
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("b"))), timeline);
+        pressTooRecent = false;
+        macroPlayer.update();
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("b")),
+                new RanCommand(new Command.ReleaseLeft(), Key.ofName("b"))), timeline);
+        release("b");
+        timeline.clear();
+        pressTooRecent = true;
+        press("a");
+        press("r");
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("a"))), timeline);
+        pressTooRecent = false;
+        update(0.016);
+        assertEquals(List.of(new RanCommand(new Command.PressLeft(), Key.ofName("a")),
+                new RanCommand(new Command.PressRight(), Key.ofName("r"))), timeline);
+        release("r");
+        release("a");
+        timeline.clear();
+        pressTooRecent = true;
+        press("c");
+        assertEquals(List.of(new RanCommand(new Command.SwitchMode("other-mode"), Key.ofName("c"))),
+                timeline);
+        timeline.clear();
+        press("s");
+        update(0.016);
+        assertEquals(List.of(), timeline);
+        pressTooRecent = false;
+        update(0.016);
+        assertEquals(List.of(new RanCommand(new Command.StopCommands(), Key.ofName("s"))),
                 timeline);
     }
 

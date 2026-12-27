@@ -44,10 +44,10 @@ class ModeSwitchKeyTest {
         }
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        MouseManager mouseManager = new MouseManager(screenManager,
-                (MouseController) Proxy.newProxyInstance(MouseController.class.getClassLoader(),
-                        new Class<?>[] {MouseController.class}, (proxy, method, args) ->
-                                method.getReturnType() == boolean.class ? false : null), () -> now);
+        MouseController mouseController = (MouseController) Proxy.newProxyInstance(
+                MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
+        MouseManager mouseManager = new MouseManager(screenManager, mouseController, () -> now);
         Overlay overlay = (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                 new Class<?>[] {Overlay.class}, (proxy, method, args) -> {
                     if (method.getName().equals("setIndicator"))
@@ -76,7 +76,8 @@ class ModeSwitchKeyTest {
                 new Class<?>[] {KeyboardController.class}, (proxy, method, args) ->
                         method.getReturnType() == boolean.class ? false : null);
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), keyboard, screenManager, new KeyEventClock(() -> now),
+                () -> new App("test.exe"), keyboard, mouseController, screenManager,
+                new KeyEventClock(() -> now),
                 unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),

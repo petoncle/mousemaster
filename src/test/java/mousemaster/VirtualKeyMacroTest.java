@@ -55,7 +55,8 @@ class VirtualKeyMacroTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, null, () -> new App("test.exe"), null, null,
-                new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
+                null, new KeyEventClock(() -> now), Set.of(), pressedPreconditionKeys,
+                new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());

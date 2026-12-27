@@ -12,6 +12,7 @@ import mousemaster.platform.MouseController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -23,6 +24,11 @@ public class MacosMouseController implements MouseController {
     private static final Pointer doubleClickInterval =
             objectiveC.sel_registerName("doubleClickInterval");
     private static final int ownProcessId = (int) ProcessHandle.current().pid();
+    /**
+     * TextEdit and Firefox lose one of two quick clicks held less than about 15 ms. 20 ms keeps
+     * a margin.
+     */
+    private static final Duration minButtonHoldDuration = Duration.ofMillis(20);
 
     private final CoreGraphics coreGraphics = CoreGraphics.INSTANCE;
     private final Set<Integer> pressedButtons = new LinkedHashSet<>();
@@ -32,7 +38,7 @@ public class MacosMouseController implements MouseController {
     private QPoint movedToPoint;
     private int lastPressedButton;
     private QPoint lastPressPosition;
-    private long lastPressMillis;
+    private long lastPressTime;
     private int clickState;
 
     public MacosMouseController() {
@@ -197,22 +203,28 @@ public class MacosMouseController implements MouseController {
         button(CoreGraphics.rightMouseUp, CoreGraphics.rightButton, false);
     }
 
+    @Override
+    public boolean buttonPressedTooRecently() {
+        return !pressedButtons.isEmpty() &&
+               System.nanoTime() - lastPressTime < minButtonHoldDuration.toNanos();
+    }
+
     private void button(int type, int button, boolean press) {
         QPoint pointerPosition = QCursor.pos();
         QPoint position = movedByOther(pointerPosition) ? pointerPosition : movedToPoint;
         if (press) {
             pressedButtons.add(button);
-            long pressMillis = System.currentTimeMillis();
+            long pressTime = System.nanoTime();
             double doubleClickSeconds = ObjectiveC.ReturningDouble.INSTANCE.objc_msgSend(
                     objectiveC.objc_getClass("NSEvent"), doubleClickInterval);
             if (button == lastPressedButton && position.equals(lastPressPosition) &&
-                pressMillis - lastPressMillis <= doubleClickSeconds * 1000)
+                pressTime - lastPressTime <= doubleClickSeconds * 1e9)
                 clickState++;
             else
                 clickState = 1;
             lastPressedButton = button;
             lastPressPosition = position;
-            lastPressMillis = pressMillis;
+            lastPressTime = pressTime;
         }
         else
             pressedButtons.remove(button);

@@ -90,9 +90,7 @@ public class MacroPlayer {
         private Duration keyCommandsPause = Duration.ZERO;
         /** The moves after a command wait for its scrolls and its scans to end. */
         private boolean waitingForCommands;
-        /** The app can get a mouse event, and a scan can read the screen, before the keys sent
-         *  earlier. */
-        private boolean waitingForKeyEventsForOs;
+        private boolean waitingForOs;
         private final Set<Key> mousemasterPressedKeys = new HashSet<>();
         /** The OS gets them after the macro's moves to the OS. */
         private final List<KeyEvent> deferredKeyEventsForOs = new ArrayList<>();
@@ -285,7 +283,7 @@ public class MacroPlayer {
                 Stream.concat(Stream.ofNullable(macroSendingToOs),
                               startedMacrosSendingNothingToOs().stream())
                       .filter(submittedMacro -> submittedMacro.waitingForCommands ||
-                                                submittedMacro.waitingForKeyEventsForOs ||
+                                                submittedMacro.waitingForOs ||
                                                 beforeMovesAfterSettle(submittedMacro)))
                 .toList();
     }
@@ -775,7 +773,7 @@ public class MacroPlayer {
     private void playMoves(SubmittedMacro submittedMacro, List<ResolvedMacroMove> moves,
                            Instant time) {
         submittedMacro.waitingMoves = List.of();
-        submittedMacro.waitingForKeyEventsForOs = false;
+        submittedMacro.waitingForOs = false;
         submittedMacro.waitingMovesTime = time;
         // A tap that replaces a press goes in one SendInput.
         List<ResolvedMacroMove> osMoves = new ArrayList<>();
@@ -814,10 +812,8 @@ public class MacroPlayer {
                         osMoves.clear();
                         osMovesSent = true;
                     }
-                    if ((commandMove.command() instanceof Command.MouseCommand ||
-                         commandMove.command() instanceof Command.Scan) &&
-                        keyboard.keyEventsForOsPending()) {
-                        submittedMacro.waitingForKeyEventsForOs = true;
+                    if (comboWatcher.mustWaitForOs(commandMove.command())) {
+                        submittedMacro.waitingForOs = true;
                         submittedMacro.waitingMoves = moves.subList(moveIndex, moves.size());
                         return;
                     }

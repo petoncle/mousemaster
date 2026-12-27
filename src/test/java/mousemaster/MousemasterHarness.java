@@ -69,6 +69,10 @@ class MousemasterHarness {
     private final List<SlowCapture> slowCaptures = new ArrayList<>();
     private Duration keyEventsForOsDelay = Duration.ZERO;
     private final List<KeyEvent> pendingKeyEventsForOs = new ArrayList<>();
+    private Duration minButtonHoldDuration = Duration.ZERO;
+    private Instant leftPressTime;
+    private boolean leftPressing;
+    private boolean leftPressLost;
 
     /** A scan that the hint manager sees end once the harness reaches its end time. */
     private record SlowScan(Instant endTime, Future<List<UiElement>> elements,
@@ -354,6 +358,14 @@ class MousemasterHarness {
 
     void setKeyEventsForOsDelay(Duration keyEventsForOsDelay) {
         this.keyEventsForOsDelay = keyEventsForOsDelay;
+    }
+
+    /**
+     * The app loses a press that comes sooner than this after the press before, as TextEdit
+     * does on macOS, and the platform holds a button that long.
+     */
+    void setMinButtonHoldDuration(Duration minButtonHoldDuration) {
+        this.minButtonHoldDuration = minButtonHoldDuration;
     }
 
     void setScansFail(boolean scansFail) {
@@ -769,7 +781,11 @@ class MousemasterHarness {
                 case "pressLeft" -> {
                     leftButtonPoints.add(new Point(mouseX, mouseY));
                     leftButtonAppPressedKeys.add(Set.copyOf(appPressedKeys));
-                    if (app != null)
+                    leftPressLost = leftPressTime != null &&
+                                    now.isBefore(leftPressTime.plus(minButtonHoldDuration));
+                    leftPressTime = now;
+                    leftPressing = true;
+                    if (app != null && !leftPressLost)
                         app.press(mouseX, mouseY, appPressedKeys.contains(Key.leftshift) ||
                                                   appPressedKeys.contains(Key.rightshift));
                 }
@@ -777,8 +793,12 @@ class MousemasterHarness {
                     leftReleaseCount++;
                     leftButtonPoints.add(new Point(mouseX, mouseY));
                     leftButtonAppPressedKeys.add(Set.copyOf(appPressedKeys));
-                    if (app != null)
+                    leftPressing = false;
+                    if (app != null && !leftPressLost)
                         app.release(mouseX, mouseY);
+                }
+                case "buttonPressedTooRecently" -> {
+                    return leftPressing && now.isBefore(leftPressTime.plus(minButtonHoldDuration));
                 }
                 case "supportsRenderAsCursor" -> {
                     return true;

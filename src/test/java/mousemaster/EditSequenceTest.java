@@ -979,6 +979,25 @@ class EditSequenceTest {
         assertEquals(List.of("item -1", "item -2", "no number", "item 0"), harness.appLines());
     }
 
+    /** As TextEdit on macOS, the app loses a press that comes less than 20 ms after the last. */
+    @Test
+    void theClicksOfAnEditAreHeldLongEnoughForAnAppThatLosesQuickClicks() throws IOException {
+        for (Duration turnDuration : List.of(Duration.ofMillis(16), Duration.ofMillis(1))) {
+            MousemasterHarness harness = open(List.of("item 0", "item 0", "item 0"), 0, 0);
+            harness.setTurnDuration(turnDuration);
+            harness.setMinButtonHoldDuration(Duration.ofMillis(20));
+            harness.keys("+leftshift v -leftshift j j g +leftctrl a -leftctrl wait-1000");
+            assertEquals(List.of("item 1", "item 2", "item 3"), harness.appLines(),
+                    turnDuration.toString());
+            harness = open(indentedLines, 0, 4);
+            harness.setTurnDuration(turnDuration);
+            harness.setMinButtonHoldDuration(Duration.ofMillis(20));
+            harness.keys("+leftshift v -leftshift j j +leftshift j -leftshift wait-1000");
+            assertEquals(List.of("The quick brown fox jumps over the dog and the cat"),
+                    harness.appLines(), turnDuration.toString());
+        }
+    }
+
     @Test
     void uAndCapitalUInAVisualModeChangeTheCaseOfTheSelection() throws IOException {
         assertEquals("The QUICK brown fox", edited(lines, 0, 4, "v e +leftshift u -leftshift"));

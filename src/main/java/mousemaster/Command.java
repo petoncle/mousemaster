@@ -9,6 +9,8 @@ public sealed interface Command {
 
     sealed interface MouseCommand extends Command {}
 
+    sealed interface ButtonCommand extends MouseCommand {}
+
     record StartMoveUp() implements MouseCommand {}
     record StartMoveDown() implements MouseCommand {}
     record StartMoveLeft() implements MouseCommand {}
@@ -39,17 +41,17 @@ public sealed interface Command {
     record StopMoveHotspotsLeft() implements Command {}
     record StopMoveHotspotsRight() implements Command {}
 
-    record PressLeft() implements MouseCommand {}
-    record PressMiddle() implements MouseCommand {}
-    record PressRight() implements MouseCommand {}
+    record PressLeft() implements ButtonCommand {}
+    record PressMiddle() implements ButtonCommand {}
+    record PressRight() implements ButtonCommand {}
 
-    record ReleaseLeft() implements MouseCommand {}
-    record ReleaseMiddle() implements MouseCommand {}
-    record ReleaseRight() implements MouseCommand {}
+    record ReleaseLeft() implements ButtonCommand {}
+    record ReleaseMiddle() implements ButtonCommand {}
+    record ReleaseRight() implements ButtonCommand {}
 
-    record ToggleLeft() implements MouseCommand {}
-    record ToggleMiddle() implements MouseCommand {}
-    record ToggleRight() implements MouseCommand {}
+    record ToggleLeft() implements ButtonCommand {}
+    record ToggleMiddle() implements ButtonCommand {}
+    record ToggleRight() implements ButtonCommand {}
 
     record StartWheelUp() implements MouseCommand {}
     record StartWheelDown() implements MouseCommand {}

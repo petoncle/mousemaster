@@ -4,6 +4,7 @@ import mousemaster.ComboMove.WaitComboMove;
 import mousemaster.ResolvedKeyComboMove.ResolvedPressComboMove;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.MouseController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,6 +30,7 @@ public class ComboWatcher {
     private final HintManager hintManager;
     private final ActiveAppFinder activeAppFinder;
     private final KeyboardController keyboard;
+    private final MouseController mouse;
     private final ScreenManager screenManager;
     private final KeyEventClock clock;
     /**
@@ -214,6 +216,7 @@ public class ComboWatcher {
     public ComboWatcher(CommandRunner commandRunner, HintManager hintManager,
                         ActiveAppFinder activeAppFinder,
                         KeyboardController keyboard,
+                        MouseController mouse,
                         ScreenManager screenManager,
                         KeyEventClock clock,
                         Set<Key> unpressedComboPreconditionKeys,
@@ -240,6 +243,7 @@ public class ComboWatcher {
         this.hintManager = hintManager;
         this.activeAppFinder = activeAppFinder;
         this.keyboard = keyboard;
+        this.mouse = mouse;
         this.screenManager = screenManager;
         this.clock = clock;
         this.unpressedComboPreconditionKeys =
@@ -1870,11 +1874,19 @@ public class ComboWatcher {
     }
 
     private boolean mustDefer(Command command) {
-        // The app can get a mouse event, and a scan can read the screen, before the keys sent
-        // earlier.
-        return commandRunner.mouseJumping() && mustWaitForJump(command) ||
-               (command instanceof Command.MouseCommand || command instanceof Command.Scan) &&
-               keyboard.keyEventsForOsPending();
+        return commandRunner.mouseJumping() && mustWaitForJump(command) || mustWaitForOs(command);
+    }
+
+    /**
+     * The app can get a mouse event, and a scan can read the screen, before the keys sent
+     * earlier. A release soon after a press can lose the click: a press releases the other
+     * buttons, and stop.commands releases them all.
+     */
+    boolean mustWaitForOs(Command command) {
+        return (command instanceof Command.MouseCommand || command instanceof Command.Scan) &&
+               keyboard.keyEventsForOsPending() ||
+               (command instanceof Command.ButtonCommand ||
+                command instanceof Command.StopCommands) && mouse.buttonPressedTooRecently();
     }
 
     /**

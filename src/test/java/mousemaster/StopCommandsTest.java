@@ -46,13 +46,14 @@ class StopCommandsTest {
         KeyEventClock clock = new KeyEventClock(() -> now);
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        mouseManager = new MouseManager(screenManager, (MouseController) Proxy.newProxyInstance(
+        MouseController mouseController = (MouseController) Proxy.newProxyInstance(
                 MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("moveBy"))
                         mouseMoveCount++;
                     return method.getReturnType() == boolean.class ? false : null;
-                }), clock);
+                });
+        mouseManager = new MouseManager(screenManager, mouseController, clock);
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         hintManager = new HintManager(configuration.positionHistoryConfigurationByName(),
                 configuration.fieldHistoryConfigurationByName(),
@@ -81,7 +82,7 @@ class StopCommandsTest {
                     return method.getReturnType() == boolean.class ? false : null;
                 });
         ComboWatcher comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App("test.exe"), keyboard, screenManager, clock,
+                () -> new App("test.exe"), keyboard, mouseController, screenManager, clock,
                 unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),

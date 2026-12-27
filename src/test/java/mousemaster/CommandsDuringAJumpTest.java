@@ -62,7 +62,7 @@ class CommandsDuringAJumpTest {
         ModeMap modeMap = configuration.modeMap();
         ScreenManager screenManager = new ScreenManager(
                 () -> Set.of(new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1)));
-        mouseManager = new MouseManager(screenManager, (MouseController) Proxy.newProxyInstance(
+        MouseController mouseController = (MouseController) Proxy.newProxyInstance(
                 MouseController.class.getClassLoader(), new Class<?>[] {MouseController.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("synchronousMoveTo")) {
@@ -76,7 +76,8 @@ class CommandsDuringAJumpTest {
                             activeApp = "clicked.exe";
                     }
                     return method.getReturnType() == boolean.class ? false : null;
-                }), () -> now);
+                });
+        mouseManager = new MouseManager(screenManager, mouseController, () -> now);
         KeyRedactor keyRedactor = new KeyRedactor(KeyRedaction.NONE);
         AnimationPlayer animationPlayer =
                 new AnimationPlayer(configuration.animationConfigurationByName());
@@ -108,7 +109,8 @@ class CommandsDuringAJumpTest {
                     return method.getReturnType() == boolean.class ? false : null;
                 });
         comboWatcher = new ComboWatcher(commandRunner, hintManager,
-                () -> new App(activeApp), keyboard, screenManager, new KeyEventClock(() -> now),
+                () -> new App(activeApp), keyboard, mouseController, screenManager,
+                new KeyEventClock(() -> now),
                 unpressedPreconditionKeys,
                 pressedPreconditionKeys, keyRedactor, modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),

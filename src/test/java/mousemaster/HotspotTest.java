@@ -733,8 +733,8 @@ class HotspotTest {
             }
         };
         comboWatcher = new ComboWatcher(commandRunner, hintManager, () -> new App("test.exe"), null,
-                null, new KeyEventClock(() -> now), unpressedPreconditionKeys, pressedPreconditionKeys,
-                new KeyRedactor(KeyRedaction.NONE), modeMap,
+                null, null, new KeyEventClock(() -> now), unpressedPreconditionKeys,
+                pressedPreconditionKeys, new KeyRedactor(KeyRedaction.NONE), modeMap,
                 configuration.initiallySetVariables(), configuration.virtualKeys(),
                 configuration.initiallyPressedVirtualKeys(),
                 configuration.activeKeyboardLayout());

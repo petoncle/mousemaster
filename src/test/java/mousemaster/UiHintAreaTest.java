@@ -200,7 +200,7 @@ public class UiHintAreaTest {
                         "idle-mode.stop.commands=none"),
                 KeyboardLayout.keyboardLayoutFromName("00000409"));
         ComboWatcher comboWatcher =
-                new ComboWatcher(null, null, () -> new App("test.exe"), null, null,
+                new ComboWatcher(null, null, () -> new App("test.exe"), null, null, null,
                         new KeyEventClock(Instant::now),
                         Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
                         configuration.modeMap(),

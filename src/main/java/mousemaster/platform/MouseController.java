@@ -22,6 +22,9 @@ public interface MouseController {
 
     void releaseRight();
 
+    /** Whether an app can lose the click when the pressed button is released now. */
+    boolean buttonPressedTooRecently();
+
     void wheelHorizontallyBy(boolean forward, double delta);
 
     void wheelVerticallyBy(boolean forward, double delta);
