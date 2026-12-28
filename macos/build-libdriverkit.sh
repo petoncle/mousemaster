@@ -1,8 +1,9 @@
 #!/bin/sh
 # Builds libdriverkit.dylib, the Karabiner-DriverKit-VirtualHIDDevice client that mousemaster
 # grabs the keyboard with on macOS, once for each processor. We patch the input callbacks of the
-# karabiner-driverkit crate to apply each keyboard's function key map. Needs the Xcode command
-# line tools. The compile flags follow the crate's build.rs.
+# karabiner-driverkit crate to apply each keyboard's function key map, and to swap two keys of
+# Apple's ISO keyboards. Needs the Xcode command line tools. The compile flags follow the crate's
+# build.rs.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 VERSION=0.4.0

@@ -64,7 +64,32 @@ struct GrabbedKeyboard {
         CFRelease(property);
     }
 
+    bool isAppleIso() const {
+        io_iterator_t entries;
+        IORegistryEntryCreateIterator(IOHIDDeviceGetService(device), kIOServicePlane,
+                                      kIORegistryIterateRecursively, &entries);
+        int type = kIOHIDStandardTypeUnspecified;
+        while (io_service_t entry = IOIteratorNext(entries)) {
+            CFTypeRef property = IORegistryEntryCreateCFProperty(
+                    entry, CFSTR(kIOHIDStandardTypeKey), nullptr, 0);
+            if (property) {
+                if (IOObjectConformsTo(entry, "AppleHIDKeyboardEventDriverV2"))
+                    CFNumberGetValue(static_cast<CFNumberRef>(property), kCFNumberIntType, &type);
+                CFRelease(property);
+            }
+            IOObjectRelease(entry);
+        }
+        IOObjectRelease(entries);
+        return type == kIOHIDStandardTypeISO;
+    }
+
     HidUsage usageFromPress(HidUsage key) {
+        // Apple's driver swaps these two keys of its ISO keyboards, and we read them before it.
+        if (key.page == kHIDPage_KeyboardOrKeypad &&
+            (key.code == kHIDUsage_KeyboardGraveAccentAndTilde ||
+             key.code == kHIDUsage_KeyboardNonUSBackslash) && isAppleIso())
+            return {key.page, key.code == kHIDUsage_KeyboardNonUSBackslash ?
+                    kHIDUsage_KeyboardGraveAccentAndTilde : kHIDUsage_KeyboardNonUSBackslash};
         if (key.page != kHIDPage_KeyboardOrKeypad || key.code < kHIDUsage_KeyboardF1 ||
             key.code > kHIDUsage_KeyboardF12)
             return key;

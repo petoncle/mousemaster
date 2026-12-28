@@ -165,8 +165,7 @@ public final class MacosKeyboardLayoutFinder {
     /** An input method carries no layout data. */
     private static Pointer layoutData(String sourceId) {
         CoreFoundation coreFoundation = CoreFoundation.INSTANCE;
-        // Mousemaster runs as root, so includeAllInstalled=true is required to find
-        // non-US layouts enabled for the console user.
+        // Without the installed layouts, only those that root enabled.
         Pointer sources = carbon.TISCreateInputSourceList(null, true);
         try {
             for (long i = 0, count = coreFoundation.CFArrayGetCount(sources); i < count; i++) {

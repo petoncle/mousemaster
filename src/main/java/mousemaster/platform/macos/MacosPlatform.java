@@ -81,7 +81,6 @@ public class MacosPlatform implements Platform {
             new LinkedBlockingDeque<>();
     private final ArrayDeque<KeyEvent> injectedKeyEventQueue = new ArrayDeque<>();
     private final Set<Key> injectedPressedModifierKeys = new HashSet<>();
-    private final boolean appleIsoKeyboard = detectAppleIsoKeyboard();
     private MouseManager mouseManager;
     private KeyboardManager keyboardManager;
     private MacroPlayer macroPlayer;
@@ -405,9 +404,7 @@ public class MacosPlatform implements Platform {
         Driverkit.DKEvent event = new Driverkit.DKEvent();
         while (Driverkit.INSTANCE.wait_key(event) != 0) {
             event.read();
-            int usageCode = MacosHidUsage.normalizeAppleIsoUsage(
-                    event.page, event.code, appleIsoKeyboard);
-            Key key = MacosHidUsage.keyFromHidEvent(event.page, usageCode,
+            Key key = MacosHidUsage.keyFromHidEvent(event.page, event.code,
                     keyboard.activeKeyboardLayout);
             if (key == null) {
                 keyboardInputQueue.add(new UnmappedKeyboardInput(event));
@@ -421,29 +418,6 @@ public class MacosPlatform implements Platform {
                     new ReleaseKeyEvent(time, key);
             keyboardInputQueue.add(new MappedKeyboardInput(keyEvent));
         }
-    }
-
-    private static boolean detectAppleIsoKeyboard() {
-        try {
-            Process process = new ProcessBuilder(
-                    "/usr/sbin/ioreg", "-r", "-c", "AppleHIDKeyboardEventDriverV2", "-d", "1", "-l")
-                    .redirectErrorStream(true)
-                    .start();
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (line.trim().equals("\"StandardType\" = 1")) {
-                        return true;
-                    }
-                }
-            }
-            process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS);
-        }
-        catch (Exception e) {
-            logger.debug("Unable to query Apple internal keyboard StandardType", e);
-        }
-        return false;
     }
 
     private void installKeyHook() {
