@@ -67,6 +67,8 @@ public class MacosOverlay implements Overlay {
     private MacosZoomRenderer zoomRenderer;
     private Zoom currentZoom;
     private double zoomFrameWait;
+    private MacosFocusedWindow lastCornerRadiusWindow;
+    private double lastCornerRadius;
 
     public MacosOverlay(MacosMouseController mouse) {
         this.mouse = mouse;
@@ -241,7 +243,13 @@ public class MacosOverlay implements Overlay {
             return 0;
         if (!MacosWindowList.cornerRadiusKnown)
             return window.fullScreen() ? 0 : 10;
-        return window.windowId() == 0 ? 0 : MacosWindowList.cornerRadius(window.windowId());
+        if (window.windowId() == 0)
+            return 0;
+        if (!window.equals(lastCornerRadiusWindow)) {
+            lastCornerRadius = MacosWindowList.cornerRadius(window.windowId());
+            lastCornerRadiusWindow = window;
+        }
+        return lastCornerRadius;
     }
 
     @Override
