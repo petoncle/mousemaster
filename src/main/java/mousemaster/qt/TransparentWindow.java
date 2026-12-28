@@ -17,11 +17,13 @@ import io.qt.gui.QRegion;
 import io.qt.gui.QScreen;
 import io.qt.gui.QSurfaceFormat;
 import io.qt.gui.QWindow;
+import mousemaster.LogicalRectangle;
 import mousemaster.Offset;
 import mousemaster.Os;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -283,72 +285,23 @@ public class TransparentWindow extends PaintedArea {
         return QGuiApplication.primaryScreen().geometry();
     }
 
-    /**
-     * The screens in pixels. The main screen is at its origin, and each other screen is placed
-     * against the nearest screen already placed, from the start of the edge they share.
-     */
     public static Map<QScreen, Rectangle> rectangleByQScreen() {
         List<QScreen> qScreens = QGuiApplication.screens();
-        QScreen primaryQScreen = QGuiApplication.primaryScreen();
-        QRect primaryGeometry = primaryQScreen.geometry();
-        double primaryScale = primaryQScreen.devicePixelRatio();
-        Map<QScreen, Rectangle> rectangleByQScreen = new HashMap<>();
-        rectangleByQScreen.put(primaryQScreen,
-                new Rectangle((int) Math.round(primaryGeometry.x() * primaryScale),
-                        (int) Math.round(primaryGeometry.y() * primaryScale),
-                        (int) Math.round(primaryGeometry.width() * primaryScale),
-                        (int) Math.round(primaryGeometry.height() * primaryScale)));
-        while (rectangleByQScreen.size() < qScreens.size()) {
-            QScreen nearestQScreen = null;
-            QScreen nearestPlacedQScreen = null;
-            int nearestDistance = Integer.MAX_VALUE;
-            for (QScreen qScreen : qScreens) {
-                if (rectangleByQScreen.containsKey(qScreen))
-                    continue;
-                for (QScreen placedQScreen : rectangleByQScreen.keySet()) {
-                    int distance = distance(qScreen.geometry(), placedQScreen.geometry());
-                    if (distance < nearestDistance) {
-                        nearestDistance = distance;
-                        nearestQScreen = qScreen;
-                        nearestPlacedQScreen = placedQScreen;
-                    }
-                }
-            }
-            QRect geometry = nearestQScreen.geometry();
-            QRect placedGeometry = nearestPlacedQScreen.geometry();
-            Rectangle placedRectangle = rectangleByQScreen.get(nearestPlacedQScreen);
-            double scale = nearestQScreen.devicePixelRatio();
-            double placedScale = nearestPlacedQScreen.devicePixelRatio();
-            rectangleByQScreen.put(nearestQScreen, new Rectangle(
-                    start(geometry.x(), geometry.width(), scale, placedGeometry.x(),
-                            placedGeometry.width(), placedRectangle.x(),
-                            placedRectangle.width(), placedScale),
-                    start(geometry.y(), geometry.height(), scale, placedGeometry.y(),
-                            placedGeometry.height(), placedRectangle.y(),
-                            placedRectangle.height(), placedScale),
+        List<LogicalRectangle> logicalRectangles = new ArrayList<>();
+        for (QScreen qScreen : qScreens) {
+            QRect geometry = qScreen.geometry();
+            double scale = qScreen.devicePixelRatio();
+            logicalRectangles.add(new LogicalRectangle(
+                    new Rectangle(geometry.x(), geometry.y(), geometry.width(),
+                            geometry.height()), scale,
                     (int) Math.round(geometry.width() * scale),
                     (int) Math.round(geometry.height() * scale)));
         }
+        List<Rectangle> rectangles = LogicalRectangle.pixelRectangles(logicalRectangles);
+        Map<QScreen, Rectangle> rectangleByQScreen = new HashMap<>();
+        for (int index = 0; index < qScreens.size(); index++)
+            rectangleByQScreen.put(qScreens.get(index), rectangles.get(index));
         return rectangleByQScreen;
-    }
-
-    private static int distance(QRect geometry, QRect otherGeometry) {
-        return Math.max(
-                Math.max(geometry.x() - otherGeometry.x() - otherGeometry.width(),
-                        otherGeometry.x() - geometry.x() - geometry.width()),
-                Math.max(geometry.y() - otherGeometry.y() - otherGeometry.height(),
-                        otherGeometry.y() - geometry.y() - geometry.height()));
-    }
-
-    private static int start(int start, int size, double scale, int placedStart, int placedSize,
-                             int placedPixelStart, int placedPixelSize, double placedScale) {
-        if (start >= placedStart + placedSize)
-            return placedPixelStart + placedPixelSize;
-        if (start + size <= placedStart)
-            return placedPixelStart - (int) Math.round(size * scale);
-        int sharedStart = Math.max(start, placedStart);
-        return placedPixelStart + (int) Math.round((sharedStart - placedStart) * placedScale) -
-               (int) Math.round((sharedStart - start) * scale);
     }
 
     public int xInPixels() {
