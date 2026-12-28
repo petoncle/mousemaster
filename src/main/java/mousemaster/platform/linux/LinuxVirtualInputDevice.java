@@ -28,7 +28,10 @@ final class LinuxVirtualInputDevice {
     private static final int lastMouseButton = 0x11f;
     private static final int lastKeyBeforeButtons = 0xf8;
     private static final int firstKeyAfterButtons = 0x160;
-    /** The next codes are gamepad buttons. */
+    /**
+     * The next codes are gamepad buttons. Wayland compositors lose the keyboard when it has the
+     * codes from 0x242.
+     */
     private static final int lastKeyAfterButtons = 0x21f;
     /** Faster than this, desktops lose keys. */
     private static final Duration minDurationBetweenPackets = Duration.ofNanos(500_000);

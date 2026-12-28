@@ -35,9 +35,19 @@ interface LinuxDesktop {
     /** Without our own windows. */
     LinuxCapturedImage capture(Screen screen);
 
+    /** Frees the images that the captures reuse. */
+    default void releaseCaptureImages() {
+    }
+
+    default boolean capturedOverlayShowing(Screen screen) {
+        return false;
+    }
+
     LinuxClipboard clipboard();
 
     /** Relative to the hotspot. Null when the desktop does not tell it. */
-    Rectangle cursorRectangle();
+    default Rectangle cursorRectangle() {
+        return null;
+    }
 
 }

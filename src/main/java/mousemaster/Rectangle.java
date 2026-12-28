@@ -87,6 +87,14 @@ public record Rectangle(int x, int y, int width, int height) {
                 (int) Math.ceil(y + height) - top);
     }
 
+    /** Each edge goes to the nearest border between two pixels. */
+    public static Rectangle rounded(double left, double top, double right, double bottom) {
+        int roundedLeft = (int) Math.round(left);
+        int roundedTop = (int) Math.round(top);
+        return new Rectangle(roundedLeft, roundedTop, (int) Math.round(right) - roundedLeft,
+                (int) Math.round(bottom) - roundedTop);
+    }
+
     /** The indexes of the areas, by merged area: areas that overlap, directly or through others,
      *  merge. */
     public static List<List<Integer>> mergedAreaIndexes(List<Rectangle> areas) {

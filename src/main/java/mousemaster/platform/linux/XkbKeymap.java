@@ -56,6 +56,10 @@ final class XkbKeymap {
                                .toList();
     }
 
+    List<String> layoutNames() {
+        return layoutNames;
+    }
+
     void dispose() {
         xkb.xkb_keymap_unref(keymap);
     }

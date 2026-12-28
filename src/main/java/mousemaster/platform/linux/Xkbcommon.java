@@ -8,10 +8,13 @@ public interface Xkbcommon extends Library {
 
     Xkbcommon INSTANCE = Native.load("xkbcommon", Xkbcommon.class);
 
+    int textFormat = 1;
     int composed = 2;
     int pressedDirection = 1;
 
     Pointer xkb_context_new(int flags);
+
+    Pointer xkb_keymap_new_from_string(Pointer context, String text, int format, int flags);
 
     void xkb_keymap_unref(Pointer keymap);
 

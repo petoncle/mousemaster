@@ -62,12 +62,12 @@ public class ScreenManager implements MousePositionListener {
     }
 
     /**
-     * A point in the pixels of a screen, in the pixels of another screen. On macOS, the screens
-     * are arranged in points: past the edge of a screen, a point goes on in the points of the
-     * other screen, from where the two screens meet.
+     * A point in the pixels of a screen, in the pixels of another screen. On macOS and Wayland, the
+     * screens are arranged in points. Past the edge of a screen, a point continues in the points of
+     * the other screen, from where the two screens meet.
      */
     public static Point inOtherScreen(Point point, Screen screen, Screen otherScreen) {
-        if (!Os.macos)
+        if (Os.windows)
             return point;
         Rectangle rectangle = screen.rectangle();
         Rectangle otherRectangle = otherScreen.rectangle();

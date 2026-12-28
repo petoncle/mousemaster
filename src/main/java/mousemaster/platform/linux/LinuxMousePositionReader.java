@@ -4,6 +4,11 @@ import mousemaster.Point;
 
 interface LinuxMousePositionReader {
 
+    /** Null when the desktop does not tell it. */
     Point readMousePosition();
+
+    default boolean disturbsDesktop() {
+        return false;
+    }
 
 }

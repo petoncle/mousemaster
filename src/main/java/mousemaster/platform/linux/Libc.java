@@ -4,9 +4,11 @@ import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 public interface Libc extends Library {
@@ -18,6 +20,11 @@ public interface Libc extends Library {
     int closeOnExec = 0x80000;
     int againError = 11;
     short pollIn = 1;
+    int memoryFileCloseOnExec = 1;
+    int readProtection = 1;
+    int writeProtection = 2;
+    int sharedMapping = 1;
+    int privateMapping = 2;
     int privateSegment = 0;
     int createSegment = 0x200;
     int ownerReadWrite = 0x180;
@@ -26,6 +33,8 @@ public interface Libc extends Library {
     int open(String path, int flags);
 
     int close(int fileDescriptor);
+
+    int pipe2(int[] fileDescriptors, int flags);
 
     long read(int fileDescriptor, byte[] buffer, long length);
 
@@ -51,6 +60,15 @@ public interface Libc extends Library {
 
     long recvmsg(int fileDescriptor, Pointer message, int flags);
 
+    int memfd_create(String name, int flags);
+
+    int ftruncate(int fileDescriptor, long length);
+
+    Pointer mmap(Pointer address, long length, int protection, int flags, int fileDescriptor,
+                 long offset);
+
+    int munmap(Pointer address, long length);
+
     int shmget(int key, long size, int flags);
 
     Pointer shmat(int segmentId, Pointer address, int flags);
@@ -73,6 +91,22 @@ public interface Libc extends Library {
             pollFileDescriptors.putInt(fileDescriptor).putShort(pollIn).putShort((short) 0);
         return INSTANCE.poll(pollFileDescriptors.array(), fileDescriptors.size(),
                 (int) timeout.toMillis()) > 0;
+    }
+
+    static byte[] readAll(int fileDescriptor, Duration timeout) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[1 << 16];
+        Instant endTime = Instant.now().plus(timeout);
+        for (Duration remainingDuration = timeout; !remainingDuration.isNegative();
+             remainingDuration = Duration.between(Instant.now(), endTime)) {
+            if (!waitForInput(List.of(fileDescriptor), remainingDuration))
+                break;
+            int length = (int) INSTANCE.read(fileDescriptor, buffer, buffer.length);
+            if (length <= 0)
+                return bytes.toByteArray();
+            bytes.write(buffer, 0, length);
+        }
+        return new byte[0];
     }
 
 }

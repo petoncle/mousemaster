@@ -55,4 +55,11 @@ class RectangleTest {
                 new Rectangle(1000, 1000, 10, 10), new Rectangle(0, 0, 100, 100),
                 new Rectangle(300, 0, 100, 100), new Rectangle(50, 0, 300, 50))));
     }
+
+    @Test
+    void eachEdgeOfARoundedRectangleGoesToTheNearestPixelBorder() {
+        assertEquals(new Rectangle(126, -1, 250, 12),
+                Rectangle.rounded(125.99999999999999, -1.2, 376.25, 10.5));
+    }
+
 }

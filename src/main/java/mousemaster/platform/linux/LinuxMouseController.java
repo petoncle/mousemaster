@@ -16,6 +16,8 @@ final class LinuxMouseController implements MouseController {
     private static final Duration minButtonHoldDuration = Duration.ofMillis(20);
     /** We see an event of a mouse before the desktop moves the cursor. */
     private static final Duration maxCursorDelay = Duration.ofMillis(100);
+    private static final Duration mouseRestDuration = Duration.ofMillis(50);
+    private static final Duration maxMenuOpeningDuration = Duration.ofSeconds(1);
 
     private final Clock clock;
     private final LinuxVirtualInputDevice virtualDevice;
@@ -47,15 +49,33 @@ final class LinuxMouseController implements MouseController {
         Instant now = clock.now();
         Instant lastPointerEventTime = physicalInput.lastPointerEventTime();
         boolean movedByUser = !lastPointerEventTime.isBefore(lastMoveTime);
-        boolean movedOrReadRecently = now.isBefore(lastMoveTime.plus(maxCursorDelay)) ||
-                                      now.isBefore(lastReadTime.plus(maxCursorDelay));
-        boolean positionStale = !movedOrReadRecently || movedByUser && lastReadTime.isBefore(
-                lastPointerEventTime.plus(maxCursorDelay));
+        boolean positionStale;
+        if (positionReader.disturbsDesktop())
+            positionStale = movedByUser && lastReadTime.isBefore(lastPointerEventTime) &&
+                            !virtualDevice.anyButtonPressed() &&
+                            !physicalInput.pressingPhysicalButton();
+        else {
+            boolean movedOrReadRecently = now.isBefore(lastMoveTime.plus(maxCursorDelay)) ||
+                                          now.isBefore(lastReadTime.plus(maxCursorDelay));
+            positionStale = !movedOrReadRecently || movedByUser && lastReadTime.isBefore(
+                    lastPointerEventTime.plus(maxCursorDelay));
+        }
         if (position == null || positionStale) {
             lastReadTime = now;
-            position = positionReader.readMousePosition();
+            Point readPosition = positionReader.readMousePosition();
+            if (readPosition != null)
+                position = readPosition;
+            else if (position == null)
+                position = windowSystem.screens().iterator().next().rectangle().center();
         }
         return position;
+    }
+
+    Point findRestingOrLastMousePosition(boolean indicatorEnabled) {
+        boolean mouseResting = physicalInput.lastPointerEventTime().plus(mouseRestDuration)
+                                            .isBefore(clock.now());
+        return !positionReader.disturbsDesktop() || indicatorEnabled && mouseResting ?
+                findMousePosition() : position;
     }
 
     @Override
@@ -134,6 +154,11 @@ final class LinuxMouseController implements MouseController {
 
     private void release(int buttonCode) {
         virtualDevice.sendButtonInOrder(buttonCode, false);
+    }
+
+    boolean menuMayBeOpening() {
+        return lastPressTime != null &&
+               clock.now().isBefore(lastPressTime.plus(maxMenuOpeningDuration));
     }
 
     @Override

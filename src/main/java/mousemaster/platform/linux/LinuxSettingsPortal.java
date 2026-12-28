@@ -19,7 +19,7 @@ final class LinuxSettingsPortal {
     private static final Logger logger = LoggerFactory.getLogger(LinuxSettingsPortal.class);
 
     private static final String appearanceNamespace = "org.freedesktop.appearance";
-    private static final String desktopInterfaceNamespace = "org.gnome.desktop.interface";
+    static final String desktopInterfaceNamespace = "org.gnome.desktop.interface";
     private static final String settingsInterface = "org.freedesktop.portal.Settings";
     private static final int preferDark = 1;
     private static final Duration defaultCaretFlashTime = Duration.ofSeconds(1);
@@ -66,7 +66,7 @@ final class LinuxSettingsPortal {
     }
 
     /** Null when the desktop does not share the setting. */
-    private Object value(String namespace, String name) {
+    Object value(String namespace, String name) {
         return valueBySetting.get(new Setting(namespace, name));
     }
 

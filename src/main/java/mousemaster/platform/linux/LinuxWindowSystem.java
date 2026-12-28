@@ -27,6 +27,10 @@ interface LinuxWindowSystem {
 
     void raiseSurfaces();
 
+    default boolean raisingDrawsWholeScreens() {
+        return false;
+    }
+
     /** Each coordinate is from 0 to 1. */
     Point positionInAllScreens(Point pixelPoint);
 

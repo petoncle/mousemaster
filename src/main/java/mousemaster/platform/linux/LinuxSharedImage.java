@@ -9,10 +9,12 @@ import java.util.Collection;
 
 final class LinuxSharedImage {
 
+    private final Pointer pointer;
     private final ByteBuffer pixels;
     private final int width;
 
     LinuxSharedImage(Pointer pointer, int width, int height) {
+        this.pointer = pointer;
         this.width = width;
         pixels = pointer.getByteBuffer(0, 4L * width * height);
     }
@@ -25,6 +27,14 @@ final class LinuxSharedImage {
                 int sourceStart = 4 * (y * source.width() + rectangle.x());
                 pixels.put(start, sourcePixels, sourceStart, 4 * rectangle.width());
             }
+    }
+
+    Pointer pointer() {
+        return pointer;
+    }
+
+    ByteBuffer pixels() {
+        return pixels;
     }
 
 }

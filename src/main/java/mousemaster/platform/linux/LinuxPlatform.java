@@ -89,6 +89,7 @@ final class LinuxPlatform implements Platform {
     private Point lastMousePosition;
     private Rectangle lastCursorRectangle;
     private Set<Screen> lastScreens;
+    private boolean indicatorEnabled;
     private boolean wasPressingPhysicalButton;
     private double enforceWindowsTopmostTimer;
     private boolean started;
@@ -110,11 +111,12 @@ final class LinuxPlatform implements Platform {
             logger.info("The keyboard stays grabbed while the screen is locked: " +
                         e.getMessage());
         }
-        if (System.getenv("WAYLAND_DISPLAY") != null)
-            throw new IllegalStateException("The desktop is not the supported one: X11");
-        X11VirtualDevice x11VirtualDevice = new X11VirtualDevice();
+        X11VirtualDevice x11VirtualDevice =
+                WaylandConnection.available() ? null : new X11VirtualDevice();
         virtualDevice = new LinuxVirtualInputDevice();
-        desktop = new X11Desktop(x11VirtualDevice);
+        // On a computer with no mouse, a Wayland desktop finds no pointer before our device.
+        desktop = x11VirtualDevice == null ? createWaylandDesktop() :
+                new X11Desktop(x11VirtualDevice);
         physicalInput = new LinuxPhysicalInput(clock, virtualDevice);
         keyboard = new LinuxKeyboardController(virtualDevice, desktop);
         mouse = new LinuxMouseController(clock, virtualDevice, physicalInput, desktop);
@@ -125,6 +127,13 @@ final class LinuxPlatform implements Platform {
                 Path.of(System.getProperty("java.library.path"), "onnx-text-recognizer.so")));
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
         handleTerminationSignals();
+    }
+
+    private static LinuxDesktop createWaylandDesktop() {
+        if (SwayConnection.available())
+            return new SwayDesktop(new WaylandConnection());
+        throw new IllegalStateException(
+                "The desktop is none of the supported ones: Sway and X11");
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */
@@ -213,7 +222,7 @@ final class LinuxPlatform implements Platform {
 
     @Override
     public void sleep() {
-        updateMousePosition(mouse.findMousePosition());
+        updateMousePosition(mouse.findRestingOrLastMousePosition(indicatorEnabled));
         // So that a shift click works while shift is being eaten.
         boolean pressingPhysicalButton = physicalInput.pressingPhysicalButton();
         if (pressingPhysicalButton && !wasPressingPhysicalButton &&
@@ -459,6 +468,10 @@ final class LinuxPlatform implements Platform {
 
     @Override
     public void modeChanged(Mode newMode) {
+        indicatorEnabled = newMode.indicator().enabled();
+        // The first mode change comes before the first reset, which gives us the listeners.
+        if (started)
+            updateMousePosition(mouse.findMousePosition());
     }
 
     @Override

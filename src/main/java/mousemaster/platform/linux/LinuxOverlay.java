@@ -50,6 +50,7 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
     private final LinuxWindowSystem windowSystem;
     private final LinuxMouseController mouse;
     private final LinuxSettingsPortal settingsPortal;
+    private final LinuxCursorTheme cursorTheme;
     private final LinuxZoomRenderer zoomRenderer;
     private final HintMeshRenderer hintMeshRenderer = new HintMeshRenderer(
             this::createHintMeshWindow, null, () -> hideHintMesh(true));
@@ -67,6 +68,7 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
                  LinuxSettingsPortal settingsPortal) {
         this.desktop = desktop;
         this.settingsPortal = settingsPortal;
+        cursorTheme = new LinuxCursorTheme(settingsPortal);
         zoomRenderer = new LinuxZoomRenderer(desktop);
         windowSystem = desktop.windowSystem();
         this.mouse = mouse;
@@ -154,12 +156,14 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
         if (currentZoom == null)
             zoomRenderer.surface().releaseImage();
         clearCapturedImages();
+        desktop.releaseCaptureImages();
         ImageChunks.disposeFreeChunkImages();
     }
 
     @Override
     public void setTopmost() {
-        windowSystem.raiseSurfaces();
+        if (!windowSystem.raisingDrawsWholeScreens() || mouse.menuMayBeOpening())
+            windowSystem.raiseSurfaces();
     }
 
     @Override
@@ -210,7 +214,7 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
         indicatorWindowRenderer.setIndicator(snapshot);
     }
 
-    /** X11 cannot leave a window out of the captures of other apps. */
+    /** No protocol of X11 or Wayland leaves a window out of the captures of other apps. */
     @Override
     public void setIndicatorExcludedFromCapture(boolean excludedFromCapture) {
     }
@@ -232,6 +236,8 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
         Screen activeScreen = ScreenManager.nearestScreenContaining(windowSystem.screens(),
                 mousePosition.x(), mousePosition.y());
         Rectangle cursorRectangle = desktop.cursorRectangle();
+        if (cursorRectangle == null)
+            cursorRectangle = cursorTheme.arrowRectangle(activeScreen.scale());
         if (cursorRectangle == null)
             cursorRectangle = new Rectangle(0, 0,
                     (int) Math.round(defaultCursorWidth * activeScreen.scale()),
@@ -301,7 +307,7 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
 
     @Override
     public boolean capturedOverlayShowing() {
-        return false;
+        return windowSystem.screens().stream().anyMatch(desktop::capturedOverlayShowing);
     }
 
     @Override

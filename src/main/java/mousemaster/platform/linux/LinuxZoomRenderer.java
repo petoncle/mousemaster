@@ -18,6 +18,7 @@ final class LinuxZoomRenderer {
 
     private final LinuxDesktop desktop;
     private final WindowSurface surface;
+    private Zoom renderedZoom;
     private Screen screen;
     private QImage screenImage;
     private QImage zoomedImage;
@@ -45,11 +46,14 @@ final class LinuxZoomRenderer {
             zoomedImage = new QImage(screenRectangle.width(), screenRectangle.height(),
                     QImage.Format.Format_ARGB32_Premultiplied);
             surface.cover(screen);
+            capture();
         }
-        LinuxCapturedImage capturedImage = desktop.capture(screen);
-        ImageChunks.pixels(screenImage)
-                   .put(capturedImage.pixels().duplicate().order(ByteOrder.LITTLE_ENDIAN)
-                                     .asIntBuffer());
+        // No new capture where it would make our windows flicker.
+        else if (!desktop.capturedOverlayShowing(screen))
+            capture();
+        else if (zoom.equals(renderedZoom))
+            return;
+        renderedZoom = zoom;
         QPainter painter = new QPainter(zoomedImage);
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform);
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);
@@ -69,6 +73,13 @@ final class LinuxZoomRenderer {
                 screenRectangle.height())));
     }
 
+    private void capture() {
+        LinuxCapturedImage capturedImage = desktop.capture(screen);
+        ImageChunks.pixels(screenImage)
+                   .put(capturedImage.pixels().duplicate().order(ByteOrder.LITTLE_ENDIAN)
+                                     .asIntBuffer());
+    }
+
     void hide() {
         if (screen == null)
             return;
@@ -76,6 +87,7 @@ final class LinuxZoomRenderer {
         screenImage.dispose();
         zoomedImage.dispose();
         screen = null;
+        renderedZoom = null;
     }
 
 }

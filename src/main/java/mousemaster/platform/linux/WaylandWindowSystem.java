@@ -1,0 +1,795 @@
+package mousemaster.platform.linux;
+
+import com.sun.jna.Native;
+import com.sun.jna.Pointer;
+import io.qt.gui.QImage;
+import mousemaster.LogicalRectangle;
+import mousemaster.Point;
+import mousemaster.Rectangle;
+import mousemaster.Screen;
+import mousemaster.ScreenManager;
+import mousemaster.platform.linux.WaylandConnection.EventListener;
+import mousemaster.qt.WindowSurface;
+
+import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+final class WaylandWindowSystem implements LinuxWindowSystem {
+
+    private static final int createSurfaceRequest = 0;
+    private static final int createRegionRequest = 1;
+    private static final int getSubsurfaceRequest = 1;
+    private static final int createPoolRequest = 0;
+    private static final int createBufferRequest = 0;
+    private static final int destroyPoolRequest = 1;
+    private static final int getViewportRequest = 1;
+    private static final int setDestinationRequest = 2;
+    private static final int getLayerSurfaceRequest = 0;
+    private static final int getLogicalOutputRequest = 1;
+    private static final int getAlphaModifierRequest = 1;
+    private static final int setMultiplierRequest = 1;
+    private static final int setAnchorRequest = 1;
+    private static final int setExclusiveZoneRequest = 2;
+    private static final int assignPopupRequest = 5;
+    private static final int acknowledgeConfigureRequest = 6;
+    private static final int destroyLayerSurfaceRequest = 7;
+    private static final int setLayerRequest = 8;
+    private static final int destroyRequest = 0;
+    private static final int attachRequest = 1;
+    private static final int setInputRegionRequest = 5;
+    private static final int commitRequest = 6;
+    private static final int damageBufferRequest = 9;
+    private static final int placeAboveRequest = 2;
+    private static final int setDesynchronizedRequest = 5;
+    private static final int createPositionerRequest = 1;
+    private static final int setPositionerSizeRequest = 1;
+    private static final int setAnchorRectangleRequest = 2;
+    private static final int getShellSurfaceRequest = 2;
+    private static final int answerPingRequest = 3;
+    private static final int getPopupRequest = 2;
+    private static final int acknowledgeShellConfigureRequest = 4;
+    private static final int geometryEvent = 0;
+    private static final int modeEvent = 1;
+    private static final int doneEvent = 2;
+    private static final int logicalPositionEvent = 0;
+    private static final int logicalSizeEvent = 1;
+    private static final int logicalDoneEvent = 2;
+    private static final int configureEvent = 0;
+    static final int argbFormat = 0;
+    private static final int topLayer = 2;
+    private static final int overlayLayer = 3;
+    private static final int allEdges = 15;
+    private static final long fullOpacity = 0xffffffffL;
+    /** Each scale is a multiple of 1/120. */
+    private static final int scaleDenominator = 120;
+    /**
+     * To the right and the bottom edge of each screen, in points. Sway drops the fraction of the
+     * logical size of a screen. Without the distance, the last pixel could be on the next screen.
+     */
+    private static final double minMouseDistanceToEdge = 0.25;
+
+    static final String layerShellInterface = "zwlr_layer_shell_v1";
+    private static final Duration configureTimeout = Duration.ofSeconds(5);
+    private static final Duration enterTimeout = Duration.ofMillis(200);
+
+    private final WaylandConnection connection;
+    private final int compositor;
+    private final int subcompositor;
+    private final int sharedMemory;
+    private final int viewporter;
+    private final int layerShell;
+    private final int outputManager;
+    private final int alphaModifierManager;
+    private final int popupShell;
+    private final Map<Integer, Output> outputByGlobalName = new LinkedHashMap<>();
+    private Map<Output, Screen> screenByOutput = Map.of();
+    private final Set<LayerSurface> layerSurfaces = new HashSet<>();
+    private List<WindowSurface> orderedSurfaces = List.of();
+    /** They show again when their screen is back. */
+    private final Set<Subsurface> closedSubsurfaces = new HashSet<>();
+
+    WaylandWindowSystem(WaylandConnection connection) {
+        this.connection = connection;
+        compositor = connection.bind("wl_compositor", 4, EventListener.none);
+        subcompositor = connection.bind("wl_subcompositor", 1, EventListener.none);
+        sharedMemory = connection.bind("wl_shm", 1, EventListener.none);
+        viewporter = connection.bind("wp_viewporter", 1, EventListener.none);
+        layerShell = connection.bind(layerShellInterface, 2, EventListener.none);
+        outputManager = connection.bind("zxdg_output_manager_v1", 2, EventListener.none);
+        alphaModifierManager = connection.bind("wp_alpha_modifier_v1", 1, EventListener.none);
+        popupShell = connection.bind("xdg_wm_base", 1, this::answerPing);
+        connection.addGlobalListener(new WaylandConnection.GlobalListener() {
+
+            @Override
+            public void globalAdded(WaylandConnection.Global global) {
+                if (global.interfaceName().equals("wl_output"))
+                    outputByGlobalName.put(global.name(), new Output(global));
+            }
+
+            @Override
+            public void globalRemoved(WaylandConnection.Global global) {
+                outputByGlobalName.remove(global.name());
+                arrangeScreens();
+            }
+
+        });
+        connection.waitForReplies();
+        arrangeScreens();
+    }
+
+    private void answerPing(int eventCode, ByteBuffer arguments) {
+        connection.request(popupShell, answerPingRequest, arguments.getInt());
+    }
+
+    WaylandConnection connection() {
+        return connection;
+    }
+
+    Set<Output> outputs() {
+        return screenByOutput.keySet();
+    }
+
+    Screen screen(Output output) {
+        return screenByOutput.get(output);
+    }
+
+    private Point pixelPoint(Point logicalPoint, Output output) {
+        LogicalRectangle logicalRectangle = output.logicalRectangle();
+        Screen screen = screenByOutput.get(output);
+        return new Point(screen.rectangle().x() + Math.floor(
+                pixelLength(logicalPoint.x() - logicalRectangle.rectangle().x(), screen)),
+                screen.rectangle().y() + Math.floor(
+                        pixelLength(logicalPoint.y() - logicalRectangle.rectangle().y(), screen)));
+    }
+
+    private static double pixelLength(double logicalLength, Screen screen) {
+        // With a scale of 1.4, the product of the scale and a whole number is not exact.
+        return logicalLength * scaleNumerator(screen) / scaleDenominator;
+    }
+
+    private static int scaleNumerator(Screen screen) {
+        return (int) Math.round(scaleDenominator * screen.scale());
+    }
+
+    Output output(Screen screen) {
+        for (Map.Entry<Output, Screen> entry : screenByOutput.entrySet())
+            if (entry.getValue().equals(screen))
+                return entry.getKey();
+        throw new IllegalStateException("No output is " + screen);
+    }
+
+    Rectangle pixelRectangle(double logicalX, double logicalY, double logicalWidth,
+                             double logicalHeight) {
+        Output output = nearestOutput(
+                new Point(logicalX + logicalWidth / 2, logicalY + logicalHeight / 2));
+        Screen screen = screenByOutput.get(output);
+        double logicalXInScreen = logicalX - output.logicalRectangle().rectangle().x();
+        double logicalYInScreen = logicalY - output.logicalRectangle().rectangle().y();
+        return Rectangle.rounded(
+                screen.rectangle().x() + pixelLength(logicalXInScreen, screen),
+                screen.rectangle().y() + pixelLength(logicalYInScreen, screen),
+                screen.rectangle().x() + pixelLength(logicalXInScreen + logicalWidth, screen),
+                screen.rectangle().y() + pixelLength(logicalYInScreen + logicalHeight, screen));
+    }
+
+    Output nearestOutput(Point logicalPoint) {
+        return screenByOutput.keySet().stream().min(Comparator.comparingDouble(
+                output -> output.logicalRectangle().rectangle()
+                                .squaredDistanceTo(logicalPoint.x(), logicalPoint.y())))
+                             .orElseThrow();
+    }
+
+    @Override
+    public Map<Screen, List<Double>> appScalesByScreen() {
+        return screens().stream().collect(
+                Collectors.toMap(Function.identity(), screen -> List.of(screen.scale())));
+    }
+
+    private void arrangeScreens() {
+        // A screen that comes back is last in the map, but gets its old pixels.
+        List<Output> sizedOutputs =
+                outputByGlobalName.values().stream().filter(Output::sizeKnown)
+                                  .sorted(Comparator.comparingInt(
+                                                  (Output output) -> output.logicalX)
+                                                    .thenComparingInt(output -> output.logicalY))
+                                  .toList();
+        if (sizedOutputs.isEmpty())
+            return;
+        List<Rectangle> rectangles = LogicalRectangle.pixelRectangles(
+                sizedOutputs.stream().map(Output::logicalRectangle).toList());
+        Map<Output, Screen> newScreenByOutput = new LinkedHashMap<>();
+        for (int index = 0; index < sizedOutputs.size(); index++)
+            newScreenByOutput.put(sizedOutputs.get(index),
+                    new Screen(rectangles.get(index), 96,
+                            sizedOutputs.get(index).logicalRectangle().scale()));
+        screenByOutput = newScreenByOutput;
+        List<Subsurface> returningSubsurfaces =
+                closedSubsurfaces.stream().filter(subsurface -> screenByOutput.containsValue(
+                        subsurface.screen)).toList();
+        returningSubsurfaces.forEach(closedSubsurfaces::remove);
+        returningSubsurfaces.forEach(Subsurface::show);
+    }
+
+    @Override
+    public void update() {
+        connection.dispatchEvents();
+    }
+
+    @Override
+    public Set<Screen> screens() {
+        return Set.copyOf(screenByOutput.values());
+    }
+
+    @Override
+    public WindowSurface createSurface() {
+        return new Subsurface();
+    }
+
+    @Override
+    public void orderSurfaces(List<WindowSurface> orderedSurfaces) {
+        this.orderedSurfaces = List.copyOf(orderedSurfaces);
+        for (Output output : outputByGlobalName.values())
+            if (output.layerSurface != null)
+                output.layerSurface.orderSubsurfaces();
+    }
+
+    @Override
+    public Point positionInAllScreens(Point pixelPoint) {
+        Screen screen = ScreenManager.nearestScreenContaining(screens(), pixelPoint.x(),
+                pixelPoint.y());
+        Rectangle screenRectangle = screen.rectangle();
+        LogicalRectangle logicalRectangle = output(screen).logicalRectangle();
+        double logicalX = logicalRectangle.rectangle().x() +
+                          Math.min((pixelPoint.x() - screenRectangle.x()) / screen.scale(),
+                                  logicalRectangle.rectangle().width() - minMouseDistanceToEdge);
+        double logicalY = logicalRectangle.rectangle().y() +
+                          Math.min((pixelPoint.y() - screenRectangle.y()) / screen.scale(),
+                                  logicalRectangle.rectangle().height() - minMouseDistanceToEdge);
+        Rectangle rectangleOfAllScreensInPoints = Rectangle.union(
+                screenByOutput.keySet().stream()
+                              .map(output -> output.logicalRectangle().rectangle()).toList());
+        return new Point((logicalX - rectangleOfAllScreensInPoints.x()) /
+                         rectangleOfAllScreensInPoints.width(),
+                (logicalY - rectangleOfAllScreensInPoints.y()) /
+                rectangleOfAllScreensInPoints.height());
+    }
+
+    void hideWindows(Output output) {
+        for (Subsurface subsurface : visibleSubsurfaces(output)) {
+            connection.request(subsurface.surface, attachRequest, WaylandConnection.noObject, 0, 0);
+            connection.request(subsurface.surface, commitRequest);
+        }
+    }
+
+    void showWindows(Output output) {
+        for (Subsurface subsurface : visibleSubsurfaces(output))
+            subsurface.attachLastBuffer(List.of());
+    }
+
+    private static List<Subsurface> visibleSubsurfaces(Output output) {
+        return output.layerSurface == null ? List.of() : output.layerSurface.subsurfaces;
+    }
+
+    boolean showingWindows(Screen screen) {
+        return screenByOutput.containsValue(screen) &&
+               !visibleSubsurfaces(output(screen)).isEmpty();
+    }
+
+    Buffer createBuffer(int width, int height, int format) {
+        long size = 4L * width * height;
+        int fileDescriptor = Libc.INSTANCE.memfd_create("mousemaster",
+                Libc.memoryFileCloseOnExec);
+        Libc.INSTANCE.ftruncate(fileDescriptor, size);
+        Pointer pixels = Libc.INSTANCE.mmap(null, size,
+                Libc.readProtection | Libc.writeProtection, Libc.sharedMapping, fileDescriptor,
+                0);
+        if (Pointer.nativeValue(pixels) == -1) {
+            int error = Native.getLastError();
+            Libc.INSTANCE.close(fileDescriptor);
+            throw new IllegalStateException("Unable to map shared memory (error " + error + ")");
+        }
+        int pool = connection.newObject(EventListener.none);
+        connection.request(sharedMemory, createPoolRequest, pool,
+                new WaylandConnection.FileDescriptor(fileDescriptor), (int) size);
+        Buffer buffer = new Buffer(new LinuxSharedImage(pixels, width, height), size);
+        connection.request(pool, createBufferRequest, buffer.object, 0, width, height, 4 * width,
+                format);
+        connection.destroy(pool, destroyPoolRequest);
+        Libc.INSTANCE.close(fileDescriptor);
+        return buffer;
+    }
+
+    final class Buffer {
+
+        private final LinuxSharedImage image;
+        private final long size;
+        private final int object;
+        private final List<Rectangle> staleRectangles = new ArrayList<>();
+        private boolean compositorReading;
+
+        Buffer(LinuxSharedImage image, long size) {
+            this.image = image;
+            this.size = size;
+            object = connection.newObject((eventCode, arguments) -> compositorReading = false);
+        }
+
+        int object() {
+            return object;
+        }
+
+        ByteBuffer pixels() {
+            return image.pixels();
+        }
+
+        void dispose() {
+            connection.destroy(object, destroyRequest);
+            Libc.INSTANCE.munmap(image.pointer(), size);
+        }
+
+    }
+
+    final class Output {
+
+        private final int object;
+        private int pixelWidth;
+        private int pixelHeight;
+        private boolean rotated;
+        private int logicalX;
+        private int logicalY;
+        private int logicalWidth;
+        private int logicalHeight;
+        private LayerSurface layerSurface;
+
+        Output(WaylandConnection.Global global) {
+            object = connection.bindGlobal(global, 3, (eventCode, arguments) -> {
+                switch (eventCode) {
+                    case geometryEvent -> {
+                        // The position, the size in millimeters and the order of the colors, then
+                        // the maker and the model.
+                        arguments.position(20);
+                        WaylandConnection.readString(arguments);
+                        WaylandConnection.readString(arguments);
+                        rotated = arguments.getInt() % 2 == 1;
+                    }
+                    case modeEvent -> {
+                        boolean currentMode = (arguments.getInt() & 1) != 0;
+                        if (currentMode) {
+                            pixelWidth = arguments.getInt();
+                            pixelHeight = arguments.getInt();
+                        }
+                    }
+                    case doneEvent -> arrangeScreens();
+                }
+            });
+            connection.request(outputManager, getLogicalOutputRequest,
+                    connection.newObject((eventCode, arguments) -> {
+                        switch (eventCode) {
+                            case logicalPositionEvent -> {
+                                logicalX = arguments.getInt();
+                                logicalY = arguments.getInt();
+                            }
+                            case logicalSizeEvent -> {
+                                logicalWidth = arguments.getInt();
+                                logicalHeight = arguments.getInt();
+                            }
+                            case logicalDoneEvent -> arrangeScreens();
+                        }
+                    }), object);
+        }
+
+        int object() {
+            return object;
+        }
+
+        boolean sizeKnown() {
+            return pixelWidth != 0 && logicalWidth != 0;
+        }
+
+        LogicalRectangle logicalRectangle() {
+            int width = rotated ? pixelHeight : pixelWidth;
+            int height = rotated ? pixelWidth : pixelHeight;
+            // The compositor rounds the logical size.
+            long scaleNumerator =
+                    Math.round((double) scaleDenominator * width / logicalWidth);
+            return new LogicalRectangle(
+                    new Rectangle(logicalX, logicalY, logicalWidth, logicalHeight),
+                    (double) scaleNumerator / scaleDenominator, width, height);
+        }
+
+    }
+
+    /** The compositor closes it when the screen is gone. */
+    private final class LayerSurface {
+
+        private final Output output;
+        private final int surface = connection.newObject(EventListener.none);
+        private final int object;
+        private final int viewport;
+        private final List<Subsurface> subsurfaces = new ArrayList<>();
+        private final Buffer buffer;
+        /**
+         * The menus of the apps cover the layer surface. A popup shows above the menus that opened
+         * before it.
+         */
+        private Popup popup;
+        private boolean configured;
+        private boolean closed;
+
+        LayerSurface(Output output, boolean clickThrough) {
+            this.output = output;
+            connection.request(compositor, createSurfaceRequest, surface);
+            object = connection.newObject(this::layerSurfaceEvent);
+            connection.request(layerShell, getLayerSurfaceRequest, object, surface,
+                    output.object, overlayLayer, "mousemaster");
+            connection.request(object, setAnchorRequest, allEdges);
+            connection.request(object, setExclusiveZoneRequest, -1);
+            if (clickThrough)
+                makeClickThrough(surface);
+            connection.request(surface, commitRequest);
+            LogicalRectangle logicalRectangle = output.logicalRectangle();
+            viewport = createViewport(surface, logicalRectangle.rectangle().width(),
+                    logicalRectangle.rectangle().height());
+            buffer = createBuffer(1, 1, argbFormat);
+            Instant endTime = Instant.now().plus(configureTimeout);
+            while (!configured && !closed)
+                connection.waitForEvents(endTime);
+            if (closed)
+                return;
+            connection.request(surface, attachRequest, buffer.object, 0, 0);
+            connection.request(surface, commitRequest);
+            layerSurfaces.add(this);
+            if (!clickThrough)
+                return;
+            popup = new Popup(this);
+            while (!popup.configured && !closed)
+                connection.waitForEvents(endTime);
+            if (closed)
+                return;
+            connection.request(popup.surface, attachRequest, buffer.object, 0, 0);
+            connection.request(popup.surface, commitRequest);
+        }
+
+        private void layerSurfaceEvent(int eventCode, ByteBuffer arguments) {
+            if (eventCode == configureEvent) {
+                connection.request(object, acknowledgeConfigureRequest, arguments.getInt());
+                configured = true;
+                return;
+            }
+            closed = true;
+            List<Subsurface> visibleSubsurfaces = List.copyOf(subsurfaces);
+            visibleSubsurfaces.forEach(Subsurface::hide);
+            closedSubsurfaces.addAll(visibleSubsurfaces);
+        }
+
+        void orderSubsurfaces() {
+            int lowerSurface = popup.surface;
+            for (WindowSurface orderedSurface : orderedSurfaces) {
+                Subsurface subsurface = (Subsurface) orderedSurface;
+                if (!subsurfaces.contains(subsurface))
+                    continue;
+                connection.request(subsurface.object, placeAboveRequest, lowerSurface);
+                lowerSurface = subsurface.surface;
+            }
+            connection.request(popup.surface, commitRequest);
+        }
+
+        void dispose() {
+            layerSurfaces.remove(this);
+            connection.holdRequests();
+            // When a layer surface goes, Sway takes the keyboard from the app if another screen has
+            // one of ours in the overlay layer.
+            moveLayerSurfaces(topLayer);
+            if (popup != null)
+                popup.dispose();
+            connection.destroy(viewport, destroyRequest);
+            connection.destroy(object, destroyLayerSurfaceRequest);
+            connection.destroy(surface, destroyRequest);
+            moveLayerSurfaces(overlayLayer);
+            connection.sendHeldRequests();
+            buffer.dispose();
+        }
+
+    }
+
+    private void moveLayerSurfaces(int layer) {
+        for (LayerSurface layerSurface : layerSurfaces) {
+            connection.request(layerSurface.object, setLayerRequest, layer);
+            connection.request(layerSurface.surface, commitRequest);
+        }
+    }
+
+    private final class Popup {
+
+        private final int surface = connection.newObject(EventListener.none);
+        private final int shellSurface = connection.newObject(this::shellSurfaceEvent);
+        private final int object;
+        private final int viewport;
+        private boolean configured;
+
+        Popup(LayerSurface layerSurface) {
+            connection.request(compositor, createSurfaceRequest, surface);
+            connection.request(popupShell, getShellSurfaceRequest, shellSurface, surface);
+            LogicalRectangle logicalRectangle = layerSurface.output.logicalRectangle();
+            int width = logicalRectangle.rectangle().width();
+            int height = logicalRectangle.rectangle().height();
+            int positioner = connection.newObject(EventListener.none);
+            connection.request(popupShell, createPositionerRequest, positioner);
+            connection.request(positioner, setPositionerSizeRequest, width, height);
+            connection.request(positioner, setAnchorRectangleRequest, 0, 0, width, height);
+            object = connection.newObject(EventListener.none);
+            connection.request(shellSurface, getPopupRequest, object,
+                    WaylandConnection.noObject, positioner);
+            connection.destroy(positioner, destroyRequest);
+            connection.request(layerSurface.object, assignPopupRequest, object);
+            makeClickThrough(surface);
+            viewport = createViewport(surface, width, height);
+            connection.request(surface, commitRequest);
+        }
+
+        private void shellSurfaceEvent(int eventCode, ByteBuffer arguments) {
+            connection.request(shellSurface, acknowledgeShellConfigureRequest,
+                    arguments.getInt());
+            configured = true;
+        }
+
+        void dispose() {
+            connection.destroy(viewport, destroyRequest);
+            connection.destroy(object, destroyRequest);
+            connection.destroy(shellSurface, destroyRequest);
+            connection.destroy(surface, destroyRequest);
+        }
+
+    }
+
+    /** Null when the screen is gone. */
+    private LayerSurface createLayerSurface(Output output) {
+        LayerSurface layerSurface = new LayerSurface(output, true);
+        if (!layerSurface.closed && screenByOutput.containsKey(output))
+            return layerSurface;
+        layerSurface.dispose();
+        return null;
+    }
+
+    private void raiseSubsurfaces(Output output) {
+        LayerSurface newLayerSurface = createLayerSurface(output);
+        if (newLayerSurface == null)
+            return;
+        LayerSurface oldLayerSurface = output.layerSurface;
+        // The screen can go while we wait for the new layer surface.
+        if (oldLayerSurface == null) {
+            newLayerSurface.dispose();
+            return;
+        }
+        connection.holdRequests();
+        for (Subsurface subsurface : List.copyOf(oldLayerSurface.subsurfaces)) {
+            connection.destroy(subsurface.object, destroyRequest);
+            oldLayerSurface.subsurfaces.remove(subsurface);
+            subsurface.addTo(newLayerSurface);
+        }
+        newLayerSurface.orderSubsurfaces();
+        oldLayerSurface.dispose();
+        output.layerSurface = newLayerSurface;
+        connection.sendHeldRequests();
+    }
+
+    @Override
+    public boolean raisingDrawsWholeScreens() {
+        return true;
+    }
+
+    @Override
+    public void raiseSurfaces() {
+        for (Output output : screenByOutput.keySet())
+            if (output.layerSurface != null)
+                raiseSubsurfaces(output);
+    }
+
+    /**
+     * Null when the mouse enters no window in time, for example while an app shows a menu. Also
+     * null when the screen of the mouse is gone.
+     */
+    Point readMousePositionWithWindows(WaylandSeat seat) {
+        seat.clearEnteredSurface();
+        Map<Integer, LayerSurface> layerSurfaceBySurface = new HashMap<>();
+        List<Output> outputs = List.copyOf(screenByOutput.keySet());
+        for (Output output : outputs) {
+            LayerSurface layerSurface = new LayerSurface(output, false);
+            layerSurfaceBySurface.put(layerSurface.surface, layerSurface);
+        }
+        // Sway looks for the window under the mouse before a new window has its image. It looks
+        // again when another window opens.
+        new LayerSurface(outputs.getFirst(), false).dispose();
+        Instant endTime = Instant.now().plus(enterTimeout);
+        while (!layerSurfaceBySurface.containsKey(seat.enteredSurface()) &&
+               Instant.now().isBefore(endTime))
+            connection.waitForReplies();
+        LayerSurface enteredLayerSurface = layerSurfaceBySurface.get(seat.enteredSurface());
+        layerSurfaceBySurface.values().forEach(LayerSurface::dispose);
+        if (enteredLayerSurface == null ||
+            !screenByOutput.containsKey(enteredLayerSurface.output))
+            return null;
+        Output output = enteredLayerSurface.output;
+        LogicalRectangle logicalRectangle = output.logicalRectangle();
+        return pixelPoint(new Point(logicalRectangle.rectangle().x() + seat.enterPosition().x(),
+                logicalRectangle.rectangle().y() + seat.enterPosition().y()), output);
+    }
+
+    private void makeClickThrough(int surface) {
+        int emptyRegion = connection.newObject(EventListener.none);
+        connection.request(compositor, createRegionRequest, emptyRegion);
+        connection.request(surface, setInputRegionRequest, emptyRegion);
+        connection.destroy(emptyRegion, destroyRequest);
+    }
+
+    /** With the viewport, a buffer of any size covers the surface. */
+    private int createViewport(int surface, int logicalWidth, int logicalHeight) {
+        int viewport = connection.newObject(EventListener.none);
+        connection.request(viewporter, getViewportRequest, viewport, surface);
+        connection.request(viewport, setDestinationRequest, logicalWidth, logicalHeight);
+        return viewport;
+    }
+
+    private final class Subsurface implements WindowSurface {
+
+        private final List<Buffer> buffers = new ArrayList<>();
+        private Screen screen;
+        private double opacity = 1;
+        private Buffer lastBuffer;
+        private LayerSurface layerSurface;
+        private int surface;
+        private int object;
+        private int viewport;
+        private int alphaModifier;
+
+        @Override
+        public void cover(Screen screen) {
+            if (screen.equals(this.screen))
+                return;
+            hide();
+            this.screen = screen;
+            releaseImage();
+        }
+
+        @Override
+        public void releaseImage() {
+            if (layerSurface != null)
+                return;
+            buffers.forEach(Buffer::dispose);
+            buffers.clear();
+        }
+
+        @Override
+        public void draw(QImage image, List<Rectangle> changedRectangles) {
+            connection.dispatchEvents();
+            Rectangle screenRectangle = screen.rectangle();
+            Rectangle imageRectangle =
+                    new Rectangle(0, 0, screenRectangle.width(), screenRectangle.height());
+            boolean hidden = layerSurface == null;
+            List<Rectangle> drawnRectangles =
+                    hidden ? List.of(imageRectangle) : changedRectangles;
+            for (Buffer buffer : buffers)
+                buffer.staleRectangles.addAll(drawnRectangles);
+            Buffer buffer = null;
+            for (Buffer existingBuffer : buffers)
+                if (!existingBuffer.compositorReading)
+                    buffer = existingBuffer;
+            if (buffer == null) {
+                buffer = createBuffer(drawnSize(imageRectangle.width()),
+                        drawnSize(imageRectangle.height()), argbFormat);
+                buffer.staleRectangles.add(imageRectangle);
+                buffers.add(buffer);
+            }
+            buffer.image.copy(image, buffer.staleRectangles);
+            buffer.staleRectangles.clear();
+            lastBuffer = buffer;
+            if (hidden)
+                show();
+            else
+                attachLastBuffer(drawnRectangles);
+        }
+
+        /** A surface has a whole number of points. */
+        private int logicalSize(int pixelSize) {
+            int logicalSize = Math.ceilDiv(scaleDenominator * pixelSize, scaleNumerator(screen));
+            // The compositors do not agree on the rounding of half a pixel.
+            return logicalSize * scaleNumerator(screen) % scaleDenominator ==
+                   scaleDenominator / 2 ? logicalSize + 1 : logicalSize;
+        }
+
+        /**
+         * Can be larger than the screen. The compositor makes a buffer of another size smaller or
+         * larger, and our text is then not sharp.
+         */
+        private int drawnSize(int pixelSize) {
+            return (int) Math.round(pixelLength(logicalSize(pixelSize), screen));
+        }
+
+        private void attachLastBuffer(List<Rectangle> drawnRectangles) {
+            for (Rectangle drawnRectangle : drawnRectangles)
+                connection.request(surface, damageBufferRequest, drawnRectangle.x(),
+                        drawnRectangle.y(), drawnRectangle.width(), drawnRectangle.height());
+            connection.request(surface, attachRequest, lastBuffer.object, 0, 0);
+            connection.request(surface, commitRequest);
+            lastBuffer.compositorReading = true;
+        }
+
+        private void show() {
+            closedSubsurfaces.remove(this);
+            if (!screenByOutput.containsValue(screen)) {
+                closedSubsurfaces.add(this);
+                return;
+            }
+            Output output = output(screen);
+            if (output.layerSurface == null)
+                output.layerSurface = createLayerSurface(output);
+            else
+                raiseSubsurfaces(output);
+            if (output.layerSurface == null) {
+                closedSubsurfaces.add(this);
+                return;
+            }
+            surface = connection.newObject(EventListener.none);
+            connection.request(compositor, createSurfaceRequest, surface);
+            addTo(output.layerSurface);
+            makeClickThrough(surface);
+            viewport = createViewport(surface, logicalSize(screen.rectangle().width()),
+                    logicalSize(screen.rectangle().height()));
+            alphaModifier = connection.newObject(EventListener.none);
+            connection.request(alphaModifierManager, getAlphaModifierRequest, alphaModifier,
+                    surface);
+            setOpacity(opacity);
+            layerSurface.orderSubsurfaces();
+            attachLastBuffer(List.of(new Rectangle(0, 0, screen.rectangle().width(),
+                    screen.rectangle().height())));
+        }
+
+        private void addTo(LayerSurface layerSurface) {
+            this.layerSurface = layerSurface;
+            layerSurface.subsurfaces.add(this);
+            object = connection.newObject(EventListener.none);
+            connection.request(subcompositor, getSubsurfaceRequest, object, surface,
+                    layerSurface.popup.surface);
+            connection.request(object, setDesynchronizedRequest);
+        }
+
+        @Override
+        public void setOpacity(double opacity) {
+            this.opacity = opacity;
+            if (layerSurface == null)
+                return;
+            connection.request(alphaModifier, setMultiplierRequest,
+                    (int) Math.round(opacity * fullOpacity));
+            connection.request(surface, commitRequest);
+        }
+
+        @Override
+        public void hide() {
+            closedSubsurfaces.remove(this);
+            if (layerSurface == null)
+                return;
+            connection.destroy(alphaModifier, destroyRequest);
+            connection.destroy(viewport, destroyRequest);
+            connection.destroy(object, destroyRequest);
+            connection.destroy(surface, destroyRequest);
+            layerSurface.subsurfaces.remove(this);
+            if (layerSurface.subsurfaces.isEmpty()) {
+                layerSurface.dispose();
+                layerSurface.output.layerSurface = null;
+            }
+            layerSurface = null;
+        }
+
+    }
+
+}

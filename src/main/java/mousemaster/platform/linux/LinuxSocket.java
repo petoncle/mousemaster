@@ -118,6 +118,10 @@ final class LinuxSocket {
                          .order(ByteOrder.nativeOrder()).put(bytes).put(otherBytes).flip();
     }
 
+    boolean hasInput() {
+        return Libc.waitForInput(List.of(fileDescriptor), Duration.ZERO);
+    }
+
     boolean waitForInput(Instant endTime) {
         Duration remainingDuration = Duration.between(Instant.now(), endTime);
         return !remainingDuration.isNegative() &&
