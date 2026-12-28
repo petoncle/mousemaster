@@ -739,7 +739,7 @@ resting disk, so over a hint mesh the indicator shows only while a click is ongo
 
 **The label is context.** The timeout chain counts `4 3 2 1`. Typing mode shows the last one or two keys
 pressed — mousemaster renders non-printable keys as symbols (⌫, ⇧, ␣, ⇞, ↑), hence the Segoe UI Symbol
-font (Apple Symbols on macOS):
+font (Apple Symbols on macOS, Sans Serif on Linux):
 
 ```properties
 key-alias.typingkeys1=typingkeysandspaceandoneshotkeys
