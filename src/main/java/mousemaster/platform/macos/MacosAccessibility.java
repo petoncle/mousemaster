@@ -3,11 +3,14 @@ package mousemaster.platform.macos;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
+import mousemaster.QtManager;
 import mousemaster.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 /** Needs the Accessibility permission; a child is borrowed from the array holding it. */
 public final class MacosAccessibility {
@@ -25,6 +28,9 @@ public final class MacosAccessibility {
             objectiveC.sel_registerName("processIdentifier");
 
     private static final int ownProcessId = (int) ProcessHandle.current().pid();
+    // NSWorkspace changes its frontmost application only while Qt processes events.
+    private static final Lock lastForeignProcessIdLock = new ReentrantLock();
+    private static long lastForeignProcessIdEventProcessingCount = -1;
     private static int lastForeignProcessId;
 
     private static final Pointer focusedWindowAttribute = string("AXFocusedWindow");
@@ -206,19 +212,29 @@ public final class MacosAccessibility {
      * is the last one that was not mousemaster. Zero until one has been seen.
      */
     public static int frontmostProcessId() {
-        Pointer workspace = objectiveC.objc_msgSend(
-                objectiveC.objc_getClass("NSWorkspace"), sharedWorkspace);
-        Pointer application = objectiveC.objc_msgSend(workspace, frontmostApplication);
-        if (application != null) {
-            int processId = ObjectiveC.ReturningInt.INSTANCE.objc_msgSend(application,
-                    processIdentifier);
-            if (processId != ownProcessId) {
-                if (processId != lastForeignProcessId)
-                    enhanceUserInterface(processId);
-                lastForeignProcessId = processId;
+        long eventProcessingCount = QtManager.eventProcessingCount();
+        lastForeignProcessIdLock.lock();
+        try {
+            if (eventProcessingCount == lastForeignProcessIdEventProcessingCount)
+                return lastForeignProcessId;
+            lastForeignProcessIdEventProcessingCount = eventProcessingCount;
+            Pointer workspace = objectiveC.objc_msgSend(
+                    objectiveC.objc_getClass("NSWorkspace"), sharedWorkspace);
+            Pointer application = objectiveC.objc_msgSend(workspace, frontmostApplication);
+            if (application != null) {
+                int processId = ObjectiveC.ReturningInt.INSTANCE.objc_msgSend(application,
+                        processIdentifier);
+                if (processId != ownProcessId) {
+                    if (processId != lastForeignProcessId)
+                        enhanceUserInterface(processId);
+                    lastForeignProcessId = processId;
+                }
             }
+            return lastForeignProcessId;
         }
-        return lastForeignProcessId;
+        finally {
+            lastForeignProcessIdLock.unlock();
+        }
     }
 
     /** A Chromium browser answers only its toolbar until asked for the page tree, which takes
