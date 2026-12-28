@@ -24,6 +24,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Iterator;
+import java.util.Properties;
 import java.util.Scanner;
 import java.util.logging.LogManager;
 import java.util.zip.GZIPInputStream;
@@ -115,6 +116,29 @@ public class MousemasterApplication {
                 throw new IllegalStateException(e);
             }
         }
+    }
+
+    public static String versionText() throws IOException {
+        Properties properties = new Properties();
+        try (InputStream inputStream = MousemasterApplication.class.getClassLoader()
+                                               .getResourceAsStream("application.properties")) {
+            properties.load(inputStream);
+        }
+        return "mousemaster v" + properties.getProperty("version") + " (" +
+               properties.getProperty("commitId") + ")";
+    }
+
+    public static void exitAfterGraalvmAgentRun() {
+        logger.info("--graalvm-agent-run flag found, exiting in 20s");
+        new Thread(() -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(20));
+            }
+            catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            System.exit(0);
+        }).start();
     }
 
     public static void shutdownAfterException(Throwable e, Platform platform,

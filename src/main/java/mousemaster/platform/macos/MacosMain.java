@@ -9,10 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Properties;
 
 public class MacosMain {
 
@@ -43,39 +41,21 @@ public class MacosMain {
             MousemasterApplication.setLogLevel(options.logLevel());
         if (options.logToFile())
             MousemasterApplication.enableLogToFile();
-        String version;
-        String commitId;
-        try (InputStream versionInputStream = MacosMain.class.getClassLoader()
-                                                             .getResourceAsStream(
-                                                                     "application.properties")) {
-            Properties versionProp = new Properties();
-            versionProp.load(versionInputStream);
-            version = versionProp.getProperty("version");
-            commitId = versionProp.getProperty("commitId");
-        }
+        String versionText = MousemasterApplication.versionText();
         if (options.showVersion()) {
-            System.out.println("mousemaster v" + version + " (" + commitId + ")");
+            System.out.println(versionText);
             return;
         }
         if (options.showLicenses()) {
             Licenses.print();
             return;
         }
-        if (options.graalvmAgentRun()) {
-            logger.info("--graalvm-agent-run flag found, exiting in 20s");
-            new Thread(() -> {
-                try {
-                    Thread.sleep(20000);
-                } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
-                }
-                System.exit(0);
-            }).start();
-        }
+        if (options.graalvmAgentRun())
+            MousemasterApplication.exitAfterGraalvmAgentRun();
         Platform platform = createPlatform(options.multipleInstancesAllowed(),
                 options.pauseOnError(), options.ignoreInjectedEvents(),
                 options.simulationKeyEvents());
-        logger.info("mousemaster v" + version + " (" + commitId + ")");
+        logger.info(versionText);
         if (platform == null)
             return;
         try {
