@@ -811,7 +811,7 @@ public class OnnxModel {
             float sum = bias;
             for (int kernelY = 0; kernelY < kernelHeight; kernelY++)
                 for (int kernelX = 0; kernelX < kernelWidth; kernelX++)
-                    sum = Math.fma(weights[kernelStart + kernelY * kernelWidth + kernelX],
+                    sum = multiplyAdd(weights[kernelStart + kernelY * kernelWidth + kernelX],
                             paddedPlane[rowStart + kernelY * paddedWidth + x * strideX + kernelX],
                             sum);
             output[outputRow + x] = sum;
@@ -1084,6 +1084,15 @@ public class OnnxModel {
         return vectorApiCompiled ? species.loopBound(count) : 0;
     }
 
+    /**
+     * An executable compiled without vectors also has no fused multiply-add instruction. Math.fma
+     * then computes with BigDecimal objects.
+     */
+    private static float multiplyAdd(float factor, float otherFactor, float addend) {
+        return vectorApiCompiled ? Math.fma(factor, otherFactor, addend) :
+                factor * otherFactor + addend;
+    }
+
     /** Applies the fused nodes to the values from until to in the plane of each channel from
      *  fromChannel until toChannel. */
     private static void applyFusedNodes(Node convolution, Map<String, Tensor> tensorByName,
@@ -1303,9 +1312,9 @@ public class OnnxModel {
             float square = value * value;
             float numerator = erfNumerator[0], denominator = erfDenominator[0];
             for (int term = 1; term < erfNumerator.length; term++)
-                numerator = Math.fma(numerator, square, erfNumerator[term]);
+                numerator = multiplyAdd(numerator, square, erfNumerator[term]);
             for (int term = 1; term < erfDenominator.length; term++)
-                denominator = Math.fma(denominator, square, erfDenominator[term]);
+                denominator = multiplyAdd(denominator, square, erfDenominator[term]);
             output[index] = (numerator * value / denominator + offset) * multiplier * input[index];
         }
     }
