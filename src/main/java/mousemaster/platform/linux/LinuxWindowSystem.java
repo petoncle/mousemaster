@@ -1,6 +1,7 @@
 package mousemaster.platform.linux;
 
 import mousemaster.Point;
+import mousemaster.Rectangle;
 import mousemaster.Screen;
 import mousemaster.qt.WindowSurface;
 
@@ -33,5 +34,8 @@ interface LinuxWindowSystem {
 
     /** Each coordinate is from 0 to 1. */
     Point positionInAllScreens(Point pixelPoint);
+
+    Rectangle pixelRectangle(double logicalX, double logicalY, double logicalWidth,
+                             double logicalHeight);
 
 }

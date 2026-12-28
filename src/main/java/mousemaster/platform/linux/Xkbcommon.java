@@ -16,6 +16,9 @@ public interface Xkbcommon extends Library {
 
     Pointer xkb_keymap_new_from_string(Pointer context, String text, int format, int flags);
 
+    /** The names are the rules, the model, the layout, the variant and the options. */
+    Pointer xkb_keymap_new_from_names(Pointer context, String[] names, int flags);
+
     void xkb_keymap_unref(Pointer keymap);
 
     String xkb_keymap_layout_get_name(Pointer keymap, int layoutIndex);

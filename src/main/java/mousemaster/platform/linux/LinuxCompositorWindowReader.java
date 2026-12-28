@@ -7,11 +7,11 @@ import java.util.List;
 
 final class LinuxCompositorWindowReader {
 
-    private final WaylandWindowSystem windowSystem;
+    private final LinuxWindowSystem windowSystem;
     private List<List<?>> windowValueLists = List.of();
     private List<?> activeWindowValues;
 
-    LinuxCompositorWindowReader(WaylandWindowSystem windowSystem) {
+    LinuxCompositorWindowReader(LinuxWindowSystem windowSystem) {
         this.windowSystem = windowSystem;
     }
 

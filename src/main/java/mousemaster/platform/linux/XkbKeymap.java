@@ -60,6 +60,13 @@ final class XkbKeymap {
         return layoutNames;
     }
 
+    /** Null when the system does not have the layout. */
+    static XkbKeymap keymapOfLayout(String layout, String variant, String options) {
+        Pointer keymap = xkb.xkb_keymap_new_from_names(context,
+                new String[] { null, null, layout, variant, options }, 0);
+        return keymap == null ? null : new XkbKeymap(keymap);
+    }
+
     void dispose() {
         xkb.xkb_keymap_unref(keymap);
     }

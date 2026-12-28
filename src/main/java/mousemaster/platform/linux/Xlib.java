@@ -81,6 +81,9 @@ public interface Xlib extends Library {
 
     int XSelectInput(Pointer display, NativeLong window, NativeLong eventMask);
 
+    /** The caller frees it with XFree. */
+    Pointer XGetAtomName(Pointer display, NativeLong atom);
+
     NativeLong XInternAtom(Pointer display, String name, boolean onlyIfExists);
 
     int XChangeProperty(Pointer display, NativeLong window, NativeLong property,

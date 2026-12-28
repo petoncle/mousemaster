@@ -115,7 +115,7 @@ final class LinuxPlatform implements Platform {
                 WaylandConnection.available() ? null : new X11VirtualDevice();
         virtualDevice = new LinuxVirtualInputDevice();
         // On a computer with no mouse, a Wayland desktop finds no pointer before our device.
-        desktop = x11VirtualDevice == null ? createWaylandDesktop() :
+        desktop = x11VirtualDevice == null ? createWaylandDesktop(settingsPortal) :
                 new X11Desktop(x11VirtualDevice);
         virtualDevice.setPauseDurationBeforeModifier(desktop.pauseDurationBeforeModifier());
         physicalInput = new LinuxPhysicalInput(clock, virtualDevice);
@@ -130,14 +130,16 @@ final class LinuxPlatform implements Platform {
         handleTerminationSignals();
     }
 
-    private static LinuxDesktop createWaylandDesktop() {
+    private static LinuxDesktop createWaylandDesktop(LinuxSettingsPortal settingsPortal) {
         WaylandConnection connection = new WaylandConnection();
+        if (!connection.hasGlobal(WaylandWindowSystem.layerShellInterface))
+            return new GnomeDesktop(connection, settingsPortal);
         if (SwayConnection.available())
             return new SwayDesktop(connection);
         if ("KDE".equals(System.getenv("XDG_CURRENT_DESKTOP")))
             return new KdeDesktop(connection);
         throw new IllegalStateException(
-                "The desktop is none of the supported ones: KDE Plasma, Sway and X11");
+                "The desktop is none of the supported ones: GNOME, KDE Plasma, Sway and X11");
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */

@@ -1,0 +1,7 @@
+{
+    "uuid": "mousemaster@petoncle.github.io",
+    "name": "mousemaster",
+    "description": "Tells mousemaster the windows, the mouse position and the keyboard layout.",
+    "url": "https://github.com/petoncle/mousemaster",
+    "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

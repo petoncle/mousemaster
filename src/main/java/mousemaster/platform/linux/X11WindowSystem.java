@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -67,13 +68,14 @@ final class X11WindowSystem implements LinuxWindowSystem {
     private final Set<NativeLong> ownWindows = new HashSet<>();
     private final List<X11EventListener> eventListeners = new ArrayList<>();
     private final List<X11Surface> surfaces = new ArrayList<>();
+    private Map<Screen, String> nameByScreen = Map.of();
     /** Can be larger than all the screens. */
     private Rectangle rootWindowRectangle;
     private boolean compositorRunning = true;
     /** The first window is on top. */
     private NativeLong[] orderedWindows;
     private int gtkScale;
-    private Set<Screen> screens = Set.of();
+    private double logicalWidthOfAllScreens;
 
     X11WindowSystem() {
         rootWindow = x11.XDefaultRootWindow(display);
@@ -190,7 +192,7 @@ final class X11WindowSystem implements LinuxWindowSystem {
 
     @Override
     public Set<Screen> screens() {
-        return screens;
+        return nameByScreen.keySet();
     }
 
     private void readScreens() {
@@ -210,23 +212,30 @@ final class X11WindowSystem implements LinuxWindowSystem {
         IntByReference monitorCount = new IntByReference();
         Pointer monitors =
                 Xrandr.INSTANCE.XRRGetMonitors(display, rootWindow, true, monitorCount);
-        Set<Screen> foundScreens = new HashSet<>();
+        Map<Screen, String> newNameByScreen = new HashMap<>();
         for (int index = 0; index < monitorCount.getValue(); index++) {
             Pointer monitor = monitors.share(56L * index);
-            foundScreens.add(new Screen(new Rectangle(monitor.getInt(20), monitor.getInt(24),
-                    monitor.getInt(28), monitor.getInt(32)), 96, scale));
+            Screen screen = new Screen(new Rectangle(monitor.getInt(20), monitor.getInt(24),
+                    monitor.getInt(28), monitor.getInt(32)), 96, scale);
+            Pointer name = x11.XGetAtomName(display, monitor.getNativeLong(0));
+            newNameByScreen.put(screen, name.getString(0));
+            x11.XFree(name);
         }
         Xrandr.INSTANCE.XRRFreeMonitors(monitors);
         // Screens that show the same picture can have different sizes.
-        List<Screen> smallerScreens = foundScreens.stream().filter(
-                screen -> foundScreens.stream().anyMatch(
+        List<Screen> smallerScreens = newNameByScreen.keySet().stream().filter(
+                screen -> newNameByScreen.keySet().stream().anyMatch(
                         otherScreen -> !otherScreen.equals(screen) &&
                                        otherScreen.rectangle().contains(screen.rectangle())))
-                                                  .toList();
-        smallerScreens.forEach(foundScreens::remove);
-        if (!foundScreens.isEmpty())
-            screens = foundScreens;
+                                                     .toList();
+        smallerScreens.forEach(newNameByScreen::remove);
+        if (!newNameByScreen.isEmpty())
+            nameByScreen = newNameByScreen;
         rootWindowRectangle = window(rootWindow).rectangle();
+    }
+
+    String name(Screen screen) {
+        return nameByScreen.get(screen);
     }
 
     @Override
@@ -234,6 +243,27 @@ final class X11WindowSystem implements LinuxWindowSystem {
         X11Surface surface = new X11Surface();
         surfaces.add(surface);
         return surface;
+    }
+
+    boolean showingWindows(Screen screen) {
+        return !visibleSurfaces(screen).isEmpty();
+    }
+
+    private List<X11Surface> visibleSurfaces(Screen screen) {
+        return surfaces.stream().filter(surface -> surface.visible &&
+                                                   surface.rectangle.equals(screen.rectangle()))
+                       .toList();
+    }
+
+    void hideWindows(Screen screen) {
+        for (X11Surface surface : visibleSurfaces(screen))
+            x11.XUnmapWindow(display, surface.window);
+        x11.XSync(display, false);
+    }
+
+    void showWindows(Screen screen) {
+        visibleSurfaces(screen).forEach(X11Surface::show);
+        x11.XFlush(display);
     }
 
     /** Without a compositor, X11 shows our transparent windows black. */
@@ -278,11 +308,27 @@ final class X11WindowSystem implements LinuxWindowSystem {
                 pixelPoint.y() / rootWindowRectangle.height());
     }
 
+    void setLogicalWidthOfAllScreens(double logicalWidthOfAllScreens) {
+        this.logicalWidthOfAllScreens = logicalWidthOfAllScreens;
+    }
+
+    @Override
+    public Rectangle pixelRectangle(double logicalX, double logicalY, double logicalWidth,
+                                    double logicalHeight) {
+        double scale = rectangleOfAllScreens().width() / logicalWidthOfAllScreens;
+        return Rectangle.rounded(logicalX * scale, logicalY * scale,
+                (logicalX + logicalWidth) * scale, (logicalY + logicalHeight) * scale);
+    }
+
     @Override
     public Map<Screen, List<Double>> appScalesByScreen() {
         // The text of a GTK app can have a larger scale than its windows.
         return screens().stream().collect(Collectors.toMap(Function.identity(),
                 screen -> List.of(screen.scale(), 1d, (double) gtkScale)));
+    }
+
+    Rectangle rectangleOfAllScreens() {
+        return Rectangle.union(screens().stream().map(Screen::rectangle).toList());
     }
 
     NativeLong createWindow(int eventMask) {
@@ -316,8 +362,9 @@ final class X11WindowSystem implements LinuxWindowSystem {
     }
 
     void cover(NativeLong window, Rectangle rectangle) {
+        // GNOME hides its top bar for a window that has the size of the screen.
         x11.XMoveResizeWindow(display, window, rectangle.x(), rectangle.y(), rectangle.width(),
-                rectangle.height());
+                rectangle.height() + 1);
     }
 
     /** The last window is on top. */

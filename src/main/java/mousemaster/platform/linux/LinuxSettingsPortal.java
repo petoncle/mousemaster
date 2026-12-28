@@ -20,6 +20,8 @@ final class LinuxSettingsPortal {
 
     private static final String appearanceNamespace = "org.freedesktop.appearance";
     static final String desktopInterfaceNamespace = "org.gnome.desktop.interface";
+    static final String inputSourcesNamespace = "org.gnome.desktop.input-sources";
+    static final String mouseNamespace = "org.gnome.desktop.peripherals.mouse";
     private static final String settingsInterface = "org.freedesktop.portal.Settings";
     private static final int preferDark = 1;
     private static final Duration defaultCaretFlashTime = Duration.ofSeconds(1);
@@ -34,7 +36,8 @@ final class LinuxSettingsPortal {
         // We do not wait for the reply. A desktop without these settings can take long to send it.
         readAllSerial = connection.startCall("org.freedesktop.portal.Desktop",
                 "/org/freedesktop/portal/desktop", settingsInterface, "ReadAll", "as",
-                List.of(appearanceNamespace, desktopInterfaceNamespace));
+                List.of(appearanceNamespace, desktopInterfaceNamespace, inputSourcesNamespace,
+                        mouseNamespace));
     }
 
     private void settingChanged(Message message) {
@@ -47,6 +50,20 @@ final class LinuxSettingsPortal {
     void update() {
         connection.dispatchMessages();
         readReply();
+    }
+
+    void waitForSettings() {
+        update();
+        Instant endTime = Instant.now().plus(DbusConnection.replyTimeout);
+        try {
+            while (!replyHandled) {
+                connection.waitForMessages(endTime);
+                readReply();
+            }
+        }
+        catch (DbusException e) {
+            logger.info("The settings of the desktop are late: " + e.getMessage());
+        }
     }
 
     private void readReply() {

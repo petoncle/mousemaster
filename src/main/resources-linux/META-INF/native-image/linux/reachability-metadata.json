@@ -10,6 +10,18 @@
       ]
     },
     {
+      "type": "mousemaster.platform.linux.Pipewire$BufferListener",
+      "methods": [
+        {
+          "name": "bufferRemoved",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
       "type": "mousemaster.platform.linux.Xlib$ErrorHandler",
       "methods": [
         {
@@ -25,6 +37,13 @@
       "type": {
         "proxy": [
           "mousemaster.platform.linux.Libc"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Pipewire"
         ]
       }
     },

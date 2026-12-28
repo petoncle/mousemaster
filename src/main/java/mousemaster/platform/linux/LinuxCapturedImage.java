@@ -1,5 +1,9 @@
 package mousemaster.platform.linux;
 
+import io.qt.core.Qt;
+import io.qt.gui.QImage;
+import mousemaster.qt.ImageChunks;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
@@ -25,6 +29,22 @@ record LinuxCapturedImage(ByteBuffer pixels, int width, int height) {
             byte red = pixels.get(index);
             pixels.put(index, pixels.get(index + 2)).put(index + 2, red);
         }
+    }
+
+    LinuxCapturedImage scaled(int scaledWidth, int scaledHeight) {
+        if (width == scaledWidth && height == scaledHeight)
+            return this;
+        QImage image = new QImage(width, height, QImage.Format.Format_RGB32);
+        ImageChunks.pixels(image).put(pixels.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer());
+        QImage scaledImage = image.scaled(scaledWidth, scaledHeight,
+                Qt.AspectRatioMode.IgnoreAspectRatio,
+                Qt.TransformationMode.SmoothTransformation);
+        ByteBuffer scaledPixels = ByteBuffer.allocate(4 * scaledWidth * scaledHeight)
+                                            .order(ByteOrder.LITTLE_ENDIAN);
+        scaledPixels.asIntBuffer().put(ImageChunks.pixels(scaledImage));
+        image.dispose();
+        scaledImage.dispose();
+        return new LinuxCapturedImage(scaledPixels, scaledWidth, scaledHeight);
     }
 
 }

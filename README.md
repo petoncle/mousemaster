@@ -136,8 +136,9 @@ permissions are needed. The driver needs macOS 13 or later.
 Linux support is new and testers are wanted: if you try it, please report what does and does not
 work in an [issue](https://github.com/petoncle/mousemaster/issues).
 
-It works on X11, and in the Wayland sessions of KDE Plasma and Sway. It is tested on KDE Plasma 6.6
-and 6.8, Sway 1.11 and 1.12, and Xfce on X11. On X11, a compositor must run, for example picom.
+It works on X11, and in the Wayland sessions of GNOME, KDE Plasma and Sway. It is tested on GNOME 50
+and 51, KDE Plasma 6.6 and 6.8, Sway 1.11 and 1.12, and Xfce on X11. On X11, a compositor must run,
+for example picom.
 
 1. Download and unpack the archive for your processor:
    ```
@@ -164,7 +165,18 @@ and 6.8, Sway 1.11 and 1.12, and Xfce on X11. On X11, a compositor must run, for
    sed "s|^Exec=.*|Exec=\"$PWD/mousemaster\"|" mousemaster.desktop > \
        ~/.local/share/applications/mousemaster.desktop
    ```
+6. On GNOME, install the extension that tells which app and which keyboard layout are active, and
+   where the windows and the mouse are. App conditions, the `active-window` area, accessibility UI
+   hints and a keyboard layout for each window need it. Without it, a move can start from an old
+   position of the mouse while an app shows a menu.
+   ```
+   mkdir -p ~/.local/share/gnome-shell/extensions
+   cp -r mousemaster@petoncle.github.io ~/.local/share/gnome-shell/extensions
+   ```
+   Log out and in, then run `gnome-extensions enable mousemaster@petoncle.github.io`.
 
+- On GNOME, an orange sign shows in the top bar during a screen capture and for a few seconds after
+  it. Zoom, UI hints, `nudge-wheel`, recordings and `settle` waits capture the screen.
 - With `WLR_NO_HARDWARE_CURSORS=1`, Sway draws the cursor in each screen capture. A scan can then
   read the text under the cursor wrongly. Also, a move can start from an old position of the mouse
   while an app shows a menu.

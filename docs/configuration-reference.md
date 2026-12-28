@@ -1029,7 +1029,7 @@ hint-mode.overlay.group-column-count=5
 | Value | Area |
 |-------|------|
 | `active-screen` | The screen with the cursor. |
-| `active-window` | The active window. |
+| `active-window` | The active window. On GNOME, it needs the [extension](../README.md#linux). |
 | `all-screens` | Each screen, with one grid on each screen. `area-center` does not apply. |
 | `last-selected-hint-cell` | The cell of the last selected hint, for [multi-level hints](#multi-level-hints). A mode switch forgets the cell, unless the new mode has this `area` or `zoom.center=last-selected-hint`. |
 | `last-overlay-area` | The area of the overlay of the previous mode, when this mode started. It is the area that the [overlay commands](#overlay-commands) left, or the cells that the typed selection keys keep. |
@@ -1264,7 +1264,8 @@ ui-hint-mode.overlay.ui-element-box-vertical-padding=2
 
 Accessibility UI hints are on the UI elements: buttons, links, text fields, checkboxes. On Windows,
 UI Automation gives the elements. On macOS, the Accessibility API gives them, and mousemaster needs
-the Accessibility permission. On Linux, AT-SPI gives them.
+the Accessibility permission. On Linux, AT-SPI gives them. On GNOME, these hints need the
+[extension](../README.md#linux).
 
 ```properties
 ui-hint-mode.overlay.type=ui-accessibility
@@ -1952,7 +1953,8 @@ app-alias.browserapp=firefox.exe chrome.exe msedge.exe
 - On macOS and Linux, put a name that has a space in double quotes:
   `app-alias.settingsapp="System Settings"`. On Windows, write the name without its spaces.
 - On Linux, the name of an app that is a script is the name of the script. The name of a Windows
-  app in Wine is the name of its `.exe` file.
+  app in Wine is the name of its `.exe` file. On GNOME, a precondition with an app needs the
+  [extension](../README.md#linux).
 
 A precondition can use the alias. `_{browserapp}` is true when one of the apps is the active app.
 `^{browserapp}` is true when another app is the active app:

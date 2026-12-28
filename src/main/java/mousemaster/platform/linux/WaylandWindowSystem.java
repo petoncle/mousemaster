@@ -175,8 +175,9 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         throw new IllegalStateException("No output is " + screen);
     }
 
-    Rectangle pixelRectangle(double logicalX, double logicalY, double logicalWidth,
-                             double logicalHeight) {
+    @Override
+    public Rectangle pixelRectangle(double logicalX, double logicalY, double logicalWidth,
+                                    double logicalHeight) {
         Output output = nearestOutput(
                 new Point(logicalX + logicalWidth / 2, logicalY + logicalHeight / 2));
         Screen screen = screenByOutput.get(output);
