@@ -1,0 +1,9 @@
+# The desktop turns the touchpad off while you type on the built-in keyboard. The keys come from
+# the keyboard of mousemaster, so it has to count as a built-in one.
+[mousemaster]
+MatchUdevType=keyboard
+MatchName=mousemaster
+AttrKeyboardIntegration=internal
+# In tablet mode, the desktop turns a built-in keyboard off. The keys of an external keyboard also
+# come from the keyboard of mousemaster.
+ModelTabletModeNoSuspend=1

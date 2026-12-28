@@ -1,6 +1,6 @@
 name: build
-# Reusable build: compiles the native mousemaster.exe and uploads it as an
-# artifact. Called by release.yml (tag pushes) and nightly.yml (pushes to main).
+# Reusable build: compiles the native executables and uploads them as
+# artifacts. Called by release.yml (tag pushes) and nightly.yml (pushes to main).
 on:
   workflow_call:
     outputs:
@@ -123,4 +123,54 @@ jobs:
         with:
           name: mousemaster-macos-${{ matrix.processor }}
           path: target/mousemaster-macos-${{ matrix.processor }}.zip
+          retention-days: 7
+
+  # One archive for each processor, as for macOS. An archive needs the glibc of its Ubuntu or a
+  # later glibc. Each job runs on the oldest Ubuntu that can build it. The ARM tools of Qt need
+  # 24.04.
+  build-linux:
+    name: mousemaster on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            processor: x86_64
+          - os: ubuntu-24.04-arm
+            processor: aarch64
+    steps:
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          # The release the Windows job builds with.
+          version: '25.4'
+          distribution: 'graalvm'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          native-image-job-reports: 'true'
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Cache the Qt libraries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mousemaster-qt
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('qt/**', 'linux/qt/**') }}
+      - name: Install what the build of Qt needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libfontconfig1-dev libfreetype-dev libglib2.0-0
+      - name: Make the maven wrapper executable
+        run: chmod +x ./mvnw
+      - name: Build jar
+        run: ./mvnw clean package
+      # Skipped: the tests ran in the step above, and -Dagent would run them again under the
+      # tracing agent, which is minutes slower.
+      - name: Build GraalVM native executable
+        run: ./mvnw -Pnative -Dagent package -DskipTests
+      - name: Pack the archive
+        run: ./linux/build-archive.sh
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: mousemaster-linux-${{ matrix.processor }}
+          path: target/mousemaster-linux-${{ matrix.processor }}.tar.xz
           retention-days: 7

@@ -28,6 +28,12 @@ jobs:
           pattern: mousemaster-macos-*
           merge-multiple: true
           path: target
+      - name: Download Linux archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mousemaster-linux-*
+          merge-multiple: true
+          path: target
       - name: Get commit message
         id: get_commit_message
         run: |
@@ -61,10 +67,12 @@ jobs:
           $releaseNotes += "   - **Input Monitoring**, to read the keys you press. Always needed.`n"
           $releaseNotes += "   - **Accessibility**, only for UI hints (``overlay.type=ui-accessibility``).`n"
           $releaseNotes += "   - **Screen Recording**, only for zoom (``mode.zoom``) and vision UI hints (``overlay.type=ui-vision``).`n"
+          $releaseNotes += "### Installation on Linux`n"
+          $releaseNotes += "Download **mousemaster-linux-x86_64.tar.xz** or **mousemaster-linux-aarch64.tar.xz** (ARM processor) and follow the [installation steps](https://github.com/petoncle/mousemaster#linux).`n"
           $releaseNotes += "### License`n"
-          $releaseNotes += "mousemaster.exe and mousemaster.app embed Qt and QtJambi, used under the GNU Lesser General Public License. Run mousemaster with ``--licenses`` for the third-party notices and the full license texts.`n"
+          $releaseNotes += "mousemaster.exe, mousemaster.app and the Linux archives embed Qt and QtJambi, used under the GNU Lesser General Public License. Run mousemaster with ``--licenses`` for the third-party notices and the full license texts.`n"
           Set-Content -Path ./release-notes.txt -Value $releaseNotes
       - name: Create release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create ${{ github.ref_name }} "target/mousemaster.exe" "target/mousemaster-macos-arm64.zip" "target/mousemaster-macos-x86_64.zip" "configuration/author.properties" "configuration/mouseable.properties" "configuration/neo-mousekeys-ijkl.properties" "configuration/neo-mousekeys-wasd.properties" "configuration/neverclick.properties" "configuration/neru.properties" "configuration/warpd.properties" --title "v${{ needs.build.outputs.version }}" --notes-file ./release-notes.txt
+        run: gh release create ${{ github.ref_name }} "target/mousemaster.exe" "target/mousemaster-macos-arm64.zip" "target/mousemaster-macos-x86_64.zip" "target/mousemaster-linux-x86_64.tar.xz" "target/mousemaster-linux-aarch64.tar.xz" "configuration/author.properties" "configuration/mouseable.properties" "configuration/neo-mousekeys-ijkl.properties" "configuration/neo-mousekeys-wasd.properties" "configuration/neverclick.properties" "configuration/neru.properties" "configuration/warpd.properties" --title "v${{ needs.build.outputs.version }}" --notes-file ./release-notes.txt

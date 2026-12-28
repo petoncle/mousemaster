@@ -20,6 +20,8 @@
     ./mvnw clean package
     ./mvnw -Pnative -Dagent package -DskipTests
     ./macos/build-app.sh
+    On Linux, the same two builds then the archive:
+    ./linux/build-archive.sh
     The first build on a computer also builds Qt. On Windows it needs Visual Studio with its C++
     tools, and on macOS the Xcode command line tools, cmake and ninja. The first lines of
     linux/qt/build.sh tell what it needs on Linux.

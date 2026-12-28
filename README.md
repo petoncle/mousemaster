@@ -1,6 +1,6 @@
 # mousemaster
 
-- Control your mouse from the keyboard and remap your keys, on Windows and macOS
+- Control your mouse from the keyboard and remap your keys, on Windows, macOS and Linux
 - Heavily inspired by [warpd](https://github.com/rvaiya/warpd), [mouseable](https://github.com/wirekang/mouseable/), [neru](https://github.com/y3owk1n/neru) and [kanata](https://github.com/jtroo/kanata)
 
 <div align="center">
@@ -10,8 +10,8 @@
   <a href="#macos">
     <img src="https://img.shields.io/badge/macOS-supported-2ea043?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: supported"/>
   </a>
-  <a href="#contributing">
-    <img src="https://img.shields.io/badge/Linux-help%20wanted-6e7681?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: help wanted"/>
+  <a href="#linux">
+    <img src="https://img.shields.io/badge/Linux-supported-2ea043?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: supported"/>
   </a>
 </div>
 
@@ -26,6 +26,7 @@
 <a href="#overlay-styling">Overlay styling</a> •
 <a href="#windows">Install on Windows</a> •
 <a href="#macos">Install on macOS</a> •
+<a href="#linux">Install on Linux</a> •
 <a href="#features">Features</a> •
 <a href="#contributing">Contributing</a>
 </p>
@@ -130,6 +131,48 @@ permissions are needed. The driver needs macOS 13 or later.
    - **Screen Recording** for zoom, vision hints (`ui-vision`), text recognition (`ui-ocr`)
      and commands that measure scrolling from screen captures.
 
+### Linux
+
+Linux support is new and testers are wanted: if you try it, please report what does and does not
+work in an [issue](https://github.com/petoncle/mousemaster/issues).
+
+It works on X11, and is tested on Xfce. A compositor must run, for example picom.
+
+1. Download and unpack the archive for your processor:
+   ```
+   curl -L https://github.com/petoncle/mousemaster/releases/latest/download/mousemaster-linux-$(uname -m).tar.xz | tar xJ
+   cd mousemaster
+   ```
+2. Let your user read the keyboards and make a virtual one:
+   ```
+   sudo cp 70-mousemaster.rules /etc/udev/rules.d/
+   sudo udevadm control --reload
+   sudo modprobe uinput
+   sudo udevadm trigger
+   ```
+   Each program that you run can then read all your keys, also in other apps.
+3. In the [Release page](https://github.com/petoncle/mousemaster/releases/latest), choose and
+   download one of the configuration files listed above, place it next to **mousemaster**, and rename
+   it to **mousemaster.properties**.
+4. Run `./mousemaster` in a terminal, as your own user and not as root.
+
+- If another program remaps your keys, configure it to ignore the devices `mousemaster` and
+  `mousemaster mouse`. Otherwise, no combo works while that program runs. In kanata, add
+  `linux-dev-names-exclude ("mousemaster" "mousemaster mouse")` to `defcfg`. For keyd 2.5, add
+  `-0000:0000` to `[ids]`. keyd 2.6 already ignores them.
+- If your remapper is input-remapper or interception-tools, start it before mousemaster.
+- If picom fades the windows, add `{ match = "class_g = 'mousemaster'"; fade = false; }` to its
+  `rules`. If its configuration has no `rules`, add `"class_g = 'mousemaster'"` to `fade-exclude`.
+- Set `unredir-if-possible = false` in picom. Otherwise, a video or a game in full screen can be
+  black while a mode shows something.
+- `i3lock` does not tell mousemaster that the screen is locked. Leave the modes that use letters
+  before you lock the screen.
+- The keys for emojis, dictation and the assistant do not work while mousemaster runs.
+- If the touchpad moves the mouse while you type, add the text of **local-overrides.quirks** to
+  `/etc/libinput/local-overrides.quirks`, then log out and in.
+- When you fold a laptop into a tablet, its keyboard can stay on while mousemaster runs.
+- The keys of KDE Connect, Input Leap, most remote desktops and on-screen keyboards make no combo.
+
 ## Features
 
 Combine these features in your configuration file. It reloads each time you save it.
@@ -168,7 +211,5 @@ See the [configuration reference](docs/configuration-reference.md) for all setti
 Contributions to mousemaster are welcome! 
 
 - **Share a configuration**: If you have ideas for a new or improved configuration that you would like to share, open an issue or join the [Discord](https://discord.gg/GSB6MaKb2R).
-- **Cross-platform support:** mousemaster supports Windows and macOS.  
-  If you're interested in helping extend mousemaster to Linux, your contributions are very welcome. Please open an issue or join the Discord to get involved.
 
 If you enjoy mousemaster, consider making a [donation](https://ko-fi.com/petoncle) or stop by the Discord to show your support!

@@ -1,7 +1,7 @@
 # Third-party notices
 
-**mousemaster.exe** and **mousemaster.app** embed the components below, and their use is covered
-by the licenses shown.
+**mousemaster.exe**, **mousemaster.app** and the Linux archives embed the components below, and
+their use is covered by the licenses shown.
 
 | Component | Version | Copyright | License |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ by the licenses shown.
 | [Unicode Character Database](https://www.unicode.org/ucd/) (in Qt) | 30 | (C) Unicode, Inc. | Unicode-DFS-2016 |
 | [Unicode CLDR](https://cldr.unicode.org) (in Qt) | 46 | (C) Unicode, Inc. | Unicode-3.0 |
 | [Apache Tika](https://tika.apache.org) (its MIME types, in Qt) | 5101bc7f | (C) The Apache Software Foundation | Apache-2.0 |
-| [forkfd](https://github.com/qt/qtbase/tree/v6.8.2/src/3rdparty/forkfd) (in Qt, only in mousemaster.app) | | (C) Intel Corporation, Klarälvdalens Datakonsult AB | MIT |
+| [forkfd](https://github.com/qt/qtbase/tree/v6.8.2/src/3rdparty/forkfd) (in Qt, only in mousemaster.app and the Linux archives) | | (C) Intel Corporation, Klarälvdalens Datakonsult AB | MIT |
 | macOS event loop (in Qt, only in mousemaster.app) | | (C) Apple, Inc. | BSD-3-Clause |
 | [QtJambi](https://github.com/OmixVisualization/qtjambi) | 6.8.2 | (C) OmixVisualization and other contributors | LGPL-2.1 (elected) or GPL-3.0 |
 | [JNA](https://github.com/java-native-access/jna) | 5.13.0 | (C) Timothy Wall and other contributors | Apache-2.0 (elected) or LGPL-2.1-or-later |
@@ -48,10 +48,11 @@ pixels for cjk and korean. Its output layer keeps the characters of the .txt fil
 Its training continued on screen text.
 
 Qt and QtJambi are embedded unmodified, as one library with only the parts that mousemaster uses,
-which `windows/qt/build.ps1` and `macos/qt/build.sh` build. Their source is available from
-https://code.qt.io/cgit/qt/qtbase.git and https://github.com/OmixVisualization/qtjambi. The library
-also has the code of SipHash, which is in the public domain (CC0-1.0). In mousemaster.exe, it is
-compiled with the Wintab headers of LCS/Telegraphics, which have no conditions.
+which `windows/qt/build.ps1`, `macos/qt/build.sh` and `linux/qt/build.sh` build. Their source is
+available from https://code.qt.io/cgit/qt/qtbase.git and
+https://github.com/OmixVisualization/qtjambi. The library also has the code of SipHash, which is in
+the public domain (CC0-1.0). In mousemaster.exe, it is compiled with the Wintab headers of
+LCS/Telegraphics, which have no conditions.
 
 `macos/build-libdriverkit.sh` downloads the source of libdriverkit.dylib, changes it so that it
 prints no connection messages and applies each keyboard's function key map, and builds it. The

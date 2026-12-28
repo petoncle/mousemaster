@@ -1,0 +1,3 @@
+# The user in front of the screen can read the input devices and make a virtual one.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+KERNEL=="event*", SUBSYSTEM=="input", TAG+="uaccess"
