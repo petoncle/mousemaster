@@ -117,6 +117,7 @@ final class LinuxPlatform implements Platform {
         // On a computer with no mouse, a Wayland desktop finds no pointer before our device.
         desktop = x11VirtualDevice == null ? createWaylandDesktop() :
                 new X11Desktop(x11VirtualDevice);
+        virtualDevice.setPauseDurationBeforeModifier(desktop.pauseDurationBeforeModifier());
         physicalInput = new LinuxPhysicalInput(clock, virtualDevice);
         keyboard = new LinuxKeyboardController(virtualDevice, desktop);
         mouse = new LinuxMouseController(clock, virtualDevice, physicalInput, desktop);
@@ -130,10 +131,13 @@ final class LinuxPlatform implements Platform {
     }
 
     private static LinuxDesktop createWaylandDesktop() {
+        WaylandConnection connection = new WaylandConnection();
         if (SwayConnection.available())
-            return new SwayDesktop(new WaylandConnection());
+            return new SwayDesktop(connection);
+        if ("KDE".equals(System.getenv("XDG_CURRENT_DESKTOP")))
+            return new KdeDesktop(connection);
         throw new IllegalStateException(
-                "The desktop is none of the supported ones: Sway and X11");
+                "The desktop is none of the supported ones: KDE Plasma, Sway and X11");
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */
@@ -358,6 +362,12 @@ final class LinuxPlatform implements Platform {
         }
         catch (RuntimeException e) {
             logger.warn("Unable to undo the change to the accessibility", e);
+        }
+        try {
+            desktop.close();
+        }
+        catch (RuntimeException e) {
+            logger.warn("Unable to undo the changes to the desktop", e);
         }
         if (singleInstanceChannel != null) {
             try {

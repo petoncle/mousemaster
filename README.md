@@ -136,8 +136,8 @@ permissions are needed. The driver needs macOS 13 or later.
 Linux support is new and testers are wanted: if you try it, please report what does and does not
 work in an [issue](https://github.com/petoncle/mousemaster/issues).
 
-It works on X11 and in the Wayland session of Sway. It is tested on Sway 1.11 and 1.12, and Xfce on
-X11. On X11, a compositor must run, for example picom.
+It works on X11, and in the Wayland sessions of KDE Plasma and Sway. It is tested on KDE Plasma 6.6
+and 6.8, Sway 1.11 and 1.12, and Xfce on X11. On X11, a compositor must run, for example picom.
 
 1. Download and unpack the archive for your processor:
    ```
@@ -156,6 +156,14 @@ X11. On X11, a compositor must run, for example picom.
    download one of the configuration files listed above, place it next to **mousemaster**, and rename
    it to **mousemaster.properties**.
 4. Run `./mousemaster` in a terminal, as your own user and not as root.
+5. On KDE Plasma before 6.8, let mousemaster capture the screen. Zoom, vision hints (`ui-vision`),
+   text recognition (`ui-ocr`), `nudge-wheel`, recordings and `settle` waits need it. Do it again
+   when you move the directory.
+   ```
+   mkdir -p ~/.local/share/applications
+   sed "s|^Exec=.*|Exec=\"$PWD/mousemaster\"|" mousemaster.desktop > \
+       ~/.local/share/applications/mousemaster.desktop
+   ```
 
 - With `WLR_NO_HARDWARE_CURSORS=1`, Sway draws the cursor in each screen capture. A scan can then
   read the text under the cursor wrongly. Also, a move can start from an old position of the mouse
@@ -177,7 +185,7 @@ X11. On X11, a compositor must run, for example picom.
 - The keys for emojis, dictation and the assistant do not work while mousemaster runs.
 - If the touchpad moves the mouse while you type, add the text of **local-overrides.quirks** to
   `/etc/libinput/local-overrides.quirks`, then log out and in. Do not add it if you use the laptop
-  with its lid closed: on Sway, the first key can then turn its screen on.
+  with its lid closed: on KDE and Sway, the first key can then turn its screen on.
 - When you fold a laptop into a tablet, its keyboard can stay on while mousemaster runs.
 - The keys of KDE Connect, Input Leap, most remote desktops and on-screen keyboards make no combo.
 

@@ -4,6 +4,7 @@ import mousemaster.KeyboardLayout;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
 
+import java.time.Duration;
 import java.util.List;
 
 interface LinuxDesktop {
@@ -17,6 +18,10 @@ interface LinuxDesktop {
     KeyboardLayout activeKeyboardLayout();
 
     LinuxKeyRepeat keyRepeat();
+
+    default Duration pauseDurationBeforeModifier() {
+        return Duration.ZERO;
+    }
 
     /** True when the desktop reverses the direction of the wheel. */
     default boolean naturalScrolling() {
@@ -48,6 +53,10 @@ interface LinuxDesktop {
     /** Relative to the hotspot. Null when the desktop does not tell it. */
     default Rectangle cursorRectangle() {
         return null;
+    }
+
+    /** Undoes what the desktop would keep after our process. */
+    default void close() {
     }
 
 }

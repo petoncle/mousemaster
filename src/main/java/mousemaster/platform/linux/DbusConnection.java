@@ -70,8 +70,11 @@ final class DbusConnection {
     private final Set<Integer> awaitedSerials = new HashSet<>();
     private final Map<Integer, Message> replyBySerial = new HashMap<>();
     private final List<SignalListener> signalListeners = new ArrayList<>();
+    private MessageListener callListener = message -> {
+    };
     private int lastSerial;
     private ByteBuffer unparsedBytes = ByteBuffer.allocate(0);
+    private final String uniqueName;
 
     static DbusConnection openSessionBus() {
         String address = System.getenv("DBUS_SESSION_BUS_ADDRESS");
@@ -92,7 +95,7 @@ final class DbusConnection {
         authenticate("\0AUTH EXTERNAL " + hexadecimalUserId + "\r\n", "OK");
         authenticate("NEGOTIATE_UNIX_FD\r\n", "AGREE_UNIX_FD");
         socket.send(ByteBuffer.wrap("BEGIN\r\n".getBytes(StandardCharsets.US_ASCII)), List.of());
-        call(busService, busPath, busService, "Hello", "");
+        uniqueName = (String) call(busService, busPath, busService, "Hello", "").getFirst();
     }
 
     private void authenticate(String line, String expectedReply) {
@@ -104,10 +107,18 @@ final class DbusConnection {
             throw new IllegalStateException("D-Bus refused the connection: " + reply);
     }
 
+    String uniqueName() {
+        return uniqueName;
+    }
+
     void addSignalListener(String interfaceName, String member, MessageListener listener) {
         signalListeners.add(new SignalListener(interfaceName, member, listener));
         call(busService, busPath, busService, "AddMatch", "s",
                 "type='signal',interface='" + interfaceName + "',member='" + member + "'");
+    }
+
+    void setCallListener(MessageListener callListener) {
+        this.callListener = callListener;
     }
 
     List<Object> call(String destination, String path, String interfaceName, String member,
@@ -158,7 +169,7 @@ final class DbusConnection {
         return reply.body();
     }
 
-    private void waitForMessages(Instant endTime) {
+    void waitForMessages(Instant endTime) {
         if (!socket.waitForInput(endTime))
             throw new DbusException("The other program does not answer");
         dispatchMessages();
@@ -213,6 +224,7 @@ final class DbusConnection {
                             Map.of(replySerialField, new Variant("u", message.serial()),
                                     destinationField, new Variant("s", message.sender())),
                             new DbusWriter());
+                callListener.messageReceived(message);
             }
         }
     }

@@ -25,7 +25,9 @@ final class SwayDesktop implements LinuxDesktop {
     private LinuxActiveWindow activeWindow;
 
     SwayDesktop(WaylandConnection connection) {
-        windowSystem = new WaylandWindowSystem(connection);
+        // Sway drops the fraction of the logical size of a screen. The last pixel can then be past
+        // the edge, on the next screen.
+        windowSystem = new WaylandWindowSystem(connection, true, 0.25);
         seat = new WaylandSeat(connection);
         int sourceManager = connection.bind("ext_output_image_capture_source_manager_v1", 1,
                 EventListener.none);

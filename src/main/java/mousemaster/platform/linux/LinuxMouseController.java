@@ -18,6 +18,8 @@ final class LinuxMouseController implements MouseController {
     private static final Duration maxCursorDelay = Duration.ofMillis(100);
     private static final Duration mouseRestDuration = Duration.ofMillis(50);
     private static final Duration maxMenuOpeningDuration = Duration.ofSeconds(1);
+    /** KDE tells the mouse position in whole points, which can have several pixels. */
+    private static final int maxRoundingPixelCount = 3;
 
     private final Clock clock;
     private final LinuxVirtualInputDevice virtualDevice;
@@ -63,10 +65,14 @@ final class LinuxMouseController implements MouseController {
         if (position == null || positionStale) {
             lastReadTime = now;
             Point readPosition = positionReader.readMousePosition();
-            if (readPosition != null)
+            if (readPosition == null) {
+                if (position == null)
+                    position = windowSystem.screens().iterator().next().rectangle().center();
+            }
+            else if (position == null || movedByUser ||
+                     Math.abs(readPosition.x() - position.x()) > maxRoundingPixelCount ||
+                     Math.abs(readPosition.y() - position.y()) > maxRoundingPixelCount)
                 position = readPosition;
-            else if (position == null)
-                position = windowSystem.screens().iterator().next().rectangle().center();
         }
         return position;
     }

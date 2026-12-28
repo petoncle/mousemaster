@@ -41,6 +41,7 @@ final class LinuxVirtualInputDevice {
                           boolean containsKey) {
     }
 
+    private volatile Duration pauseDurationBeforeModifier = Duration.ZERO;
     private final Uinput uinput = new Uinput();
     private final Set<Integer> pressedKeyCodes = ConcurrentHashMap.newKeySet();
     private final Set<Integer> pressedButtonCodes = ConcurrentHashMap.newKeySet();
@@ -70,6 +71,10 @@ final class LinuxVirtualInputDevice {
         uinput.create(name);
         sendThread.setDaemon(true);
         sendThread.start();
+    }
+
+    void setPauseDurationBeforeModifier(Duration pauseDurationBeforeModifier) {
+        this.pauseDurationBeforeModifier = pauseDurationBeforeModifier;
     }
 
     private void sendPackets() {
@@ -137,6 +142,8 @@ final class LinuxVirtualInputDevice {
                 pressedKeyCodes.add(keyCode);
             else if (!pressedKeyCodes.remove(keyCode))
                 return;
+            if (LinuxKeyCode.modifierKeyCodes.contains(keyCode))
+                pauseInOrder(pauseDurationBeforeModifier);
             pendingKeyPacketCount.incrementAndGet();
             packets.add(new Packet(minDurationBetweenPackets, List.of(
                     new InputEvent(EvdevDevice.keyEventType, keyCode, press ? 1 : 0)), true));

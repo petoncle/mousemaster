@@ -929,7 +929,8 @@ hint2-mode.zoom.center=last-selected-hint
 - **`zoom.area-width-percent`** / **`zoom.area-height-percent`**: With `last-selected-hint-cell`,
   scale the cell before the zoom fits it. More than `0`, up to `100`. Default: `1`.
 - **`zoom.transition-*`**: See [Transitions](#transitions).
-- On macOS, the zoom needs the Screen Recording permission.
+- On macOS, the zoom needs the Screen Recording permission. On KDE Plasma before 6.8, it needs a
+  step of the [installation](../README.md#linux).
 
 ## Transitions
 
@@ -1303,7 +1304,8 @@ ui-hint-mode.overlay.vision-density=6
 - The capture is the rectangle of the area, with what is on top of it. On Windows and macOS, the
   capture of an `active-window` area also has the open menus and popups that go past the window.
   It does not have them if you scale, move or inset the area.
-- On macOS, the capture needs the Screen Recording permission.
+- On macOS, the capture needs the Screen Recording permission. On KDE Plasma before 6.8, it needs
+  a step of the [installation](../README.md#linux).
 
 **`vision-density`**: How much the scan finds, from `1` to `8`. A higher value gives more hints,
 on smaller things. Default: `6`.

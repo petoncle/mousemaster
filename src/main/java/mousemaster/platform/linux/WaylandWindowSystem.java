@@ -65,6 +65,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private static final int logicalPositionEvent = 0;
     private static final int logicalSizeEvent = 1;
     private static final int logicalDoneEvent = 2;
+    private static final int logicalNameEvent = 3;
     private static final int configureEvent = 0;
     static final int argbFormat = 0;
     private static final int topLayer = 2;
@@ -73,11 +74,6 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private static final long fullOpacity = 0xffffffffL;
     /** Each scale is a multiple of 1/120. */
     private static final int scaleDenominator = 120;
-    /**
-     * To the right and the bottom edge of each screen, in points. Sway drops the fraction of the
-     * logical size of a screen. Without the distance, the last pixel could be on the next screen.
-     */
-    private static final double minMouseDistanceToEdge = 0.25;
 
     static final String layerShellInterface = "zwlr_layer_shell_v1";
     private static final Duration configureTimeout = Duration.ofSeconds(5);
@@ -92,6 +88,9 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private final int outputManager;
     private final int alphaModifierManager;
     private final int popupShell;
+    private final boolean menusCoverLayerSurfaces;
+    /** To the right and the bottom edge of each screen, in points. */
+    private final double minMouseDistanceToEdge;
     private final Map<Integer, Output> outputByGlobalName = new LinkedHashMap<>();
     private Map<Output, Screen> screenByOutput = Map.of();
     private final Set<LayerSurface> layerSurfaces = new HashSet<>();
@@ -99,8 +98,15 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     /** They show again when their screen is back. */
     private final Set<Subsurface> closedSubsurfaces = new HashSet<>();
 
-    WaylandWindowSystem(WaylandConnection connection) {
+    /**
+     * When the menus of the apps cover the layer surfaces, our windows go in a popup, which shows
+     * above the menus that opened before it.
+     */
+    WaylandWindowSystem(WaylandConnection connection, boolean menusCoverLayerSurfaces,
+                        double minMouseDistanceToEdge) {
         this.connection = connection;
+        this.menusCoverLayerSurfaces = menusCoverLayerSurfaces;
+        this.minMouseDistanceToEdge = minMouseDistanceToEdge;
         compositor = connection.bind("wl_compositor", 4, EventListener.none);
         subcompositor = connection.bind("wl_subcompositor", 1, EventListener.none);
         sharedMemory = connection.bind("wl_shm", 1, EventListener.none);
@@ -144,7 +150,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         return screenByOutput.get(output);
     }
 
-    private Point pixelPoint(Point logicalPoint, Output output) {
+    Point pixelPoint(Point logicalPoint, Output output) {
         LogicalRectangle logicalRectangle = output.logicalRectangle();
         Screen screen = screenByOutput.get(output);
         return new Point(screen.rectangle().x() + Math.floor(
@@ -192,8 +198,11 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
     @Override
     public Map<Screen, List<Double>> appScalesByScreen() {
-        return screens().stream().collect(
-                Collectors.toMap(Function.identity(), screen -> List.of(screen.scale())));
+        // KDE gives the X11 apps the largest scale of all the screens.
+        return screens().stream().collect(Collectors.toMap(Function.identity(),
+                screen -> List.of(screen.scale(), screen.scale() /
+                                                  screens().stream().mapToDouble(Screen::scale)
+                                                           .max().orElseThrow())));
     }
 
     private void arrangeScreens() {
@@ -349,6 +358,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private int logicalY;
         private int logicalWidth;
         private int logicalHeight;
+        private String name;
         private LayerSurface layerSurface;
 
         Output(WaylandConnection.Global global) {
@@ -383,6 +393,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                                 logicalWidth = arguments.getInt();
                                 logicalHeight = arguments.getInt();
                             }
+                            case logicalNameEvent -> name = WaylandConnection.readString(arguments);
                             case logicalDoneEvent -> arrangeScreens();
                         }
                     }), object);
@@ -390,6 +401,10 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
         int object() {
             return object;
+        }
+
+        String name() {
+            return name;
         }
 
         boolean sizeKnown() {
@@ -418,10 +433,6 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private final int viewport;
         private final List<Subsurface> subsurfaces = new ArrayList<>();
         private final Buffer buffer;
-        /**
-         * The menus of the apps cover the layer surface. A popup shows above the menus that opened
-         * before it.
-         */
         private Popup popup;
         private boolean configured;
         private boolean closed;
@@ -449,7 +460,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             connection.request(surface, attachRequest, buffer.object, 0, 0);
             connection.request(surface, commitRequest);
             layerSurfaces.add(this);
-            if (!clickThrough)
+            if (!menusCoverLayerSurfaces || !clickThrough)
                 return;
             popup = new Popup(this);
             while (!popup.configured && !closed)
@@ -458,6 +469,10 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                 return;
             connection.request(popup.surface, attachRequest, buffer.object, 0, 0);
             connection.request(popup.surface, commitRequest);
+        }
+
+        int parentSurface() {
+            return popup == null ? surface : popup.surface;
         }
 
         private void layerSurfaceEvent(int eventCode, ByteBuffer arguments) {
@@ -473,7 +488,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         }
 
         void orderSubsurfaces() {
-            int lowerSurface = popup.surface;
+            int lowerSurface = parentSurface();
             for (WindowSurface orderedSurface : orderedSurfaces) {
                 Subsurface subsurface = (Subsurface) orderedSurface;
                 if (!subsurfaces.contains(subsurface))
@@ -481,7 +496,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                 connection.request(subsurface.object, placeAboveRequest, lowerSurface);
                 lowerSurface = subsurface.surface;
             }
-            connection.request(popup.surface, commitRequest);
+            connection.request(parentSurface(), commitRequest);
         }
 
         void dispose() {
@@ -585,14 +600,15 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
     @Override
     public boolean raisingDrawsWholeScreens() {
-        return true;
+        return menusCoverLayerSurfaces;
     }
 
     @Override
     public void raiseSurfaces() {
-        for (Output output : screenByOutput.keySet())
-            if (output.layerSurface != null)
-                raiseSubsurfaces(output);
+        if (menusCoverLayerSurfaces)
+            for (Output output : screenByOutput.keySet())
+                if (output.layerSurface != null)
+                    raiseSubsurfaces(output);
     }
 
     /**
@@ -733,7 +749,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             Output output = output(screen);
             if (output.layerSurface == null)
                 output.layerSurface = createLayerSurface(output);
-            else
+            else if (menusCoverLayerSurfaces)
                 raiseSubsurfaces(output);
             if (output.layerSurface == null) {
                 closedSubsurfaces.add(this);
@@ -759,7 +775,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             layerSurface.subsurfaces.add(this);
             object = connection.newObject(EventListener.none);
             connection.request(subcompositor, getSubsurfaceRequest, object, surface,
-                    layerSurface.popup.surface);
+                    layerSurface.parentSurface());
             connection.request(object, setDesynchronizedRequest);
         }
 
