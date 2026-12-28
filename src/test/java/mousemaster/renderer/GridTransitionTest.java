@@ -174,8 +174,8 @@ class GridTransitionTest {
 
     private List<Integer> paintedRows(int minAlpha, int maxAlpha) {
         QGuiApplication.processEvents();
-        QImage image = (QImage) hintMeshRenderer.windows().iterator().next().backingStore()
-                                                .paintDevice();
+        QImage image = ((OffScreenWindow) hintMeshRenderer.windows().iterator().next())
+                .paintedImage();
         return IntStream.range(0, image.height()).filter(y -> {
             int alpha = image.pixel(440, y) >>> 24;
             return alpha >= minAlpha && alpha <= maxAlpha;
