@@ -8,7 +8,7 @@ Your configuration needs only a shortcut that opens Vim mode. A property in your
 replaces the property of `vim.properties` that has the same name. See
 [Customize Vim mode](configuration-reference.md#customize-vim-mode).
 
-https://github.com/user-attachments/assets/9ada3293-81c6-4fa7-a695-21d06c7e83fb
+https://github.com/user-attachments/assets/52172f4d-9b7f-4368-a3f0-8f48dd7e1bfc
 
 ## Quick start
 
