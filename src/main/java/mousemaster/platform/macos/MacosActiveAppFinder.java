@@ -26,6 +26,8 @@ public class MacosActiveAppFinder implements ActiveAppFinder {
     private static final App unknown = new App("");
 
     private App lastApp;
+    private int lastProcessId;
+    private String lastExecutableName;
 
     @Override
     public App activeApp() {
@@ -47,6 +49,17 @@ public class MacosActiveAppFinder implements ActiveAppFinder {
         int processId = MacosAccessibility.frontmostProcessId();
         if (processId == 0)
             return unknown.executableName();
+        if (processId == lastProcessId)
+            return lastExecutableName;
+        String executableName = executableName(processId);
+        if (!executableName.isEmpty()) {
+            lastProcessId = processId;
+            lastExecutableName = executableName;
+        }
+        return executableName;
+    }
+
+    private static String executableName(int processId) {
         // Looked up here, not cached: the class is not registered until AppKit is loaded.
         Pointer application = objectiveC.objc_msgSend(
                 objectiveC.objc_getClass("NSRunningApplication"),
