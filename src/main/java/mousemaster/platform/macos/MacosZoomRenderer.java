@@ -63,6 +63,11 @@ public final class MacosZoomRenderer {
         Pointer pixelBuffer = CoreMedia.INSTANCE.CMSampleBufferGetImageBuffer(sampleBuffer);
         if (pixelBuffer == null)
             return;
+        int frameStatus = MacosDesktopCapture.frameStatus(sampleBuffer);
+        if (frameStatus != MacosDesktopCapture.completeFrameStatus) {
+            logger.debug("Zoom dropped a frame of status " + frameStatus);
+            return;
+        }
         Pointer dropped =
                 captured.getAndSet(CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
         if (dropped != null)

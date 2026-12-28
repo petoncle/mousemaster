@@ -43,6 +43,9 @@ final class MacosDesktopCapture {
     /** The key of the rectangles that a frame changed, in its attachments. */
     private static final Pointer dirtyRectsKey = NativeLibrary.getInstance(screenCaptureKitPath)
             .getGlobalVariableAddress("SCStreamFrameInfoDirtyRects").getPointer(0);
+    private static final Pointer frameStatusKey = NativeLibrary.getInstance(screenCaptureKitPath)
+            .getGlobalVariableAddress("SCStreamFrameInfoStatus").getPointer(0);
+    static final int completeFrameStatus = 0;
 
     private static final AtomicReference<CompletableFuture<Pointer>> completion =
             new AtomicReference<>();
@@ -111,6 +114,11 @@ final class MacosDesktopCapture {
                 MacosDesktopCapture capture = capturesByOutput.get(self);
                 if (capture == null || !ofStream.equals(capture.stream.get()))
                     return;
+                int frameStatus = frameStatus(sampleBuffer);
+                if (frameStatus != completeFrameStatus) {
+                    logger.debug("Desktop capture dropped a frame of status " + frameStatus);
+                    return;
+                }
                 capture.replaceLatest(CoreFoundation.INSTANCE.CFRetain(pixelBuffer));
                 if (capture.watched)
                     capture.desktopChanges.add(capture.changedRectangles(sampleBuffer));
@@ -165,6 +173,18 @@ final class MacosDesktopCapture {
         finally {
             CoreFoundation.INSTANCE.CFRelease(pixelBuffer);
         }
+    }
+
+    /** Only a complete frame is a picture of the display. */
+    static int frameStatus(Pointer sampleBuffer) {
+        Pointer attachments =
+                CoreMedia.INSTANCE.CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, false);
+        Pointer frameStatusNumber = CoreFoundation.INSTANCE.CFDictionaryGetValue(
+                CoreFoundation.INSTANCE.CFArrayGetValueAtIndex(attachments, 0), frameStatusKey);
+        int[] frameStatus = new int[1];
+        CoreFoundation.INSTANCE.CFNumberGetValue(frameStatusNumber, CoreFoundation.intType,
+                frameStatus);
+        return frameStatus[0];
     }
 
     private void replaceLatest(Pointer pixelBuffer) {
