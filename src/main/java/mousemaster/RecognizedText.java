@@ -1987,43 +1987,78 @@ public class RecognizedText {
 
     /** A line of text for each row of the screen, with a tab between blocks side by side. */
     private static String rectangleText(List<List<TextCharacter>> rangeLines) {
+        List<TreeMap<Integer, List<TextCharacter>>> rows = rectangleRows(rangeLines);
+        Map<Integer, Integer> leftColumnByBlockColumnIndex = new HashMap<>();
+        for (TreeMap<Integer, List<TextCharacter>> row : rows)
+            row.forEach((blockColumnIndex, line) -> leftColumnByBlockColumnIndex.merge(
+                    blockColumnIndex, line.getFirst().firstColumn(), Math::min));
+        StringBuilder text = new StringBuilder();
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            TreeMap<Integer, List<TextCharacter>> row = rows.get(rowIndex);
+            if (rowIndex > 0)
+                text.append('\n');
+            for (int blockColumnIndex = 0; blockColumnIndex <= row.lastKey();
+                 blockColumnIndex++) {
+                if (blockColumnIndex > 0)
+                    text.append('\t');
+                if (!row.containsKey(blockColumnIndex))
+                    continue;
+                int leftColumn = leftColumnByBlockColumnIndex.get(blockColumnIndex);
+                text.append(columnText(row.get(blockColumnIndex), leftColumn, leftColumn).text());
+            }
+        }
+        return text.toString();
+    }
+
+    /** The lines of each row of the screen, by blockColumnIndex. */
+    private static List<TreeMap<Integer, List<TextCharacter>>> rectangleRows(
+            List<List<TextCharacter>> rangeLines) {
         List<List<TextCharacter>> sortedRangeLines = new ArrayList<>(rangeLines);
         sortedRangeLines.sort(Comparator.comparingInt(line -> line.getFirst().blockLeft()));
         List<RectangleLine> rectangleLines = new ArrayList<>();
-        List<Integer> leftColumns = new ArrayList<>();
+        int blockColumnIndex = -1;
         int right = Integer.MIN_VALUE;
         for (List<TextCharacter> line : sortedRangeLines) {
             if (line.getFirst().blockLeft() >= right)
-                leftColumns.add(Integer.MAX_VALUE);
-            int blockColumnIndex = leftColumns.size() - 1;
-            leftColumns.set(blockColumnIndex,
-                    Math.min(leftColumns.getLast(), line.getFirst().firstColumn()));
+                blockColumnIndex++;
             rectangleLines.add(new RectangleLine(line, blockColumnIndex));
             Rectangle lastCharacter = line.getLast().cell();
             right = Math.max(right, lastCharacter.x() + lastCharacter.width());
         }
         rectangleLines.sort(Comparator.comparingDouble(
                 line -> line.characters().getFirst().cell().center().y()));
-        List<TreeMap<Integer, String>> rows = new ArrayList<>();
+        List<TreeMap<Integer, List<TextCharacter>>> rows = new ArrayList<>();
         double rowCenterY = 0;
         for (RectangleLine line : rectangleLines) {
             Rectangle character = line.characters().getFirst().cell();
-            int blockColumnIndex = line.blockColumnIndex();
-            if (rows.isEmpty() || rows.getLast().containsKey(blockColumnIndex) ||
+            if (rows.isEmpty() || rows.getLast().containsKey(line.blockColumnIndex()) ||
                 character.center().y() - rowCenterY >
                 maxRowOffsetLineHeightPercent * character.height()) {
                 rows.add(new TreeMap<>());
                 rowCenterY = character.center().y();
             }
-            int leftColumn = leftColumns.get(blockColumnIndex);
-            rows.getLast().put(blockColumnIndex,
-                    columnText(line.characters(), leftColumn, leftColumn).text());
+            rows.getLast().put(line.blockColumnIndex(), line.characters());
         }
-        return rows.stream()
-                   .map(row -> IntStream.rangeClosed(0, row.lastKey())
-                                        .mapToObj(index -> row.getOrDefault(index, ""))
-                                        .collect(Collectors.joining("\t")))
-                   .collect(Collectors.joining("\n"));
+        return rows;
+    }
+
+    public record RangeSize(int lineCount, int columnCount) {
+    }
+
+    /** Blocks side by side add their columns. */
+    public static RangeSize rangeSize(List<List<TextCharacter>> rangeLines,
+                                      boolean rangeRectangleEnabled) {
+        List<TreeMap<Integer, List<TextCharacter>>> rows = rectangleRows(rangeLines);
+        Map<Integer, List<TextCharacter>> charactersByBlockColumnIndex = new HashMap<>();
+        for (TreeMap<Integer, List<TextCharacter>> row : rows)
+            row.forEach((blockColumnIndex, line) -> charactersByBlockColumnIndex.computeIfAbsent(
+                    blockColumnIndex, index -> new ArrayList<>()).addAll(line));
+        int columnCount = 0;
+        for (List<TextCharacter> characters : charactersByBlockColumnIndex.values())
+            columnCount +=
+                    characters.stream().mapToInt(TextCharacter::lastColumn).max().getAsInt() -
+                    characters.stream().mapToInt(TextCharacter::firstColumn).min().getAsInt() + 1;
+        return new RangeSize(rangeRectangleEnabled ? rows.size() : rangeLines.size(), columnCount);
     }
 
     public RecognizedText textIn(Rectangle area) {

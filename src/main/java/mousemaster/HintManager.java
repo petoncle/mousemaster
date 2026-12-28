@@ -3404,14 +3404,14 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     public String rangeSize() {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
-        List<TextCharacter> characters = hintMeshConfiguration.rangeEnabled() ?
-                rangeCharacters() : List.of();
-        if (characters.isEmpty())
+        List<List<TextCharacter>> rangeLines = hintMeshConfiguration.rangeEnabled() ?
+                rangeLines() : List.of();
+        if (rangeLines.isEmpty())
             return "";
-        long lineCount = characters.stream().mapToInt(TextCharacter::lineIndex).distinct().count();
-        int columnCount =
-                characters.stream().mapToInt(TextCharacter::lastColumn).max().getAsInt() -
-                characters.stream().mapToInt(TextCharacter::firstColumn).min().getAsInt() + 1;
+        RecognizedText.RangeSize rangeSize = RecognizedText.rangeSize(rangeLines,
+                hintMeshConfiguration.rangeRectangleEnabled());
+        int lineCount = rangeSize.lineCount();
+        int columnCount = rangeSize.columnCount();
         String lineCountText = lineCount + (lineCount == 1 ? " line" : " lines");
         if (hintMeshConfiguration.rangeRectangleEnabled())
             return lineCountText + ", " + columnCount +

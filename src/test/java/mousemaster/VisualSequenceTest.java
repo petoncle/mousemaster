@@ -55,6 +55,24 @@ class VisualSequenceTest {
         assertEquals("<table cellpadding=3><tr><td>5i</table>", statusText(harness));
     }
 
+    /** The rectangle has 5 columns of the first block and 4 of the second. */
+    @Test
+    void theStatusShowsTheRowsOfARectangleOfTwoBlocks() throws IOException {
+        MousemasterHarness harness = openTwo("+leftctrl v -leftctrl $ l e j");
+        assertEquals("<table cellpadding=3><tr><td>2 lines, 9 columns</table>",
+                statusText(harness));
+    }
+
+    @Test
+    void theStatusCountsTheLinesThatAScrollMovedOutOfTheWindow() throws IOException {
+        MousemasterHarness harness = openPage(4, 5);
+        harness.keys("v +leftctrl d -leftctrl wait-600 +leftctrl d -leftctrl wait-600");
+        String status = statusText(harness);
+        harness.keys("y");
+        assertEquals("<table cellpadding=3><tr><td>" +
+                     harness.clipboardText().lines().count() + " lines</table>", status);
+    }
+
     @Test
     void vAndTwoLsSelectThreeCharacters() throws IOException {
         MousemasterHarness harness = open(0, 4);
@@ -321,13 +339,17 @@ class VisualSequenceTest {
     }
 
     private static String copiedFromTwo(String keys) throws IOException {
+        return openTwo(keys).clipboardText();
+    }
+
+    private static MousemasterHarness openTwo(String keys) throws IOException {
         MousemasterHarness harness = new MousemasterHarness(
                 Path.of("src/test/resources/vim-only.properties"), List.of(
                 MousemasterHarness.block(0, 0, "one", "two", "three"),
                 MousemasterHarness.block(300, 0, "red", "green", "blue")));
         harness.moveMouse(5, 30);
         harness.keys("+leftctrl +leftshift v -leftshift -leftctrl wait-200 " + keys);
-        return harness.clipboardText();
+        return harness;
     }
 
     @Test
