@@ -464,6 +464,21 @@ class EditSequenceTest {
         assertEquals(middle(0, 10), harness.target());
     }
 
+    /** The target starts below the text, as after a switch from a window with more text. */
+    @Test
+    void anEditClicksTheMiddleOfTheLineNearestToTheTarget() throws IOException {
+        for (String clipboardText : List.of("xy", "new line\n"))
+            for (String keys : List.of("i", "a", "o", "p", "+leftshift i -leftshift",
+                    "+leftshift a -leftshift", "+leftshift o -leftshift",
+                    "+leftshift p -leftshift", colon + " s / o / 0 enter",
+                    colon + " " + percent + " y enter", colon + " p u t enter")) {
+                MousemasterHarness harness = open(lines, 9, 4);
+                harness.setClipboardText(clipboardText);
+                harness.keys(keys + " wait-1000");
+                assertEquals(middle(1, 4).y(), harness.mouse().y(), keys);
+            }
+    }
+
     /** Below the last line too. */
     @Test
     void pPutsLinesBelowTheLineOfTheCursor() throws IOException {
