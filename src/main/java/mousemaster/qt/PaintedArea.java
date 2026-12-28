@@ -3,6 +3,7 @@ package mousemaster.qt;
 import io.qt.gui.QColor;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPixmap;
+import mousemaster.Offset;
 import mousemaster.Rectangle;
 
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ public class PaintedArea {
     private final List<PaintedArea> children = new ArrayList<>();
     Rectangle geometry = new Rectangle(0, 0, 0, 0);
     private boolean hidden = true;
+    Offset childrenOffset = new Offset(0, 0);
 
     public PaintedArea(PaintedArea parent) {
         setParent(parent);
@@ -31,13 +33,16 @@ public class PaintedArea {
         for (PaintedArea child : children) {
             if (child.hidden)
                 continue;
-            Rectangle childDirty = dirty.intersection(child.geometry);
+            int childX = childrenOffset.x() + child.x();
+            int childY = childrenOffset.y() + child.y();
+            Rectangle childDirty = dirty.intersection(
+                    new Rectangle(childX, childY, child.width(), child.height()));
             if (childDirty.isEmpty())
                 continue;
             painter.save();
-            painter.translate(child.x(), child.y());
-            child.paintWithChildren(painter, new Rectangle(childDirty.x() - child.x(),
-                    childDirty.y() - child.y(), childDirty.width(), childDirty.height()));
+            painter.translate(childX, childY);
+            child.paintWithChildren(painter, new Rectangle(childDirty.x() - childX,
+                    childDirty.y() - childY, childDirty.width(), childDirty.height()));
             painter.restore();
         }
     }
@@ -144,6 +149,12 @@ public class PaintedArea {
         update();
     }
 
+    public void setChildrenOffset(Offset childrenOffset) {
+        children.forEach(PaintedArea::update);
+        this.childrenOffset = childrenOffset;
+        children.forEach(PaintedArea::update);
+    }
+
     public final void update() {
         update(bounds());
     }
@@ -154,7 +165,8 @@ public class PaintedArea {
             return;
         Rectangle visible = dirty.intersection(bounds());
         if (!visible.isEmpty())
-            parent.update(new Rectangle(x() + visible.x(), y() + visible.y(), visible.width(),
+            parent.update(new Rectangle(parent.childrenOffset.x() + x() + visible.x(),
+                    parent.childrenOffset.y() + y() + visible.y(), visible.width(),
                     visible.height()));
     }
 

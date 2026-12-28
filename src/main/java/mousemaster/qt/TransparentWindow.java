@@ -17,6 +17,7 @@ import io.qt.gui.QRegion;
 import io.qt.gui.QScreen;
 import io.qt.gui.QSurfaceFormat;
 import io.qt.gui.QWindow;
+import mousemaster.Offset;
 import mousemaster.Os;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
@@ -200,15 +201,39 @@ public class TransparentWindow extends PaintedArea {
             radius == backgroundRadius && Objects.equals(borderColor, backgroundBorderColor) &&
             borderThickness == backgroundBorderThickness)
             return;
-        if (this.backgroundRectangle != null)
-            update(this.backgroundRectangle);
-        if (rectangle != null)
-            update(rectangle);
+        updateBackground();
         this.backgroundColor = color;
         this.backgroundRectangle = rectangle;
         this.backgroundRadius = radius;
         this.backgroundBorderColor = borderColor;
         this.backgroundBorderThickness = borderThickness;
+        updateBackground();
+    }
+
+    @Override
+    public void setChildrenOffset(Offset childrenOffset) {
+        if (!backgroundCoversWindow())
+            updateBackground();
+        super.setChildrenOffset(childrenOffset);
+        if (!backgroundCoversWindow())
+            updateBackground();
+    }
+
+    private void updateBackground() {
+        if (backgroundRectangle == null)
+            return;
+        Offset backgroundOffset = backgroundOffset();
+        update(new Rectangle(backgroundOffset.x() + backgroundRectangle.x(),
+                backgroundOffset.y() + backgroundRectangle.y(), backgroundRectangle.width(),
+                backgroundRectangle.height()));
+    }
+
+    private Offset backgroundOffset() {
+        return backgroundCoversWindow() ? new Offset(0, 0) : childrenOffset;
+    }
+
+    private boolean backgroundCoversWindow() {
+        return bounds().equals(backgroundRectangle);
     }
 
     /** Inside the edge of the background, so that a background the size of the screen shows all
@@ -352,9 +377,12 @@ public class TransparentWindow extends PaintedArea {
 
     @Override
     protected void paint(QPainter painter, Rectangle dirty) {
-        if (backgroundRectangle != null)
-            paintBackground(painter, backgroundColor, backgroundRectangle, backgroundRadius,
-                    backgroundBorderColor, backgroundBorderThickness);
+        if (backgroundRectangle == null)
+            return;
+        Offset backgroundOffset = backgroundOffset();
+        painter.translate(backgroundOffset.x(), backgroundOffset.y());
+        paintBackground(painter, backgroundColor, backgroundRectangle, backgroundRadius,
+                backgroundBorderColor, backgroundBorderThickness);
     }
 
     public static void paintBackground(QPainter painter, QBrush color, Rectangle rectangle,

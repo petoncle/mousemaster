@@ -96,6 +96,8 @@ public final class HintMeshRenderer {
     private boolean fadeIn;
     private final Map<TransparentWindow, TransitionedRectangle> transitionedCropByWindow =
             new HashMap<>();
+    private final Map<TransparentWindow, TransitionedOffset> transitionedOffsetByWindow =
+            new HashMap<>();
     private HintMesh currentHintMesh;
     private FadeAnimator hintMeshFadeAnimator;
     /** Creates a styled native window. */
@@ -221,6 +223,8 @@ public final class HintMeshRenderer {
 
     public boolean transitionAnimating() {
         return !containerCropByWindow.isEmpty() ||
+               transitionedOffsetByWindow.values().stream()
+                                         .anyMatch(TransitionedOffset::transitioning) ||
                borderMorphByWindow.values().stream().anyMatch(morph ->
                        morph.transitionedBoxes.stream()
                                               .anyMatch(TransitionedRectangle::transitioning)) ||
@@ -243,6 +247,12 @@ public final class HintMeshRenderer {
         }
         for (BorderMorph morph : borderMorphByWindow.values())
             updateBorderMorph(morph, frameDelta);
+        transitionedOffsetByWindow.forEach((window, transitionedOffset) -> {
+            if (!transitionedOffset.transitioning())
+                return;
+            transitionedOffset.update(frameDelta);
+            window.setChildrenOffset(transitionedOffset.offset());
+        });
         if (hintMeshFadeAnimator != null)
             hintMeshFadeAnimator.update(frameDelta);
         frameDelta = 0;
@@ -633,6 +643,7 @@ public final class HintMeshRenderer {
         boolean showedNothing = window.showsNothing();
         containerCropByWindow.remove(window);
         transitionedCropByWindow.remove(window);
+        clearOffset(window);
         BorderMorph lineMorph = borderMorphByWindow.remove(window);
         if (lineMorph != null)
             stopBorderMorph(lineMorph);
@@ -1008,7 +1019,7 @@ public final class HintMeshRenderer {
             showBackground(window, backgroundColor, backgroundRectangle, backgroundRadius,
                     backgroundBorderColor, backgroundBorderThickness);
             transitionHintContainers(animateTransition, oldContainer, newContainer,
-                    window, hintMeshWindow, style.transition());
+                    pixmapsAndPosition.boxes(), window, hintMeshWindow, style.transition());
             showInLayeredWindow(window, null);
             if (pixmapsAndPosition.boxes() != null)
                 morphBorders(window, hintMeshWindow, pixmapContainer, pixmapsAndPosition.boxes(),
@@ -1060,7 +1071,7 @@ public final class HintMeshRenderer {
                                 container.inLayeredWindow ? null : backgroundRectangle,
                                 backgroundRadius, backgroundBorderColor, backgroundBorderThickness);
                         transitionHintContainers(animateTransition,
-                                oldContainer, newContainer,
+                                oldContainer, newContainer, boxes,
                                 window, hintMeshWindow, style.transition());
                         showInLayeredWindow(window, container);
                         // Non-grid hints draw their own borders and only need the window shown.
@@ -1131,11 +1142,26 @@ public final class HintMeshRenderer {
 
     private void transitionHintContainers(boolean animateTransition, HintContainer oldContainer,
                                                  ClearBackgroundContainer newContainer,
+                                                 List<HintBox> newBoxes,
                                                  TransparentWindow window,
                                                  HintMeshWindow hintMeshWindow,
                                                  Transition transition) {
         if (!newContainer.inLayeredWindow)
             WindowBackingStore.reserve(window);
+        boolean animateOffset = animateTransition && gridSizeUnchanged(window, newBoxes);
+        boolean animateCrop = animateTransition && !animateOffset;
+        if (!animateTransition)
+            clearOffset(window);
+        if (animateOffset) {
+            HintBox oldBox = borderMorphByWindow.get(window).layer.boxes.getFirst();
+            HintBox newBox = newBoxes.getFirst();
+            TransitionedOffset transitionedOffset = transitionedOffsetByWindow.computeIfAbsent(
+                    window, key -> new TransitionedOffset());
+            transitionedOffset.transitionFrom(transition, new Offset(
+                    (int) Math.round(oldBox.x - newContainer.x() - newBox.x),
+                    (int) Math.round(oldBox.y - newContainer.y() - newBox.y)));
+            window.setChildrenOffset(transitionedOffset.offset());
+        }
         // TODO Should use .geometry() instead of .bounds() which is relative to the container
         //  itself, where geometry() is relative to the parent.
         if (oldContainer != null) {
@@ -1151,7 +1177,7 @@ public final class HintMeshRenderer {
             boolean continueCropIntoNew = containersEqual
                                           && (oldVisible.width() < oldBounds.width()
                                               || oldVisible.height() < oldBounds.height());
-            if (animateTransition && oldContainsNew && !continueCropIntoNew) {
+            if (animateCrop && oldContainsNew && !continueCropIntoNew) {
                 // Shrink old container until it reaches the position and size of new.
                 oldContainer.setParent(window);
                 oldContainer.show();
@@ -1174,7 +1200,7 @@ public final class HintMeshRenderer {
                     startContainerCrop(window, oldContainer, true, transition);
                 }
             }
-            else if (animateTransition && (newContainsOld || continueCropIntoNew)) {
+            else if (animateCrop && (newContainsOld || continueCropIntoNew)) {
                 // Initially show new container with the position and size of old.
                 // Then grow new container until it reaches its final position and size.
                 newContainer.show();
@@ -1198,6 +1224,23 @@ public final class HintMeshRenderer {
             showInHintMeshWindow(newContainer);
         }
         window.show();
+    }
+
+    private boolean gridSizeUnchanged(TransparentWindow window, List<HintBox> newBoxes) {
+        BorderMorph morph = borderMorphByWindow.get(window);
+        if (newBoxes == null || morph == null || morph.layer == null ||
+            transitionedCropByWindow.containsKey(window))
+            return false;
+        Hint oldHint = morph.layer.boxes.getFirst().hint;
+        Hint newHint = newBoxes.getFirst().hint;
+        return morph.layer.boxes.size() == newBoxes.size() &&
+               oldHint.cellWidth() == newHint.cellWidth() &&
+               oldHint.cellHeight() == newHint.cellHeight();
+    }
+
+    private void clearOffset(TransparentWindow window) {
+        transitionedOffsetByWindow.remove(window);
+        window.setChildrenOffset(new Offset(0, 0));
     }
 
     /** A container that the layered window draws whole stays hidden: showing it even for a moment
@@ -1225,8 +1268,9 @@ public final class HintMeshRenderer {
                 new ContainerCrop(container, shrinking, new ArrayList<>(), new ArrayList<>()));
     }
 
-    /** Draws the new grid's borders on a live layer above the cropped content. If the boxes map to the
-     *  old grid's and move, it morphs them there; otherwise it clips the layer in lockstep with the crop. */
+    /** Draws the new grid's borders on a live layer above the cropped content. If the boxes map to
+     *  those of a grid of another size, it morphs them there. Otherwise it clips the layer in
+     *  lockstep with the crop. */
     private void morphBorders(TransparentWindow window, HintMeshWindow hintMeshWindow,
                             HintContainer contentContainer,
                             List<HintBox> newBoxes, List<Rectangle> enclosingInk,
@@ -1239,10 +1283,11 @@ public final class HintMeshRenderer {
             return;
         }
         int originX = contentContainer.x(), originY = contentContainer.y();
+        boolean animateMorph = animateTransition && !gridSizeUnchanged(window, newBoxes);
         List<HintBox> oldBoxes =
-                animateTransition && morph.layer != null ? morph.layer.boxes : List.of();
+                animateMorph && morph.layer != null ? morph.layer.boxes : List.of();
         Map<List<Key>, TransitionedRectangle> oldTransitionedBoxByKeySequence =
-                animateTransition ? morph.transitionedBoxByKeySequence : Map.of();
+                animateMorph ? morph.transitionedBoxByKeySequence : Map.of();
         int boxCount = newBoxes.size();
         // In the window's pixels: a box can start on half a point.
         double qtScaleFactor = newBoxes.getFirst().qtScaleFactor;
