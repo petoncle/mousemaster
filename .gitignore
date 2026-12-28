@@ -44,3 +44,6 @@ src/test/resources/vision/language-*
 ### Screens of real websites and apps, written by CaptureWebsiteCorpus and CaptureAppCorpus ###
 src/test/resources/vision/heldout-*
 src/test/resources/vision/development-*
+
+### Python ###
+__pycache__/

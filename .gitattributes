@@ -1,3 +1,5 @@
 *.sh text eol=lf
+# WSL and the virtual machines read them from a Windows checkout.
+/linux/** text eol=lf
 # git apply and the macOS and Linux builds read them.
 /qt/* text eol=lf
