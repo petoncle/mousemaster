@@ -33,19 +33,19 @@
 ## Demo
 
 ### Hint grid
-https://github.com/user-attachments/assets/cfba2c70-7edd-44bf-b63e-ded1613368da
+https://github.com/user-attachments/assets/c54ec2fc-e8b3-4617-9968-f60f7967f2db
 
 ### UI hints
 https://github.com/user-attachments/assets/ec6c7d45-da1e-43d1-82ba-76cef25dad6f
+
+### Vim mode
+https://github.com/user-attachments/assets/02415326-afbf-4822-a16f-72cc660652b3
 
 ### Recursive hint grid
 https://github.com/user-attachments/assets/9140b3be-6109-4a90-a842-0a22c7e0e562
 
 ### Recursive grid
-https://github.com/user-attachments/assets/b395505e-9a06-4ec8-b361-81323c7b3fb4
-
-### Continuous mouse movement
-https://github.com/user-attachments/assets/7300bf36-6a02-4615-b068-30c38571fc24
+https://github.com/user-attachments/assets/1ab2164b-e41f-418a-a5b5-46a5f51f0806
 
 ## Overlay styling
 
