@@ -9,6 +9,7 @@ import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Console;
 
 import mousemaster.platform.KeyboardController;
+import mousemaster.platform.OnnxTextRecognizerLibrary;
 import mousemaster.platform.Overlay;
 import mousemaster.Vision;
 import mousemaster.platform.UiAutomation;
@@ -35,7 +36,9 @@ public class WindowsPlatform implements Platform {
     private final WindowsMouseController mouse = new WindowsMouseController(this::mousePositionSet);
     private final WindowsOverlay overlay = new WindowsOverlay(mouse);
     private final UiAutomation uiAutomation = new WindowsUiAutomation();
-    private final Vision vision = new Vision(overlay, WindowsOnnxTextRecognizer::textRecognizer);
+    private final Vision vision = new Vision(overlay,
+            () -> OnnxTextRecognizerLibrary.textRecognizer(
+                    MousemasterApplication.extractPath("onnx-text-recognizer.dll")));
     private final ActiveAppFinder activeAppFinder = new WindowsActiveAppFinder();
     private final Console console = new WindowsConsole();
     private final Clock clock = new MonotonicClock();

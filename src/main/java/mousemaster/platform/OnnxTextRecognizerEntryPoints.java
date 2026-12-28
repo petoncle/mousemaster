@@ -36,13 +36,12 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The entry points of OnnxTextRecognizer in a shared library built for x86-64-v3, for
- * WindowsOnnxTextRecognizer. A model loads from a resource at its first use: the library asks for
- * the resource with the function that set_resource_request gives, which gives its bytes with
- * add_resource on the thread of the request.
- * read_blocks gives a result, which copy_result copies: 1 then its output, or 0 then the stack
- * trace of its exception. The result holds the stack trace because an exception cannot leave the
- * library. A full collection runs on another thread after each result: the caller does not wait
- * for it.
+ * OnnxTextRecognizerLibrary. A model loads from a resource at its first use. The library then calls
+ * the function of set_resource_request with the path of the resource. That function gives the bytes
+ * with add_resource, on the same thread. read_blocks gives a result, which copy_result copies: 1
+ * then its output, or 0 then the stack trace of its exception. The result holds the stack trace
+ * because an exception cannot leave the library. A full collection runs on another thread after
+ * each result. The caller does not wait for it.
  */
 public class OnnxTextRecognizerEntryPoints {
 

@@ -1,4 +1,4 @@
-package mousemaster.platform.windows;
+package mousemaster.platform;
 
 import com.sun.jna.Callback;
 import com.sun.jna.Native;
@@ -9,10 +9,6 @@ import mousemaster.MousemasterApplication;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
-import mousemaster.platform.DesktopCapture;
-import mousemaster.platform.OnnxModel;
-import mousemaster.platform.OnnxTextRecognizer;
-import mousemaster.platform.TextRecognizer;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -21,6 +17,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,30 +25,29 @@ import java.util.Locale;
 /**
  * Reads text with OnnxTextRecognizer in its library built for x86-64-v3,
  * OnnxTextRecognizerEntryPoints. An executable built for any x86-64 processor reads text there.
- * When the isolate of the library does not start (no x86-64-v3), textRecognizer gives an
- * OnnxTextRecognizer in the process. The launcher of the executable has unpacked the library.
+ * On a processor without x86-64-v3, the isolate of the library does not start. textRecognizer then
+ * gives an OnnxTextRecognizer in the process.
  */
-public class WindowsOnnxTextRecognizer implements TextRecognizer {
+public class OnnxTextRecognizerLibrary implements TextRecognizer {
 
-    private final OnnxTextRecognizerDll dll;
+    private final EntryPoints entryPoints;
     private final Pointer isolate;
     /** A field: JNA frees the native function of a collected callback. */
     private final ResourceRequest resourceRequest = this::addResource;
 
-    public static TextRecognizer textRecognizer() {
+    public static TextRecognizer textRecognizer(Path libraryPath) {
         if (!OnnxModel.vectorApiCompiled) {
-            OnnxTextRecognizerDll dll = Native.load(
-                    MousemasterApplication.extractPath("onnx-text-recognizer.dll").toString(),
-                    OnnxTextRecognizerDll.class);
+            EntryPoints entryPoints = Native.load(libraryPath.toString(), EntryPoints.class);
             PointerByReference isolate = new PointerByReference();
             PointerByReference thread = new PointerByReference();
-            if (dll.graal_create_isolate(null, isolate, thread) == 0)
-                return new WindowsOnnxTextRecognizer(dll, isolate.getValue(), thread.getValue());
+            if (entryPoints.graal_create_isolate(null, isolate, thread) == 0)
+                return new OnnxTextRecognizerLibrary(entryPoints, isolate.getValue(),
+                        thread.getValue());
         }
         return new OnnxTextRecognizer(MousemasterApplication::resourceStream);
     }
 
-    interface OnnxTextRecognizerDll extends com.sun.jna.Library {
+    interface EntryPoints extends com.sun.jna.Library {
 
         int graal_create_isolate(Pointer parameters, PointerByReference isolate,
                                  PointerByReference thread);
@@ -74,17 +70,17 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
         void callback(Pointer thread, String resourcePath);
     }
 
-    private WindowsOnnxTextRecognizer(OnnxTextRecognizerDll dll, Pointer isolate,
+    private OnnxTextRecognizerLibrary(EntryPoints entryPoints, Pointer isolate,
                                       Pointer thread) {
-        this.dll = dll;
+        this.entryPoints = entryPoints;
         this.isolate = isolate;
-        dll.set_resource_request(thread, resourceRequest);
+        entryPoints.set_resource_request(thread, resourceRequest);
     }
 
     private void addResource(Pointer thread, String resourcePath) {
         try (InputStream stream = MousemasterApplication.resourceStream(resourcePath)) {
             byte[] resource = stream.readAllBytes();
-            dll.add_resource(thread, resourcePath, resource, resource.length);
+            entryPoints.add_resource(thread, resourcePath, resource, resource.length);
         }
         catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -95,7 +91,7 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
     public RecognizedText recognize(List<DesktopCapture> captures, Locale language,
                                     OcrEngine engine) {
         PointerByReference thread = new PointerByReference();
-        dll.graal_attach_thread(isolate, thread);
+        entryPoints.graal_attach_thread(isolate, thread);
         int capturesLength = Integer.BYTES;
         for (DesktopCapture capture : captures)
             capturesLength += 7 * Integer.BYTES + capture.scaledRgb().length;
@@ -106,9 +102,9 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
                   .putInt(capture.scaledWidth()).putInt(capture.scaledHeight())
                   .putInt(capture.scaledRgb().length).put(capture.scaledRgb());
         int[] resultLength = new int[1];
-        Pointer result = dll.read_blocks(thread.getValue(), buffer.array(), capturesLength,
-                language == null ? null : language.toLanguageTag(), engine.ordinal(),
-                resultLength);
+        Pointer result = entryPoints.read_blocks(thread.getValue(), buffer.array(),
+                capturesLength, language == null ? null : language.toLanguageTag(),
+                engine.ordinal(), resultLength);
         try (DataInputStream input = copyOutput(thread.getValue(), result, resultLength[0])) {
             List<TextBlock> blocks = new ArrayList<>();
             for (int blockCount = input.readInt(); blocks.size() < blockCount; ) {
@@ -141,7 +137,7 @@ public class WindowsOnnxTextRecognizer implements TextRecognizer {
      *  trace of the library. */
     private DataInputStream copyOutput(Pointer thread, Pointer result, int resultLength) {
         byte[] bytes = new byte[resultLength];
-        dll.copy_result(thread, result, bytes);
+        entryPoints.copy_result(thread, result, bytes);
         if (bytes[0] == 0)
             throw new IllegalStateException(
                     new String(bytes, 1, resultLength - 1, StandardCharsets.UTF_8));

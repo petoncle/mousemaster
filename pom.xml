@@ -37,7 +37,7 @@
         <qtjambi.version>6.8.2</qtjambi.version>
         <xz.version>1.9</xz.version>
         <argLine/>
-        <skipWindowsExecutable>true</skipWindowsExecutable>
+        <skipNativeImage>true</skipNativeImage>
     </properties>
     <dependencies>
         <dependency>
@@ -199,7 +199,7 @@
                                     </environmentVariables>
                                 </configuration>
                             </execution>
-                            <!-- The library of WindowsOnnxTextRecognizer. The configuration in
+                            <!-- The library of OnnxTextRecognizerLibrary. The configuration in
                             the classes is for the executable, so the library leaves it out. The
                             paths of the configuration files have backslashes on Windows, and the
                             Java launcher expands a star: the patterns use dots and pluses. The
@@ -212,7 +212,7 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <skip>${skipWindowsExecutable}</skip>
+                                    <skip>${skipNativeImage}</skip>
                                     <executable>${java.home}/bin/native-image.cmd</executable>
                                     <arguments>
                                         <argument>--shared</argument>
@@ -245,7 +245,7 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <skip>${skipWindowsExecutable}</skip>
+                                    <skip>${skipNativeImage}</skip>
                                     <executable>powershell</executable>
                                     <arguments>
                                         <argument>-NoProfile</argument>
@@ -267,7 +267,7 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <skip>${skipWindowsExecutable}</skip>
+                                    <skip>${skipNativeImage}</skip>
                                     <executable>powershell</executable>
                                     <arguments>
                                         <argument>-NoProfile</argument>
@@ -331,7 +331,7 @@
         <profile>
             <id>native</id>
             <properties>
-                <skipWindowsExecutable>false</skipWindowsExecutable>
+                <skipNativeImage>false</skipNativeImage>
             </properties>
             <build>
                 <plugins>

@@ -7616,7 +7616,7 @@
       ]
     },
     {
-      "type": "mousemaster.platform.windows.WindowsOnnxTextRecognizer$ResourceRequest",
+      "type": "mousemaster.platform.OnnxTextRecognizerLibrary$ResourceRequest",
       "methods": [
         {
           "name": "callback",
@@ -8118,7 +8118,7 @@
     {
       "type": {
         "proxy": [
-          "mousemaster.platform.windows.WindowsOnnxTextRecognizer$OnnxTextRecognizerDll"
+          "mousemaster.platform.OnnxTextRecognizerLibrary$EntryPoints"
         ]
       }
     },
