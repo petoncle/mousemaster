@@ -1,8 +1,12 @@
 package mousemaster.platform;
 
+/** On macOS and Linux, the terminal belongs to another app. */
 public interface Console {
 
-    void show();
+    default void show() {
+    }
 
-    void hide();
+    default void hide() {
+    }
+
 }

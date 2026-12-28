@@ -31,7 +31,7 @@ public class QtManager {
     public static void initialize() throws IOException {
         if (initialized)
             return;
-        if (!Os.macos) {
+        if (Os.windows) {
             File extractDirectory = createExtractDirectory(
                     MousemasterApplication.tempDirectory);
             if (!MousemasterApplication.librariesUnpacked)
@@ -54,6 +54,9 @@ public class QtManager {
         // Just to trigger the static initializer which loads DLLs.
         QtUtilities.jambiDeploymentDir();
         QtUtilities.putenv("QT_ENABLE_HIGHDPI_SCALING", "0"); // Only works on Windows?
+        // Otherwise the scale that a user sets for all Qt apps changes the size of our images.
+        QtUtilities.putenv("QT_SCALE_FACTOR", "1");
+        QtUtilities.putenv("QT_SCREEN_SCALE_FACTORS", "");
         // Qt's raster engine caches glyph masks only below this size and otherwise falls back to
         // filling a path per glyph, ~50x slower. The default 64 is reached by a 16pt font at 300%
         // scaling, well within what a hint mesh uses.
@@ -61,9 +64,10 @@ public class QtManager {
         // Otherwise Qt activates mousemaster when it starts, and the terminal loses the keyboard.
         QtUtilities.putenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
         logger.trace("High DPI scale factor rounding policy is " + QGuiApplication.highDpiScaleFactorRoundingPolicy());
-        // Default font engine on Windows is directwrite. Antialiasing seems better with gdi.
-        QGuiApplication.initialize(Os.macos ? new String[] {} :
-                new String[] { "-platform", "windows:fontengine=gdi" });
+        // Default font engine on Windows is directwrite. Antialiasing seems better with gdi. On
+        // Linux, Qt only paints: WindowSurface puts the windows on the desktop.
+        QGuiApplication.initialize(Os.macos ? new String[] {} : new String[] { "-platform",
+                Os.windows ? "windows:fontengine=gdi" : "offscreen" });
         initialized = true;
     }
 

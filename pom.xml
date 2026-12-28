@@ -21,7 +21,8 @@
     ./mvnw -Pnative -Dagent package -DskipTests
     ./macos/build-app.sh
     The first build on a computer also builds Qt. On Windows it needs Visual Studio with its C++
-    tools, and on macOS the Xcode command line tools, cmake and ninja.
+    tools, and on macOS the Xcode command line tools, cmake and ninja. The first lines of
+    linux/qt/build.sh tell what it needs on Linux.
     Outside a git checkout, add -Dmaven.gitcommitid.skip=true to both builds.
     macos/build-libdriverkit.sh rebuilds the committed Karabiner shim, which rarely changes.
     -->
@@ -281,6 +282,102 @@
                                         <argument>${imageName}</argument>
                                         <argument>-xzJar</argument>
                                         <argument>${settings.localRepository}/org/tukaani/xz/${xz.version}/xz-${xz.version}.jar</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>linux</id>
+            <activation>
+                <os>
+                    <name>linux</name>
+                </os>
+            </activation>
+            <properties>
+                <mainClass>mousemaster.platform.linux.LinuxMain</mainClass>
+                <platformResources>src/main/resources-linux</platformResources>
+                <argLine>-Djava.library.path=${project.build.directory}/qt --enable-native-access=ALL-UNNAMED</argLine>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <!-- For a processor without AVX2, as on Windows. -->
+                            <buildArgs>
+                                <buildArg>-march=compatibility</buildArg>
+                            </buildArgs>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>copy-qt-libraries</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>bash</executable>
+                                    <arguments>
+                                        <argument>${project.basedir}/linux/qt/copy-libraries.sh</argument>
+                                    </arguments>
+                                    <environmentVariables>
+                                        <JAVA_HOME>${java.home}</JAVA_HOME>
+                                    </environmentVariables>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- The library of OnnxTextRecognizerLibrary, see the windows profile. -->
+            <id>linux-x86-64</id>
+            <activation>
+                <os>
+                    <name>linux</name>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>build-onnx-text-recognizer-library</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipNativeImage}</skip>
+                                    <executable>${java.home}/bin/native-image</executable>
+                                    <arguments>
+                                        <argument>--shared</argument>
+                                        <argument>-march=x86-64-v3</argument>
+                                        <argument>--link-at-build-time</argument>
+                                        <argument>--initialize-at-build-time=mousemaster.Os</argument>
+                                        <argument>--pgo=${project.basedir}/windows/pgo/onnx-text-recognizer.iprof.gz</argument>
+                                        <argument>--add-modules</argument>
+                                        <argument>jdk.incubator.vector</argument>
+                                        <argument>--exclude-config</argument>
+                                        <argument>.+classes</argument>
+                                        <argument>META-INF.native-image..+</argument>
+                                        <argument>-cp</argument>
+                                        <argument>${project.build.outputDirectory}</argument>
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/onnx-text-recognizer</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

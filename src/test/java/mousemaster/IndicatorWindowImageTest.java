@@ -59,6 +59,10 @@ class IndicatorWindowImageTest {
                 GradientColor.parse(hexColor));
     }
 
+    private static String proportionalFontName() {
+        return Os.windows ? "Segoe UI" : Os.macos ? "Helvetica Neue" : "Sans Serif";
+    }
+
     private static WindowImage render(IndicatorRenderer renderer,
                                       IndicatorConfiguration indicator,
                                       Map<String, LayerAnchor> layerAnchorByLayerName,
@@ -244,9 +248,12 @@ class IndicatorWindowImageTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         String redCaret = "idle-mode.indicator.text-style-sheet=#caret { color: #FF0000; }";
         String caretWidth = "idle-mode.indicator.text-caret-width=2";
-        int[] afterM = redRowCounts(renderText(markedFieldText("mo", 1), redCaret, caretWidth));
-        int[] afterI = redRowCounts(renderText(markedFieldText("io", 1), redCaret, caretWidth));
-        int[] noLine = redRowCounts(renderText(markedFieldText("mo", 1), redCaret));
+        String font = "idle-mode.indicator.font-name=" + proportionalFontName();
+        int[] afterM =
+                redRowCounts(renderText(markedFieldText("mo", 1), redCaret, caretWidth, font));
+        int[] afterI =
+                redRowCounts(renderText(markedFieldText("io", 1), redCaret, caretWidth, font));
+        int[] noLine = redRowCounts(renderText(markedFieldText("mo", 1), redCaret, font));
         assertTrue(Arrays.stream(afterM).max().getAsInt() >
                    Arrays.stream(noLine).max().getAsInt());
         assertTrue(tallestColumn(afterM) > tallestColumn(afterI));
@@ -761,6 +768,8 @@ class IndicatorWindowImageTest {
         int[] inkWidths = new int[2];
         for (int boldIndex = 0; boldIndex < 2; boldIndex++) {
             IndicatorConfiguration indicator = indicator("idle-mode.indicator.shape=rectangle",
+                    "idle-mode.indicator.font-name=" + proportionalFontName(),
+                    "idle-mode.indicator.font-size=20",
                     "idle-mode.indicator.text-style-sheet=td { color: #0000FF } " +
                     ".target { background-color: #FF0000; " +
                     (boldIndex == 0 ? "" : "font-weight: bold; ") + "}",
@@ -1233,7 +1242,7 @@ class IndicatorWindowImageTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         for (String fontVerticalAlignment : new String[] {"cap-height", "baseline"}) {
             int[] inkTops = new int[2];
-            String[] texts = {"x", "xg"};
+            String[] texts = {"x", "xy"};
             for (int textIndex = 0; textIndex < 2; textIndex++) {
                 WindowImage image = render(new IndicatorRenderer(), indicator(
                         "idle-mode.indicator.shape=text",
@@ -1254,11 +1263,10 @@ class IndicatorWindowImageTest {
     void theCapitalsOrTheLettersOfATextAreAtTheMiddleOfItsLayer() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         Map<String, String> textByFontVerticalAlignment =
-                Map.of("cap-height", "EF", "middle", "ace");
+                Map.of("cap-height", "EF", "middle", "xz");
         List<String> offCenter = new ArrayList<>();
         for (String shape : new String[] {"rectangle", "text"})
-            for (String fontName : new String[] {FontStyle.defaultName,
-                    Os.macos ? "Helvetica Neue" : "Segoe UI"})
+            for (String fontName : new String[] {FontStyle.defaultName, proportionalFontName()})
                 for (int fontSize : new int[] {10, 30})
                     for (double scale : new double[] {1, 2})
                         for (String fontVerticalAlignment : textByFontVerticalAlignment.keySet()) {

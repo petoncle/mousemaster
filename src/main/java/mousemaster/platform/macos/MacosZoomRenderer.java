@@ -42,7 +42,7 @@ public final class MacosZoomRenderer {
 
     private static final int ownProcessId = (int) ProcessHandle.current().pid();
 
-    private final TransparentWindow window = new TransparentWindow();
+    private final TransparentWindow window = new TransparentWindow(null);
     private final Pointer frameDispatchQueue =
             Libc.INSTANCE.dispatch_queue_create("mousemaster.zoom", null);
 

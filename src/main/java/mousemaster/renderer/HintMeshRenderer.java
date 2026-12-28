@@ -297,7 +297,6 @@ public final class HintMeshRenderer {
         morph.layer.update(dirty);
     }
 
-    /** The Qt windows, for the platform's magnification and capture-exclusion loops. */
     public Collection<TransparentWindow> windows() {
         List<TransparentWindow> windows = new ArrayList<>();
         for (HintMeshWindow hintMeshWindow : hintMeshWindows.values())
@@ -2658,18 +2657,6 @@ public final class HintMeshRenderer {
         return hintKeyMaxXAdvance;
     }
 
-    /**
-     * The QImage DPI that matches the target screen so that point-size fonts
-     * render at the correct pixel size. Without this, text painted into off-screen
-     * QImages uses the primary screen's DPI, causing wrong-sized glyphs on
-     * secondary screens with different scaling.
-     */
-    static int dotsPerMeter(double screenScale) {
-        double dpi = QtHintFont.gdiFontEngine ? screenScale * 96.0 :
-                QGuiApplication.primaryScreen().logicalDotsPerInchX();
-        return (int) Math.round(dpi / 0.0254);
-    }
-
     /** Paints the container's background and layers into its pixmaps, as the window paints them,
      *  then drops the layers. */
     private void paintPixmaps(ClearBackgroundContainer container, boolean isHintGrid,
@@ -2701,7 +2688,7 @@ public final class HintMeshRenderer {
         };
         Rectangle area = new Rectangle(0, 0, container.width(), container.height());
         double devicePixelRatio = container.devicePixelRatio();
-        int dotsPerMeter = dotsPerMeter(screenScale);
+        int dotsPerMeter = QtHintFont.dotsPerMeter(screenScale);
         List<QImage> images;
         if (container.inLayeredWindow) {
             container.belowHotspotArea = backgroundRectangle == null ? area : Rectangle.union(List.of(area,
@@ -3003,11 +2990,6 @@ public final class HintMeshRenderer {
         }
     }
 
-    /**
-     * When QT_ENABLE_HIGHDPI_SCALING is not 0 (e.g. Linux/macOS), then Qt draws in points and the
-     * hints, which are in pixels, are scaled down by the screen they are on. Widget geometry is in
-     * points, so it is divided by this; everything painted inside one is in pixels.
-     */
     private static int scaledLength(double length, double screenScale) {
         return (int) Math.round(length * screenScale);
     }
@@ -3018,8 +3000,9 @@ public final class HintMeshRenderer {
                 shadow.verticalOffset() * screenScale, shadow.stackCount());
     }
 
+    /** On macOS, Qt takes the geometry in points, and the hints are in pixels. */
     private static double qtScaleFactor(double screenScale) {
-        return Os.windows ? 1 : screenScale;
+        return Os.macos ? screenScale : 1;
     }
 
     /** An edge of a box around a hint, in points, on the nearest device pixel. */
@@ -4374,7 +4357,7 @@ public final class HintMeshRenderer {
         boolean alphaOnly = !gradientColor(boxShadow.color()).gradient();
         int padding = shadowPadding(boxShadow.blurRadius(), boxShadow.horizontalOffset(),
                 boxShadow.verticalOffset());
-        int dotsPerMeter = dotsPerMeter(screenScale);
+        int dotsPerMeter = QtHintFont.dotsPerMeter(screenScale);
         for (Map.Entry<Rectangle, Map<HintBox, Rectangle>> entry :
                 byShadowArea(boxes, box -> box.pixelRectangle(0, 0), padding,
                         container).entrySet()) {
@@ -4418,7 +4401,7 @@ public final class HintMeshRenderer {
         caster.setGeometry(padding, padding, width, height);
         caster.setShadowColor(QtColorUtil.qBrush(0xFF000000));
         Rectangle area = new Rectangle(0, 0, width + 2 * padding, height + 2 * padding);
-        int dotsPerMeter = dotsPerMeter(screenScale);
+        int dotsPerMeter = QtHintFont.dotsPerMeter(screenScale);
         QColor opaque = QColor.fromRgba(0xFF000000);
         List<QImage> shadowImages = Shadows.renderShadow(area, dotsPerMeter,
                 (painter, chunk) -> caster.paintOpaque(painter), opaque, shadow.blurRadius(),
@@ -4447,7 +4430,8 @@ public final class HintMeshRenderer {
                 (int) Math.ceil(container.window().width() * qtScaleFactor / scale),
                 (int) Math.ceil(container.window().height() * qtScaleFactor / scale));
         QColor shadowColor = QtColorUtil.shadow(shadow, lastSelectedHintColors);
-        List<QImage> shadowImages = Shadows.renderShadow(area, dotsPerMeter(qtScaleFactor),
+        List<QImage> shadowImages = Shadows.renderShadow(area,
+                QtHintFont.dotsPerMeter(qtScaleFactor),
                 (painter, chunk) -> {
                     painter.scale(1d / scale, 1d / scale);
                     painter.translate(shadow.horizontalOffset() - x,
@@ -4604,7 +4588,7 @@ public final class HintMeshRenderer {
                     layer.height());
             QColor shadowColor = shadowColor(shadowRgbs, labelStyle.shadowColor().alpha());
             layer.addShadowPixmaps(shadowPixmaps(Shadows.renderShadow(area,
-                    dotsPerMeter(screenScale),
+                    QtHintFont.dotsPerMeter(screenScale),
                     (painter, chunk) -> paintCasters(painter, chunk, inkByBox, padding,
                             (box, boxPainter) -> box.paintDecorationLabels(boxPainter,
                                     labelDepth, true)),
@@ -4673,7 +4657,7 @@ public final class HintMeshRenderer {
                 shadowRgbs.add(label.labelFontStyle.defaultStyle().shadowColor().rgb());
             QColor shadowColor = shadowColor(shadowRgbs, shadowStyle.shadowColor().alpha());
             layer.addShadowPixmaps(shadowPixmaps(Shadows.renderShadow(area,
-                    dotsPerMeter(screenScale),
+                    QtHintFont.dotsPerMeter(screenScale),
                     (painter, chunk) -> paintCasters(painter, chunk, entry.getValue(), padding,
                             HintLabel::paintOpaque),
                     shadowColor, shadowStyle.shadowBlurRadius(),
@@ -4732,7 +4716,7 @@ public final class HintMeshRenderer {
             QColor shadowColor = shadowColor(entry.getValue(), group.alpha());
             // Render source image with only keys matching this group.
             List<QImage> shadowImages = Shadows.renderShadow(area,
-                    dotsPerMeter(screenScale),
+                    QtHintFont.dotsPerMeter(screenScale),
                     (painter, chunk) -> paintCasters(painter, chunk, inkByLabel, padding,
                             (label, labelPainter) -> label.paintOpaqueFiltered(labelPainter,
                                     keyText -> label.shadowGroupKey(keyText).equals(group))),

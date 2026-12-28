@@ -186,7 +186,7 @@ public class ConfigurationParser {
              .verticalOffset(0d)
              .stackCount(1);
         layer.text("")
-             .fontName("Arial")
+             .fontName(Os.windows || Os.macos ? "Arial" : "Sans Serif")
              .fontSize(8)
              .fontWeight(FontWeight.NORMAL)
              .fontVerticalAlignment(FontVerticalAlignment.CAP_HEIGHT)
@@ -2861,7 +2861,8 @@ public class ConfigurationParser {
             }
             else {
                 Key key = Key.ofName(token);
-                if (!tokenLayout.equals(activeKeyboardLayout) && tokenLayout.containsKey(key)) {
+                if (!Key.keyboardLayoutIndependentKeys.contains(key) &&
+                    !tokenLayout.equals(activeKeyboardLayout) && tokenLayout.containsKey(key)) {
                     int scanCode = tokenLayout.scanCode(key);
                     Key activeKey = activeKeyboardLayout.keyFromScanCode(scanCode);
                     if (activeKey == null)

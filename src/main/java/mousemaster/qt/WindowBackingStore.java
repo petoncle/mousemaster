@@ -17,8 +17,8 @@ public final class WindowBackingStore {
             resize(backingStore, 1, 1);
     }
 
-    /** Makes a released image again. Qt does it too when it paints the window, but slower: it
-     *  fills the image on one core. */
+    /** Makes a released image again, before Qt does it when it paints the window. On Windows, Qt
+     *  is slower: it fills the image on one core. */
     public static void reserve(TransparentWindow window) {
         QBackingStore backingStore = window.backingStore();
         if (backingStore == null)
@@ -29,8 +29,13 @@ public final class WindowBackingStore {
         if (!released)
             return;
         resize(backingStore, window.width(), window.height());
-        if (backingStore.paintDevice() instanceof QImage image)
-            ImageChunks.writePages(image);
+        if (backingStore.paintDevice() instanceof QImage image) {
+            if (window.surface() == null)
+                ImageChunks.writePages(image);
+            // On Linux, the memory of a new image can hold the pixels of an old one.
+            else
+                ImageChunks.clear(image);
+        }
     }
 
     private static void resize(QBackingStore backingStore, int width, int height) {

@@ -336,9 +336,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                 if (!(command instanceof Command.MutateMode mutateMode) ||
                     !mutateMode.propertyPath().fieldNames().getFirst().equals("hintMesh"))
                     continue;
-                if (combo.precondition().keyPrecondition().pressedKeyPrecondition().allKeys()
-                         .contains(Os.macos ? BuiltInVirtualKey.IS_WINDOWS :
-                                 BuiltInVirtualKey.IS_MACOS))
+                if (!Collections.disjoint(BuiltInVirtualKey.OTHER_OS_KEYS,
+                        combo.precondition().keyPrecondition().pressedKeyPrecondition()
+                             .allKeys()))
                     break;
                 mutatingCombos.add(combo);
                 combo.precondition().variablePrecondition().conditions()

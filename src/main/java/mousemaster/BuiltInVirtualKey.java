@@ -2,6 +2,7 @@ package mousemaster;
 
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Virtual keys that mousemaster presses and releases itself. They can be read in a combo
@@ -83,6 +84,12 @@ public final class BuiltInVirtualKey {
 
     public static final Key IS_WINDOWS = new Key("iswindows", null, null);
     public static final Key IS_MACOS = new Key("ismacos", null, null);
+    public static final Key IS_LINUX = new Key("islinux", null, null);
+    public static final Key CURRENT_OS_KEY =
+            Os.windows ? IS_WINDOWS : Os.macos ? IS_MACOS : IS_LINUX;
+    public static final Set<Key> OTHER_OS_KEYS =
+            Stream.of(IS_WINDOWS, IS_MACOS, IS_LINUX).filter(key -> key != CURRENT_OS_KEY)
+                  .collect(Collectors.toUnmodifiableSet());
 
     public static final Set<Key> STATIC_KEYS =
             Set.of(IS_IDLING, IS_MOVING, IS_TARGET_MOVING, IS_WHEELING, IS_MOUSE_PRESSED,
@@ -95,7 +102,7 @@ public final class BuiltInVirtualKey {
                     IS_MACRO_RUNNING, IS_RECORDING, IS_PLAYING, IS_PLAY_STOPPED, IS_KEY_REPEATING,
                     IS_OS_THEME_DARK, IS_CAPSLOCK_ON, IS_COMPOSING, IS_FIELD_EMPTY,
                     IS_FIELD_INVALID, IS_MATCH_PATTERN_EMPTY, IS_NO_MATCH, IS_CLIPBOARD_LINES,
-                    IS_ENTERING_MODE, IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS);
+                    IS_ENTERING_MODE, IS_LEAVING_MODE, IS_WINDOWS, IS_MACOS, IS_LINUX);
 
     public static final Set<String> STATIC_KEY_NAMES =
             STATIC_KEYS.stream().map(Key::name).collect(Collectors.toUnmodifiableSet());

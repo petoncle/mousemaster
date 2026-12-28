@@ -13,6 +13,7 @@ import io.qt.gui.QPaintDevice;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPen;
 import io.qt.gui.QGuiApplication;
+import io.qt.gui.QImage;
 import io.qt.gui.QRegion;
 import io.qt.gui.QScreen;
 import io.qt.gui.QSurfaceFormat;
@@ -38,13 +39,22 @@ public class TransparentWindow extends PaintedArea {
     private int backgroundRadius;
     private QBrush backgroundBorderColor;
     private int backgroundBorderThickness;
-    private double pointsPerPixel = 1;
+    private double pixelsPerPoint = 1;
+    private double windowOpacity = 1;
+    private double screenScale;
     private Rectangle screenRectangle;
     private QRect screenGeometry;
     private Runnable beforePaint = () -> {};
+    /** Null if Qt puts the window on the desktop itself. */
+    private final WindowSurface surface;
 
-    public TransparentWindow() {
+    public TransparentWindow(WindowSurface surface) {
         super(null);
+        this.surface = surface;
+    }
+
+    public WindowSurface surface() {
+        return surface;
     }
 
     private final class QtWindow extends QWindow {
@@ -97,25 +107,49 @@ public class TransparentWindow extends PaintedArea {
             beforePaint.run();
             QRegion paintedRegion = dirtyRegion;
             dirtyRegion = new QRegion();
+            WindowBackingStore.reserve(TransparentWindow.this);
             QSize size = size();
             backingStore.resize(size);
             size.dispose();
             backingStore.beginPaint(paintedRegion);
             paintDevice = backingStore.paintDevice();
-            QPainter painter = new QPainter(paintDevice);
+            if (surface != null) {
+                QImage image = (QImage) paintDevice;
+                // The offscreen plugin of Qt makes an image without alpha.
+                image.reinterpretAsFormat(QImage.Format.Format_ARGB32_Premultiplied);
+                image.setDotsPerMeterX(QtHintFont.dotsPerMeter(screenScale));
+                image.setDotsPerMeterY(QtHintFont.dotsPerMeter(screenScale));
+            }
+            List<Rectangle> paintedRectangles = new ArrayList<>();
             for (QRect rect : paintedRegion)
-                paintWithChildren(painter,
+                paintedRectangles.add(
                         new Rectangle(rect.x(), rect.y(), rect.width(), rect.height()));
+            QPainter painter = new QPainter(paintDevice);
+            for (Rectangle rectangle : paintedRectangles) {
+                // Qt clears only a window that it puts on the desktop itself.
+                if (surface != null) {
+                    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);
+                    painter.fillRect(rectangle.x(), rectangle.y(), rectangle.width(),
+                            rectangle.height(), Qt.GlobalColor.transparent);
+                    painter.setCompositionMode(
+                            QPainter.CompositionMode.CompositionMode_SourceOver);
+                }
+                paintWithChildren(painter, rectangle);
+            }
             painter.end();
             painter.dispose();
             backingStore.endPaint();
-            backingStore.flush(paintedRegion);
+            if (surface == null)
+                backingStore.flush(paintedRegion);
+            else if (showsNothing())
+                surface.hide();
+            else
+                surface.draw((QImage) paintDevice, paintedRectangles);
             paintedRegion.dispose();
         }
 
     }
 
-    /** Runs before each paint of the window, which Qt then puts on the screen. */
     public void setBeforePaint(Runnable beforePaint) {
         this.beforePaint = beforePaint;
     }
@@ -139,11 +173,15 @@ public class TransparentWindow extends PaintedArea {
     }
 
     public double windowOpacity() {
-        return qtWindow.opacity();
+        return windowOpacity;
     }
 
     public void setWindowOpacity(double opacity) {
-        qtWindow.setOpacity(opacity);
+        windowOpacity = opacity;
+        if (surface == null)
+            qtWindow.setOpacity(opacity);
+        else
+            surface.setOpacity(opacity);
     }
 
     public void dispose() {
@@ -162,6 +200,8 @@ public class TransparentWindow extends PaintedArea {
 
     protected void setVisibleOnScreen(boolean visible) {
         qtWindow.setVisible(visible);
+        if (surface != null && !visible)
+            surface.hide();
     }
 
     /** The move first: Windows resizes a window that goes to a screen of another scale. */
@@ -262,13 +302,16 @@ public class TransparentWindow extends PaintedArea {
      */
     public void coverInPixels(Screen screen) {
         Rectangle rectangle = screen.rectangle();
+        if (surface != null)
+            surface.cover(screen);
         moveAndResizeInPixels(screen, rectangle.x(), rectangle.y(), rectangle.width(),
                 rectangle.height());
     }
 
     /** Sizes scale, but a position is an offset into the screen: only that offset scales. */
     public void moveAndResizeInPixels(Screen screen, int x, int y, int width, int height) {
-        pointsPerPixel = Os.macos ? screen.scale() : 1;
+        pixelsPerPoint = Os.macos ? screen.scale() : 1;
+        screenScale = screen.scale();
         screenRectangle = screen.rectangle();
         screenGeometry = logicalGeometry(screenRectangle);
         setGeometry(screenGeometry.x() + toPoints(x - screenRectangle.x()),
@@ -304,6 +347,10 @@ public class TransparentWindow extends PaintedArea {
         return rectangleByQScreen;
     }
 
+    protected double pixelsPerPoint() {
+        return pixelsPerPoint;
+    }
+
     public int xInPixels() {
         return screenRectangle.x() + toPixels(x() - screenGeometry.x());
     }
@@ -321,11 +368,11 @@ public class TransparentWindow extends PaintedArea {
     }
 
     private int toPoints(int pixels) {
-        return (int) Math.round(pixels / pointsPerPixel);
+        return (int) Math.round(pixels / pixelsPerPoint);
     }
 
     private int toPixels(int points) {
-        return (int) Math.round(points * pointsPerPixel);
+        return (int) Math.round(points * pixelsPerPoint);
     }
 
     @Override

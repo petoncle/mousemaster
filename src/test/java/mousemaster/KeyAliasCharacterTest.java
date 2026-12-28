@@ -19,13 +19,20 @@ class KeyAliasCharacterTest {
 
     private static final List<Command> PRESS = List.of(new Command.PressMiddle());
 
+    private static final KeyboardLayout US_QWERTY =
+            KeyboardLayout.keyboardLayoutByShortName.get("us-qwerty");
+    private static final KeyboardLayout FR_AZERTY =
+            KeyboardLayout.keyboardLayoutByShortName.get("fr-azerty");
+    private static final KeyboardLayout DE_QWERTZ =
+            KeyboardLayout.keyboardLayoutByShortName.get("de-qwertz");
+
     private final List<Command> ranCommands = new ArrayList<>();
     private Instant now = Instant.parse("2020-01-01T00:00:00Z");
     private ComboWatcher comboWatcher;
 
-    private void load(String activeKeyboardLayout, String... lines) {
-        Configuration configuration = ConfigurationParser.parse(List.of(lines),
-                KeyboardLayout.keyboardLayoutByShortName.get(activeKeyboardLayout));
+    private void load(KeyboardLayout activeKeyboardLayout, String... lines) {
+        Configuration configuration =
+                ConfigurationParser.parse(List.of(lines), activeKeyboardLayout);
         ModeMap modeMap = configuration.modeMap();
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();
@@ -85,7 +92,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void shiftTypesTheCharacter() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
         press("rightshift");
         press("/");
         assertEquals(PRESS, ranCommands);
@@ -94,7 +101,7 @@ class KeyAliasCharacterTest {
     /** Enter types no character, and Ctrl+V runs only its own line. */
     @Test
     void characterkeyIsAPressThatTypesACharacter() {
-        load("us-qwerty", "idle-mode.press.middle=+characterkey",
+        load(US_QWERTY, "idle-mode.press.middle=+characterkey",
                 "idle-mode.press.left=_{leftctrl} +v");
         for (String keyName : List.of("a", "9", "numpad9", "space", "enter")) {
             press(keyName);
@@ -113,7 +120,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void capslockDoesNotChangeTheKeysOfACombo() {
-        load("us-qwerty", "idle-mode.press.middle=+A");
+        load(US_QWERTY, "idle-mode.press.middle=+A");
         comboWatcher.setCapslockOn(true);
         press("leftshift");
         press("a");
@@ -122,14 +129,14 @@ class KeyAliasCharacterTest {
 
     @Test
     void theKeyAloneDoesNotTypeTheCharacter() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
         press("/");
         assertEquals(List.of(), ranCommands);
     }
 
     @Test
     void theCharacterFollowsAKey() {
-        load("us-qwerty", "idle-mode.press.middle=+a +questionmark");
+        load(US_QWERTY, "idle-mode.press.middle=+a +questionmark");
         press("a");
         press("leftshift");
         press("/");
@@ -138,7 +145,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aKeyFollowsTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=+questionmark +a");
+        load(US_QWERTY, "idle-mode.press.middle=+questionmark +a");
         press("leftshift");
         press("/");
         release("leftshift");
@@ -148,7 +155,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void shiftPressedBeforeTheKeyTypesTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=+a +questionmark");
+        load(US_QWERTY, "idle-mode.press.middle=+a +questionmark");
         press("leftshift");
         press("a");
         press("/");
@@ -157,7 +164,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void shiftDoesNotShortenTheGapBeforeTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=+a-50-300 +questionmark");
+        load(US_QWERTY, "idle-mode.press.middle=+a-50-300 +questionmark");
         press("a");
         now = now.plusMillis(40);
         press("leftshift");
@@ -168,7 +175,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void anotherPressedKeyDoesNotTypeTheCharacter() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help",
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help",
                 "idle-mode.press.left=_{leftctrl} +x");
         press("leftctrl");
         press("leftshift");
@@ -178,15 +185,27 @@ class KeyAliasCharacterTest {
 
     @Test
     void theCharacterIsTypedWhereTheActiveLayoutTypesIt() {
-        load("fr-azerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
+        load(FR_AZERTY, "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
         press("leftshift");
         press(",");
         assertEquals(PRESS, ranCommands);
     }
 
     @Test
+    void enterIsTheSameKeyInEachLayout() {
+        KeyboardLayout characterKeyLayout =
+                new KeyboardLayout("us", "us", null, null, null, false, US_QWERTY.keys().stream()
+                        .filter(layoutKey -> layoutKey.key().character() != null).toList());
+        load(characterKeyLayout, "key-alias.go.us-qwerty=enter q", "idle-mode.press.middle=+go");
+        press("enter");
+        release("enter");
+        press("q");
+        assertEquals(List.of(new Command.PressMiddle(), new Command.PressMiddle()), ranCommands);
+    }
+
+    @Test
     void altgrTypesTheCharacter() {
-        load("de-qwertz", "key-alias.at.us-qwerty=@", "idle-mode.press.middle=+at");
+        load(DE_QWERTZ, "key-alias.at.us-qwerty=@", "idle-mode.press.middle=+at");
         press("rightalt");
         press(Os.macos ? "l" : "q");
         assertEquals(PRESS, ranCommands);
@@ -194,7 +213,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void anAliasMixesCharactersAndKeys() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark f1",
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark f1",
                 "idle-mode.press.middle=+help");
         press("f1");
         release("f1");
@@ -205,7 +224,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aKeyNameTypesTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=+A");
+        load(US_QWERTY, "idle-mode.press.middle=+A");
         press("a");
         press("leftshift");
         press("a");
@@ -214,7 +233,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aStaticKeyNameTypesTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=+plus");
+        load(US_QWERTY, "idle-mode.press.middle=+plus");
         press("leftshift");
         press("=");
         assertEquals(PRESS, ranCommands);
@@ -222,7 +241,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void anExpandedAliasTypesTheCharacter() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=*help");
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=*help");
         press("leftshift");
         press("/");
         release("/");
@@ -231,7 +250,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aPreconditionHoldsTheCharacter() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark",
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark",
                 "idle-mode.press.middle=_{help} +b");
         press("leftshift");
         press("/");
@@ -241,7 +260,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aPreconditionDoesNotHoldTheKeyAlone() {
-        load("us-qwerty", "key-alias.help.us-qwerty=questionmark",
+        load(US_QWERTY, "key-alias.help.us-qwerty=questionmark",
                 "idle-mode.press.middle=_{help} +b");
         press("/");
         press("b");
@@ -250,7 +269,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aPreconditionHoldsTheKeyOrTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=_{questionmark*a} +b");
+        load(US_QWERTY, "idle-mode.press.middle=_{questionmark*a} +b");
         press("a");
         press("b");
         assertEquals(PRESS, ranCommands);
@@ -258,7 +277,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void anUnpressedPreconditionExcludesTheCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=^{questionmark} +b");
+        load(US_QWERTY, "idle-mode.press.middle=^{questionmark} +b");
         press("leftshift");
         press("/");
         press("b");
@@ -268,12 +287,12 @@ class KeyAliasCharacterTest {
     /** On fr-azerty, Shift and ; type the period. On us-qwerty, Shift and . type >. */
     @Test
     void anUnpressedPreconditionDoesNotExcludeTheShiftThatTypesTheKey() {
-        load("fr-azerty", "idle-mode.press.middle=^{leftshift rightshift leftctrl} +.");
+        load(FR_AZERTY, "idle-mode.press.middle=^{leftshift rightshift leftctrl} +.");
         press("leftshift");
         press(";");
         assertEquals(PRESS, ranCommands);
         ranCommands.clear();
-        load("us-qwerty", "idle-mode.press.middle=^{leftshift rightshift leftctrl} +.");
+        load(US_QWERTY, "idle-mode.press.middle=^{leftshift rightshift leftctrl} +.");
         press("leftshift");
         press(".");
         assertEquals(List.of(), ranCommands);
@@ -281,7 +300,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void anUnpressedPreconditionDoesNotExcludeTheReleasedCharacter() {
-        load("us-qwerty", "idle-mode.press.middle=^{questionmark} +b");
+        load(US_QWERTY, "idle-mode.press.middle=^{questionmark} +b");
         press("leftshift");
         press("/");
         release("/");
@@ -291,7 +310,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void anUnpressedPreconditionHoldsBackAWait() {
-        load("us-qwerty", "idle-mode.noop.eatquestionmark=+questionmark",
+        load(US_QWERTY, "idle-mode.noop.eatquestionmark=+questionmark",
                 "idle-mode.to.normal-mode=^{questionmark} wait-500",
                 "normal-mode.to.idle-mode=+esc");
         Command switchToNormalMode = new Command.SwitchMode("normal-mode");
@@ -305,7 +324,7 @@ class KeyAliasCharacterTest {
     }
     @Test
     void aPreconditionMutationFollowsTheCharacter() {
-        load("us-qwerty",
+        load(US_QWERTY,
                 "idle-mode.indicator.render-as-cursor=false | _{questionmark} -> true");
         press("leftshift");
         press("/");
@@ -316,7 +335,7 @@ class KeyAliasCharacterTest {
 
     @Test
     void aPreconditionMutationDoesNotFollowTheKeyAlone() {
-        load("us-qwerty",
+        load(US_QWERTY,
                 "idle-mode.indicator.render-as-cursor=false | _{questionmark} -> true");
         press("/");
         assertFalse(comboWatcher.getMutatedMode().indicator().renderAsCursor());

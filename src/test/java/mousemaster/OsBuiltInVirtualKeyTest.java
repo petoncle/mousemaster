@@ -16,9 +16,10 @@ class OsBuiltInVirtualKeyTest {
     }
 
     @Test
-    void theRunningOneIsPressedAndTheOtherIsNot() {
+    void theRunningOneIsPressedAndTheOthersAreNot() {
         Configuration configuration = parse(
-                "idle-mode.mouse.initial-velocity=200 | _{iswindows} -> 1 | _{ismacos} -> 2");
+                "idle-mode.mouse.initial-velocity=200 | _{iswindows} -> 1 | _{ismacos} -> 2 | " +
+                "_{islinux} -> 3");
         ComboWatcher comboWatcher =
                 new ComboWatcher(null, null, () -> new App("test.exe"), null, null, null,
                         new KeyEventClock(Instant::now), Set.of(), Set.of(), new KeyRedactor(KeyRedaction.NONE),
@@ -36,7 +37,7 @@ class OsBuiltInVirtualKeyTest {
             }
         }));
         comboWatcher.modeChanged(configuration.modeMap().get(Mode.IDLE_MODE_NAME));
-        assertEquals(Os.macos ? 2 : 1,
+        assertEquals(Os.windows ? 1 : Os.macos ? 2 : 3,
                 comboWatcher.getMutatedMode().mouse().velocity().initialVelocity());
     }
 

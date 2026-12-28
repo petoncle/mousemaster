@@ -57,7 +57,8 @@ Each key is the character that your keyboard layout types: on `fr-azerty`, Shift
 
 ## Read the screen
 
-A **scan** reads the text of the active window and its open menus.
+A **scan** reads the text of the active window. On Windows and macOS, it also reads the open menus
+that go past the window.
 The target starts on the character nearest the mouse. It flashes if a move fails.
 The **lens** shows the text between spaces and highlights that character.
 
@@ -593,8 +594,8 @@ end of the text, where the paste ends.
 | `p` / `P` | Paste after / before the target character. |
 | `gp` / `gP` | Paste as `p` / `P`, then put the cursor just after the pasted text. |
 | `]p` / `[p` | Paste lines below / above, moved so that the first one gets the indent of this line. The clipboard then has the moved lines. Other text pastes as with `p` / `P`. |
-| `u` | Undo in the app (`Ctrl+Z` on Windows, `Cmd+Z` on macOS). |
-| `Ctrl+R` | Redo in the app (`Ctrl+Y` on Windows, `Cmd+Shift+Z` on macOS). |
+| `u` | Undo in the app (`Ctrl+Z` on Windows and Linux, `Cmd+Z` on macOS). |
+| `Ctrl+R` | Redo in the app (`Ctrl+Y` on Windows and Linux, `Cmd+Shift+Z` on macOS). |
 
 If the clipboard text ends with a line break, `p` pastes below the current line and `P` above it.
 In an editor, `yyp` copies a line and pastes it below, and `ddp` moves it down one line.

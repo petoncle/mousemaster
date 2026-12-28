@@ -1,0 +1,43 @@
+package mousemaster.platform.linux;
+
+import mousemaster.KeyboardLayout;
+import mousemaster.Rectangle;
+import mousemaster.Screen;
+
+import java.util.List;
+
+interface LinuxDesktop {
+
+    LinuxWindowSystem windowSystem();
+
+    LinuxMousePositionReader mousePositionReader();
+
+    void update();
+
+    KeyboardLayout activeKeyboardLayout();
+
+    LinuxKeyRepeat keyRepeat();
+
+    /** True when the desktop reverses the direction of the wheel. */
+    default boolean naturalScrolling() {
+        return false;
+    }
+
+    /** Null when no window is active, or when the desktop does not tell which one is. */
+    LinuxActiveWindow activeWindow();
+
+    /** Null when no window is active, or when the desktop does not tell it. */
+    Rectangle activeWindowRectangle();
+
+    /** Front to back. Empty when the desktop does not tell them. */
+    List<LinuxAppWindow> windows();
+
+    /** Without our own windows. */
+    LinuxCapturedImage capture(Screen screen);
+
+    LinuxClipboard clipboard();
+
+    /** Relative to the hotspot. Null when the desktop does not tell it. */
+    Rectangle cursorRectangle();
+
+}

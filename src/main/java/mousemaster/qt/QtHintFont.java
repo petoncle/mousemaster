@@ -40,9 +40,6 @@ public final class QtHintFont {
 
     private static final Set<String> missingFonts = ConcurrentHashMap.newKeySet();
 
-    public static final boolean gdiFontEngine =
-            Os.windows;
-
     private QtHintFont() {
     }
 
@@ -241,8 +238,10 @@ public final class QtHintFont {
         glyphs.translate(-x, -y);
     }
 
-    /** Qt resolves a point size at 96dpi per scale step on Windows but always at 72dpi on
-     *  macOS, where the scale goes to the widget instead. */
+    /**
+     * Qt resolves a point size at 96dpi per scale step. On macOS, Qt always uses 72dpi and applies
+     * the scale itself.
+     */
     private static final double pointScale = Os.macos ? 96d / 72d : 1;
 
     public static QFont qFont(String fontName, double fontSize, FontWeight fontWeight) {
@@ -254,8 +253,16 @@ public final class QtHintFont {
         return font;
     }
 
+    public static int dotsPerMeter(double screenScale) {
+        double dpi = Os.macos ? QGuiApplication.primaryScreen().logicalDotsPerInchX() :
+                screenScale * 96;
+        return (int) Math.round(dpi / 0.0254);
+    }
+
     private static String available(String fontName) {
-        if (QFontDatabase.hasFamily(fontName))
+        // On Linux, hasFamily("Sans Serif") is false when the first font of this alias is missing.
+        if (QFontDatabase.hasFamily(fontName) || !Os.windows && !Os.macos &&
+                                                 QFontDatabase.families().contains(fontName))
             return fontName;
         if (missingFonts.add(fontName))
             logger.info("Font " + fontName + " not found, falling back to " +
@@ -356,11 +363,10 @@ public final class QtHintFont {
 
     /**
      * An outline or a text shadow is in pixels and grows with the text, so it takes the screen's
-     * scale. Only Windows leaves that to the caller: elsewhere Qt paints text in points and
-     * applies the scale itself.
+     * scale. Only on macOS, Qt paints text in points and applies the scale itself.
      */
     private static double textPixelScale(double screenScale) {
-        return Os.windows ? screenScale : 1;
+        return Os.macos ? 1 : screenScale;
     }
 
     private static QtFontStyle qtFontStyle(FontStyle fs, QFont font,
@@ -401,16 +407,15 @@ public final class QtHintFont {
     }
 
     /**
-     * GDI renders text at the monitor's actual DPI, but QFontMetrics uses Qt's
+     * Except on macOS, text is painted at the DPI of its screen, but QFontMetrics uses Qt's
      * logical DPI (the primary screen's DPI when QT_ENABLE_HIGHDPI_SCALING=0).
      * On multi-monitor setups with different scales, create a pixel-size font
-     * for metrics so they match the actual GDI rendering on the target screen.
+     * for metrics so they match the text on the target screen.
      *
-     * Note: we use the primary screen's DPI rather than window.logicalDpiX()
-     * because QFontMetrics always resolves point-size fonts using the primary
-     * screen's DPI, but window.logicalDpiX() can change after the window is
-     * shown on a non-primary screen (Qt detects the monitor DPI), creating a
-     * false "no correction needed" match on subsequent calls.
+     * QFontMetrics always resolves a point size with the DPI of the primary
+     * screen, so we compare with that DPI. window.logicalDpiX() can change after
+     * the window is shown on another screen. The comparison would then find no
+     * difference.
      */
     private static QFontMetrics correctedFontMetricsForScreenDpi(QFont renderFont,
                                                                  double fontSizePoints,
@@ -422,13 +427,13 @@ public final class QtHintFont {
                         screenScale, primaryScreenDpi),
                 key -> {
                     double targetDpi = screenScale * 96.0;
-                    if (!gdiFontEngine || Math.abs(primaryScreenDpi - targetDpi) < 1) {
+                    if (Os.macos || Math.abs(primaryScreenDpi - targetDpi) < 1) {
                         // QFontMetrics already matches how the text will be rendered.
                         QFontMetrics metrics = new QFontMetrics(renderFont);
                         fontByMetrics.put(metrics, renderFont);
                         return metrics;
                     }
-                    // Create a metrics-only font with the pixel size that GDI will use.
+                    // Create a metrics-only font with the pixel size of the painted text.
                     int correctedPixelSize =
                             (int) Math.round(fontSizePoints * targetDpi / 72.0);
                     QFont metricsFont = new QFont(renderFont.family());

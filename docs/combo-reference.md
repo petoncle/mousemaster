@@ -317,7 +317,7 @@ is Option, on either side. Space types a space, and a digit key of the numpad ty
 +!characterkey       press a key that types no character
 ```
 
-A Ctrl key or a Windows key types no character, and on Windows, the left Alt key types no
+A Ctrl key or a Windows key types no character, and on Windows and Linux, the left Alt key types no
 character. A configuration cannot declare an alias with this name, and a precondition cannot have
 it.
 
@@ -629,7 +629,7 @@ Some virtual keys are maintained by mousemaster. They can be read like any other
 | `isfieldinvalid`           | The text of the [field](configuration-reference.md#registers) is not empty and does not have its `field-syntax`. |
 | `ismatchpatternempty`      | The current mode has no text to match: no [`match-pattern`](configuration-reference.md#the-match), or a pattern with no text. |
 | `isnomatch`                | The [`match-pattern`](configuration-reference.md#the-match) has a text and no match in the text of the last scan. |
-| `iswindows`, `ismacos`     | mousemaster runs on that operating system.                                                                       |
+| `iswindows`, `ismacos`, `islinux` | mousemaster runs on that operating system.                                                                       |
 | `isdragpositionhistoryempty` | The [position history](configuration-reference.md#position-history) `drag-position-history`, of the active app, holds no position. A history's key is `is`, its name without the hyphens, then `empty`. |
 | `3840x2160-300%`           | The active screen matches that [screen filter](configuration-reference.md#screen-specific-values): a resolution, a scale (`300%`), or both. A `screen-alias` names a set of them. |
 

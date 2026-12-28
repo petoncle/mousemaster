@@ -1,3 +1,3 @@
 *.sh text eol=lf
-# git apply and the macOS build read them.
+# git apply and the macOS and Linux builds read them.
 /qt/* text eol=lf

@@ -1,6 +1,7 @@
 package mousemaster.qt;
 
 import com.sun.jna.Native;
+import com.sun.jna.Pointer;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import mousemaster.Rectangle;
@@ -97,7 +98,7 @@ public final class ImageChunks {
     }
 
     /** The pixels of an image of 32 bits a pixel. QtJambi gives a read-only buffer. */
-    static IntBuffer pixels(QImage image) {
+    public static IntBuffer pixels(QImage image) {
         ByteBuffer bits = image.bits();
         return Native.getDirectBufferPointer(bits)
                      .getByteBuffer(0, bits.capacity())
@@ -114,6 +115,13 @@ public final class ImageChunks {
             for (int position = from * width; position < to * width; position += pagePixelCount)
                 pixels.put(position, 0);
         });
+    }
+
+    static void clear(QImage image) {
+        Pointer pixels = Native.getDirectBufferPointer(image.bits());
+        long rowByteCount = 4L * image.width();
+        overRange(image.height(), image.width(), (from, to) -> pixels.setMemory(
+                from * rowByteCount, (to - from) * rowByteCount, (byte) 0));
     }
 
     /**

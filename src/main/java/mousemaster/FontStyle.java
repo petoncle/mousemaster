@@ -9,7 +9,8 @@ public record FontStyle(String name, FontWeight weight,
                         double outlineOpacity,
                         Shadow shadow, FontVerticalAlignment verticalAlignment) {
 
-    public static final String defaultName = Os.macos ? "Menlo" : "Consolas";
+    public static final String defaultName =
+            Os.windows ? "Consolas" : Os.macos ? "Menlo" : "Monospace";
 
     public static class FontStyleBuilder {
 

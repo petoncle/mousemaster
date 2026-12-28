@@ -1,10 +1,10 @@
 package mousemaster.renderer;
 
-import io.qt.gui.QColor;
 import io.qt.gui.QPainter;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
 import mousemaster.qt.TransparentWindow;
+import mousemaster.qt.WindowSurface;
 import mousemaster.renderer.IndicatorRenderer.WindowImage;
 
 import java.util.List;
@@ -13,6 +13,10 @@ public final class IndicatorWindow extends TransparentWindow {
 
     private Screen screen;
     private List<WindowImage> windowImages = List.of();
+
+    public IndicatorWindow(WindowSurface surface) {
+        super(surface);
+    }
 
     /** The images, in z order. */
     void show(List<WindowImage> windowImages, Screen screen) {
@@ -30,10 +34,15 @@ public final class IndicatorWindow extends TransparentWindow {
         if (dirty.isEmpty())
             return;
         Rectangle screenRectangle = screen.rectangle();
-        double scale = screen.scale();
+        double scale = pixelsPerPoint();
         update(Rectangle.covering((dirty.x() - screenRectangle.x()) / scale,
                 (dirty.y() - screenRectangle.y()) / scale, dirty.width() / scale,
                 dirty.height() / scale));
+    }
+
+    @Override
+    public boolean showsNothing() {
+        return windowImages.isEmpty();
     }
 
     /** Not hide(): a window that Qt shows again reaches the screen a frame after the others. */
@@ -43,13 +52,8 @@ public final class IndicatorWindow extends TransparentWindow {
 
     @Override
     protected void paint(QPainter painter, Rectangle dirty) {
-        QColor transparent = new QColor(0, 0, 0, 0);
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);
-        painter.fillRect(dirty.x(), dirty.y(), dirty.width(), dirty.height(), transparent);
-        transparent.dispose();
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);
         Rectangle screenRectangle = screen.rectangle();
-        painter.scale(1 / screen.scale(), 1 / screen.scale());
+        painter.scale(1 / pixelsPerPoint(), 1 / pixelsPerPoint());
         for (WindowImage windowImage : windowImages)
             painter.drawImage(windowImage.x() - screenRectangle.x(),
                     windowImage.y() - screenRectangle.y(), windowImage.image());

@@ -433,7 +433,7 @@ public class WindowsOverlay implements Overlay {
 
     /** The window factory the renderer uses: a styled, transparent, click-through window. */
     private TransparentWindow createStyledHintMeshWindow() {
-        TransparentWindow window = new TransparentWindow();
+        TransparentWindow window = new TransparentWindow(null);
         window.setBeforePaint(() -> beforeHintMeshWindowPaint(window));
         hintMeshWindowsShowingNothing.add(window);
         applyOverlayExStyles(hwnd(window));

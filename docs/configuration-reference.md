@@ -352,8 +352,8 @@ normal-mode.wheel.max-velocity=2000
 
 - **Units**: A velocity of `mouse`, `target` and `hotspots` is in pixels per second at a 100%
   scale. On a 200% screen, the mouse moves two times more pixels. A velocity of `wheel` is in
-  scroll units per second. On Windows, 120 scroll units are one wheel notch. On macOS, a scroll
-  unit is a scroll pixel.
+  scroll units per second. On Windows and Linux, 120 scroll units are one wheel notch. On macOS, a
+  scroll unit is a scroll pixel.
 - **Speed**: The speed starts at `initial-velocity` and increases to `max-velocity`. `t` is the
   time in seconds since the move started:
 
@@ -562,7 +562,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | `shape`          | `circle` | `circle`, `triangle`, `rectangle`, `star`, `line`, `cross`, `path` or `text`. |
 | `size`           | `26`     | The longest side of the box of the shape. |
 | `aspect-ratio`   | `1`      | The width of the box divided by its height. |
-| `border-radius`  | `0`      | The radius of the corners of a `rectangle`, a `triangle`, a `star` or a `path`. A `rectangle` takes one to four radii, as in CSS. `active-window` is the radius of the corners of the active window. |
+| `border-radius`  | `0`      | The radius of the corners of a `rectangle`, a `triangle`, a `star` or a `path`. A `rectangle` takes one to four radii, as in CSS. `active-window` is the radius of the corners of the active window, and `0` on Linux. |
 | `points`         | –        | The points of a `path`, such as `0,0 10,0 5,8`. Give at least three points. The points scale to the box. |
 | `x` / `y`        | `0`      | An offset from the position of the layer. A positive `x` goes right. A positive `y` goes down. |
 | `distance`       | `0`      | An offset in the direction of `angle`. |
@@ -603,7 +603,7 @@ normal-mode.indicator.fill-opacity=0 | _{isleftmousepressed ismoving} -> 1
 | Property             | Default  | Description |
 |----------------------|----------|-------------|
 | `text`               | –        | The text. |
-| `font-name`          | `Arial`  | The font. |
+| `font-name`          | `Arial` on Windows and macOS, `Sans Serif` on Linux | The font. |
 | `font-size`          | `8`      | The size of the font, in points. |
 | `font-weight`        | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
 | `font-vertical-alignment` | `cap-height` | What goes at the middle of the layer: `cap-height`, the capitals; `middle`, the letters; `baseline`, the box of the text. |
@@ -620,7 +620,7 @@ The font sets their size: `size` does not apply.
 ```properties
 typing-mode.text-indicator.shape=text
 typing-mode.text-indicator.text=n
-typing-mode.text-indicator.font-name=Consolas | _{ismacos} -> Menlo
+typing-mode.text-indicator.font-name=Consolas | _{ismacos} -> Menlo | _{islinux} -> Monospace
 ```
 
 With another shape, the text is rich text: the HTML subset that Qt draws. The text shows over the
@@ -833,7 +833,7 @@ have no text and no `end-position`. The other layers stay in windows. Windows on
 
 **`exclude-from-capture`**: If `true`, the indicator does not show in screenshots and screen
 recordings. It stays on the screen. The layers in the cursor image follow the cursor option of the
-capture tool. Default: `false`.
+capture tool. Windows and macOS only. Default: `false`.
 
 ```properties
 # Exclude the indicator only while the screenshot flash shows.
@@ -904,7 +904,8 @@ hint1-mode.hide-cursor.idle-duration-millis=0
 ```
 
 - **`hide-cursor.enabled`**: If `true`, the cursor is hidden in the mode. A mode that sets another
-  `hide-cursor` property, and not `hide-cursor.enabled`, enables it. Default: `false`.
+  `hide-cursor` property, and not `hide-cursor.enabled`, enables it. Windows and macOS only.
+  Default: `false`.
 - **`hide-cursor.idle-duration-millis`**: The cursor hides after this time without a move, a wheel
   scroll or a button press from mousemaster. `0` hides the cursor immediately. While the overlay
   shows, only `0` hides the cursor. Default: `0`.
@@ -980,7 +981,7 @@ overlay properties without `overlay.`.
 | Property               | Default | Description |
 |------------------------|---------|-------------|
 | `visible`              | `true`  | If `false`, the overlay does not show. The indicator and the zoom stay. |
-| `exclude-from-capture` | `false` | If `true`, the overlay does not show in screenshots and screen recordings. It stays on the screen. |
+| `exclude-from-capture` | `false` | If `true`, the overlay stays on the screen but does not show in screenshots and screen recordings. Windows and macOS only. |
 | `z`                    | `0`     | The place of the overlay in the order of the indicator layers (see [Shape](#shape)). |
 
 ### Overlay types
@@ -1223,8 +1224,8 @@ ui-hint-mode.to.normal-mode=_{isoverlayempty}
 text-mode.scan=+isscreensettled
 ```
 
-- On Windows, the clicks and the wheel events of the mouse count too. On macOS, only those of the
-  commands count.
+- On Windows and Linux, the clicks and the wheel events of the mouse count too. On macOS, only
+  those of the commands count.
 - In a `ui-ocr` overlay, the commands that scroll to reach a place scan by themselves. They are
   `nudge-wheel`, `wheel-to`, a nudge with `nudge-scrolls-at-last-cell`, and a cycle that scrolls
   to a saved position.
@@ -1262,7 +1263,7 @@ ui-hint-mode.overlay.ui-element-box-vertical-padding=2
 
 Accessibility UI hints are on the UI elements: buttons, links, text fields, checkboxes. On Windows,
 UI Automation gives the elements. On macOS, the Accessibility API gives them, and mousemaster needs
-the Accessibility permission.
+the Accessibility permission. On Linux, AT-SPI gives them.
 
 ```properties
 ui-hint-mode.overlay.type=ui-accessibility
@@ -1283,6 +1284,8 @@ ui-hint-mode.overlay.selection-keys=selectionkey
 - An `active-window` area that you scale, move or inset is scanned as an `active-screen` area:
   each visible window in the rectangle.
 - A scan of more than one window takes more time. The hints show when the scan ends.
+- On Linux, Chromium browsers and Electron apps give their elements only when you start them with
+  `--force-renderer-accessibility`.
 
 ### Vision UI hints
 
@@ -1297,9 +1300,9 @@ ui-hint-mode.overlay.area=active-screen
 ui-hint-mode.overlay.vision-density=6
 ```
 
-- The capture is the rectangle of the area, with what is on top of it. For an `active-window`
-  area that you do not scale, move or inset, the capture also has the open menus and popups of
-  the window.
+- The capture is the rectangle of the area, with what is on top of it. On Windows and macOS, the
+  capture of an `active-window` area also has the open menus and popups that go past the window.
+  It does not have them if you scale, move or inset the area.
 - On macOS, the capture needs the Screen Recording permission.
 
 **`vision-density`**: How much the scan finds, from `1` to `8`. A higher value gives more hints,
@@ -1646,7 +1649,7 @@ box.
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `font-name` | `Consolas` on Windows, `Menlo` on macOS | The font of the labels. |
+| `font-name` | `Consolas` on Windows, `Menlo` on macOS, `Monospace` on Linux | The font of the labels. |
 | `font-weight` | `normal` | `thin`, `extra-light`, `light`, `normal`, `medium`, `demi-bold`, `bold`, `extra-bold` or `black`. |
 | `font-size` | `18` | The size, in points. |
 | `font-color` | `#FFFFFF` | The color of the letters. |
@@ -1944,8 +1947,10 @@ app-alias.browserapp=firefox.exe chrome.exe msedge.exe
 ```
 
 - The names must match exactly, with the same uppercase and lowercase letters.
-- On macOS, put a name that has a space in double quotes: `app-alias.settingsapp="System Settings"`.
-  On Windows, write the name without its spaces.
+- On macOS and Linux, put a name that has a space in double quotes:
+  `app-alias.settingsapp="System Settings"`. On Windows, write the name without its spaces.
+- On Linux, the name of an app that is a script is the name of the script. The name of a Windows
+  app in Wine is the name of its `.exe` file.
 
 A precondition can use the alias. `_{browserapp}` is true when one of the apps is the active app.
 `^{browserapp}` is true when another app is the active app:
@@ -2082,7 +2087,7 @@ A macro sends key presses and releases, and runs commands, when its combo comple
 |------------|---------------------------------------------------------------------|-------------|
 | `+key`     | Press the key. The OS gets it.                                      | `+leftctrl` |
 | `-key`     | Release the key. The OS gets it.                                    | `-leftctrl` |
-| `'text'`   | Type the text, whatever the active keyboard layout. The OS gets it. | `'hello'`   |
+| `'text'`   | Type the text. The OS gets it.                                      | `'hello'`   |
 | `#key`     | Press the key. The combos get it, as a key of the keyboard.         | `#rightalt` |
 | `~key`     | Release the key. The combos get it, as a key of the keyboard.       | `~rightalt` |
 | `wait-N`   | Wait N milliseconds.                                                | `wait-50`   |
@@ -2102,6 +2107,8 @@ normal-mode.macro.selectsecondscreen=+f12 -> c k
 normal-mode.macro.clickpaste=+f9 -> @press.left @release.left +leftctrl +v -v -leftctrl
 ```
 
+- On Windows and macOS, `'text'` types any character. On Linux, it types with the keys of the active
+  [keyboard layout](#keyboard-layout), and leaves out a character that they do not type.
 - The OS gets a `#key` or a `~key` when no combo eats it.
 - A key that `+key` presses repeats until its release, as a held key does.
 - A macro runs its moves in order. A move waits for the command before it to end: a
@@ -2538,7 +2545,8 @@ log-last-key-events-on-exit=true
 ## Keyboard layout
 
 On Windows, the active layout is the keyboard layout of the active window. On macOS, it is the
-selected input source. `forced-active-keyboard-layout` replaces it:
+selected input source. On Linux, it is the layout that the desktop uses.
+`forced-active-keyboard-layout` replaces it:
 
 ```properties
 forced-active-keyboard-layout=us-dvorak

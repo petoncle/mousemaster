@@ -6,9 +6,12 @@ import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
 import mousemaster.HintMeshType.OcrEngine;
 import mousemaster.MousemasterApplication;
+import mousemaster.Os;
 import mousemaster.Rectangle;
 import mousemaster.RecognizedText;
 import mousemaster.TextBlock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -25,10 +28,13 @@ import java.util.Locale;
 /**
  * Reads text with OnnxTextRecognizer in its library built for x86-64-v3,
  * OnnxTextRecognizerEntryPoints. An executable built for any x86-64 processor reads text there.
- * On a processor without x86-64-v3, the isolate of the library does not start. textRecognizer then
- * gives an OnnxTextRecognizer in the process.
+ * On a processor without x86-64-v3, the isolate of the library does not start, or Linux does not
+ * load the library. textRecognizer then gives an OnnxTextRecognizer in the process.
  */
 public class OnnxTextRecognizerLibrary implements TextRecognizer {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(OnnxTextRecognizerLibrary.class);
 
     private final EntryPoints entryPoints;
     private final Pointer isolate;
@@ -37,12 +43,21 @@ public class OnnxTextRecognizerLibrary implements TextRecognizer {
 
     public static TextRecognizer textRecognizer(Path libraryPath) {
         if (!OnnxModel.vectorApiCompiled) {
-            EntryPoints entryPoints = Native.load(libraryPath.toString(), EntryPoints.class);
-            PointerByReference isolate = new PointerByReference();
-            PointerByReference thread = new PointerByReference();
-            if (entryPoints.graal_create_isolate(null, isolate, thread) == 0)
-                return new OnnxTextRecognizerLibrary(entryPoints, isolate.getValue(),
-                        thread.getValue());
+            try {
+                EntryPoints entryPoints =
+                        Native.load(libraryPath.toString(), EntryPoints.class);
+                PointerByReference isolate = new PointerByReference();
+                PointerByReference thread = new PointerByReference();
+                if (entryPoints.graal_create_isolate(null, isolate, thread) == 0)
+                    return new OnnxTextRecognizerLibrary(entryPoints, isolate.getValue(),
+                            thread.getValue());
+            }
+            catch (UnsatisfiedLinkError e) {
+                if (Os.windows)
+                    throw e;
+                // Linux does not load a library built for a newer processor.
+                logger.info("Reading text without " + libraryPath + ": " + e.getMessage());
+            }
         }
         return new OnnxTextRecognizer(MousemasterApplication::resourceStream);
     }

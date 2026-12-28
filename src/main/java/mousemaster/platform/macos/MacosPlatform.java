@@ -69,7 +69,8 @@ public class MacosPlatform implements Platform {
             () -> new OnnxTextRecognizer(MousemasterApplication::resourceStream));
     private final MacosUiAutomation uiAutomation = new MacosUiAutomation();
     private final MacosActiveAppFinder activeAppFinder = new MacosActiveAppFinder();
-    private final MacosConsole console = new MacosConsole();
+    private final Console console = new Console() {
+    };
     private final Clock clock = new MonotonicClock();
 
     private final boolean ignoreInjectedEvents;

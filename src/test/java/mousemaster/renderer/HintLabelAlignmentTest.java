@@ -80,7 +80,7 @@ class HintLabelAlignmentTest {
     void capitalsAreCenteredInTheirBox() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         double screenScale = screenScale();
-        double qtScaleFactor = Os.windows ? 1 : screenScale;
+        double qtScaleFactor = Os.macos ? screenScale : 1;
         List<String> offCenter = new ArrayList<>();
         for (double size : new double[] {8, 10, 13, 18}) {
             for (FontWeight weight : new FontWeight[] {FontWeight.NORMAL, FontWeight.BOLD}) {
@@ -107,10 +107,9 @@ class HintLabelAlignmentTest {
     void labelsAreCenteredInTheirBox() {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         double screenScale = screenScale();
-        double qtScaleFactor = Os.windows ? 1 : screenScale;
+        double qtScaleFactor = Os.macos ? screenScale : 1;
         List<String> offCenter = new ArrayList<>();
-        for (String name : new String[] {FontStyle.defaultName,
-                Os.macos ? "Helvetica Neue" : "Segoe UI"}) {
+        for (String name : new String[] {FontStyle.defaultName, proportionalFontName()}) {
             for (double size : new double[] {8, 10, 13, 18}) {
                 for (FontWeight weight : new FontWeight[] {FontWeight.NORMAL, FontWeight.BOLD}) {
                     FontStyle fontStyle = fontStyle(name, size, weight);
@@ -201,7 +200,7 @@ class HintLabelAlignmentTest {
     void aBoxOutsideAGridHoldsItsTextOrItsColumns() throws IOException {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         double screenScale = screenScale();
-        double qtScaleFactor = Os.windows ? 1 : screenScale;
+        double qtScaleFactor = Os.macos ? screenScale : 1;
         int areaWidth = (int) (300 * screenScale);
         List<Hint> hints = new ArrayList<>();
         for (int labelIndex = 0; labelIndex < boxLabels.size(); labelIndex++)
@@ -220,7 +219,7 @@ class HintLabelAlignmentTest {
                     areaWidth, areaWidth);
             wrongBoxes.addAll(inkOutsideBoxes(drawnHints, " at spacing " + fontSpacingPercent));
             for (DrawnHint drawnHint : drawnHints) {
-                FontStyle fontStyle = fontStyle(boxFontName(),
+                FontStyle fontStyle = fontStyle(proportionalFontName(),
                         savedHints.contains(drawnHint.hint()) ? 14 : 10, FontWeight.BOLD);
                 QFontMetrics metrics = QtHintFont.qtHintFontStyle(
                         new HintFontStyle(fontStyle, 0, fontStyle, fontStyle, fontStyle), null,
@@ -284,7 +283,7 @@ class HintLabelAlignmentTest {
                             hint-mode.overlay.decoration-font-size=40
                             hint-mode.overlay.decoration-box-border-opacity=0
                             hint-mode.overlay.decoration-label-case=%s
-                            """.formatted(boxFontName(), labelCase),
+                            """.formatted(proportionalFontName(), labelCase),
                     new HintMesh.HintMeshBuilder()
                             .hints(List.of(new Hint(100, 100, 200, 200, List.of(), null)))
                             .decoration(decoration),
@@ -329,8 +328,8 @@ class HintLabelAlignmentTest {
         assertTrue(offCenter.isEmpty(), String.join("\n", offCenter));
     }
 
-    private static String boxFontName() {
-        return Os.macos ? "Helvetica Neue" : "Segoe UI";
+    private static String proportionalFontName() {
+        return Os.windows ? "Segoe UI" : Os.macos ? "Helvetica Neue" : "Sans Serif";
     }
 
     /** Only the keys ink: no box fill, border or shadow. */
@@ -350,7 +349,7 @@ class HintLabelAlignmentTest {
                 hint-mode.overlay.box-shadow-opacity=0
                 hint-mode.overlay.fade-enabled=false
                 hint-mode.overlay.transition-enabled=false
-                """.formatted(boxFontName(), fontSpacingPercent);
+                """.formatted(proportionalFontName(), fontSpacingPercent);
     }
 
     private static List<Key> keys(String label) {

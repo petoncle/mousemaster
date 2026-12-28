@@ -225,8 +225,7 @@ public class ComboWatcher {
                         Set<Key> virtualKeys, Set<Key> initiallyPressedVirtualKeys,
                         KeyboardLayout activeKeyboardLayout) {
         this.currentlyPressedComboKeys.addAll(initiallyPressedVirtualKeys);
-        this.currentlyPressedComboKeys.add(Os.macos ? BuiltInVirtualKey.IS_MACOS :
-                BuiltInVirtualKey.IS_WINDOWS);
+        this.currentlyPressedComboKeys.add(BuiltInVirtualKey.CURRENT_OS_KEY);
         this.activeVariables = new HashSet<>(initiallySetVariables);
         this.initiallySetVariables = initiallySetVariables;
         this.virtualKeys = virtualKeys;

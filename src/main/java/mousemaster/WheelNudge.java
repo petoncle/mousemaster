@@ -2,7 +2,7 @@ package mousemaster;
 
 import mousemaster.platform.DesktopCapture;
 
-class WheelNudge {
+public class WheelNudge {
 
     /** A scroll of more units gives a more exact ratio: scrolledUnitCount are those of its scroll. */
     record WheelRatio(double unitPixelCount, boolean wholeNotches, int scrolledUnitCount) {
@@ -25,7 +25,7 @@ class WheelNudge {
 
     enum NotchRounding {DOWN, NEAREST, UP}
 
-    static final int notchUnitCount = 120;
+    public static final int notchUnitCount = 120;
     /** A wheel event of Windows has 16 bits for its units. */
     private static final int maxUnitCount = Short.MAX_VALUE / notchUnitCount * notchUnitCount;
     private static final int maxFirstUnitCount = notchUnitCount / 2;

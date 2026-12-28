@@ -155,7 +155,7 @@ public class MacosOverlay implements IndicatorWindowOverlay {
 
     @Override
     public IndicatorWindow createIndicatorWindow() {
-        IndicatorWindow indicatorWindow = new IndicatorWindow();
+        IndicatorWindow indicatorWindow = new IndicatorWindow(null);
         MacosWindow.applyOverlayProperties(indicatorWindow, MacosWindow.aboveOverlayLevel);
         levelByIndicatorWindow.put(indicatorWindow, MacosWindow.aboveOverlayLevel);
         MacosWindow.setExcludedFromCapture(indicatorWindow, indicatorExcludedFromCapture);
@@ -181,7 +181,7 @@ public class MacosOverlay implements IndicatorWindowOverlay {
     }
 
     private TransparentWindow createStyledHintMeshWindow() {
-        TransparentWindow window = new TransparentWindow();
+        TransparentWindow window = new TransparentWindow(null);
         MacosWindow.applyOverlayProperties(window);
         MacosWindow.setExcludedFromCapture(window, hintMeshExcludedFromCapture);
         return window;

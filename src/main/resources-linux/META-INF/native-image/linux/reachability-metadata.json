@@ -1,0 +1,96 @@
+{
+  "reflection": [
+    {
+      "type": "com.sun.jna.ptr.NativeLongByReference",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "mousemaster.platform.linux.Xlib$ErrorHandler",
+      "methods": [
+        {
+          "name": "error",
+          "parameterTypes": [
+            "com.sun.jna.Pointer",
+            "com.sun.jna.Pointer"
+          ]
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Libc"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xkbcommon"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.XkbcommonX11"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xcb"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xlib"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xext"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xfixes"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xi"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "mousemaster.platform.linux.Xrandr"
+        ]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "glob": "com/sun/jna/linux-aarch64/libjnidispatch.so"
+    },
+    {
+      "glob": "com/sun/jna/linux-x86-64/libjnidispatch.so"
+    }
+  ]
+}
