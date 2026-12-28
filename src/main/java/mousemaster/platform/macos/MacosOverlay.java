@@ -43,7 +43,7 @@ public class MacosOverlay implements Overlay {
     private final MacosFocusedWindowReader focusedWindowReader =
             new MacosFocusedWindowReader();
     private final HintMeshRenderer hintMeshRenderer;
-    private final List<MacosDesktopCapture> desktopCaptures = new ArrayList<>();
+    private final Map<Screen, MacosDesktopCapture> desktopCaptureByScreen = new HashMap<>();
     private boolean desktopWatched;
     private final DesktopChanges desktopChanges = new DesktopChanges();
 
@@ -106,8 +106,21 @@ public class MacosOverlay implements Overlay {
     @Override
     public DesktopCapture captureDesktop(Rectangle captureRectangle, int scaledWidth,
                                          int scaledHeight) {
+        List<MacosDesktopCapture> desktopCaptures = new ArrayList<>();
+        for (Screen screen : MacosScreens.screens()) {
+            if (captureRectangle.intersection(screen.rectangle()).isEmpty())
+                continue;
+            MacosDesktopCapture desktopCapture = desktopCaptureByScreen.get(screen);
+            if (desktopCapture == null) {
+                desktopCapture = new MacosDesktopCapture(screen.rectangle(), desktopChanges);
+                desktopCaptureByScreen.put(screen, desktopCapture);
+                if (desktopWatched)
+                    desktopCapture.watch();
+            }
+            desktopCaptures.add(desktopCapture);
+        }
         return new DesktopCapture(captureRectangle,
-                captureCovering(captureRectangle).capture(captureRectangle, scaledWidth,
+                MacosDesktopCapture.capture(desktopCaptures, captureRectangle, scaledWidth,
                         scaledHeight),
                 scaledWidth, scaledHeight);
     }
@@ -124,17 +137,6 @@ public class MacosOverlay implements Overlay {
         }
     }
 
-    private MacosDesktopCapture captureCovering(Rectangle captureRectangle) {
-        for (MacosDesktopCapture capture : desktopCaptures)
-            if (capture.covers(captureRectangle))
-                return capture;
-        MacosDesktopCapture capture = new MacosDesktopCapture(captureRectangle, desktopChanges);
-        desktopCaptures.add(capture);
-        if (desktopWatched)
-            capture.watch();
-        return capture;
-    }
-
     @Override
     public DesktopChanges desktopChanges() {
         return desktopChanges;
@@ -143,14 +145,14 @@ public class MacosOverlay implements Overlay {
     @Override
     public void watchDesktop() {
         desktopWatched = true;
-        for (MacosDesktopCapture capture : desktopCaptures)
+        for (MacosDesktopCapture capture : desktopCaptureByScreen.values())
             capture.watch();
     }
 
     @Override
     public void unwatchDesktop() {
         desktopWatched = false;
-        for (MacosDesktopCapture capture : desktopCaptures)
+        for (MacosDesktopCapture capture : desktopCaptureByScreen.values())
             capture.unwatch();
     }
 

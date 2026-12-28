@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -54,7 +55,7 @@ final class MacosDesktopCapture {
             new ConcurrentHashMap<>();
     private static Pointer outputClass;
 
-    private final Rectangle captureRectangle;
+    private final Rectangle displayRectangle;
     private final DesktopChanges desktopChanges;
     private final Pointer frameDispatchQueue =
             Libc.INSTANCE.dispatch_queue_create("mousemaster.capture", null);
@@ -62,19 +63,12 @@ final class MacosDesktopCapture {
     private Pointer latest;
     private final AtomicReference<Pointer> stream = new AtomicReference<>();
     private Pointer streamOutput;
-    private Rectangle displayRectangle;
     /** A stream that starts while its display is watched watches it from its start. */
     private volatile boolean watched;
 
-    MacosDesktopCapture(Rectangle captureRectangle, DesktopChanges desktopChanges) {
-        this.captureRectangle = captureRectangle;
+    MacosDesktopCapture(Rectangle displayRectangle, DesktopChanges desktopChanges) {
+        this.displayRectangle = displayRectangle;
         this.desktopChanges = desktopChanges;
-    }
-
-    /** Always serves the capture rectangle it was made for, whatever display it settled on. */
-    boolean covers(Rectangle captureRectangle) {
-        return this.captureRectangle.equals(captureRectangle)
-               || displayRectangle != null && displayRectangle.contains(captureRectangle);
     }
 
     /** ScreenCaptureKit reports the display in points, the desktop is in pixels. */
@@ -160,19 +154,73 @@ final class MacosDesktopCapture {
             desktopChanges.unwatch(displayRectangle);
     }
 
-    byte[] capture(Rectangle captureRectangle, int scaledWidth, int scaledHeight) {
-        startStreaming();
-        Pointer pixelBuffer = awaitFrame();
-        if (pixelBuffer == null) {
-            releaseStream();
-            throw new IllegalStateException("no frame of " + captureRectangle);
-        }
+    /** The pixels where no display is are black. */
+    static byte[] capture(List<MacosDesktopCapture> desktopCaptures, Rectangle captureRectangle,
+                          int scaledWidth, int scaledHeight) {
+        CoreVideo coreVideo = CoreVideo.INSTANCE;
+        List<Pointer> pixelBuffers = new ArrayList<>();
+        List<Pointer> lockedPixelBuffers = new ArrayList<>();
         try {
-            return rgb(pixelBuffer, captureRectangle, scaledWidth, scaledHeight);
+            List<DesktopCapture.BgraRows> displayRows = new ArrayList<>();
+            long displayedPixelCount = 0;
+            for (MacosDesktopCapture desktopCapture : desktopCaptures) {
+                desktopCapture.startStreaming();
+                Pointer pixelBuffer = desktopCapture.awaitFrame();
+                if (pixelBuffer == null) {
+                    desktopCapture.releaseStream();
+                    throw new IllegalStateException(
+                            "no frame of " + desktopCapture.displayRectangle);
+                }
+                pixelBuffers.add(pixelBuffer);
+                int lockResult =
+                        coreVideo.CVPixelBufferLockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);
+                if (lockResult != 0)
+                    throw new IllegalStateException("no lock of the frame of " +
+                                                    desktopCapture.displayRectangle + ": " +
+                                                    lockResult);
+                lockedPixelBuffers.add(pixelBuffer);
+                displayRows.add(desktopCapture.rows(pixelBuffer));
+                displayedPixelCount +=
+                        captureRectangle.intersection(desktopCapture.displayRectangle).area();
+            }
+            boolean allPixelsDisplayed = displayedPixelCount == captureRectangle.area();
+            return DesktopCapture.boxDownscaledRgb((x, width, fromY, toY, band) -> {
+                if (!allPixelsDisplayed)
+                    Arrays.fill(band, (byte) 0);
+                for (DesktopCapture.BgraRows rows : displayRows)
+                    rows.read(x, width, fromY, toY, band);
+            }, captureRectangle, scaledWidth, scaledHeight);
         }
         finally {
-            CoreFoundation.INSTANCE.CFRelease(pixelBuffer);
+            for (Pointer pixelBuffer : lockedPixelBuffers)
+                coreVideo.CVPixelBufferUnlockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);
+            for (Pointer pixelBuffer : pixelBuffers)
+                CoreFoundation.INSTANCE.CFRelease(pixelBuffer);
         }
+    }
+
+    /** The rows that this display shows, read from a locked frame. */
+    private DesktopCapture.BgraRows rows(Pointer pixelBuffer) {
+        CoreVideo coreVideo = CoreVideo.INSTANCE;
+        long frameWidth = coreVideo.CVPixelBufferGetWidth(pixelBuffer);
+        long frameHeight = coreVideo.CVPixelBufferGetHeight(pixelBuffer);
+        if (frameWidth != displayRectangle.width() || frameHeight != displayRectangle.height())
+            throw new IllegalStateException("a frame of " + frameWidth + "x" + frameHeight +
+                                            " for the display " + displayRectangle);
+        int rowPitch = (int) coreVideo.CVPixelBufferGetBytesPerRow(pixelBuffer);
+        Pointer pixels = coreVideo.CVPixelBufferGetBaseAddress(pixelBuffer);
+        return (x, width, fromY, toY, band) -> {
+            int fromDisplayedX = Math.max(x, displayRectangle.x());
+            int toDisplayedX =
+                    Math.min(x + width, displayRectangle.x() + displayRectangle.width());
+            int fromDisplayedY = Math.max(fromY, displayRectangle.y());
+            int toDisplayedY = Math.min(toY, displayRectangle.y() + displayRectangle.height());
+            for (int y = fromDisplayedY; y < toDisplayedY; y++)
+                pixels.read((long) (y - displayRectangle.y()) * rowPitch +
+                            (fromDisplayedX - displayRectangle.x()) * 4L, band,
+                        ((y - fromY) * width + fromDisplayedX - x) * 4,
+                        (toDisplayedX - fromDisplayedX) * 4);
+        };
     }
 
     /** Only a complete frame is a picture of the display. */
@@ -228,12 +276,11 @@ final class MacosDesktopCapture {
             return;
         Pointer content = shareableContent();
         try {
-            QPoint center = new QPoint((int) captureRectangle.center().x(),
-                    (int) captureRectangle.center().y());
-            Pointer display = displayContaining(content, center);
+            Pointer display = displayContaining(content,
+                    new QPoint((int) displayRectangle.center().x(),
+                            (int) displayRectangle.center().y()));
             if (display == null)
-                throw new IllegalStateException("no display contains " + captureRectangle);
-            displayRectangle = MacosScreens.findActiveScreen(center).rectangle();
+                throw new IllegalStateException("no display contains " + displayRectangle);
             Pointer filter = objectiveC.objc_msgSend(
                     objectiveC.objc_msgSend(objectiveC.objc_getClass("SCContentFilter"),
                             alloc),
@@ -262,7 +309,7 @@ final class MacosDesktopCapture {
             CoreFoundation.INSTANCE.CFRelease(filter);
             CoreFoundation.INSTANCE.CFRelease(configuration);
             if (newStream == null)
-                throw new IllegalStateException("no stream of " + captureRectangle);
+                throw new IllegalStateException("no stream of " + displayRectangle);
             stream.set(newStream);
             ObjectiveC.ReturningBoolean.INSTANCE.objc_msgSend(newStream,
                     objectiveC.sel_registerName(
@@ -271,6 +318,7 @@ final class MacosDesktopCapture {
             objectiveC.objc_msgSend(newStream,
                     objectiveC.sel_registerName("startCaptureWithCompletionHandler:"),
                     startBlock);
+            logger.debug("Desktop capture started a stream of the display " + displayRectangle);
             if (watched)
                 desktopChanges.watch(displayRectangle);
         }
@@ -381,27 +429,6 @@ final class MacosDesktopCapture {
                 return display;
         }
         return first;
-    }
-
-    private byte[] rgb(Pointer pixelBuffer, Rectangle captureRectangle, int scaledWidth,
-                       int scaledHeight) {
-        CoreVideo coreVideo = CoreVideo.INSTANCE;
-        coreVideo.CVPixelBufferLockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);
-        try {
-            int rowPitch = (int) coreVideo.CVPixelBufferGetBytesPerRow(pixelBuffer);
-            Pointer pixels = coreVideo.CVPixelBufferGetBaseAddress(pixelBuffer);
-            return DesktopCapture.boxDownscaledRgb((x, width, fromY, toY, band) -> {
-                        for (int y = fromY; y < toY; y++)
-                            pixels.read((long) y * rowPitch + x * 4L, band,
-                                    (y - fromY) * width * 4, width * 4);
-                    },
-                    new Rectangle(captureRectangle.x() - displayRectangle.x(),
-                            captureRectangle.y() - displayRectangle.y(), captureRectangle.width(),
-                            captureRectangle.height()), scaledWidth, scaledHeight);
-        }
-        finally {
-            coreVideo.CVPixelBufferUnlockBaseAddress(pixelBuffer, CoreVideo.lockReadOnly);
-        }
     }
 
 }
