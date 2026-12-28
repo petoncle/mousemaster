@@ -8,10 +8,10 @@ shown.
 | [Qt](https://www.qt.io) (Qt6Core, Qt6Gui and the Qt platform plugins) | 6.8.2 | (C) The Qt Company Ltd. and other contributors | LGPL-3.0-only |
 | [QtJambi](https://github.com/OmixVisualization/qtjambi) | 6.8.2 | (C) OmixVisualization and other contributors | LGPL-2.1 (elected) or GPL-3.0 |
 | [JNA](https://github.com/java-native-access/jna) | 5.13.0 | (C) Timothy Wall and other contributors | Apache-2.0 (elected) or LGPL-2.1-or-later |
-| [logback](https://logback.qos.ch) | 1.5.15 | (C) QOS.ch Sarl | EPL-1.0 (elected) or LGPL-2.1 |
-| [SLF4J](https://www.slf4j.org) | 2.0.15 | (C) QOS.ch Sarl | MIT |
+| [logback](https://logback.qos.ch) | 1.6.6 | (C) QOS.ch Sarl | EPL-2.0 (elected) or LGPL-2.1 |
+| [SLF4J](https://www.slf4j.org) | 2.0.19 | (C) QOS.ch Sarl | MIT |
 | [Gson](https://github.com/google/gson) | 2.12.1 | (C) Google Inc. | Apache-2.0 |
-| [jsoup](https://jsoup.org) | 1.19.1 | (C) Jonathan Hedley | MIT |
+| [jsoup](https://jsoup.org) | 1.24.1 | (C) Jonathan Hedley | MIT |
 | [anyascii](https://github.com/anyascii/anyascii) | 0.3.3 | (C) Hunter WB | ISC |
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the PP-OCRv6 tiny text detection model in text-detection.onnx; the PP-OCRv6 tiny text recognition model, modified by mousemaster, in each text-recognition-*.onnx; the PP-OCRv6 characters in text-recognition-latin-cyrillic.txt; the PP-OCRv5 characters in text-recognition-cjk.txt) | 3.7.0 | (C) PaddlePaddle Authors | Apache-2.0 |
 
