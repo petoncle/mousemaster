@@ -26,6 +26,7 @@ public class QtManager {
     );
 
     private static boolean initialized;
+    private static volatile long eventProcessingCount;
 
     public static void initialize() throws IOException {
         if (initialized)
@@ -103,6 +104,11 @@ public class QtManager {
 
     public static void processEvents() {
         QGuiApplication.processEvents();
+        eventProcessingCount++;
+    }
+
+    public static long eventProcessingCount() {
+        return eventProcessingCount;
     }
 
     private static File createExtractDirectory(String tempDirectory) throws IOException {

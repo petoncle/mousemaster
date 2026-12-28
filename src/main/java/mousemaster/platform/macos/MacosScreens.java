@@ -4,6 +4,7 @@ import io.qt.core.QPoint;
 import io.qt.core.QRect;
 import io.qt.gui.QGuiApplication;
 import io.qt.gui.QScreen;
+import mousemaster.QtManager;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
 import mousemaster.qt.TransparentWindow;
@@ -11,22 +12,29 @@ import mousemaster.qt.TransparentWindow;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class MacosScreens {
 
+    // Qt changes its screens only while it processes events.
+    private static final Lock lastRectangleByQScreenLock = new ReentrantLock();
+    private static long lastRectangleByQScreenEventProcessingCount = -1;
+    private static Map<QScreen, Rectangle> lastRectangleByQScreen;
+
     public static Set<Screen> screens() {
         Set<Screen> screens = new HashSet<>();
-        TransparentWindow.rectangleByQScreen()
-                         .forEach((qScreen, rectangle) -> screens.add(screen(qScreen, rectangle)));
+        rectangleByQScreen().forEach((qScreen, rectangle) ->
+                screens.add(screen(qScreen, rectangle)));
         return screens;
     }
 
     public static double scaleAt(QPoint pixelPoint) {
-        return qScreenAt(TransparentWindow.rectangleByQScreen(), pixelPoint).devicePixelRatio();
+        return qScreenAt(rectangleByQScreen(), pixelPoint).devicePixelRatio();
     }
 
     public static Screen findActiveScreen(QPoint point) {
-        Map<QScreen, Rectangle> rectangleByQScreen = TransparentWindow.rectangleByQScreen();
+        Map<QScreen, Rectangle> rectangleByQScreen = rectangleByQScreen();
         QScreen qScreen = qScreenAt(rectangleByQScreen, point);
         return screen(qScreen, rectangleByQScreen.get(qScreen));
     }
@@ -36,7 +44,7 @@ public class MacosScreens {
      * it is on, scaled, from that screen's origin in the other space.
      */
     public static QPoint logicalPoint(QPoint pixelPoint) {
-        Map<QScreen, Rectangle> rectangleByQScreen = TransparentWindow.rectangleByQScreen();
+        Map<QScreen, Rectangle> rectangleByQScreen = rectangleByQScreen();
         QScreen qScreen = qScreenAt(rectangleByQScreen, pixelPoint);
         double scale = qScreen.devicePixelRatio();
         QRect geometry = qScreen.geometry();
@@ -60,10 +68,25 @@ public class MacosScreens {
             qScreen = QGuiApplication.primaryScreen();
         double scale = qScreen.devicePixelRatio();
         QRect geometry = qScreen.geometry();
-        Rectangle rectangle = TransparentWindow.rectangleByQScreen().get(qScreen);
+        Rectangle rectangle = rectangleByQScreen().get(qScreen);
         return new QPoint(
                 rectangle.x() + (int) Math.round((logicalPoint.x() - geometry.x()) * scale),
                 rectangle.y() + (int) Math.round((logicalPoint.y() - geometry.y()) * scale));
+    }
+
+    private static Map<QScreen, Rectangle> rectangleByQScreen() {
+        long eventProcessingCount = QtManager.eventProcessingCount();
+        lastRectangleByQScreenLock.lock();
+        try {
+            if (eventProcessingCount != lastRectangleByQScreenEventProcessingCount) {
+                lastRectangleByQScreen = Map.copyOf(TransparentWindow.rectangleByQScreen());
+                lastRectangleByQScreenEventProcessingCount = eventProcessingCount;
+            }
+            return lastRectangleByQScreen;
+        }
+        finally {
+            lastRectangleByQScreenLock.unlock();
+        }
     }
 
     private static QScreen qScreenAt(Map<QScreen, Rectangle> rectangleByQScreen, QPoint point) {
