@@ -42,6 +42,7 @@ public class MacosMouseController implements MouseController {
     private int clickState;
 
     public MacosMouseController() {
+        enableHideCursorInBackground();
         moveHook = coreGraphics.CGEventTapCreate(CoreGraphics.sessionEventTap,
                 CoreGraphics.headInsertEventTap, CoreGraphics.eventTapOptionListenOnly,
                 1L << CoreGraphics.mouseMoved | 1L << CoreGraphics.leftMouseDragged |
@@ -262,6 +263,16 @@ public class MacosMouseController implements MouseController {
             return;
         post(coreGraphics.CGEventCreateScrollWheelEvent2(null,
                 CoreGraphics.scrollEventUnitPixel, 2, vertical, horizontal, 0));
+    }
+
+    /** Without this property, macOS ignores CGDisplayHideCursor while another app is in front. */
+    private void enableHideCursorInBackground() {
+        SkyLight skyLight = SkyLight.INSTANCE;
+        int connection = skyLight.SLSMainConnectionID();
+        Pointer key = CoreFoundation.INSTANCE.CFStringCreateWithCString(null,
+                "SetsCursorInBackground", CoreFoundation.utf8Encoding);
+        skyLight.SLSSetConnectionProperty(connection, connection, key,
+                CoreFoundation.INSTANCE.booleanTrue);
     }
 
     @Override

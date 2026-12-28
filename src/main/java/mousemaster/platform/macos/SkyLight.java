@@ -5,8 +5,7 @@ import com.sun.jna.Native;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 
-/** The private framework of the window server, which knows the radius of the corners of a
- *  window from macOS 26: no public API gives it. */
+/** The private framework of the window server, for what no public API gives. */
 public interface SkyLight extends Library {
 
     String path = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
@@ -14,6 +13,10 @@ public interface SkyLight extends Library {
     SkyLight INSTANCE = Native.load(path, SkyLight.class);
 
     int SLSMainConnectionID();
+
+    /** 0 on success. */
+    int SLSSetConnectionProperty(int connection, int targetConnection, Pointer key,
+                                 Pointer value);
 
     Pointer SLSWindowQueryWindows(int connection, Pointer windowIds, int options);
 
