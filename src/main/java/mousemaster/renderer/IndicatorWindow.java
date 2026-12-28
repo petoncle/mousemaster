@@ -1,21 +1,15 @@
-package mousemaster.platform.macos;
+package mousemaster.renderer;
 
 import io.qt.gui.QColor;
 import io.qt.gui.QPainter;
 import mousemaster.Rectangle;
 import mousemaster.Screen;
 import mousemaster.qt.TransparentWindow;
-import mousemaster.renderer.IndicatorRenderer;
 import mousemaster.renderer.IndicatorRenderer.WindowImage;
 
 import java.util.List;
 
-/**
- * An indicator window on macOS: it covers a screen and draws images over each other.
- * It is shown once and never hidden: a window that shows reaches the screen a frame after the
- * others are updated.
- */
-final class MacosIndicatorWindow extends TransparentWindow {
+public final class IndicatorWindow extends TransparentWindow {
 
     private Screen screen;
     private List<WindowImage> windowImages = List.of();
@@ -40,6 +34,11 @@ final class MacosIndicatorWindow extends TransparentWindow {
         update(Rectangle.covering((dirty.x() - screenRectangle.x()) / scale,
                 (dirty.y() - screenRectangle.y()) / scale, dirty.width() / scale,
                 dirty.height() / scale));
+    }
+
+    /** Not hide(): a window that Qt shows again reaches the screen a frame after the others. */
+    void clearImages() {
+        show(List.of(), screen);
     }
 
     @Override
