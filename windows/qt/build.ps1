@@ -67,10 +67,11 @@ Invoke-Commands 'generator' (@("cd /d `"$generator`"", 'set CL=/MP') + $generato
         "cd /d `"$buildDirectory\bin`"" +
         ".\QtJambiGenerator.exe `"--import-directories=$native\QtJambiGenerator`" `"--output-directory=$generated`" `"--include-directories=$qt\include;$native\QtJambiGenerator\targets;$native;$env:JAVA_HOME\include;$env:JAVA_HOME\include\win32`" -DQTJAMBI_GENERATOR_RUNNING")
 
+# A header of QtJambi only compiles in Visual Studio 2026 after the headers of QBitArray and MSG.
 $commonFlags = '/nologo /c /MP /MT /O2 /Gy /Gw /GR /EHsc /std:c++17 /permissive- /volatileMetadata-',
         '/Zc:__cplusplus /Zc:externConstexpr /Zc:inline /bigobj /W0 /utf-8 /DUNICODE /D_UNICODE',
         '/DNOMINMAX /DNDEBUG /DQT_NO_DEBUG /DQT_CORE_LIB /DQT_GUI_LIB /DQTJAMBI_PATCH_VERSION=2',
-        '/DQT_DISABLE_DEPRECATED_UP_TO=0x050000'
+        '/DQT_DISABLE_DEPRECATED_UP_TO=0x050000 /FIQtCore/QBitArray /FIQtCore/qt_windows.h'
 $includes = "$qtSource\mkspecs\win32-msvc", "$qt\include", "$qt\include\QtCore",
         "$qt\include\QtGui", "$qt\include\QtCore\6.8.2", "$qt\include\QtCore\6.8.2\QtCore",
         "$qt\include\QtGui\6.8.2", "$qt\include\QtGui\6.8.2\QtGui", "$generated\cpp",
