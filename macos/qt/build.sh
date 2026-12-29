@@ -2,11 +2,11 @@
 # Builds the Qt frameworks of mousemaster in $1/libraries, from sources that it downloads. The
 # QtJambi framework is Qt and QtJambi with only the parts that mousemaster uses, and the other
 # frameworks only have the names that QtJambi loads.
-# qt/classes.txt has the classes that Java can call: a call to another class throws an
-# UnsatisfiedLinkError. qt/types.txt has the types that QtJambi only converts.
+# src/main/qt/classes.txt has the classes that Java can call: a call to another class throws an
+# UnsatisfiedLinkError. src/main/qt/types.txt has the types that QtJambi only converts.
 # Needs cmake and ninja, and the JDK of JAVA_HOME. The frameworks are for the processor of this Mac.
 set -euo pipefail
-shared=$(cd "$(dirname "$0")/../../qt" && pwd)
+shared=$(cd "$(dirname "$0")/../../src/main/qt" && pwd)
 cd "$1"
 build=$PWD
 # The packages of an installed Qt 6.8.2, which QtJambi's generator needs.

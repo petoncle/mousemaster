@@ -4,7 +4,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache_directory=$HOME/Library/Caches/mousemaster-qt
-hash=$(cat "$here/build.sh" "$here"/../../qt/* | shasum -a 256 | cut -c 1-16)
+hash=$(cat "$here/build.sh" "$here"/../../src/main/qt/* | shasum -a 256 | cut -c 1-16)
 cached_libraries=$cache_directory/$hash
 if [ ! -d "$cached_libraries" ]; then
     mkdir -p "$cache_directory"

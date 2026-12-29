@@ -25,7 +25,7 @@ class QtClassesTest {
     /** A call to a class that the Qt library lacks throws an UnsatisfiedLinkError. */
     @Test
     void theQtLibraryHasEachClassThatWeCall() throws IOException, ClassNotFoundException {
-        List<String> libraryClasses = Files.readAllLines(Path.of("qt/classes.txt"));
+        List<String> libraryClasses = Files.readAllLines(Path.of("src/main/qt/classes.txt"));
         Set<String> missingClasses = new TreeSet<>();
         for (String name : calledClasses()) {
             Class<?> calledClass = Class.forName(name, false, getClass().getClassLoader());

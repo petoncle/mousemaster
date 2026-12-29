@@ -34,7 +34,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\mousemaster-qt
-          key: qt-${{ runner.os }}-${{ hashFiles('qt/**', 'windows/qt/**') }}
+          key: qt-${{ runner.os }}-${{ hashFiles('src/main/qt/**', 'windows/qt/**') }}
       - name: Build jar
         run: mvnw clean package
         shell: cmd
@@ -98,7 +98,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/mousemaster-qt
-          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('qt/**', 'macos/qt/**') }}
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/main/qt/**', 'macos/qt/**') }}
       - name: Install Ninja for the build of Qt
         run: brew install ninja
       # mvnw is committed without the executable bit, which only the Windows job can ignore.
@@ -153,7 +153,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/mousemaster-qt
-          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('qt/**', 'linux/qt/**') }}
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/main/qt/**', 'linux/qt/**') }}
       - name: Install what the build of Qt needs
         run: |
           sudo apt-get update

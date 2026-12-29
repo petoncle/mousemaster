@@ -1,11 +1,11 @@
 # Builds the Qt libraries of mousemaster in $buildDirectory\libraries, from sources that it downloads.
 # QtJambi6.dll is Qt and QtJambi with only the parts that mousemaster uses, and the other libraries
 # only have the names that QtJambi loads.
-# qt/classes.txt has the classes that Java can call: a call to another class throws an
-# UnsatisfiedLinkError. qt/types.txt has the types that QtJambi only converts.
+# src/main/qt/classes.txt has the classes that Java can call: a call to another class throws an
+# UnsatisfiedLinkError. src/main/qt/types.txt has the types that QtJambi only converts.
 param([Parameter(Mandatory)] [string] $buildDirectory)
 $ErrorActionPreference = 'Stop'
-$shared = "$PSScriptRoot\..\..\qt"
+$shared = "$PSScriptRoot\..\..\src\main\qt"
 # The macOS plugin of Qt needs the first two.
 $disabledFeatures = @('desktopservices', 'draganddrop') + (Get-Content "$shared\disabled-features.txt")
 # The packages of an installed Qt 6.8.2, which QtJambi's generator needs.

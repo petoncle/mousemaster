@@ -4,7 +4,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cache_directory=${XDG_CACHE_HOME:-$HOME/.cache}/mousemaster-qt
-hash=$(cat "$here/build.sh" "$here"/../../qt/* | sha256sum | cut -c 1-16)
+hash=$(cat "$here/build.sh" "$here"/../../src/main/qt/* | sha256sum | cut -c 1-16)
 cached_libraries=$cache_directory/$hash
 if [ ! -d "$cached_libraries" ]; then
     mkdir -p "$cache_directory"

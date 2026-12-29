@@ -4,7 +4,7 @@
 $ErrorActionPreference = 'Stop'
 $cacheDirectory = "$env:LOCALAPPDATA\mousemaster-qt"
 $buildDirectory = "$cacheDirectory\build"
-$text = Get-Content "$PSScriptRoot\build.ps1", "$PSScriptRoot\..\..\qt\*"
+$text = Get-Content "$PSScriptRoot\build.ps1", "$PSScriptRoot\..\..\src\main\qt\*"
 $hash = [Security.Cryptography.SHA256]::Create().ComputeHash(
         [Text.Encoding]::UTF8.GetBytes($text -join "`n"))
 $cachedLibraries = "$cacheDirectory\$([BitConverter]::ToString($hash, 0, 8).Replace('-', ''))"
