@@ -3,11 +3,11 @@ package mousemaster.platform.macos;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
-import mousemaster.CaptureCorpus;
-import mousemaster.CaptureCorpus.LogicalScreen;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.platform.TextRecognizer.Word;
+import mousemaster.ocr.CaptureCorpus;
+import mousemaster.ocr.CaptureCorpus.LogicalScreen;
+import mousemaster.ocr.TextRecognizer.Word;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 
 import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;

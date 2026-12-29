@@ -2,8 +2,8 @@ package mousemaster.platform.macos;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
-import mousemaster.Key;
-import mousemaster.KeyboardLayout;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -1,6 +1,19 @@
 package mousemaster;
 
+import mousemaster.combo.ComboWatcher;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyEventClock;
+import mousemaster.keyboard.KeyRedaction;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeListener;
+import mousemaster.mode.ModeMap;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

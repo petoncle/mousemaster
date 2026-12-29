@@ -3,13 +3,13 @@ package mousemaster.platform.linux;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import io.qt.gui.QImage;
-import mousemaster.LogicalRectangle;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
-import mousemaster.ScreenManager;
 import mousemaster.platform.linux.WaylandConnection.EventListener;
 import mousemaster.qt.WindowSurface;
+import mousemaster.screen.LogicalRectangle;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
 
 import java.nio.ByteBuffer;
 import java.time.Duration;

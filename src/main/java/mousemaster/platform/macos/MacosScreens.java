@@ -4,10 +4,10 @@ import io.qt.core.QPoint;
 import io.qt.core.QRect;
 import io.qt.gui.QGuiApplication;
 import io.qt.gui.QScreen;
-import mousemaster.QtManager;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.qt.QtManager;
 import mousemaster.qt.TransparentWindow;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.util.HashSet;
 import java.util.Map;

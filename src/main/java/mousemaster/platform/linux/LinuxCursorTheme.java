@@ -1,6 +1,6 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

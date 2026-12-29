@@ -1,11 +1,11 @@
 package mousemaster.platform.windows;
 
-import mousemaster.*;
-
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

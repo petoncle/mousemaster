@@ -1,7 +1,7 @@
 package mousemaster.platform;
 
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.util.ArrayDeque;
 import java.util.Deque;

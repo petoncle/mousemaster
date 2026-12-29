@@ -1,5 +1,11 @@
 package mousemaster;
 
+import mousemaster.hint.Hint;
+import mousemaster.keyboard.Key;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.ocr.TextBlock;
+import mousemaster.screen.Point;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

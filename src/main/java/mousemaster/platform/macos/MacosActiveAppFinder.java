@@ -1,8 +1,8 @@
 package mousemaster.platform.macos;
 
 import com.sun.jna.Pointer;
-import mousemaster.App;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

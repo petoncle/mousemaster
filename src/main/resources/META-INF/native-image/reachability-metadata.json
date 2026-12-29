@@ -1123,7 +1123,7 @@
         {
           "name": "coverVirtualDesktop",
           "parameterTypes": [
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -1267,7 +1267,7 @@
           "name": "setScreenshot",
           "parameterTypes": [
             "io.qt.gui.QPixmap",
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -1299,7 +1299,7 @@
         {
           "name": "setZoom",
           "parameterTypes": [
-            "mousemaster.Zoom"
+            "mousemaster.zoom.Zoom"
           ]
         }
       ]
@@ -1360,7 +1360,7 @@
         {
           "name": "coverVirtualDesktop",
           "parameterTypes": [
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -1504,7 +1504,7 @@
           "name": "setScreenshot",
           "parameterTypes": [
             "io.qt.gui.QPixmap",
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -1536,7 +1536,7 @@
         {
           "name": "setZoom",
           "parameterTypes": [
-            "mousemaster.Zoom"
+            "mousemaster.zoom.Zoom"
           ]
         }
       ]
@@ -1896,7 +1896,7 @@
         {
           "name": "coverVirtualDesktop",
           "parameterTypes": [
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -2065,7 +2065,7 @@
           "name": "setScreenshot",
           "parameterTypes": [
             "io.qt.gui.QPixmap",
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -2097,7 +2097,7 @@
         {
           "name": "setZoom",
           "parameterTypes": [
-            "mousemaster.Zoom"
+            "mousemaster.zoom.Zoom"
           ]
         },
         {
@@ -3491,7 +3491,7 @@
         {
           "name": "coverVirtualDesktop",
           "parameterTypes": [
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -3635,7 +3635,7 @@
           "name": "setScreenshot",
           "parameterTypes": [
             "io.qt.gui.QPixmap",
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -3667,7 +3667,7 @@
         {
           "name": "setZoom",
           "parameterTypes": [
-            "mousemaster.Zoom"
+            "mousemaster.zoom.Zoom"
           ]
         }
       ]
@@ -4184,7 +4184,7 @@
         {
           "name": "coverVirtualDesktop",
           "parameterTypes": [
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -4338,7 +4338,7 @@
           "name": "setScreenshot",
           "parameterTypes": [
             "io.qt.gui.QPixmap",
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
@@ -4370,7 +4370,7 @@
         {
           "name": "setZoom",
           "parameterTypes": [
-            "mousemaster.Zoom"
+            "mousemaster.zoom.Zoom"
           ]
         },
         {
@@ -5440,21 +5440,21 @@
       "type": "jdk.internal.misc.Unsafe"
     },
     {
-      "type": "mousemaster.BoxStyle",
+      "type": "mousemaster.hint.BoxStyle",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.GradientColor",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "double",
             "double",
-            "mousemaster.Shadow"
+            "mousemaster.style.Shadow"
           ]
         },
         {
@@ -5500,7 +5500,7 @@
       ]
     },
     {
-      "type": "mousemaster.Decoration",
+      "type": "mousemaster.hint.Decoration",
       "methods": [
         {
           "name": "<init>",
@@ -5509,18 +5509,18 @@
             "int",
             "java.util.List",
             "java.util.List",
-            "mousemaster.LabelCase",
-            "mousemaster.GradientColor",
+            "mousemaster.hint.LabelCase",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "boolean",
             "double",
             "double",
-            "mousemaster.HintFontStyle"
+            "mousemaster.hint.HintFontStyle"
           ]
         },
         {
@@ -5530,18 +5530,18 @@
             "int",
             "java.util.List",
             "java.util.List",
-            "mousemaster.LabelCase",
-            "mousemaster.GradientColor",
+            "mousemaster.hint.LabelCase",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "boolean",
             "double",
             "double",
-            "mousemaster.HintFontStyle"
+            "mousemaster.hint.HintFontStyle"
           ]
         },
         {
@@ -5615,21 +5615,21 @@
       ]
     },
     {
-      "type": "mousemaster.FontStyle",
+      "type": "mousemaster.style.FontStyle",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "java.lang.String",
-            "mousemaster.FontWeight",
+            "mousemaster.style.FontWeight",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
-            "mousemaster.Shadow",
-            "mousemaster.FontVerticalAlignment"
+            "mousemaster.style.Shadow",
+            "mousemaster.style.FontVerticalAlignment"
           ]
         },
         {
@@ -5675,7 +5675,7 @@
       ]
     },
     {
-      "type": "mousemaster.KeyRepeatConfiguration",
+      "type": "mousemaster.keyboard.KeyRepeatConfiguration",
       "methods": [
         {
           "name": "<init>",
@@ -5700,7 +5700,7 @@
       ]
     },
     {
-      "type": "mousemaster.HideCursor",
+      "type": "mousemaster.mouse.HideCursor",
       "methods": [
         {
           "name": "<init>",
@@ -5720,12 +5720,12 @@
       ]
     },
     {
-      "type": "mousemaster.HintCellSizing",
+      "type": "mousemaster.hint.HintCellSizing",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.HintCellSizing$HintCellSizingType",
+            "mousemaster.hint.HintCellSizing$HintCellSizingType",
             "double",
             "double"
           ]
@@ -5745,16 +5745,16 @@
       ]
     },
     {
-      "type": "mousemaster.HintFontStyle",
+      "type": "mousemaster.hint.HintFontStyle",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.FontStyle",
+            "mousemaster.style.FontStyle",
             "double",
-            "mousemaster.FontStyle",
-            "mousemaster.FontStyle",
-            "mousemaster.FontStyle"
+            "mousemaster.style.FontStyle",
+            "mousemaster.style.FontStyle",
+            "mousemaster.style.FontStyle"
           ]
         },
         {
@@ -5780,13 +5780,13 @@
       ]
     },
     {
-      "type": "mousemaster.Area",
+      "type": "mousemaster.screen.Area",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.AreaSize",
-            "mousemaster.AreaCenter"
+            "mousemaster.screen.AreaSize",
+            "mousemaster.screen.AreaCenter"
           ]
         },
         {
@@ -5800,12 +5800,12 @@
       ]
     },
     {
-      "type": "mousemaster.AreaSize",
+      "type": "mousemaster.screen.AreaSize",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.AreaSizeSource",
+            "mousemaster.screen.AreaSizeSource",
             "double",
             "double",
             "double",
@@ -5845,7 +5845,7 @@
       ]
     },
     {
-      "type": "mousemaster.HintGridShape",
+      "type": "mousemaster.hint.HintGridShape",
       "methods": [
         {
           "name": "<init>",
@@ -5864,10 +5864,10 @@
           "parameterTypes": [
             "int",
             "int",
-            "mousemaster.HintCellSizing",
+            "mousemaster.hint.HintCellSizing",
             "int",
             "int",
-            "mousemaster.HintGridOrder"
+            "mousemaster.hint.HintGridOrder"
           ]
         },
         {
@@ -5905,7 +5905,7 @@
       ]
     },
     {
-      "type": "mousemaster.HintMeshConfiguration",
+      "type": "mousemaster.hint.HintMeshConfiguration",
       "methods": [
         {
           "name": "<init>",
@@ -5913,23 +5913,23 @@
             "boolean",
             "boolean",
             "boolean",
-            "mousemaster.HintMeshType",
-            "mousemaster.ScreenFilterMap",
-            "mousemaster.ScreenFilterMap",
+            "mousemaster.hint.HintMeshType",
+            "mousemaster.screen.ScreenFilterMap",
+            "mousemaster.screen.ScreenFilterMap",
             "java.lang.String",
             "java.lang.String",
             "boolean",
             "java.lang.String",
-            "mousemaster.HintFilter",
+            "mousemaster.hint.HintFilter",
             "boolean",
             "boolean",
             "boolean",
-            "mousemaster.RecognizedText$TextObject",
+            "mousemaster.ocr.RecognizedText$TextObject",
             "boolean",
             "boolean",
-            "mousemaster.Indent",
+            "mousemaster.register.Indent",
             "int",
-            "mousemaster.Sort",
+            "mousemaster.register.Sort",
             "int"
           ]
         },
@@ -6020,7 +6020,7 @@
       ]
     },
     {
-      "type": "mousemaster.HintMeshKeys",
+      "type": "mousemaster.hint.HintMeshKeys",
       "methods": [
         {
           "name": "<init>",
@@ -6040,78 +6040,78 @@
       ]
     },
     {
-      "type": "mousemaster.HintMeshStyle",
+      "type": "mousemaster.hint.HintMeshStyle",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.HintFontStyle",
+            "mousemaster.hint.HintFontStyle",
             "boolean",
-            "mousemaster.HintFontStyle",
-            "mousemaster.GradientColor",
+            "mousemaster.hint.HintFontStyle",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
-            "double",
-            "boolean",
-            "mousemaster.Shadow",
-            "boolean",
-            "double",
-            "double",
-            "mousemaster.Color",
             "double",
             "boolean",
-            "mousemaster.BoxStyle",
+            "mousemaster.style.Shadow",
+            "boolean",
             "double",
             "double",
-            "mousemaster.GradientColor",
+            "mousemaster.style.Color",
+            "double",
+            "boolean",
+            "mousemaster.hint.BoxStyle",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
-            "mousemaster.Shadow",
+            "mousemaster.style.Color",
             "double",
-            "mousemaster.Color",
             "double",
-            "mousemaster.Shadow",
-            "mousemaster.GradientColor",
+            "mousemaster.style.Shadow",
+            "double",
+            "mousemaster.style.Color",
+            "double",
+            "mousemaster.style.Shadow",
+            "mousemaster.style.GradientColor",
             "java.lang.Double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "java.lang.Double",
-            "mousemaster.GradientColor",
+            "mousemaster.style.GradientColor",
             "java.lang.Double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "java.lang.Double",
-            "mousemaster.GradientColor",
+            "mousemaster.style.GradientColor",
             "java.lang.Double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "java.lang.Double",
             "double",
             "double",
             "double",
             "double",
             "java.util.List",
-            "mousemaster.Transition",
-            "mousemaster.Transition",
-            "mousemaster.Color",
+            "mousemaster.animation.Transition",
+            "mousemaster.animation.Transition",
+            "mousemaster.style.Color",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "java.util.List",
-            "mousemaster.LabelCase"
+            "mousemaster.hint.LabelCase"
           ]
         },
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.HintFontStyle",
+            "mousemaster.hint.HintFontStyle",
             "boolean",
-            "mousemaster.HintFontStyle",
+            "mousemaster.hint.HintFontStyle",
             "java.lang.String",
             "double",
             "double",
@@ -6120,7 +6120,7 @@
             "double",
             "double",
             "boolean",
-            "mousemaster.Shadow",
+            "mousemaster.style.Shadow",
             "boolean",
             "double",
             "double",
@@ -6144,29 +6144,29 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.HintFontStyle",
+            "mousemaster.hint.HintFontStyle",
             "boolean",
-            "mousemaster.HintFontStyle",
-            "mousemaster.GradientColor",
+            "mousemaster.hint.HintFontStyle",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
-            "double",
-            "boolean",
-            "mousemaster.Shadow",
-            "boolean",
-            "double",
-            "double",
-            "mousemaster.Color",
             "double",
             "boolean",
-            "mousemaster.GradientColor",
+            "mousemaster.style.Shadow",
+            "boolean",
+            "double",
+            "double",
+            "mousemaster.style.Color",
+            "double",
+            "boolean",
+            "mousemaster.style.GradientColor",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "double",
@@ -6180,7 +6180,7 @@
             "java.time.Duration",
             "boolean",
             "java.time.Duration",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "java.util.List"
@@ -6425,23 +6425,23 @@
       ]
     },
     {
-      "type": "mousemaster.HintMeshType",
+      "type": "mousemaster.hint.HintMeshType",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.HintMeshType$HintMeshTypeType",
-            "mousemaster.Area",
-            "mousemaster.ScreenFilterMap",
-            "mousemaster.UiHintOrder",
-            "mousemaster.LabelLength",
+            "mousemaster.hint.HintMeshType$HintMeshTypeType",
+            "mousemaster.screen.Area",
+            "mousemaster.screen.ScreenFilterMap",
+            "mousemaster.hint.UiHintOrder",
+            "mousemaster.hint.LabelLength",
             "boolean",
             "int",
             "double",
-            "mousemaster.HintMeshType$OcrUnit",
-            "mousemaster.HintMeshType$BoxCenter",
+            "mousemaster.ocr.OcrUnit",
+            "mousemaster.hint.HintMeshType$BoxCenter",
             "java.util.Locale",
-            "mousemaster.HintMeshType$OcrEngine",
+            "mousemaster.ocr.OcrEngine",
             "java.lang.String"
           ]
         },
@@ -6500,14 +6500,14 @@
       ]
     },
     {
-      "type": "mousemaster.HotspotConfiguration",
+      "type": "mousemaster.hint.HotspotConfiguration",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "double",
             "double",
-            "mousemaster.MovementConfiguration"
+            "mousemaster.mouse.MovementConfiguration"
           ]
         },
         {
@@ -6525,12 +6525,12 @@
       ]
     },
     {
-      "type": "mousemaster.Indent",
+      "type": "mousemaster.register.Indent",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.IndentCharacter",
+            "mousemaster.register.IndentCharacter",
             "int"
           ]
         },
@@ -6545,7 +6545,7 @@
       ]
     },
     {
-      "type": "mousemaster.IndicatorConfiguration",
+      "type": "mousemaster.indicator.IndicatorConfiguration",
       "methods": [
         {
           "name": "<init>",
@@ -6570,43 +6570,43 @@
       ]
     },
     {
-      "type": "mousemaster.IndicatorLayerConfiguration",
+      "type": "mousemaster.indicator.IndicatorLayerConfiguration",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "boolean",
             "int",
-            "mousemaster.IndicatorShape",
+            "mousemaster.indicator.IndicatorShape",
             "double",
             "double",
-            "mousemaster.BorderRadius",
+            "mousemaster.style.BorderRadius",
             "java.util.List",
             "double",
             "double",
             "double",
             "double",
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
-            "mousemaster.IndicatorStroke",
-            "mousemaster.Shadow",
+            "mousemaster.indicator.IndicatorStroke",
+            "mousemaster.style.Shadow",
             "java.lang.String",
             "java.lang.String",
             "double",
-            "mousemaster.FontWeight",
-            "mousemaster.FontVerticalAlignment",
+            "mousemaster.style.FontWeight",
+            "mousemaster.style.FontVerticalAlignment",
             "java.lang.String",
             "double",
             "java.lang.Double",
-            "mousemaster.TextEllipsis",
+            "mousemaster.indicator.TextEllipsis",
             "java.lang.String",
             "int",
-            "mousemaster.IndicatorPosition",
-            "mousemaster.PositionAnchor",
-            "mousemaster.IndicatorPosition",
-            "mousemaster.PositionAnchor",
-            "mousemaster.Area",
+            "mousemaster.indicator.IndicatorPosition",
+            "mousemaster.indicator.PositionAnchor",
+            "mousemaster.indicator.IndicatorPosition",
+            "mousemaster.indicator.PositionAnchor",
+            "mousemaster.screen.Area",
             "boolean"
           ]
         },
@@ -6745,21 +6745,21 @@
       ]
     },
     {
-      "type": "mousemaster.IndicatorStroke",
+      "type": "mousemaster.indicator.IndicatorStroke",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "double",
-            "mousemaster.StrokeAnchor",
+            "mousemaster.indicator.StrokeAnchor",
             "double",
             "double",
             "double",
-            "mousemaster.StrokeCap",
+            "mousemaster.indicator.StrokeCap",
             "java.util.Set"
           ]
         },
@@ -6810,7 +6810,7 @@
       ]
     },
     {
-      "type": "mousemaster.KeyboardLayout",
+      "type": "mousemaster.keyboard.KeyboardLayout",
       "allDeclaredFields": true,
       "unsafeAllocated": true,
       "methods": [
@@ -6821,7 +6821,7 @@
       ]
     },
     {
-      "type": "mousemaster.KeyboardLayout$KeyText",
+      "type": "mousemaster.keyboard.KeyboardLayout$KeyText",
       "allDeclaredFields": true,
       "methods": [
         {
@@ -6842,7 +6842,7 @@
       ]
     },
     {
-      "type": "mousemaster.KeyboardLayout$KeyboardLayoutKey",
+      "type": "mousemaster.keyboard.KeyboardLayout$KeyboardLayoutKey",
       "allDeclaredFields": true,
       "methods": [
         {
@@ -6850,7 +6850,7 @@
           "parameterTypes": [
             "int",
             "mousemaster.platform.windows.WindowsVirtualKey",
-            "mousemaster.Key",
+            "mousemaster.keyboard.Key",
             "java.util.Map",
             "java.lang.String"
           ]
@@ -6878,11 +6878,11 @@
       ]
     },
     {
-      "type": "mousemaster.KeyboardLayout$ModifierState",
+      "type": "mousemaster.keyboard.KeyboardLayout$ModifierState",
       "allDeclaredFields": true
     },
     {
-      "type": "mousemaster.Mode",
+      "type": "mousemaster.mode.Mode",
       "methods": [
         {
           "name": "<init>",
@@ -6892,22 +6892,22 @@
             "java.lang.String",
             "java.lang.String",
             "boolean",
-            "mousemaster.FieldSyntax",
+            "mousemaster.register.FieldSyntax",
             "java.lang.String",
             "java.util.List",
             "boolean",
             "boolean",
-            "mousemaster.KeyRepeatConfiguration",
-            "mousemaster.ComboMap",
-            "mousemaster.MovementConfiguration",
-            "mousemaster.MovementConfiguration",
-            "mousemaster.HotspotConfiguration",
-            "mousemaster.Wheel",
-            "mousemaster.HintMeshConfiguration",
-            "mousemaster.ModeTimeout",
-            "mousemaster.IndicatorConfiguration",
-            "mousemaster.HideCursor",
-            "mousemaster.ZoomConfiguration",
+            "mousemaster.keyboard.KeyRepeatConfiguration",
+            "mousemaster.combo.ComboMap",
+            "mousemaster.mouse.MovementConfiguration",
+            "mousemaster.mouse.MovementConfiguration",
+            "mousemaster.hint.HotspotConfiguration",
+            "mousemaster.mouse.Wheel",
+            "mousemaster.hint.HintMeshConfiguration",
+            "mousemaster.mode.ModeTimeout",
+            "mousemaster.indicator.IndicatorConfiguration",
+            "mousemaster.mouse.HideCursor",
+            "mousemaster.zoom.ZoomConfiguration",
             "java.util.Map"
           ]
         },
@@ -7002,7 +7002,7 @@
       ]
     },
     {
-      "type": "mousemaster.ModeTimeout",
+      "type": "mousemaster.mode.ModeTimeout",
       "methods": [
         {
           "name": "<init>",
@@ -7032,19 +7032,19 @@
       ]
     },
     {
-      "type": "mousemaster.MovementConfiguration",
+      "type": "mousemaster.mouse.MovementConfiguration",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.VelocityConfiguration",
+            "mousemaster.mouse.VelocityConfiguration",
             "boolean",
             "double",
             "double",
-            "mousemaster.NudgeUnit",
+            "mousemaster.mouse.NudgeUnit",
             "boolean",
             "boolean",
-            "mousemaster.Follows"
+            "mousemaster.mouse.Follows"
           ]
         },
         {
@@ -7085,7 +7085,7 @@
       "type": "mousemaster.QtJambi_LibraryUtilities"
     },
     {
-      "type": "mousemaster.Rectangle",
+      "type": "mousemaster.screen.Rectangle",
       "jniAccessible": true,
       "methods": [
         {
@@ -7099,7 +7099,7 @@
       ]
     },
     {
-      "type": "mousemaster.Screen",
+      "type": "mousemaster.screen.Screen",
       "jniAccessible": true,
       "methods": [
         {
@@ -7113,13 +7113,13 @@
       ]
     },
     {
-      "type": "mousemaster.Shadow",
+      "type": "mousemaster.style.Shadow",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "double",
-            "mousemaster.Color",
+            "mousemaster.style.Color",
             "double",
             "double",
             "double",
@@ -7153,15 +7153,15 @@
       ]
     },
     {
-      "type": "mousemaster.Sort",
+      "type": "mousemaster.register.Sort",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.SortKey",
-            "mousemaster.MatchCase",
+            "mousemaster.register.SortKey",
+            "mousemaster.pattern.MatchCase",
             "boolean",
-            "mousemaster.SortOrder"
+            "mousemaster.register.SortOrder"
           ]
         },
         {
@@ -7183,14 +7183,14 @@
       ]
     },
     {
-      "type": "mousemaster.Transition",
+      "type": "mousemaster.animation.Transition",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "boolean",
             "java.time.Duration",
-            "mousemaster.Easing"
+            "mousemaster.animation.Easing"
           ]
         },
         {
@@ -7208,7 +7208,7 @@
       ]
     },
     {
-      "type": "mousemaster.VelocityConfiguration",
+      "type": "mousemaster.mouse.VelocityConfiguration",
       "methods": [
         {
           "name": "<init>",
@@ -7216,7 +7216,7 @@
             "double",
             "double",
             "double",
-            "mousemaster.Easing",
+            "mousemaster.animation.Easing",
             "double"
           ]
         },
@@ -7243,14 +7243,14 @@
       ]
     },
     {
-      "type": "mousemaster.Wheel",
+      "type": "mousemaster.mouse.Wheel",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.VelocityConfiguration",
+            "mousemaster.mouse.VelocityConfiguration",
             "double",
-            "mousemaster.NudgeUnit"
+            "mousemaster.mouse.NudgeUnit"
           ]
         },
         {
@@ -7268,12 +7268,12 @@
       ]
     },
     {
-      "type": "mousemaster.ZoomAreaSize",
+      "type": "mousemaster.zoom.ZoomAreaSize",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "mousemaster.ZoomAreaSizeSource",
+            "mousemaster.zoom.ZoomAreaSizeSource",
             "double",
             "double"
           ]
@@ -7293,24 +7293,24 @@
       ]
     },
     {
-      "type": "mousemaster.ZoomConfiguration",
+      "type": "mousemaster.zoom.ZoomConfiguration",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "double",
-            "mousemaster.ZoomAreaSize",
-            "mousemaster.AreaCenter",
-            "mousemaster.Transition"
+            "mousemaster.zoom.ZoomAreaSize",
+            "mousemaster.screen.AreaCenter",
+            "mousemaster.animation.Transition"
           ]
         },
         {
           "name": "<init>",
           "parameterTypes": [
             "double",
-            "mousemaster.AreaCenter",
+            "mousemaster.screen.AreaCenter",
             "boolean",
-            "mousemaster.Easing",
+            "mousemaster.animation.Easing",
             "double"
           ]
         },
@@ -7616,7 +7616,7 @@
       ]
     },
     {
-      "type": "mousemaster.platform.OnnxTextRecognizerLibrary$ResourceRequest",
+      "type": "mousemaster.ocr.OnnxTextRecognizerLibrary$ResourceRequest",
       "methods": [
         {
           "name": "callback",
@@ -7702,13 +7702,13 @@
           "name": "setScreenshot",
           "parameterTypes": [
             "io.qt.gui.QPixmap",
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {
           "name": "setZoom",
           "parameterTypes": [
-            "mousemaster.Zoom"
+            "mousemaster.zoom.Zoom"
           ]
         },
         {
@@ -7741,7 +7741,7 @@
             "java.util.List",
             "java.util.List",
             "mousemaster.renderer.HintMeshRenderer$HintPaintLayer",
-            "mousemaster.Rectangle",
+            "mousemaster.screen.Rectangle",
             "java.lang.Object"
           ]
         },
@@ -8118,7 +8118,7 @@
     {
       "type": {
         "proxy": [
-          "mousemaster.platform.OnnxTextRecognizerLibrary$EntryPoints"
+          "mousemaster.ocr.OnnxTextRecognizerLibrary$EntryPoints"
         ]
       }
     },
@@ -8433,7 +8433,7 @@
         {
           "name": "addDirty",
           "parameterTypes": [
-            "mousemaster.Rectangle"
+            "mousemaster.screen.Rectangle"
           ]
         },
         {

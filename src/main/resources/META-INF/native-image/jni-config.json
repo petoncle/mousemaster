@@ -827,6 +827,6 @@
 },
 {
   "name":"mousemaster.qt.ScreenshotWidget",
-  "methods":[{"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }, {"name":"setScreenshot","parameterTypes":["io.qt.gui.QPixmap","mousemaster.Rectangle"] }, {"name":"setZoom","parameterTypes":["mousemaster.Zoom"] }]
+  "methods":[{"name":"paintEvent","parameterTypes":["io.qt.gui.QPaintEvent"] }, {"name":"setScreenshot","parameterTypes":["io.qt.gui.QPixmap","mousemaster.screen.Rectangle"] }, {"name":"setZoom","parameterTypes":["mousemaster.zoom.Zoom"] }]
 }
 ]

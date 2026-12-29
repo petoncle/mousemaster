@@ -1,6 +1,6 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 record LinuxCursorImage(int width, int height, int hotspotX, int hotspotY, int[] pixels) {
 

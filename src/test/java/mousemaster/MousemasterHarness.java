@@ -1,16 +1,50 @@
 package mousemaster;
 
+import mousemaster.animation.AnimationPlayer;
+import mousemaster.command.Command;
+import mousemaster.command.CommandRunner;
+import mousemaster.hint.HintManager;
+import mousemaster.hint.HintMesh;
+import mousemaster.hint.HintRectangles;
+import mousemaster.hint.WheelNudge;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorManager;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.indicator.IndicatorSnapshot;
+import mousemaster.indicator.LayerAnchor;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardManager;
+import mousemaster.macro.MacroPlayer;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.macro.ResolvedMacroMove;
+import mousemaster.mode.ModeController;
+import mousemaster.mouse.MouseManager;
+import mousemaster.mouse.MousePositionListener;
+import mousemaster.ocr.OcrEngine;
+import mousemaster.ocr.OcrUnit;
+import mousemaster.ocr.RecognizedText;
+import mousemaster.ocr.TextBlock;
+import mousemaster.ocr.TextRecognizer;
+import mousemaster.ocr.TextRecognizer.Word;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import mousemaster.platform.Console;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.DesktopChanges;
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
-import mousemaster.platform.TextRecognizer;
-import mousemaster.platform.TextRecognizer.Word;
+import mousemaster.platform.Platform;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
+import mousemaster.screen.Area;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.vision.Vision;
+import mousemaster.zoom.ZoomManager;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -129,7 +163,7 @@ class MousemasterHarness {
     private final List<HintMesh> shownHintMeshes = new ArrayList<>();
     private Map<Area, List<Rectangle>> drawnRectanglesByArea = Map.of();
     private final List<IndicatorConfiguration> indicatorsAtTextScans = new ArrayList<>();
-    private final List<HintMeshType.OcrEngine> ocrEngines = new ArrayList<>();
+    private final List<OcrEngine> ocrEngines = new ArrayList<>();
     private final DesktopChanges desktopChanges = new DesktopChanges();
     private ZoomManager zoomManager;
     private MacroPlayer macroPlayer;
@@ -593,7 +627,7 @@ class MousemasterHarness {
         return indicatorsAtTextScans;
     }
 
-    List<HintMeshType.OcrEngine> ocrEngines() {
+    List<OcrEngine> ocrEngines() {
         return ocrEngines;
     }
 
@@ -894,7 +928,7 @@ class MousemasterHarness {
             @Override
             public void startBackgroundScan(Set<Screen> screens, List<Rectangle> scanRectangles,
                                             Locale ocrLanguage,
-                                            HintMeshType.OcrEngine ocrEngine) {
+                                            OcrEngine ocrEngine) {
                 indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());
                 super.startBackgroundScan(screens, scanRectangles, ocrLanguage, ocrEngine);
@@ -903,9 +937,9 @@ class MousemasterHarness {
             @Override
             public Future<List<UiElement>> startReadText(Set<Screen> screens,
                                                          List<Rectangle> scanRectangles,
-                                                         HintMeshType.OcrUnit ocrUnit,
+                                                         OcrUnit ocrUnit,
                                                          Locale ocrLanguage,
-                                                         HintMeshType.OcrEngine ocrEngine) {
+                                                         OcrEngine ocrEngine) {
                 indicatorsAtTextScans.add(drawnIndicators.isEmpty() ? null :
                         drawnIndicators.getLast());
                 Future<List<UiElement>> elements = super.startReadText(screens, scanRectangles,

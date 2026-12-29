@@ -1,5 +1,12 @@
 package mousemaster;
 
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

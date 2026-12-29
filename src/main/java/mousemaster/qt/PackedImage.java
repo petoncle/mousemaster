@@ -3,7 +3,7 @@ package mousemaster.qt;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QTransform;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;

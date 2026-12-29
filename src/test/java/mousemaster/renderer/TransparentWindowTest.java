@@ -3,9 +3,9 @@ package mousemaster.renderer;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import mousemaster.MousemasterApplication;
-import mousemaster.QtManager;
-import mousemaster.Rectangle;
 import mousemaster.qt.PaintedArea;
+import mousemaster.qt.QtManager;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

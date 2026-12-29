@@ -1,8 +1,8 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Rectangle;
 import mousemaster.platform.linux.DbusConnection.DbusException;
 import mousemaster.platform.linux.DbusConnection.Variant;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

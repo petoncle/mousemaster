@@ -1,6 +1,7 @@
 package mousemaster;
 
-import mousemaster.RecognizedText.TextObject;
+import mousemaster.command.Command;
+import mousemaster.ocr.RecognizedText.TextObject;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;

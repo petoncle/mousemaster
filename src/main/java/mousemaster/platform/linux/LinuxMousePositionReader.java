@@ -1,6 +1,6 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Point;
+import mousemaster.screen.Point;
 
 interface LinuxMousePositionReader {
 

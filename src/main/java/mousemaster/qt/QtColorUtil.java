@@ -1,13 +1,13 @@
 package mousemaster.qt;
 
-import mousemaster.Color.LastSelectedHintColors;
 import io.qt.core.Qt;
 import io.qt.gui.*;
-import mousemaster.Color;
-import mousemaster.GradientColor;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.Shadow;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.style.Color;
+import mousemaster.style.Color.LastSelectedHintColors;
+import mousemaster.style.GradientColor;
+import mousemaster.style.Shadow;
 
 import java.util.HashMap;
 import java.util.IdentityHashMap;

@@ -1,7 +1,33 @@
 package mousemaster;
 
+import mousemaster.animation.AnimationPlayer;
+import mousemaster.combo.Combo;
+import mousemaster.combo.ComboWatcher;
+import mousemaster.command.CommandRunner;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.hint.HintManager;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyEventClock;
+import mousemaster.keyboard.KeyRedaction;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardState;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeListener;
+import mousemaster.mode.ModeMap;
+import mousemaster.mouse.MouseManager;
+import mousemaster.mouse.MouseState;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import mousemaster.platform.MouseController;
+import mousemaster.screen.AreaCenter;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
+import mousemaster.style.Color;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;

@@ -13,8 +13,8 @@ import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.ByteByReference;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
-import mousemaster.Rectangle;
 import mousemaster.platform.DesktopChanges;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,14 +25,14 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
+import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_B8G8R8A8_UNORM;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.IID_ID3D11Texture2D;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.check;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.out;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.queryInterface;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.release;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_B8G8R8A8_UNORM;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.IID_ID3D11Texture2D;
 
 /**
  * Captures with Windows Graphics Capture, which leaves out the cursor even where the GPU does not

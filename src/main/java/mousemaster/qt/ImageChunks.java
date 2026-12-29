@@ -4,7 +4,7 @@ import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

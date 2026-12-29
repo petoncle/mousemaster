@@ -1,8 +1,8 @@
 package mousemaster.platform.linux;
 
 import io.qt.gui.QImage;
-import mousemaster.Screen;
 import mousemaster.platform.linux.DbusConnection.Variant;
+import mousemaster.screen.Screen;
 
 import java.io.FileInputStream;
 import java.io.IOException;

@@ -1,6 +1,18 @@
 package mousemaster;
 
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.configuration.PropertiesReader;
+import mousemaster.hint.HintManager;
+import mousemaster.hint.HintMesh;
+import mousemaster.keyboard.KeyRedaction;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.platform.App;
 import mousemaster.platform.Overlay;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;

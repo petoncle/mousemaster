@@ -1,13 +1,13 @@
 package mousemaster.renderer;
 
 import io.qt.gui.QImage;
-import mousemaster.Hint;
-import mousemaster.HintMesh;
-import mousemaster.Key;
 import mousemaster.MousemasterApplication;
-import mousemaster.QtManager;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.hint.Hint;
+import mousemaster.hint.HintMesh;
+import mousemaster.keyboard.Key;
+import mousemaster.qt.QtManager;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

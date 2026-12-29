@@ -1,19 +1,14 @@
 package mousemaster.platform.macos;
 
 import io.qt.core.QPoint;
-import mousemaster.Hint;
-import mousemaster.Area;
-import mousemaster.HintMesh;
-import mousemaster.HintMeshConfiguration;
-import mousemaster.HintRectangles;
-import mousemaster.IndicatorPosition;
-import mousemaster.IndicatorSnapshot;
-import mousemaster.LayerAnchor;
 import mousemaster.Mousemaster;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
-import mousemaster.Zoom;
+import mousemaster.hint.Hint;
+import mousemaster.hint.HintMesh;
+import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.hint.HintRectangles;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.indicator.IndicatorSnapshot;
+import mousemaster.indicator.LayerAnchor;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.DesktopChanges;
 import mousemaster.platform.IndicatorWindowOverlay;
@@ -22,6 +17,11 @@ import mousemaster.qt.TransparentWindow;
 import mousemaster.renderer.HintMeshRenderer;
 import mousemaster.renderer.IndicatorWindow;
 import mousemaster.renderer.IndicatorWindowRenderer;
+import mousemaster.screen.Area;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.zoom.Zoom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

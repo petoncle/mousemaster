@@ -5,27 +5,27 @@ import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.WinNT.HRESULT;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
-import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.callVoid;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.check;
+import java.util.ArrayList;
+import java.util.List;
+
+import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_ERROR_WAIT_TIMEOUT;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_B8G8R8A8_UNORM;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.ID3D11DEVICECONTEXT_COPYRESOURCE;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.duplicateOutput;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.queryInterface;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.release;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_ERROR_WAIT_TIMEOUT;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.IDXGIOUTPUTDUPLICATION_ACQUIRENEXTFRAME;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.IDXGIOUTPUTDUPLICATION_RELEASEFRAME;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.IID_ID3D11Texture2D;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.S_OK;
-
-import java.util.ArrayList;
-import java.util.List;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.callVoid;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.check;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.duplicateOutput;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.queryInterface;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.release;
 
 /**
  * Captures with DXGI Desktop Duplication as {@link WindowsDesktopDuplication} does for the zoom.

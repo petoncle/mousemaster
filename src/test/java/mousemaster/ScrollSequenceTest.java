@@ -1,7 +1,15 @@
 package mousemaster;
 
-import mousemaster.platform.TextRecognizer.Word;
+import mousemaster.command.Command;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.ocr.TextBlock;
+import mousemaster.ocr.TextRecognizer.Word;
 import mousemaster.platform.UiAutomation.UiElement;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

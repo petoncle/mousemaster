@@ -1,7 +1,7 @@
 package mousemaster.platform.macos;
 
-import mousemaster.Key;
-import mousemaster.KeyboardLayout;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
 
 import java.util.HashMap;
 import java.util.Map;

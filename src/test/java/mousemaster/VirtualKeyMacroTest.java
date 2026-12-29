@@ -1,8 +1,35 @@
 package mousemaster;
 
+import mousemaster.combo.Combo;
+import mousemaster.combo.ComboWatcher;
+import mousemaster.command.Command;
+import mousemaster.command.CommandRunner;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.hint.HintManager;
+import mousemaster.keyboard.AliasResolution;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyEventClock;
+import mousemaster.keyboard.KeyRedaction;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyRegurgitator;
+import mousemaster.keyboard.KeyRepeat;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardManager;
+import mousemaster.macro.Macro;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.MacroPlayer;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.macro.ResolvedMacroMove;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeListener;
+import mousemaster.mode.ModeMap;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.Overlay;
+import mousemaster.style.Color;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

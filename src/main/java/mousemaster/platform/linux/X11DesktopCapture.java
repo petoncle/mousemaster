@@ -4,9 +4,9 @@ import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.NativeLongByReference;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
 import mousemaster.platform.linux.X11WindowSystem.Window;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

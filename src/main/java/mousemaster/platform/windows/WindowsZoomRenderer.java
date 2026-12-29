@@ -6,20 +6,20 @@ import com.sun.jna.Structure;
 import com.sun.jna.platform.win32.Guid;
 import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.ptr.PointerByReference;
-import mousemaster.Rectangle;
-import mousemaster.Zoom;
+import mousemaster.screen.Rectangle;
+import mousemaster.zoom.Zoom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
+import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.blobData;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.blobSize;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.callVoid;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.check;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.compile;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.pointerTo;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.queryInterface;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.release;

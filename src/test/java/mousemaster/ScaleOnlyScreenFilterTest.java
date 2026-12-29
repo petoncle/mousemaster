@@ -1,5 +1,10 @@
 package mousemaster;
 
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.configuration.PropertiesReader;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.screen.ScreenFilter;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;

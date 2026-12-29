@@ -2,18 +2,17 @@ package mousemaster.platform;
 
 import io.qt.core.Qt;
 import io.qt.gui.QGuiApplication;
-import mousemaster.Hint;
-import mousemaster.Area;
-import mousemaster.HintMesh;
-import mousemaster.HintMeshConfiguration;
-import mousemaster.HintRectangles;
-import mousemaster.IndicatorPosition;
-import mousemaster.IndicatorSnapshot;
-import mousemaster.LayerAnchor;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-
-import mousemaster.Zoom;
+import mousemaster.hint.Hint;
+import mousemaster.hint.HintMesh;
+import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.hint.HintRectangles;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.indicator.IndicatorSnapshot;
+import mousemaster.indicator.LayerAnchor;
+import mousemaster.screen.Area;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.zoom.Zoom;
 
 import java.time.Duration;
 import java.util.List;

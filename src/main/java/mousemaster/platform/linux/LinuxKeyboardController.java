@@ -1,12 +1,12 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Key;
-import mousemaster.KeyRedactor;
-import mousemaster.KeyboardLayout;
-import mousemaster.KeyboardLayout.KeyboardLayoutKey;
-import mousemaster.ResolvedKeyMacroMove;
-import mousemaster.ResolvedMacroMove;
-import mousemaster.StringMacroMove;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardLayout.KeyboardLayoutKey;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.macro.ResolvedMacroMove;
+import mousemaster.macro.StringMacroMove;
 import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

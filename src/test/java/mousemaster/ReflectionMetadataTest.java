@@ -3,6 +3,7 @@ package mousemaster;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import mousemaster.mode.Mode;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

@@ -5,16 +5,9 @@ import com.sun.jna.Structure;
 import com.sun.jna.platform.win32.Ole32;
 import com.sun.jna.platform.win32.WinNT.HRESULT;
 import com.sun.jna.ptr.PointerByReference;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import static mousemaster.platform.windows.WindowsDesktopDuplication.check;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.release;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.D3D11_SDK_VERSION;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.S_OK;
 
 import java.time.Duration;
 import java.util.List;
@@ -23,6 +16,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+
+import static mousemaster.platform.windows.WindowsDesktopDuplication.D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.D3D11_SDK_VERSION;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.DXGI_FORMAT_R16G16B16A16_FLOAT;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.S_OK;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.check;
+import static mousemaster.platform.windows.WindowsDesktopDuplication.release;
 
 /**
  * Captures the desktop of an output, read back to the CPU. Any failure closes the capture and

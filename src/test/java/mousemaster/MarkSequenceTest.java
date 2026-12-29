@@ -1,5 +1,8 @@
 package mousemaster;
 
+import mousemaster.command.Command;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.screen.Point;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

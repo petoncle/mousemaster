@@ -7,10 +7,10 @@ import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.NativeLongByReference;
 import com.sun.jna.ptr.PointerByReference;
 import io.qt.gui.QImage;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
 import mousemaster.qt.WindowSurface;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

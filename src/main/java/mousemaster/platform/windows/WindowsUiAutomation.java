@@ -1,7 +1,5 @@
 package mousemaster.platform.windows;
 
-import mousemaster.*;
-
 import com.sun.jna.*;
 import com.sun.jna.platform.win32.*;
 import com.sun.jna.platform.win32.COM.Unknown;
@@ -10,6 +8,8 @@ import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.ocr.TextBlock;
+import mousemaster.screen.Point;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

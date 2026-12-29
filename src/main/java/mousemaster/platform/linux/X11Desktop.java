@@ -5,9 +5,9 @@ import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.NativeLongByReference;
-import mousemaster.KeyboardLayout;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

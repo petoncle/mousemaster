@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
 import mousemaster.platform.macos.CoreGraphics;
 import mousemaster.platform.macos.MacosHidUsage;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package mousemaster.platform.linux;
 
 import com.sun.jna.Pointer;
-import mousemaster.Point;
+import mousemaster.screen.Point;
 
 import java.nio.ByteBuffer;
 import java.time.Duration;

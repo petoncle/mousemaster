@@ -1,13 +1,14 @@
 package mousemaster;
 
-import mousemaster.platform.NativeImageHeap;
+import mousemaster.mouse.MousePositionListener;
+import mousemaster.platform.Platform;
 
 import java.time.Duration;
 import java.time.Instant;
 
 /** Frees memory after a time without a key, a mouse move or an animation. Not earlier: the full
  *  collection stops every thread, which would delay a key or a frame of an animation. */
-class IdleMemoryReleaser implements MousePositionListener {
+public class IdleMemoryReleaser implements MousePositionListener {
 
     private static final Duration idleDelay = Duration.ofSeconds(10);
     /** Below this growth since the last full collection, a pause does not start another. */
@@ -21,7 +22,7 @@ class IdleMemoryReleaser implements MousePositionListener {
     private boolean idle;
     private long shrunkHeapByteCount;
 
-    IdleMemoryReleaser(Clock clock, Platform platform) {
+    public IdleMemoryReleaser(Clock clock, Platform platform) {
         this.clock = clock;
         this.platform = platform;
         lastInputTime = clock.now();
@@ -33,7 +34,7 @@ class IdleMemoryReleaser implements MousePositionListener {
     }
 
     /** Before the input makes new objects. */
-    void inputReceived() {
+    public void inputReceived() {
         lastInputTime = clock.now();
         if (!idle)
             return;

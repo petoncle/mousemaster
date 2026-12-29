@@ -1,9 +1,9 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Point;
-import mousemaster.Rectangle;
 import mousemaster.platform.linux.WaylandConnection.EventListener;
 import mousemaster.platform.linux.WaylandWindowSystem.Output;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 
 import java.nio.ByteBuffer;
 import java.util.HashMap;

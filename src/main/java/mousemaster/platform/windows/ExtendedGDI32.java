@@ -1,7 +1,5 @@
 package mousemaster.platform.windows;
 
-import mousemaster.*;
-
 import com.sun.jna.Native;
 import com.sun.jna.Structure;
 import com.sun.jna.platform.win32.GDI32;

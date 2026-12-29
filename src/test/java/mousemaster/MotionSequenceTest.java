@@ -1,5 +1,19 @@
 package mousemaster;
 
+import mousemaster.command.Command;
+import mousemaster.hint.Hint;
+import mousemaster.hint.HintMesh;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.ocr.OcrEngine;
+import mousemaster.ocr.TextBlock;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.style.Color;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -16,7 +30,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static mousemaster.Command.*;
+import static mousemaster.command.Command.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -2717,8 +2731,7 @@ class MotionSequenceTest {
             throws IOException {
         for (boolean fastOcr : List.of(true, false))
             for (String modeKey : List.of("v", "t"))
-                assertEquals(Set.of(fastOcr ? HintMeshType.OcrEngine.FAST :
-                                HintMeshType.OcrEngine.ACCURATE),
+                assertEquals(Set.of(fastOcr ? OcrEngine.FAST : OcrEngine.ACCURATE),
                         Set.copyOf(halfWindowHarness(fastOcr ? "" : accurateOcr, modeKey)
                                 .ocrEngines()),
                         "vimfastocr " + fastOcr + ", " + modeKey);

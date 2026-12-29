@@ -1,6 +1,6 @@
 package mousemaster.platform;
 
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.util.List;
 import java.util.concurrent.Future;

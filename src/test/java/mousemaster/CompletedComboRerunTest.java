@@ -1,6 +1,22 @@
 package mousemaster;
 
+import mousemaster.combo.Combo;
+import mousemaster.combo.ComboWatcher;
+import mousemaster.command.Command;
+import mousemaster.command.CommandRunner;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyEventClock;
+import mousemaster.keyboard.KeyRedaction;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeMap;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import mousemaster.platform.KeyboardController;
 import mousemaster.platform.MouseController;
 import org.junit.jupiter.api.Test;

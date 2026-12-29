@@ -1,5 +1,33 @@
 package mousemaster;
 
+import mousemaster.animation.AnimationPlayer;
+import mousemaster.combo.Combo;
+import mousemaster.combo.ComboWatcher;
+import mousemaster.command.CommandRunner;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.configuration.PropertiesReader;
+import mousemaster.hint.HintManager;
+import mousemaster.hint.HintMeshType;
+import mousemaster.indicator.IndicatorManager;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEventClock;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyRegurgitator;
+import mousemaster.keyboard.KeyRepeat;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardManager;
+import mousemaster.keyboard.KeyboardState;
+import mousemaster.macro.MacroPlayer;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeController;
+import mousemaster.mode.ModeMap;
+import mousemaster.mouse.MouseManager;
+import mousemaster.mouse.MouseState;
+import mousemaster.platform.Platform;
+import mousemaster.qt.QtManager;
+import mousemaster.screen.ScreenManager;
+import mousemaster.zoom.ZoomManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

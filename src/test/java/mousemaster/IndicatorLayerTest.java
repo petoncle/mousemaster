@@ -1,9 +1,28 @@
 package mousemaster;
 
-import mousemaster.BorderRadius.CornerRadius;
-import mousemaster.IndicatorPosition.PointIndicatorPosition;
-import mousemaster.IndicatorPosition.PositionHistoryIndicatorPosition;
+import mousemaster.command.Command;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.indicator.IndicatorPosition.PointIndicatorPosition;
+import mousemaster.indicator.IndicatorPosition.PositionHistoryIndicatorPosition;
+import mousemaster.indicator.IndicatorShape;
+import mousemaster.indicator.IndicatorStroke;
+import mousemaster.indicator.LayerAnchor;
+import mousemaster.indicator.StrokeAnchor;
+import mousemaster.indicator.StrokeCap;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
 import mousemaster.renderer.IndicatorRenderer;
+import mousemaster.screen.AreaCenter;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.style.BorderRadius;
+import mousemaster.style.BorderRadius.CornerRadius;
+import mousemaster.style.Color;
+import mousemaster.style.FontWeight;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

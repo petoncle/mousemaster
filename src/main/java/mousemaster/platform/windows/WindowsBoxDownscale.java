@@ -2,9 +2,10 @@ package mousemaster.platform.windows;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
-import mousemaster.Rectangle;
 import mousemaster.qt.ImageChunks;
+import mousemaster.screen.Rectangle;
 
+import static mousemaster.platform.windows.WindowsDesktopDuplication.ID3D11DEVICECONTEXT_COPYRESOURCE;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.blobData;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.blobSize;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
@@ -14,7 +15,6 @@ import static mousemaster.platform.windows.WindowsDesktopDuplication.compile;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.out;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.pointerTo;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.release;
-import static mousemaster.platform.windows.WindowsDesktopDuplication.ID3D11DEVICECONTEXT_COPYRESOURCE;
 
 /**
  * Averages each source block of a frame into one rgb pixel on the GPU, as

@@ -1,6 +1,6 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;

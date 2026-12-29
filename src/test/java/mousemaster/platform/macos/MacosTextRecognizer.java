@@ -4,13 +4,13 @@ import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
-import mousemaster.HintMeshType.OcrEngine;
-import mousemaster.Rectangle;
-import mousemaster.RecognizedText;
-import mousemaster.TextBlock;
+import mousemaster.ocr.OcrEngine;
+import mousemaster.ocr.RecognizedText;
+import mousemaster.ocr.TextBlock;
+import mousemaster.ocr.TextRecognizer;
 import mousemaster.platform.DesktopCapture;
-import mousemaster.platform.TextRecognizer;
 import mousemaster.platform.macos.CoreGraphics.CGRect;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

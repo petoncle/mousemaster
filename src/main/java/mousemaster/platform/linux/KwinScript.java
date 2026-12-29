@@ -1,7 +1,7 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Point;
 import mousemaster.platform.linux.DbusConnection.Message;
+import mousemaster.screen.Point;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

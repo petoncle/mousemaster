@@ -1,8 +1,8 @@
 package mousemaster.qt;
 
 import io.qt.gui.QImage;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.util.List;
 

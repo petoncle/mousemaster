@@ -1,6 +1,6 @@
 package mousemaster.platform;
 
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;

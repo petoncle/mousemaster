@@ -1,9 +1,9 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
 import mousemaster.qt.WindowSurface;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.util.List;
 import java.util.Map;

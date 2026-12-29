@@ -1,5 +1,22 @@
 package mousemaster;
 
+import mousemaster.command.Command;
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.configuration.PropertiesReader;
+import mousemaster.hint.Hint;
+import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.mode.Mode;
+import mousemaster.ocr.TextBlock;
+import mousemaster.screen.Point;
+import mousemaster.style.Color;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

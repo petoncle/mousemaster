@@ -1,8 +1,8 @@
 package mousemaster.platform.macos;
 
 import io.qt.core.QPoint;
-import mousemaster.Rectangle;
 import mousemaster.platform.UiAutomation;
+import mousemaster.screen.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,5 +1,7 @@
 package mousemaster;
 
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
 import mousemaster.platform.windows.WindowsKeyboardController;
 import mousemaster.platform.windows.WindowsVirtualKey;
 import org.junit.jupiter.api.Test;

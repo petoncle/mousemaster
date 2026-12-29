@@ -1,11 +1,11 @@
 package mousemaster.platform.linux;
 
 import com.sun.jna.Pointer;
-import mousemaster.Key;
-import mousemaster.KeyboardLayout;
-import mousemaster.KeyboardLayout.KeyText;
-import mousemaster.KeyboardLayout.KeyboardLayoutKey;
-import mousemaster.KeyboardLayout.ModifierState;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardLayout.KeyText;
+import mousemaster.keyboard.KeyboardLayout.KeyboardLayoutKey;
+import mousemaster.keyboard.KeyboardLayout.ModifierState;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

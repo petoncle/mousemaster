@@ -1,7 +1,7 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Key;
-import mousemaster.KeyboardLayout;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
 
 import java.util.BitSet;
 import java.util.HashMap;

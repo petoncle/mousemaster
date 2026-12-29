@@ -1,11 +1,30 @@
 package mousemaster;
 
 import io.qt.gui.QImage;
-import mousemaster.Color.LastSelectedHintColors;
-import mousemaster.IndicatorPosition.PointIndicatorPosition;
-import mousemaster.IndicatorPosition.PositionHistoryIndicatorPosition;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.configuration.PropertiesReader;
+import mousemaster.hint.HintRectangles;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.indicator.IndicatorPosition.PointIndicatorPosition;
+import mousemaster.indicator.IndicatorPosition.PositionHistoryIndicatorPosition;
+import mousemaster.indicator.LayerAnchor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeMap;
+import mousemaster.qt.QtManager;
 import mousemaster.renderer.IndicatorRenderer;
 import mousemaster.renderer.IndicatorRenderer.WindowImage;
+import mousemaster.screen.Area;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
+import mousemaster.style.Color.LastSelectedHintColors;
+import mousemaster.style.FontStyle;
+import mousemaster.style.GradientColor;
+import mousemaster.zoom.Zoom;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

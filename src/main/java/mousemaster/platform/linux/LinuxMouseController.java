@@ -1,11 +1,11 @@
 package mousemaster.platform.linux;
 
 import mousemaster.Clock;
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.ScreenManager;
-import mousemaster.WheelNudge;
+import mousemaster.hint.WheelNudge;
 import mousemaster.platform.MouseController;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.ScreenManager;
 
 import java.time.Duration;
 import java.time.Instant;

@@ -4,7 +4,7 @@ import io.qt.gui.QBrush;
 import io.qt.gui.QColor;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.util.List;
 import java.util.function.BiConsumer;

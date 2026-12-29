@@ -1,11 +1,11 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Point;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
-import mousemaster.ScreenManager;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.linux.LinuxAccessibility.AccessibleWindow;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

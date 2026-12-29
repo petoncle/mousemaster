@@ -1,8 +1,8 @@
 package mousemaster.platform.windows;
 
 import mousemaster.MousemasterApplication;
-import mousemaster.QtManager;
-import mousemaster.Rectangle;
+import mousemaster.qt.QtManager;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;

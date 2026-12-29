@@ -3,8 +3,8 @@ package mousemaster.qt;
 import io.qt.gui.QColor;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPixmap;
-import mousemaster.Offset;
-import mousemaster.Rectangle;
+import mousemaster.screen.Offset;
+import mousemaster.screen.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,7 +1,7 @@
 package mousemaster.platform.macos;
 
 import com.sun.jna.Pointer;
-import mousemaster.Point;
+import mousemaster.screen.Point;
 
 /** The size and hot spot of the cursor being displayed. */
 public final class MacosCursor {

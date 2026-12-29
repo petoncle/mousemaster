@@ -1,13 +1,13 @@
 package mousemaster.renderer;
 
-import mousemaster.IndicatorConfiguration;
-import mousemaster.IndicatorLayerCopyKey;
-import mousemaster.IndicatorSnapshot;
-import mousemaster.LayerAnchor;
-import mousemaster.Screen;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerCopyKey;
+import mousemaster.indicator.IndicatorSnapshot;
+import mousemaster.indicator.LayerAnchor;
 import mousemaster.platform.IndicatorWindowOverlay;
 import mousemaster.renderer.IndicatorRenderer.WindowImage;
 import mousemaster.renderer.IndicatorRenderer.WindowLayerGroup;
+import mousemaster.screen.Screen;
 
 import java.util.ArrayList;
 import java.util.HashMap;

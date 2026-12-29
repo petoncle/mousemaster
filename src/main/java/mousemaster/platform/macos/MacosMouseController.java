@@ -6,9 +6,9 @@ import io.qt.core.QRect;
 import io.qt.gui.QCursor;
 import io.qt.gui.QGuiApplication;
 import io.qt.gui.QScreen;
-import mousemaster.Point;
-import mousemaster.ScreenManager;
 import mousemaster.platform.MouseController;
+import mousemaster.screen.Point;
+import mousemaster.screen.ScreenManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

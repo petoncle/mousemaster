@@ -3,8 +3,8 @@ package mousemaster.platform.macos;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
-import mousemaster.QtManager;
-import mousemaster.Rectangle;
+import mousemaster.qt.QtManager;
+import mousemaster.screen.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;

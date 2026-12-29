@@ -1,10 +1,8 @@
 package mousemaster.qt;
 
-import mousemaster.Color.LastSelectedHintColors;
 import io.qt.core.QPointF;
 import io.qt.core.QRect;
 import io.qt.core.QRectF;
-import mousemaster.Os;
 import io.qt.gui.QColor;
 import io.qt.gui.QFont;
 import io.qt.gui.QFontDatabase;
@@ -14,13 +12,15 @@ import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import io.qt.gui.QPainterPath;
-import mousemaster.FontStyle;
-import mousemaster.FontWeight;
-import mousemaster.HintFontStyle;
-import mousemaster.HintMeshConfiguration;
-import mousemaster.HintMeshStyle;
-import mousemaster.Rectangle;
-import mousemaster.Shadow;
+import mousemaster.Os;
+import mousemaster.hint.HintFontStyle;
+import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.hint.HintMeshStyle;
+import mousemaster.screen.Rectangle;
+import mousemaster.style.Color.LastSelectedHintColors;
+import mousemaster.style.FontStyle;
+import mousemaster.style.FontWeight;
+import mousemaster.style.Shadow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

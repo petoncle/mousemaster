@@ -2,7 +2,7 @@ package mousemaster.platform.linux;
 
 import com.sun.jna.Pointer;
 import io.qt.gui.QImage;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.nio.ByteBuffer;
 import java.util.Collection;

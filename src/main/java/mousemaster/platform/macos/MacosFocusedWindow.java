@@ -1,6 +1,6 @@
 package mousemaster.platform.macos;
 
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 /**
  * @param hash the hash of the window's accessibility element, the same at each read of the window

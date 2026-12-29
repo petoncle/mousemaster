@@ -1,7 +1,7 @@
 package mousemaster.platform;
 
-import mousemaster.Rectangle;
 import mousemaster.qt.ImageChunks;
+import mousemaster.screen.Rectangle;
 
 import java.util.List;
 

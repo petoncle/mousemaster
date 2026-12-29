@@ -1,6 +1,6 @@
 package mousemaster.platform.windows;
 
-import mousemaster.Point;
+import mousemaster.screen.Point;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;

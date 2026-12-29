@@ -1,7 +1,7 @@
 package mousemaster.platform.macos;
 
 import com.sun.jna.Pointer;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.util.ArrayList;
 import java.util.List;

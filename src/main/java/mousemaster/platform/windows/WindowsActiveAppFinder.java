@@ -1,11 +1,10 @@
 package mousemaster.platform.windows;
 
-import mousemaster.*;
-
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.*;
 import com.sun.jna.ptr.IntByReference;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

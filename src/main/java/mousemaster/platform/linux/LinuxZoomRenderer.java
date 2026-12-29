@@ -4,12 +4,12 @@ import io.qt.core.QRectF;
 import io.qt.core.Qt;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
-import mousemaster.ScreenManager;
-import mousemaster.Zoom;
 import mousemaster.qt.ImageChunks;
 import mousemaster.qt.WindowSurface;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
+import mousemaster.zoom.Zoom;
 
 import java.nio.ByteOrder;
 import java.util.List;

@@ -1,5 +1,9 @@
 package mousemaster;
 
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.ocr.TextBlock;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;

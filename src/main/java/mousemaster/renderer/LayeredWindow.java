@@ -1,7 +1,7 @@
 package mousemaster.renderer;
 
 import io.qt.gui.QPainter;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 
 import java.util.function.BiConsumer;
 

@@ -1,10 +1,17 @@
 package mousemaster.platform.windows;
 
-import mousemaster.*;
-
 import com.sun.jna.platform.win32.BaseTSD;
 import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.platform.win32.WinUser;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.macro.CommandMacroMove;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.macro.ResolvedMacroMove;
+import mousemaster.macro.StringMacroMove;
 import mousemaster.platform.KeyboardController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

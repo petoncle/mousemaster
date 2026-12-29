@@ -1,7 +1,7 @@
 package mousemaster.qt;
 
-import mousemaster.Transition;
-import mousemaster.TransitionedValue;
+import mousemaster.animation.Transition;
+import mousemaster.animation.TransitionedValue;
 
 import java.util.function.Consumer;
 

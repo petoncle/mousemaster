@@ -1,6 +1,13 @@
 package mousemaster;
 
 import io.qt.gui.QImage;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerCopyKey;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeMap;
+import mousemaster.qt.QtManager;
 import mousemaster.renderer.IndicatorRenderer;
 import mousemaster.renderer.IndicatorRenderer.WindowLayerGroup;
 import org.junit.jupiter.api.BeforeAll;

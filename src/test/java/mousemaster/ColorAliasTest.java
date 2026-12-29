@@ -1,5 +1,11 @@
 package mousemaster;
 
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.style.GradientColor;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

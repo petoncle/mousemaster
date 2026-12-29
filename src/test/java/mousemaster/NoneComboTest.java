@@ -1,5 +1,9 @@
 package mousemaster;
 
+import mousemaster.command.Command;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

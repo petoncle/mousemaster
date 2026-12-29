@@ -1,5 +1,9 @@
 package mousemaster;
 
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.ResolvedKeyMacroMove;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

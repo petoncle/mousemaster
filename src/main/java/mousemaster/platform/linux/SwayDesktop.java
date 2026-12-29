@@ -2,10 +2,10 @@ package mousemaster.platform.linux;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import mousemaster.KeyboardLayout;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.keyboard.KeyboardLayout;
 import mousemaster.platform.linux.WaylandConnection.EventListener;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.util.ArrayList;
 import java.util.List;

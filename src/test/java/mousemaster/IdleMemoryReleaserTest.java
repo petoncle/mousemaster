@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.platform.Overlay;
+import mousemaster.platform.Platform;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;

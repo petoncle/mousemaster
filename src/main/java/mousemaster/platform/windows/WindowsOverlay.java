@@ -7,23 +7,39 @@ import io.qt.core.Qt;
 import io.qt.gui.QGuiApplication;
 import io.qt.gui.QImage;
 import io.qt.gui.QPixmap;
-import mousemaster.*;
-import mousemaster.platform.Overlay;
+import mousemaster.Mousemaster;
+import mousemaster.hint.Hint;
+import mousemaster.hint.HintMesh;
+import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.hint.HintRectangles;
+import mousemaster.hint.StillScreenWait;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.indicator.IndicatorSnapshot;
+import mousemaster.indicator.LayerAnchor;
 import mousemaster.platform.DesktopCapture;
+import mousemaster.platform.DesktopChanges;
+import mousemaster.platform.Overlay;
 import mousemaster.platform.windows.WindowsIndicatorLoop.IndicatorDraw;
 import mousemaster.platform.windows.WindowsIndicatorLoop.IndicatorWindowChange;
 import mousemaster.platform.windows.WindowsIndicatorLoop.PendingShow;
-import mousemaster.platform.DesktopChanges;
-import mousemaster.qt.*;
-import mousemaster.renderer.*;
+import mousemaster.qt.ImageChunks;
+import mousemaster.qt.QtHintFont;
+import mousemaster.qt.TransparentWindow;
+import mousemaster.qt.WindowBackingStore;
+import mousemaster.renderer.HintMeshRenderer;
+import mousemaster.renderer.LayeredWindow;
+import mousemaster.screen.Area;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.zoom.Zoom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
-import java.nio.ByteBuffer;
 
 public class WindowsOverlay implements Overlay {
 

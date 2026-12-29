@@ -1,9 +1,9 @@
 package mousemaster.platform.linux;
 
-import mousemaster.KeyboardLayout;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.keyboard.KeyboardLayout;
 import mousemaster.platform.linux.DbusConnection.DbusException;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

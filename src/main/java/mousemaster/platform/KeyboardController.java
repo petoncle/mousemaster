@@ -1,7 +1,7 @@
 package mousemaster.platform;
 
-import mousemaster.Key;
-import mousemaster.ResolvedMacroMove;
+import mousemaster.keyboard.Key;
+import mousemaster.macro.ResolvedMacroMove;
 
 import java.time.Duration;
 import java.util.List;

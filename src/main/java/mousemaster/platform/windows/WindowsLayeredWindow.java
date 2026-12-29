@@ -10,11 +10,11 @@ import com.sun.jna.platform.win32.WinNT;
 import com.sun.jna.platform.win32.WinUser;
 import com.sun.jna.ptr.PointerByReference;
 import io.qt.gui.QPainter;
-import mousemaster.Rectangle;
 import mousemaster.qt.ImageChunks;
-import mousemaster.renderer.LayeredWindow;
 import mousemaster.renderer.IndicatorRenderer;
 import mousemaster.renderer.IndicatorRenderer.WindowImage;
+import mousemaster.renderer.LayeredWindow;
+import mousemaster.screen.Rectangle;
 
 import java.nio.ByteBuffer;
 import java.util.List;

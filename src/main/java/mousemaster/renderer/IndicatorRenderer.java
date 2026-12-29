@@ -1,14 +1,38 @@
 package mousemaster.renderer;
 
-import mousemaster.Color.LastSelectedHintColors;
-import mousemaster.qt.*;
-
 import io.qt.core.*;
 import io.qt.gui.*;
-import mousemaster.*;
-import mousemaster.GradientColor.GradientSpan;
-import mousemaster.GradientColor.GradientStep;
-import mousemaster.IndicatorPosition.PointIndicatorPosition;
+import mousemaster.hint.HintRectangles;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.indicator.IndicatorLayerCopyKey;
+import mousemaster.indicator.IndicatorPosition;
+import mousemaster.indicator.IndicatorPosition.PointIndicatorPosition;
+import mousemaster.indicator.IndicatorShape;
+import mousemaster.indicator.IndicatorStroke;
+import mousemaster.indicator.LayerAnchor;
+import mousemaster.indicator.PositionAnchor;
+import mousemaster.indicator.StrokeAnchor;
+import mousemaster.indicator.TextEllipsis;
+import mousemaster.qt.QtColorUtil;
+import mousemaster.qt.QtHintFont;
+import mousemaster.qt.Shadows;
+import mousemaster.screen.Area;
+import mousemaster.screen.AreaSize;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.RectangleEdge;
+import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
+import mousemaster.style.Color;
+import mousemaster.style.Color.LastSelectedHintColors;
+import mousemaster.style.FontVerticalAlignment;
+import mousemaster.style.FontWeight;
+import mousemaster.style.GradientColor;
+import mousemaster.style.GradientColor.GradientSpan;
+import mousemaster.style.GradientColor.GradientStep;
+import mousemaster.style.Shadow;
+import mousemaster.zoom.Zoom;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

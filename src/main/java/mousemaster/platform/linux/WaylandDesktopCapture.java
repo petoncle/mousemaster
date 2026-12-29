@@ -1,7 +1,7 @@
 package mousemaster.platform.linux;
 
-import mousemaster.Screen;
 import mousemaster.platform.linux.WaylandConnection.EventListener;
+import mousemaster.screen.Screen;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

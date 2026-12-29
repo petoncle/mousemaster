@@ -1,5 +1,11 @@
 package mousemaster;
 
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.style.Color;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

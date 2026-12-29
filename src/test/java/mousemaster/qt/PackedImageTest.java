@@ -4,8 +4,7 @@ import io.qt.core.QRect;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import mousemaster.MousemasterApplication;
-import mousemaster.QtManager;
-import mousemaster.Rectangle;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

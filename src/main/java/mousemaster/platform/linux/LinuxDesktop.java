@@ -1,8 +1,8 @@
 package mousemaster.platform.linux;
 
-import mousemaster.KeyboardLayout;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.time.Duration;
 import java.util.List;

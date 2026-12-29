@@ -1,20 +1,39 @@
 package mousemaster.platform.windows;
 
-import mousemaster.*;
-
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.*;
+import mousemaster.Clock;
+import mousemaster.MonotonicClock;
+import mousemaster.MousemasterApplication;
+import mousemaster.hint.HintManager;
+import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.indicator.IndicatorManager;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyEvent;
+import mousemaster.keyboard.KeyEvent.PressKeyEvent;
+import mousemaster.keyboard.KeyEvent.ReleaseKeyEvent;
+import mousemaster.keyboard.KeyRedactor;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.keyboard.KeyboardManager;
+import mousemaster.macro.MacroPlayer;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeMap;
+import mousemaster.mouse.MouseManager;
+import mousemaster.mouse.MousePositionListener;
+import mousemaster.ocr.OnnxTextRecognizerLibrary;
 import mousemaster.platform.ActiveAppFinder;
 import mousemaster.platform.Console;
-
 import mousemaster.platform.KeyboardController;
-import mousemaster.platform.OnnxTextRecognizerLibrary;
+import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
-import mousemaster.Vision;
+import mousemaster.platform.Platform;
 import mousemaster.platform.UiAutomation;
-import mousemaster.KeyEvent.PressKeyEvent;
-import mousemaster.KeyEvent.ReleaseKeyEvent;
+import mousemaster.register.ClipboardWatcher;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
+import mousemaster.vision.Vision;
+import mousemaster.zoom.ZoomManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

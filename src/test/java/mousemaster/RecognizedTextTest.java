@@ -1,11 +1,19 @@
 package mousemaster;
 
-import mousemaster.HintMeshType.OcrUnit;
-import mousemaster.RecognizedText.TextChange;
-import mousemaster.RecognizedText.TextCharacter;
-import mousemaster.RecognizedText.TextObject;
-import mousemaster.platform.TextRecognizer.Word;
+import mousemaster.ocr.OcrUnit;
+import mousemaster.ocr.RecognizedText;
+import mousemaster.ocr.RecognizedText.TextChange;
+import mousemaster.ocr.RecognizedText.TextCharacter;
+import mousemaster.ocr.RecognizedText.TextObject;
+import mousemaster.ocr.TextBlock;
+import mousemaster.ocr.TextRecognizer.Word;
+import mousemaster.pattern.MatchCase;
+import mousemaster.pattern.MatchPattern;
+import mousemaster.pattern.MatchSyntax;
 import mousemaster.platform.UiAutomation.UiElement;
+import mousemaster.screen.Offset;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -16,12 +24,12 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static mousemaster.RecognizedText.BracketPair.SQUARE_BRACKETS;
-import static mousemaster.RecognizedText.TextObject.CHARACTER;
-import static mousemaster.RecognizedText.TextObject.GAP;
-import static mousemaster.RecognizedText.TextObject.LINE;
-import static mousemaster.RecognizedText.TextObject.SENTENCE;
-import static mousemaster.RecognizedText.TextObject.WORD;
+import static mousemaster.ocr.RecognizedText.BracketPair.SQUARE_BRACKETS;
+import static mousemaster.ocr.RecognizedText.TextObject.CHARACTER;
+import static mousemaster.ocr.RecognizedText.TextObject.GAP;
+import static mousemaster.ocr.RecognizedText.TextObject.LINE;
+import static mousemaster.ocr.RecognizedText.TextObject.SENTENCE;
+import static mousemaster.ocr.RecognizedText.TextObject.WORD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;

@@ -1,5 +1,9 @@
 package mousemaster;
 
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.ocr.TextBlock;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

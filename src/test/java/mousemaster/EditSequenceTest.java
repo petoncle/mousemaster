@@ -1,5 +1,15 @@
 package mousemaster;
 
+import mousemaster.command.Command;
+import mousemaster.indicator.IndicatorConfiguration;
+import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.macro.MacroMoveDestination;
+import mousemaster.macro.ResolvedKeyMacroMove;
+import mousemaster.screen.AreaSizeSource;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

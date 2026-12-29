@@ -5,9 +5,9 @@ import com.sun.jna.CallbackReference;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import io.qt.core.QPoint;
-import mousemaster.Rectangle;
-import mousemaster.Zoom;
 import mousemaster.qt.TransparentWindow;
+import mousemaster.screen.Rectangle;
+import mousemaster.zoom.Zoom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

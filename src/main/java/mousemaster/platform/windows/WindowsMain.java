@@ -5,7 +5,7 @@ import mousemaster.ApplicationOptions;
 import mousemaster.Licenses;
 import mousemaster.Mousemaster;
 import mousemaster.MousemasterApplication;
-import mousemaster.Platform;
+import mousemaster.platform.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -1,7 +1,7 @@
 package mousemaster.platform.linux;
 
-import mousemaster.App;
 import mousemaster.platform.ActiveAppFinder;
+import mousemaster.platform.App;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

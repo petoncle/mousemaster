@@ -3,10 +3,10 @@ package mousemaster.renderer;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
 import mousemaster.Os;
-import mousemaster.Rectangle;
-import mousemaster.Screen;
 import mousemaster.qt.TransparentWindow;
 import mousemaster.qt.WindowSurface;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 
 import java.util.List;
 

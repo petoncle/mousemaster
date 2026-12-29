@@ -3,9 +3,9 @@ package mousemaster.platform.linux;
 import com.sun.jna.Memory;
 import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
-import mousemaster.Point;
-import mousemaster.Rectangle;
 import mousemaster.platform.linux.DbusConnection.DbusException;
+import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
 
 import java.time.Duration;
 import java.time.Instant;

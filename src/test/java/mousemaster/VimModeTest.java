@@ -1,5 +1,15 @@
 package mousemaster;
 
+import mousemaster.configuration.Configuration;
+import mousemaster.configuration.ConfigurationParser;
+import mousemaster.configuration.PropertiesReader;
+import mousemaster.keyboard.BuiltInVirtualKey;
+import mousemaster.keyboard.Key;
+import mousemaster.keyboard.KeyboardLayout;
+import mousemaster.mode.Mode;
+import mousemaster.mode.ModeMap;
+import mousemaster.screen.Point;
+import mousemaster.style.GradientColor;
 import org.junit.jupiter.api.Test;
 
 import java.awt.Color;

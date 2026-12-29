@@ -4,9 +4,9 @@ import com.sun.jna.CallbackReference;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import io.qt.core.QPoint;
-import mousemaster.Rectangle;
 import mousemaster.platform.DesktopCapture;
 import mousemaster.platform.DesktopChanges;
+import mousemaster.screen.Rectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
