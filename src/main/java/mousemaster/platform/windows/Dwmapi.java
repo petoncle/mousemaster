@@ -26,6 +26,7 @@ public interface Dwmapi extends StdCallLibrary {
     int DwmFlush();
 
     int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    int DWMWA_EXCLUDED_FROM_PEEK = 12;
     int DWMWA_CLOAK = 13;
     int DWMWA_CLOAKED = 14;
     int DWMWA_WINDOW_CORNER_PREFERENCE = 33;

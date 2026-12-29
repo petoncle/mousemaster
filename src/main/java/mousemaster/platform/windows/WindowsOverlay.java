@@ -397,6 +397,7 @@ public class WindowsOverlay implements Overlay {
     private LayeredWindow createHintMeshLayeredWindow() {
         WindowsLayeredWindow layeredWindow = new WindowsLayeredWindow(false);
         applyOverlayExStyles(layeredWindow.hwnd());
+        excludeFromPeek(layeredWindow.hwnd());
         applyCaptureExclusion(layeredWindow.hwnd(),
                 captureExclusion(hintMeshExcludedFromCapture));
         layeredWindow.draw(List.of(), List.of());
@@ -437,6 +438,7 @@ public class WindowsOverlay implements Overlay {
         window.setBeforePaint(() -> beforeHintMeshWindowPaint(window));
         hintMeshWindowsShowingNothing.add(window);
         applyOverlayExStyles(hwnd(window));
+        excludeFromPeek(hwnd(window));
         applyCaptureExclusion(hwnd(window), captureExclusion(hintMeshExcludedFromCapture));
         setWindowCloaked(hwnd(window), true);
         return window;
@@ -601,6 +603,13 @@ public class WindowsOverlay implements Overlay {
                 User32.INSTANCE.InvalidateRect(hwnd(window), null, true);
         }
         updateZoomWindow(0);
+    }
+
+    /** Aero Peek hides the other windows while the mouse stays on a taskbar thumbnail. When
+     *  Peek ends, Windows shows a window for a moment where it was when Peek started. */
+    static void excludeFromPeek(WinDef.HWND hwnd) {
+        Dwmapi.INSTANCE.DwmSetWindowAttribute(hwnd, Dwmapi.DWMWA_EXCLUDED_FROM_PEEK,
+                new IntByReference(1), 4);
     }
 
     /** This hides the window from every capture, not just ours, and each call makes it flicker. */

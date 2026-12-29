@@ -468,6 +468,7 @@ final class WindowsIndicatorLoop {
     private void createIndicatorWindow(List<WindowsLayeredWindow> windows, boolean grows) {
         WindowsLayeredWindow window = new WindowsLayeredWindow(grows);
         WindowsOverlay.applyOverlayExStyles(window.hwnd());
+        WindowsOverlay.excludeFromPeek(window.hwnd());
         windowLock.lock();
         try {
             windows.add(window);
