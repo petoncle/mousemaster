@@ -237,9 +237,9 @@ compile() {
     [ $# -gt 0 ] || set -- compile
     running builder || start builder
     # Maven does not compile a source again when its class is newer.
-    tar -C "$here/../.." -cf - pom.xml mvnw .mvn src qt linux windows/pgo configuration docs |
+    tar -C "$here/../.." -cf - pom.xml mvnw .mvn src linux windows/pgo configuration docs |
         ssh_vm builder 'mkdir -p mousemaster && cd mousemaster &&
-            rm -rf src qt linux configuration docs target/classes target/test-classes \
+            rm -rf src linux configuration docs target/classes target/test-classes \
                 target/mousemaster &&
             tar -xf -'
     # A Windows checkout has CRLF line ends. The builder has no git repository.
