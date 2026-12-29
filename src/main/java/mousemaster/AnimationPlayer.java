@@ -62,11 +62,6 @@ public class AnimationPlayer {
         return runningAnimationNames.contains(animationName);
     }
 
-    public boolean finiteAnimationRunning() {
-        return runningAnimationNames.stream().anyMatch(animationName ->
-                animationConfigurationByName.get(animationName).repeatCount() != null);
-    }
-
     public long updateTime() {
         return updateTime;
     }

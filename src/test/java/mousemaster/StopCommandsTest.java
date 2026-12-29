@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -59,8 +58,7 @@ class StopCommandsTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
-                () -> new App("test.exe"), keyRedactor, null, Instant::now,
-                new AnimationPlayer(Map.of()));
+                () -> new App("test.exe"), keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();

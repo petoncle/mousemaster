@@ -2409,7 +2409,49 @@ class ScrollSequenceTest {
         assertEquals(detectionCount + 1, harness.detectionCount());
     }
 
-    /** C clicks and starts the animation. */
+    /** The indicator of hidden-mode is hidden, so the animation changes nothing on the
+     *  screen. */
+    @Test
+    void anAnimationOfAHiddenIndicatorDoesNotHoldTheWait() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(300, "text-mode.to.hidden-mode=+h",
+                "hidden-mode=text-mode", "hidden-mode.indicator.enabled=false");
+        harness.keys("h wait-50");
+        int detectionCount = harness.detectionCount();
+        harness.keys("+c -c wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-200");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** The animation starts in text-mode. No property of plain-mode uses it. */
+    @Test
+    void anAnimationThatTheNewModeDoesNotUseDoesNotHoldTheWait() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(300, "text-mode.to.plain-mode=+p",
+                "plain-mode=text-mode", "plain-mode.indicator.size=10");
+        int detectionCount = harness.detectionCount();
+        harness.keys("+c -c p wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-200");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** The second click starts the animation again. The animation of the first click still
+     *  shows until its end, in plain-mode too. */
+    @Test
+    void anAnimationThatStillPlaysAfterItStartsAgainHoldsTheWait() throws IOException {
+        MousemasterHarness harness = clickAnimationHarness(600,
+                "click-animation.overlap=anywhere", "text-mode.to.plain-mode=+p",
+                "plain-mode=text-mode", "plain-mode.indicator.size=10");
+        int detectionCount = harness.detectionCount();
+        harness.keys("+c -c wait-100 +c -c p wait-50");
+        harness.setBlocks(List.of(block(fixedPage.subList(3, 80))));
+        harness.keys("wait-300");
+        assertEquals(detectionCount, harness.detectionCount());
+        harness.keys("wait-500");
+        assertEquals(detectionCount + 1, harness.detectionCount());
+    }
+
+    /** C clicks and starts the animation. The indicator grows during the animation. */
     private static MousemasterHarness clickAnimationHarness(int durationMillis,
                                                             String... properties)
             throws IOException {
@@ -2420,7 +2462,9 @@ class ScrollSequenceTest {
                 "text-mode.press.left=+c",
                 "text-mode.release.left=-c",
                 "click-animation.duration-millis=" + durationMillis,
-                "text-mode.start.click-animation=+isleftmousepressed"));
+                "text-mode.start.click-animation=+isleftmousepressed",
+                "text-mode.indicator.enabled=true",
+                "text-mode.indicator.size=10 | _{clickanimation} -> 0% 10; 100% 20"));
         lines.addAll(List.of(properties));
         MousemasterHarness harness = new MousemasterHarness(
                 MousemasterHarness.configurationFile(lines), List.of(block(fixedPage)));

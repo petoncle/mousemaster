@@ -47,8 +47,7 @@ class PreconditionOnlyMutationTest {
         HintManager hintManager =
                 new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
                         null, null, null, null, noApp,
-                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
-                        new AnimationPlayer(Map.of())) {
+                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now) {
                     @Override
                     public boolean targetMoving() {
                         return false;

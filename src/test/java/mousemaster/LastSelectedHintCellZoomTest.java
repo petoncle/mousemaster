@@ -184,8 +184,7 @@ class LastSelectedHintCellZoomTest {
                 });
         hintManager = new HintManager(Map.of(), Map.of(), Map.of(), Map.of(),
                 screenManager, null, overlay,
-                null, null, new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
-                new AnimationPlayer(Map.of()));
+                null, null, new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         zoomManager = new ZoomManager(screenManager, hintManager, overlay);
     }
 

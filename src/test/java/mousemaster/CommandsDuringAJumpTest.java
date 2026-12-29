@@ -85,7 +85,7 @@ class CommandsDuringAJumpTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, proxy(Overlay.class), null,
-                () -> new App(activeApp), keyRedactor, null, Instant::now, animationPlayer);
+                () -> new App(activeApp), keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null);
         Set<Key> unpressedPreconditionKeys = new HashSet<>();
         Set<Key> pressedPreconditionKeys = new HashSet<>();

@@ -120,7 +120,7 @@ class TypedKeyKeyboardTest {
                 configuration.registerConfigurationByName(),
                 configuration.patternConfigurationByName(),
                 null, null, overlay, null, null,
-                null, null, Instant::now, new AnimationPlayer(Map.of()));
+                null, null, Instant::now);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),

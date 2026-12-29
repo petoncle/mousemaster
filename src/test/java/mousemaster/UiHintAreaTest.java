@@ -172,7 +172,7 @@ public class UiHintAreaTest {
                         return CompletableFuture.completedFuture(List.of());
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now, new AnimationPlayer(Map.of()));
+                        Instant::now);
     }
 
     @Test

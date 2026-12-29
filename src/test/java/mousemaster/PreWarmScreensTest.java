@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,8 +56,7 @@ class PreWarmScreensTest {
                         configuration.registerConfigurationByName(),
                         configuration.patternConfigurationByName(),
                         screenManager, null, overlay, null, () -> new App("test.exe"),
-                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
-                        new AnimationPlayer(Map.of()));
+                        new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         hintManager.preWarmHintMeshes(configuration.modeMap());
         return preWarmed;
     }

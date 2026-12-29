@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,7 +70,7 @@ class UnhandledKeyTest {
                 configuration.registerConfigurationByName(),
                 configuration.patternConfigurationByName(),
                 null, null, overlay, null, null,
-                null, null, Instant::now, new AnimationPlayer(Map.of()));
+                null, null, Instant::now);
         keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),

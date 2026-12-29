@@ -61,7 +61,7 @@ class HintSelectionCarryOverTest {
                         return found;
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now, new AnimationPlayer(Map.of()));
+                        Instant::now);
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         hintManager.completePendingUiHintQuery();
         List<Hint> hints = hintManager.hintMesh().hints();
@@ -107,7 +107,7 @@ class HintSelectionCarryOverTest {
                         return found;
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now, new AnimationPlayer(Map.of()));
+                        Instant::now);
         hintManager.modeChanged(modeMap.get("ui-hint-mode"));
         hintManager.completePendingUiHintQuery();
         List<Hint> hints = hintManager.hintMesh().hints();
@@ -203,7 +203,7 @@ class HintSelectionCarryOverTest {
                         return found;
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        Instant::now, new AnimationPlayer(Map.of()));
+                        Instant::now);
     }
 
     @SuppressWarnings("unchecked")

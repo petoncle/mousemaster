@@ -1038,7 +1038,9 @@ class TextHintTest {
                     readLanguages.add(language);
                     readEngines.add(engine);
                     return new RecognizedText(blocks);
-                }), Instant::now, new AnimationPlayer(Map.of()));
+                }), Instant::now);
+        hintManager.setIndicatorManager(new IndicatorManager(overlay, new AnimationPlayer(Map.of()),
+                hintManager, () -> new App("test.exe"), () -> 0, () -> null, () -> null, () -> 0));
         mouseManager.modeChanged(mode);
         hintManager.modeChanged(mode);
         while (hintManager.hintMesh() == null)

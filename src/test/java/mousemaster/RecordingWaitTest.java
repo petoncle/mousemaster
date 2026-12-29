@@ -320,6 +320,8 @@ class RecordingWaitTest {
     void aSettleLooksForAChangeAfterTheEndOfAnAnimation() throws IOException {
         MousemasterHarness harness = open("flash-animation.duration-millis=600",
                 "test-mode.start.flash-animation=+f16",
+                "test-mode.indicator.enabled=true",
+                "test-mode.indicator.size=10 | _{flashanimation} -> 0% 10; 100% 20",
                 "test-mode.macro.ab=+f15 -> f16 settle-1500 b");
         harness.keys("f20 f15 wait-650");
         harness.showApp(List.of("text"));

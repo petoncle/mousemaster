@@ -256,7 +256,7 @@ public class Mousemaster {
                         configuration.patternConfigurationByName(),
                         screenManager, mouseManager, platform.overlay(),
                         platform.uiAutomation(), platform.activeAppFinder(),
-                        keyRedactor, platform.vision(), clock, animationPlayer);
+                        keyRedactor, platform.vision(), clock);
         commandRunner = new CommandRunner(mouseManager, hintManager, platform);
         Set<Key> unpressedComboPreconditionKeys = new HashSet<>();
         Set<Key> pressedComboPreconditionKeys = new HashSet<>();
@@ -321,6 +321,7 @@ public class Mousemaster {
         keyboardManager.setCommandRunner(commandRunner);
         commandRunner.setAnimationPlayer(animationPlayer);
         hintManager.setModeController(modeController);
+        hintManager.setIndicatorManager(indicatorManager);
         modeController.switchMode(Mode.IDLE_MODE_NAME);
         platform.reset(mouseManager, keyboardManager, macroPlayer,
                 keyRedactor, configuration.logLastKeyEventsOnExit(),

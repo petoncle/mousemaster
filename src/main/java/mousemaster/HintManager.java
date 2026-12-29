@@ -53,7 +53,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private final Vision vision;
     private final Clock clock;
     private ModeController modeController;
-    private final AnimationPlayer animationPlayer;
+    private IndicatorManager indicatorManager;
     private HintMesh hintMesh;
     private CellCache cellCache;
     private Point drawnAreaCenterPoint;
@@ -254,8 +254,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             ScreenManager screenManager,
             MouseManager mouseManager, Overlay overlay,
             UiAutomation uiAutomation, ActiveAppFinder activeAppFinder,
-            KeyRedactor keyRedactor, Vision vision, Clock clock,
-            AnimationPlayer animationPlayer) {
+            KeyRedactor keyRedactor, Vision vision, Clock clock) {
         this.positionHistoryConfigurationByName = positionHistoryConfigurationByName;
         this.fieldHistoryConfigurationByName = fieldHistoryConfigurationByName;
         this.registerConfigurationByName = registerConfigurationByName;
@@ -270,13 +269,16 @@ public class HintManager implements ModeListener, MousePositionListener {
         this.keyRedactor = keyRedactor;
         this.vision = vision;
         this.clock = clock;
-        this.animationPlayer = animationPlayer;
         targetMoveTime = clock.now();
         hotspotMoveTime = clock.now();
     }
 
     public void setModeController(ModeController modeController) {
         this.modeController = modeController;
+    }
+
+    public void setIndicatorManager(IndicatorManager indicatorManager) {
+        this.indicatorManager = indicatorManager;
     }
 
     private static final int maxHintMeshVariantBranchCount = 12;
@@ -2890,7 +2892,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         screenSettle.addDoneCapture();
         updateLastStillCaptureTime(screenSettle.stillTime());
         // Captures cost frames of the animation, such as the click burst.
-        if (animationPlayer.finiteAnimationRunning())
+        if (indicatorManager.finiteAnimationShowing())
             screenSettle.restart(clock.now());
         else if (screenSettle.captureDue(clock.now())) {
             if (lastSettleCapture == null || !screenSettle.canUse(lastSettleCapture))
@@ -2927,7 +2929,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         if (screenChangeWait == null)
             return;
         // Captures cost frames of the animation, such as the click burst.
-        if (animationPlayer.finiteAnimationRunning()) {
+        if (indicatorManager.finiteAnimationShowing()) {
             screenChangeWait.restart(clock.now());
             return;
         }
@@ -3585,7 +3587,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     private void updateScreenChangeWaitBeforeScan(ScreenChangeWait screenChangeWaitBeforeScan,
                                                   HintMeshType type) {
         // Captures cost frames of the animation, such as the click burst.
-        if (animationPlayer.finiteAnimationRunning())
+        if (indicatorManager.finiteAnimationShowing())
             screenChangeWaitBeforeScan.restart(clock.now());
         else if (screenChangeWaitBeforeScan.addDoneCapture() != ScreenChangeWait.State.WAITING)
             updateLastStillCaptureTime(screenChangeWaitBeforeScan.stillTime());

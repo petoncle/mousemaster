@@ -78,7 +78,7 @@ class CommandMacroMoveTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null, () -> new App("test.exe"),
-                keyRedactor, null, Instant::now, animationPlayer);
+                keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {

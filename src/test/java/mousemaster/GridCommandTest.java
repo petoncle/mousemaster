@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
@@ -84,7 +83,7 @@ class GridCommandTest {
                         return CompletableFuture.completedFuture(uiElements);
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        () -> now, new AnimationPlayer(Map.of()));
+                        () -> now);
     }
 
     private void switchMode(String modeName) {

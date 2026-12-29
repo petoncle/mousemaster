@@ -142,8 +142,7 @@ public class PositionHistoryTest {
                 (Overlay) Proxy.newProxyInstance(Overlay.class.getClassLoader(),
                         new Class<?>[] {Overlay.class},
                         (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null),
-                null, () -> activeApp[0], new KeyRedactor(KeyRedaction.NONE), null, Instant::now,
-                new AnimationPlayer(Map.of()));
+                null, () -> activeApp[0], new KeyRedactor(KeyRedaction.NONE), null, Instant::now);
         hintManager.modeChanged(configuration.modeMap().get(Mode.IDLE_MODE_NAME));
         return hintManager;
     }

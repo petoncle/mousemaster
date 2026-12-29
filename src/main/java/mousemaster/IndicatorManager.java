@@ -88,6 +88,40 @@ public class IndicatorManager implements ModeListener, ComboListener {
         return !runningTimelineByPropertyPath.isEmpty() || !copyByKey.isEmpty();
     }
 
+    /** True when a shown layer has a property that an animation with an end changes. */
+    public boolean finiteAnimationShowing() {
+        if (drawnSnapshot == null)
+            return false;
+        long time = animationPlayer.updateTime();
+        Map<IndicatorLayerCopyKey, IndicatorConfiguration> indicatorByCopyKey =
+                drawnSnapshot.indicatorByCopyKey(time);
+        for (Map.Entry<IndicatorLayerCopyKey, IndicatorLayerCopy> entry :
+                drawnSnapshot.copyByKey().entrySet())
+            if (finiteAnimationShowingOn(indicatorByCopyKey.get(entry.getKey()),
+                    entry.getValue().runningTimelineByPropertyPath(), time))
+                return true;
+        return finiteAnimationShowingOn(drawnSnapshot.indicator(time),
+                drawnSnapshot.runningTimelineByPropertyPath(), time);
+    }
+
+    private boolean finiteAnimationShowingOn(
+            IndicatorConfiguration indicator,
+            Map<ModePropertyPath, RunningTimeline> runningTimelineByPropertyPath, long time) {
+        for (Map.Entry<ModePropertyPath, RunningTimeline> entry :
+                runningTimelineByPropertyPath.entrySet()) {
+            AnimationConfiguration animationConfiguration = animationConfigurationByName.get(
+                    entry.getValue().timeline().animationName());
+            List<String> fieldNames = entry.getKey().fieldNames();
+            boolean shown = fieldNames.get(1).equals("layerByName") ?
+                    indicator.layerByName().get(fieldNames.get(2)).enabled() :
+                    indicator.enabled();
+            if (shown && animationConfiguration.repeatCount() != null &&
+                !animationConfiguration.ended(entry.getValue().elapsedTime(time)))
+                return true;
+        }
+        return false;
+    }
+
     public void update(double delta) {
         IndicatorConfiguration indicator = resolve();
         frameWait -= delta;

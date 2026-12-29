@@ -95,7 +95,7 @@ class HotspotTest {
                         return CompletableFuture.completedFuture(uiElements);
                     }
                 }, () -> new App("test.exe"), new KeyRedactor(KeyRedaction.NONE), null,
-                        () -> now, new AnimationPlayer(Map.of()));
+                        () -> now);
     }
 
     private void switchMode(String modeName) {

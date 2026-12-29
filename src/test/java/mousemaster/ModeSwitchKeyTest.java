@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -62,8 +61,7 @@ class ModeSwitchKeyTest {
                 configuration.fieldHistoryConfigurationByName(),
                 configuration.registerConfigurationByName(), configuration.patternConfigurationByName(),
                 screenManager, mouseManager, overlay, null,
-                () -> new App("test.exe"), keyRedactor, null, Instant::now,
-                new AnimationPlayer(Map.of()));
+                () -> new App("test.exe"), keyRedactor, null, Instant::now);
         CommandRunner commandRunner = new CommandRunner(mouseManager, hintManager, null) {
             @Override
             public void run(Command command, KeyEvent comboCompletingKeyEvent, int multiplier) {

@@ -78,7 +78,7 @@ class VirtualKeyMacroTest {
                 configuration.registerConfigurationByName(),
                 configuration.patternConfigurationByName(),
                 null, null, overlay, null, null,
-                null, null, () -> now, new AnimationPlayer(Map.of()));
+                null, null, () -> now);
         KeyboardManager keyboardManager = new KeyboardManager(comboWatcher, hintManager,
                 new KeyRegurgitator(keyboard, new KeyRedactor(KeyRedaction.NONE), true),
                 new KeyRepeat(comboWatcher, commandRunner, null, keyboard, () -> now),
