@@ -1838,6 +1838,7 @@ public class ConfigurationParser {
      */
     private static List<String> desugarOverlayFollows(List<String> properties) {
         List<String> desugared = new ArrayList<>(properties.size());
+        Map<String, Map<String, String>> deprecatedFollowsByModeName = new HashMap<>();
         for (String property : properties) {
             Matcher lineMatcher = propertyLinePattern.matcher(property);
             Matcher keyMatcher = modeKeyPattern.matcher(
@@ -1852,21 +1853,88 @@ public class ConfigurationParser {
             String deprecatedKey = keyMatcher.group(5);
             String key = keyMatcher.group(1) + "." +
                          FOLLOWS_KEY_BY_DEPRECATED_KEY.get(deprecatedKey);
+            String value;
             if (List.of("mouse-follows", "target-follows").contains(deprecatedKey)) {
                 logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " + key +
                             " instead");
-                desugared.add(key + "=" + lineMatcher.group(2).strip());
-                continue;
+                value = lineMatcher.group(2).strip();
             }
-            String followed = deprecatedKey.equals("mouse-follows-target") ? "target" :
-                    "overlay-center";
-            logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " + key + "=" +
-                        followed + " or " + key + "=none instead");
-            desugared.add(key + "=" + booleanPattern.matcher(lineMatcher.group(2).strip())
-                                                    .replaceAll(bool -> bool.group().equals("true") ?
-                                                            followed : "none"));
+            else {
+                String followed = deprecatedKey.equals("mouse-follows-target") ? "target" :
+                        "overlay-center";
+                logger.warn(lineMatcher.group(1).strip() + " has been deprecated: use " + key +
+                            "=" + followed + " or " + key + "=none instead");
+                value = booleanPattern.matcher(lineMatcher.group(2).strip())
+                                      .replaceAll(bool -> bool.group().equals("true") ?
+                                              followed : "none");
+            }
+            desugared.add(key + "=" + value);
+            deprecatedFollowsByModeName.computeIfAbsent(keyMatcher.group(1),
+                                               modeName -> new LinkedHashMap<>())
+                                       .put(FOLLOWS_KEY_BY_DEPRECATED_KEY.get(deprecatedKey), value);
         }
-        return desugared;
+        return withFollowsOfReferencedOverlays(desugared, deprecatedFollowsByModeName);
+    }
+
+    private static final Pattern overlayReferencePattern =
+            Pattern.compile("([^.\\s]+-mode)\\.(overlay|grid)");
+
+    /**
+     * A deprecated follows key is part of the overlay: b-mode.overlay=a-mode.overlay gives b-mode
+     * the follows that a-mode.overlay.target-follows-overlay-center gives a-mode, through each
+     * reference of a chain, unless b-mode has its own follows.
+     */
+    private static List<String> withFollowsOfReferencedOverlays(
+            List<String> properties, Map<String, Map<String, String>> deprecatedFollowsByModeName) {
+        if (deprecatedFollowsByModeName.isEmpty())
+            return properties;
+        Map<String, String> referencedModeNameByModeName = new LinkedHashMap<>();
+        Map<String, String> referenceByModeName = new HashMap<>();
+        Set<String> keys = new HashSet<>();
+        for (String property : properties) {
+            Matcher lineMatcher = propertyLinePattern.matcher(property);
+            if (!lineMatcher.matches())
+                continue;
+            keys.add(lineMatcher.group(1).strip());
+            Matcher keyMatcher = modeKeyPattern.matcher(lineMatcher.group(1).strip());
+            Matcher valueMatcher = overlayReferencePattern.matcher(lineMatcher.group(2).strip());
+            if (keyMatcher.matches() && keyMatcher.group(4) == null &&
+                ("overlay".equals(keyMatcher.group(3)) || "grid".equals(keyMatcher.group(3))) &&
+                valueMatcher.matches()) {
+                referencedModeNameByModeName.put(keyMatcher.group(1), valueMatcher.group(1));
+                referenceByModeName.put(keyMatcher.group(1), lineMatcher.group(1).strip() + "=" +
+                                                             lineMatcher.group(2).strip());
+            }
+        }
+        List<String> withFollows = new ArrayList<>(properties);
+        boolean followsAdded = true;
+        while (followsAdded) {
+            followsAdded = false;
+            for (Map.Entry<String, String> reference : referencedModeNameByModeName.entrySet()) {
+                String modeName = reference.getKey();
+                Map<String, String> follows =
+                        deprecatedFollowsByModeName.get(reference.getValue());
+                if (follows == null || modeName.equals(reference.getValue()))
+                    continue;
+                for (Map.Entry<String, String> followsKeyAndValue : List.copyOf(follows.entrySet())) {
+                    String key = modeName + "." + followsKeyAndValue.getKey();
+                    if (!keys.add(key))
+                        continue;
+                    logger.warn(referenceByModeName.get(modeName) +
+                                " has been deprecated as a reference to " +
+                                reference.getValue() + "." + followsKeyAndValue.getKey() +
+                                ": use " + key + "=" + followsKeyAndValue.getValue() +
+                                " instead");
+                    withFollows.add(key + "=" + followsKeyAndValue.getValue());
+                    deprecatedFollowsByModeName.computeIfAbsent(modeName,
+                                                       name -> new LinkedHashMap<>())
+                                               .put(followsKeyAndValue.getKey(),
+                                                       followsKeyAndValue.getValue());
+                    followsAdded = true;
+                }
+            }
+        }
+        return withFollows;
     }
 
     private static final Map<String, String> POSITION_HISTORY_COMMAND_BY_DEPRECATED_NAME = Map.of(

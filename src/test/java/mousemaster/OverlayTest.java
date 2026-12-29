@@ -193,6 +193,49 @@ class OverlayTest {
     }
 
     @Test
+    void aReferenceToAnOverlayGivesTheDeprecatedFollowsOfThatOverlay() {
+        Configuration followsLines = ConfigurationParser.parse(List.of(
+                "idle-mode.to.grid-mode=+g", "grid-mode.to.window-grid-mode=+w",
+                "window-grid-mode.to.small-grid-mode=+s",
+                "grid-mode.target.follows=overlay-center | _{leftctrl} -> none",
+                "window-grid-mode.overlay=grid-mode.overlay",
+                "window-grid-mode.target.follows=overlay-center | _{leftctrl} -> none",
+                "small-grid-mode.overlay=window-grid-mode.overlay",
+                "small-grid-mode.target.follows=overlay-center | _{leftctrl} -> none"),
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
+        Configuration deprecatedLines = ConfigurationParser.parse(List.of(
+                "idle-mode.to.grid-mode=+g", "grid-mode.to.window-grid-mode=+w",
+                "window-grid-mode.to.small-grid-mode=+s",
+                "grid-mode.overlay.target-follows-overlay-center=true | _{leftctrl} -> false",
+                "window-grid-mode.overlay=grid-mode.overlay",
+                "small-grid-mode.overlay=window-grid-mode.overlay"),
+                KeyboardLayout.keyboardLayoutFromName("00000409"));
+        assertEquals(followsLines.modeMap().get("window-grid-mode"),
+                deprecatedLines.modeMap().get("window-grid-mode"));
+        assertEquals(followsLines.modeMap().get("small-grid-mode"),
+                deprecatedLines.modeMap().get("small-grid-mode"));
+    }
+
+    @Test
+    void aModeThatReferencesAnOverlayKeepsItsOwnFollows() {
+        assertEquals(
+                ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
+                        "grid-mode.to.window-grid-mode=+w",
+                        "grid-mode.target.follows=overlay-center",
+                        "window-grid-mode.overlay=grid-mode.overlay",
+                        "window-grid-mode.target.follows=none"),
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("window-grid-mode"),
+                ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
+                        "grid-mode.to.window-grid-mode=+w",
+                        "grid-mode.overlay.target-follows-overlay-center=true",
+                        "window-grid-mode.overlay=grid-mode.overlay",
+                        "window-grid-mode.overlay.target-follows-overlay-center=false"),
+                        KeyboardLayout.keyboardLayoutFromName("00000409"))
+                                   .modeMap().get("window-grid-mode"));
+    }
+
+    @Test
     void mouseMovementIsMouseFollowsAndTargetFollows() {
         assertEquals(
                 ConfigurationParser.parse(List.of("idle-mode.to.grid-mode=+g",
