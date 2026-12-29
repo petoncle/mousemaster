@@ -16,14 +16,14 @@ import java.util.stream.Stream;
 import static mousemaster.platform.DesktopCapture.bytesPerPixel;
 
 /**
- * Writes the lines without text of the script model of ocr-training/train_script.py. These are the
- * line boxes of the FAST engine on the pages of the captures that overlap no text and no ignored
- * area. {@code NoTextLineCorpus <output directory> <capture directory>...}: a capture directory
- * holds {@code pages/<worker>/<n>.png} with {@code <n>.tsv}, {@code <n>-all.tsv},
- * {@code <n>-ignore.tsv} and {@code <n>-ignore-all.tsv}. Their rows start with the left, top,
- * right and bottom of a box. The lines of a worker go to
- * {@code <output directory>/<capture directory name>-<worker>}, as
- * {@code images/<n>-<index>.png} and {@code labels.tsv}, with the text U+2400.
+ * Writes the lines without text of the script model of src/ocr-training/train_script.py. These are
+ * the line boxes of the FAST engine on the pages of the captures that overlap no text and no
+ * ignored area. {@code NoTextLineCorpus <output directory> <capture directory>...}: a capture
+ * directory holds {@code pages/<worker>/<n>.png} with {@code <n>.tsv}, {@code <n>-all.tsv},
+ * {@code <n>-ignore.tsv} and {@code <n>-ignore-all.tsv}. Their rows start with the left, top, right
+ * and bottom of a box. The lines of a worker go to
+ * {@code <output directory>/<capture directory name>-<worker>}, as {@code images/<n>-<index>.png}
+ * and {@code labels.tsv}, with the text U+2400.
  */
 public class NoTextLineCorpus {
 

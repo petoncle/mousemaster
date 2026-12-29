@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Scores I, l and 1 from the characters around them, because many fonts draw them the same. The
- * hash of each string of neighbors gives a row of scores. train_context.py of ocr-training trains
+ * hash of each string of neighbors gives a row of scores. src/ocr-training/train_context.py trains
  * the scores.
  */
 class TextContextModel {
