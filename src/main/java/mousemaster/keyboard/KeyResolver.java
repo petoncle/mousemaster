@@ -50,8 +50,8 @@ public class KeyResolver {
         if (configurationKeyboardLayout.equals(activeKeyboardLayout) ||
             !configurationKeyboardLayout.containsKey(keyInConfigurationLayout))
             return keyInConfigurationLayout;
-        int scanCode = configurationKeyboardLayout.scanCode(keyInConfigurationLayout);
-        Key keyInActiveLayout = activeKeyboardLayout.keyFromScanCode(scanCode);
+        Key keyInActiveLayout = activeKeyboardLayout.keyAtScanCodeOf(keyInConfigurationLayout,
+                configurationKeyboardLayout);
         if (keyInActiveLayout == null) {
             logger.warning(
                     "Unable to convert configuration key " + keyInConfigurationLayout +

@@ -54,7 +54,8 @@ normal-mode.to.idle-mode=+exit
 - An alias set to `none` has no key.
 - `key-alias.<name>.<layout>` declares the alias for one [keyboard layout](#keyboard-layout):
   `key-alias.up.us-qwerty=w`. The declaration of the active layout applies. Without one, the
-  declaration without a layout applies.
+  declaration without a layout applies. With only `key-alias.up.us-qwerty=w`, `up` on `fr-azerty` is
+  the key at the [place](#keyboard-layout) of `w`: `z`.
 - For the key names, see [key-list.md](key-list.md).
 
 ## Combos
@@ -2587,4 +2588,6 @@ German.
 `configuration-keyboard-layout` is the layout of the keys in the configuration. Each key becomes
 the key at the same place (the same scan code) on the active layout. For example, with
 `configuration-keyboard-layout=us-qwerty`, a combo with `0` completes on the `à` key of `fr-azerty`.
+`us-qwerty` has `\` at two places. On `uk-qwerty`, one of them is `\` and the other is `#`: a `\`
+of the configuration is the `\` key.
 Default: the active layout when the configuration loads.

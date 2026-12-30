@@ -437,6 +437,15 @@ public final class KeyboardLayout {
         return List.copyOf(characterKeys);
     }
 
+    /** Where this layout has the same key, else at the first scan code: backslash has two in
+     *  us-qwerty. */
+    public Key keyAtScanCodeOf(Key key, KeyboardLayout keyLayout) {
+        for (KeyboardLayoutKey keyLayoutKey : keyLayout.keys)
+            if (keyLayoutKey.key.equals(key) && key.equals(keyFromScanCode(keyLayoutKey.scanCode)))
+                return key;
+        return keyFromScanCode(keyLayout.scanCode(key));
+    }
+
     public int scanCode(Key key) {
         KeyboardLayoutKey keyboardLayoutKey = keyboardLayoutKey(key);
         return keyboardLayoutKey == null ? -1 : keyboardLayoutKey.scanCode();

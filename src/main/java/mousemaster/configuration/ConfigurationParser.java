@@ -3020,8 +3020,7 @@ public class ConfigurationParser {
                 Key key = Key.ofName(token);
                 if (!Key.keyboardLayoutIndependentKeys.contains(key) &&
                     !tokenLayout.equals(activeKeyboardLayout) && tokenLayout.containsKey(key)) {
-                    int scanCode = tokenLayout.scanCode(key);
-                    Key activeKey = activeKeyboardLayout.keyFromScanCode(scanCode);
+                    Key activeKey = activeKeyboardLayout.keyAtScanCodeOf(key, tokenLayout);
                     if (activeKey == null)
                         // This key from the other layout does not have an equivalent in the active layout.
                         throw new IllegalArgumentException(

@@ -40,6 +40,8 @@ class KeyAliasCharacterTest {
             KeyboardLayout.keyboardLayoutByShortName.get("fr-azerty");
     private static final KeyboardLayout DE_QWERTZ =
             KeyboardLayout.keyboardLayoutByShortName.get("de-qwertz");
+    private static final KeyboardLayout UK_QWERTY =
+            KeyboardLayout.keyboardLayoutByShortName.get("uk-qwerty");
 
     private final List<Command> ranCommands = new ArrayList<>();
     private Instant now = Instant.parse("2020-01-01T00:00:00Z");
@@ -203,6 +205,22 @@ class KeyAliasCharacterTest {
         load(FR_AZERTY, "key-alias.help.us-qwerty=questionmark", "idle-mode.press.middle=+help");
         press("leftshift");
         press(",");
+        assertEquals(PRESS, ranCommands);
+    }
+
+    /** us-qwerty has a backslash key next to enter and one next to left shift, as uk-qwerty. */
+    @Test
+    void aBackslashOfUsQwertyIsTheBackslashKeyOfUkQwerty() {
+        load(UK_QWERTY, "key-alias.sticky.us-qwerty=backslash", "idle-mode.press.middle=+sticky");
+        press("backslash");
+        assertEquals(PRESS, ranCommands);
+    }
+
+    @Test
+    void aBackslashOfAUsQwertyConfigurationIsTheBackslashKeyOfUkQwerty() {
+        load(UK_QWERTY, "configuration-keyboard-layout=us-qwerty",
+                "idle-mode.press.middle=+backslash");
+        press("backslash");
         assertEquals(PRESS, ranCommands);
     }
 
