@@ -1,5 +1,6 @@
+import os
 import re
-from desktop import expect, sway_message_program_by_desktop
+from desktop import expect, here, sway_message_program_by_desktop
 
 probe_arguments = ["buttons"]
 center_by_button = {
@@ -60,6 +61,47 @@ check_ui_hints_are_at_the_middle_of_the_buttons.desktops = [
     "wayfire",
     "cosmic",
 ]
+
+
+def check_ui_hints_are_at_the_middle_of_the_buttons_of_a_web_page(desktop):
+    # The buttons are at half of the centers in the page: the screen has a scale of 2.
+    desktop.copy(os.path.join(here, "buttons.html"))
+    desktop.run_in_session("swaymsg output '*' scale 2")
+    log_length = len(desktop.log())
+    try:
+        desktop.run_in_session(
+            "setsid chromium-browser --ozone-platform=wayland --force-renderer-accessibility "
+            "--no-first-run --user-data-dir=/tmp/chromium --kiosk file:///tmp/buttons.html "
+            "> /dev/null 2>&1 &"
+        )
+        desktop.wait_until(
+            "chromium is the active app", lambda: "chromium" in desktop.log()[log_length:], 30
+        )
+        def page_has_its_buttons():
+            count = desktop.tap_and_wait_for_hints("f9")
+            desktop.tap("esc")
+            return count >= len(center_by_button)
+
+        # Chromium gives the accessibility its page a moment after it shows the page.
+        desktop.wait_until("the page has its buttons", page_has_its_buttons, 30)
+        positions = []
+        for label in "abcd":
+            desktop.tap_and_wait_for_hints("f9")
+            positions.append(desktop.select_hint(label))
+        expect(
+            all(
+                any(abs(x - center_x) <= 2 and abs(y - center_y) <= 2 for x, y in positions)
+                for center_x, center_y in center_by_button.values()
+            ),
+            f"the hints are at {positions}",
+        )
+    finally:
+        desktop.ssh("pkill -f [c]hromium", check=False)
+        desktop.run_in_session("swaymsg output '*' scale 1")
+        desktop.open_probe(*probe_arguments)
+
+
+check_ui_hints_are_at_the_middle_of_the_buttons_of_a_web_page.desktops = ["sway"]
 
 
 def check_the_app_gets_a_copied_word(desktop):

@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,7 @@ final class LinuxAccessibility {
     private static final int entryRole = 79;
     private static final int linkRole = 88;
     private static final int treeItemRole = 91;
+    private static final int documentWebRole = 95;
     private static final int menuButtonRole = 129;
     private static final int switchRole = 130;
     private static final Set<Integer> actionableRoles =
@@ -71,6 +73,10 @@ final class LinuxAccessibility {
                     treeItemRole, menuButtonRole, switchRole);
     private static final Set<Integer> containerRoles =
             Set.of(listRole, tableRole, treeRole, treeTableRole);
+    /** A smaller difference from 1 is rounding. */
+    private static final double minPageScaleDifference = 0.02;
+    /** The rounding of each edge of a page. */
+    private static final int maxPageRoundingPixelCount = 3;
 
     private record Element(String busName, String path) {
     }
@@ -156,6 +162,8 @@ final class LinuxAccessibility {
         List<Element> levelElements = List.of(window.element);
         // GTK 3 describes the icon and the text of a cell as cells too.
         Set<Element> elementsInCells = new HashSet<>();
+        Map<Element, Rectangle> parentRectangleByElement = Map.of();
+        Map<Element, Double> pageScaleByElement = Map.of();
         while (!levelElements.isEmpty()) {
             Map<Element, List<Integer>> statesByElement = replyByElement(levelElements,
                     accessibleInterface, "GetState", "", endTime);
@@ -176,21 +184,60 @@ final class LinuxAccessibility {
                                childCountByContainer.getOrDefault(element, Integer.MAX_VALUE) <=
                                maxChildCount).toList();
             levelElements = new ArrayList<>();
+            Map<Element, Rectangle> childParentRectangleByElement = new HashMap<>();
+            Map<Element, Double> childPageScaleByElement = new HashMap<>();
             for (Map.Entry<Element, List<Element>> entry :
                     childrenByElement(listableElements, endTime).entrySet()) {
                 Element element = entry.getKey();
                 Integer role = roleByElement.get(element);
+                Rectangle rectangle = rectangleByElement.get(element);
+                double pageScale = pageScaleByElement.getOrDefault(element, 1d);
+                if (pageScale == 1 && role != null && role == documentWebRole &&
+                    rectangle != null && parentRectangleByElement.containsKey(element))
+                    pageScale = pageScale(parentRectangleByElement.get(element), rectangle);
                 boolean tableCell = role != null && role == tableCellRole;
                 if (role != null && actionableRoles.contains(role) &&
-                    usableElements.contains(element) && rectangleByElement.containsKey(element) &&
+                    usableElements.contains(element) && rectangle != null &&
                     !(tableCell && elementsInCells.contains(element)))
-                    elementRectangles.add(rectangleByElement.get(element));
+                    elementRectangles.add(pageScale == 1 ? rectangle :
+                            Rectangle.rounded(rectangle.x() / pageScale,
+                                    rectangle.y() / pageScale,
+                                    (rectangle.x() + rectangle.width()) / pageScale,
+                                    (rectangle.y() + rectangle.height()) / pageScale));
                 if (tableCell)
                     elementsInCells.addAll(entry.getValue());
+                for (Element child : entry.getValue()) {
+                    if (rectangle != null)
+                        childParentRectangleByElement.put(child, rectangle);
+                    childPageScaleByElement.put(child, pageScale);
+                }
                 levelElements.addAll(entry.getValue());
             }
+            parentRectangleByElement = childParentRectangleByElement;
+            pageScaleByElement = childPageScaleByElement;
         }
         return elementRectangles;
+    }
+
+    /**
+     * Chromium on Wayland gives the elements of a page in pixels, and the rest of its window in
+     * points. A page fills its parent, so the two sizes give the scale. 1 when the position and
+     * the size do not agree on one scale.
+     */
+    private static double pageScale(Rectangle parentRectangle, Rectangle pageRectangle) {
+        double scale = parentRectangle.height() > parentRectangle.width() ?
+                (double) pageRectangle.height() / parentRectangle.height() :
+                (double) pageRectangle.width() / parentRectangle.width();
+        boolean scaled = Math.abs(scale - 1) >= minPageScaleDifference &&
+                         scalesTo(parentRectangle.x(), pageRectangle.x(), scale) &&
+                         scalesTo(parentRectangle.y(), pageRectangle.y(), scale) &&
+                         scalesTo(parentRectangle.width(), pageRectangle.width(), scale) &&
+                         scalesTo(parentRectangle.height(), pageRectangle.height(), scale);
+        return scaled ? scale : 1;
+    }
+
+    private static boolean scalesTo(int value, int pageValue, double scale) {
+        return Math.abs(value * scale - pageValue) <= maxPageRoundingPixelCount;
     }
 
     /** Without the elements whose app gives an error, or no answer before the end time. */

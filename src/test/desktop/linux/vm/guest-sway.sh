@@ -1,5 +1,5 @@
 install sway foot xorg-x11-server-Xwayland wlr-randr wl-clipboard wtype grim \
-    xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+    xdg-desktop-portal-wlr xdg-desktop-portal-gtk chromium
 mkdir -p /home/tester/.config/sway
 cat > /home/tester/.config/sway/config <<'EOF'
 include /etc/sway/config
