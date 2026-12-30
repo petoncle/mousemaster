@@ -78,11 +78,15 @@ class ShippedConfigurationsTest {
         Color.LastSelectedHintColors lastSelectedHintColors = new Color.LastSelectedHintColors(
                 GradientColor.parse("#000000"), GradientColor.parse("#000000"));
         for (String configurationName : shippedConfigurationNames()) {
+            MousemasterHarness harness = harness(configurationName, List.of());
             for (Mode mode : configuration(configurationName).modeMap().modes()) {
-                IndicatorLayerConfiguration cheatsheet =
-                        mode.indicator().layerByName().get("cheatsheet-indicator");
-                if (cheatsheet == null)
+                if (!mode.indicator().layerByName().containsKey("cheatsheet-indicator"))
                     continue;
+                // The mutations of the key of the OS give the font of the OS.
+                harness.switchMode(mode.name());
+                IndicatorLayerConfiguration cheatsheet = harness.mutatedMode().indicator()
+                                                                .layerByName()
+                                                                .get("cheatsheet-indicator");
                 WindowImage image = new IndicatorRenderer().renderWindowImage(
                         new IndicatorConfiguration(false, false, Map.of("cheatsheet-indicator",
                                 cheatsheet.builder().enabled(true).build())),

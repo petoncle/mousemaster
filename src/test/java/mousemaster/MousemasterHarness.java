@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.animation.AnimationPlayer;
+import mousemaster.combo.ComboWatcher;
 import mousemaster.command.Command;
 import mousemaster.command.CommandRunner;
 import mousemaster.hint.HintManager;
@@ -19,6 +20,7 @@ import mousemaster.keyboard.KeyboardManager;
 import mousemaster.macro.MacroPlayer;
 import mousemaster.macro.ResolvedKeyMacroMove;
 import mousemaster.macro.ResolvedMacroMove;
+import mousemaster.mode.Mode;
 import mousemaster.mode.ModeController;
 import mousemaster.mouse.MouseManager;
 import mousemaster.mouse.MousePositionListener;
@@ -621,6 +623,15 @@ class MousemasterHarness {
 
     String modeName() {
         return modeController().currentMode().name();
+    }
+
+    void switchMode(String modeName) {
+        modeController().switchMode(modeName);
+    }
+
+    /** The current mode with the mutations of the pressed keys, such as the key of the OS. */
+    Mode mutatedMode() {
+        return ((ComboWatcher) field(keyboardManager, "comboWatcher")).getMutatedMode();
     }
 
     List<IndicatorConfiguration> indicatorsAtTextScans() {
