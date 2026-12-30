@@ -1,6 +1,7 @@
 import time
 from contextlib import contextmanager
 from desktop import expect, sway_message_program_by_desktop, wlr_randr_desktops
+from labels import label_problems, move_mouse_out_of_the_boxes, take_label_screenshot
 
 
 def click(desktop, key):
@@ -476,3 +477,19 @@ def check_a_hint_reaches_the_second_screen(desktop):
 
 check_a_hint_reaches_the_second_screen.desktops = list(second_screen_command_by_desktop)
 
+
+def check_labels_are_centered_in_their_boxes_on_the_second_screen(desktop):
+    # The cells of the grid of 5 by 4 have whole sizes on the second screen.
+    with second_screen(desktop):
+        open_probe_on_the_second_screen(desktop)
+        move_mouse_out_of_the_boxes(desktop, second_screen_size(desktop))
+        desktop.tap("f4")
+        width, pixels = take_label_screenshot(desktop, (5, 4), head=1)
+        desktop.tap("esc")
+        problems = label_problems(width, pixels, (5, 4))
+        expect(not problems, "; ".join(problems[:4]))
+
+
+check_labels_are_centered_in_their_boxes_on_the_second_screen.desktops = list(
+    second_screen_command_by_desktop
+)

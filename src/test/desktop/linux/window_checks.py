@@ -2,6 +2,7 @@ import glob
 import os
 import time
 from desktop import expect, here, sway_message_program_by_desktop, wlr_randr_desktops
+from labels import label_problems, move_mouse_out_of_the_boxes, take_label_screenshot
 
 probe_arguments = ["squares"]
 min_color_difference = 60
@@ -358,6 +359,33 @@ def check_hints_come_back_with_the_screen(desktop):
 
 # The other desktops keep their only screen. COSMIC refuses to turn it off.
 check_hints_come_back_with_the_screen.desktops = list(screen_off_command_by_desktop)
+
+
+def expect_labels_in_their_boxes(desktop, scale):
+    move_mouse_out_of_the_boxes(desktop, (1920, 1080))
+    desktop.tap("f4")
+    width, pixels = take_label_screenshot(desktop, (6, 5))
+    desktop.tap("esc")
+    problems = label_problems(width, pixels, (6, 5))
+    expect(not problems, f"at scale {scale}, " + "; ".join(problems[:4]))
+
+
+def check_labels_are_centered_in_their_boxes(desktop):
+    # The probe without squares has one color, around the boxes too.
+    desktop.open_probe()
+    try:
+        expect_labels_in_their_boxes(desktop, 1)
+        if desktop.name not in scale_commands_by_desktop:
+            return
+        scale_command, scale_back_command = scale_commands_by_desktop[desktop.name]
+        try:
+            set_screen(desktop, scale_command)
+            desktop.open_probe()
+            expect_labels_in_their_boxes(desktop, 1.5)
+        finally:
+            set_screen(desktop, scale_back_command)
+    finally:
+        desktop.open_probe(*probe_arguments)
 
 
 def check_the_screen_shows_while_the_compositor_is_off(desktop):
