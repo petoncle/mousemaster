@@ -5,7 +5,6 @@ import com.sun.jna.Pointer;
 import mousemaster.qt.ImageChunks;
 import mousemaster.screen.Rectangle;
 
-import static mousemaster.platform.windows.WindowsDesktopDuplication.ID3D11DEVICECONTEXT_COPYRESOURCE;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.blobData;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.blobSize;
 import static mousemaster.platform.windows.WindowsDesktopDuplication.call;
@@ -30,6 +29,7 @@ final class WindowsBoxDownscale implements AutoCloseable {
     private static final int CTX_MAP = 14;
     private static final int CTX_UNMAP = 15;
     private static final int CTX_DISPATCH = 41;
+    private static final int CTX_COPYSUBRESOURCEREGION = 46;
     private static final int CTX_UPDATESUBRESOURCE = 48;
     private static final int CTX_CSSETSHADERRESOURCES = 67;
     private static final int CTX_CSSETUNORDEREDACCESSVIEWS = 68;
@@ -42,8 +42,8 @@ final class WindowsBoxDownscale implements AutoCloseable {
     private static final int D3D11_BIND_SHADER_RESOURCE = 0x8;
     private static final int D3D11_BIND_UNORDERED_ACCESS = 0x80;
     private static final int D3D11_CPU_ACCESS_READ = 0x20000;
+    private static final int D3D11_RESOURCE_MISC_BUFFER_STRUCTURED = 0x40;
     private static final int D3D11_MAP_READ = 1;
-    private static final int DXGI_FORMAT_R8G8B8A8_UINT = 30;
     private static final int DXGI_FORMAT_R8_UINT = 62;
     private static final int GROUP_SIZE = 8;
 
@@ -51,7 +51,7 @@ final class WindowsBoxDownscale implements AutoCloseable {
             cbuffer C : register(b0) { uint4 captureRectangle; uint2 scaledSize; uint halfFloat; };
             Texture2D<float4> frame : register(t0);
             Texture2D<uint> srgbByHalf : register(t1);
-            RWTexture2D<uint4> scaled : register(u0);
+            RWStructuredBuffer<uint> scaled : register(u0);
             uint srgb(float channel) {
                 uint bits = f32tof16(channel);
                 return srgbByHalf.Load(int3(bits & 255, bits >> 8, 0));
@@ -76,7 +76,8 @@ final class WindowsBoxDownscale implements AutoCloseable {
                 for (uint y = fromY; y < toY; y++)
                     for (uint x = fromX; x < toX; x++)
                         sum += rgb(x, y);
-                scaled[id.xy] = uint4(sum / ((toX - fromX) * (toY - fromY)), 0);
+                uint3 average = sum / ((toX - fromX) * (toY - fromY));
+                scaled[id.y * scaledSize.x + id.x] = average.r | average.g << 8 | average.b << 16;
             }
             """;
 
@@ -86,11 +87,14 @@ final class WindowsBoxDownscale implements AutoCloseable {
     private Pointer constantBuffer;
     private Pointer srgbByHalfTexture;
     private Pointer srgbByHalfView;
-    private Pointer scaledTexture;
+    /** The rows of the scaled frame one after the other, so that a small frame is read from
+     *  a few pages. */
+    private Pointer scaledBuffer;
     private Pointer scaledView;
     private Pointer staging;
-    private int scaledWidth;
-    private int scaledHeight;
+    /** The scaled buffers only grow: buffers made again for each scaled size leave the memory
+     *  of the old ones in the pool of the graphics driver. */
+    private int bufferPixelCount;
 
     /** srgbByHalf is the sRGB byte of each FP16 channel value, or null for B8G8R8A8 frames. */
     WindowsBoxDownscale(Pointer device, Pointer context, byte[] srgbByHalf) {
@@ -132,7 +136,7 @@ final class WindowsBoxDownscale implements AutoCloseable {
     /** The frame texture must be bindable as a shader resource. */
     byte[] downscaledRgb(Pointer frame, Rectangle captureRectangle, int scaledWidth,
                          int scaledHeight) {
-        ensureScaledTextures(scaledWidth, scaledHeight);
+        ensureScaledBuffers(scaledWidth * scaledHeight);
         Memory constants = new Memory(32);
         constants.setInt(0, captureRectangle.x());
         constants.setInt(4, captureRectangle.y());
@@ -163,7 +167,15 @@ final class WindowsBoxDownscale implements AutoCloseable {
         finally {
             release(frameView);
         }
-        callVoid(context, ID3D11DEVICECONTEXT_COPYRESOURCE, staging, scaledTexture);
+        Memory scaledBox = new Memory(24);
+        scaledBox.setInt(0, 0);
+        scaledBox.setInt(4, 0);
+        scaledBox.setInt(8, 0);
+        scaledBox.setInt(12, 4 * scaledWidth * scaledHeight);
+        scaledBox.setInt(16, 1);
+        scaledBox.setInt(20, 1);
+        callVoid(context, CTX_COPYSUBRESOURCEREGION, staging, 0, 0, 0, 0, scaledBuffer, 0,
+                scaledBox);
         WindowsDesktopFrameCapture.MappedSubresource mapped =
                 new WindowsDesktopFrameCapture.MappedSubresource();
         check(call(context, CTX_MAP, staging, 0, D3D11_MAP_READ, 0, mapped.getPointer()),
@@ -172,11 +184,10 @@ final class WindowsBoxDownscale implements AutoCloseable {
         try {
             byte[] rgb = new byte[scaledWidth * scaledHeight * 3];
             Pointer pixels = mapped.pData;
-            int rowPitch = mapped.rowPitch;
             ImageChunks.overRange(scaledHeight, scaledWidth, (from, to) -> {
                 byte[] row = new byte[scaledWidth * 4];
                 for (int y = from; y < to; y++) {
-                    pixels.read((long) y * rowPitch, row, 0, row.length);
+                    pixels.read((long) y * row.length, row, 0, row.length);
                     for (int x = 0, at = y * scaledWidth * 3; x < scaledWidth; x++, at += 3) {
                         rgb[at] = row[x * 4];
                         rgb[at + 1] = row[x * 4 + 1];
@@ -191,23 +202,35 @@ final class WindowsBoxDownscale implements AutoCloseable {
         }
     }
 
-    private void ensureScaledTextures(int scaledWidth, int scaledHeight) {
-        if (scaledTexture != null && scaledWidth == this.scaledWidth &&
-            scaledHeight == this.scaledHeight)
+    private void ensureScaledBuffers(int pixelCount) {
+        if (scaledBuffer != null && pixelCount <= bufferPixelCount)
             return;
-        releaseScaledTextures();
-        this.scaledWidth = scaledWidth;
-        this.scaledHeight = scaledHeight;
-        scaledTexture = out(device, ID3D11DEVICE_CREATETEXTURE2D, "CreateTexture2D",
-                textureDesc(scaledWidth, scaledHeight, DXGI_FORMAT_R8G8B8A8_UINT,
-                        D3D11_USAGE_DEFAULT, D3D11_BIND_UNORDERED_ACCESS, 0).getPointer(),
-                Pointer.NULL);
+        releaseScaledBuffers();
+        bufferPixelCount = pixelCount;
+        scaledBuffer = out(device, ID3D11DEVICE_CREATEBUFFER, "CreateBuffer",
+                scaledBufferDesc(pixelCount, D3D11_USAGE_DEFAULT, D3D11_BIND_UNORDERED_ACCESS, 0)
+                        .getPointer(), Pointer.NULL);
         scaledView = out(device, ID3D11DEVICE_CREATEUNORDEREDACCESSVIEW,
-                "CreateUnorderedAccessView", scaledTexture, Pointer.NULL);
-        staging = out(device, ID3D11DEVICE_CREATETEXTURE2D, "CreateTexture2D",
-                textureDesc(scaledWidth, scaledHeight, DXGI_FORMAT_R8G8B8A8_UINT,
-                        D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ).getPointer(),
-                Pointer.NULL);
+                "CreateUnorderedAccessView", scaledBuffer, Pointer.NULL);
+        staging = out(device, ID3D11DEVICE_CREATEBUFFER, "CreateBuffer",
+                scaledBufferDesc(pixelCount, D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ)
+                        .getPointer(), Pointer.NULL);
+    }
+
+    /** A pixel is a uint of its red, green and blue bytes. */
+    private static WindowsDesktopDuplication.BufferDesc scaledBufferDesc(int pixelCount,
+                                                                       int usage,
+                                                                       int bindFlags,
+                                                                       int cpuAccessFlags) {
+        WindowsDesktopDuplication.BufferDesc desc = new WindowsDesktopDuplication.BufferDesc();
+        desc.byteWidth = 4 * pixelCount;
+        desc.usage = usage;
+        desc.bindFlags = bindFlags;
+        desc.cpuAccessFlags = cpuAccessFlags;
+        desc.miscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.stride = 4;
+        desc.write();
+        return desc;
     }
 
     private static WindowsDesktopDuplication.Texture2DDesc textureDesc(int width, int height,
@@ -229,18 +252,18 @@ final class WindowsBoxDownscale implements AutoCloseable {
         return desc;
     }
 
-    private void releaseScaledTextures() {
+    private void releaseScaledBuffers() {
         release(staging);
         staging = null;
         release(scaledView);
         scaledView = null;
-        release(scaledTexture);
-        scaledTexture = null;
+        release(scaledBuffer);
+        scaledBuffer = null;
     }
 
     @Override
     public void close() {
-        releaseScaledTextures();
+        releaseScaledBuffers();
         release(srgbByHalfView);
         srgbByHalfView = null;
         release(srgbByHalfTexture);
