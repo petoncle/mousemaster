@@ -1,6 +1,6 @@
 #!/bin/bash
 # The virtual machines of the Linux desktops: sway, kde, gnome, x11, hyprland, labwc, river,
-# wayfire, niri, cosmic, scroll, swayfx, mango and budgie. On macOS, they have an ARM
+# wayfire, niri, cosmic, scroll, swayfx, mango, umbriel and budgie. On macOS, they have an ARM
 # processor. In a WSL distribution, they have an x86-64 processor, and the script runs as root.
 # Hyprland runs on Debian, because Fedora has no Hyprland package.
 # Needs QEMU and Python 3. In WSL, it also needs xorriso, curl and novnc.
@@ -74,6 +74,7 @@ machine_index() {
         scroll) echo 13 ;;
         swayfx) echo 14 ;;
         mango) echo 15 ;;
+        umbriel) echo 16 ;;
         budgie) echo 17 ;;
         *) echo "Unknown desktop $1" >&2; exit 2 ;;
     esac
@@ -343,12 +344,12 @@ shift
 case $command in
     build-base)
         for name in fedora-base debian-base sway kde gnome x11 hyprland labwc river wayfire niri \
-            cosmic scroll swayfx mango budgie; do
+            cosmic scroll swayfx mango umbriel budgie; do
             expect_stopped "$name"
         done
         # The disk of a desktop has only its differences from the disk of its base.
         for name in sway kde gnome x11 hyprland labwc river wayfire niri cosmic scroll swayfx \
-            mango budgie; do
+            mango umbriel budgie; do
             rm -f "${images_directory:?}/$name.qcow2"
         done
         build_from_cloud fedora-base "$fedora_url"

@@ -6,7 +6,7 @@
 export $(for process in $(pgrep -u tester | sort -rn); do
         tr '\0' '\n' 2>/dev/null < "/proc/$process/environ"
     done | grep -E -e '^(DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP)=' \
-        -e '^(SWAYSOCK|HYPRLAND_INSTANCE_SIGNATURE|NIRI_SOCKET|WAYFIRE_SOCKET)=' \
+        -e '^(SWAYSOCK|HYPRLAND_INSTANCE_SIGNATURE|NIRI_SOCKET|WAYFIRE_SOCKET|UMBRIEL_SOCKET)=' \
         -e '^MANGO_INSTANCE_SIGNATURE=' |
     awk -F= '!seen[$1]++')
 # Only this renderer of GTK works with the X server of the virtual machine.

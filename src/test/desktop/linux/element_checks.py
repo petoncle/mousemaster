@@ -59,6 +59,7 @@ check_ui_hints_are_at_the_middle_of_the_buttons.desktops = [
     "kde",
     *sway_message_program_by_desktop,
     "hyprland",
+    "umbriel",
     "wayfire",
     "cosmic",
 ]

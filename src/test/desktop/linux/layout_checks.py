@@ -20,6 +20,7 @@ set_niri_layouts_command = (
     "sed -i 's/^            layout .*/            layout \"{}\"/' ~/.config/niri/config.kdl"
 )
 set_wayfire_layouts_command = "sed -i 's/^xkb_layout = .*/xkb_layout = {}/' ~/.config/wayfire.ini"
+set_umbriel_layouts_command = "umbriel config set input.keyboard.layout '\"{}\"'"
 set_two_layouts_command_by_desktop = {
     **{
         name: f"{program} 'input type:keyboard xkb_layout \"us,fr\"'; "
@@ -36,6 +37,7 @@ set_two_layouts_command_by_desktop = {
     "cosmic": set_cosmic_layouts_command.format("us,fr"),
     "niri": set_niri_layouts_command.format("us,fr"),
     "wayfire": set_wayfire_layouts_command.format("us,fr"),
+    "umbriel": set_umbriel_layouts_command.format("us,fr"),
 }
 switch_to_next_layout_by_desktop = {
     **{
@@ -53,6 +55,7 @@ switch_to_next_layout_by_desktop = {
     "cosmic": lambda desktop: desktop.tap("compose"),
     "niri": lambda desktop: desktop.run_in_session("niri msg action switch-layout next"),
     "wayfire": lambda desktop: desktop.tap("compose"),
+    "umbriel": lambda desktop: desktop.run_in_session("umbriel msg keyboard-layout-next"),
 }
 
 
@@ -241,6 +244,7 @@ set_one_layout_command_by_desktop = {
     "cosmic": set_cosmic_layouts_command.format("us"),
     "niri": set_niri_layouts_command.format("us"),
     "wayfire": set_wayfire_layouts_command.format("us"),
+    "umbriel": set_umbriel_layouts_command.format("us"),
 }
 
 

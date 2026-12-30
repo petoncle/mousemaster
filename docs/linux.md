@@ -18,7 +18,7 @@ Some features need help from the desktop, so they work only on some desktops:
 | X11, with a compositor such as picom | Yes | Yes | Yes | Yes |
 | GNOME, with the extension | Yes | Yes | Yes | Yes |
 | KDE Plasma | Yes | Yes | Yes | Yes |
-| Sway, SwayFX, scroll, Hyprland | Yes | Yes | Yes | Yes |
+| Sway, SwayFX, scroll, Hyprland, Umbriel | Yes | Yes | Yes | Yes |
 | Wayfire, with its `ipc` and `ipc-rules` plugins | Yes | Yes | Yes | Yes |
 | COSMIC | App id | Yes | Yes | Yes |
 | niri | Yes | Floating windows | Yes | Whole notches |
@@ -86,6 +86,6 @@ screen on.
 
 - GNOME 50 and 51, KDE Plasma 6.6 and 6.8, COSMIC 1.12
 - Sway 1.11 and 1.12, SwayFX 0.6, scroll 1.12, Hyprland 0.57, niri 26.04 (nested in another
-  compositor), Wayfire 0.10
+  compositor), Wayfire 0.10, Umbriel 1.1
 - labwc 0.20, River 0.3, mango 0.19, Budgie 10.10
 - Xfce on X11

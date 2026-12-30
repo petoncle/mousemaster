@@ -151,6 +151,8 @@ final class LinuxPlatform implements Platform {
             return new NiriDesktop(connection);
         if (WayfireConnection.available())
             return new WayfireDesktop(connection);
+        if (UmbrielConnection.available())
+            return new UmbrielDesktop(connection);
         return new LayerShellDesktop(connection);
     }
 

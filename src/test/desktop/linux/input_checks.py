@@ -151,6 +151,10 @@ natural_scrolling_commands_by_desktop = {
         mango_natural_scrolling_command.format(1),
         mango_natural_scrolling_command.format(0),
     ),
+    "umbriel": (
+        "umbriel config set input.mouse.natural_scroll true",
+        "umbriel config unset input.mouse.natural_scroll",
+    ),
     "budgie": (
         budgie_natural_scrolling_command.format("yes"),
         budgie_natural_scrolling_command.format("no"),

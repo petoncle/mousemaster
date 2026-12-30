@@ -51,7 +51,7 @@ write_session_programs() {
     cat > /usr/local/bin/start-session-programs <<'END'
 #!/bin/sh
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY NIRI_SOCKET \
-    XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+    UMBRIEL_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
 exec swaybg -c '#3b4252'
 END
     chmod 755 /usr/local/bin/start-session-programs

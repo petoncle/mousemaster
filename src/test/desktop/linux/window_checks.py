@@ -18,9 +18,10 @@ desktop_class_by_desktop = {
     **{
         name: "LayerShellDesktop"
         for name in wlr_randr_desktops
-        if name != "wayfire"
+        if name not in ("wayfire", "umbriel")
     },
     "wayfire": "WayfireDesktop",
+    "umbriel": "UmbrielDesktop",
     "niri": "NiriDesktop",
     "cosmic": "CosmicDesktop",
 }

@@ -13,7 +13,7 @@ from machine import Machine
 
 
 # The desktops whose screens wlr-randr changes.
-wlr_randr_desktops = ("labwc", "river", "wayfire", "mango", "budgie")
+wlr_randr_desktops = ("labwc", "river", "wayfire", "mango", "umbriel", "budgie")
 # Sway and the compositors made from it, with the program that sends them commands.
 sway_message_program_by_desktop = {"sway": "swaymsg", "swayfx": "swaymsg", "scroll": "scrollmsg"}
 
