@@ -51,7 +51,8 @@ def check_ui_hints_are_at_the_middle_of_the_buttons(desktop):
         )
 
 
-# labwc and River do not tell where a window is, and niri does not tell where a tiled window is.
+# labwc, River, mango and Budgie do not tell where a window is, and niri does not tell where a tiled
+# window is.
 check_ui_hints_are_at_the_middle_of_the_buttons.desktops = [
     "x11",
     "gnome",

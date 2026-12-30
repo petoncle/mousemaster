@@ -4,7 +4,7 @@
 param(
     [Parameter(Mandatory)]
     [ValidateSet('sway', 'kde', 'gnome', 'x11', 'hyprland', 'labwc', 'river', 'wayfire', 'niri',
-        'cosmic')]
+        'cosmic', 'scroll', 'swayfx', 'mango', 'budgie')]
     [string] $Desktop,
     [switch] $Stop
 )

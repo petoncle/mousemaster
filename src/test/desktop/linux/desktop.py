@@ -13,9 +13,9 @@ from machine import Machine
 
 
 # The desktops whose screens wlr-randr changes.
-wlr_randr_desktops = ("labwc", "river", "wayfire")
+wlr_randr_desktops = ("labwc", "river", "wayfire", "mango", "budgie")
 # Sway and the compositors made from it, with the program that sends them commands.
-sway_message_program_by_desktop = {"sway": "swaymsg"}
+sway_message_program_by_desktop = {"sway": "swaymsg", "swayfx": "swaymsg", "scroll": "scrollmsg"}
 
 
 class Failure(Exception):
@@ -148,13 +148,18 @@ class Desktop(Machine):
         )
 
     def center_mouse(self):
+        # Most desktops double the distance of a fast move, and the labwc of Budgie does not: each
+        # move measures the factor for the next one.
+        x, y = self.move_physical_mouse_and_locate(0, 0)
+        factor = 2
         for _ in range(5):
-            # The desktops double the distance of a fast move, so the second move ends in the
-            # middle.
-            self.move_physical_mouse_and_locate(1000, 1000)
-            x, y = self.move_physical_mouse_and_locate(-480, -270)
             if abs(x - 960) < 50 and abs(y - 540) < 50:
                 return
+            move = (round((960 - x) / factor), round((540 - y) / factor))
+            new_x, new_y = self.move_physical_mouse_and_locate(*move)
+            if move[0] and (new_x - x) / move[0] > 0:
+                factor = (new_x - x) / move[0]
+            x, y = new_x, new_y
         raise Failure("the mouse does not reach the middle of the screen")
 
     def move_physical_mouse_and_locate(self, x_distance, y_distance):

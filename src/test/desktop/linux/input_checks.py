@@ -98,6 +98,15 @@ cosmic_natural_scrolling_command = (
     "Some((method: None, natural_scroll: Some({}), scroll_button: None, scroll_factor: None)))' "
     "> ~/.config/cosmic/com.system76.CosmicComp/v1/input_default"
 )
+mango_natural_scrolling_command = (
+    "printf 'exec_once=start-session-programs\\nmouse_natural_scrolling={}\\n' "
+    "> ~/.config/mango/config.conf; mmsg -d reload_config"
+)
+# Budgie keeps the configuration of its labwc in a folder of its own.
+budgie_natural_scrolling_command = (
+    "sed -i 's|<naturalScroll>[a-z]*</naturalScroll>|<naturalScroll>{}</naturalScroll>|' "
+    "~/.config/budgie-desktop/labwc/rc.xml; pkill -HUP -x labwc"
+)
 natural_scrolling_commands_by_desktop = {
     **{
         name: (
@@ -137,6 +146,14 @@ natural_scrolling_commands_by_desktop = {
     "niri": (
         "sed -i 's/^    mouse {.*/    mouse { natural-scroll; }/' ~/.config/niri/config.kdl",
         "sed -i 's/^    mouse {.*/    mouse { }/' ~/.config/niri/config.kdl",
+    ),
+    "mango": (
+        mango_natural_scrolling_command.format(1),
+        mango_natural_scrolling_command.format(0),
+    ),
+    "budgie": (
+        budgie_natural_scrolling_command.format("yes"),
+        budgie_natural_scrolling_command.format("no"),
     ),
 }
 
@@ -322,11 +339,13 @@ def desktop_has_the_second_screen(desktop):
 
 
 def second_screen_is_right_of_the_first(desktop):
+    # scroll makes a scale of 1.5 into 1.6, for a whole size in points.
     width, height = second_screen_size(desktop)
-    scale = 1 if desktop.name == "x11" else 1.5
     screens = desktop.screens()
     return len(screens) == 2 and any(
-        x > 0 and (screen_width, screen_height, screen_scale) == (width, height, scale)
+        x > 0
+        and (screen_width, screen_height) == (width, height)
+        and (screen_scale == 1 if desktop.name == "x11" else screen_scale > 1)
         for x, _, screen_width, screen_height, screen_scale in screens
     )
 
@@ -352,9 +371,11 @@ def second_screen(desktop):
 
 
 # Without the minimum distance to the edge, the last pixel of Sway, KDE, labwc, River and Wayfire is
-# on the second screen at these scales. Hyprland makes the size of a screen in points whole.
+# on the second screen at these scales. Hyprland and scroll make the size of a screen in points
+# whole.
 first_screen_scale_by_desktop = {
     **{name: 1.3 for name in sway_message_program_by_desktop},
+    "scroll": 1.6,
     "kde": 2,
     "hyprland": 1.6,
     **{name: 1.3 for name in wlr_randr_desktops},
@@ -461,7 +482,7 @@ def check_a_hint_reaches_the_second_screen(desktop):
         # The hints show on the screen that has the mouse.
         open_probe_on_the_second_screen(desktop)
         desktop.tap("f8")
-        scale = 1 if desktop.name == "x11" else 1.5
+        scale = next(screen[4] for screen in desktop.screens() if screen[0] > 0)
         width, height = second_screen_size(desktop)
         for key, x, y in ("a", 1 / 4, 1 / 4), ("d", 3 / 4, 3 / 4):
             desktop.tap("f9")

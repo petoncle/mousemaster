@@ -18,11 +18,11 @@ Some features need help from the desktop, so they work only on some desktops:
 | X11, with a compositor such as picom | Yes | Yes | Yes | Yes |
 | GNOME, with the extension | Yes | Yes | Yes | Yes |
 | KDE Plasma | Yes | Yes | Yes | Yes |
-| Sway, Hyprland | Yes | Yes | Yes | Yes |
+| Sway, SwayFX, scroll, Hyprland | Yes | Yes | Yes | Yes |
 | Wayfire, with its `ipc` and `ipc-rules` plugins | Yes | Yes | Yes | Yes |
 | COSMIC | App id | Yes | Yes | Yes |
 | niri | Yes | Floating windows | Yes | Whole notches |
-| labwc, River and the other compositors that support wlr-layer-shell | App id | No | First layout | Whole notches |
+| labwc, River, mango, Budgie and the other compositors that support wlr-layer-shell | App id | No | First layout | Whole notches |
 
 - **App id:** the desktop does not tell which process shows a window. An
   [app alias](configuration-reference.md#app-aliases) names the app id of the window. On labwc,
@@ -47,6 +47,8 @@ Some features need help from the desktop, so they work only on some desktops:
   under the cursor wrongly. This happens on Sway with `WLR_NO_HARDWARE_CURSORS=1`, on Hyprland with
   `cursor:no_hardware_cursors`, and on COSMIC without a graphics card.
 - niri and Wayfire show the windows of mousemaster without their fades.
+- scroll 1.12 can stop when a screen goes away while mousemaster runs.
+- On scroll, a zoom covers only a part of the screen after the scale of its screen changes.
 - The hints are a little blurred on GNOME at a scale that is not whole, such as 150%: GNOME draws
   X11 apps at a whole scale and shrinks them. On Wayfire, the same happens on a screen whose size
   divided by its scale is not whole, such as 1280x1024 at 150%.
@@ -83,6 +85,7 @@ screen on.
 ## Tested desktops
 
 - GNOME 50 and 51, KDE Plasma 6.6 and 6.8, COSMIC 1.12
-- Sway 1.11 and 1.12, Hyprland 0.57, niri 26.04 (nested in another compositor), Wayfire 0.10
-- labwc 0.20, River 0.3
+- Sway 1.11 and 1.12, SwayFX 0.6, scroll 1.12, Hyprland 0.57, niri 26.04 (nested in another
+  compositor), Wayfire 0.10
+- labwc 0.20, River 0.3, mango 0.19, Budgie 10.10
 - Xfce on X11
