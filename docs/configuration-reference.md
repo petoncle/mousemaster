@@ -211,7 +211,7 @@ color-alias.vimaccent=#FF8800
 | Property | Default | Use |
 |---|---|---|
 | `virtual-key.vimscreenarea` | `released` | Scan the active window. Set to `pressed` to use the active screen for scans, text hints, the bar and cards. |
-| `virtual-key.vimfastocr` | `pressed` | Scan with the `fast` [OCR engine](#ocr-ui-hints). Set to `released` for the `accurate` engine. |
+| `virtual-key.vimfastocr` | `released` | Scan with the `accurate` [OCR engine](#ocr-ui-hints). Set to `pressed` for the `fast` engine. |
 | `virtual-key.vimmousefollowstarget` | `released` | Keep the mouse still until a command needs it. Set to `pressed` to make it follow the target. `zm` switches it. |
 | `virtual-key.vimsmoothjump` | `released` | Put the mouse at once. Set to `pressed` for a [smooth jump](#movement-properties) of `gh`, of a click and of a text hint. An edit still puts the mouse at once. The speed is the `mouse.smooth-jump-velocity` of `_vim-base-mode`, and of `vim-text-hint-mode` and `vim-text-hint-click-mode` for a text hint. |
 | `virtual-key.vimwordstartssearch` | `pressed` | Use [word starts](#word-starts) for `/` and `?`. Set to `released` for [regular expressions](vim-mode.md#search-with-a-regular-expression). `*` and `#` always use regular expressions. |

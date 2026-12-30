@@ -46,7 +46,7 @@ class MotionSequenceTest {
     private static final String regularExpressionSearch =
             "virtual-key.vimwordstartssearch=released";
     private static final String screenScan = "virtual-key.vimscreenarea=pressed";
-    private static final String accurateOcr = "virtual-key.vimfastocr=released";
+    private static final String fastOcrScan = "virtual-key.vimfastocr=pressed";
     private static final List<String> matchLayerNames =
             List.of("match-gaps-indicator", "match-fragments-indicator", "target-match-indicator",
                     "target-match-fragments-indicator");
@@ -2727,12 +2727,12 @@ class MotionSequenceTest {
     }
 
     @Test
-    void withVimfastocrReleasedTheVimModeAndItsTextHintsScanWithTheAccurateEngine()
+    void withVimfastocrPressedTheVimModeAndItsTextHintsScanWithTheFastEngine()
             throws IOException {
-        for (boolean fastOcr : List.of(true, false))
+        for (boolean fastOcr : List.of(false, true))
             for (String modeKey : List.of("v", "t"))
                 assertEquals(Set.of(fastOcr ? OcrEngine.FAST : OcrEngine.ACCURATE),
-                        Set.copyOf(halfWindowHarness(fastOcr ? "" : accurateOcr, modeKey)
+                        Set.copyOf(halfWindowHarness(fastOcr ? fastOcrScan : "", modeKey)
                                 .ocrEngines()),
                         "vimfastocr " + fastOcr + ", " + modeKey);
     }
