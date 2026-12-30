@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 public class WindowsMain {
 
@@ -38,6 +39,9 @@ public class WindowsMain {
             Licenses.print();
             return;
         }
+        if (MousemasterApplication.librariesUnpacked)
+            MousemasterApplication.setTempDirectory(
+                    PackedFiles.unpack(Path.of(MousemasterApplication.tempDirectory)).toString());
         if (options.graalvmAgentRun())
             MousemasterApplication.exitAfterGraalvmAgentRun();
         Platform platform = createPlatform(options.multipleInstancesAllowed(),

@@ -36,8 +36,8 @@ public class MousemasterApplication {
     private static final int extractRetryCount = 100;
     private static final Duration extractRetryDelay = Duration.ofMillis(50);
     public static String tempDirectory;
-    /** The launcher of mousemaster.exe has unpacked the libraries and the OCR models in the temp
-     *  directory. */
+    /** mousemaster.exe unpacks the libraries and the OCR models in the temp directory at its
+     *  start. */
     public static final boolean librariesUnpacked = Os.windows &&
             System.getProperty("org.graalvm.nativeimage.imagecode") != null;
     private static int modeColumnWidth;
