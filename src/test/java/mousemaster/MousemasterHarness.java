@@ -922,7 +922,7 @@ class MousemasterHarness {
                 catch (ExecutionException e) {
                     // The future keeps the failure of the scan for HintManager.
                 }
-                return elements;
+                return delayByScanDuration(elements);
             }
 
             @Override
@@ -953,6 +953,10 @@ class MousemasterHarness {
                 catch (ExecutionException e) {
                     // The future keeps the failure of the scan for HintManager.
                 }
+                return delayByScanDuration(elements);
+            }
+
+            private Future<List<UiElement>> delayByScanDuration(Future<List<UiElement>> elements) {
                 if (scanDuration.isZero())
                     return elements;
                 SlowScan slowScan = new SlowScan(now.plus(scanDuration), elements,

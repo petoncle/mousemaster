@@ -1232,6 +1232,9 @@ text-mode.scan=+isscreensettled
   `nudge-wheel`, `wheel-to`, a nudge with `nudge-scrolls-at-last-cell`, and a cycle that scrolls
   to a saved position.
 
+During a scan, `select`, `deselect` and `deselect-all` use the hints on the screen. They do nothing
+during the first scan of a mode, or a scan after a wheel event or a large change of the area.
+
 #### Element box
 
 **`ui-element-box-*`**: The box of each element, behind its hint box. These properties are the same

@@ -4,7 +4,9 @@ import mousemaster.combo.Combo;
 import mousemaster.command.Command;
 import mousemaster.configuration.ConfigurationParser;
 import mousemaster.configuration.PropertiesReader;
+import mousemaster.hint.Hint;
 import mousemaster.hint.HintManager;
+import mousemaster.keyboard.BuiltInVirtualKey;
 import mousemaster.keyboard.Key;
 import mousemaster.keyboard.KeyEvent;
 import mousemaster.keyboard.KeyRedaction;
@@ -13,11 +15,13 @@ import mousemaster.keyboard.KeyboardLayout;
 import mousemaster.mode.Mode;
 import mousemaster.mode.ModeMap;
 import mousemaster.mouse.MouseManager;
+import mousemaster.ocr.TextBlock;
 import mousemaster.platform.App;
 import mousemaster.platform.MouseController;
 import mousemaster.platform.Overlay;
 import mousemaster.platform.UiAutomation;
 import mousemaster.platform.UiAutomation.UiElement;
+import mousemaster.screen.Point;
 import mousemaster.screen.Rectangle;
 import mousemaster.screen.Screen;
 import mousemaster.screen.ScreenManager;
@@ -27,6 +31,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +40,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -109,6 +115,135 @@ class HintSelectionKeysTest {
                 "grid-mode.overlay.selection-keys=selectionkey"));
         gridLines.addAll(List.of(lines));
         return new MousemasterHarness(MousemasterHarness.configurationFile(gridLines), List.of());
+    }
+
+    /** Eight words far from each other: the vision scan gives each one a hint. */
+    private static MousemasterHarness openOnWords(String selectionKeys, String... lines)
+            throws IOException {
+        List<String> visionLines = new ArrayList<>(List.of(
+                "idle-mode.to.hint-mode=+u",
+                "key-alias.selectionkey=" + selectionKeys,
+                "hint-mode.overlay.type=ui-vision",
+                "hint-mode.overlay.selection-keys=selectionkey",
+                "hint-mode.select=+selectionkey",
+                "hint-mode.scan=+f5 | +isscreensettled"));
+        visionLines.addAll(List.of(lines));
+        List<TextBlock> blocks = new ArrayList<>();
+        for (int row = 0; row < 2; row++)
+            for (int column = 0; column < 4; column++)
+                blocks.add(MousemasterHarness.block(100 + column * 250, 100 + row * 100,
+                        "word" + (row * 4 + column)));
+        return new MousemasterHarness(MousemasterHarness.configurationFile(visionLines), blocks);
+    }
+
+    @Test
+    void aSelectionKeyDuringALaterScanSelectsFromTheShownHints() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h",
+                "hint-mode.to.idle-mode=+selectionkey");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(2);
+        harness.setScanDuration(Duration.ofMillis(300));
+        harness.keys("f5 wait-50");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        harness.keys(hint.keySequence().getFirst().name() + " wait-50");
+        assertEquals("idle-mode", harness.modeName());
+        assertEquals(new Point(hint.centerX(), hint.centerY()), harness.mouse());
+    }
+
+    /** The four hints of the scan never show. */
+    @Test
+    void aHintSelectedDuringALaterScanStopsTheScan() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h",
+                "hint-mode.to.pick-mode=+selectionkey",
+                "pick-mode.overlay=hint-mode.overlay");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(2);
+        harness.setScanDuration(Duration.ofMillis(300));
+        harness.setBlocks(IntStream.range(0, 4).mapToObj(column ->
+                MousemasterHarness.block(100 + column * 250, 400, "other" + column)).toList());
+        harness.keys("f5 wait-50 " + hint.keySequence().getFirst().name() + " wait-20");
+        assertEquals("pick-mode", harness.modeName());
+        assertFalse(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        harness.keys("wait-500");
+        assertEquals(8, harness.hintMesh().hints().size());
+    }
+
+    /** With three selection keys, the eight hints get labels of two keys. */
+    @Test
+    void theTypedKeysOfALabelStayWhenAScanFindsTheSameHints() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c", "hint-mode.overlay.label-length=equal",
+                "hint-mode.to.idle-mode=+selectionkey");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(5);
+        harness.keys(hint.keySequence().get(0).name() + " wait-100 f5 wait-500");
+        assertEquals(List.of(hint.keySequence().get(0)), harness.hintMesh().selectedKeySequence());
+        harness.keys(hint.keySequence().get(1).name() + " wait-100");
+        assertEquals("idle-mode", harness.modeName());
+        assertEquals(new Point(hint.centerX(), hint.centerY()), harness.mouse());
+    }
+
+    /** A selected hint that keeps the mode leaves no hints to the next mode. */
+    @Test
+    void aSelectionKeyWhileTheModeShowsNoHintsDoesNothing() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h",
+                "hint-mode.to.other-hint-mode=+o",
+                "other-hint-mode.overlay=hint-mode.overlay",
+                "other-hint-mode.select=+selectionkey",
+                "other-hint-mode.to.idle-mode=+selectionkey");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(2);
+        harness.keys(hint.keySequence().getFirst().name() + " wait-100");
+        harness.setScanDuration(Duration.ofMillis(300));
+        harness.keys("f5 wait-50 o wait-20 " + hint.keySequence().getFirst().name() + " wait-20");
+        assertEquals("other-hint-mode", harness.modeName());
+        harness.keys("wait-500 " + hint.keySequence().getFirst().name() + " wait-100");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    /** The first scan of all-screens-hint-mode stops when hint-mode shows its hints again. */
+    @Test
+    void aSelectionKeySelectsDuringALaterScanAfterAModeComesBackToItsHints() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h",
+                "hint-mode.to.idle-mode=+selectionkey",
+                "hint-mode.to.all-screens-hint-mode=+w",
+                "all-screens-hint-mode.overlay=hint-mode.overlay",
+                "all-screens-hint-mode.overlay.area=all-screens",
+                "all-screens-hint-mode.to.hint-mode=+u");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(2);
+        harness.setScanDuration(Duration.ofMillis(300));
+        harness.keys("w wait-50 u wait-50 f5 wait-50");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        harness.keys(hint.keySequence().getFirst().name() + " wait-50");
+        assertEquals("idle-mode", harness.modeName());
+    }
+
+    @Test
+    void aSelectionKeyDuringTheFirstScanOfTheModeDoesNothing() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h",
+                "hint-mode.to.idle-mode=+selectionkey");
+        harness.setScanDuration(Duration.ofMillis(300));
+        harness.keys("u wait-50 c wait-500");
+        assertEquals("hint-mode", harness.modeName());
+    }
+
+    /** The hints on the screen show the words before the scroll. */
+    @Test
+    void aSelectionKeyDuringAScanAfterAWheelEventDoesNothing() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h",
+                "hint-mode.to.idle-mode=+selectionkey");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(2);
+        harness.setScanDuration(Duration.ofMillis(300));
+        harness.wheel();
+        harness.setBlocks(IntStream.range(0, 4).mapToObj(column ->
+                MousemasterHarness.block(100 + column * 250, 400, "other" + column)).toList());
+        for (int turn = 0; turn < 100 &&
+                           !harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING); turn++)
+            harness.keys("wait-10");
+        assertTrue(harness.pressedKeys().contains(BuiltInVirtualKey.IS_SCANNING));
+        harness.keys(hint.keySequence().getFirst().name() + " wait-500");
+        assertEquals("hint-mode", harness.modeName());
     }
 
     @Test

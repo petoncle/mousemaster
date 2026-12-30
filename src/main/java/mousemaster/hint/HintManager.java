@@ -628,8 +628,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
         if (!showsUiHints(hintMeshConfiguration))
             return;
-        if (pendingUiHintQuery != null && pendingUiHintQuery.future() != null)
-            pendingUiHintQuery.future().cancel(false);
+        cancelPendingUiHintQuery();
         pendingUiHintQuery = pendingUiHintQuery(hintMeshConfiguration, currentZoom, screenFilter,
                 afterWheel, afterWheel || screenChangeWait != null && screenChangeWait.moved());
         screenChangeWait = null;
@@ -1905,10 +1904,9 @@ public class HintManager implements ModeListener, MousePositionListener {
                                      sameUiElementQuery(hintMeshConfiguration.type(),
                                              currentMode.hintMesh().type()) &&
                                      sameUiElementQueryArea;
-        if (pendingUiHintQuery != null && !sameUiElementQuery) {
-            if (pendingUiHintQuery.future() != null)
-                pendingUiHintQuery.future().cancel(false);
-            pendingUiHintQuery = null;
+        if (!sameUiElementQuery) {
+            cancelPendingUiHintQuery();
+            firstScanOfMode = false;
         }
         if (!sameUiElementQuery && currentMode != null && showsUiHints(currentMode.hintMesh())) {
             stillScreenWait = null;
@@ -2364,15 +2362,14 @@ public class HintManager implements ModeListener, MousePositionListener {
                 moveSavedPositionsWithText(previousText, false, null, false);
             setOverlayMatchPattern(matchPattern(currentMode.hintMesh()));
         }
-        // The query found other elements, which get other hints.
-        if (hintMesh != null)
-            hintMesh = hintMesh.builder().selectedKeySequence(List.of()).build();
         ScreenFilter screenFilter = pending.screenFilter();
         ZoomConfiguration zoom = currentMode.zoom();
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration,
                 zoom, pending.zoom(), screenFilter,
                 hintUiElements(hintMeshConfiguration), uiHintArea(hintMeshConfiguration),
                 uiElementQueryOrderPoint, screenManager.activeScreen());
+        if (hintMesh != null && !newHintMesh.hints().equals(hintMesh.hints()))
+            newHintMesh = newHintMesh.builder().selectedKeySequence(List.of()).build();
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
@@ -3016,6 +3013,19 @@ public class HintManager implements ModeListener, MousePositionListener {
     public boolean bufferingKeyEvents() {
         return (overlayStale() || firstScanOfMode && pendingUiHintQuery != null) &&
                !mouseManager.wheeling() && currentMode.hintMesh().bufferKeyEventsUntilScan();
+    }
+
+    private boolean hintCommandsDoNothing() {
+        return pendingUiHintQuery != null &&
+               (hintMesh == null || firstScanOfMode || overlayStale());
+    }
+
+    private void cancelPendingUiHintQuery() {
+        if (pendingUiHintQuery == null)
+            return;
+        if (pendingUiHintQuery.future() != null)
+            pendingUiHintQuery.future().cancel(false);
+        pendingUiHintQuery = null;
     }
 
     private static boolean readsCapture(HintMeshConfiguration hintMeshConfiguration) {
@@ -5016,7 +5026,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     private void deselectHintKeys(int keyCount) {
-        if (pendingUiHintQuery != null)
+        if (hintCommandsDoNothing())
             // Let user perform an action on deselect (e.g. switch mode) even when UI hint query is ongoing.
             return;
         HintMeshConfiguration hintMeshConfiguration = currentMode.hintMesh();
@@ -5039,7 +5049,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public void selectHintKey(KeyEvent keyEvent) {
-        if (pendingUiHintQuery != null) {
+        if (hintCommandsDoNothing()) {
             lastHintCommandSupercedesOtherCommands = true;
             return;
         }
@@ -5071,6 +5081,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         if (exactMatchHint != null) {
+            cancelPendingUiHintQuery();
             Point hotspot = hintMesh.hotspot(exactMatchHint);
             Point exactMatchHotspot =
                     isInZoom(exactMatchHint.centerX(), exactMatchHint.centerY()) ?
@@ -5096,7 +5107,7 @@ public class HintManager implements ModeListener, MousePositionListener {
     }
 
     public boolean labelContinuesWith(KeyEvent keyEvent) {
-        if (pendingUiHintQuery != null || hintMesh == null || hintJustSelected)
+        if (hintCommandsDoNothing() || hintMesh == null || hintJustSelected)
             return false;
         List<Key> keySequence = new ArrayList<>(hintMesh.selectedKeySequence());
         keySequence.add(selectionKey(keyEvent));
