@@ -6,7 +6,9 @@ import mousemaster.configuration.ConfigurationParser;
 import mousemaster.configuration.PropertiesReader;
 import mousemaster.hint.Hint;
 import mousemaster.hint.HintMeshConfiguration;
+import mousemaster.indicator.IndicatorConfiguration;
 import mousemaster.indicator.IndicatorLayerConfiguration;
+import mousemaster.indicator.LayerAnchor;
 import mousemaster.keyboard.BuiltInVirtualKey;
 import mousemaster.keyboard.Key;
 import mousemaster.keyboard.KeyEvent;
@@ -15,8 +17,14 @@ import mousemaster.macro.MacroMoveDestination;
 import mousemaster.macro.ResolvedKeyMacroMove;
 import mousemaster.mode.Mode;
 import mousemaster.ocr.TextBlock;
+import mousemaster.qt.QtManager;
+import mousemaster.renderer.IndicatorRenderer;
+import mousemaster.renderer.IndicatorRenderer.WindowImage;
 import mousemaster.screen.Point;
+import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 import mousemaster.style.Color;
+import mousemaster.style.GradientColor;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -27,6 +35,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -50,15 +59,39 @@ class ShippedConfigurationsTest {
 
     @Test
     void everyShippedConfigurationParses() throws Exception {
-        List<Path> files;
-        try (Stream<Path> paths = Files.list(Path.of("configuration"))) {
-            files = paths.filter(path -> path.toString().endsWith(".properties")).sorted().toList();
+        for (String configurationName : shippedConfigurationNames())
+            assertNotNull(configuration(configurationName).modeMap(), configurationName);
+    }
+
+    /** The smallest common screen: 1920x1080 at 150%, or 3840x2160 at 300%. */
+    @Test
+    void everyCheatsheetFitsAScreenOf1280By720() throws Exception {
+        MousemasterApplication.tempDirectory =
+                System.getProperty("java.io.tmpdir") + "/mousemaster-cheatsheet-test";
+        try {
+            QtManager.initialize();
+        } catch (Throwable alreadyInitializedByAnotherTest) {
         }
-        for (Path file : files) {
-            Configuration configuration = ConfigurationParser.parse(
-                    PropertiesReader.readPropertiesFile(Files.newBufferedReader(file)),
-                    KeyboardLayout.keyboardLayoutFromName("00000409"));
-            assertNotNull(configuration.modeMap(), file.getFileName().toString());
+        Screen screen = new Screen(new Rectangle(0, 0, 1280, 720), 96, 1);
+        LayerAnchor layerAnchor = new LayerAnchor(new Rectangle(640, 360, 1, 1), new Point(0, 0),
+                screen, Set.of(screen), Map.of(), Map.of(), Map.of());
+        Color.LastSelectedHintColors lastSelectedHintColors = new Color.LastSelectedHintColors(
+                GradientColor.parse("#000000"), GradientColor.parse("#000000"));
+        for (String configurationName : shippedConfigurationNames()) {
+            for (Mode mode : configuration(configurationName).modeMap().modes()) {
+                IndicatorLayerConfiguration cheatsheet =
+                        mode.indicator().layerByName().get("cheatsheet-indicator");
+                if (cheatsheet == null)
+                    continue;
+                WindowImage image = new IndicatorRenderer().renderWindowImage(
+                        new IndicatorConfiguration(false, false, Map.of("cheatsheet-indicator",
+                                cheatsheet.builder().enabled(true).build())),
+                        Map.of("cheatsheet-indicator", layerAnchor), layerAnchor, null,
+                        lastSelectedHintColors);
+                String message = configurationName + " " + mode.name() + ": " +
+                                 image.width() + "x" + image.height();
+                assertTrue(image.width() <= 1280 && image.height() <= 720, message);
+            }
         }
     }
 
@@ -541,6 +574,15 @@ class ShippedConfigurationsTest {
                 MousemasterHarness.block(100, 100, "File Settings", "Sound Settings", "Font Size")));
         harness.keys(openKeys + "/ f o n t enter wait-100 " + leaveKeys + " wait-100");
         return harness;
+    }
+
+    private static List<String> shippedConfigurationNames() throws IOException {
+        try (Stream<Path> paths = Files.list(Path.of("configuration"))) {
+            return paths.map(path -> path.getFileName().toString())
+                        .filter(fileName -> fileName.endsWith(".properties"))
+                        .map(fileName -> fileName.replaceFirst("\\.properties$", ""))
+                        .sorted().toList();
+        }
     }
 
     private static Configuration configuration(String configurationName) throws IOException {

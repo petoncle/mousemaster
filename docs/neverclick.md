@@ -17,10 +17,11 @@ From any app, a hotkey activates a tool:
 | `Ctrl+Alt+Enter`       | Text Selection Tool: the first word, then the last               |
 | `Ctrl+Alt+Shift+Enter` | Drag Tool: what to grab, then where to drop it                   |
 | `Ctrl+\`               | Sticky Hints Tool                                                |
+| `Ctrl+Shift+\`         | Continuous Click Tool: the hints stay for the next mouse action  |
 
-The hints mark what computer vision finds on every screen. All labels have the same length, and the labels of the first hint keys (`j f k d l s a …`) go near the center of the active window. A hotkey pressed in a tool changes the tool without a new scan. Only the Text Selection Tool can scan again: it starts with the denser vision hints, so that more words have their own label.
+The hints mark what computer vision finds on every screen. All labels have the same length, and the labels of the first hint keys (`j f k d l s a …`) go near the center of the active window. A hotkey pressed in a tool changes the tool without a new scan. Only the Text Selection Tool scans again at once: it starts with the denser vision hints, which give more words their own label.
 
-While a tool is active, every key but Print Screen goes to mousemaster. A toast at the bottom left names each change.
+While a tool is active, every key but Print Screen goes to mousemaster. In the Continuous Click Tool, Page Up, Page Down, Home and End go to the app too. A toast at the bottom left names each change.
 
 ![neverclick cheatsheet](assets/neverclick-cheatsheet.png)
 
@@ -67,6 +68,14 @@ A pick keeps its target. The next activation starts the targets at the centers a
 - `=` in a tool: the hints typed next become sticky spots (26 at most). `Enter` or `=` shows them.
 - `Ctrl+\` activates the Sticky Hints Tool. It shows the sticky spots, or starts to pick them when there are none. Type the hint of a spot to click it: the tool stays active for the next click.
 - In the Sticky Hints Tool, `=` goes back to the hints to add more, and `Delete` forgets them all.
+
+## Continuous Click Tool
+
+`Ctrl+Shift+\` activates the Continuous Click Tool. It clicks as the Left Click Tool does, stays active after each mouse action, and scans again every half second.
+
+- `Ctrl+L`, `Ctrl+R`, `Ctrl+M`, `Ctrl+D`, `Ctrl+T`: left, right, middle, double, triple click. `Ctrl+O` (or `0`): move only.
+- `,` and `.` scroll up and down at the pointer: a little with `Shift`, to the end with `Ctrl`. Hold the key to scroll until its release.
+- `'` and `Shift+'` do nothing.
 
 ## Glow
 
