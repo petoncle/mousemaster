@@ -63,6 +63,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private static final int answerPingRequest = 3;
     private static final int getPopupRequest = 2;
     private static final int acknowledgeShellConfigureRequest = 4;
+    private static final int geometryEvent = 0;
     private static final int modeEvent = 1;
     private static final int doneEvent = 2;
     private static final int logicalPositionEvent = 0;
@@ -89,6 +90,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private final int viewporter;
     private final int layerShell;
     private final int outputManager;
+    /** Without it, our windows show without their fades. */
     private final int alphaModifierManager;
     private final int popupShell;
     private final boolean menusCoverLayerSurfaces;
@@ -116,7 +118,9 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         viewporter = connection.bind("wp_viewporter", 1, EventListener.none);
         layerShell = connection.bind(layerShellInterface, 2, EventListener.none);
         outputManager = connection.bind("zxdg_output_manager_v1", 2, EventListener.none);
-        alphaModifierManager = connection.bind("wp_alpha_modifier_v1", 1, EventListener.none);
+        alphaModifierManager = connection.hasGlobal("wp_alpha_modifier_v1") ?
+                connection.bind("wp_alpha_modifier_v1", 1, EventListener.none) :
+                WaylandConnection.noObject;
         popupShell = connection.bind("xdg_wm_base", 1, this::answerPing);
         connection.addGlobalListener(new WaylandConnection.GlobalListener() {
 
@@ -261,23 +265,36 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
     @Override
     public Point positionInAllScreens(Point pixelPoint) {
+        Point logicalPoint = logicalMousePoint(pixelPoint);
+        Rectangle rectangleOfAllScreensInPoints = Rectangle.union(
+                screenByOutput.keySet().stream()
+                              .map(output -> output.logicalRectangle().rectangle()).toList());
+        return new Point((logicalPoint.x() - rectangleOfAllScreensInPoints.x()) /
+                         rectangleOfAllScreensInPoints.width(),
+                (logicalPoint.y() - rectangleOfAllScreensInPoints.y()) /
+                rectangleOfAllScreensInPoints.height());
+    }
+
+    @Override
+    public Point positionInScreen(Point pixelPoint) {
+        Point logicalPoint = logicalMousePoint(pixelPoint);
+        Rectangle logicalRectangle = output(ScreenManager.nearestScreenContaining(screens(),
+                pixelPoint.x(), pixelPoint.y())).logicalRectangle().rectangle();
+        return new Point((logicalPoint.x() - logicalRectangle.x()) / logicalRectangle.width(),
+                (logicalPoint.y() - logicalRectangle.y()) / logicalRectangle.height());
+    }
+
+    private Point logicalMousePoint(Point pixelPoint) {
         Screen screen = ScreenManager.nearestScreenContaining(screens(), pixelPoint.x(),
                 pixelPoint.y());
         Rectangle screenRectangle = screen.rectangle();
         LogicalRectangle logicalRectangle = output(screen).logicalRectangle();
-        double logicalX = logicalRectangle.rectangle().x() +
-                          Math.min((pixelPoint.x() - screenRectangle.x()) / screen.scale(),
-                                  logicalRectangle.rectangle().width() - minMouseDistanceToEdge);
-        double logicalY = logicalRectangle.rectangle().y() +
-                          Math.min((pixelPoint.y() - screenRectangle.y()) / screen.scale(),
-                                  logicalRectangle.rectangle().height() - minMouseDistanceToEdge);
-        Rectangle rectangleOfAllScreensInPoints = Rectangle.union(
-                screenByOutput.keySet().stream()
-                              .map(output -> output.logicalRectangle().rectangle()).toList());
-        return new Point((logicalX - rectangleOfAllScreensInPoints.x()) /
-                         rectangleOfAllScreensInPoints.width(),
-                (logicalY - rectangleOfAllScreensInPoints.y()) /
-                rectangleOfAllScreensInPoints.height());
+        return new Point(logicalRectangle.rectangle().x() +
+                         Math.min((pixelPoint.x() - screenRectangle.x()) / screen.scale(),
+                                 logicalRectangle.rectangle().width() - minMouseDistanceToEdge),
+                logicalRectangle.rectangle().y() +
+                Math.min((pixelPoint.y() - screenRectangle.y()) / screen.scale(),
+                        logicalRectangle.rectangle().height() - minMouseDistanceToEdge));
     }
 
     void hideWindows(Output output) {
@@ -364,11 +381,18 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private int logicalWidth;
         private int logicalHeight;
         private String name;
+        private int transform;
         private LayerSurface layerSurface;
 
         Output(WaylandConnection.Global global) {
             object = connection.bindGlobal(global, 3, (eventCode, arguments) -> {
                 switch (eventCode) {
+                    case geometryEvent -> {
+                        arguments.position(arguments.position() + 5 * Integer.BYTES);
+                        WaylandConnection.readString(arguments);
+                        WaylandConnection.readString(arguments);
+                        transform = arguments.getInt();
+                    }
                     case modeEvent -> {
                         boolean currentMode = (arguments.getInt() & 1) != 0;
                         if (currentMode) {
@@ -398,6 +422,14 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
         int object() {
             return object;
+        }
+
+        /**
+         * The number of quarter turns, 4 more for a mirrored screen. Stale on Hyprland after the
+         * screen turns.
+         */
+        int transform() {
+            return transform;
         }
 
         String name() {
@@ -760,10 +792,12 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             makeClickThrough(surface);
             viewport = createViewport(surface, logicalSize(screen.rectangle().width()),
                     logicalSize(screen.rectangle().height()));
-            alphaModifier = connection.newObject(EventListener.none);
-            connection.request(alphaModifierManager, getAlphaModifierRequest, alphaModifier,
-                    surface);
-            setOpacity(opacity);
+            if (alphaModifierManager != WaylandConnection.noObject) {
+                alphaModifier = connection.newObject(EventListener.none);
+                connection.request(alphaModifierManager, getAlphaModifierRequest, alphaModifier,
+                        surface);
+                setOpacity(opacity);
+            }
             layerSurface.orderSubsurfaces();
             attachLastBuffer(List.of(new Rectangle(0, 0, screen.rectangle().width(),
                     screen.rectangle().height())));
@@ -781,7 +815,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         @Override
         public void setOpacity(double opacity) {
             this.opacity = opacity;
-            if (layerSurface == null)
+            if (layerSurface == null || alphaModifierManager == WaylandConnection.noObject)
                 return;
             connection.request(alphaModifier, setMultiplierRequest,
                     (int) Math.round(opacity * fullOpacity));
@@ -793,7 +827,8 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             closedSubsurfaces.remove(this);
             if (layerSurface == null)
                 return;
-            connection.destroy(alphaModifier, destroyRequest);
+            if (alphaModifierManager != WaylandConnection.noObject)
+                connection.destroy(alphaModifier, destroyRequest);
             connection.destroy(viewport, destroyRequest);
             connection.destroy(object, destroyRequest);
             connection.destroy(surface, destroyRequest);

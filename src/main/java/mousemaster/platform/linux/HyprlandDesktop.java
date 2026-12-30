@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mousemaster.keyboard.KeyboardLayout;
-import mousemaster.platform.linux.WaylandConnection.EventListener;
 import mousemaster.screen.Point;
 import mousemaster.screen.Rectangle;
 import mousemaster.screen.Screen;
@@ -33,11 +32,7 @@ final class HyprlandDesktop implements LinuxDesktop {
         // Hyprland makes the size of a screen in points whole: the last pixel is on the screen.
         windowSystem = new WaylandWindowSystem(connection, false, 0);
         seat = new WaylandSeat(connection);
-        int sourceManager = connection.bind("ext_output_image_capture_source_manager_v1", 1,
-                EventListener.none);
-        int captureManager =
-                connection.bind("ext_image_copy_capture_manager_v1", 1, EventListener.none);
-        desktopCapture = new WaylandDesktopCapture(windowSystem, sourceManager, captureManager);
+        desktopCapture = new WaylandDesktopCapture(windowSystem);
         clipboard = new WaylandClipboard(connection, seat);
         readActiveLayout();
         updateActiveKeyboardLayout();
@@ -59,7 +54,7 @@ final class HyprlandDesktop implements LinuxDesktop {
         JsonObject window = hyprlandConnection.request("activewindow").getAsJsonObject();
         activeWindow = window.isEmpty() ? null :
                 new LinuxActiveWindow(Long.decode(window.get("address").getAsString()),
-                        window.get("pid").getAsInt());
+                        window.get("pid").getAsInt(), null);
     }
 
     private Point readMousePosition() {

@@ -1,6 +1,6 @@
 import time
 from contextlib import contextmanager
-from desktop import expect
+from desktop import expect, sway_message_program_by_desktop, wlr_randr_desktops
 
 
 def click(desktop, key):
@@ -87,11 +87,24 @@ def check_the_wheel_turns_the_right_way(desktop):
     expect(not problems, "; ".join(problems))
 
 
+labwc_natural_scrolling_command = (
+    "echo '<labwc_config><libinput><device category=\"default\"><naturalScroll>{}"
+    "</naturalScroll></device></libinput></labwc_config>' > ~/.config/labwc/rc.xml; "
+    "pkill -HUP -x labwc"
+)
+cosmic_natural_scrolling_command = (
+    "mkdir -p ~/.config/cosmic/com.system76.CosmicComp/v1; echo '(state: Enabled, scroll_config: "
+    "Some((method: None, natural_scroll: Some({}), scroll_button: None, scroll_factor: None)))' "
+    "> ~/.config/cosmic/com.system76.CosmicComp/v1/input_default"
+)
 natural_scrolling_commands_by_desktop = {
-    "sway": (
-        "swaymsg input type:pointer natural_scroll enabled",
-        "swaymsg input type:pointer natural_scroll disabled",
-    ),
+    **{
+        name: (
+            f"{program} input type:pointer natural_scroll enabled",
+            f"{program} input type:pointer natural_scroll disabled",
+        )
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "gnome": (
         "gsettings set org.gnome.desktop.peripherals.mouse natural-scroll true",
         "gsettings set org.gnome.desktop.peripherals.mouse natural-scroll false",
@@ -103,6 +116,26 @@ natural_scrolling_commands_by_desktop = {
     "hyprland": (
         "hyprctl eval 'hl.config({ input = { natural_scroll = true } })'",
         "hyprctl eval 'hl.config({ input = { natural_scroll = false } })'",
+    ),
+    "labwc": (
+        labwc_natural_scrolling_command.format("yes"),
+        labwc_natural_scrolling_command.format("no"),
+    ),
+    "river": (
+        "riverctl input '*' natural-scroll enabled",
+        "riverctl input '*' natural-scroll disabled",
+    ),
+    "wayfire": (
+        "sed -i 's/^mouse_natural_scroll = .*/mouse_natural_scroll = true/' ~/.config/wayfire.ini",
+        "sed -i 's/^mouse_natural_scroll = .*/mouse_natural_scroll = false/' ~/.config/wayfire.ini",
+    ),
+    "cosmic": (
+        cosmic_natural_scrolling_command.format("true"),
+        cosmic_natural_scrolling_command.format("false"),
+    ),
+    "niri": (
+        "sed -i 's/^    mouse {.*/    mouse { natural-scroll; }/' ~/.config/niri/config.kdl",
+        "sed -i 's/^    mouse {.*/    mouse { }/' ~/.config/niri/config.kdl",
     ),
 }
 
@@ -181,6 +214,18 @@ def check_a_move_starts_where_the_physical_mouse_is_while_a_menu_is_open(desktop
         desktop.open_probe()
 
 
+# On niri, a move can start from an old position of the mouse while an app shows a menu.
+check_a_move_starts_where_the_physical_mouse_is_while_a_menu_is_open.desktops = [
+    "x11",
+    "gnome",
+    "kde",
+    *sway_message_program_by_desktop,
+    "hyprland",
+    "cosmic",
+    *wlr_randr_desktops,
+]
+
+
 def check_an_eaten_key_with_the_windows_key_opens_no_launcher(desktop):
     desktop.send_key("meta_l", True)
     desktop.tap("f8")
@@ -243,7 +288,10 @@ def check_the_keyboard_is_released_while_the_screen_is_locked(desktop):
 
 
 second_screen_command_by_desktop = {
-    "sway": "swaymsg output Virtual-1 pos 0 0; swaymsg output Virtual-2 pos 1920 0 scale 1.5",
+    **{
+        name: f"{program} output Virtual-1 pos 0 0; {program} output Virtual-2 pos 1920 0 scale 1.5"
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "kde": "kscreen-doctor output.Virtual-1.position.0,0 output.Virtual-2.position.1920,0 "
     "output.Virtual-2.scale.1.5",
     "gnome": "gdctl set --logical-monitor --primary --monitor Virtual-1 "
@@ -251,6 +299,12 @@ second_screen_command_by_desktop = {
     "x11": "xrandr --output Virtual-2 --auto --right-of Virtual-1",
     "hyprland": 'hyprctl eval \'hl.monitor({ output = "Virtual-1", position = "0x0" }); '
     'hl.monitor({ output = "Virtual-2", position = "1920x0", scale = 1.5 })\'',
+    **{
+        name: "wlr-randr --output Virtual-1 --pos 0,0 --output Virtual-2 --pos 1920,0 --scale 1.5"
+        for name in wlr_randr_desktops
+    },
+    "cosmic": "cosmic-randr position Virtual-1 0 0; "
+    "cosmic-randr mode Virtual-2 1280 1024 --pos-x 1920 --pos-y 0 --scale 1.5",
 }
 
 
@@ -296,21 +350,36 @@ def second_screen(desktop):
         desktop.open_probe()
 
 
-# Without the minimum distance to the edge, the last pixel of Sway and KDE is on the second screen
-# at these scales. Hyprland makes the size of a screen in points whole.
-first_screen_scale_by_desktop = {"sway": 1.3, "kde": 2, "hyprland": 1.6}
+# Without the minimum distance to the edge, the last pixel of Sway, KDE, labwc, River and Wayfire is
+# on the second screen at these scales. Hyprland makes the size of a screen in points whole.
+first_screen_scale_by_desktop = {
+    **{name: 1.3 for name in sway_message_program_by_desktop},
+    "kde": 2,
+    "hyprland": 1.6,
+    **{name: 1.3 for name in wlr_randr_desktops},
+    "cosmic": 1.3,
+}
 
 
 def first_screen_scale_command(desktop, scale):
     logical_width = int(1920 / scale)
+    wlr_randr_command = (
+        f"wlr-randr --output Virtual-1 --scale {scale} --output Virtual-2 --pos {logical_width},0"
+    )
     return {
-        "sway": f"swaymsg output Virtual-1 scale {scale}; "
-        f"swaymsg output Virtual-2 pos {logical_width} 0",
+        **{
+            name: f"{program} output Virtual-1 scale {scale}; "
+            f"{program} output Virtual-2 pos {logical_width} 0"
+            for name, program in sway_message_program_by_desktop.items()
+        },
         "kde": f"kscreen-doctor output.Virtual-1.scale.{scale} "
         f"output.Virtual-2.position.{logical_width},0",
         "hyprland": 'hyprctl eval \'hl.monitor({ output = "Virtual-1", position = "0x0", '
         f'scale = {scale} }}); hl.monitor({{ output = "Virtual-2", '
         f'position = "{logical_width}x0", scale = 1.5 }})\'',
+        **{name: wlr_randr_command for name in wlr_randr_desktops},
+        "cosmic": f"cosmic-randr mode Virtual-1 1920 1080 --scale {scale}; "
+        f"cosmic-randr position Virtual-2 {logical_width} 0",
     }[desktop.name]
 
 
@@ -320,11 +389,17 @@ def move_physical_mouse_out_of_the_probe(desktop, x_distance):
     desktop.wait_until("the mouse leaves the probe", lambda: desktop.events("leave", since))
 
 
+def open_probe_on_the_second_screen(desktop):
+    # Sway opens an active window on the screen that has the mouse, and River on its focused screen.
+    move_physical_mouse_out_of_the_probe(desktop, 1500)
+    if desktop.name == "river":
+        desktop.run_in_session("riverctl focus-output next")
+    desktop.open_probe("second-screen")
+
+
 def check_the_last_pixel_is_not_on_the_second_screen(desktop):
     with second_screen(desktop):
-        # Sway opens an active window only on the screen that has the mouse.
-        move_physical_mouse_out_of_the_probe(desktop, 1500)
-        desktop.open_probe("second-screen")
+        open_probe_on_the_second_screen(desktop)
         try:
             scale = first_screen_scale_by_desktop[desktop.name]
             desktop.run_in_session(first_screen_scale_command(desktop, scale))
@@ -375,11 +450,15 @@ def check_an_app_stays_active_when_hints_on_two_screens_hide(desktop):
         expect(not desktop.events("active", since), "the app loses the keyboard for a moment")
 
 
+check_an_app_stays_active_when_hints_on_two_screens_hide.desktops = list(
+    second_screen_command_by_desktop
+)
+
+
 def check_a_hint_reaches_the_second_screen(desktop):
     with second_screen(desktop):
         # The hints show on the screen that has the mouse.
-        move_physical_mouse_out_of_the_probe(desktop, 1500)
-        desktop.open_probe("second-screen")
+        open_probe_on_the_second_screen(desktop)
         desktop.tap("f8")
         scale = 1 if desktop.name == "x11" else 1.5
         width, height = second_screen_size(desktop)
@@ -393,3 +472,7 @@ def check_a_hint_reaches_the_second_screen(desktop):
                 f"the hint {key} is at {position} of the second screen",
             )
         desktop.tap("esc")
+
+
+check_a_hint_reaches_the_second_screen.desktops = list(second_screen_command_by_desktop)
+

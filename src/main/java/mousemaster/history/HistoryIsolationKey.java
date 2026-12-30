@@ -13,7 +13,7 @@ public sealed interface HistoryIsolationKey {
             implements HistoryIsolationKey {
         @Override
         public String toString() {
-            return activeApp == null ? "null" : activeApp.executableName();
+            return activeApp == null ? "null" : activeApp.name();
         }
     }
 

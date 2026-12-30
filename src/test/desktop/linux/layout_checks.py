@@ -1,7 +1,7 @@
 import re
 import time
 from contextlib import contextmanager
-from desktop import Failure, expect
+from desktop import Failure, expect, sway_message_program_by_desktop, wlr_randr_desktops
 
 probe_arguments = ["text"]
 set_sources_command = "gsettings set org.gnome.desktop.input-sources sources"
@@ -11,9 +11,21 @@ activate_first_x11_layout_command = (
     "x11.XOpenDisplay.restype = c_void_p; display = c_void_p(x11.XOpenDisplay(None)); "
     'x11.XkbLockGroup(display, 0x100, 0); x11.XCloseDisplay(display)"'
 )
+set_cosmic_layouts_command = (
+    "mkdir -p ~/.config/cosmic/com.system76.CosmicComp/v1; echo '(rules: \"\", model: \"pc105\", "
+    "layout: \"{}\", variant: \"\", options: Some(\"grp:menu_toggle\"), repeat_delay: 600, "
+    "repeat_rate: 25)' > ~/.config/cosmic/com.system76.CosmicComp/v1/xkb_config"
+)
+set_niri_layouts_command = (
+    "sed -i 's/^            layout .*/            layout \"{}\"/' ~/.config/niri/config.kdl"
+)
+set_wayfire_layouts_command = "sed -i 's/^xkb_layout = .*/xkb_layout = {}/' ~/.config/wayfire.ini"
 set_two_layouts_command_by_desktop = {
-    "sway": "swaymsg 'input type:keyboard xkb_layout \"us,fr\"'; "
-    "swaymsg input type:keyboard xkb_switch_layout 0",
+    **{
+        name: f"{program} 'input type:keyboard xkb_layout \"us,fr\"'; "
+        f"{program} input type:keyboard xkb_switch_layout 0"
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "kde": "kwriteconfig6 --notify --file kxkbrc --group Layout --key Use --type bool true; "
     "kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList us,fr; "
     "busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts setLayout u 0",
@@ -21,17 +33,26 @@ set_two_layouts_command_by_desktop = {
     "x11": "setxkbmap -layout us,fr -option grp:menu_toggle; " + activate_first_x11_layout_command,
     "hyprland": "hyprctl eval 'hl.config({ input = { kb_layout = \"us,fr\" } })'; "
     "hyprctl switchxkblayout all 0",
+    "cosmic": set_cosmic_layouts_command.format("us,fr"),
+    "niri": set_niri_layouts_command.format("us,fr"),
+    "wayfire": set_wayfire_layouts_command.format("us,fr"),
 }
 switch_to_next_layout_by_desktop = {
-    "sway": lambda desktop: desktop.run_in_session(
-        "swaymsg input type:keyboard xkb_switch_layout next"
-    ),
+    **{
+        name: lambda desktop, program=program: desktop.run_in_session(
+            f"{program} input type:keyboard xkb_switch_layout next"
+        )
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "kde": lambda desktop: desktop.run_in_session(
         "busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts switchToNextLayout"
     ),
     "gnome": lambda desktop: desktop.tap("meta_l", "spc"),
     "x11": lambda desktop: desktop.tap("compose"),
     "hyprland": lambda desktop: desktop.run_in_session("hyprctl switchxkblayout all next"),
+    "cosmic": lambda desktop: desktop.tap("compose"),
+    "niri": lambda desktop: desktop.run_in_session("niri msg action switch-layout next"),
+    "wayfire": lambda desktop: desktop.tap("compose"),
 }
 
 
@@ -124,16 +145,31 @@ def check_a_long_text_reaches_the_app(desktop):
         expect_typed_text(desktop, long_text, "f6")
 
 
+check_a_long_text_reaches_the_app.desktops = list(
+    set_two_layouts_command_by_desktop
+)
+
+
 def check_a_letter_missing_from_the_layout_is_left_out(desktop):
     with fr_azerty(desktop):
         # The layout has the dead key of the accent, but not the letter.
         expect_typed_text(desktop, "ab", "f9")
 
 
+check_a_letter_missing_from_the_layout_is_left_out.desktops = list(
+    set_two_layouts_command_by_desktop
+)
+
+
 def check_the_layout_follows_the_desktop(desktop):
     with fr_azerty(desktop):
         expect_keys(desktop, "fr", [("q", "a", "a"), ("2", "é", "eacute"), ("semicolon", "m", "m")])
     expect_keys(desktop, "us", [("q", "q", "q"), ("2", "2", "2")])
+
+
+check_the_layout_follows_the_desktop.desktops = list(
+    set_two_layouts_command_by_desktop
+)
 
 
 def check_the_layout_of_the_user_stays_after_a_restart(desktop):
@@ -158,12 +194,25 @@ def check_accents_reach_the_app(desktop):
             expect_typed_text(desktop, '(été) #1: "où" Âne; €')
 
 
+check_accents_reach_the_app.desktops = list(
+    set_two_layouts_command_by_desktop
+)
+
+
 # wtype and xdotool do not work on KDE and GNOME. The second run types a letter that the layout does
 # not have.
 type_command_by_desktop = {
-    "sway": "wtype xyz; wtype xyῶ",
     "x11": "xdotool type xyz; xdotool type xyῶ",
-    "hyprland": "wtype xyz; wtype xyῶ",
+    **{
+        name: "wtype xyz; wtype xyῶ"
+        for name in (
+            *sway_message_program_by_desktop,
+            *wlr_randr_desktops,
+            "hyprland",
+            "niri",
+            "cosmic",
+        )
+    },
 }
 
 
@@ -182,10 +231,16 @@ check_a_program_that_types_does_not_change_the_layout.desktops = list(type_comma
 
 
 set_one_layout_command_by_desktop = {
-    "sway": "swaymsg input type:keyboard xkb_layout us",
+    **{
+        name: f"{program} input type:keyboard xkb_layout us"
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "kde": "kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList us",
     "gnome": f"{set_sources_command} \"[('xkb', 'us')]\"",
     "hyprland": "hyprctl eval 'hl.config({ input = { kb_layout = \"us\" } })'",
+    "cosmic": set_cosmic_layouts_command.format("us"),
+    "niri": set_niri_layouts_command.format("us"),
+    "wayfire": set_wayfire_layouts_command.format("us"),
 }
 
 
@@ -210,6 +265,10 @@ def check_the_layout_is_known_after_a_visit_to_another_console(desktop):
         "the probe is active again",
         lambda: desktop.events("active", since)[-1:] in ([], [["True"]]),
     )
+    if desktop.name == "wayfire":
+        # After the visit, Wayfire moves the screen by the width of the second screen of the
+        # input checks.
+        desktop.run_in_session("wlr-randr --output Virtual-1 --pos 0,0")
     with fr_azerty(desktop):
         expect_keys(desktop, "fr", [("q", "a", "a")])
 

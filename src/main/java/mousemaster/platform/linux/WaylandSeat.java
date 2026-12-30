@@ -26,6 +26,7 @@ final class WaylandSeat {
     private final WaylandConnection connection;
     private final int object;
     private int pointer = WaylandConnection.noObject;
+    private int keyboard = WaylandConnection.noObject;
     private int capabilities;
     private XkbKeymap keymap;
     private int enteredSurface = WaylandConnection.noObject;
@@ -59,7 +60,8 @@ final class WaylandSeat {
         // On Sway, an old pointer or keyboard gets no events after a visit to another console.
         pointer = connection.newObject(this::pointerEvent);
         connection.request(object, getPointerRequest, pointer);
-        connection.request(object, getKeyboardRequest, connection.newObject(this::keyboardEvent));
+        keyboard = connection.newObject(this::keyboardEvent);
+        connection.request(object, getKeyboardRequest, keyboard);
     }
 
     private void pointerEvent(int eventCode, ByteBuffer arguments) {
@@ -69,6 +71,10 @@ final class WaylandSeat {
         enteredSurface = arguments.getInt(4);
         arguments.position(8);
         enterPosition = new Point(arguments.getInt() / 256d, arguments.getInt() / 256d);
+    }
+
+    int keyboard() {
+        return keyboard;
     }
 
     /** The last surface of our windows that the mouse entered. */

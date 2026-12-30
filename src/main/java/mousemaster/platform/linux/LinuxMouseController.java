@@ -4,7 +4,7 @@ import mousemaster.Clock;
 import mousemaster.hint.WheelNudge;
 import mousemaster.platform.MouseController;
 import mousemaster.screen.Point;
-import mousemaster.screen.Rectangle;
+import mousemaster.screen.Screen;
 import mousemaster.screen.ScreenManager;
 
 import java.time.Duration;
@@ -20,6 +20,8 @@ final class LinuxMouseController implements MouseController {
     private static final Duration maxMenuOpeningDuration = Duration.ofSeconds(1);
     /** KDE and Hyprland tell the mouse position in whole points, which can have several pixels. */
     private static final int maxRoundingPixelCount = 3;
+    /** A relative move of this length leaves a screen from its edge, also when it is slowed. */
+    private static final int screenCrossingUnitCount = 8;
 
     private final Clock clock;
     private final LinuxVirtualInputDevice virtualDevice;
@@ -111,16 +113,40 @@ final class LinuxMouseController implements MouseController {
     }
 
     private void moveTo(Point point) {
-        Rectangle screenRectangle = ScreenManager.nearestScreenContaining(
-                windowSystem.screens(), point.x(), point.y()).rectangle();
-        position = screenRectangle.nearestPixel(Math.round(point.x()), Math.round(point.y()));
+        Screen screen = ScreenManager.nearestScreenContaining(windowSystem.screens(), point.x(),
+                point.y());
+        if (desktop.positionCoversOnlyPointerScreen())
+            crossToScreen(screen, point);
+        position = screen.rectangle().nearestPixel(Math.round(point.x()), Math.round(point.y()));
         lastMoveTime = clock.now();
         // A desktop that rounds the position would round the middle of a pixel to the next pixel.
-        Point positionInAllScreens = windowSystem.positionInAllScreens(
-                new Point(position.x() + 0.25, position.y() + 0.25));
+        Point pixelPoint = new Point(position.x() + 0.25, position.y() + 0.25);
+        if (desktop.positionCoversOnlyPointerScreen())
+            sendPositionInOrder(windowSystem.positionInScreen(pixelPoint));
+        else
+            sendPositionInOrder(windowSystem.positionInAllScreens(pixelPoint));
+    }
+
+    private void crossToScreen(Screen screen, Point point) {
+        Point pointerPosition = findMousePosition();
+        Screen pointerScreen = ScreenManager.nearestScreenContaining(windowSystem.screens(),
+                pointerPosition.x(), pointerPosition.y());
+        if (pointerScreen.equals(screen))
+            return;
+        Point edgePixel = pointerScreen.rectangle().nearestPixel(Math.round(point.x()),
+                Math.round(point.y()));
+        sendPositionInOrder(windowSystem.positionInScreen(
+                new Point(edgePixel.x() + 0.25, edgePixel.y() + 0.25)));
+        virtualDevice.sendRelativeMoveInOrder(
+                (int) Math.signum(point.x() - edgePixel.x()) * screenCrossingUnitCount,
+                (int) Math.signum(point.y() - edgePixel.y()) * screenCrossingUnitCount);
+    }
+
+    /** From 0 to 1 over the screens. */
+    private void sendPositionInOrder(Point position) {
         virtualDevice.sendPositionInOrder(
-                (int) Math.round(positionInAllScreens.x() * LinuxVirtualInputDevice.axisSize),
-                (int) Math.round(positionInAllScreens.y() * LinuxVirtualInputDevice.axisSize));
+                (int) Math.round(position.x() * LinuxVirtualInputDevice.axisSize),
+                (int) Math.round(position.y() * LinuxVirtualInputDevice.axisSize));
     }
 
     @Override

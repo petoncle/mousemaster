@@ -178,7 +178,7 @@ final class X11Desktop implements LinuxDesktop, X11EventListener {
             return;
         }
         activeWindow = new LinuxActiveWindow(windows[0],
-                processReader.processId(new NativeLong(windows[0])));
+                processReader.processId(new NativeLong(windows[0])), null);
     }
 
     private long[] propertyValues(NativeLong window, NativeLong property) {
@@ -276,8 +276,6 @@ final class X11Desktop implements LinuxDesktop, X11EventListener {
             if (appWindow == null || !appWindow.visible() || minimizedOrInOtherWorkspace(window))
                 continue;
             Integer processId = processReader.processId(window);
-            if (processId == null)
-                continue;
             String title = new String(
                     X11WindowSystem.readProperty(display, window, titleProperty, false).bytes(),
                     StandardCharsets.UTF_8);

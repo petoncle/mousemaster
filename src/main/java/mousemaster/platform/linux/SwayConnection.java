@@ -8,6 +8,8 @@ import com.google.gson.JsonParser;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 final class SwayConnection {
@@ -17,8 +19,8 @@ final class SwayConnection {
     private static final int subscribeType = 2;
     private static final int treeType = 4;
     private static final int inputsType = 100;
+    private static final String address = System.getenv("SWAYSOCK");
 
-    private final String address = System.getenv("SWAYSOCK");
     private final LinuxSocket requestSocket = new LinuxSocket(address);
     private final LinuxSocket eventSocket = new LinuxSocket(address);
 
@@ -28,7 +30,7 @@ final class SwayConnection {
     }
 
     static boolean available() {
-        return System.getenv("SWAYSOCK") != null;
+        return address != null && Files.exists(Path.of(address));
     }
 
     boolean hasEvents() {

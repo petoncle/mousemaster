@@ -53,7 +53,7 @@ final class LinuxCompositorWindowReader {
     LinuxActiveWindow activeWindow() {
         return activeWindowValues == null ? null :
                 new LinuxActiveWindow(activeWindowValues.getFirst().hashCode(),
-                        processId(activeWindowValues));
+                        processId(activeWindowValues), null);
     }
 
     Rectangle activeWindowRectangle() {

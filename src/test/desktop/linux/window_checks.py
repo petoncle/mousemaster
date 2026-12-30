@@ -1,10 +1,33 @@
 import glob
 import os
 import time
-from desktop import expect, here
+from desktop import expect, here, sway_message_program_by_desktop, wlr_randr_desktops
 
 probe_arguments = ["squares"]
 min_color_difference = 60
+bytes_per_pixel = 3
+
+
+desktop_class_by_desktop = {
+    **{name: "SwayDesktop" for name in sway_message_program_by_desktop},
+    "kde": "KdeDesktop",
+    "gnome": "GnomeDesktop",
+    "x11": "X11Desktop",
+    "hyprland": "HyprlandDesktop",
+    **{
+        name: "LayerShellDesktop"
+        for name in wlr_randr_desktops
+        if name != "wayfire"
+    },
+    "wayfire": "WayfireDesktop",
+    "niri": "NiriDesktop",
+    "cosmic": "CosmicDesktop",
+}
+
+
+def check_the_desktop_is_known(desktop):
+    desktop_class = desktop_class_by_desktop[desktop.name]
+    expect(f"Desktop: {desktop_class}" in desktop.log(), f"we do not run as {desktop_class}")
 
 
 def check_the_active_app_is_known(desktop):
@@ -63,14 +86,19 @@ def changed_count(pixels, other_pixels):
 
 
 def expect_magnified(width, before, zoomed):
+    height = len(before) // (bytes_per_pixel * width)
+    points = [(x, y) for x in range(4, width, 12) for y in range(4, height, 12)]
     different = [
         (x, y)
-        for x in range(4, 1920, 12)
-        for y in range(4, 1080, 12)
+        for x, y in points
         if max(
             abs(
-                zoomed[3 * (y * width + x) + color]
-                - before[3 * ((540 + (y - 540) // 2) * width + 960 + (x - 960) // 2) + color]
+                zoomed[bytes_per_pixel * (y * width + x) + color]
+                - before[
+                    bytes_per_pixel * ((height // 2 + (y - height // 2) // 2) * width + width // 2
+                    + (x - width // 2) // 2)
+                    + color
+                ]
             )
             for color in range(3)
         )
@@ -79,7 +107,7 @@ def expect_magnified(width, before, zoomed):
     # The cursor keeps its size, and the squares have soft edges.
     expect(
         len(different) < 200,
-        f"{len(different)} of 14400 pixels are not magnified, such as {different[:5]}",
+        f"{len(different)} of {len(points)} pixels are not magnified, such as {different[:5]}",
     )
 
 
@@ -97,22 +125,35 @@ def check_the_zoom_magnifies_the_screen(desktop):
 
 
 set_gnome_screen_command = "gdctl set --logical-monitor --primary --monitor Virtual-1"
+set_cosmic_screen_command = "cosmic-randr mode Virtual-1 1920 1080 {}"
 set_hyprland_screen_command = (
     'hyprctl eval \'hl.monitor({{ output = "Virtual-1", position = "0x0", {} }})\''
 )
+# niri has no rotation check: in cage, its screen starts flipped vertically.
 rotation_commands_by_desktop = {
+    "cosmic": (
+        [
+            set_cosmic_screen_command.format("--transform rotate90"),
+            set_cosmic_screen_command.format("--transform flipped90"),
+            set_cosmic_screen_command.format("--transform flipped270"),
+        ],
+        set_cosmic_screen_command.format("--transform normal"),
+    ),
     "x11": (
         ["xrandr --output Virtual-1 --rotate left"],
         "xrandr --output Virtual-1 --rotate normal",
     ),
-    "sway": (
-        [
-            "swaymsg output Virtual-1 transform 90",
-            "swaymsg output Virtual-1 transform flipped-90",
-            "swaymsg output Virtual-1 transform flipped-270",
-        ],
-        "swaymsg output Virtual-1 transform normal",
-    ),
+    **{
+        name: (
+            [
+                f"{program} output Virtual-1 transform 90",
+                f"{program} output Virtual-1 transform flipped-90",
+                f"{program} output Virtual-1 transform flipped-270",
+            ],
+            f"{program} output Virtual-1 transform normal",
+        )
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "kde": (
         ["kscreen-doctor output.Virtual-1.rotation.left"],
         "kscreen-doctor output.Virtual-1.rotation.none",
@@ -129,14 +170,37 @@ rotation_commands_by_desktop = {
         ],
         set_hyprland_screen_command.format("transform = 0"),
     ),
+    **{
+        name: (
+            [
+                "wlr-randr --output Virtual-1 --transform 90",
+                "wlr-randr --output Virtual-1 --transform flipped-90",
+                "wlr-randr --output Virtual-1 --transform flipped-270",
+            ],
+            "wlr-randr --output Virtual-1 --transform normal",
+        )
+        for name in wlr_randr_desktops
+    },
 }
 scale_commands_by_desktop = {
-    "sway": ("swaymsg output Virtual-1 scale 1.5", "swaymsg output Virtual-1 scale 1"),
+    **{
+        name: (f"{program} output Virtual-1 scale 1.5", f"{program} output Virtual-1 scale 1")
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "kde": ("kscreen-doctor output.Virtual-1.scale.1.5", "kscreen-doctor output.Virtual-1.scale.1"),
     "gnome": (f"{set_gnome_screen_command} --scale 1.5", f"{set_gnome_screen_command} --scale 1"),
     "hyprland": (
         set_hyprland_screen_command.format("scale = 1.5"),
         set_hyprland_screen_command.format("scale = 1"),
+    ),
+    **{
+        name: ("wlr-randr --output Virtual-1 --scale 1.5", "wlr-randr --output Virtual-1 --scale 1")
+        for name in wlr_randr_desktops
+    },
+    "niri": ("niri msg output winit scale 1.5", "niri msg output winit scale 1"),
+    "cosmic": (
+        set_cosmic_screen_command.format("--scale 1.5"),
+        set_cosmic_screen_command.format("--scale 1"),
     ),
 }
 
@@ -146,6 +210,11 @@ def set_screen(desktop, command):
     window_size = desktop.events("window-size")[-1]
     desktop.run_in_session(command)
     desktop.wait_until("we see the new screen", lambda: desktop.screens() != screens)
+    if desktop.name in ("wayfire", "river", "cosmic"):
+        # Wayfire gives a fullscreen window the wrong size when its screen turns and no new size
+        # when its scale changes. River and COSMIC give it no new size when its screen turns.
+        desktop.open_probe(*probe_arguments)
+        return
     desktop.wait_until(
         "the window has a new size or scale",
         lambda: desktop.events("window-size")[-1] != window_size,
@@ -160,6 +229,9 @@ def check_the_zoom_magnifies_a_rotated_screen(desktop):
             check_the_zoom_magnifies_the_screen(desktop)
         finally:
             set_screen(desktop, turn_back_command)
+
+
+check_the_zoom_magnifies_a_rotated_screen.desktops = list(rotation_commands_by_desktop)
 
 
 def check_the_zoom_magnifies_a_scaled_screen(desktop):
@@ -192,7 +264,7 @@ def check_the_zoom_stays_when_the_scale_changes(desktop):
 
 # On GNOME, the scale also changes the size of the screen in pixels, which ends the zoom. Hyprland
 # animates the windows to their new size, and the zoom keeps a capture from that animation.
-check_the_zoom_stays_when_the_scale_changes.desktops = ["sway", "kde"]
+check_the_zoom_stays_when_the_scale_changes.desktops = [*sway_message_program_by_desktop, "kde"]
 
 
 def center_changed_count(pixels, other_pixels):
@@ -205,7 +277,7 @@ def center_changed_count(pixels, other_pixels):
 
 def check_a_hint_shows_above_a_menu(desktop):
     _, empty = desktop.take_still_screenshot()
-    desktop.tap("f8")
+    desktop.tap("f5")
     desktop.wait_for_screenshot(
         "the hint shows", lambda pixels: center_changed_count(empty, pixels) > 100
     )
@@ -220,7 +292,7 @@ def check_a_hint_shows_above_a_menu(desktop):
     menu = desktop.wait_for_screenshot(
         "the menu shows", lambda pixels: center_changed_count(empty, pixels) > 1000
     )
-    desktop.tap("f8")
+    desktop.tap("f5")
     desktop.wait_for_screenshot(
         "the hint shows above the menu", lambda pixels: center_changed_count(menu, pixels) > 100
     )
@@ -231,12 +303,20 @@ def check_a_hint_shows_above_a_menu(desktop):
 
 
 screen_off_command_by_desktop = {
-    "sway": "swaymsg output Virtual-1 disable",
+    **{
+        name: f"{program} output Virtual-1 disable"
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "hyprland": "hyprctl eval 'hl.monitor({ output = \"Virtual-1\", disabled = true })'",
+    **{name: "wlr-randr --output Virtual-1 --off" for name in wlr_randr_desktops},
 }
 screen_on_command_by_desktop = {
-    "sway": "swaymsg output Virtual-1 enable",
+    **{
+        name: f"{program} output Virtual-1 enable"
+        for name, program in sway_message_program_by_desktop.items()
+    },
     "hyprland": set_hyprland_screen_command.format("disabled = false"),
+    **{name: "wlr-randr --output Virtual-1 --on" for name in wlr_randr_desktops},
 }
 
 
@@ -259,7 +339,7 @@ def turn_screen_off_and_on(desktop):
 
 def check_hints_come_back_with_the_screen(desktop):
     _, empty = desktop.take_still_screenshot()
-    desktop.tap("f8")
+    desktop.tap("f5")
     before = desktop.wait_for_screenshot(
         "a hint shows", lambda pixels: changed_count(empty, pixels) > 100
     )
@@ -269,21 +349,21 @@ def check_hints_come_back_with_the_screen(desktop):
     )
     desktop.tap("esc")
     desktop.wait_for_screenshot("the hint hides", lambda pixels: changed_count(empty, pixels) < 100)
-    desktop.tap("f8")
+    desktop.tap("f5")
     desktop.wait_for_screenshot(
         "a new hint shows", lambda pixels: changed_count(before, pixels) < 100
     )
     desktop.tap("esc")
 
 
-# The other desktops keep their only screen.
+# The other desktops keep their only screen. COSMIC refuses to turn it off.
 check_hints_come_back_with_the_screen.desktops = list(screen_off_command_by_desktop)
 
 
 def check_the_screen_shows_while_the_compositor_is_off(desktop):
     set_compositor_command = "xfconf-query -c xfwm4 -p /general/use_compositing -s"
     _, empty = desktop.take_still_screenshot()
-    desktop.tap("f8")
+    desktop.tap("f5")
     before = desktop.wait_for_screenshot(
         "a hint shows", lambda pixels: changed_count(empty, pixels) > 100
     )
@@ -477,7 +557,7 @@ def check_the_start_does_not_wait_for_the_mouse(desktop):
 def take_window_screenshots(desktop):
     _, empty = desktop.take_still_screenshot()
     screenshots = []
-    for key in "f6", "f8":
+    for key in "f6", "f5":
         desktop.tap(key)
         screenshots.append(
             desktop.wait_for_screenshot("the window shows", lambda pixels: pixels != empty)

@@ -117,7 +117,11 @@ final class LinuxPlatform implements Platform {
         // On a computer with no mouse, a Wayland desktop finds no pointer before our device.
         desktop = x11VirtualDevice == null ? createWaylandDesktop(settingsPortal) :
                 new X11Desktop(x11VirtualDevice);
+        logger.info("Desktop: " + desktop.getClass().getSimpleName());
         virtualDevice.setPauseDurationBeforeModifier(desktop.pauseDurationBeforeModifier());
+        virtualDevice.setVirtualPointer(desktop.virtualPointer());
+        if (desktop.positionCoversOnlyPointerScreen())
+            virtualDevice.createRelativeMouse();
         physicalInput = new LinuxPhysicalInput(clock, virtualDevice);
         keyboard = new LinuxKeyboardController(virtualDevice, desktop);
         mouse = new LinuxMouseController(clock, virtualDevice, physicalInput, desktop);
@@ -137,12 +141,17 @@ final class LinuxPlatform implements Platform {
         // A variable of another compositor can stay in the environment after its session.
         if (connection.hasGlobal("hyprland_global_shortcuts_manager_v1"))
             return new HyprlandDesktop(connection);
+        if (connection.hasGlobal("zcosmic_toplevel_info_v1"))
+            return new CosmicDesktop(connection);
         if ("KDE".equals(System.getenv("XDG_CURRENT_DESKTOP")))
             return new KdeDesktop(connection);
         if (SwayConnection.available())
             return new SwayDesktop(connection);
-        throw new IllegalStateException("The desktop is none of the supported ones: GNOME, " +
-                                        "KDE Plasma, Sway, Hyprland and X11");
+        if (NiriConnection.available())
+            return new NiriDesktop(connection);
+        if (WayfireConnection.available())
+            return new WayfireDesktop(connection);
+        return new LayerShellDesktop(connection);
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */

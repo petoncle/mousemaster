@@ -37,9 +37,9 @@ public class MacosActiveAppFinder implements ActiveAppFinder {
         String name = frontmostExecutableName();
         App app = name.isEmpty() && lastApp != null ? lastApp : new App(name);
         if (!Objects.equals(app, lastApp)) {
-            logger.debug(lastApp == null ? "Detected active app " + app.executableName() :
-                    "Detected active app change from " + lastApp.executableName() +
-                    " to " + app.executableName());
+            logger.debug(lastApp == null ? "Detected active app " + app.name() :
+                    "Detected active app change from " + lastApp.name() +
+                    " to " + app.name());
             lastApp = app;
         }
         return app;
@@ -48,7 +48,7 @@ public class MacosActiveAppFinder implements ActiveAppFinder {
     private String frontmostExecutableName() {
         int processId = MacosAccessibility.frontmostProcessId();
         if (processId == 0)
-            return unknown.executableName();
+            return unknown.name();
         if (processId == lastProcessId)
             return lastExecutableName;
         String executableName = executableName(processId);
@@ -65,13 +65,13 @@ public class MacosActiveAppFinder implements ActiveAppFinder {
                 objectiveC.objc_getClass("NSRunningApplication"),
                 runningApplicationWithProcessIdentifier, processId);
         if (application == null)
-            return unknown.executableName();
+            return unknown.name();
         Pointer url = objectiveC.objc_msgSend(application, executableUrl);
         if (url == null)
-            return unknown.executableName();
+            return unknown.name();
         Pointer name = objectiveC.objc_msgSend(url, lastPathComponent);
         Pointer utf8 = objectiveC.objc_msgSend(name, utf8String);
-        return utf8 == null ? unknown.executableName() : utf8.getString(0);
+        return utf8 == null ? unknown.name() : utf8.getString(0);
     }
 
 }

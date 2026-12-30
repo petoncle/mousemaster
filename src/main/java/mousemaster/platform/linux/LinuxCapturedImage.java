@@ -31,6 +31,16 @@ record LinuxCapturedImage(ByteBuffer pixels, int width, int height) {
         }
     }
 
+    void flipVertically() {
+        int rowByteCount = Integer.BYTES * width;
+        byte[] row = new byte[rowByteCount];
+        byte[] otherRow = new byte[rowByteCount];
+        for (int y = 0; y < height / 2; y++) {
+            pixels.get(rowByteCount * y, row).get(rowByteCount * (height - 1 - y), otherRow);
+            pixels.put(rowByteCount * y, otherRow).put(rowByteCount * (height - 1 - y), row);
+        }
+    }
+
     LinuxCapturedImage scaled(int scaledWidth, int scaledHeight) {
         if (width == scaledWidth && height == scaledHeight)
             return this;

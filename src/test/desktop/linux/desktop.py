@@ -12,6 +12,12 @@ sys.path.insert(0, os.path.join(here, "vm"))
 from machine import Machine
 
 
+# The desktops whose screens wlr-randr changes.
+wlr_randr_desktops = ("labwc", "river", "wayfire")
+# Sway and the compositors made from it, with the program that sends them commands.
+sway_message_program_by_desktop = {"sway": "swaymsg"}
+
+
 class Failure(Exception):
     pass
 
@@ -81,6 +87,19 @@ class Desktop(Machine):
             if time.monotonic() > end:
                 raise Failure(f"not reached in {timeout} s: {what}")
             time.sleep(0.05)
+
+    def take_screenshot(self, head=0):
+        if self.name != "wayfire":
+            return super().take_screenshot(head)
+        # The copy of the screen that QEMU keeps does not follow every frame of Wayfire.
+        result = subprocess.run(
+            self.ssh_command(f"bash /tmp/start.sh session 'grim -o Virtual-{head + 1} -t ppm -'"),
+            capture_output=True,
+            check=True,
+            timeout=60,
+        )
+        _, size, _, pixels = result.stdout.split(b"\n", 3)
+        return int(size.split()[0]), pixels
 
     def take_still_screenshot(self, head=0):
         """Waits until two screenshots in a row are equal. A window fades in when it opens."""
@@ -160,8 +179,8 @@ class Desktop(Machine):
         return float(x), float(y)
 
     def side_button_presses(self):
-        # The side button is button 8 for GTK.
-        return [press for press in self.events("press") if press[0] == "8"]
+        # The side button is button 8 for GTK, and another one on niri in cage.
+        return [press for press in self.events("press") if press[0] not in ("1", "2", "3")]
 
     def screen_lines(self):
         """The lines of the log that tell the screens of our windows."""

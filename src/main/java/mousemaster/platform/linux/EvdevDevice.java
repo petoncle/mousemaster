@@ -23,6 +23,7 @@ final class EvdevDevice {
     static final int middleButton = 0x112;
     static final int twoFingers = 0x14d;
     static final int relativeX = 0;
+    static final int relativeY = 1;
     static final int absoluteX = 0;
     static final int absoluteY = 1;
     static final int wheel = 8;

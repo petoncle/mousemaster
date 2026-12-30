@@ -23,6 +23,16 @@ interface LinuxDesktop {
         return Duration.ZERO;
     }
 
+    /** True when the position of our device covers only the screen of the pointer. */
+    default boolean positionCoversOnlyPointerScreen() {
+        return false;
+    }
+
+    /** Null when the wheel goes through our input device. */
+    default WaylandVirtualPointer virtualPointer() {
+        return null;
+    }
+
     /** True when the desktop reverses the direction of the wheel. */
     default boolean naturalScrolling() {
         return false;

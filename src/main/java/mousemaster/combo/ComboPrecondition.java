@@ -146,11 +146,11 @@ public record ComboPrecondition(ComboKeyPrecondition keyPrecondition,
         public String toString() {
             String notActive = mustNotBeActiveApps.isEmpty() ? "" :
                     "^{" + mustNotBeActiveApps.stream()
-                                              .map(App::executableName)
+                                              .map(App::name)
                                               .collect(Collectors.joining(" ")) + "}";
             String active = mustBeActiveApps.isEmpty() ? "" :
                     "_{" + mustBeActiveApps.stream()
-                                           .map(App::executableName)
+                                           .map(App::name)
                                            .collect(Collectors.joining("|")) + "}";
             if (notActive.isEmpty())
                 return active;

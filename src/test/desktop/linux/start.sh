@@ -1,16 +1,18 @@
 #!/bin/bash
 # Runs in a virtual machine:
 # start.sh mousemaster <configuration> | probe [sandbox] [arguments] | session <command> | stop
-for process in $(pgrep -u tester); do
-    variables=$(tr '\0' '\n' 2>/dev/null < "/proc/$process/environ" |
-        grep -E -e '^(DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP)=' \
-            -e '^(SWAYSOCK|HYPRLAND_INSTANCE_SIGNATURE)=')
-    [[ $variables == *DISPLAY=:* ]] && export $variables && break
-done
+# Each variable comes from the newest process that has it. niri runs in cage, and the process of
+# niri has the variables of cage. Only the programs that Wayfire starts have its socket.
+export $(for process in $(pgrep -u tester | sort -rn); do
+        tr '\0' '\n' 2>/dev/null < "/proc/$process/environ"
+    done | grep -E -e '^(DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP)=' \
+        -e '^(SWAYSOCK|HYPRLAND_INSTANCE_SIGNATURE|NIRI_SOCKET|WAYFIRE_SOCKET)=' |
+    awk -F= '!seen[$1]++')
 # Only this renderer of GTK works with the X server of the virtual machine.
 [ -n "${WAYLAND_DISPLAY:-}" ] || export GSK_RENDERER=cairo
-# Without this input method, GTK composes no dead keys on Sway and Hyprland.
-[ -n "${SWAYSOCK:-}${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && export GTK_IM_MODULE=gtk-im-context-simple
+# Without this input method, GTK composes no dead keys on the compositors other than GNOME and KDE.
+[ -n "${WAYLAND_DISPLAY:-}" ] && [[ ${XDG_CURRENT_DESKTOP:-} != *GNOME* ]] &&
+    [ "${XDG_CURRENT_DESKTOP:-}" != KDE ] && export GTK_IM_MODULE=gtk-im-context-simple
 
 # pgrep no longer finds a process that is ending, but the process still has the lock of the single
 # instance.

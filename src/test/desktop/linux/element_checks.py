@@ -1,5 +1,5 @@
 import re
-from desktop import expect
+from desktop import expect, sway_message_program_by_desktop
 
 probe_arguments = ["buttons"]
 center_by_button = {
@@ -48,6 +48,18 @@ def check_ui_hints_are_at_the_middle_of_the_buttons(desktop):
             sorted(positions) == sorted(center_by_button.values()),
             f"with {mode_key} the hints are at {positions}",
         )
+
+
+# labwc and River do not tell where a window is, and niri does not tell where a tiled window is.
+check_ui_hints_are_at_the_middle_of_the_buttons.desktops = [
+    "x11",
+    "gnome",
+    "kde",
+    *sway_message_program_by_desktop,
+    "hyprland",
+    "wayfire",
+    "cosmic",
+]
 
 
 def check_the_app_gets_a_copied_word(desktop):

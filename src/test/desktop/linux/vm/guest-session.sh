@@ -27,4 +27,15 @@ install() {
     fi > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
 }
 
+# For a compositor that starts no background and gives the portals no environment.
+write_session_programs() {
+    cat > /usr/local/bin/start-session-programs <<'END'
+#!/bin/sh
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY NIRI_SOCKET \
+    XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+exec swaybg -c '#3b4252'
+END
+    chmod 755 /usr/local/bin/start-session-programs
+}
+
 cp /tmp/70-mousemaster.rules /etc/udev/rules.d/

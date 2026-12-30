@@ -22,6 +22,7 @@ import java.util.stream.IntStream;
 final class LinuxVirtualInputDevice {
 
     static final String name = "mousemaster";
+    static final String mouseName = name + " mouse";
     static final int axisSize = 1 << 20;
     private static final int capslockLed = 1;
     private static final int lastLed = 2;
@@ -37,11 +38,26 @@ final class LinuxVirtualInputDevice {
     private static final Duration minDurationBetweenPackets = Duration.ofNanos(500_000);
     private static final Duration maxCloseDuration = Duration.ofSeconds(1);
 
-    private record Packet(Duration minDurationSinceLastPacket, List<InputEvent> events,
-                          boolean containsKey) {
+    private sealed interface Packet {
+        Duration minDurationSinceLastPacket();
+    }
+
+    private record InputEventPacket(Duration minDurationSinceLastPacket, List<InputEvent> events,
+                                    boolean containsKey) implements Packet {
+    }
+
+    private record VirtualPointerWheelPacket(Duration minDurationSinceLastPacket,
+                                             boolean horizontal, int notchCount)
+            implements Packet {
+    }
+
+    private record RelativeMovePacket(Duration minDurationSinceLastPacket, int x, int y)
+            implements Packet {
     }
 
     private volatile Duration pauseDurationBeforeModifier = Duration.ZERO;
+    private volatile WaylandVirtualPointer virtualPointer;
+    private volatile Uinput relativeMouse;
     private final Uinput uinput = new Uinput();
     private final Set<Integer> pressedKeyCodes = ConcurrentHashMap.newKeySet();
     private final Set<Integer> pressedButtonCodes = ConcurrentHashMap.newKeySet();
@@ -77,22 +93,50 @@ final class LinuxVirtualInputDevice {
         this.pauseDurationBeforeModifier = pauseDurationBeforeModifier;
     }
 
+    void setVirtualPointer(WaylandVirtualPointer virtualPointer) {
+        this.virtualPointer = virtualPointer;
+    }
+
+    void createRelativeMouse() {
+        relativeMouse = new Uinput();
+        // Desktops do not use a mouse that has no buttons.
+        relativeMouse.enableCodes(EvdevDevice.keyEventType,
+                IntStream.of(EvdevDevice.leftButton, EvdevDevice.rightButton));
+        relativeMouse.enableCodes(EvdevDevice.relativeEventType,
+                IntStream.of(EvdevDevice.relativeX, EvdevDevice.relativeY));
+        relativeMouse.create(mouseName);
+    }
+
     private void sendPackets() {
         long lastPacketTime = System.nanoTime();
         try {
             while (!closed || !packets.isEmpty()) {
                 Packet packet = packets.take();
-                Thread.sleep(packet.minDurationSinceLastPacket.minusNanos(
+                Thread.sleep(packet.minDurationSinceLastPacket().minusNanos(
                         System.nanoTime() - lastPacketTime));
                 lastPacketTime = System.nanoTime();
                 sendLock.lock();
                 try {
-                    EvdevDevice.writeEvents(uinput.fileDescriptor(), packet.events);
+                    switch (packet) {
+                        case InputEventPacket inputEventPacket ->
+                                EvdevDevice.writeEvents(uinput.fileDescriptor(),
+                                        inputEventPacket.events());
+                        case VirtualPointerWheelPacket virtualPointerWheelPacket ->
+                                virtualPointer.sendWheel(virtualPointerWheelPacket.horizontal(),
+                                        virtualPointerWheelPacket.notchCount());
+                        case RelativeMovePacket relativeMovePacket ->
+                                EvdevDevice.writeEvents(relativeMouse.fileDescriptor(), List.of(
+                                        new InputEvent(EvdevDevice.relativeEventType,
+                                                EvdevDevice.relativeX, relativeMovePacket.x()),
+                                        new InputEvent(EvdevDevice.relativeEventType,
+                                                EvdevDevice.relativeY, relativeMovePacket.y())));
+                    }
                 }
                 finally {
                     sendLock.unlock();
                 }
-                if (packet.containsKey)
+                if (packet instanceof InputEventPacket inputEventPacket &&
+                    inputEventPacket.containsKey())
                     pendingKeyPacketCount.decrementAndGet();
             }
         }
@@ -102,11 +146,11 @@ final class LinuxVirtualInputDevice {
     }
 
     private void sendInOrder(InputEvent... events) {
-        packets.add(new Packet(minDurationBetweenPackets, List.of(events), false));
+        packets.add(new InputEventPacket(minDurationBetweenPackets, List.of(events), false));
     }
 
     void pauseInOrder(Duration duration) {
-        packets.add(new Packet(duration, List.of(), false));
+        packets.add(new InputEventPacket(duration, List.of(), false));
     }
 
     void close() {
@@ -145,7 +189,7 @@ final class LinuxVirtualInputDevice {
             if (LinuxKeyCode.modifierKeyCodes.contains(keyCode))
                 pauseInOrder(pauseDurationBeforeModifier);
             pendingKeyPacketCount.incrementAndGet();
-            packets.add(new Packet(minDurationBetweenPackets, List.of(
+            packets.add(new InputEventPacket(minDurationBetweenPackets, List.of(
                     new InputEvent(EvdevDevice.keyEventType, keyCode, press ? 1 : 0)), true));
         }
         finally {
@@ -206,7 +250,17 @@ final class LinuxVirtualInputDevice {
                 new InputEvent(EvdevDevice.absoluteEventType, EvdevDevice.absoluteY, y));
     }
 
+    void sendRelativeMoveInOrder(int x, int y) {
+        packets.add(new RelativeMovePacket(minDurationBetweenPackets, x, y));
+    }
+
     void sendWheelInOrder(boolean horizontal, int notchCount, int unitCount) {
+        if (virtualPointer != null) {
+            if (notchCount != 0)
+                packets.add(new VirtualPointerWheelPacket(minDurationBetweenPackets, horizontal,
+                        notchCount));
+            return;
+        }
         if (unitCount == 0)
             return;
         InputEvent units = new InputEvent(EvdevDevice.relativeEventType,

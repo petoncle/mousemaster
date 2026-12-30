@@ -136,72 +136,42 @@ permissions are needed. The driver needs macOS 13 or later.
 Linux support is new and testers are wanted: if you try it, please report what does and does not
 work in an [issue](https://github.com/petoncle/mousemaster/issues).
 
-It works on X11, and in the Wayland sessions of GNOME, KDE Plasma, Sway and Hyprland. It is tested
-on GNOME 50 and 51, KDE Plasma 6.6 and 6.8, Sway 1.11 and 1.12, Hyprland 0.57, and Xfce on X11. On
-X11, a compositor must run, for example picom.
+Linux support covers X11 with a compositor and most Wayland desktops. The
+[Linux page](docs/linux.md) lists them, tells what works on each, and how to set up other programs
+that read your keys.
 
 1. Download and unpack the archive for your processor:
    ```
    curl -L https://github.com/petoncle/mousemaster/releases/latest/download/mousemaster-linux-$(uname -m).tar.xz | tar xJ
    cd mousemaster
    ```
-2. Let your user read the keyboards and make a virtual one:
+2. Let your user read the keyboards and make a virtual one. Each program that you run can then read
+   all your keys.
    ```
    sudo cp 70-mousemaster.rules /etc/udev/rules.d/
    sudo udevadm control --reload
    sudo modprobe uinput
    sudo udevadm trigger
    ```
-   Each program that you run can then read all your keys, also in other apps.
 3. In the [Release page](https://github.com/petoncle/mousemaster/releases/latest), choose and
    download one of the configuration files listed above, place it next to **mousemaster**, and rename
    it to **mousemaster.properties**.
-4. Run `./mousemaster` in a terminal, as your own user and not as root.
-5. On KDE Plasma before 6.8, let mousemaster capture the screen. Zoom, vision hints (`ui-vision`),
-   text recognition (`ui-ocr`), `nudge-wheel`, recordings and `settle` waits need it. Do it again
-   when you move the directory.
-   ```
-   mkdir -p ~/.local/share/applications
-   sed "s|^Exec=.*|Exec=\"$PWD/mousemaster\"|" mousemaster.desktop > \
-       ~/.local/share/applications/mousemaster.desktop
-   ```
-6. On GNOME, install the extension that tells which app and which keyboard layout are active, and
-   where the windows and the mouse are. App conditions, the `active-window` area, accessibility UI
-   hints and a keyboard layout for each window need it. Without it, a move can start from an old
-   position of the mouse while an app shows a menu.
-   ```
-   mkdir -p ~/.local/share/gnome-shell/extensions
-   cp -r mousemaster@petoncle.github.io ~/.local/share/gnome-shell/extensions
-   ```
-   Log out and in, then run `gnome-extensions enable mousemaster@petoncle.github.io`.
-
-- On GNOME, an orange sign shows in the top bar during a screen capture and for a few seconds after
-  it. Zoom, UI hints, `nudge-wheel`, recordings and `settle` waits capture the screen.
-- With `WLR_NO_HARDWARE_CURSORS=1`, Sway draws the cursor in each screen capture. A scan can then
-  read the text under the cursor wrongly. Also, a move can start from an old position of the mouse
-  while an app shows a menu.
-- When Hyprland cannot use a hardware cursor, for example with `cursor:no_hardware_cursors`, each
-  screen capture shows the cursor. A scan can then read the text under the cursor wrongly.
-- If another program remaps your keys, configure it to ignore the devices `mousemaster` and
-  `mousemaster mouse`. Otherwise, no combo works while that program runs. In kanata, add
-  `linux-dev-names-exclude ("mousemaster" "mousemaster mouse")` to `defcfg`. For keyd 2.5, add
-  `-0000:0000` to `[ids]`. keyd 2.6 already ignores them.
-- If your remapper is input-remapper or interception-tools, start it before mousemaster.
-- On Sway, set your keyboard layout with `input type:keyboard`, and on Hyprland in `input`. The
-  settings of one keyboard do not apply to the keys that mousemaster sends.
-- On X11, if picom fades the windows, add `{ match = "class_g = 'mousemaster'"; fade = false; }` to
-  its `rules`. If its configuration has no `rules`, add `"class_g = 'mousemaster'"` to
-  `fade-exclude`.
-- On X11, set `unredir-if-possible = false` in picom. Otherwise, a video or a game in full screen
-  can be black while a mode shows something.
-- `swaylock` and `i3lock` do not tell mousemaster that the screen is locked. Leave the modes that
-  use letters before you lock the screen.
-- The keys for emojis, dictation and the assistant do not work while mousemaster runs.
-- If the touchpad moves the mouse while you type, add the text of **local-overrides.quirks** to
-  `/etc/libinput/local-overrides.quirks`, then log out and in. Do not add it if you use the laptop
-  with its lid closed: on KDE and Sway, the first key can then turn its screen on.
-- When you fold a laptop into a tablet, its keyboard can stay on while mousemaster runs.
-- The keys of KDE Connect, Input Leap, most remote desktops and on-screen keyboards make no combo.
+4. On these desktops, do one more step:
+   - GNOME: install the extension, log out and in, then run
+     `gnome-extensions enable mousemaster@petoncle.github.io`.
+     ```
+     mkdir -p ~/.local/share/gnome-shell/extensions
+     cp -r mousemaster@petoncle.github.io ~/.local/share/gnome-shell/extensions
+     ```
+   - KDE Plasma before 6.8: let mousemaster capture the screen. Do it again when you move the
+     folder.
+     ```
+     mkdir -p ~/.local/share/applications
+     sed "s|^Exec=.*|Exec=\"$PWD/mousemaster\"|" mousemaster.desktop > \
+         ~/.local/share/applications/mousemaster.desktop
+     ```
+   - Wayfire: add `ipc ipc-rules` to the `plugins` in `wayfire.ini`, then log out and in.
+5. Run `./mousemaster` in a terminal, as your own user and not as root.
 
 ## Features
 

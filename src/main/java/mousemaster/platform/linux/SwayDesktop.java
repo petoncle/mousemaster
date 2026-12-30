@@ -3,7 +3,6 @@ package mousemaster.platform.linux;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mousemaster.keyboard.KeyboardLayout;
-import mousemaster.platform.linux.WaylandConnection.EventListener;
 import mousemaster.screen.Rectangle;
 import mousemaster.screen.Screen;
 
@@ -29,13 +28,8 @@ final class SwayDesktop implements LinuxDesktop {
         // the edge, on the next screen.
         windowSystem = new WaylandWindowSystem(connection, true, 0.25);
         seat = new WaylandSeat(connection);
-        int sourceManager = connection.bind("ext_output_image_capture_source_manager_v1", 1,
-                EventListener.none);
-        int captureManager =
-                connection.bind("ext_image_copy_capture_manager_v1", 1, EventListener.none);
-        mousePositionReader = new WaylandMousePositionReader(windowSystem, seat, sourceManager,
-                captureManager);
-        desktopCapture = new WaylandDesktopCapture(windowSystem, sourceManager, captureManager);
+        mousePositionReader = new WaylandMousePositionReader(windowSystem, seat);
+        desktopCapture = new WaylandDesktopCapture(windowSystem);
         clipboard = new WaylandClipboard(connection, seat);
         readInputs();
         updateActiveKeyboardLayout();
@@ -62,7 +56,8 @@ final class SwayDesktop implements LinuxDesktop {
     private void readActiveWindow() {
         JsonObject window = focusedWindow(swayConnection.tree());
         activeWindow = window == null ? null :
-                new LinuxActiveWindow(window.get("id").getAsLong(), window.get("pid").getAsInt());
+                new LinuxActiveWindow(window.get("id").getAsLong(), window.get("pid").getAsInt(),
+                        null);
     }
 
     private static JsonObject focusedWindow(JsonObject container) {

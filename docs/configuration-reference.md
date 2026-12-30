@@ -1962,6 +1962,10 @@ app-alias.browserapp=firefox.exe chrome.exe msedge.exe
 - On Linux, the name of an app that is a script is the name of the script. The name of a Windows
   app in Wine is the name of its `.exe` file. On GNOME, a precondition with an app needs the
   [extension](../README.md#linux).
+- On COSMIC, labwc, River and the other desktops that do not tell which process shows a window, the
+  name is the app id of the window, for example `org.gnome.TextEditor`. The
+  [Linux page](linux.md#what-each-desktop-supports) lists these desktops. Most apps give the name of
+  their `.desktop` file, without `.desktop`.
 
 A precondition can use the alias. `_{browserapp}` is true when one of the apps is the active app.
 `^{browserapp}` is true when another app is the active app:

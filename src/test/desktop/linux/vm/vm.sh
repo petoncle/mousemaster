@@ -1,7 +1,8 @@
 #!/bin/bash
-# The virtual machines of the Linux desktops: sway, kde, gnome, x11 and hyprland. On macOS, they
-# have an ARM processor. In a WSL distribution, they have an x86-64 processor, and the script runs
-# as root. Hyprland runs on Debian, because Fedora has no Hyprland package.
+# The virtual machines of the Linux desktops: sway, kde, gnome, x11, hyprland, labwc, river,
+# wayfire, niri and cosmic. On macOS, they have an ARM processor. In a WSL distribution, they
+# have an x86-64 processor, and the script runs as root.
+# Hyprland runs on Debian, because Fedora has no Hyprland package.
 # Needs QEMU and Python 3. In WSL, it also needs xorriso, curl and novnc.
 #
 # Once, in this order:
@@ -65,6 +66,11 @@ machine_index() {
         builder) echo 5 ;;
         hyprland) echo 6 ;;
         debian-base) echo 7 ;;
+        labwc) echo 8 ;;
+        river) echo 9 ;;
+        wayfire) echo 10 ;;
+        niri) echo 11 ;;
+        cosmic) echo 12 ;;
         *) echo "Unknown desktop $1" >&2; exit 2 ;;
     esac
 }
@@ -104,7 +110,7 @@ start_qemu() {
         -device qemu-xhci,id=usb -device usb-kbd,id=keyboard0,bus=usb.0 \
         -device usb-mouse,id=mouse0,bus=usb.0 \
         -vnc "127.0.0.1:$((20 + index)),websocket=$((5700 + index)),display=gpu0,head=0" \
-        -vnc "127.0.0.1:$((10 + index)),display=gpu0,head=1" \
+        -vnc "127.0.0.1:$((40 + index)),display=gpu0,head=1" \
         -qmp "unix:$run_directory/$name.qmp,server=on,wait=off" \
         -serial "file:$run_directory/$name.serial.log" \
         -pidfile "$run_directory/$name.pid" -daemonize "$@"
@@ -127,12 +133,14 @@ wait_ssh() {
     done
 }
 
-# Waits for the process of the panel, or on Sway and Hyprland for the process of the background,
-# and for the end of the splash screen of KDE Plasma, which covers the windows.
+# Waits for the process of the panel, or for the process of the background, and for the end of the
+# splash screen of KDE Plasma, which covers the windows.
 wait_session() {
     ssh_vm "$1" 'for i in $(seq 150); do
-        pgrep -u tester -x "swaybg|hyprpaper|plasmashell|gnome-shell|xfce4-panel" >/dev/null &&
-            ! pgrep -u tester -x ksplashqml >/dev/null && exit 0
+        pgrep -u tester -x \
+            "swaybg|hyprpaper|cosmic-panel|plasmashell|gnome-shell|xfce4-panel" \
+            >/dev/null && ! pgrep -u tester -x ksplashqml >/dev/null &&
+            exit 0
         sleep 0.2
     done; echo "The desktop did not start" >&2; exit 1'
 }
@@ -330,11 +338,14 @@ command=${1:?a command}
 shift
 case $command in
     build-base)
-        for name in fedora-base debian-base sway kde gnome x11 hyprland; do
+        for name in fedora-base debian-base sway kde gnome x11 hyprland labwc river wayfire niri \
+            cosmic; do
             expect_stopped "$name"
         done
         # The disk of a desktop has only its differences from the disk of its base.
-        rm -f "$images_directory"/{sway,kde,gnome,x11,hyprland}.qcow2
+        for name in sway kde gnome x11 hyprland labwc river wayfire niri cosmic; do
+            rm -f "${images_directory:?}/$name.qcow2"
+        done
         build_from_cloud fedora-base "$fedora_url"
         build_from_cloud debian-base "$debian_url" ;;
     build-builder) build_from_cloud builder "$ubuntu_url" ;;
@@ -352,6 +363,6 @@ case $command in
         qmp "$1" "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$run_directory/$1.png\",
             \"format\":\"png\",\"device\":\"gpu0\",\"head\":${3:-0}}}" >/dev/null
         cp "$run_directory/$1.png" "$2" ;;
-    second-screen) python3 "$here/second_screen.py" $((5910 + $(machine_index "$1"))) "$2" "$3" ;;
+    second-screen) python3 "$here/second_screen.py" $((5940 + $(machine_index "$1"))) "$2" "$3" ;;
     *) echo "Unknown command $command" >&2; exit 2 ;;
 esac

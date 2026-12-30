@@ -11,6 +11,7 @@ import mousemaster.qt.WindowSurface;
 import mousemaster.screen.Point;
 import mousemaster.screen.Rectangle;
 import mousemaster.screen.Screen;
+import mousemaster.screen.ScreenManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -308,6 +309,14 @@ final class X11WindowSystem implements LinuxWindowSystem {
     public Point positionInAllScreens(Point pixelPoint) {
         return new Point(pixelPoint.x() / rootWindowRectangle.width(),
                 pixelPoint.y() / rootWindowRectangle.height());
+    }
+
+    @Override
+    public Point positionInScreen(Point pixelPoint) {
+        Rectangle screenRectangle = ScreenManager.nearestScreenContaining(screens(), pixelPoint.x(),
+                pixelPoint.y()).rectangle();
+        return new Point((pixelPoint.x() - screenRectangle.x()) / screenRectangle.width(),
+                (pixelPoint.y() - screenRectangle.y()) / screenRectangle.height());
     }
 
     void setLogicalWidthOfAllScreens(double logicalWidthOfAllScreens) {

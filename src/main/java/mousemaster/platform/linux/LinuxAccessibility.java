@@ -102,11 +102,16 @@ final class LinuxAccessibility {
         setEnabled(enabledBefore);
     }
 
-    List<AccessibleWindow> windows(int processId, Instant endTime) {
+    /** The windows of all apps when the process id is null. */
+    List<AccessibleWindow> windows(Integer processId, Instant endTime) {
         Element registry =
                 new Element("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root");
         List<Element> appElements = new ArrayList<>();
         for (Element appElement : childrenByElement(List.of(registry), endTime).get(registry)) {
+            if (processId == null) {
+                appElements.add(appElement);
+                continue;
+            }
             try {
                 int connectedProcessId = (Integer) accessibilityConnection.call(
                         DbusConnection.busService, DbusConnection.busPath,

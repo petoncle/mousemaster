@@ -1,8 +1,10 @@
-# Opens a Linux desktop in the browser, to test by hand: open.ps1 sway|kde|gnome|x11|hyprland
+# Opens a Linux desktop in the browser, to test by hand: open.ps1 <desktop>
 # The user and the password are both "tester". What you change is gone after
 # open.ps1 <desktop> -Stop.
 param(
-    [Parameter(Mandatory)] [ValidateSet('sway', 'kde', 'gnome', 'x11', 'hyprland')]
+    [Parameter(Mandatory)]
+    [ValidateSet('sway', 'kde', 'gnome', 'x11', 'hyprland', 'labwc', 'river', 'wayfire', 'niri',
+        'cosmic')]
     [string] $Desktop,
     [switch] $Stop
 )

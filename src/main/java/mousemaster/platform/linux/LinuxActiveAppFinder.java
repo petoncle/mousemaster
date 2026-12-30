@@ -30,7 +30,9 @@ final class LinuxActiveAppFinder implements ActiveAppFinder {
         if (Objects.equals(window, lastWindow))
             return lastApp;
         lastWindow = window;
-        App app = window == null || window.processId() == null ? null : app(window.processId());
+        App app = window == null ? null :
+                  window.processId() != null ? app(window.processId()) :
+                  window.appId() == null ? null : new App(window.appId());
         if (!Objects.equals(app, lastApp))
             logger.debug("Detected active app change from " + lastApp + " to " + app);
         lastApp = app;

@@ -43,7 +43,6 @@ final class LinuxPhysicalInput {
      */
     private static final Duration remapperStartDuration = Duration.ofSeconds(3);
     private static final Duration ownDeviceCheckInterval = Duration.ofSeconds(1);
-    private static final String virtualMouseName = LinuxVirtualInputDevice.name + " mouse";
     private static final String espansoDeviceName = "Espanso virtual device";
     private static final int relativeCodeCount = 13;
     private static final int inotifyCreated = 0x100;
@@ -275,7 +274,7 @@ final class LinuxPhysicalInput {
                         IntStream.of(EvdevDevice.leftButton, EvdevDevice.rightButton));
                 virtualMouse.enableCodes(EvdevDevice.relativeEventType,
                         IntStream.range(0, relativeCodeCount));
-                virtualMouse.create(virtualMouseName);
+                virtualMouse.create(LinuxVirtualInputDevice.mouseName);
             }
         }
         catch (IOException e) {

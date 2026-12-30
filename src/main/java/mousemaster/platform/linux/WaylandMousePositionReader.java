@@ -33,13 +33,17 @@ final class WaylandMousePositionReader implements LinuxMousePositionReader {
     /** Null when the compositor tells no position. */
     private CursorSession cursorSession;
 
-    WaylandMousePositionReader(WaylandWindowSystem windowSystem, WaylandSeat seat,
-                               int sourceManager, int captureManager) {
+    WaylandMousePositionReader(WaylandWindowSystem windowSystem, WaylandSeat seat) {
         this.windowSystem = windowSystem;
         this.seat = seat;
         connection = windowSystem.connection();
-        this.sourceManager = sourceManager;
-        this.captureManager = captureManager;
+        captureManager = connection.hasGlobal("ext_image_copy_capture_manager_v1") ?
+                connection.bind("ext_image_copy_capture_manager_v1", 1, EventListener.none) :
+                WaylandConnection.noObject;
+        sourceManager = captureManager == WaylandConnection.noObject ?
+                WaylandConnection.noObject :
+                connection.bind("ext_output_image_capture_source_manager_v1", 1,
+                        EventListener.none);
     }
 
     private final class CursorSession {
@@ -87,6 +91,8 @@ final class WaylandMousePositionReader implements LinuxMousePositionReader {
 
     @Override
     public Point readMousePosition() {
+        if (captureManager == WaylandConnection.noObject)
+            return windowSystem.readMousePositionWithWindows(seat);
         for (Output output : windowSystem.outputs())
             cursorSessionByOutput.computeIfAbsent(output, CursorSession::new);
         // A screen can go while we wait.

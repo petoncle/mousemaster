@@ -30,7 +30,7 @@ class AppAliasTest {
                                                    .appPrecondition()
                                                    .mustBeActiveApps()
                                                    .stream())
-                            .map(App::executableName)
+                            .map(App::name)
                             .collect(Collectors.toSet());
     }
 
