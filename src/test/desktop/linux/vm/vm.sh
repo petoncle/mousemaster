@@ -150,6 +150,22 @@ wait_session() {
     done; echo "The desktop did not start" >&2; exit 1'
 }
 
+# GNOME Shell reads its extensions when its session starts, so the session starts again with the
+# extension of the build. The extension is ready when it answers.
+install_gnome_extension() {
+    ssh_vm "$1" 'extensions=~/.local/share/gnome-shell/extensions &&
+        mkdir -p "$extensions" && rm -rf "$extensions/mousemaster@petoncle.github.io" &&
+        cp -r mousemaster/mousemaster@petoncle.github.io "$extensions/" &&
+        shell=$(pgrep -u tester -x gnome-shell) && sudo systemctl restart gdm &&
+        for i in $(seq 300); do kill -0 "$shell" 2>/dev/null || break; sleep 0.1; done &&
+        export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus &&
+        for i in $(seq 300); do
+            gdbus call --session --dest org.gnome.Shell --object-path /mousemaster \
+                --method mousemaster.GnomeExtension.placesOverlay >/dev/null 2>&1 && exit 0
+            sleep 0.1
+        done; echo "The GNOME extension did not start" >&2; exit 1'
+}
+
 qmp() {
     python3 "$here/machine.py" "$1" "$2"
 }
@@ -277,6 +293,7 @@ deploy_archive() {
             running "$name" || start "$name"
             ssh_vm "$name" 'rm -rf mousemaster && cat > /tmp/archive && tar -xf /tmp/archive' \
                 < "$archive"
+            [ "$name" != gnome ] || install_gnome_extension "$name"
         ) &
         pids+=($!)
     done
@@ -298,7 +315,9 @@ deploy() {
     ssh_vm builder 'cd mousemaster &&
         rm -rf target/lib &&
         sh mvnw -q dependency:copy-dependencies -DoutputDirectory=target/lib >&2 &&
-        tar -czf - -C target --transform "s,^,mousemaster/," classes lib qt' \
+        tar -czf - --transform "s,^gnome-extension,mousemaster@petoncle.github.io," \
+            --transform "s,^,mousemaster/," -C target classes lib qt \
+            -C ../src/main/release/linux gnome-extension' \
         > "$run_directory/classes.tar.gz"
     deploy_archive "$run_directory/classes.tar.gz" "$@"
 }

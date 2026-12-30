@@ -5,7 +5,6 @@ import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import mousemaster.platform.linux.DbusConnection.DbusException;
 import mousemaster.screen.Point;
-import mousemaster.screen.Rectangle;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -23,13 +22,17 @@ final class GnomeMousePositionReader implements LinuxMousePositionReader {
     private static final Duration motionTimeout = Duration.ofMillis(500);
 
     private final DbusConnection connection;
-    private final X11WindowSystem windowSystem;
+    private final X11WindowSystem x11WindowSystem;
+    /** The window system of our windows, which gives the pixels. */
+    private final LinuxWindowSystem windowSystem;
     private final NativeLong window;
 
-    GnomeMousePositionReader(DbusConnection connection, X11WindowSystem windowSystem) {
+    GnomeMousePositionReader(DbusConnection connection, X11WindowSystem x11WindowSystem,
+                             LinuxWindowSystem windowSystem) {
         this.connection = connection;
+        this.x11WindowSystem = x11WindowSystem;
         this.windowSystem = windowSystem;
-        window = windowSystem.createWindow(pointerMotionMask);
+        window = x11WindowSystem.createWindow(pointerMotionMask);
     }
 
     @Override
@@ -43,29 +46,31 @@ final class GnomeMousePositionReader implements LinuxMousePositionReader {
             List<Object> positionInAllScreens = connection.call(GnomeDesktop.shellService,
                     GnomeDesktop.extensionPath, GnomeDesktop.extensionInterface, "mousePosition",
                     "");
-            Rectangle rectangleOfAllScreens = windowSystem.rectangleOfAllScreens();
-            return new Point(
-                    Math.round((Double) positionInAllScreens.getFirst() *
-                               rectangleOfAllScreens.width()),
-                    Math.round((Double) positionInAllScreens.getLast() *
-                               rectangleOfAllScreens.height()));
+            return roundedPixelPoint(new Point((Double) positionInAllScreens.getFirst(),
+                    (Double) positionInAllScreens.getLast()));
         }
         catch (DbusException e) {
             return readMousePositionWithWindow();
         }
     }
 
+    private Point roundedPixelPoint(Point positionInAllScreens) {
+        Point pixelPoint = windowSystem.pixelPointOfPositionInAllScreens(positionInAllScreens);
+        return new Point(Math.round(pixelPoint.x()), Math.round(pixelPoint.y()));
+    }
+
     private Point readMousePositionWithWindow() {
-        Pointer display = windowSystem.display();
-        windowSystem.cover(window, windowSystem.rectangleOfAllScreens());
+        Pointer display = x11WindowSystem.display();
+        x11WindowSystem.cover(window, x11WindowSystem.rectangleOfAllScreens());
         x11.XRaiseWindow(display, window);
         x11.XMapWindow(display, window);
         // No motion comes while a button is pressed or while an app shows a menu.
-        boolean positionKnown = windowSystem.waitForEvent(window, motionEventCode,
+        boolean positionKnown = x11WindowSystem.waitForEvent(window, motionEventCode,
                 new Memory(Xlib.eventSize), Instant.now().plus(motionTimeout));
         x11.XUnmapWindow(display, window);
         x11.XFlush(display);
-        return positionKnown ? windowSystem.readMousePosition() : null;
+        return positionKnown ? roundedPixelPoint(x11WindowSystem.positionInAllScreens(
+                x11WindowSystem.readMousePosition())) : null;
     }
 
 }

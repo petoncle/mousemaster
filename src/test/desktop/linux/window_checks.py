@@ -34,8 +34,10 @@ desktop_class_by_desktop = {
 
 
 def check_the_desktop_is_known(desktop):
-    desktop_class = desktop_class_by_desktop[desktop.name]
-    expect(f"Desktop: {desktop_class}" in desktop.log(), f"we do not run as {desktop_class}")
+    # On GNOME, our windows are Wayland windows that the extension places.
+    window_system = "X11WindowSystem" if desktop.name == "x11" else "WaylandWindowSystem"
+    line = f"Desktop: {desktop_class_by_desktop[desktop.name]}, window system: {window_system}"
+    expect(line in desktop.log(), f"the log does not say {line}")
 
 
 def check_the_active_app_is_known(desktop):

@@ -32,12 +32,12 @@ final class MutterDesktopCapture {
     }
 
     private final DbusConnection connection;
-    private final X11WindowSystem windowSystem;
+    private final LinuxWindowSystem windowSystem;
     private final Map<String, Integer> nodeIdByStreamPath = new HashMap<>();
     private final Map<Screen, Screencast> screencastByScreen = new HashMap<>();
     private Instant lastCaptureTime;
 
-    MutterDesktopCapture(DbusConnection connection, X11WindowSystem windowSystem) {
+    MutterDesktopCapture(DbusConnection connection, LinuxWindowSystem windowSystem) {
         this.connection = connection;
         this.windowSystem = windowSystem;
         connection.addSignalListener(streamInterface, "PipeWireStreamAdded",

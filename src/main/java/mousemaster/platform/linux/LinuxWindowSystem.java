@@ -35,10 +35,23 @@ interface LinuxWindowSystem {
     /** Each coordinate is from 0 to 1. */
     Point positionInAllScreens(Point pixelPoint);
 
+    /** The inverse of positionInAllScreens. */
+    Point pixelPointOfPositionInAllScreens(Point positionInAllScreens);
+
     /** Each coordinate is from 0 to 1, over the screen of the pixel. */
     Point positionInScreen(Point pixelPoint);
 
     Rectangle pixelRectangle(double logicalX, double logicalY, double logicalWidth,
                              double logicalHeight);
+
+    /** For example DP-1. */
+    String name(Screen screen);
+
+    boolean showingWindows(Screen screen);
+
+    /** For a capture of what our windows on the screen cover. */
+    void hideWindows(Screen screen);
+
+    void showWindows(Screen screen);
 
 }

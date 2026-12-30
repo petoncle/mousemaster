@@ -48,9 +48,10 @@ Some features need help from the desktop, so they work only on some desktops:
   `cursor:no_hardware_cursors`, and on COSMIC without a graphics card.
 - scroll 1.12 can stop when a screen goes away while mousemaster runs.
 - On scroll, a zoom covers only a part of the screen after the scale of its screen changes.
-- The hints are a little blurred on GNOME at a scale that is not whole, such as 150%: GNOME draws
-  X11 apps at a whole scale and shrinks them. On Wayfire, the same happens on a screen whose size
-  divided by its scale is not whole, such as 1280x1024 at 150%.
+- The hints are a little blurred at a scale that is not whole, such as 150%, on GNOME 48 and earlier
+  and on GNOME without the extension: GNOME draws X11 apps at a whole scale and shrinks them. On
+  Wayfire, the same happens on a screen whose size divided by its scale is not whole, such as
+  1280x1024 at 150%.
 - On Wayfire, the hints do not show again after a screen turns off and on.
 - `swaylock` and `i3lock` do not tell that the screen is locked. Leave the modes that use letters
   before you lock the screen.

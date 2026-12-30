@@ -67,6 +67,8 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private static final int answerPingRequest = 3;
     private static final int getPopupRequest = 2;
     private static final int acknowledgeShellConfigureRequest = 4;
+    private static final int getToplevelRequest = 1;
+    private static final int setToplevelTagRequest = 1;
     private static final int geometryEvent = 0;
     private static final int modeEvent = 1;
     private static final int doneEvent = 2;
@@ -75,6 +77,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private static final int logicalDoneEvent = 2;
     private static final int logicalNameEvent = 3;
     private static final int configureEvent = 0;
+    private static final int toplevelCloseEvent = 1;
     static final int argbFormat = 0;
     private static final int topLayer = 2;
     private static final int overlayLayer = 3;
@@ -96,13 +99,16 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private final int outputManager;
     /** Without it, each window applies its opacity to its pixels. */
     private final int alphaModifierManager;
-    private final int popupShell;
+    private final int shell;
     private final boolean menusCoverLayerSurfaces;
+    /** Null when a layer surface covers each screen. */
+    private final WaylandOverlayPlacer overlayPlacer;
+    private final int toplevelTagManager;
     /** To the right and the bottom edge of each screen, in points. */
     private final double minMouseDistanceToEdge;
     private final Map<Integer, Output> outputByGlobalName = new LinkedHashMap<>();
     private Map<Output, Screen> screenByOutput = Map.of();
-    private final Set<LayerSurface> layerSurfaces = new HashSet<>();
+    private final Set<CoveringSurface> layerSurfaces = new HashSet<>();
     private List<WindowSurface> orderedSurfaces = List.of();
     /** They show again when their screen is back. */
     private final Set<Subsurface> closedSubsurfaces = new HashSet<>();
@@ -113,19 +119,35 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
      */
     WaylandWindowSystem(WaylandConnection connection, boolean menusCoverLayerSurfaces,
                         double minMouseDistanceToEdge) {
+        this(connection, menusCoverLayerSurfaces, null, minMouseDistanceToEdge);
+    }
+
+    /** For a desktop without layer surfaces: a window that the placer places covers each screen. */
+    WaylandWindowSystem(WaylandConnection connection, WaylandOverlayPlacer overlayPlacer,
+                        double minMouseDistanceToEdge) {
+        this(connection, false, overlayPlacer, minMouseDistanceToEdge);
+    }
+
+    private WaylandWindowSystem(WaylandConnection connection, boolean menusCoverLayerSurfaces,
+                                WaylandOverlayPlacer overlayPlacer, double minMouseDistanceToEdge) {
         this.connection = connection;
         this.menusCoverLayerSurfaces = menusCoverLayerSurfaces;
+        this.overlayPlacer = overlayPlacer;
         this.minMouseDistanceToEdge = minMouseDistanceToEdge;
         compositor = connection.bind("wl_compositor", 4, EventListener.none);
         subcompositor = connection.bind("wl_subcompositor", 1, EventListener.none);
         sharedMemory = connection.bind("wl_shm", 1, EventListener.none);
         viewporter = connection.bind("wp_viewporter", 1, EventListener.none);
-        layerShell = connection.bind(layerShellInterface, 2, EventListener.none);
+        layerShell = overlayPlacer == null ?
+                connection.bind(layerShellInterface, 2, EventListener.none) :
+                WaylandConnection.noObject;
+        toplevelTagManager = overlayPlacer == null ? WaylandConnection.noObject :
+                connection.bind("xdg_toplevel_tag_manager_v1", 1, EventListener.none);
         outputManager = connection.bind("zxdg_output_manager_v1", 2, EventListener.none);
         alphaModifierManager = connection.hasGlobal("wp_alpha_modifier_v1") ?
                 connection.bind("wp_alpha_modifier_v1", 1, EventListener.none) :
                 WaylandConnection.noObject;
-        popupShell = connection.bind("xdg_wm_base", 1, this::answerPing);
+        shell = connection.bind("xdg_wm_base", 1, this::answerPing);
         connection.addGlobalListener(new WaylandConnection.GlobalListener() {
 
             @Override
@@ -136,7 +158,10 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
             @Override
             public void globalRemoved(WaylandConnection.Global global) {
-                outputByGlobalName.remove(global.name());
+                Output output = outputByGlobalName.remove(global.name());
+                // The compositor closes a layer surface when its screen is gone, but not a window.
+                if (overlayPlacer != null && output != null && output.coveringSurface != null)
+                    output.coveringSurface.close();
                 arrangeScreens();
             }
 
@@ -146,7 +171,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     }
 
     private void answerPing(int eventCode, ByteBuffer arguments) {
-        connection.request(popupShell, answerPingRequest, arguments.getInt());
+        connection.request(shell, answerPingRequest, arguments.getInt());
     }
 
     WaylandConnection connection() {
@@ -263,20 +288,35 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     public void orderSurfaces(List<WindowSurface> orderedSurfaces) {
         this.orderedSurfaces = List.copyOf(orderedSurfaces);
         for (Output output : outputByGlobalName.values())
-            if (output.layerSurface != null)
-                output.layerSurface.orderSubsurfaces();
+            if (output.coveringSurface != null)
+                output.coveringSurface.orderSubsurfaces();
     }
 
     @Override
     public Point positionInAllScreens(Point pixelPoint) {
         Point logicalPoint = logicalMousePoint(pixelPoint);
-        Rectangle rectangleOfAllScreensInPoints = Rectangle.union(
-                screenByOutput.keySet().stream()
-                              .map(output -> output.logicalRectangle().rectangle()).toList());
+        Rectangle rectangleOfAllScreensInPoints = rectangleOfAllScreensInPoints();
         return new Point((logicalPoint.x() - rectangleOfAllScreensInPoints.x()) /
                          rectangleOfAllScreensInPoints.width(),
                 (logicalPoint.y() - rectangleOfAllScreensInPoints.y()) /
                 rectangleOfAllScreensInPoints.height());
+    }
+
+    @Override
+    public Point pixelPointOfPositionInAllScreens(Point positionInAllScreens) {
+        Rectangle rectangleOfAllScreensInPoints = rectangleOfAllScreensInPoints();
+        Point logicalPoint = new Point(rectangleOfAllScreensInPoints.x() +
+                                       positionInAllScreens.x() *
+                                       rectangleOfAllScreensInPoints.width(),
+                rectangleOfAllScreensInPoints.y() +
+                positionInAllScreens.y() * rectangleOfAllScreensInPoints.height());
+        return pixelPoint(logicalPoint, nearestOutput(logicalPoint));
+    }
+
+    private Rectangle rectangleOfAllScreensInPoints() {
+        return Rectangle.union(screenByOutput.keySet().stream()
+                                             .map(output -> output.logicalRectangle().rectangle())
+                                             .toList());
     }
 
     @Override
@@ -301,6 +341,21 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                         logicalRectangle.rectangle().height() - minMouseDistanceToEdge));
     }
 
+    @Override
+    public String name(Screen screen) {
+        return output(screen).name();
+    }
+
+    @Override
+    public void hideWindows(Screen screen) {
+        hideWindows(output(screen));
+    }
+
+    @Override
+    public void showWindows(Screen screen) {
+        showWindows(output(screen));
+    }
+
     void hideWindows(Output output) {
         for (Subsurface subsurface : visibleSubsurfaces(output)) {
             connection.request(subsurface.surface, attachRequest, WaylandConnection.noObject, 0, 0);
@@ -314,10 +369,11 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     }
 
     private static List<Subsurface> visibleSubsurfaces(Output output) {
-        return output.layerSurface == null ? List.of() : output.layerSurface.subsurfaces;
+        return output.coveringSurface == null ? List.of() : output.coveringSurface.subsurfaces;
     }
 
-    boolean showingWindows(Screen screen) {
+    @Override
+    public boolean showingWindows(Screen screen) {
         return screenByOutput.containsValue(screen) &&
                !visibleSubsurfaces(output(screen)).isEmpty();
     }
@@ -386,7 +442,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private int logicalHeight;
         private String name;
         private int transform;
-        private LayerSurface layerSurface;
+        private CoveringSurface coveringSurface;
 
         Output(WaylandConnection.Global global) {
             object = connection.bindGlobal(global, 3, (eventCode, arguments) -> {
@@ -459,12 +515,15 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
     }
 
-    /** The compositor closes it when the screen is gone. */
-    private final class LayerSurface {
+    /** Covers its screen and holds our windows: a layer surface, or a placed window. */
+    private final class CoveringSurface {
 
         private final Output output;
         private final int surface = connection.newObject(EventListener.none);
+        /** The layer surface, or the shell surface of the window. */
         private final int object;
+        /** The window that the placer places, or none. */
+        private final int toplevel;
         private final int viewport;
         private final List<Subsurface> subsurfaces = new ArrayList<>();
         private final Buffer buffer;
@@ -472,14 +531,24 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private boolean configured;
         private boolean closed;
 
-        LayerSurface(Output output, boolean clickThrough) {
+        CoveringSurface(Output output, boolean clickThrough) {
             this.output = output;
             connection.request(compositor, createSurfaceRequest, surface);
-            object = connection.newObject(this::layerSurfaceEvent);
-            connection.request(layerShell, getLayerSurfaceRequest, object, surface,
-                    output.object, overlayLayer, "mousemaster");
-            connection.request(object, setAnchorRequest, allEdges);
-            connection.request(object, setExclusiveZoneRequest, -1);
+            if (overlayPlacer == null) {
+                object = connection.newObject(this::layerSurfaceEvent);
+                connection.request(layerShell, getLayerSurfaceRequest, object, surface,
+                        output.object, overlayLayer, "mousemaster");
+                connection.request(object, setAnchorRequest, allEdges);
+                connection.request(object, setExclusiveZoneRequest, -1);
+                toplevel = WaylandConnection.noObject;
+            }
+            else {
+                object = connection.newObject(this::shellSurfaceEvent);
+                connection.request(shell, getShellSurfaceRequest, object, surface);
+                toplevel = connection.newObject(this::toplevelEvent);
+                connection.request(object, getToplevelRequest, toplevel);
+                connection.request(toplevelTagManager, setToplevelTagRequest, toplevel, tag());
+            }
             if (clickThrough)
                 makeClickThrough(surface);
             connection.request(surface, commitRequest);
@@ -492,8 +561,15 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                 connection.waitForEvents(endTime);
             if (closed)
                 return;
+            // A window that maps before its placement takes the focus.
+            if (overlayPlacer != null && !overlayPlacer.place(tag(), output.name())) {
+                closed = true;
+                return;
+            }
             connection.request(surface, attachRequest, buffer.object, 0, 0);
             connection.request(surface, commitRequest);
+            if (overlayPlacer != null)
+                return;
             layerSurfaces.add(this);
             if (!menusCoverLayerSurfaces || !clickThrough)
                 return;
@@ -510,12 +586,32 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             return popup == null ? surface : popup.surface;
         }
 
+        /** For example mousemaster-DP-1. */
+        private String tag() {
+            return "mousemaster-" + output.name();
+        }
+
         private void layerSurfaceEvent(int eventCode, ByteBuffer arguments) {
             if (eventCode == configureEvent) {
                 connection.request(object, acknowledgeConfigureRequest, arguments.getInt());
                 configured = true;
                 return;
             }
+            close();
+        }
+
+        private void shellSurfaceEvent(int eventCode, ByteBuffer arguments) {
+            connection.request(object, acknowledgeShellConfigureRequest, arguments.getInt());
+            configured = true;
+        }
+
+        private void toplevelEvent(int eventCode, ByteBuffer arguments) {
+            if (eventCode == toplevelCloseEvent)
+                close();
+        }
+
+        /** Its windows show again when their screen is back. */
+        void close() {
             closed = true;
             List<Subsurface> visibleSubsurfaces = List.copyOf(subsurfaces);
             visibleSubsurfaces.forEach(Subsurface::hide);
@@ -543,7 +639,12 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             if (popup != null)
                 popup.dispose();
             connection.destroy(viewport, destroyRequest);
-            connection.destroy(object, destroyLayerSurfaceRequest);
+            if (toplevel == WaylandConnection.noObject)
+                connection.destroy(object, destroyLayerSurfaceRequest);
+            else {
+                connection.destroy(toplevel, destroyRequest);
+                connection.destroy(object, destroyRequest);
+            }
             connection.destroy(surface, destroyRequest);
             moveLayerSurfaces(overlayLayer);
             connection.sendHeldRequests();
@@ -553,9 +654,9 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     }
 
     private void moveLayerSurfaces(int layer) {
-        for (LayerSurface layerSurface : layerSurfaces) {
-            connection.request(layerSurface.object, setLayerRequest, layer);
-            connection.request(layerSurface.surface, commitRequest);
+        for (CoveringSurface coveringSurface : layerSurfaces) {
+            connection.request(coveringSurface.object, setLayerRequest, layer);
+            connection.request(coveringSurface.surface, commitRequest);
         }
     }
 
@@ -567,21 +668,21 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private final int viewport;
         private boolean configured;
 
-        Popup(LayerSurface layerSurface) {
+        Popup(CoveringSurface coveringSurface) {
             connection.request(compositor, createSurfaceRequest, surface);
-            connection.request(popupShell, getShellSurfaceRequest, shellSurface, surface);
-            LogicalRectangle logicalRectangle = layerSurface.output.logicalRectangle();
+            connection.request(shell, getShellSurfaceRequest, shellSurface, surface);
+            LogicalRectangle logicalRectangle = coveringSurface.output.logicalRectangle();
             int width = logicalRectangle.rectangle().width();
             int height = logicalRectangle.rectangle().height();
             int positioner = connection.newObject(EventListener.none);
-            connection.request(popupShell, createPositionerRequest, positioner);
+            connection.request(shell, createPositionerRequest, positioner);
             connection.request(positioner, setPositionerSizeRequest, width, height);
             connection.request(positioner, setAnchorRectangleRequest, 0, 0, width, height);
             object = connection.newObject(EventListener.none);
             connection.request(shellSurface, getPopupRequest, object,
                     WaylandConnection.noObject, positioner);
             connection.destroy(positioner, destroyRequest);
-            connection.request(layerSurface.object, assignPopupRequest, object);
+            connection.request(coveringSurface.object, assignPopupRequest, object);
             makeClickThrough(surface);
             viewport = createViewport(surface, width, height);
             connection.request(surface, commitRequest);
@@ -603,33 +704,33 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     }
 
     /** Null when the screen is gone. */
-    private LayerSurface createLayerSurface(Output output) {
-        LayerSurface layerSurface = new LayerSurface(output, true);
-        if (!layerSurface.closed && screenByOutput.containsKey(output))
-            return layerSurface;
-        layerSurface.dispose();
+    private CoveringSurface createCoveringSurface(Output output) {
+        CoveringSurface coveringSurface = new CoveringSurface(output, true);
+        if (!coveringSurface.closed && screenByOutput.containsKey(output))
+            return coveringSurface;
+        coveringSurface.dispose();
         return null;
     }
 
     private void raiseSubsurfaces(Output output) {
-        LayerSurface newLayerSurface = createLayerSurface(output);
-        if (newLayerSurface == null)
+        CoveringSurface newCoveringSurface = createCoveringSurface(output);
+        if (newCoveringSurface == null)
             return;
-        LayerSurface oldLayerSurface = output.layerSurface;
+        CoveringSurface oldCoveringSurface = output.coveringSurface;
         // The screen can go while we wait for the new layer surface.
-        if (oldLayerSurface == null) {
-            newLayerSurface.dispose();
+        if (oldCoveringSurface == null) {
+            newCoveringSurface.dispose();
             return;
         }
         connection.holdRequests();
-        for (Subsurface subsurface : List.copyOf(oldLayerSurface.subsurfaces)) {
+        for (Subsurface subsurface : List.copyOf(oldCoveringSurface.subsurfaces)) {
             connection.destroy(subsurface.object, destroyRequest);
-            oldLayerSurface.subsurfaces.remove(subsurface);
-            subsurface.addTo(newLayerSurface);
+            oldCoveringSurface.subsurfaces.remove(subsurface);
+            subsurface.addTo(newCoveringSurface);
         }
-        newLayerSurface.orderSubsurfaces();
-        oldLayerSurface.dispose();
-        output.layerSurface = newLayerSurface;
+        newCoveringSurface.orderSubsurfaces();
+        oldCoveringSurface.dispose();
+        output.coveringSurface = newCoveringSurface;
         connection.sendHeldRequests();
     }
 
@@ -642,7 +743,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     public void raiseSurfaces() {
         if (menusCoverLayerSurfaces)
             for (Output output : screenByOutput.keySet())
-                if (output.layerSurface != null)
+                if (output.coveringSurface != null)
                     raiseSubsurfaces(output);
     }
 
@@ -652,25 +753,26 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
      */
     Point readMousePositionWithWindows(WaylandSeat seat) {
         seat.clearEnteredSurface();
-        Map<Integer, LayerSurface> layerSurfaceBySurface = new HashMap<>();
+        Map<Integer, CoveringSurface> coveringSurfaceBySurface = new HashMap<>();
         List<Output> outputs = List.copyOf(screenByOutput.keySet());
         for (Output output : outputs) {
-            LayerSurface layerSurface = new LayerSurface(output, false);
-            layerSurfaceBySurface.put(layerSurface.surface, layerSurface);
+            CoveringSurface coveringSurface = new CoveringSurface(output, false);
+            coveringSurfaceBySurface.put(coveringSurface.surface, coveringSurface);
         }
         // Sway looks for the window under the mouse before a new window has its image. It looks
         // again when another window opens.
-        new LayerSurface(outputs.getFirst(), false).dispose();
+        new CoveringSurface(outputs.getFirst(), false).dispose();
         Instant endTime = Instant.now().plus(enterTimeout);
-        while (!layerSurfaceBySurface.containsKey(seat.enteredSurface()) &&
+        while (!coveringSurfaceBySurface.containsKey(seat.enteredSurface()) &&
                Instant.now().isBefore(endTime))
             connection.waitForReplies();
-        LayerSurface enteredLayerSurface = layerSurfaceBySurface.get(seat.enteredSurface());
-        layerSurfaceBySurface.values().forEach(LayerSurface::dispose);
-        if (enteredLayerSurface == null ||
-            !screenByOutput.containsKey(enteredLayerSurface.output))
+        CoveringSurface enteredCoveringSurface =
+                coveringSurfaceBySurface.get(seat.enteredSurface());
+        coveringSurfaceBySurface.values().forEach(CoveringSurface::dispose);
+        if (enteredCoveringSurface == null ||
+            !screenByOutput.containsKey(enteredCoveringSurface.output))
             return null;
-        Output output = enteredLayerSurface.output;
+        Output output = enteredCoveringSurface.output;
         LogicalRectangle logicalRectangle = output.logicalRectangle();
         return pixelPoint(new Point(logicalRectangle.rectangle().x() + seat.enterPosition().x(),
                 logicalRectangle.rectangle().y() + seat.enterPosition().y()), output);
@@ -700,7 +802,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         /** The image with the opacity, when the compositor cannot apply the opacity. */
         private QImage fadedImage;
         private Buffer lastBuffer;
-        private LayerSurface layerSurface;
+        private CoveringSurface coveringSurface;
         private int surface;
         private int object;
         private int viewport;
@@ -717,7 +819,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
         @Override
         public void releaseImage() {
-            if (layerSurface != null)
+            if (coveringSurface != null)
                 return;
             buffers.forEach(Buffer::dispose);
             buffers.clear();
@@ -730,7 +832,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             Rectangle screenRectangle = screen.rectangle();
             Rectangle imageRectangle =
                     new Rectangle(0, 0, screenRectangle.width(), screenRectangle.height());
-            boolean hidden = layerSurface == null;
+            boolean hidden = coveringSurface == null;
             List<Rectangle> drawnRectangles =
                     hidden ? List.of(imageRectangle) : changedRectangles;
             for (Buffer buffer : buffers)
@@ -819,17 +921,17 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                 return;
             }
             Output output = output(screen);
-            if (output.layerSurface == null)
-                output.layerSurface = createLayerSurface(output);
+            if (output.coveringSurface == null)
+                output.coveringSurface = createCoveringSurface(output);
             else if (menusCoverLayerSurfaces)
                 raiseSubsurfaces(output);
-            if (output.layerSurface == null) {
+            if (output.coveringSurface == null) {
                 closedSubsurfaces.add(this);
                 return;
             }
             surface = connection.newObject(EventListener.none);
             connection.request(compositor, createSurfaceRequest, surface);
-            addTo(output.layerSurface);
+            addTo(output.coveringSurface);
             makeClickThrough(surface);
             viewport = createViewport(surface, logicalSize(screen.rectangle().width()),
                     logicalSize(screen.rectangle().height()));
@@ -839,17 +941,17 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                         surface);
                 setOpacity(opacity);
             }
-            layerSurface.orderSubsurfaces();
+            coveringSurface.orderSubsurfaces();
             attachLastBuffer(List.of(new Rectangle(0, 0, screen.rectangle().width(),
                     screen.rectangle().height())));
         }
 
-        private void addTo(LayerSurface layerSurface) {
-            this.layerSurface = layerSurface;
-            layerSurface.subsurfaces.add(this);
+        private void addTo(CoveringSurface coveringSurface) {
+            this.coveringSurface = coveringSurface;
+            coveringSurface.subsurfaces.add(this);
             object = connection.newObject(EventListener.none);
             connection.request(subcompositor, getSubsurfaceRequest, object, surface,
-                    layerSurface.parentSurface());
+                    coveringSurface.parentSurface());
             connection.request(object, setDesynchronizedRequest);
         }
 
@@ -857,7 +959,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         public void setOpacity(double opacity) {
             double oldOpacity = this.opacity;
             this.opacity = opacity;
-            if (layerSurface == null)
+            if (coveringSurface == null)
                 return;
             if (alphaModifierManager != WaylandConnection.noObject) {
                 connection.request(alphaModifier, setMultiplierRequest,
@@ -874,19 +976,19 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             closedSubsurfaces.remove(this);
             image = null;
             disposeFadedImage();
-            if (layerSurface == null)
+            if (coveringSurface == null)
                 return;
             if (alphaModifierManager != WaylandConnection.noObject)
                 connection.destroy(alphaModifier, destroyRequest);
             connection.destroy(viewport, destroyRequest);
             connection.destroy(object, destroyRequest);
             connection.destroy(surface, destroyRequest);
-            layerSurface.subsurfaces.remove(this);
-            if (layerSurface.subsurfaces.isEmpty()) {
-                layerSurface.dispose();
-                layerSurface.output.layerSurface = null;
+            coveringSurface.subsurfaces.remove(this);
+            if (coveringSurface.subsurfaces.isEmpty()) {
+                coveringSurface.dispose();
+                coveringSurface.output.coveringSurface = null;
             }
-            layerSurface = null;
+            coveringSurface = null;
         }
 
     }

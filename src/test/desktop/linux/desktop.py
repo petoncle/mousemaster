@@ -188,10 +188,9 @@ class Desktop(Machine):
         return [press for press in self.events("press") if press[0] not in ("1", "2", "3")]
 
     def screen_lines(self):
-        """The lines of the log that tell the screens of our windows."""
-        window_system = (
-            "X11WindowSystem" if self.name in ("x11", "gnome") else "WaylandWindowSystem"
-        )
+        """The lines of the log that tell the screens of our windows. On GNOME, the window system
+        of X11 also tells its own."""
+        window_system = "X11WindowSystem" if self.name == "x11" else "WaylandWindowSystem"
         return re.findall(rf"{window_system}\s+Screens \[(.*)\]\n", self.log())
 
     def screens(self):

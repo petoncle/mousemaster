@@ -117,7 +117,8 @@ final class LinuxPlatform implements Platform {
         // On a computer with no mouse, a Wayland desktop finds no pointer before our device.
         desktop = x11VirtualDevice == null ? createWaylandDesktop(settingsPortal) :
                 new X11Desktop(x11VirtualDevice);
-        logger.info("Desktop: " + desktop.getClass().getSimpleName());
+        logger.info("Desktop: " + desktop.getClass().getSimpleName() + ", window system: " +
+                    desktop.windowSystem().getClass().getSimpleName());
         virtualDevice.setPauseDurationBeforeModifier(desktop.pauseDurationBeforeModifier());
         virtualDevice.setVirtualPointer(desktop.virtualPointer());
         if (desktop.positionCoversOnlyPointerScreen())

@@ -237,7 +237,8 @@ final class X11WindowSystem implements LinuxWindowSystem {
         rootWindowRectangle = window(rootWindow).rectangle();
     }
 
-    String name(Screen screen) {
+    @Override
+    public String name(Screen screen) {
         return nameByScreen.get(screen);
     }
 
@@ -248,7 +249,8 @@ final class X11WindowSystem implements LinuxWindowSystem {
         return surface;
     }
 
-    boolean showingWindows(Screen screen) {
+    @Override
+    public boolean showingWindows(Screen screen) {
         return !visibleSurfaces(screen).isEmpty();
     }
 
@@ -258,13 +260,15 @@ final class X11WindowSystem implements LinuxWindowSystem {
                        .toList();
     }
 
-    void hideWindows(Screen screen) {
+    @Override
+    public void hideWindows(Screen screen) {
         for (X11Surface surface : visibleSurfaces(screen))
             x11.XUnmapWindow(display, surface.window);
         x11.XSync(display, false);
     }
 
-    void showWindows(Screen screen) {
+    @Override
+    public void showWindows(Screen screen) {
         visibleSurfaces(screen).forEach(X11Surface::show);
         x11.XFlush(display);
     }
@@ -309,6 +313,12 @@ final class X11WindowSystem implements LinuxWindowSystem {
     public Point positionInAllScreens(Point pixelPoint) {
         return new Point(pixelPoint.x() / rootWindowRectangle.width(),
                 pixelPoint.y() / rootWindowRectangle.height());
+    }
+
+    @Override
+    public Point pixelPointOfPositionInAllScreens(Point positionInAllScreens) {
+        return new Point(positionInAllScreens.x() * rootWindowRectangle.width(),
+                positionInAllScreens.y() * rootWindowRectangle.height());
     }
 
     @Override

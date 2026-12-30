@@ -26,17 +26,20 @@ final class GnomeDesktop implements LinuxDesktop {
     }
 
     private final DbusConnection dbusConnection = DbusConnection.openSessionBus();
-    private final X11WindowSystem windowSystem = new X11WindowSystem();
-    private final LinuxCompositorWindowReader windowReader =
-            new LinuxCompositorWindowReader(windowSystem);
-    private final LinuxMousePositionReader mousePositionReader =
-            new GnomeMousePositionReader(dbusConnection, windowSystem);
-    private final LinuxClipboard clipboard = new X11Clipboard(windowSystem);
+    /** For the clipboard, and for our windows when the extension cannot place them. */
+    private final X11WindowSystem x11WindowSystem = new X11WindowSystem();
+    /**
+     * GNOME draws the X11 windows at a whole scale and shrinks them on a screen with a scale such
+     * as 1.5. Our Wayland windows are sharp, but only the extension can put them above the apps.
+     */
+    private final LinuxWindowSystem windowSystem;
+    private final LinuxCompositorWindowReader windowReader;
+    private final LinuxMousePositionReader mousePositionReader;
+    private final LinuxClipboard clipboard = new X11Clipboard(x11WindowSystem);
     private final WaylandConnection waylandConnection;
     private final LinuxSettingsPortal settingsPortal;
     private final WaylandSeat seat;
-    private final MutterDesktopCapture desktopCapture =
-            new MutterDesktopCapture(dbusConnection, windowSystem);
+    private final MutterDesktopCapture desktopCapture;
     private final Map<LayoutSource, KeyboardLayout> keyboardLayoutBySource = new HashMap<>();
     /** Empty when the extension does not tell it. */
     private String activeLayoutName = "";
@@ -46,6 +49,13 @@ final class GnomeDesktop implements LinuxDesktop {
         this.settingsPortal = settingsPortal;
         settingsPortal.waitForSettings();
         seat = new WaylandSeat(waylandConnection);
+        windowSystem = extensionPlacesOverlay() ?
+                new WaylandWindowSystem(waylandConnection, this::placeOverlay, 0) :
+                x11WindowSystem;
+        windowReader = new LinuxCompositorWindowReader(windowSystem);
+        mousePositionReader =
+                new GnomeMousePositionReader(dbusConnection, x11WindowSystem, windowSystem);
+        desktopCapture = new MutterDesktopCapture(dbusConnection, windowSystem);
         dbusConnection.addSignalListener(extensionInterface, "windowsChanged",
                 message -> readWindows(message.body()));
         dbusConnection.addSignalListener(extensionInterface, "keyboardLayoutChanged",
@@ -62,9 +72,32 @@ final class GnomeDesktop implements LinuxDesktop {
         }
     }
 
+    private boolean extensionPlacesOverlay() {
+        try {
+            return (Boolean) dbusConnection.call(shellService, extensionPath, extensionInterface,
+                    "placesOverlay", "").getFirst();
+        }
+        catch (DbusException e) {
+            return false;
+        }
+    }
+
+    private boolean placeOverlay(String tag, String outputName) {
+        try {
+            dbusConnection.call(shellService, extensionPath, extensionInterface, "placeOverlay",
+                    "ss", tag, outputName);
+            return true;
+        }
+        catch (DbusException e) {
+            logger.warn("The GNOME extension of mousemaster cannot place our window: " +
+                        e.getMessage());
+            return false;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void readWindows(List<Object> widthAndWindows) {
-        windowSystem.setLogicalWidthOfAllScreens((Double) widthAndWindows.getFirst());
+        x11WindowSystem.setLogicalWidthOfAllScreens((Double) widthAndWindows.getFirst());
         windowReader.read((List<List<?>>) widthAndWindows.getLast());
     }
 
@@ -80,7 +113,7 @@ final class GnomeDesktop implements LinuxDesktop {
 
     @Override
     public void update() {
-        windowSystem.update();
+        x11WindowSystem.update();
         waylandConnection.dispatchEvents();
         dbusConnection.dispatchMessages();
         desktopCapture.update();
