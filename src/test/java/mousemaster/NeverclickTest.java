@@ -1,12 +1,14 @@
 package mousemaster;
 
 import mousemaster.hint.Hint;
+import mousemaster.hint.HintMeshStyle;
 import mousemaster.indicator.IndicatorLayerConfiguration;
 import mousemaster.keyboard.Key;
 import mousemaster.macro.MacroMoveDestination;
 import mousemaster.macro.ResolvedKeyMacroMove;
 import mousemaster.ocr.TextBlock;
 import mousemaster.screen.Point;
+import mousemaster.screen.ScreenFilter;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -152,6 +154,31 @@ class NeverclickTest {
                     hotspots.get(2)), harness.leftButtonPoints(), turnDuration.toString());
             assertEquals("idle-mode", harness.modeName(), turnDuration.toString());
         }
+    }
+
+    @Test
+    void spaceHidesTheLabelsAndThePicksAndKeepsTheOutlines() throws IOException {
+        MousemasterHarness harness = openOnWords(turnDurations.getFirst());
+        harness.keys(leftClickToolHotkey + " +leftctrl m -leftctrl wait-100");
+        harness.keys(harness.hintMesh().hints().get(2).keySequence().getFirst().name() +
+                     " wait-200 +space wait-100");
+        HintMeshStyle peekedStyle = harness.hintMesh().styleByFilter()
+                                           .get(ScreenFilter.AnyScreenFilter.ANY_SCREEN_FILTER);
+        assertEquals(0, peekedStyle.boxOpacity());
+        assertEquals(0, peekedStyle.boxBorderOpacity());
+        assertEquals(0, peekedStyle.fontStyle().defaultFontStyle().opacity());
+        assertEquals(0, peekedStyle.fontStyle().savedFontStyle().opacity());
+        assertEquals(0, peekedStyle.hotspotBoxOpacity());
+        assertEquals(0, peekedStyle.hotspotLineOpacity());
+        assertEquals(1, peekedStyle.uiElementBox().borderOpacity());
+        assertFalse(harness.drawnIndicator().layerByName().get("pick-indicator").enabled());
+        harness.keys("-space wait-100");
+        HintMeshStyle shownStyle = harness.hintMesh().styleByFilter()
+                                          .get(ScreenFilter.AnyScreenFilter.ANY_SCREEN_FILTER);
+        assertEquals(1, shownStyle.boxOpacity());
+        assertEquals(1, shownStyle.fontStyle().defaultFontStyle().opacity());
+        assertTrue(harness.drawnIndicator().layerByName().get("pick-indicator").enabled());
+        assertEquals("hint-mode", harness.modeName());
     }
 
     @Test
