@@ -4238,7 +4238,11 @@ public final class HintMeshRenderer {
             painter.drawPath(path);
             painter.end();
             painter.dispose();
-            return new OutlineImage(image, left, top);
+            // An image keeps the paint engine of its painter for as long as it lives, which takes
+            // far more memory than the pixels of an outline: the cache keeps a copy.
+            QImage outline = image.copy();
+            image.dispose();
+            return new OutlineImage(outline, left, top);
         }
 
         ShadowGroupKey shadowGroupKey(HintKeyText keyText) {
