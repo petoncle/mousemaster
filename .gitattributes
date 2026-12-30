@@ -3,3 +3,4 @@
 /linux/** text eol=lf
 # git apply and the macOS and Linux builds read them.
 /src/main/qt/* text eol=lf
+/macos/driverkit/* text eol=lf

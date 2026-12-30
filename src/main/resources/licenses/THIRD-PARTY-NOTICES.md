@@ -54,7 +54,7 @@ https://github.com/OmixVisualization/qtjambi. The library also has the code of S
 the public domain (CC0-1.0). In mousemaster.exe, it is compiled with the Wintab headers of
 LCS/Telegraphics, which have no conditions.
 
-`macos/build-libdriverkit.sh` downloads the source of libdriverkit.dylib, changes it so that it
+`macos/driverkit/build.sh` downloads the source of libdriverkit.dylib, changes it so that it
 prints no connection messages, applies each keyboard's function key map and swaps two keys of Apple's
 ISO keyboards, and builds it. The library also has code of
 https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice, which is in the public domain, and

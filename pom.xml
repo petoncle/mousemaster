@@ -22,11 +22,10 @@
     ./macos/build-app.sh
     On Linux, the same two builds then the archive:
     ./linux/build-archive.sh
-    The first build on a computer also builds Qt. On Windows it needs Visual Studio with its C++
-    tools, and on macOS the Xcode command line tools, cmake and ninja. The first lines of
-    linux/qt/build.sh tell what it needs on Linux.
+    The first build on a computer also builds Qt, and on macOS the Karabiner library. On Windows it
+    needs Visual Studio with its C++ tools, and on macOS the Xcode command line tools, cmake and
+    ninja. The first lines of linux/qt/build.sh tell what it needs on Linux.
     Outside a git checkout, add -Dmaven.gitcommitid.skip=true to both builds.
-    macos/build-libdriverkit.sh rebuilds the committed Karabiner shim, which rarely changes.
     -->
 
     <properties>
@@ -422,9 +421,28 @@
                                     </environmentVariables>
                                 </configuration>
                             </execution>
+                            <execution>
+                                <id>copy-driverkit-library</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>bash</executable>
+                                    <arguments>
+                                        <argument>${project.basedir}/macos/driverkit/copy-library.sh</argument>
+                                        <argument>${os.arch}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
                         </executions>
                     </plugin>
                 </plugins>
+                <resources>
+                    <resource>
+                        <directory>${project.build.directory}/driverkit</directory>
+                    </resource>
+                </resources>
             </build>
         </profile>
         <profile>
@@ -487,10 +505,6 @@
             </resource>
             <resource>
                 <directory>${platformResources}</directory>
-            </resource>
-            <resource>
-                <!-- The Karabiner library for the processor of this computer. -->
-                <directory>${platformResources}-${os.arch}</directory>
             </resource>
         </resources>
         <plugins>
