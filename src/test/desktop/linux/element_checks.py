@@ -1,5 +1,4 @@
 import re
-import time
 from desktop import expect
 
 probe_arguments = ["buttons"]
@@ -11,22 +10,12 @@ center_by_button = {
 }
 
 
-def scan(desktop, key):
-    scan_count = desktop.log().count("text elements on")
-    desktop.tap(key)
-    # The first scan loads the models.
-    desktop.wait_until(
-        "a scan ends", lambda: desktop.log().count("text elements on") > scan_count, 10
-    )
-    time.sleep(0.15)
-
-
 def expect_text_hints_on_the_buttons(desktop):
     log_length = len(desktop.log())
     positions = []
     for label in "abcd":
-        scan(desktop, "f8")
-        scan(desktop, "f7")
+        desktop.tap_and_wait_for_hints("f8")
+        desktop.tap_and_wait_for_hints("f7")
         positions.append(desktop.select_hint(label))
     for name, (x, y) in center_by_button.items():
         near_count = sum(
@@ -53,8 +42,7 @@ def check_ui_hints_are_at_the_middle_of_the_buttons(desktop):
     for mode_key in ("f9", "f10"):
         positions = []
         for label in "abcd":
-            desktop.tap(mode_key)
-            time.sleep(0.4)
+            desktop.tap_and_wait_for_hints(mode_key)
             positions.append(desktop.select_hint(label))
         expect(
             sorted(positions) == sorted(center_by_button.values()),
@@ -64,7 +52,7 @@ def check_ui_hints_are_at_the_middle_of_the_buttons(desktop):
 
 def check_the_app_gets_a_copied_word(desktop):
     since = desktop.now()
-    scan(desktop, "f8")
+    desktop.tap_and_wait_for_hints("f8")
     desktop.tap("a")
     desktop.tap("y")
     desktop.tap("esc")
@@ -77,7 +65,11 @@ def check_the_app_gets_a_copied_word(desktop):
 
 def check_lines_in_the_clipboard_are_known(desktop):
     for key, typed in (("f3", "l"), ("f2", "w"), ("f4", "l")):
+        since = desktop.now()
         desktop.tap(key)
-        time.sleep(0.6)
-        received = desktop.tap_and_receive_key("f6")
-        expect(received == typed, f"after {key} the app got {received}")
+        desktop.wait_until("the clipboard changes", lambda: desktop.events("clipboard", since))
+        # We learn the new clipboard a moment after the change.
+        desktop.wait_until(
+            f"after {key} the app gets {typed}",
+            lambda: desktop.tap_and_receive_key("f6") == typed,
+        )

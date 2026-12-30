@@ -54,11 +54,14 @@ def run(name, only):
             except Exception as error:
                 failure_count += 1
                 result = "FAIL"
-                desktop.ssh(
-                    "pkill -QUIT -x java; sleep 0.3; "
-                    f"cp /tmp/mousemaster.log /tmp/{check.__name__}.log",
-                    check=False,
-                )
+                # The JVM writes its threads to the log, and ends with its global references.
+                dump_count = desktop.log().count("JNI global refs")
+                if "signaled" in desktop.ssh("pkill -QUIT -x java && echo signaled", check=False):
+                    desktop.wait_until(
+                        "the threads are in the log",
+                        lambda: desktop.log().count("JNI global refs") > dump_count,
+                    )
+                desktop.ssh(f"cp /tmp/mousemaster.log /tmp/{check.__name__}.log")
                 message = str(error) if isinstance(error, Failure) else traceback.format_exc()
                 desktop.tap("esc")
                 desktop.tap("esc")

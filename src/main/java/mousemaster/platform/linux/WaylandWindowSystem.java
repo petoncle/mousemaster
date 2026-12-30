@@ -10,6 +10,8 @@ import mousemaster.screen.Point;
 import mousemaster.screen.Rectangle;
 import mousemaster.screen.Screen;
 import mousemaster.screen.ScreenManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.time.Duration;
@@ -26,6 +28,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 final class WaylandWindowSystem implements LinuxWindowSystem {
+
+    private static final Logger logger = LoggerFactory.getLogger(WaylandWindowSystem.class);
 
     private static final int createSurfaceRequest = 0;
     private static final int createRegionRequest = 1;
@@ -223,6 +227,8 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             newScreenByOutput.put(sizedOutputs.get(index),
                     new Screen(rectangles.get(index), 96,
                             sizedOutputs.get(index).logicalRectangle().scale()));
+        if (!newScreenByOutput.equals(screenByOutput))
+            logger.debug("Screens " + newScreenByOutput.values());
         screenByOutput = newScreenByOutput;
         List<Subsurface> returningSubsurfaces =
                 closedSubsurfaces.stream().filter(subsurface -> screenByOutput.containsValue(

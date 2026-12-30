@@ -79,9 +79,9 @@ class Machine:
             self.send_key(key, False)
             time.sleep(0.03)
 
-    def take_screenshot(self):
+    def take_screenshot(self, head=0):
         file = f"{vm_directory}/run/{self.name}.ppm"
-        self.qmp("screendump", filename=file, device="gpu0", head=0)
+        self.qmp("screendump", filename=file, device="gpu0", head=head)
         with open(file, "rb") as content:
             _, size, _, pixels = content.read().split(b"\n", 3)
         return int(size.split()[0]), pixels

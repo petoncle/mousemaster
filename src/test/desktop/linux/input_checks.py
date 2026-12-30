@@ -18,7 +18,7 @@ def check_typing_reaches_the_app(desktop):
     desktop.tap("f8")
     desktop.tap("esc")
     desktop.tap("c")
-    time.sleep(0.5)
+    desktop.wait_until("the app gets c", lambda: ["c"] in desktop.events("keyup", since))
     keys = [event[0] for event in desktop.events("key", since)]
     expect(keys == ["a", "Shift_L", "B", "c"], f"the app got the keys {keys}")
     released = [event[0] for event in desktop.events("keyup", since)]
@@ -48,7 +48,6 @@ def check_moves_follow_the_held_key(desktop):
     for key, axis, sign in ("l", 0, 1), ("j", 0, -1), ("k", 1, 1), ("i", 1, -1):
         _, *before = click(desktop, "f")
         desktop.hold(key, 0.5)
-        time.sleep(0.1)
         _, *after = click(desktop, "f")
         moved, drifted = (after[axis] - before[axis]) * sign, after[1 - axis] - before[1 - axis]
         expect(
@@ -58,24 +57,34 @@ def check_moves_follow_the_held_key(desktop):
     desktop.tap("esc")
 
 
-def expect_right_wheel_directions(desktop):
+def wheel_direction_problems(desktop):
     desktop.tap("f8")
+    problems = []
     for key, axis, sign in ("s", 1, 1), ("w", 1, -1), ("d", 0, 1), ("a", 0, -1):
         since = desktop.now()
         desktop.hold(key, 0.5)
-        time.sleep(0.2)
-        turned = [float(event[axis]) for event in desktop.events("scroll", since)]
-        other = [float(event[1 - axis]) for event in desktop.events("scroll", since)]
-        # 1200 units each second, 120 units in a notch.
-        expect(
-            3.5 <= sum(turned) * sign <= 6.5 and not any(other),
-            f"{key} turned {sum(turned)} notches and {sum(other)} on the other axis",
-        )
+
+        def notches():
+            return [float(event[axis]) for event in desktop.events("scroll", since)]
+
+        # 1200 units each second, 120 units in a notch. Our device sends the click after the wheel,
+        # but a desktop that takes whole notches gets them another way.
+        desktop.wait_until(f"{key} turns the wheel", lambda: abs(sum(notches())) >= 3.5)
+        click(desktop, "f")
+        scrolls = desktop.events("scroll", since)
+        turned = [float(event[axis]) for event in scrolls]
+        other = [float(event[1 - axis]) for event in scrolls]
+        if not (3.5 <= sum(turned) * sign <= 6.5 and not any(other)):
+            problems.append(
+                f"{key} turned {sum(turned)} notches and {sum(other)} on the other axis"
+            )
     desktop.tap("esc")
+    return problems
 
 
 def check_the_wheel_turns_the_right_way(desktop):
-    expect_right_wheel_directions(desktop)
+    problems = wheel_direction_problems(desktop)
+    expect(not problems, "; ".join(problems))
 
 
 natural_scrolling_commands_by_desktop = {
@@ -98,11 +107,19 @@ def check_natural_scrolling_does_not_reverse_the_wheel_commands(desktop):
     command, back_command = natural_scrolling_commands_by_desktop[desktop.name]
     desktop.run_in_session(command)
     try:
-        time.sleep(0.5)
-        expect_right_wheel_directions(desktop)
+        # We read the setting a moment after the desktop.
+        desktop.wait_until(
+            "the wheel commands turn the right way",
+            lambda: not wheel_direction_problems(desktop),
+            20,
+        )
     finally:
         desktop.run_in_session(back_command)
-        time.sleep(0.5)
+        desktop.wait_until(
+            "the wheel commands turn the right way again",
+            lambda: not wheel_direction_problems(desktop),
+            20,
+        )
 
 
 check_natural_scrolling_does_not_reverse_the_wheel_commands.desktops = list(
@@ -111,23 +128,23 @@ check_natural_scrolling_does_not_reverse_the_wheel_commands.desktops = list(
 
 
 def move_physical_mouse_in_steps(desktop):
+    # A slow move.
     for _ in range(20):
         desktop.move_physical_mouse(-10, -5)
         time.sleep(0.01)
-    time.sleep(0.3)
 
 
 def check_a_move_starts_where_the_physical_mouse_is(desktop):
     desktop.tap("f8")
     _, x, y = click(desktop, "f")
     move_physical_mouse_in_steps(desktop)
+    desktop.move_physical_mouse_and_locate(0, 0)
     _, physical_x, physical_y = click(desktop, "f")
     expect(
         physical_x < x - 50 and physical_y < y - 20,
         f"the physical mouse went from {x, y} to {physical_x, physical_y}",
     )
     desktop.hold("k", 0.1)
-    time.sleep(0.1)
     _, moved_x, moved_y = click(desktop, "f")
     expect(
         abs(moved_x - physical_x) <= 1 and 10 <= moved_y - physical_y <= 80,
@@ -145,17 +162,17 @@ def check_a_move_starts_where_the_physical_mouse_is_while_a_menu_is_open(desktop
         desktop.tap("g")
         desktop.wait_until("the menu opens", lambda: desktop.events("menu", since) == [["True"]])
         move_physical_mouse_in_steps(desktop)
+        # A press in the menu keeps it open, and tells that the steps are over.
+        desktop.move_physical_mouse_and_locate(0, 0)
         desktop.hold("k", 0.1)
+        desktop.tap("esc")
+        # Escape closes the menu once we are idle.
+        desktop.tap("esc")
         desktop.wait_until(
             "the menu closes", lambda: desktop.events("menu", since)[-1] == ["False"]
         )
-        # The window sees no motion while the menu is open.
-        since = desktop.now()
-        desktop.hold("k", 0.1)
-        desktop.wait_until("the mouse moves", lambda: desktop.events("motion", since))
-        x = float(desktop.events("motion", since)[-1][0])
-        expect(x < 960 - 50, f"the move started at {x}, the middle of the screen")
-        desktop.tap("esc")
+        x, _ = desktop.move_physical_mouse_and_locate(0, 0)
+        expect(x < 960 - 50, f"the move ended at {x}: it started at the middle of the screen")
     finally:
         desktop.open_probe()
 
@@ -164,6 +181,7 @@ def check_an_eaten_key_with_the_windows_key_opens_no_launcher(desktop):
     desktop.send_key("meta_l", True)
     desktop.tap("f8")
     desktop.send_key("meta_l", False)
+    # A launcher would show by then.
     time.sleep(1.5)
     expect(desktop.events("active")[-1] == ["True"], "the launcher took the focus")
     desktop.tap("esc")
@@ -175,11 +193,20 @@ check_an_eaten_key_with_the_windows_key_opens_no_launcher.desktops = ["gnome", "
 
 def set_screen_locked(desktop, locked):
     session = desktop.ssh("loginctl show-user tester -p Display --value").strip()
+    path = f"/org/freedesktop/login1/session/_3{session}"
+    old_hint = desktop.ssh(
+        f"busctl get-property org.freedesktop.login1 {path} "
+        "org.freedesktop.login1.Session LockedHint"
+    ).split()[-1]
+    if old_hint == str(locked).lower():
+        return
+    log_length = len(desktop.log())
     desktop.ssh(
-        f"busctl call org.freedesktop.login1 /org/freedesktop/login1/session/_3{session} "
+        f"busctl call org.freedesktop.login1 {path} "
         f"org.freedesktop.login1.Session SetLockedHint b {str(locked).lower()}"
     )
-    time.sleep(0.5)
+    line = "Released the keyboards" if locked else "Grabbed the keyboard"
+    desktop.wait_until(f"the log says {line}", lambda: line in desktop.log()[log_length:])
 
 
 def check_the_keyboard_is_released_while_the_screen_is_locked(desktop):
@@ -194,7 +221,7 @@ def check_the_keyboard_is_released_while_the_screen_is_locked(desktop):
         since = desktop.now()
         desktop.tap("f8")
         desktop.tap("k")
-        time.sleep(0.3)
+        desktop.wait_until("the app gets k", lambda: ["k"] in desktop.events("keyup", since))
         keys = [event[0] for event in desktop.events("key", since)]
         expect(keys == ["F8", "k"], f"the app got {keys} while the screen was locked")
     finally:
@@ -202,8 +229,10 @@ def check_the_keyboard_is_released_while_the_screen_is_locked(desktop):
         set_screen_locked(desktop, False)
     since = desktop.now()
     desktop.tap("esc")
-    time.sleep(0.3)
-    expect(not desktop.events("key", since), "the app got an eaten key after the unlock")
+    desktop.tap("x")
+    desktop.wait_until("the app gets x", lambda: ["x"] in desktop.events("keyup", since))
+    keys = [event[0] for event in desktop.events("key", since)]
+    expect(keys == ["x"], f"the app got {keys} after the unlock")
 
 
 second_screen_command_by_desktop = {
@@ -221,17 +250,40 @@ def second_screen_size(desktop):
     return (1440, 900) if desktop.name == "gnome" else (1280, 1024)
 
 
+def desktop_has_the_second_screen(desktop):
+    # X11 turns on no new screen by itself.
+    if desktop.name == "x11":
+        return "Virtual-2 connected" in desktop.ssh("bash /tmp/start.sh session xrandr")
+    return len(desktop.screens()) == 2
+
+
+def second_screen_is_right_of_the_first(desktop):
+    width, height = second_screen_size(desktop)
+    scale = 1 if desktop.name == "x11" else 1.5
+    screens = desktop.screens()
+    return len(screens) == 2 and any(
+        x > 0 and (screen_width, screen_height, screen_scale) == (width, height, scale)
+        for x, _, screen_width, screen_height, screen_scale in screens
+    )
+
+
 @contextmanager
 def second_screen(desktop):
     desktop.set_second_screen_size(*second_screen_size(desktop))
     try:
-        time.sleep(3)
+        desktop.wait_until(
+            "the desktop has the second screen", lambda: desktop_has_the_second_screen(desktop), 10
+        )
         desktop.run_in_session(second_screen_command_by_desktop[desktop.name])
-        time.sleep(2)
+        desktop.wait_until(
+            "the second screen is right of the first",
+            lambda: second_screen_is_right_of_the_first(desktop),
+            10,
+        )
         yield
     finally:
         desktop.set_second_screen_size(0, 0)
-        time.sleep(2)
+        desktop.wait_until("we see one screen", lambda: len(desktop.screens()) == 1, 10)
         desktop.open_probe()
 
 
@@ -249,26 +301,35 @@ def first_screen_scale_command(desktop, scale):
     }[desktop.name]
 
 
+def move_physical_mouse_out_of_the_probe(desktop, x_distance):
+    since = desktop.now()
+    desktop.move_physical_mouse(x_distance, 0)
+    desktop.wait_until("the mouse leaves the probe", lambda: desktop.events("leave", since))
+
+
 def check_the_last_pixel_is_not_on_the_second_screen(desktop):
     with second_screen(desktop):
         # Sway opens an active window only on the screen that has the mouse.
-        desktop.move_physical_mouse(1500, 0)
-        time.sleep(0.5)
+        move_physical_mouse_out_of_the_probe(desktop, 1500)
         desktop.open_probe("second-screen")
         try:
-            desktop.run_in_session(
-                first_screen_scale_command(desktop, first_screen_scale_by_desktop[desktop.name])
+            scale = first_screen_scale_by_desktop[desktop.name]
+            desktop.run_in_session(first_screen_scale_command(desktop, scale))
+            desktop.wait_until(
+                "the first screen has its scale",
+                lambda: any(screen[0] == 0 and screen[4] == scale for screen in desktop.screens()),
             )
-            time.sleep(2)
             # The hints show on the screen that has the mouse.
-            desktop.move_physical_mouse(-3000, 0)
-            time.sleep(0.5)
+            move_physical_mouse_out_of_the_probe(desktop, -3000)
             since = desktop.now()
             desktop.tap("f8")
             desktop.tap("f9")
             desktop.select_hint("b")
             desktop.tap("f9")
+            move_count = len(desktop.moves())
             desktop.tap("e")
+            desktop.wait_until("e moves the mouse", lambda: len(desktop.moves()) > move_count)
+            # A move to the second screen would reach the probe by then.
             time.sleep(0.5)
             desktop.tap("esc")
             desktop.tap("esc")
@@ -285,16 +346,18 @@ def check_an_app_stays_active_when_hints_on_two_screens_hide(desktop):
     with second_screen(desktop):
         desktop.open_probe()
         desktop.tap("f8")
-        log_length = len(desktop.log())
+        empty_screens = [desktop.take_still_screenshot(head)[1] for head in (0, 1)]
         desktop.tap("f10")
-        desktop.wait_until(
-            "the hints show",
-            lambda: "Switching to all-screens-mode" in desktop.log()[log_length:],
-        )
-        time.sleep(1)
+        for head, empty in enumerate(empty_screens):
+            desktop.wait_for_screenshot(
+                f"the hints show on the screen {head + 1}", lambda pixels: pixels != empty, head
+            )
         since = desktop.now()
         desktop.tap("esc")
-        time.sleep(0.5)
+        for head, empty in enumerate(empty_screens):
+            desktop.wait_for_screenshot(
+                f"the hints hide on the screen {head + 1}", lambda pixels: pixels == empty, head
+            )
         desktop.tap("esc")
         expect(not desktop.events("active", since), "the app loses the keyboard for a moment")
 
@@ -302,8 +365,7 @@ def check_an_app_stays_active_when_hints_on_two_screens_hide(desktop):
 def check_a_hint_reaches_the_second_screen(desktop):
     with second_screen(desktop):
         # The hints show on the screen that has the mouse.
-        desktop.move_physical_mouse(1500, 0)
-        time.sleep(0.5)
+        move_physical_mouse_out_of_the_probe(desktop, 1500)
         desktop.open_probe("second-screen")
         desktop.tap("f8")
         scale = 1 if desktop.name == "x11" else 1.5

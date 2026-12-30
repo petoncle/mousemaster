@@ -38,14 +38,20 @@ def check_a_closed_app_is_not_the_active_app(desktop):
     # The brackets keep pkill from finding the shell that runs this command.
     desktop.ssh("pkill -f [p]robe.py")
     try:
+
+        def f8_finds_no_probe():
+            log_length = len(desktop.log())
+            desktop.tap("f8")
+            # We are done with F8 once we read the next key: no combo uses F12.
+            desktop.tap("f12")
+            desktop.wait_until("we see the keys", lambda: "Key +f12" in desktop.log()[log_length:])
+            if "Switching to probe-mode" not in desktop.log()[log_length:]:
+                return True
+            desktop.tap("esc")
+            return False
+
         # The window can still show its closing animation.
-        time.sleep(1)
-        log_length = len(desktop.log())
-        desktop.tap("f8")
-        time.sleep(0.5)
-        new_log = desktop.log()[log_length:]
-        expect("Key +f8" in new_log, "we do not see the key")
-        expect("Switching to probe-mode" not in new_log, "the closed app is still active")
+        desktop.wait_until("the closed app is not active", f8_finds_no_probe)
     finally:
         desktop.open_probe(*probe_arguments)
 
@@ -80,14 +86,14 @@ def expect_magnified(width, before, zoomed):
 def check_the_zoom_magnifies_the_screen(desktop):
     width, before = desktop.take_still_screenshot()
     desktop.tap("f9")
-    time.sleep(0.8)
-    _, zoomed = desktop.take_screenshot()
+    zoomed = desktop.wait_for_screenshot(
+        "the zoom shows", lambda pixels: changed_count(before, pixels) > 20000
+    )
     desktop.tap("esc")
-    time.sleep(0.3)
-    _, after = desktop.take_screenshot()
+    desktop.wait_for_screenshot(
+        "the screen is the same after the zoom", lambda pixels: changed_count(before, pixels) < 100
+    )
     expect_magnified(width, before, zoomed)
-    expect(changed_count(before, zoomed) > 20000, "the zoom changes nothing")
-    expect(changed_count(before, after) < 100, "the screen is not the same after the zoom")
 
 
 set_gnome_screen_command = "gdctl set --logical-monitor --primary --monitor Virtual-1"
@@ -121,12 +127,14 @@ scale_commands_by_desktop = {
 
 
 def set_screen(desktop, command):
-    before = desktop.events("window-size")[-1]
+    screens = desktop.screens()
+    window_size = desktop.events("window-size")[-1]
     desktop.run_in_session(command)
+    desktop.wait_until("we see the new screen", lambda: desktop.screens() != screens)
     desktop.wait_until(
-        "the window has a new size or scale", lambda: desktop.events("window-size")[-1] != before
+        "the window has a new size or scale",
+        lambda: desktop.events("window-size")[-1] != window_size,
     )
-    time.sleep(1)
 
 
 def check_the_zoom_magnifies_a_rotated_screen(desktop):
@@ -156,11 +164,13 @@ def check_the_zoom_stays_when_the_scale_changes(desktop):
     width, before = desktop.take_still_screenshot()
     try:
         set_screen(desktop, scale_command)
+        _, scaled = desktop.take_still_screenshot()
         desktop.tap("f9")
-        time.sleep(0.8)
+        desktop.wait_for_screenshot("the zoom shows", lambda pixels: pixels != scaled)
     finally:
         set_screen(desktop, scale_back_command)
-    _, zoomed = desktop.take_screenshot()
+    # The zoom draws again for the new scale.
+    _, zoomed = desktop.take_still_screenshot()
     desktop.tap("esc")
     expect_magnified(width, before, zoomed)
 
@@ -177,70 +187,95 @@ def center_changed_count(pixels, other_pixels):
     )
 
 
-def take_screenshot_with_menu(desktop, *keys):
-    since = desktop.now()
-    for key in keys:
-        desktop.tap(key)
-    desktop.wait_until("the menu opens", lambda: desktop.events("menu", since) == [["True"]])
-    time.sleep(1)
-    _, pixels = desktop.take_screenshot()
-    desktop.wait_until("the menu closes", lambda: desktop.events("menu", since)[-1] == ["False"])
-    time.sleep(0.5)
-    return pixels
-
-
 def check_a_hint_shows_above_a_menu(desktop):
-    menu = take_screenshot_with_menu(desktop, "f11")
-    menu_and_hint = take_screenshot_with_menu(desktop, "f11", "f8")
-    _, hint = desktop.take_screenshot()
-    desktop.tap("esc")
     _, empty = desktop.take_still_screenshot()
-    expect(center_changed_count(empty, menu) > 1000, "no menu shows")
-    expect(center_changed_count(empty, hint) > 100, "no hint shows")
-    expect(center_changed_count(menu, menu_and_hint) > 100, "the menu covers the hint")
+    desktop.tap("f8")
+    desktop.wait_for_screenshot(
+        "the hint shows", lambda pixels: center_changed_count(empty, pixels) > 100
+    )
+    desktop.tap("esc")
+    desktop.wait_for_screenshot(
+        "the hint hides", lambda pixels: center_changed_count(empty, pixels) < 100
+    )
+    since = desktop.now()
+    desktop.tap("f11")
+    desktop.wait_until("the menu opens", lambda: desktop.events("menu", since) == [["True"]])
+    # The desktop shows a menu a moment after it opens, and it can fade it in.
+    menu = desktop.wait_for_screenshot(
+        "the menu shows", lambda pixels: center_changed_count(empty, pixels) > 1000
+    )
+    desktop.tap("f8")
+    desktop.wait_for_screenshot(
+        "the hint shows above the menu", lambda pixels: center_changed_count(menu, pixels) > 100
+    )
+    desktop.tap("esc")
+    # Escape closes the menu once we are idle.
+    desktop.tap("esc")
+    desktop.wait_until("the menu closes", lambda: desktop.events("menu", since)[-1] == ["False"])
+
+
+screen_off_command_by_desktop = {"sway": "swaymsg output Virtual-1 disable"}
+screen_on_command_by_desktop = {"sway": "swaymsg output Virtual-1 enable"}
+
+
+def screen_enabled(desktop):
+    return desktop.ssh("cat /sys/class/drm/card*-Virtual-1/enabled").strip() == "enabled"
+
+
+def turn_screen_off_and_on(desktop):
+    desktop.run_in_session(screen_off_command_by_desktop[desktop.name])
+    desktop.wait_until("the screen is off", lambda: not screen_enabled(desktop))
+    line_count = len(desktop.screen_lines())
+    # Sway ignores the first enabling of a virtual screen.
+    desktop.wait_until(
+        "the screen is on",
+        lambda: desktop.run_in_session(screen_on_command_by_desktop[desktop.name])
+        or screen_enabled(desktop),
+    )
+    desktop.wait_until("we see the screen", lambda: len(desktop.screen_lines()) > line_count)
 
 
 def check_hints_come_back_with_the_screen(desktop):
     _, empty = desktop.take_still_screenshot()
     desktop.tap("f8")
-    _, before = desktop.take_still_screenshot()
-    expect(changed_count(empty, before) > 100, "no hint shows")
-    # Sway ignores the first enabling of a virtual screen.
-    desktop.run_in_session(
-        "swaymsg output Virtual-1 disable; sleep 1; swaymsg output Virtual-1 enable; sleep 0.5; "
-        "swaymsg output Virtual-1 enable"
+    before = desktop.wait_for_screenshot(
+        "a hint shows", lambda pixels: changed_count(empty, pixels) > 100
     )
-    time.sleep(2)
-    _, after = desktop.take_still_screenshot()
+    turn_screen_off_and_on(desktop)
+    desktop.wait_for_screenshot(
+        "the screen is the same with the hint", lambda pixels: changed_count(before, pixels) < 100
+    )
     desktop.tap("esc")
-    expect(changed_count(before, after) < 100, "the screen is not the same with the hint")
+    desktop.wait_for_screenshot("the hint hides", lambda pixels: changed_count(empty, pixels) < 100)
     desktop.tap("f8")
-    _, again = desktop.take_still_screenshot()
+    desktop.wait_for_screenshot(
+        "a new hint shows", lambda pixels: changed_count(before, pixels) < 100
+    )
     desktop.tap("esc")
-    expect(changed_count(before, again) < 100, "a new hint does not show")
 
 
 # The other desktops keep their only screen.
-check_hints_come_back_with_the_screen.desktops = ["sway"]
+check_hints_come_back_with_the_screen.desktops = list(screen_off_command_by_desktop)
 
 
 def check_the_screen_shows_while_the_compositor_is_off(desktop):
     set_compositor_command = "xfconf-query -c xfwm4 -p /general/use_compositing -s"
     _, empty = desktop.take_still_screenshot()
     desktop.tap("f8")
-    _, before = desktop.take_still_screenshot()
-    expect(changed_count(empty, before) > 100, "no hint shows")
+    before = desktop.wait_for_screenshot(
+        "a hint shows", lambda pixels: changed_count(empty, pixels) > 100
+    )
     try:
         desktop.run_in_session(f"{set_compositor_command} false")
-        time.sleep(1)
-        _, uncovered = desktop.take_still_screenshot()
+        desktop.wait_for_screenshot(
+            "our windows do not cover the screen", lambda pixels: changed_count(empty, pixels) < 100
+        )
     finally:
         desktop.run_in_session(f"{set_compositor_command} true")
-    time.sleep(1)
-    _, after = desktop.take_still_screenshot()
+    desktop.wait_for_screenshot(
+        "the hint comes back", lambda pixels: changed_count(before, pixels) < 100
+    )
     desktop.tap("esc")
-    expect(changed_count(empty, uncovered) < 100, "our windows cover the screen")
-    expect(changed_count(before, after) < 100, "the hint does not come back")
 
 
 # The other desktops cannot run without their compositor.
@@ -262,9 +297,11 @@ def check_the_theme_is_known(desktop):
     try:
         for letter in "dl":
             desktop.run_in_session(command_by_letter[letter] + " > /dev/null")
-            time.sleep(1)
-            received = desktop.tap_and_receive_key("f10")
-            expect(received == letter, f"after {command_by_letter[letter]} the app got {received}")
+            # We learn the theme a moment after the desktop.
+            desktop.wait_until(
+                f"after {command_by_letter[letter]} the app gets {letter}",
+                lambda: desktop.tap_and_receive_key("f10") == letter,
+            )
     finally:
         desktop.run_in_session(command_by_letter["l"] + " > /dev/null")
 
@@ -274,15 +311,26 @@ check_the_theme_is_known.desktops = ["gnome", "kde"]
 
 
 def check_a_keyboard_that_is_also_a_mouse_works(desktop):
+    log_length = len(desktop.log())
     since = desktop.now()
-    desktop.ssh("python3 /tmp/devices.py keyboard-with-mouse")
+    desktop.start_device("keyboard-with-mouse")
+    # We leave a new keyboard of a program to it for 3 seconds: it can be a remapper.
+    desktop.wait_until(
+        "we grab the keyboard with a mouse",
+        lambda: "Grabbed the keyboard test keyboard with mouse" in desktop.log()[log_length:],
+        10,
+    )
+    desktop.signal_device("go")
+
+    def mouse_moved():
+        positions = [float(event[0]) for event in desktop.events("motion", since)]
+        return len(positions) > 5 and positions[-1] - positions[0] > 20
+
+    desktop.wait_until("the app gets the click and the move", mouse_moved)
+    desktop.signal_device("end")
     keys = [event[0] for event in desktop.events("key", since)]
     expect(keys == ["k"], f"the app got the keys {keys}")
     expect(len(desktop.events("press", since)) == 1, "the app got no click")
-    positions = [float(event[0]) for event in desktop.events("motion", since)]
-    expect(
-        len(positions) > 5 and positions[-1] - positions[0] > 20, f"the mouse was at {positions}"
-    )
     desktop.wait_until(
         "we grab the keyboard again",
         lambda: "Grabbed the keyboard"
@@ -304,7 +352,9 @@ def check_a_game_controller_keeps_its_buttons(desktop):
 
 def check_the_text_of_espanso_does_not_come_from_our_keyboard(desktop):
     since = desktop.now()
-    desktop.ssh("python3 /tmp/devices.py espanso")
+    desktop.start_device("espanso")
+    desktop.wait_until("the app gets a key", lambda: desktop.events("keyup", since), 10)
+    desktop.signal_device("end")
     keys = [event[0] for event in desktop.events("key", since)]
     expect(keys == ["F7"], f"the app got the keys {keys}")
 
@@ -348,12 +398,13 @@ def check_a_remapper_gets_a_keyboard_that_the_user_plugs_in(desktop):
 
 def check_the_keyboard_is_released_while_a_program_takes_our_keys(desktop):
     log_length = len(desktop.log())
-    desktop.ssh("nohup python3 /tmp/devices.py grab > /dev/null 2>&1 &")
+    desktop.start_device("grab")
     desktop.wait_until(
         "we see the other program",
         lambda: "another program takes the keys" in desktop.log()[log_length:],
     )
     key_while_taken = desktop.tap_and_receive_key("f7")
+    desktop.signal_device("end")
     desktop.wait_until(
         "we grab the keyboard again",
         lambda: "Grabbed the keyboard" in desktop.log()[log_length:],
@@ -367,14 +418,13 @@ def check_the_keyboard_is_released_while_a_program_takes_our_keys(desktop):
 
 
 def check_the_indicator_is_beside_the_cursor(desktop):
-    # The emulated mouse makes a long move in many short ones.
-    desktop.move_physical_mouse(-3000, -3000)
-    time.sleep(0.6)
-    desktop.move_physical_mouse(200, 200)
-    time.sleep(0.4)
+    desktop.move_physical_mouse_and_locate(-3000, -3000)
+    mouse_x, mouse_y = desktop.move_physical_mouse_and_locate(200, 200)
+    width, _ = desktop.take_still_screenshot()
     desktop.tap("f6")
-    time.sleep(0.4)
-    width, pixels = desktop.take_screenshot()
+    pixels = desktop.wait_for_screenshot(
+        "the indicator shows", lambda pixels: b"\xff\x00\xff" in pixels
+    )
     desktop.tap("esc")
     indicator_pixels = [
         (i % width, i // width)
@@ -382,9 +432,8 @@ def check_the_indicator_is_beside_the_cursor(desktop):
         if pixels[3 * i : 3 * i + 3] == b"\xff\x00\xff"
     ]
     expect(indicator_pixels, "no indicator shows")
-    mouse_x, mouse_y = desktop.events("motion")[-1]
-    x_distance = min(x for x, _ in indicator_pixels) - float(mouse_x)
-    y_distance = min(y for _, y in indicator_pixels) - float(mouse_y)
+    x_distance = min(x for x, _ in indicator_pixels) - mouse_x
+    y_distance = min(y for _, y in indicator_pixels) - mouse_y
     # The cursor is an arrow of 24 pixels, and the indicator starts at its bottom right.
     expect(
         5 <= x_distance <= 14 and 9 <= y_distance <= 22,
@@ -396,8 +445,7 @@ def check_the_start_does_not_wait_for_the_mouse(desktop):
     # The text field hides the cursor while the user types.
     desktop.open_probe("text")
     try:
-        desktop.move_physical_mouse(300, 300)
-        time.sleep(0.2)
+        desktop.move_physical_mouse_and_locate(300, 300)
         desktop.tap("a", "b")
         desktop.start_mousemaster("window.properties")
     finally:
@@ -405,13 +453,15 @@ def check_the_start_does_not_wait_for_the_mouse(desktop):
 
 
 def take_window_screenshots(desktop):
+    _, empty = desktop.take_still_screenshot()
     screenshots = []
     for key in "f6", "f8":
         desktop.tap(key)
-        time.sleep(0.4)
-        screenshots.append(desktop.take_still_screenshot()[1])
+        screenshots.append(
+            desktop.wait_for_screenshot("the window shows", lambda pixels: pixels != empty)
+        )
         desktop.tap("esc")
-        time.sleep(0.4)
+        desktop.wait_for_screenshot("the window hides", lambda pixels: pixels == empty)
     return screenshots
 
 

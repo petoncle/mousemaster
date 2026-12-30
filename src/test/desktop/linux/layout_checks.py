@@ -1,3 +1,4 @@
+import re
 import time
 from contextlib import contextmanager
 from desktop import Failure, expect
@@ -16,8 +17,7 @@ set_two_layouts_command_by_desktop = {
     "kde": "kwriteconfig6 --notify --file kxkbrc --group Layout --key Use --type bool true; "
     "kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList us,fr; "
     "busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts setLayout u 0",
-    "gnome": f"{set_sources_command} \"[('xkb', 'us')]\"; sleep 0.3; "
-    f"{set_sources_command} \"[('xkb', 'us'), ('xkb', 'fr')]\"; sleep 0.3",
+    "gnome": f"{set_sources_command} \"[('xkb', 'us'), ('xkb', 'fr')]\"",
     "x11": "setxkbmap -layout us,fr -option grp:menu_toggle; " + activate_first_x11_layout_command,
 }
 switch_to_next_layout_by_desktop = {
@@ -44,15 +44,42 @@ def wait_for_layout(desktop, layout):
     desktop.wait_until(f"the layout is {layout}", lambda: active_layouts(desktop)[-1] == layout)
 
 
+def keymap_layouts(desktop):
+    """The layouts of the last keymap that we got from the desktop."""
+    keymaps = re.findall(r"Keymap of the layouts \[(.*)\]", desktop.log())
+    return keymaps[-1].split(", ") if keymaps else []
+
+
+def set_layouts(desktop, command, layouts):
+    # X11 changes its keymap at once.
+    if desktop.name == "x11":
+        desktop.run_in_session(command)
+        return
+    if keymap_layouts(desktop) == layouts:
+        return
+    desktop.run_in_session(command)
+    desktop.wait_until(f"the keymap has {layouts}", lambda: keymap_layouts(desktop) == layouts)
+
+
+def set_two_layouts(desktop):
+    # A desktop keeps the active layout when the same layouts come again. After one layout, the
+    # first layout is active.
+    if desktop.name != "x11":
+        set_layouts(desktop, set_one_layout_command_by_desktop[desktop.name], ["English (US)"])
+    set_layouts(
+        desktop, set_two_layouts_command_by_desktop[desktop.name], ["English (US)", "French"]
+    )
+
+
 @contextmanager
 def fr_azerty(desktop):
-    desktop.run_in_session(set_two_layouts_command_by_desktop[desktop.name])
+    set_two_layouts(desktop)
     try:
         switch_to_next_layout_by_desktop[desktop.name](desktop)
         wait_for_layout(desktop, "French")
         yield
     finally:
-        desktop.run_in_session(set_two_layouts_command_by_desktop[desktop.name])
+        set_two_layouts(desktop)
         wait_for_layout(desktop, "English (US)")
 
 
@@ -141,6 +168,7 @@ def check_a_program_that_types_does_not_change_the_layout(desktop):
     since = desktop.now()
     desktop.run_in_session(type_command_by_desktop[desktop.name])
     desktop.wait_until("the app gets the text", lambda: len(desktop.events("key", since)) >= 6)
+    # A reload would show by then.
     time.sleep(0.5)
     expect(active_layouts(desktop) == layouts, "we load the configuration again")
     expect_typed_text(desktop, "ab", "f9")
@@ -158,11 +186,24 @@ set_one_layout_command_by_desktop = {
 
 def check_the_layout_is_known_after_a_visit_to_another_console(desktop):
     # The earlier checks leave two layouts. The keymap from before the visit must not have French.
-    desktop.run_in_session(set_one_layout_command_by_desktop[desktop.name])
+    set_layouts(desktop, set_one_layout_command_by_desktop[desktop.name], ["English (US)"])
+    session = desktop.ssh("loginctl show-user tester -p Display --value").strip()
+
+    def session_active():
+        return desktop.ssh(f"loginctl show-session {session} -p Active --value").strip() == "yes"
+
+    console = desktop.ssh("cat /sys/class/tty/tty0/active").strip()
+    since = desktop.now()
+    desktop.ssh("sudo chvt 6")
+    desktop.wait_until("the session is in the background", lambda: not session_active())
+    # A person stays a moment on the other console.
     time.sleep(1)
-    desktop.ssh(
-        "console=$(cat /sys/class/tty/tty0/active) && sudo chvt 6 && sleep 1 && "
-        'sudo chvt "${console#tty}" && sleep 1'
+    desktop.ssh(f"sudo chvt {console.removeprefix('tty')}")
+    desktop.wait_until("the session is back", session_active)
+    # The desktop activates the window again a moment after the visit.
+    desktop.wait_until(
+        "the probe is active again",
+        lambda: desktop.events("active", since)[-1:] in ([], [["True"]]),
     )
     with fr_azerty(desktop):
         expect_keys(desktop, "fr", [("q", "a", "a")])

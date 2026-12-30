@@ -122,10 +122,12 @@ wait_ssh() {
     done
 }
 
-# Waits for the process of the panel, or on Sway for the process of the background.
+# Waits for the process of the panel, or on Sway for the process of the background, and for the
+# end of the splash screen of KDE Plasma, which covers the windows.
 wait_session() {
     ssh_vm "$1" 'for i in $(seq 150); do
-        pgrep -u tester -x "swaybg|plasmashell|gnome-shell|xfce4-panel" >/dev/null && exit 0
+        pgrep -u tester -x "swaybg|plasmashell|gnome-shell|xfce4-panel" >/dev/null &&
+            ! pgrep -u tester -x ksplashqml >/dev/null && exit 0
         sleep 0.2
     done; echo "The desktop did not start" >&2; exit 1'
 }

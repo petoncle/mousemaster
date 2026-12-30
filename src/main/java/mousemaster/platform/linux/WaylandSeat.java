@@ -2,12 +2,16 @@ package mousemaster.platform.linux;
 
 import com.sun.jna.Pointer;
 import mousemaster.screen.Point;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.time.Instant;
 
 final class WaylandSeat {
+
+    private static final Logger logger = LoggerFactory.getLogger(WaylandSeat.class);
 
     private static final int getPointerRequest = 0;
     private static final int getKeyboardRequest = 1;
@@ -96,6 +100,7 @@ final class WaylandSeat {
                 keymap = new XkbKeymap(Xkbcommon.INSTANCE.xkb_keymap_new_from_string(
                         XkbKeymap.context, text.getString(0, "UTF-8"), Xkbcommon.textFormat, 0));
                 Libc.INSTANCE.munmap(text, size);
+                logger.debug("Keymap of the layouts " + keymap.layoutNames());
             }
             Libc.INSTANCE.close(fileDescriptor);
         }

@@ -2326,6 +2326,7 @@ public class HintManager implements ModeListener, MousePositionListener {
             return;
         }
         lastUiElements = uiElements;
+        logger.debug("Hints of " + uiElements.size() + " UI elements");
         if (hintMeshConfiguration.type().type() == HintMeshTypeType.UI_OCR) {
             RecognizedText previousText = recognizedText;
             recognizedText = vision.recognizedText();

@@ -229,8 +229,10 @@ final class X11WindowSystem implements LinuxWindowSystem {
                                        otherScreen.rectangle().contains(screen.rectangle())))
                                                      .toList();
         smallerScreens.forEach(newNameByScreen::remove);
-        if (!newNameByScreen.isEmpty())
+        if (!newNameByScreen.isEmpty() && !newNameByScreen.equals(nameByScreen)) {
             nameByScreen = newNameByScreen;
+            logger.debug("Screens " + nameByScreen.keySet());
+        }
         rootWindowRectangle = window(rootWindow).rectangle();
     }
 

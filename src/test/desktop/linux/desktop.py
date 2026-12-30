@@ -82,17 +82,28 @@ class Desktop(Machine):
                 raise Failure(f"not reached in {timeout} s: {what}")
             time.sleep(0.05)
 
-    def take_still_screenshot(self):
+    def take_still_screenshot(self, head=0):
         """Waits until two screenshots in a row are equal. A window fades in when it opens."""
         end = time.monotonic() + 10
-        width, pixels = self.take_screenshot()
+        width, pixels = self.take_screenshot(head)
         while time.monotonic() < end:
             time.sleep(0.2)
-            _, later = self.take_screenshot()
+            _, later = self.take_screenshot(head)
             if later == pixels:
                 return width, pixels
             pixels = later
         raise Failure("the screen does not stop changing")
+
+    def wait_for_screenshot(self, what, expected, head=0, timeout=5):
+        """The pixels of the screen, once it is still and expected."""
+        pixels = []
+
+        def still_and_expected():
+            pixels[:] = [self.take_still_screenshot(head)[1]]
+            return expected(pixels[0])
+
+        self.wait_until(what, still_and_expected, timeout)
+        return pixels[0]
 
     def move_physical_mouse(self, x_distance, y_distance):
         self.qmp(
@@ -119,21 +130,73 @@ class Desktop(Machine):
 
     def center_mouse(self):
         for _ in range(5):
-            since = self.now()
             # The desktops double the distance of a fast move, so the second move ends in the
-            # middle. The emulated mouse sends a long move as many short moves, which takes a
-            # moment.
-            for move in (1000, 1000), (-480, -270):
-                self.move_physical_mouse(*move)
-                time.sleep(0.1)
-            positions = self.events("motion", since)
-            if (
-                positions
-                and abs(float(positions[-1][0]) - 960) < 50
-                and abs(float(positions[-1][1]) - 540) < 50
-            ):
+            # middle.
+            self.move_physical_mouse_and_locate(1000, 1000)
+            x, y = self.move_physical_mouse_and_locate(-480, -270)
+            if abs(x - 960) < 50 and abs(y - 540) < 50:
                 return
         raise Failure("the mouse does not reach the middle of the screen")
+
+    def move_physical_mouse_and_locate(self, x_distance, y_distance):
+        """The position in the probe where the move ends. The emulated mouse sends a long move as
+        many short moves, and it merges the next events into them, but not a press: a press of
+        the side button comes after them all, and the probe tells where it is."""
+        press_count = len(self.side_button_presses())
+        self.move_physical_mouse(x_distance, y_distance)
+        for down in True, False:
+            self.qmp(
+                "input-send-event",
+                events=[{"type": "btn", "data": {"down": down, "button": "side"}}],
+            )
+        self.wait_until(
+            "the probe gets the press of the side button",
+            lambda: len(self.side_button_presses()) > press_count,
+        )
+        _, x, y = self.side_button_presses()[-1]
+        return float(x), float(y)
+
+    def side_button_presses(self):
+        # The side button is button 8 for GTK.
+        return [press for press in self.events("press") if press[0] == "8"]
+
+    def screen_lines(self):
+        """The lines of the log that tell the screens of our windows."""
+        window_system = (
+            "X11WindowSystem" if self.name in ("x11", "gnome") else "WaylandWindowSystem"
+        )
+        return re.findall(rf"{window_system}\s+Screens \[(.*)\]\n", self.log())
+
+    def screens(self):
+        """The screens of our windows: x, y, width and height in pixels, and scale."""
+        lines = self.screen_lines()
+        return [
+            (int(x), int(y), int(width), int(height), float(scale))
+            for x, y, width, height, scale in re.findall(
+                r"x=(-?\d+), y=(-?\d+), width=(\d+), height=(\d+)\], dpi=\d+, scale=([\d.]+)",
+                lines[-1] if lines else "",
+            )
+        ]
+
+    def tap_and_wait_for_hints(self, key):
+        """Taps the key of a scan or of UI hints. Returns the number of elements that the hints
+        show, once they show them. The first scan loads the models."""
+        count = len(self.hint_element_counts())
+        self.tap(key)
+        self.wait_until("the hints show", lambda: len(self.hint_element_counts()) > count, 10)
+        return self.hint_element_counts()[-1]
+
+    def hint_element_counts(self):
+        return [int(count) for count in re.findall(r"Hints of (\d+) UI elements", self.log())]
+
+    def start_device(self, name):
+        """Runs devices.py, which waits for the files of its signals."""
+        self.ssh("python3 -c 'import os; [os.remove(p) for p in (\"/tmp/device-go\", "
+                 "\"/tmp/device-end\") if os.path.exists(p)]'")
+        self.ssh(f"nohup python3 /tmp/devices.py {name} > /tmp/device.log 2>&1 &")
+
+    def signal_device(self, signal):
+        self.ssh(f"touch /tmp/device-{signal}")
 
     def select_hint(self, label):
         move_count = len(self.moves())

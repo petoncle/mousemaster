@@ -56,14 +56,33 @@ def activate(app):
     motion = Gtk.EventControllerMotion()
     motion.connect("enter", lambda _, x, y: write("motion", round(x, 2), round(y, 2)))
     motion.connect("motion", lambda _, x, y: write("motion", round(x, 2), round(y, 2)))
-    area.add_controller(motion)
-    menu = Gtk.Popover(
-        has_arrow=False,
-        autohide="menu" in sys.argv,
-        child=Gtk.Box(width_request=600, height_request=400),
-    )
+    motion.connect("leave", lambda _: write("leave"))
+    window.add_controller(motion)
+    menu_area = Gtk.DrawingArea(width_request=1400, height_request=600)
+    menu = Gtk.Popover(has_arrow=False, child=menu_area)
     menu.set_parent(area)
-    menu.connect("map", lambda _: write("menu", True))
+    # The menu takes the mouse while it is open, and covers the moves of the checks.
+    menu_click = Gtk.GestureClick(button=0)
+    menu_click.connect(
+        "pressed",
+        lambda gesture, _, x, y: write(
+            "press", gesture.get_current_button(), round(x, 2), round(y, 2)
+        ),
+    )
+    menu_area.add_controller(menu_click)
+    # The menu shows at the end of the frame that draws it, a moment after it maps.
+    menu_drawn = []
+    menu_area.set_draw_func(lambda *_: menu_drawn.append(True))
+
+    def menu_frame_painted(_):
+        if menu_drawn:
+            menu_drawn.clear()
+            write("menu", True)
+
+    menu.connect(
+        "realize", lambda _: menu.get_frame_clock().connect("after-paint", menu_frame_painted)
+    )
+    menu.connect("map", lambda _: menu_area.queue_draw())
     menu.connect("unmap", lambda _: write("menu", False))
 
     def pressed(gesture, _, x, y):
@@ -71,16 +90,16 @@ def activate(app):
         write("press", button, round(x, 2), round(y, 2))
         if button == 3 and ("squares" in sys.argv or "menu" in sys.argv):
             above_middle = Gdk.Rectangle()
-            above_middle.x, above_middle.y = area.get_width() // 2, area.get_height() // 2 - 200
+            above_middle.x, above_middle.y = area.get_width() // 2, area.get_height() // 2 - 300
             menu.set_pointing_to(above_middle)
             # An app needs a moment to open its menu.
             GLib.timeout_add(300, menu.popup)
-            GLib.timeout_add(2500, menu.popdown)
 
     click = Gtk.GestureClick(button=0)
     click.connect("pressed", pressed)
     click.connect("released", lambda gesture, *_: write("release", gesture.get_current_button()))
-    area.add_controller(click)
+    # The events on a button reach the window too, except the presses that the button takes.
+    window.add_controller(click)
     scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
 
     def scrolled(_, horizontal, vertical):
@@ -88,7 +107,7 @@ def activate(app):
         return True
 
     scroll.connect("scroll", scrolled)
-    area.add_controller(scroll)
+    window.add_controller(scroll)
     key = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
     text_by_key = {"F2": "one word", "F3": "a line\n", "F4": "long " * 100000 + "\n"}
 
