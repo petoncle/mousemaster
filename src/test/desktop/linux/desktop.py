@@ -141,9 +141,12 @@ class Desktop(Machine):
     def move_physical_mouse_and_locate(self, x_distance, y_distance):
         """The position in the probe where the move ends. The emulated mouse sends a long move as
         many short moves, and it merges the next events into them, but not a press: a press of
-        the side button comes after them all, and the probe tells where it is."""
+        the side button comes after them all, and the probe tells where it is. Hyprland gives a
+        click to no window until the mouse moves after a menu, so the mouse always moves: one
+        point back, then the distance and one point."""
         press_count = len(self.side_button_presses())
-        self.move_physical_mouse(x_distance, y_distance)
+        self.move_physical_mouse(-1, -1)
+        self.move_physical_mouse(x_distance + 1, y_distance + 1)
         for down in True, False:
             self.qmp(
                 "input-send-event",

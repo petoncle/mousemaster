@@ -1,10 +1,11 @@
 #!/bin/bash
-# The virtual machines of the Linux desktops: sway, kde, gnome and x11. On macOS, they have an ARM
-# processor. In a WSL distribution, they have an x86-64 processor, and the script runs as root.
+# The virtual machines of the Linux desktops: sway, kde, gnome, x11 and hyprland. On macOS, they
+# have an ARM processor. In a WSL distribution, they have an x86-64 processor, and the script runs
+# as root. Hyprland runs on Debian, because Fedora has no Hyprland package.
 # Needs QEMU and Python 3. In WSL, it also needs xorriso, curl and novnc.
 #
 # Once, in this order:
-#   vm.sh build-base                  makes the base image from the Fedora cloud image
+#   vm.sh build-base                  makes the base images from the Fedora and Debian cloud images
 #   vm.sh build-builder               makes the machine that compiles, from the Ubuntu cloud image
 #   vm.sh build <desktop>...          makes the images of the desktops
 # After a change of the code:
@@ -35,18 +36,20 @@ if [ "$(uname)" = Darwin ]; then
     qemu=(qemu-system-aarch64 -machine "virt,accel=hvf" -bios edk2-aarch64-code.fd)
     gpu=virtio-gpu-pci
     fedora_processor=aarch64
-    ubuntu_processor=arm64
+    debian_processor=arm64
 else
     vm_directory=/vm
     qemu=(qemu-system-x86_64 -machine "q35,accel=kvm,i8042=off" -vga none)
     gpu=virtio-vga
     fedora_processor=x86_64
-    ubuntu_processor=amd64
+    debian_processor=amd64
 fi
 fedora_url=https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud
 fedora_url=$fedora_url/$fedora_processor/images
 fedora_url=$fedora_url/Fedora-Cloud-Base-Generic-45-1.4.$fedora_processor.qcow2
-ubuntu_url=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-$ubuntu_processor.img
+debian_url=https://cloud.debian.org/images/cloud/forky/daily/latest
+debian_url=$debian_url/debian-14-generic-$debian_processor-daily.qcow2
+ubuntu_url=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-$debian_processor.img
 images_directory=$vm_directory/images
 run_directory=$vm_directory/run
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -54,12 +57,14 @@ mkdir -p "$images_directory" "$run_directory"
 
 machine_index() {
     case $1 in
-        base) echo 0 ;;
+        fedora-base) echo 0 ;;
         sway) echo 1 ;;
         kde) echo 2 ;;
         gnome) echo 3 ;;
         x11) echo 4 ;;
         builder) echo 5 ;;
+        hyprland) echo 6 ;;
+        debian-base) echo 7 ;;
         *) echo "Unknown desktop $1" >&2; exit 2 ;;
     esac
 }
@@ -122,11 +127,11 @@ wait_ssh() {
     done
 }
 
-# Waits for the process of the panel, or on Sway for the process of the background, and for the
-# end of the splash screen of KDE Plasma, which covers the windows.
+# Waits for the process of the panel, or on Sway and Hyprland for the process of the background,
+# and for the end of the splash screen of KDE Plasma, which covers the windows.
 wait_session() {
     ssh_vm "$1" 'for i in $(seq 150); do
-        pgrep -u tester -x "swaybg|plasmashell|gnome-shell|xfce4-panel" >/dev/null &&
+        pgrep -u tester -x "swaybg|hyprpaper|plasmashell|gnome-shell|xfce4-panel" >/dev/null &&
             ! pgrep -u tester -x ksplashqml >/dev/null && exit 0
         sleep 0.2
     done; echo "The desktop did not start" >&2; exit 1'
@@ -187,10 +192,11 @@ EOF
 }
 
 build_desktop() {
-    local name=$1
+    local name=$1 base=fedora-base
+    [ "$name" != hyprland ] || base=debian-base
     expect_stopped "$name"
     trap "stop $name" EXIT
-    qemu-img create -q -f qcow2 -F qcow2 -b "$images_directory/base.qcow2" \
+    qemu-img create -q -f qcow2 -F qcow2 -b "$images_directory/$base.qcow2" \
         "$images_directory/$name.qcow2"
     start_qemu "$name" "$images_directory/$name.qcow2"
     wait_ssh "$name"
@@ -324,10 +330,13 @@ command=${1:?a command}
 shift
 case $command in
     build-base)
-        for name in base sway kde gnome x11; do expect_stopped "$name"; done
-        # The disk of a desktop has only its differences from the disk of the base.
-        rm -f "$images_directory"/{sway,kde,gnome,x11}.qcow2
-        build_from_cloud base "$fedora_url" ;;
+        for name in fedora-base debian-base sway kde gnome x11 hyprland; do
+            expect_stopped "$name"
+        done
+        # The disk of a desktop has only its differences from the disk of its base.
+        rm -f "$images_directory"/{sway,kde,gnome,x11,hyprland}.qcow2
+        build_from_cloud fedora-base "$fedora_url"
+        build_from_cloud debian-base "$debian_url" ;;
     build-builder) build_from_cloud builder "$ubuntu_url" ;;
     build) build_desktops "$@" ;;
     build-one) build_desktop "${1:?a desktop}" ;;

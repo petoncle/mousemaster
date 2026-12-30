@@ -136,9 +136,9 @@ permissions are needed. The driver needs macOS 13 or later.
 Linux support is new and testers are wanted: if you try it, please report what does and does not
 work in an [issue](https://github.com/petoncle/mousemaster/issues).
 
-It works on X11, and in the Wayland sessions of GNOME, KDE Plasma and Sway. It is tested on GNOME 50
-and 51, KDE Plasma 6.6 and 6.8, Sway 1.11 and 1.12, and Xfce on X11. On X11, a compositor must run,
-for example picom.
+It works on X11, and in the Wayland sessions of GNOME, KDE Plasma, Sway and Hyprland. It is tested
+on GNOME 50 and 51, KDE Plasma 6.6 and 6.8, Sway 1.11 and 1.12, Hyprland 0.57, and Xfce on X11. On
+X11, a compositor must run, for example picom.
 
 1. Download and unpack the archive for your processor:
    ```
@@ -180,13 +180,15 @@ for example picom.
 - With `WLR_NO_HARDWARE_CURSORS=1`, Sway draws the cursor in each screen capture. A scan can then
   read the text under the cursor wrongly. Also, a move can start from an old position of the mouse
   while an app shows a menu.
+- When Hyprland cannot use a hardware cursor, for example with `cursor:no_hardware_cursors`, each
+  screen capture shows the cursor. A scan can then read the text under the cursor wrongly.
 - If another program remaps your keys, configure it to ignore the devices `mousemaster` and
   `mousemaster mouse`. Otherwise, no combo works while that program runs. In kanata, add
   `linux-dev-names-exclude ("mousemaster" "mousemaster mouse")` to `defcfg`. For keyd 2.5, add
   `-0000:0000` to `[ids]`. keyd 2.6 already ignores them.
 - If your remapper is input-remapper or interception-tools, start it before mousemaster.
-- On Sway, set your keyboard layout with `input type:keyboard`. The settings of one keyboard do
-  not apply to the keys that mousemaster sends.
+- On Sway, set your keyboard layout with `input type:keyboard`, and on Hyprland in `input`. The
+  settings of one keyboard do not apply to the keys that mousemaster sends.
 - On X11, if picom fades the windows, add `{ match = "class_g = 'mousemaster'"; fade = false; }` to
   its `rules`. If its configuration has no `rules`, add `"class_g = 'mousemaster'"` to
   `fade-exclude`.

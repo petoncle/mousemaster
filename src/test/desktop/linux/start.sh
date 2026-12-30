@@ -3,13 +3,14 @@
 # start.sh mousemaster <configuration> | probe [sandbox] [arguments] | session <command> | stop
 for process in $(pgrep -u tester); do
     variables=$(tr '\0' '\n' 2>/dev/null < "/proc/$process/environ" |
-        grep -E '^(DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP|SWAYSOCK)=')
+        grep -E -e '^(DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP)=' \
+            -e '^(SWAYSOCK|HYPRLAND_INSTANCE_SIGNATURE)=')
     [[ $variables == *DISPLAY=:* ]] && export $variables && break
 done
 # Only this renderer of GTK works with the X server of the virtual machine.
 [ -n "${WAYLAND_DISPLAY:-}" ] || export GSK_RENDERER=cairo
-# Without this input method, GTK composes no dead keys on Sway.
-[ -n "${SWAYSOCK:-}" ] && export GTK_IM_MODULE=gtk-im-context-simple
+# Without this input method, GTK composes no dead keys on Sway and Hyprland.
+[ -n "${SWAYSOCK:-}${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && export GTK_IM_MODULE=gtk-im-context-simple
 
 # pgrep no longer finds a process that is ending, but the process still has the lock of the single
 # instance.

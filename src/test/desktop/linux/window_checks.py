@@ -97,6 +97,9 @@ def check_the_zoom_magnifies_the_screen(desktop):
 
 
 set_gnome_screen_command = "gdctl set --logical-monitor --primary --monitor Virtual-1"
+set_hyprland_screen_command = (
+    'hyprctl eval \'hl.monitor({{ output = "Virtual-1", position = "0x0", {} }})\''
+)
 rotation_commands_by_desktop = {
     "x11": (
         ["xrandr --output Virtual-1 --rotate left"],
@@ -118,11 +121,23 @@ rotation_commands_by_desktop = {
         [f"{set_gnome_screen_command} --transform 90"],
         f"{set_gnome_screen_command} --transform normal",
     ),
+    "hyprland": (
+        [
+            set_hyprland_screen_command.format("transform = 1"),
+            set_hyprland_screen_command.format("transform = 5"),
+            set_hyprland_screen_command.format("transform = 7"),
+        ],
+        set_hyprland_screen_command.format("transform = 0"),
+    ),
 }
 scale_commands_by_desktop = {
     "sway": ("swaymsg output Virtual-1 scale 1.5", "swaymsg output Virtual-1 scale 1"),
     "kde": ("kscreen-doctor output.Virtual-1.scale.1.5", "kscreen-doctor output.Virtual-1.scale.1"),
     "gnome": (f"{set_gnome_screen_command} --scale 1.5", f"{set_gnome_screen_command} --scale 1"),
+    "hyprland": (
+        set_hyprland_screen_command.format("scale = 1.5"),
+        set_hyprland_screen_command.format("scale = 1"),
+    ),
 }
 
 
@@ -175,7 +190,8 @@ def check_the_zoom_stays_when_the_scale_changes(desktop):
     expect_magnified(width, before, zoomed)
 
 
-# On GNOME, the scale also changes the size of the screen in pixels, which ends the zoom.
+# On GNOME, the scale also changes the size of the screen in pixels, which ends the zoom. Hyprland
+# animates the windows to their new size, and the zoom keeps a capture from that animation.
 check_the_zoom_stays_when_the_scale_changes.desktops = ["sway", "kde"]
 
 
@@ -214,8 +230,14 @@ def check_a_hint_shows_above_a_menu(desktop):
     desktop.wait_until("the menu closes", lambda: desktop.events("menu", since)[-1] == ["False"])
 
 
-screen_off_command_by_desktop = {"sway": "swaymsg output Virtual-1 disable"}
-screen_on_command_by_desktop = {"sway": "swaymsg output Virtual-1 enable"}
+screen_off_command_by_desktop = {
+    "sway": "swaymsg output Virtual-1 disable",
+    "hyprland": "hyprctl eval 'hl.monitor({ output = \"Virtual-1\", disabled = true })'",
+}
+screen_on_command_by_desktop = {
+    "sway": "swaymsg output Virtual-1 enable",
+    "hyprland": set_hyprland_screen_command.format("disabled = false"),
+}
 
 
 def screen_enabled(desktop):

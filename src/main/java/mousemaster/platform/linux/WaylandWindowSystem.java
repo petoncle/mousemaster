@@ -63,7 +63,6 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private static final int answerPingRequest = 3;
     private static final int getPopupRequest = 2;
     private static final int acknowledgeShellConfigureRequest = 4;
-    private static final int geometryEvent = 0;
     private static final int modeEvent = 1;
     private static final int doneEvent = 2;
     private static final int logicalPositionEvent = 0;
@@ -360,7 +359,6 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private final int object;
         private int pixelWidth;
         private int pixelHeight;
-        private boolean rotated;
         private int logicalX;
         private int logicalY;
         private int logicalWidth;
@@ -371,14 +369,6 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         Output(WaylandConnection.Global global) {
             object = connection.bindGlobal(global, 3, (eventCode, arguments) -> {
                 switch (eventCode) {
-                    case geometryEvent -> {
-                        // The position, the size in millimeters and the order of the colors, then
-                        // the maker and the model.
-                        arguments.position(20);
-                        WaylandConnection.readString(arguments);
-                        WaylandConnection.readString(arguments);
-                        rotated = arguments.getInt() % 2 == 1;
-                    }
                     case modeEvent -> {
                         boolean currentMode = (arguments.getInt() & 1) != 0;
                         if (currentMode) {
@@ -419,6 +409,8 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         }
 
         LogicalRectangle logicalRectangle() {
+            // Hyprland does not send the new transform when the screen turns.
+            boolean rotated = (pixelWidth > pixelHeight) != (logicalWidth > logicalHeight);
             int width = rotated ? pixelHeight : pixelWidth;
             int height = rotated ? pixelWidth : pixelHeight;
             // The compositor rounds the logical size.

@@ -19,6 +19,8 @@ set_two_layouts_command_by_desktop = {
     "busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts setLayout u 0",
     "gnome": f"{set_sources_command} \"[('xkb', 'us'), ('xkb', 'fr')]\"",
     "x11": "setxkbmap -layout us,fr -option grp:menu_toggle; " + activate_first_x11_layout_command,
+    "hyprland": "hyprctl eval 'hl.config({ input = { kb_layout = \"us,fr\" } })'; "
+    "hyprctl switchxkblayout all 0",
 }
 switch_to_next_layout_by_desktop = {
     "sway": lambda desktop: desktop.run_in_session(
@@ -29,6 +31,7 @@ switch_to_next_layout_by_desktop = {
     ),
     "gnome": lambda desktop: desktop.tap("meta_l", "spc"),
     "x11": lambda desktop: desktop.tap("compose"),
+    "hyprland": lambda desktop: desktop.run_in_session("hyprctl switchxkblayout all next"),
 }
 
 
@@ -160,6 +163,7 @@ def check_accents_reach_the_app(desktop):
 type_command_by_desktop = {
     "sway": "wtype xyz; wtype xyῶ",
     "x11": "xdotool type xyz; xdotool type xyῶ",
+    "hyprland": "wtype xyz; wtype xyῶ",
 }
 
 
@@ -181,6 +185,7 @@ set_one_layout_command_by_desktop = {
     "sway": "swaymsg input type:keyboard xkb_layout us",
     "kde": "kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList us",
     "gnome": f"{set_sources_command} \"[('xkb', 'us')]\"",
+    "hyprland": "hyprctl eval 'hl.config({ input = { kb_layout = \"us\" } })'",
 }
 
 

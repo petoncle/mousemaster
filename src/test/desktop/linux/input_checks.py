@@ -100,6 +100,10 @@ natural_scrolling_commands_by_desktop = {
         "xinput set-prop pointer:mousemaster 'libinput Natural Scrolling Enabled' 1",
         "xinput set-prop pointer:mousemaster 'libinput Natural Scrolling Enabled' 0",
     ),
+    "hyprland": (
+        "hyprctl eval 'hl.config({ input = { natural_scroll = true } })'",
+        "hyprctl eval 'hl.config({ input = { natural_scroll = false } })'",
+    ),
 }
 
 
@@ -193,7 +197,10 @@ check_an_eaten_key_with_the_windows_key_opens_no_launcher.desktops = ["gnome", "
 
 def set_screen_locked(desktop, locked):
     session = desktop.ssh("loginctl show-user tester -p Display --value").strip()
-    path = f"/org/freedesktop/login1/session/_3{session}"
+    path = desktop.ssh(
+        "busctl call org.freedesktop.login1 /org/freedesktop/login1 "
+        f"org.freedesktop.login1.Manager GetSession s {session}"
+    ).split('"')[1]
     old_hint = desktop.ssh(
         f"busctl get-property org.freedesktop.login1 {path} "
         "org.freedesktop.login1.Session LockedHint"
@@ -242,12 +249,14 @@ second_screen_command_by_desktop = {
     "gnome": "gdctl set --logical-monitor --primary --monitor Virtual-1 "
     "--logical-monitor --monitor Virtual-2 --scale 1.5 --right-of Virtual-1",
     "x11": "xrandr --output Virtual-2 --auto --right-of Virtual-1",
+    "hyprland": 'hyprctl eval \'hl.monitor({ output = "Virtual-1", position = "0x0" }); '
+    'hl.monitor({ output = "Virtual-2", position = "1920x0", scale = 1.5 })\'',
 }
 
 
 def second_screen_size(desktop):
-    # 1280 / 1.5 is no whole number. GNOME refuses a scale that gives such a size.
-    return (1440, 900) if desktop.name == "gnome" else (1280, 1024)
+    # 1280 / 1.5 is no whole number. GNOME and Hyprland refuse a scale that gives such a size.
+    return (1440, 900) if desktop.name in ("gnome", "hyprland") else (1280, 1024)
 
 
 def desktop_has_the_second_screen(desktop):
@@ -287,8 +296,9 @@ def second_screen(desktop):
         desktop.open_probe()
 
 
-# Without the minimum distance to the edge, the last pixel is on the second screen at these scales.
-first_screen_scale_by_desktop = {"sway": 1.3, "kde": 2}
+# Without the minimum distance to the edge, the last pixel of Sway and KDE is on the second screen
+# at these scales. Hyprland makes the size of a screen in points whole.
+first_screen_scale_by_desktop = {"sway": 1.3, "kde": 2, "hyprland": 1.6}
 
 
 def first_screen_scale_command(desktop, scale):
@@ -298,6 +308,9 @@ def first_screen_scale_command(desktop, scale):
         f"swaymsg output Virtual-2 pos {logical_width} 0",
         "kde": f"kscreen-doctor output.Virtual-1.scale.{scale} "
         f"output.Virtual-2.position.{logical_width},0",
+        "hyprland": 'hyprctl eval \'hl.monitor({ output = "Virtual-1", position = "0x0", '
+        f'scale = {scale} }}); hl.monitor({{ output = "Virtual-2", '
+        f'position = "{logical_width}x0", scale = 1.5 }})\'',
     }[desktop.name]
 
 

@@ -18,7 +18,7 @@ final class LinuxMouseController implements MouseController {
     private static final Duration maxCursorDelay = Duration.ofMillis(100);
     private static final Duration mouseRestDuration = Duration.ofMillis(50);
     private static final Duration maxMenuOpeningDuration = Duration.ofSeconds(1);
-    /** KDE tells the mouse position in whole points, which can have several pixels. */
+    /** KDE and Hyprland tell the mouse position in whole points, which can have several pixels. */
     private static final int maxRoundingPixelCount = 3;
 
     private final Clock clock;

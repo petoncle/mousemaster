@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Queue;
 
 /** The sockets of Java cannot send file descriptors. */
-final class LinuxSocket {
+final class LinuxSocket implements AutoCloseable {
 
     private static final int unixFamily = 1;
     private static final int streamType = 1;
@@ -96,6 +96,22 @@ final class LinuxSocket {
 
     /** Null when there is nothing to read and wait is false. */
     ByteBuffer receive(boolean wait) {
+        ByteBuffer bytes = receiveOnce(wait);
+        if (bytes != null && !bytes.hasRemaining())
+            throw new IllegalStateException("The other end of a socket is gone");
+        return bytes;
+    }
+
+    /** Reads until the other end closes the socket. */
+    ByteBuffer receiveAll() {
+        ByteBuffer bytes = ByteBuffer.allocate(0);
+        for (ByteBuffer received; (received = receiveOnce(true)).hasRemaining(); )
+            bytes = joinedBytes(bytes, received);
+        return bytes;
+    }
+
+    /** Empty when the other end is gone. Null when there is nothing to read and wait is false. */
+    private ByteBuffer receiveOnce(boolean wait) {
         try (Memory vector = vector(receivedBytes, receivedBytes.size());
              Memory message = message(vector, receivedControl, receivedControl.size())) {
             long length = Libc.INSTANCE.recvmsg(fileDescriptor, message,
@@ -103,7 +119,7 @@ final class LinuxSocket {
             if (length == -1 && Native.getLastError() == Libc.againError)
                 return null;
             if (length <= 0)
-                throw new IllegalStateException("The other end of a socket is gone");
+                return ByteBuffer.allocate(0);
             if (message.getLong(40) >= controlHeaderSize)
                 for (long i = controlHeaderSize; i < receivedControl.getLong(0); i += 4)
                     receivedFileDescriptors.add(receivedControl.getInt(i));
@@ -130,6 +146,11 @@ final class LinuxSocket {
 
     int takeFileDescriptor() {
         return receivedFileDescriptors.remove();
+    }
+
+    @Override
+    public void close() {
+        Libc.INSTANCE.close(fileDescriptor);
     }
 
 }

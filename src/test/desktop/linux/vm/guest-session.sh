@@ -1,12 +1,16 @@
 # Runs before the script of each desktop, in the same shell, as root.
 log_in_with() {
+    # The terminal and the user of the greeter stay the ones of its package.
+    local vt user
+    vt=$(sed -n 's/^vt = //p' /etc/greetd/config.toml)
+    user=$(sed -n 's/^user = //p' /etc/greetd/config.toml)
     cat > /etc/greetd/config.toml <<EOF
 [terminal]
-vt = 1
+vt = $vt
 
 [default_session]
 command = "agreety --cmd /bin/bash"
-user = "greetd"
+user = $user
 
 [initial_session]
 command = "$1"
@@ -16,8 +20,11 @@ EOF
 }
 
 install() {
-    dnf install -y -q --setopt=install_weak_deps=False --setopt=max_parallel_downloads=10 "$@" \
-        >/tmp/dnf.log 2>&1 || { tail -20 /tmp/dnf.log; exit 1; }
+    if command -v apt-get > /dev/null; then
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$@"
+    else
+        dnf install -y -q --setopt=install_weak_deps=False --setopt=max_parallel_downloads=10 "$@"
+    fi > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
 }
 
 cp /tmp/70-mousemaster.rules /etc/udev/rules.d/

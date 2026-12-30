@@ -134,12 +134,15 @@ final class LinuxPlatform implements Platform {
         WaylandConnection connection = new WaylandConnection();
         if (!connection.hasGlobal(WaylandWindowSystem.layerShellInterface))
             return new GnomeDesktop(connection, settingsPortal);
-        if (SwayConnection.available())
-            return new SwayDesktop(connection);
+        // A variable of another compositor can stay in the environment after its session.
+        if (connection.hasGlobal("hyprland_global_shortcuts_manager_v1"))
+            return new HyprlandDesktop(connection);
         if ("KDE".equals(System.getenv("XDG_CURRENT_DESKTOP")))
             return new KdeDesktop(connection);
-        throw new IllegalStateException(
-                "The desktop is none of the supported ones: GNOME, KDE Plasma, Sway and X11");
+        if (SwayConnection.available())
+            return new SwayDesktop(connection);
+        throw new IllegalStateException("The desktop is none of the supported ones: GNOME, " +
+                                        "KDE Plasma, Sway, Hyprland and X11");
     }
 
     /** The JVM exit sequence disposes Qt from the signal thread, under the main thread. */

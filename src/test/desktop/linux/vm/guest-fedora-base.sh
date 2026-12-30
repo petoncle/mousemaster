@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs what every desktop needs. Runs in the base virtual machine, as root.
+# Installs what every desktop on Fedora needs. Runs in the Fedora base virtual machine, as root.
 set -euo pipefail
 
 dnf install -y -q --setopt=install_weak_deps=False --setopt=max_parallel_downloads=10 \
@@ -18,4 +18,4 @@ ln -s /dev/null /etc/udev/rules.d/60-autosuspend.rules
 systemctl set-default -q graphical.target
 sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
 grub2-mkconfig -o /boot/grub2/grub.cfg
-echo "base is ready"
+echo "fedora-base is ready"

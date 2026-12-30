@@ -1,8 +1,9 @@
-# Opens a Linux desktop in the browser, to test by hand: open.ps1 sway|kde|gnome|x11
+# Opens a Linux desktop in the browser, to test by hand: open.ps1 sway|kde|gnome|x11|hyprland
 # The user and the password are both "tester". What you change is gone after
 # open.ps1 <desktop> -Stop.
 param(
-    [Parameter(Mandatory)] [ValidateSet('sway', 'kde', 'gnome', 'x11')] [string] $Desktop,
+    [Parameter(Mandatory)] [ValidateSet('sway', 'kde', 'gnome', 'x11', 'hyprland')]
+    [string] $Desktop,
     [switch] $Stop
 )
 $directory = $PSScriptRoot.Substring(0, 1).ToLower() + $PSScriptRoot.Substring(2).Replace('\', '/')
