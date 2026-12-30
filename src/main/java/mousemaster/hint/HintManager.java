@@ -365,7 +365,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                         continue;
                     HintMesh hintMesh = buildHintMesh(configuration, mode.zoom(), zoom,
                             ScreenFilter.of(screen), preWarmedUiElements(screen),
-                            screenRectangle, screenRectangle.center(), screen);
+                            screenRectangle, screenRectangle.center(), screen, List.of());
                     if (!hintMesh.visible() ||
                         hintMesh.hints().size() < minPreWarmedHintCount)
                         continue;
@@ -1709,7 +1709,7 @@ public class HintManager implements ModeListener, MousePositionListener {
         ScreenFilter newScreenFilter = screenFilter(hintMeshConfiguration);
         Zoom newZoom = zoom(currentMode);
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration, currentMode.zoom(), newZoom,
-                newScreenFilter, null, null, null, screenManager.activeScreen());
+                newScreenFilter, null, null, null, screenManager.activeScreen(), List.of());
         showHintMesh(currentMode, newHintMesh, newScreenFilter, newZoom, false);
     }
 
@@ -2029,7 +2029,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
                             newScreenFilter, hintUiElements(hintMeshConfiguration),
                             uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
-                            screenManager.activeScreen())
+                            screenManager.activeScreen(), List.of())
                             .hints().equals(hintMeshState.hintMesh.hints());
             if (!sameUiElementQuery && !backToShownHints) {
                 AreaCenter orderCenter = hintMeshConfiguration.type().order().center();
@@ -2061,12 +2061,12 @@ public class HintManager implements ModeListener, MousePositionListener {
                 newHintMesh = buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
                         newScreenFilter, hintUiElements(hintMeshConfiguration),
                         uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
-                        screenManager.activeScreen());
+                        screenManager.activeScreen(), List.of());
             }
         }
         else {
             newHintMesh = buildHintMesh(hintMeshConfiguration, newMode.zoom(), newZoom,
-                    newScreenFilter, null, null, null, screenManager.activeScreen());
+                    newScreenFilter, null, null, null, screenManager.activeScreen(), List.of());
         }
         showHintMesh(newMode, newHintMesh, newScreenFilter, newZoom, true);
     }
@@ -2364,12 +2364,20 @@ public class HintManager implements ModeListener, MousePositionListener {
         }
         ScreenFilter screenFilter = pending.screenFilter();
         ZoomConfiguration zoom = currentMode.zoom();
+        List<Hint> shownHints = hintMesh == null ? List.of() : hintMesh.hints();
         HintMesh newHintMesh = buildHintMesh(hintMeshConfiguration,
                 zoom, pending.zoom(), screenFilter,
                 hintUiElements(hintMeshConfiguration), uiHintArea(hintMeshConfiguration),
-                uiElementQueryOrderPoint, screenManager.activeScreen());
-        if (hintMesh != null && !newHintMesh.hints().equals(hintMesh.hints()))
-            newHintMesh = newHintMesh.builder().selectedKeySequence(List.of()).build();
+                uiElementQueryOrderPoint, screenManager.activeScreen(),
+                firstScan ? List.of() : shownHints);
+        List<Key> selectedKeySequence =
+                hintMesh == null ? List.of() : hintMesh.selectedKeySequence();
+        boolean selectedKeySequenceKept = newHintMesh.hints().stream().anyMatch(hint ->
+                hint.startsWith(selectedKeySequence) && shownHints.contains(hint));
+        newHintMesh = newHintMesh.builder()
+                                 .selectedKeySequence(
+                                         selectedKeySequenceKept ? selectedKeySequence : List.of())
+                                 .build();
         activateHintMesh(currentMode, newHintMesh, hintMeshConfiguration, screenFilter,
                 currentZoom, false, true);
         overlay.runPendingHintMeshWork();
@@ -3623,7 +3631,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                                 currentMode.zoom(), currentZoom, screenFilter,
                                 hintUiElements(hintMeshConfiguration),
                                 uiHintArea(hintMeshConfiguration), uiElementQueryOrderPoint,
-                                screenManager.activeScreen()),
+                                screenManager.activeScreen(), List.of()),
                         screenFilter, currentZoom, true);
         if (!hintMeshShown)
             moveTargetToFollowedMatch(currentMode.target().follows());
@@ -4023,7 +4031,8 @@ public class HintManager implements ModeListener, MousePositionListener {
             ZoomConfiguration zoomConfiguration, Zoom zoom,
             ScreenFilter screenFilter,
             List<UiElement> uiElements, Rectangle uiArea, Point orderPoint,
-            Screen activeScreen) {
+            Screen activeScreen,
+            List<Hint> shownHints) {
         HintMeshBuilder hintMesh = new HintMeshBuilder();
         hintMesh.visible(hintMeshConfiguration.visible())
                 .excludeFromCapture(hintMeshConfiguration.excludeFromCapture())
@@ -4173,7 +4182,7 @@ public class HintManager implements ModeListener, MousePositionListener {
                     sortedUiElements(uiElements, type.order(), activeScreen.scale(),
                             type.type() == HintMeshTypeType.UI_OCR && orderCenter != null ?
                                     areaCenterPoint(orderCenter) : orderPoint),
-                    hints);
+                    shownHints, hints);
             hintMesh.hints(hints)
                     .prefixLength(-1)
                     .area(uiArea)
@@ -4448,18 +4457,46 @@ public class HintManager implements ModeListener, MousePositionListener {
 
     private void buildUiHints(HintMeshConfiguration hintMeshConfiguration,
                            ScreenFilter screenFilter,
-                           List<UiElement> uiElements, List<Hint> hints) {
+                           List<UiElement> uiElements, List<Hint> shownHints,
+                           List<Hint> hints) {
         List<Key> selectionKeys =
                 hintMeshConfiguration.keysByFilter().get(screenFilter).selectionKeys();
-        List<List<Key>> keySequences = keySequences(
-                labelStartKeys(hintMeshConfiguration, selectionKeys), selectionKeys,
-                uiElements.size(), hintMeshConfiguration.type().labelLength(),
+        List<Key> startKeys = labelStartKeys(hintMeshConfiguration, selectionKeys);
+        List<List<Key>> keySequences = keySequences(startKeys, selectionKeys, uiElements.size(),
+                hintMeshConfiguration.type().labelLength(),
                 hintMeshConfiguration.type().sameKeyLabelsFirst());
+        if (!startKeys.isEmpty())
+            keySequences = elementKeySequences(uiElements, keySequences, shownHints);
         for (int i = 0; i < uiElements.size(); i++) {
             UiElement element = uiElements.get(i);
             hints.add(new Hint(element.centerX(), element.centerY(),
                     -1, -1, keySequences.get(i), element.rectangle()));
         }
+    }
+
+    /** An element at the place of a shown hint keeps its label, if the new labels have it. */
+    private static List<List<Key>> elementKeySequences(List<UiElement> uiElements,
+                                                       List<List<Key>> keySequences,
+                                                       List<Hint> shownHints) {
+        Map<Rectangle, List<Key>> shownKeySequenceByElementRectangle = new HashMap<>();
+        for (Hint hint : shownHints)
+            shownKeySequenceByElementRectangle.put(hint.elementRectangle(), hint.keySequence());
+        Set<List<Key>> freeKeySequences = new LinkedHashSet<>(keySequences);
+        List<List<Key>> elementKeySequences = new ArrayList<>();
+        for (UiElement element : uiElements) {
+            List<Key> shownKeySequence =
+                    shownKeySequenceByElementRectangle.get(element.rectangle());
+            elementKeySequences.add(
+                    freeKeySequences.remove(shownKeySequence) ? shownKeySequence : null);
+        }
+        Set<List<Key>> shownKeySequences =
+                new HashSet<>(shownKeySequenceByElementRectangle.values());
+        Iterator<List<Key>> freeKeySequenceIterator = freeKeySequences.stream()
+                .sorted(Comparator.comparing(shownKeySequences::contains))
+                .iterator();
+        elementKeySequences.replaceAll(keySequence ->
+                keySequence != null ? keySequence : freeKeySequenceIterator.next());
+        return elementKeySequences;
     }
 
     private static List<List<Key>> keySequences(List<Key> startKeys, List<Key> keys,

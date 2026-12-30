@@ -128,12 +128,55 @@ class HintSelectionKeysTest {
                 "hint-mode.select=+selectionkey",
                 "hint-mode.scan=+f5 | +isscreensettled"));
         visionLines.addAll(List.of(lines));
+        return new MousemasterHarness(MousemasterHarness.configurationFile(visionLines),
+                eightWords());
+    }
+
+    private static List<TextBlock> eightWords() {
         List<TextBlock> blocks = new ArrayList<>();
         for (int row = 0; row < 2; row++)
             for (int column = 0; column < 4; column++)
                 blocks.add(MousemasterHarness.block(100 + column * 250, 100 + row * 100,
                         "word" + (row * 4 + column)));
-        return new MousemasterHarness(MousemasterHarness.configurationFile(visionLines), blocks);
+        return blocks;
+    }
+
+    /** Above the eight words, so first in the order of the elements. */
+    private static List<TextBlock> eightWordsAndANewWord() {
+        List<TextBlock> blocks = eightWords();
+        blocks.add(MousemasterHarness.block(100, 20, "new"));
+        return blocks;
+    }
+
+    @Test
+    void aLaterScanKeepsTheLabelOfEachWordThatStaysAtItsPlace() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c d e f g h i j");
+        harness.keys("u wait-500");
+        List<Hint> shownHints = harness.hintMesh().hints();
+        harness.setBlocks(eightWordsAndANewWord());
+        harness.keys("f5 wait-500");
+        List<Hint> hints = harness.hintMesh().hints();
+        assertEquals(9, hints.size());
+        for (Hint shownHint : shownHints)
+            assertTrue(hints.contains(shownHint), shownHint.toString());
+        assertTrue(hints.stream().noneMatch(hint -> !shownHints.contains(hint) &&
+                shownHints.stream().anyMatch(shownHint ->
+                        shownHint.keySequence().equals(hint.keySequence()))));
+    }
+
+    @Test
+    void theTypedKeyOfALabelStaysWhenALaterScanFindsANewWord() throws IOException {
+        MousemasterHarness harness = openOnWords("a b c", "hint-mode.overlay.label-length=equal",
+                "hint-mode.to.idle-mode=+selectionkey");
+        harness.keys("u wait-500");
+        Hint hint = harness.hintMesh().hints().get(5);
+        harness.keys(hint.keySequence().get(0).name() + " wait-100");
+        harness.setBlocks(eightWordsAndANewWord());
+        harness.keys("f5 wait-500");
+        assertEquals(List.of(hint.keySequence().get(0)), harness.hintMesh().selectedKeySequence());
+        harness.keys(hint.keySequence().get(1).name() + " wait-100");
+        assertEquals("idle-mode", harness.modeName());
+        assertEquals(new Point(hint.centerX(), hint.centerY()), harness.mouse());
     }
 
     @Test

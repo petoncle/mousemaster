@@ -220,6 +220,29 @@ class NeverclickTest {
         }
     }
 
+    /** Thirty words get labels of two keys. The new word shows near the center of the screen, where
+     *  the labels start. */
+    @Test
+    void aWordThatShowsBetweenTheTwoKeysOfALabelDoesNotChangeTheLabel() throws IOException {
+        List<TextBlock> blocks = new ArrayList<>();
+        for (int row = 0; row < 5; row++)
+            for (int column = 0; column < 6; column++)
+                blocks.add(MousemasterHarness.block(100 + column * 250, 100 + row * 100,
+                        "word" + (row * 6 + column)));
+        MousemasterHarness harness = new MousemasterHarness(
+                Path.of("configuration/neverclick.properties"), blocks);
+        harness.setTurnDuration(turnDurations.getFirst());
+        harness.keys(continuousClickToolHotkey + " wait-1000");
+        Hint hint = harness.hintMesh().hints().get(10);
+        harness.keys(hint.keySequence().get(0).name() + " wait-50");
+        List<TextBlock> blocksAndANewWord = new ArrayList<>(blocks);
+        blocksAndANewWord.add(MousemasterHarness.block(960, 620, "new"));
+        harness.setBlocks(blocksAndANewWord);
+        harness.keys("wait-600 " + hint.keySequence().get(1).name() + " wait-600");
+        Point hotspot = new Point(hint.centerX(), hint.centerY());
+        assertEquals(List.of(hotspot, hotspot), harness.leftButtonPoints());
+    }
+
     /** Whatever the delay of the hint key in the cycle of the scans, for a click and a move. */
     @Test
     void theContinuousClickToolNeitherCapturesNorEndsAScanDuringABurst() throws IOException {

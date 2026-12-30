@@ -1235,6 +1235,8 @@ text-mode.scan=+isscreensettled
 
 During a scan, `select`, `deselect` and `deselect-all` use the hints on the screen. They do nothing
 during the first scan of a mode, or a scan after a wheel event or a large change of the area.
+A later scan keeps the label of each element that is still at the same place, if the new labels
+have it. The typed selection keys stay if a hint that starts with them keeps its label.
 
 #### Element box
 
