@@ -28,7 +28,7 @@ Hold `?` in a tool to show this cheatsheet.
 
 ## Hints
 
-- `Backspace` clears the last letter, or exits the tool. `Esc` exits the tool.
+- `Backspace` clears the last letter, or exits the tool if there is no pick. `Esc` exits the tool.
 - `Enter` runs the mouse action on the picks, or again where it last ran.
 - `Shift+R` scans again.
 - Hint source: `;` a grid, `[` clairvoyance (the accessibility elements of the active window), `]` denser vision hints (`Shift+]` the densest), `\` the sticky spots. The same key again goes back to the vision hints, or for the grid, to the hints under it.
@@ -46,6 +46,7 @@ Hold `?` in a tool to show this cheatsheet.
 - `Ctrl+D` (or `'`): dual select. Two picks, then the mouse action runs.
 - `Ctrl+M` (or `Shift+'`): multi select. Any number of picks, then `Enter` runs the mouse action on each one in order. A drag drags them to the last pick.
 - `Ctrl+Z` undoes the last pick.
+- The same key ends the dual or multi select, but not while there are picks.
 
 A pick stays on screen, outlined, with a dashed line to the next one.
 

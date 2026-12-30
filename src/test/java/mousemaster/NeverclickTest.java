@@ -1,6 +1,7 @@
 package mousemaster;
 
 import mousemaster.hint.Hint;
+import mousemaster.indicator.IndicatorLayerConfiguration;
 import mousemaster.keyboard.Key;
 import mousemaster.macro.MacroMoveDestination;
 import mousemaster.macro.ResolvedKeyMacroMove;
@@ -17,12 +18,14 @@ import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NeverclickTest {
 
     private static final List<Duration> turnDurations =
             List.of(Duration.ofMillis(16), Duration.ofMillis(100));
+    private static final String leftClickToolHotkey = "+leftctrl enter -leftctrl wait-300";
 
     private static MousemasterHarness open() throws IOException {
         return new MousemasterHarness(Path.of("configuration/neverclick.properties"), List.of());
@@ -39,6 +42,13 @@ class NeverclickTest {
                 Path.of("configuration/neverclick.properties"), blocks);
         harness.setTurnDuration(turnDuration);
         return harness;
+    }
+
+    /** An empty text when the toast does not show. */
+    private static String toastText(MousemasterHarness harness) {
+        IndicatorLayerConfiguration layer =
+                harness.drawnIndicator().layerByName().get("toast-indicator");
+        return layer.enabled() ? layer.text() : "";
     }
 
     @Test
@@ -142,6 +152,28 @@ class NeverclickTest {
                     hotspots.get(2)), harness.leftButtonPoints(), turnDuration.toString());
             assertEquals("idle-mode", harness.modeName(), turnDuration.toString());
         }
+    }
+
+    @Test
+    void aPickKeepsTheDualSelectAndTheToolUntilCtrlZ() throws IOException {
+        Key dualVirtualKey = new Key("isdual", null, null);
+        MousemasterHarness harness = openOnWords(turnDurations.getFirst());
+        harness.keys(leftClickToolHotkey + " ' wait-100");
+        harness.keys(harness.hintMesh().hints().get(2).keySequence().getFirst().name() +
+                     " wait-200");
+        harness.keys("' wait-100");
+        assertTrue(harness.pressedKeys().contains(dualVirtualKey));
+        assertTrue(toastText(harness).contains(
+                "Dual Select Mode cannot be left while hints are selected."));
+        harness.keys("backspace wait-300");
+        assertEquals("hint-mode", harness.modeName());
+        assertTrue(toastText(harness).contains(
+                "Clear cannot exit the tool while hints are selected."));
+        harness.keys("+leftctrl z -leftctrl wait-100 ' wait-100");
+        assertFalse(harness.pressedKeys().contains(dualVirtualKey));
+        assertTrue(toastText(harness).contains("Dual Select Mode Disabled"));
+        harness.keys("backspace wait-300");
+        assertEquals("idle-mode", harness.modeName());
     }
 
     @Test
