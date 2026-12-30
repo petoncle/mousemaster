@@ -19,12 +19,12 @@
     the Qt frameworks:
     ./mvnw clean package
     ./mvnw -Pnative -Dagent package -DskipTests
-    ./macos/build-app.sh
+    ./src/main/release/macos/build-app.sh
     On Linux, the same two builds then the archive:
-    ./linux/build-archive.sh
+    ./src/main/release/linux/build-archive.sh
     The first build on a computer also builds Qt, and on macOS the Karabiner library. On Windows it
     needs Visual Studio with its C++ tools, and on macOS the Xcode command line tools, cmake and
-    ninja. The first lines of linux/qt/build.sh tell what it needs on Linux.
+    ninja. The first lines of src/main/qt/linux/build.sh tell what it needs on Linux.
     Outside a git checkout, add -Dmaven.gitcommitid.skip=true to both builds.
     -->
 
@@ -122,7 +122,7 @@
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
                         <configuration>
-                            <!-- The launcher runs the image, see windows/launcher/launcher.c. -->
+                            <!-- The launcher runs the image, see src/main/release/windows/launcher/launcher.c. -->
                             <sharedLibrary>true</sharedLibrary>
                             <!-- The profiles come from an instrumented build: a session of use,
                             and vision scans of the test screens. GraalVM builds for x86-64-v3 by
@@ -140,7 +140,7 @@
                                 <buildArg>-H:NativeLinkerOption=libcmt.lib</buildArg>
                                 <buildArg>-H:NativeLinkerOption=ucrt.lib</buildArg>
                                 <buildArg>-H:-UnlockExperimentalVMOptions</buildArg>
-                                <buildArg>--pgo=${project.basedir}/windows/pgo/session.iprof.gz,${project.basedir}/windows/pgo/vision.iprof.gz</buildArg>
+                                <buildArg>--pgo=${project.basedir}/src/main/pgo/session.iprof.gz,${project.basedir}/src/main/pgo/vision.iprof.gz</buildArg>
                             </buildArgs>
                         </configuration>
                     </plugin>
@@ -173,7 +173,7 @@
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
                         <dependencies>
-                            <!-- For windows/launcher/Packer.java. -->
+                            <!-- For src/main/release/windows/launcher/Packer.java. -->
                             <dependency>
                                 <groupId>org.tukaani</groupId>
                                 <artifactId>xz</artifactId>
@@ -194,7 +194,7 @@
                                         <argument>-ExecutionPolicy</argument>
                                         <argument>Bypass</argument>
                                         <argument>-File</argument>
-                                        <argument>${project.basedir}/windows/qt/copy-libraries.ps1</argument>
+                                        <argument>${project.basedir}/src/main/qt/windows/copy-libraries.ps1</argument>
                                     </arguments>
                                     <environmentVariables>
                                         <JAVA_HOME>${java.home}</JAVA_HOME>
@@ -227,7 +227,7 @@
                                         <argument>-H:NativeLinkerOption=ucrt.lib</argument>
                                         <argument>-H:-UnlockExperimentalVMOptions</argument>
                                         <argument>--initialize-at-build-time=mousemaster.Os</argument>
-                                        <argument>--pgo=${project.basedir}/windows/pgo/onnx-text-recognizer.iprof.gz</argument>
+                                        <argument>--pgo=${project.basedir}/src/main/pgo/onnx-text-recognizer.iprof.gz</argument>
                                         <argument>--add-modules</argument>
                                         <argument>jdk.incubator.vector</argument>
                                         <argument>--exclude-config</argument>
@@ -254,7 +254,7 @@
                                         <argument>-ExecutionPolicy</argument>
                                         <argument>Bypass</argument>
                                         <argument>-File</argument>
-                                        <argument>${project.basedir}/windows/versioninfo/compile.ps1</argument>
+                                        <argument>${project.basedir}/src/main/release/windows/versioninfo/compile.ps1</argument>
                                         <argument>-version</argument>
                                         <argument>${project.version}</argument>
                                         <argument>-outputFile</argument>
@@ -276,7 +276,7 @@
                                         <argument>-ExecutionPolicy</argument>
                                         <argument>Bypass</argument>
                                         <argument>-File</argument>
-                                        <argument>${project.basedir}/windows/launcher/build.ps1</argument>
+                                        <argument>${project.basedir}/src/main/release/windows/launcher/build.ps1</argument>
                                         <argument>-targetDirectory</argument>
                                         <argument>${project.build.directory}</argument>
                                         <argument>-imageName</argument>
@@ -328,7 +328,7 @@
                                 <configuration>
                                     <executable>bash</executable>
                                     <arguments>
-                                        <argument>${project.basedir}/linux/qt/copy-libraries.sh</argument>
+                                        <argument>${project.basedir}/src/main/qt/linux/copy-libraries.sh</argument>
                                     </arguments>
                                     <environmentVariables>
                                         <JAVA_HOME>${java.home}</JAVA_HOME>
@@ -369,7 +369,7 @@
                                         <argument>-march=x86-64-v3</argument>
                                         <argument>--link-at-build-time</argument>
                                         <argument>--initialize-at-build-time=mousemaster.Os</argument>
-                                        <argument>--pgo=${project.basedir}/windows/pgo/onnx-text-recognizer.iprof.gz</argument>
+                                        <argument>--pgo=${project.basedir}/src/main/pgo/onnx-text-recognizer.iprof.gz</argument>
                                         <argument>--add-modules</argument>
                                         <argument>jdk.incubator.vector</argument>
                                         <argument>--exclude-config</argument>
@@ -414,7 +414,7 @@
                                 <configuration>
                                     <executable>bash</executable>
                                     <arguments>
-                                        <argument>${project.basedir}/macos/qt/copy-libraries.sh</argument>
+                                        <argument>${project.basedir}/src/main/qt/macos/copy-libraries.sh</argument>
                                     </arguments>
                                     <environmentVariables>
                                         <JAVA_HOME>${java.home}</JAVA_HOME>
@@ -430,7 +430,7 @@
                                 <configuration>
                                     <executable>bash</executable>
                                     <arguments>
-                                        <argument>${project.basedir}/macos/driverkit/copy-library.sh</argument>
+                                        <argument>${project.basedir}/src/main/driverkit/copy-library.sh</argument>
                                         <argument>${os.arch}</argument>
                                     </arguments>
                                 </configuration>

@@ -34,7 +34,7 @@ build/
 
 notes.txt
 
-### Qt libraries, copied by windows/qt/copy-libraries.ps1 ###
+### Qt libraries, copied by src/main/qt/windows/copy-libraries.ps1 ###
 src/main/resources-windows/qt/
 
 ### Language pages rendered by CaptureCorpus ###

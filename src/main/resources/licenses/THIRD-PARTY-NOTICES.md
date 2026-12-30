@@ -48,13 +48,14 @@ pixels for cjk and korean. Its output layer keeps the characters of the .txt fil
 Its training continued on screen text.
 
 Qt and QtJambi are embedded unmodified, as one library with only the parts that mousemaster uses,
-which `windows/qt/build.ps1`, `macos/qt/build.sh` and `linux/qt/build.sh` build. Their source is
+which `src/main/qt/windows/build.ps1`, `src/main/qt/macos/build.sh` and
+`src/main/qt/linux/build.sh` build. Their source is
 available from https://code.qt.io/cgit/qt/qtbase.git and
 https://github.com/OmixVisualization/qtjambi. The library also has the code of SipHash, which is in
 the public domain (CC0-1.0). In mousemaster.exe, it is compiled with the Wintab headers of
 LCS/Telegraphics, which have no conditions.
 
-`macos/driverkit/build.sh` downloads the source of libdriverkit.dylib, changes it so that it
+`src/main/driverkit/build.sh` downloads the source of libdriverkit.dylib, changes it so that it
 prints no connection messages, applies each keyboard's function key map and swaps two keys of Apple's
 ISO keyboards, and builds it. The library also has code of
 https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice, which is in the public domain, and

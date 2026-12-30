@@ -1,6 +1,7 @@
 *.sh text eol=lf
 # WSL and the virtual machines read them from a Windows checkout.
-/linux/** text eol=lf
+/src/main/release/linux/** text eol=lf
+/src/test/desktop/linux/** text eol=lf
 # git apply and the macOS and Linux builds read them.
 /src/main/qt/* text eol=lf
-/macos/driverkit/* text eol=lf
+/src/main/driverkit/* text eol=lf

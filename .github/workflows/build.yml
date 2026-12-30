@@ -22,7 +22,7 @@ jobs:
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: '25'
-          # The release the profiles in windows/pgo were recorded with.
+          # The release the profiles in src/main/pgo were recorded with.
           version: '25.4'
           distribution: 'graalvm'
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -34,7 +34,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\mousemaster-qt
-          key: qt-${{ runner.os }}-${{ hashFiles('src/main/qt/**', 'windows/qt/**') }}
+          key: qt-${{ runner.os }}-${{ hashFiles('src/main/qt/*.txt', 'src/main/qt/*.patch', 'src/main/qt/windows/**') }}
       - name: Build jar
         run: mvnw clean package
         shell: cmd
@@ -98,7 +98,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/mousemaster-qt
-          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/main/qt/**', 'macos/qt/**') }}
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/main/qt/*.txt', 'src/main/qt/*.patch', 'src/main/qt/macos/**') }}
       - name: Install Ninja for the build of Qt
         run: brew install ninja
       # mvnw is committed without the executable bit, which only the Windows job can ignore.
@@ -113,7 +113,7 @@ jobs:
       # The native image needs the Qt frameworks, which the .app carries: on its own it cannot
       # even start.
       - name: Assemble the app bundle
-        run: ./macos/build-app.sh
+        run: ./src/main/release/macos/build-app.sh
       # ditto rather than zip: a framework is symlinks, an executable bit and a signature, none
       # of which survive being uploaded as a directory.
       - name: Zip the app bundle
@@ -153,7 +153,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/mousemaster-qt
-          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/main/qt/**', 'linux/qt/**') }}
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/main/qt/*.txt', 'src/main/qt/*.patch', 'src/main/qt/linux/**') }}
       - name: Install what the build of Qt needs
         run: |
           sudo apt-get update
@@ -167,7 +167,7 @@ jobs:
       - name: Build GraalVM native executable
         run: ./mvnw -Pnative -Dagent package -DskipTests
       - name: Pack the archive
-        run: ./linux/build-archive.sh
+        run: ./src/main/release/linux/build-archive.sh
       - name: Upload the archive
         uses: actions/upload-artifact@v4
         with:
