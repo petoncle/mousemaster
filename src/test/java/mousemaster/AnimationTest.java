@@ -39,6 +39,7 @@ import mousemaster.screen.ScreenManager;
 import mousemaster.style.Color;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
@@ -250,6 +251,30 @@ class AnimationTest {
         tick(0.1);
         tick(0);
         assertFalse(drawnIndicator.excludeFromCapture());
+    }
+
+    /** A capture costs frames of the animation. */
+    @Test
+    void aScanCapturesTheScreenAfterTheAnimationOfTheIndicator() throws IOException {
+        MousemasterHarness harness = new MousemasterHarness(
+                MousemasterHarness.configurationFile(List.of(
+                        "idle-mode.to.ui-hint-mode=+u",
+                        "ui-hint-mode.overlay.type=ui-vision",
+                        "ui-hint-mode.overlay.selection-keys=a b c",
+                        "ui-hint-mode.scan=+s",
+                        "burst-animation.duration-millis=500",
+                        "ui-hint-mode.start.burst-animation=+x",
+                        "ui-hint-mode.indicator.enabled=true",
+                        "ui-hint-mode.indicator.size=10 | _{burstanimation} -> 0% 10; 100% 40")),
+                List.of(MousemasterHarness.block(100, 100, "word")));
+        harness.keys("u wait-500 x wait-50 s wait-350");
+        int captureCount = harness.asynchronousCaptureCount() + harness.synchronousCaptureCount();
+        harness.keys("wait-50");
+        assertEquals(captureCount,
+                harness.asynchronousCaptureCount() + harness.synchronousCaptureCount());
+        harness.keys("wait-300");
+        assertTrue(harness.asynchronousCaptureCount() + harness.synchronousCaptureCount() >
+                   captureCount);
     }
 
     @Test

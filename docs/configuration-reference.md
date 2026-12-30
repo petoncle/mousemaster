@@ -1206,8 +1206,9 @@ They then run in order. If the scan finds nothing, the key presses are dropped. 
 A UI hint overlay scans its area when its mode starts, unless the mode before it scanned the same
 elements. A change of the screen does not start a new scan: the `scan` command does. A `ui-vision`
 or `ui-ocr` scan can start less than 500 ms after a key or a click that the app gets. It then
-waits until its area is still, at most 500 ms: the scan shows the key. It also waits for the end of
-an animation that the indicator shows, as a click burst. A modifier key alone does not make it wait.
+waits until its area is still, at most 500 ms: the scan shows the key. Ctrl, Shift, Alt or Win
+alone do not make it wait. It always waits for the end of an animation that the indicator shows, as
+a click burst.
 These [built-in virtual keys](combo-reference.md#built-in-virtual-keys) tell the state of the scan:
 
 | Key | Pressed when |

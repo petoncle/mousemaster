@@ -2287,6 +2287,8 @@ public class HintManager implements ModeListener, MousePositionListener {
                 return;
         }
         if (pendingUiHintQuery.turnsBeforeStart() > 0) {
+            if (indicatorManager.finiteAnimationShowing())
+                return;
             int turnsBeforeStart = pendingUiHintQuery.turnsBeforeStart() - 1;
             pendingUiHintQuery = new PendingUiHintQuery(turnsBeforeStart > 0 ? null :
                     startUiElementQuery(pendingUiHintQuery.hintMeshConfiguration().type()),
