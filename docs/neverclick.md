@@ -32,6 +32,7 @@ Hold `?` in a tool to show this cheatsheet.
 - `Enter` runs the mouse action on the picks, or again where it last ran.
 - `Shift+R` scans again.
 - Hold `Space` to see under the hints: only the outlines of the elements stay.
+- `Ctrl+F` freezes the hints: they no longer follow the screen, until the next `Ctrl+F`.
 - Hint source: `;` a grid, `[` clairvoyance (the accessibility elements of the active window), `]` denser vision hints (`Shift+]` the densest), `\` the sticky spots. The same key again goes back to the vision hints, or for the grid, to the hints under it.
 - Field of vision: `F1` the active window, `F2` the monitor of the pointer, `F3` every monitor, `Tab` window or all, `Shift+F` the next one. It is kept for the next activations.
 

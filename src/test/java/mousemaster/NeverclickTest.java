@@ -156,6 +156,25 @@ class NeverclickTest {
         }
     }
 
+    /** Print Screen goes to the app: the hints of the Left Click Tool scan again after it. */
+    @Test
+    void frozenHintsDoNotFollowTheScreen() throws IOException {
+        for (boolean frozen : List.of(false, true)) {
+            MousemasterHarness harness = openOnWords(turnDurations.getFirst());
+            harness.keys(leftClickToolHotkey);
+            if (frozen) {
+                harness.keys("+leftctrl f -leftctrl wait-100");
+                assertTrue(toastText(harness).contains("Hints Frozen"));
+            }
+            harness.keys("wait-1000");
+            harness.setBlocks(IntStream.range(0, 4).mapToObj(column ->
+                    MousemasterHarness.block(100 + column * 250, 400, "other" + column))
+                                      .toList());
+            harness.keys("printscreen wait-700");
+            assertEquals(frozen ? 8 : 4, harness.hintMesh().hints().size(), "frozen " + frozen);
+        }
+    }
+
     @Test
     void spaceHidesTheLabelsAndThePicksAndKeepsTheOutlines() throws IOException {
         MousemasterHarness harness = openOnWords(turnDurations.getFirst());
