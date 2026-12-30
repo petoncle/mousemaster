@@ -2,7 +2,11 @@ package mousemaster.platform.linux;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
+import io.qt.core.QPoint;
+import io.qt.core.QRect;
+import io.qt.core.Qt;
 import io.qt.gui.QImage;
+import io.qt.gui.QPainter;
 import mousemaster.platform.linux.WaylandConnection.EventListener;
 import mousemaster.qt.WindowSurface;
 import mousemaster.screen.LogicalRectangle;
@@ -90,7 +94,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
     private final int viewporter;
     private final int layerShell;
     private final int outputManager;
-    /** Without it, our windows show without their fades. */
+    /** Without it, each window applies its opacity to its pixels. */
     private final int alphaModifierManager;
     private final int popupShell;
     private final boolean menusCoverLayerSurfaces;
@@ -692,6 +696,9 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         private final List<Buffer> buffers = new ArrayList<>();
         private Screen screen;
         private double opacity = 1;
+        private QImage image;
+        /** The image with the opacity, when the compositor cannot apply the opacity. */
+        private QImage fadedImage;
         private Buffer lastBuffer;
         private LayerSurface layerSurface;
         private int surface;
@@ -718,6 +725,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
         @Override
         public void draw(QImage image, List<Rectangle> changedRectangles) {
+            this.image = image;
             connection.dispatchEvents();
             Rectangle screenRectangle = screen.rectangle();
             Rectangle imageRectangle =
@@ -737,13 +745,46 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                 buffer.staleRectangles.add(imageRectangle);
                 buffers.add(buffer);
             }
-            buffer.image.copy(image, buffer.staleRectangles);
+            buffer.image.copy(imageWithOpacity(buffer.staleRectangles), buffer.staleRectangles);
             buffer.staleRectangles.clear();
             lastBuffer = buffer;
             if (hidden)
                 show();
             else
                 attachLastBuffer(drawnRectangles);
+        }
+
+        private QImage imageWithOpacity(List<Rectangle> rectangles) {
+            if (alphaModifierManager != WaylandConnection.noObject || opacity == 1) {
+                disposeFadedImage();
+                return image;
+            }
+            if (fadedImage == null || fadedImage.width() != image.width() ||
+                fadedImage.height() != image.height()) {
+                disposeFadedImage();
+                fadedImage = new QImage(image.width(), image.height(), image.format());
+            }
+            QPainter painter = new QPainter(fadedImage);
+            for (Rectangle rectangle : rectangles) {
+                QRect rect = new QRect(rectangle.x(), rectangle.y(), rectangle.width(),
+                        rectangle.height());
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);
+                painter.setOpacity(1);
+                painter.fillRect(rect, Qt.GlobalColor.transparent);
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);
+                painter.setOpacity(opacity);
+                painter.drawImage(new QPoint(rectangle.x(), rectangle.y()), image, rect);
+            }
+            painter.end();
+            painter.dispose();
+            return fadedImage;
+        }
+
+        private void disposeFadedImage() {
+            if (fadedImage == null)
+                return;
+            fadedImage.dispose();
+            fadedImage = null;
         }
 
         /** A surface has a whole number of points. */
@@ -814,17 +855,25 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
 
         @Override
         public void setOpacity(double opacity) {
+            double oldOpacity = this.opacity;
             this.opacity = opacity;
-            if (layerSurface == null || alphaModifierManager == WaylandConnection.noObject)
+            if (layerSurface == null)
                 return;
-            connection.request(alphaModifier, setMultiplierRequest,
-                    (int) Math.round(opacity * fullOpacity));
-            connection.request(surface, commitRequest);
+            if (alphaModifierManager != WaylandConnection.noObject) {
+                connection.request(alphaModifier, setMultiplierRequest,
+                        (int) Math.round(opacity * fullOpacity));
+                connection.request(surface, commitRequest);
+            }
+            else if (opacity != oldOpacity)
+                draw(image, List.of(new Rectangle(0, 0, screen.rectangle().width(),
+                        screen.rectangle().height())));
         }
 
         @Override
         public void hide() {
             closedSubsurfaces.remove(this);
+            image = null;
+            disposeFadedImage();
             if (layerSurface == null)
                 return;
             if (alphaModifierManager != WaylandConnection.noObject)

@@ -2,7 +2,13 @@ import glob
 import os
 import time
 from desktop import expect, here, sway_message_program_by_desktop, wlr_randr_desktops
-from labels import label_problems, move_mouse_out_of_the_boxes, take_label_screenshot
+from labels import (
+    bytes_per_pixel,
+    label_box_color,
+    label_problems,
+    move_mouse_out_of_the_boxes,
+    take_label_screenshot,
+)
 
 probe_arguments = ["squares"]
 min_color_difference = 60
@@ -385,6 +391,34 @@ def check_labels_are_centered_in_their_boxes(desktop):
             expect_labels_in_their_boxes(desktop, 1.5)
         finally:
             set_screen(desktop, scale_back_command)
+    finally:
+        desktop.open_probe(*probe_arguments)
+
+
+def check_the_overlay_fades_in(desktop):
+    # The probe without squares has one color. The corner of the box of the first cell has no
+    # letter: the box covers the middle half of the cell, in a grid of 6 by 5.
+    desktop.open_probe()
+    try:
+        # A desktop can fade in the probe that just opened.
+        width, pixels = desktop.take_still_screenshot()
+        height = len(pixels) // (bytes_per_pixel * width)
+        start = bytes_per_pixel * ((height // 5 // 4 + 4) * width + width // 6 // 4 + 4)
+        background = pixels[start : start + bytes_per_pixel]
+        desktop.tap("f3")
+        end = time.monotonic() + 5
+        while (
+            color := desktop.take_screenshot()[1][start : start + bytes_per_pixel]
+        ) == background:
+            expect(time.monotonic() < end, "the overlay does not show")
+        desktop.tap("esc")
+        expect(
+            color != label_box_color
+            and all(min(old, new) <= value <= max(old, new)
+                    for old, new, value in zip(background, label_box_color, color)),
+            f"the box shows first with {color.hex()}, not between {background.hex()} and "
+            f"{label_box_color.hex()}",
+        )
     finally:
         desktop.open_probe(*probe_arguments)
 

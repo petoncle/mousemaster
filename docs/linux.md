@@ -46,7 +46,6 @@ Some features need help from the desktop, so they work only on some desktops:
 - Without a hardware cursor, each screen capture shows the cursor, and a scan can read the text
   under the cursor wrongly. This happens on Sway with `WLR_NO_HARDWARE_CURSORS=1`, on Hyprland with
   `cursor:no_hardware_cursors`, and on COSMIC without a graphics card.
-- niri and Wayfire show the windows of mousemaster without their fades.
 - scroll 1.12 can stop when a screen goes away while mousemaster runs.
 - On scroll, a zoom covers only a part of the screen after the scale of its screen changes.
 - The hints are a little blurred on GNOME at a scale that is not whole, such as 150%: GNOME draws
