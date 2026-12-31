@@ -173,8 +173,6 @@ See the [configuration reference](docs/configuration-reference.md) for all setti
 
 ## Contributing
 
-Contributions to mousemaster are welcome! 
-
-- **Share a configuration**: If you have ideas for a new or improved configuration that you would like to share, open an issue or join the [Discord](https://discord.gg/GSB6MaKb2R).
+Contributions to mousemaster are welcome! To share a new or improved configuration, open an issue or join the [Discord](https://discord.gg/GSB6MaKb2R).
 
 If you enjoy mousemaster, consider making a [donation](https://ko-fi.com/petoncle) or stop by the Discord to show your support!
