@@ -151,19 +151,19 @@ See the [configuration reference](docs/configuration-reference.md) for all setti
 - **[Position history](docs/configuration-reference.md#position-history)** saves places to return to, for each app or each key.
 - **[Zoom](docs/configuration-reference.md#zoom-properties)** helps you reach small targets.
 
-### Text on the screen
-
-- **[Vim mode](docs/vim-mode.md)** finds, selects, copies and clicks any text on the screen, with vim keys.
-- **[OCR](docs/configuration-reference.md#ocr-ui-hints)** reads the text of any app, so that you can label it and search it.
-- **[Patterns](docs/configuration-reference.md#patterns)** find plain text, word starts or regular expressions.
-- **[Text ranges](docs/configuration-reference.md#the-range)** select words, lines, rectangles or the text inside brackets, quotes and tags.
-
 ### Keys and commands
 
 - **[Combos](docs/combo-reference.md)** bind commands to keys, chords, sequences, taps and holds.
 - **[Modes](docs/configuration-reference.md#modes)** give each set of keys its own overlay, indicators and zoom.
 - **[Conditions](docs/configuration-reference.md#mode-property-mutation)** change settings by app, screen, held key or [state](docs/combo-reference.md#built-in-virtual-keys), such as a move that fails.
 - **[Indicators](docs/configuration-reference.md#indicator-properties)** show the mode, the typed keys or the matches, with [animations](docs/configuration-reference.md#animations).
+
+### Text on the screen
+
+- **[Vim mode](docs/vim-mode.md)** finds, selects, copies and clicks any text on the screen, with vim keys.
+- **[OCR](docs/configuration-reference.md#ocr-ui-hints)** reads the text of any app, so that you can label it and search it.
+- **[Patterns](docs/configuration-reference.md#patterns)** find plain text, word starts or regular expressions.
+- **[Text ranges](docs/configuration-reference.md#the-range)** select words, lines, rectangles or the text inside brackets, quotes and tags.
 
 ### Macros and recordings
 
