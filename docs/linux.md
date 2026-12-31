@@ -52,7 +52,6 @@ Some features need help from the desktop, so they work only on some desktops:
   and on GNOME without the extension: GNOME draws X11 apps at a whole scale and shrinks them. On
   Wayfire, the same happens on a screen whose size divided by its scale is not whole, such as
   1280x1024 at 150%.
-- On Wayfire, the hints do not show again after a screen turns off and on.
 - `swaylock` and `i3lock` do not tell that the screen is locked. Leave the modes that use letters
   before you lock the screen.
 - The keys for emojis, dictation and the assistant do not work while mousemaster runs.

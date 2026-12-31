@@ -266,7 +266,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
                 closedSubsurfaces.stream().filter(subsurface -> screenByOutput.containsValue(
                         subsurface.screen)).toList();
         returningSubsurfaces.forEach(closedSubsurfaces::remove);
-        returningSubsurfaces.forEach(Subsurface::show);
+        returningSubsurfaces.forEach(Subsurface::drawAgain);
     }
 
     @Override
@@ -614,7 +614,7 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         void close() {
             closed = true;
             List<Subsurface> visibleSubsurfaces = List.copyOf(subsurfaces);
-            visibleSubsurfaces.forEach(Subsurface::hide);
+            visibleSubsurfaces.forEach(Subsurface::destroySurface);
             closedSubsurfaces.addAll(visibleSubsurfaces);
         }
 
@@ -829,6 +829,15 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
         public void draw(QImage image, List<Rectangle> changedRectangles) {
             this.image = image;
             connection.dispatchEvents();
+            drawImage(changedRectangles);
+        }
+
+        /** Shows the image again when its screen is back, with the opacity of now. */
+        private void drawAgain() {
+            drawImage(List.of());
+        }
+
+        private void drawImage(List<Rectangle> changedRectangles) {
             Rectangle screenRectangle = screen.rectangle();
             Rectangle imageRectangle =
                     new Rectangle(0, 0, screenRectangle.width(), screenRectangle.height());
@@ -976,6 +985,11 @@ final class WaylandWindowSystem implements LinuxWindowSystem {
             closedSubsurfaces.remove(this);
             image = null;
             disposeFadedImage();
+            destroySurface();
+        }
+
+        /** Keeps the image, to show it again when the screen is back. */
+        private void destroySurface() {
             if (coveringSurface == null)
                 return;
             if (alphaModifierManager != WaylandConnection.noObject)
