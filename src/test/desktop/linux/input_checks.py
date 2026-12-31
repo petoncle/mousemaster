@@ -392,11 +392,10 @@ def second_screen(desktop):
 
 
 # Without the minimum distance to the edge, the last pixel of Sway, KDE, labwc, River and Wayfire is
-# on the second screen at these scales. Hyprland and scroll make the size of a screen in points
-# whole.
+# on the second screen at these scales. Hyprland makes the size of a screen in points whole. scroll
+# stops when the second screen goes away after these changes.
 first_screen_scale_by_desktop = {
-    **{name: 1.3 for name in sway_message_program_by_desktop},
-    "scroll": 1.6,
+    **{name: 1.3 for name in sway_message_program_by_desktop if name != "scroll"},
     "kde": 2,
     "hyprland": 1.6,
     **{name: 1.3 for name in wlr_randr_desktops},
