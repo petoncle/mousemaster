@@ -331,47 +331,41 @@ class KeyAliasCharacterTest {
         assertEquals(List.of(), ranCommands);
     }
 
-    /**
-     * On fr-azerty, AltGr types € with e on Windows and with $ on macOS. AltGr and a type no key
-     * of the alias.
-     */
+    /** On fr-azerty, AltGr types € with e. AltGr and a type no key of the alias. */
     @Test
     void aPressedPreconditionDoesNotHoldTheAltgrThatTypesTheKey() {
         load(FR_AZERTY, "key-alias.selectionkey=a €",
                 "idle-mode.press.left=_{rightalt} +selectionkey",
                 "idle-mode.press.middle=^{rightalt} +selectionkey");
-        String euroKeyName = Os.macos ? "$" : "e";
         press("rightalt");
-        press(euroKeyName);
-        release(euroKeyName);
+        press("e");
+        release("e");
         assertEquals(PRESS, ranCommands);
         ranCommands.clear();
         press("a");
         assertEquals(List.of(new Command.PressLeft()), ranCommands);
     }
 
-    /** On fr-azerty, AltGr types € with e on Windows and with $ on macOS. */
+    /** On fr-azerty, AltGr types € with e. */
     @Test
     void theReleaseOfACharacterDoesNotHoldTheAltgrThatTypedIt() {
         load(FR_AZERTY, "idle-mode.press.left=_{rightalt} +€ -€",
                 "idle-mode.press.middle=^{rightalt} +€ -€");
-        String euroKeyName = Os.macos ? "$" : "e";
         press("rightalt");
-        press(euroKeyName);
-        release(euroKeyName);
+        press("e");
+        release("e");
         assertEquals(PRESS, ranCommands);
     }
 
-    /** On fr-azerty, AltGr types € with e on Windows and with $ on macOS. */
+    /** On fr-azerty, AltGr types € with e. */
     @Test
     void aWaitBeforeACharacterDoesNotHoldTheAltgrThatTypesIt() {
         load(FR_AZERTY, "idle-mode.press.left=_{rightalt} wait-100 +€",
                 "idle-mode.press.middle=^{rightalt} wait-100 +€");
-        String euroKeyName = Os.macos ? "$" : "e";
         press("rightalt");
         tick(200);
         ranCommands.clear();
-        press(euroKeyName);
+        press("e");
         assertEquals(PRESS, ranCommands);
     }
 
