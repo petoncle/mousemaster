@@ -71,14 +71,19 @@ def activate(app):
     )
     menu_area.add_controller(menu_click)
     # The menu shows at the end of the frame that draws it, a moment after it maps.
-    menu_drawn = []
-    menu_area.set_draw_func(lambda *_: menu_drawn.append(True))
+    menu_drawn = False
+
+    def draw_menu(*_):
+        nonlocal menu_drawn
+        menu_drawn = True
 
     def menu_frame_painted(_):
+        nonlocal menu_drawn
         if menu_drawn:
-            menu_drawn.clear()
+            menu_drawn = False
             write("menu", True)
 
+    menu_area.set_draw_func(draw_menu)
     menu.connect(
         "realize", lambda _: menu.get_frame_clock().connect("after-paint", menu_frame_painted)
     )
