@@ -23,6 +23,8 @@ that the style also sets.
 
 ## Hint grid
 
+https://github.com/user-attachments/assets/8c3d6c52-e81b-4ad5-a36b-c8f036d950c8
+
 ### [rainbow-grid](../configuration/overlay-styles/hint-grid/rainbow-grid.properties)
 
 ![rainbow-grid](assets/overlay-styles/rainbow-grid.webp)
@@ -136,6 +138,8 @@ that the style also sets.
 ![crosses](assets/overlay-styles/crosses.webp)
 
 ## UI hints
+
+https://github.com/user-attachments/assets/2ce13ff4-7a32-4abe-9599-45eb021e2ea6
 
 ### [rainbow](../configuration/overlay-styles/ui-hints/rainbow.properties)
 
@@ -302,6 +306,8 @@ that the style also sets.
 ![synthwave](assets/overlay-styles/synthwave.webp)
 
 ## Recursive hint grid
+
+https://github.com/user-attachments/assets/08dd3c6a-939f-4204-98a8-0f02233e4991
 
 ### [cross-dots](../configuration/overlay-styles/recursive-hint-grid/cross-dots.properties)
 

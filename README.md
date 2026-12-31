@@ -23,7 +23,6 @@
 
 <p align="center">
 <a href="#demo">Demo</a> •
-<a href="#overlay-styling">Overlay styling</a> •
 <a href="#windows">Install on Windows</a> •
 <a href="#macos">Install on macOS</a> •
 <a href="#linux">Install on Linux</a> •
@@ -47,22 +46,6 @@ https://github.com/user-attachments/assets/9140b3be-6109-4a90-a842-0a22c7e0e562
 
 ### Recursive grid
 https://github.com/user-attachments/assets/1ab2164b-e41f-418a-a5b5-46a5f51f0806
-
-## Overlay styling
-
-Here are a few examples of overlay styles. Each color, font, box, border, glow and shadow is a
-property (see [Hint appearance](docs/configuration-reference.md#hint-appearance)).
-
-To use one of these styles, find it in [Overlay styles](docs/overlay-styles.md).
-
-### Hint grid
-https://github.com/user-attachments/assets/8c3d6c52-e81b-4ad5-a36b-c8f036d950c8
-
-### UI hints
-https://github.com/user-attachments/assets/2ce13ff4-7a32-4abe-9599-45eb021e2ea6
-
-### Recursive hint grid
-https://github.com/user-attachments/assets/08dd3c6a-939f-4204-98a8-0f02233e4991
 
 ## Installation
 
@@ -164,6 +147,7 @@ See the [configuration reference](docs/configuration-reference.md) for all setti
 - **[Mouse commands](docs/configuration-reference.md#mouse-commands)** move, click, drag and scroll, smoothly or in steps.
 - **[Grids](docs/configuration-reference.md#overlay-types)** cover the screen. Type a label to jump to a cell, or narrow the grid key by key.
 - **[UI hints](docs/configuration-reference.md#ui-hints)** label buttons, links and other controls.
+- **[Overlay styles](docs/overlay-styles.md)** set each color, font, box, border, glow and shadow of the hints.
 - **[Position history](docs/configuration-reference.md#position-history)** saves places to return to, for each app or each key.
 - **[Zoom](docs/configuration-reference.md#zoom-properties)** helps you reach small targets.
 
