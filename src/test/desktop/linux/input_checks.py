@@ -347,8 +347,9 @@ second_screen_command_by_desktop = {
 
 
 def second_screen_size(desktop):
-    # 1280 / 1.5 is no whole number. GNOME and Hyprland refuse a scale that gives such a size.
-    return (1440, 900) if desktop.name in ("gnome", "hyprland") else (1280, 1024)
+    # 1280 / 1.5 is no whole number. GNOME and Hyprland refuse a scale that gives such a size, and
+    # Wayfire drops the fraction.
+    return (1440, 900) if desktop.name in ("gnome", "hyprland", "wayfire") else (1280, 1024)
 
 
 def desktop_has_the_second_screen(desktop):
