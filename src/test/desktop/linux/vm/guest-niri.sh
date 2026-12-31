@@ -11,7 +11,6 @@ input {
             options "grp:menu_toggle"
         }
     }
-    mouse { }
 }
 hotkey-overlay {
     skip-at-startup

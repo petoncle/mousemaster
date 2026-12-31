@@ -88,6 +88,11 @@ def check_the_wheel_turns_the_right_way(desktop):
     expect(not problems, "; ".join(problems))
 
 
+# The setting of a person reverses each mouse, ours too. The other devices refuse it.
+x11_natural_scrolling_command = (
+    "for device in $(xinput list --id-only); do "
+    "xinput set-prop $device 'libinput Natural Scrolling Enabled' {} 2> /dev/null; done; true"
+)
 labwc_natural_scrolling_command = (
     "echo '<labwc_config><libinput><device category=\"default\"><naturalScroll>{}"
     "</naturalScroll></device></libinput></labwc_config>' > ~/.config/labwc/rc.xml; "
@@ -119,10 +124,7 @@ natural_scrolling_commands_by_desktop = {
         "gsettings set org.gnome.desktop.peripherals.mouse natural-scroll true",
         "gsettings set org.gnome.desktop.peripherals.mouse natural-scroll false",
     ),
-    "x11": (
-        "xinput set-prop pointer:mousemaster 'libinput Natural Scrolling Enabled' 1",
-        "xinput set-prop pointer:mousemaster 'libinput Natural Scrolling Enabled' 0",
-    ),
+    "x11": (x11_natural_scrolling_command.format(1), x11_natural_scrolling_command.format(0)),
     "hyprland": (
         "hyprctl eval 'hl.config({ input = { natural_scroll = true } })'",
         "hyprctl eval 'hl.config({ input = { natural_scroll = false } })'",
@@ -143,10 +145,6 @@ natural_scrolling_commands_by_desktop = {
         cosmic_natural_scrolling_command.format("true"),
         cosmic_natural_scrolling_command.format("false"),
     ),
-    "niri": (
-        "sed -i 's/^    mouse {.*/    mouse { natural-scroll; }/' ~/.config/niri/config.kdl",
-        "sed -i 's/^    mouse {.*/    mouse { }/' ~/.config/niri/config.kdl",
-    ),
     "mango": (
         mango_natural_scrolling_command.format(1),
         mango_natural_scrolling_command.format(0),
@@ -162,10 +160,29 @@ natural_scrolling_commands_by_desktop = {
 }
 
 
+def physical_notch_scrolls_down(desktop):
+    since = desktop.now()
+
+    def app_gets_a_notch():
+        for down in True, False:
+            desktop.qmp(
+                "input-send-event",
+                events=[{"type": "btn", "data": {"down": down, "button": "wheel-down"}}],
+            )
+        return desktop.events("scroll", since)
+
+    # On X11, the app gets no event for the first notch.
+    desktop.wait_until("the app gets a notch", app_gets_a_notch)
+    return float(desktop.events("scroll", since)[-1][1]) > 0
+
+
 def check_natural_scrolling_does_not_reverse_the_wheel_commands(desktop):
     command, back_command = natural_scrolling_commands_by_desktop[desktop.name]
     desktop.run_in_session(command)
     try:
+        desktop.wait_until(
+            "the desktop reverses the wheel", lambda: not physical_notch_scrolls_down(desktop), 20
+        )
         # We read the setting a moment after the desktop.
         desktop.wait_until(
             "the wheel commands turn the right way",
@@ -175,12 +192,11 @@ def check_natural_scrolling_does_not_reverse_the_wheel_commands(desktop):
     finally:
         desktop.run_in_session(back_command)
         desktop.wait_until(
-            "the wheel commands turn the right way again",
-            lambda: not wheel_direction_problems(desktop),
-            20,
+            "the desktop turns the wheel back", lambda: physical_notch_scrolls_down(desktop), 20
         )
 
 
+# niri runs in cage in the test machine: its setting does not reverse the wheel of the mouse.
 check_natural_scrolling_does_not_reverse_the_wheel_commands.desktops = list(
     natural_scrolling_commands_by_desktop
 )
