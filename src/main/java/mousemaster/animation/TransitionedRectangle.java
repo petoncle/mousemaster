@@ -35,8 +35,8 @@ public record TransitionedRectangle(TransitionedValue left, TransitionedValue to
         return edges().stream().anyMatch(TransitionedValue::transitioning);
     }
 
-    public void settle() {
-        edges().forEach(TransitionedValue::settle);
+    public void finish() {
+        edges().forEach(TransitionedValue::finish);
     }
 
     private List<TransitionedValue> edges() {

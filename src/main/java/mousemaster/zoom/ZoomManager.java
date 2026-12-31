@@ -90,7 +90,7 @@ public class ZoomManager implements ModeListener, MousePositionListener {
             centerY.jumpTo(endCenterPoint.y());
         }
         if (!transitioning()) {
-            settle();
+            finishAnimation();
             return;
         }
         animating = true;
@@ -124,7 +124,7 @@ public class ZoomManager implements ModeListener, MousePositionListener {
         centerY.follow(endCenterPoint.y());
         overlay.setZoom(zoom());
         if (!transitioning())
-            settle();
+            finishAnimation();
     }
 
     private void followCenter() {
@@ -147,7 +147,7 @@ public class ZoomManager implements ModeListener, MousePositionListener {
     }
 
     /** The image has arrived, so the mesh hidden for the move can come back over it. */
-    private void settle() {
+    private void finishAnimation() {
         animating = false;
         zoomShown = !endIsNoZoom;
         Zoom zoom = zoom();

@@ -40,7 +40,8 @@ public class TransitionedValue {
         this.end = end;
     }
 
-    public void settle() {
+    /** Ends the transitions at the end value. */
+    public void finish() {
         runningTransitions.clear();
     }
 

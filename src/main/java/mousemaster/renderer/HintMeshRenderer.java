@@ -157,7 +157,7 @@ public final class HintMeshRenderer {
      *  Its rectangles are in window pixels, and its enclosing ink in window points. */
     private static final class BorderMorph {
         private HintPaintLayer layer;
-        private List<Rectangle> targets; // Each layer box's target rect, to settle to on interruption.
+        private List<Rectangle> targets; // Each layer box's target rect, to finish at on interruption.
         private List<Rectangle> enclosingInk;
         private List<TransitionedRectangle> transitionedBoxes = List.of(); // One per layer box.
         private Map<List<Key>, TransitionedRectangle> transitionedBoxByKeySequence = Map.of();
@@ -970,14 +970,14 @@ public final class HintMeshRenderer {
             }
             if (!interruptedContainers.isEmpty())
                 interruptedContainers.getLast().setCrop(null);
-            // Settle the border morph to its target too, so the boxes start the reversal from where
+            // Finish the border morph at its target too, so the boxes start the reversal from where
             // the crop does.
             BorderMorph morph = borderMorphByWindow.get(window);
             if (morph != null && morph.layer != null && morph.targets != null)
                 for (int i = 0; i < morph.layer.boxes.size(); i++)
                     morph.layer.boxes.get(i).setPixelRectangle(morph.targets.get(i));
             if (morph != null)
-                morph.transitionedBoxByKeySequence.values().forEach(TransitionedRectangle::settle);
+                morph.transitionedBoxByKeySequence.values().forEach(TransitionedRectangle::finish);
         }
         List<HintContainer> oldContainers = containers(window);
         HintContainer oldContainer = oldContainers.isEmpty() ? null : oldContainers.getFirst();
