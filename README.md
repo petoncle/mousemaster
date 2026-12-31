@@ -91,45 +91,26 @@ https://github.com/user-attachments/assets/08dd3c6a-939f-4204-98a8-0f02233e4991
 macOS support is new and testers are wanted: if you try it, please report what does and does not
 work in an [issue](https://github.com/petoncle/mousemaster/issues).
 
-The setup below is more involved than it should be. mousemaster is not signed or notarized, which
-needs an Apple developer account I do not have, so macOS treats the app as unidentified and it
-has to be allowed by hand.
+The [macOS page](docs/macos.md) tells what each permission is for, and how to run a copy that you
+downloaded in a browser.
 
-mousemaster reads the keyboard through the Karabiner virtual HID device, so that driver and a few
-permissions are needed. The driver needs macOS 13 or later.
-
-1. Install [Karabiner-Elements](https://karabiner-elements.pqrs.org), which installs the virtual HID
-   device, and allow its system extension when macOS asks.
-2. Download **mousemaster-macos-arm64.zip** (Apple processor) or **mousemaster-macos-x86_64.zip**
-   (Intel processor), and unzip it into **/Applications**. These commands choose the right one:
+1. Install [Karabiner-Elements](https://karabiner-elements.pqrs.org) (macOS 13 or later), and allow
+   its system extension when macOS asks.
+2. Download the app for your processor and unzip it into **/Applications**:
    ```
    curl -L -o mousemaster-macos.zip https://github.com/petoncle/mousemaster/releases/latest/download/mousemaster-macos-$(uname -m).zip
    unzip mousemaster-macos.zip -d /Applications
    ```
-   Downloading it in a browser instead marks the app as quarantined, and macOS refuses to start a
-   quarantined app that is not notarized. Clear it before the first run:
-   ```
-   xattr -dr com.apple.quarantine /Applications/mousemaster.app
-   ```
-   Or let macOS refuse it once, then allow it under **System Settings > Privacy & Security >
-   Security**, where an **Open Anyway** button appears for it.
 3. In the [Release page](https://github.com/petoncle/mousemaster/releases/latest), choose and
    download one of the configuration files listed above, place it in **/Applications** next to
    **mousemaster.app**, and rename it to **mousemaster.properties**.
-4. Run it from a terminal, as root, which the virtual HID device requires. The configuration is
-   read from the working directory, so start it from where you put it:
+4. Run it in a terminal, as root:
    ```
    cd /Applications && sudo mousemaster.app/Contents/MacOS/mousemaster
    ```
-5. Grant the permissions macOS asks for, under **System Settings > Privacy & Security**. They are
-   granted to the terminal you run mousemaster from rather than to mousemaster itself, so they
-   survive replacing mousemaster.app with a new build. Quit and reopen that terminal after
-   granting, then run mousemaster again.
-   - **Input Monitoring**, to read the keys you press. Always needed.
-   - **Accessibility**, only for UI hints (`overlay.type=ui-accessibility`) and for the keys
-     that other apps send, like a software KVM or a remote desktop.
-   - **Screen Recording** for zoom, vision hints (`ui-vision`), text recognition (`ui-ocr`)
-     and commands that measure scrolling from screen captures.
+5. Under **System Settings > Privacy & Security**, give the terminal **Input Monitoring**. The
+   features that the [macOS page](docs/macos.md#permissions) lists also need **Accessibility** or
+   **Screen Recording**. Quit and reopen the terminal, then run step 4 again.
 
 ### Linux
 
