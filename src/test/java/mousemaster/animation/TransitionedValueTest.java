@@ -45,6 +45,16 @@ class TransitionedValueTest {
     }
 
     @Test
+    void aStoppedValueStaysWhereItIs() {
+        TransitionedValue value = new TransitionedValue(0);
+        value.transitionTo(linear, 10);
+        value.update(0.05);
+        value.stop();
+        assertEquals(5, value.value(), 1e-9);
+        assertFalse(value.transitioning());
+    }
+
+    @Test
     void aDisabledTransitionJumps() {
         TransitionedValue value = new TransitionedValue(0);
         value.transitionTo(smoothstep, 10);

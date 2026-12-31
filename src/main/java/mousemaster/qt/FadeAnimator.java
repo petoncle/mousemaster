@@ -52,6 +52,8 @@ public class FadeAnimator {
     }
 
     private void fadeTo(double endOpacity, Transition fade) {
+        // A new fade replaces the running one: it starts from the opacity that shows.
+        opacity.stop();
         opacity.transitionTo(fade, endOpacity);
         applyOpacity.accept(opacity.value());
         if (!opacity.transitioning())

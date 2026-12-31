@@ -27,12 +27,14 @@ import java.io.StringReader;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** A grid with the default fade fades out when it hides with an animation, and is gone at once
- *  when it hides without one. */
+ *  when it hides without one. A grid that shows during the fade-out of another one shows within its
+ *  own fade. */
 class HintMeshHideTest {
 
     private static final Screen screen = new Screen(new Rectangle(0, 0, 1920, 1080), 96, 1);
@@ -62,7 +64,7 @@ class HintMeshHideTest {
         assumeTrue(qtAvailable, "Qt natives are unavailable here");
         hintMeshRenderer = new HintMeshRenderer(OffScreenWindow::new, null, () -> {
         });
-        hintMeshRenderer.setHintMesh(grid(), zoom, true, Set.of(screen));
+        hintMeshRenderer.setHintMesh(grid(""), zoom, true, Set.of(screen));
         for (int frame = 0; frame < 10 || hintMeshRenderer.buildPending() ||
                                 hintMeshRenderer.transitionAnimating(); frame++) {
             QGuiApplication.processEvents();
@@ -79,13 +81,21 @@ class HintMeshHideTest {
             window.dispose();
     }
 
-    private static HintMesh grid() throws IOException {
+    private void runFrames(double seconds) {
+        for (int frame = 0; frame < Math.round(seconds / Mousemaster.FRAME_INTERVAL); frame++) {
+            QGuiApplication.processEvents();
+            hintMeshRenderer.update(Mousemaster.FRAME_INTERVAL);
+            hintMeshRenderer.runPendingWork();
+        }
+    }
+
+    private static HintMesh grid(String properties) throws IOException {
         Configuration configuration = ConfigurationParser.parse(
                 PropertiesReader.readPropertiesFile(new BufferedReader(new StringReader("""
                         idle-mode.to.hint-mode=+u
                         hint-mode.to.idle-mode=+esc
                         hint-mode.overlay.selection-keys=a b c d
-                        """))),
+                        """ + properties))),
                 KeyboardLayout.keyboardLayoutByShortName.get("uk-qwerty"));
         List<Hint> hints = List.of("a", "b", "c", "d").stream().map(keyName -> {
             int index = "abcd".indexOf(keyName);
@@ -111,5 +121,18 @@ class HintMeshHideTest {
     void aHideWithoutAnAnimationRemovesTheGridAtOnce() {
         hintMeshRenderer.hideHintMesh(false);
         assertFalse(hintMeshRenderer.showing());
+    }
+
+    @Test
+    void aGridThatShowsDuringAFadeOutShowsWithinItsOwnFade() throws IOException {
+        hintMeshRenderer.setHintMesh(grid("hint-mode.overlay.fade-duration-millis=10000\n"), zoom,
+                true, Set.of(screen));
+        hintMeshRenderer.hideHintMesh(true);
+        runFrames(2);
+        // The default fade lasts 100 ms.
+        hintMeshRenderer.setHintMesh(grid(""), zoom, true, Set.of(screen));
+        runFrames(0.2);
+        for (TransparentWindow window : hintMeshRenderer.windows())
+            assertEquals(1, window.windowOpacity());
     }
 }

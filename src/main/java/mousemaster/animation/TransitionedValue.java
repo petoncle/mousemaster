@@ -20,6 +20,8 @@ public class TransitionedValue {
         this.end = end;
     }
 
+    /** The running transitions go on, and this one adds its change to them: an interrupted move
+     *  keeps its speed. */
     public void transitionTo(Transition transition, double end) {
         if (!transition.enabled() || transition.duration().isZero()) {
             jumpTo(end);
@@ -42,6 +44,12 @@ public class TransitionedValue {
 
     /** Ends the transitions at the end value. */
     public void finish() {
+        runningTransitions.clear();
+    }
+
+    /** Ends the transitions at the current value. */
+    public void stop() {
+        end = value();
         runningTransitions.clear();
     }
 
