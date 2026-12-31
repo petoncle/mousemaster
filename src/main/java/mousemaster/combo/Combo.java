@@ -345,9 +345,9 @@ public record Combo(String label, ComboPrecondition precondition, ComboSequence 
         Set<Key> pressedKeys = new HashSet<>(preconditionPressedKeySet);
         for (ResolvedKeyComboMove move : matchedKeyMoves) {
             if (move.isPress())
-                pressedKeys.add(move.key());
+                pressedKeys.add(move.eventKey());
             else
-                pressedKeys.remove(move.key());
+                pressedKeys.remove(move.eventKey());
         }
         return pressedKeys;
     }

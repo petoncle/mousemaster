@@ -861,7 +861,7 @@ public class KeyboardManager implements ClipboardListener {
             Set<Key> pressedKeysInCompletedCombo = new HashSet<>();
             for (ResolvedKeyComboMove move : match.matchedKeyMoves()) {
                 if (move.isPress())
-                    pressedKeysInCompletedCombo.add(move.key());
+                    pressedKeysInCompletedCombo.add(move.eventKey());
             }
             // Absorbed pressed keys (e.g. +d in {+a -a +b -b +{d}}) are also
             // part of the completed combo and should not be regurgitated.

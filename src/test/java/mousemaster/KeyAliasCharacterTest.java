@@ -331,6 +331,50 @@ class KeyAliasCharacterTest {
         assertEquals(List.of(), ranCommands);
     }
 
+    /**
+     * On fr-azerty, AltGr types € with e on Windows and with $ on macOS. AltGr and a type no key
+     * of the alias.
+     */
+    @Test
+    void aPressedPreconditionDoesNotHoldTheAltgrThatTypesTheKey() {
+        load(FR_AZERTY, "key-alias.selectionkey=a €",
+                "idle-mode.press.left=_{rightalt} +selectionkey",
+                "idle-mode.press.middle=^{rightalt} +selectionkey");
+        String euroKeyName = Os.macos ? "$" : "e";
+        press("rightalt");
+        press(euroKeyName);
+        release(euroKeyName);
+        assertEquals(PRESS, ranCommands);
+        ranCommands.clear();
+        press("a");
+        assertEquals(List.of(new Command.PressLeft()), ranCommands);
+    }
+
+    /** On fr-azerty, AltGr types € with e on Windows and with $ on macOS. */
+    @Test
+    void theReleaseOfACharacterDoesNotHoldTheAltgrThatTypedIt() {
+        load(FR_AZERTY, "idle-mode.press.left=_{rightalt} +€ -€",
+                "idle-mode.press.middle=^{rightalt} +€ -€");
+        String euroKeyName = Os.macos ? "$" : "e";
+        press("rightalt");
+        press(euroKeyName);
+        release(euroKeyName);
+        assertEquals(PRESS, ranCommands);
+    }
+
+    /** On fr-azerty, AltGr types € with e on Windows and with $ on macOS. */
+    @Test
+    void aWaitBeforeACharacterDoesNotHoldTheAltgrThatTypesIt() {
+        load(FR_AZERTY, "idle-mode.press.left=_{rightalt} wait-100 +€",
+                "idle-mode.press.middle=^{rightalt} wait-100 +€");
+        String euroKeyName = Os.macos ? "$" : "e";
+        press("rightalt");
+        tick(200);
+        ranCommands.clear();
+        press(euroKeyName);
+        assertEquals(PRESS, ranCommands);
+    }
+
     @Test
     void anUnpressedPreconditionDoesNotExcludeTheReleasedCharacter() {
         load(US_QWERTY, "idle-mode.press.middle=^{questionmark} +b");

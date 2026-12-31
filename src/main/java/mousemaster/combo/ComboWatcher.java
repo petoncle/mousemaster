@@ -796,7 +796,7 @@ public class ComboWatcher {
                     comboWaitingForLastMoveToComplete.comboAndCommands.commands.stream()
                                                                                .anyMatch(
                                                                                        Command.StopCombos.class::isInstance))
-                    comboPreparationBreakerKey = waitingMatch.lastMatchedKeyMove().key();
+                    comboPreparationBreakerKey = waitingMatch.lastMatchedKeyMove().eventKey();
                 addCurrentlyPressedCompletedComboKeys(combo, currentlyPressedComboKeys,
                         comboWaitingForLastMoveToComplete.comboAndCommands.match);
                 // We tell KeyboardManager that a combo was completed,
@@ -1384,8 +1384,13 @@ public class ComboWatcher {
                         continue;
                     }
                 }
+                // A Shift or AltGr key that types the key of a matched move does not count as
+                // pressed. This check runs before the match, so it cannot know the matched moves.
+                // It skips each key that can type a key of the sequence. After the match,
+                // comboPreconditionSatisfied checks that key.
                 if (combo.precondition().keyPrecondition().unpressedKeySet().stream()
-                        .anyMatch(key -> isPressedOrModifiedTyped(key, currentlyPressedKeys))) {
+                        .anyMatch(key -> !combo.sequence().modifierKeys().contains(key) &&
+                                         isPressedOrModifiedTyped(key, currentlyPressedKeys))) {
                     if (leadingWaitBeginTimeByCombo.remove(combo) != null)
                         logger.debug("Removing leading wait (unpressed precondition unsatisfied): " + combo.label());
                     continue;
@@ -1990,6 +1995,7 @@ public class ComboWatcher {
             trailingWait = trailingWaitMoveSet.waitMove();
         boolean modeSwitchCombo = combo.sequence().isPressOf(BuiltInVirtualKey.IS_ENTERING_MODE) ||
                                   combo.sequence().isPressOf(BuiltInVirtualKey.IS_LEAVING_MODE);
+        Set<Key> typingModifierKeys = typingModifierKeys(matchedKeyMoves);
         List<PressedKeyGroup> groups = precondition.groups();
         if (groups.isEmpty())
             groups = List.of(new PressedKeyGroup(List.of()));
@@ -2015,21 +2021,23 @@ public class ComboWatcher {
                     candidatePressedPreconditionKeys.remove(completedKey);
             }
             // A pressed virtual key is not a key the user is pressing, and a pressed modifier
-            // key types a key of the sequence, so they count only where the precondition names
-            // them.
+            // key can type a key of the sequence, so they count as pressed only if the
+            // precondition lists them. A modifier key that types the key of a matched move never
+            // counts as pressed.
             candidatePressedPreconditionKeys.removeIf(
-                    candidateKey -> (virtualKeys.contains(candidateKey) ||
+                    candidateKey -> typingModifierKeys.contains(candidateKey) ||
+                                    (virtualKeys.contains(candidateKey) ||
                                      combo.sequence().modifierKeys().contains(candidateKey)) &&
                                     !allGroupKeys.contains(candidateKey));
             // Reverse-apply matched key moves: remove pressed keys, add released keys.
             for (int i = matchedKeyMoves.size() - 1; i >= 0; i--) {
                 ResolvedKeyComboMove move = matchedKeyMoves.get(i);
                 if (move.isPress())
-                    candidatePressedPreconditionKeys.remove(move.key());
-                else if (allGroupKeys.contains(move.key()))
+                    candidatePressedPreconditionKeys.remove(move.eventKey());
+                else if (allGroupKeys.contains(move.eventKey()))
                     // Only add back keys that are precondition keys to avoid polluting
                     // candidates with non-precondition keys.
-                    candidatePressedPreconditionKeys.add(move.key());
+                    candidatePressedPreconditionKeys.add(move.eventKey());
             }
             // Remove keys that could match press moves (required or optional)
             // in the combo's sequence. These keys are "explained" by the combo
@@ -2097,17 +2105,15 @@ public class ComboWatcher {
         return false;
     }
 
-    /** The pressed modifier keys that typed a key of the sequence: a shift for +. on fr-azerty. */
-    private Set<Key> typingModifierKeys(ComboSequence sequence) {
-        if (modifiedTypedKeyByModifiedKey.isEmpty() || sequence.modifierKeys().isEmpty())
-            return Set.of();
-        Set<Key> sequenceKeys = sequence.allKeys();
+    /**
+     * The modifier keys that type the keys of the matched moves: leftshift and rightshift for the
+     * period of +. on fr-azerty.
+     */
+    private Set<Key> typingModifierKeys(List<ResolvedKeyComboMove> matchedKeyMoves) {
         Set<Key> modifierKeys = new HashSet<>();
-        for (Key typedKey : modifiedTypedKeyByModifiedKey.values()) {
-            if (!sequenceKeys.contains(typedKey))
-                continue;
+        for (ResolvedKeyComboMove matchedKeyMove : matchedKeyMoves) {
             ModifiedKeyPress modifiedKeyPress =
-                    activeKeyboardLayout.modifiedKeyPressFromTypedKey(typedKey);
+                    activeKeyboardLayout.modifiedKeyPressFromTypedKey(matchedKeyMove.moveKey());
             if (modifiedKeyPress != null)
                 modifiedKeyPress.modifierKeySets().forEach(modifierKeys::addAll);
         }
@@ -2117,7 +2123,7 @@ public class ComboWatcher {
     private boolean comboUnpressedPreconditionSatisfied(Combo combo,
                                                         Set<Key> currentlyPressedComboKeys,
                                                         List<ResolvedKeyComboMove> matchedKeyMoves) {
-        Set<Key> typingModifierKeys = typingModifierKeys(combo.sequence());
+        Set<Key> typingModifierKeys = typingModifierKeys(matchedKeyMoves);
         for (Key unpressedPreconditionKey : combo.precondition()
                                                  .keyPrecondition()
                                                  .unpressedKeySet()) {

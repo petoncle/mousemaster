@@ -125,7 +125,7 @@ public class ComboPreparationTest {
                 .match(parseCombo("+a", Map.of()));
         assertTrue(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
         assertTrue(match.matchedKeyMoves().getFirst().isPress());
     }
 
@@ -164,7 +164,7 @@ public class ComboPreparationTest {
         assertTrue(match.hasMatch());
         assertFalse(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
     }
 
     @Test
@@ -174,7 +174,7 @@ public class ComboPreparationTest {
         assertTrue(match.hasMatch());
         assertFalse(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
     }
 
     // 4. Suffix matching
@@ -631,7 +631,7 @@ public class ComboPreparationTest {
         assertTrue(match.hasMatch());
         assertFalse(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
         assertEquals(0, match.matchedMoveSetCount());
     }
 
@@ -682,7 +682,7 @@ public class ComboPreparationTest {
         assertTrue(match.hasMatch());
         assertFalse(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(c, match.matchedKeyMoves().getFirst().key());
+        assertEquals(c, match.matchedKeyMoves().getFirst().eventKey());
     }
 
     @Test
@@ -695,8 +695,8 @@ public class ComboPreparationTest {
         assertTrue(match.hasMatch());
         assertFalse(match.complete());
         assertEquals(2, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().get(0).key());
-        assertEquals(a, match.matchedKeyMoves().get(1).key());
+        assertEquals(a, match.matchedKeyMoves().get(0).eventKey());
+        assertEquals(a, match.matchedKeyMoves().get(1).eventKey());
     }
 
     // --- Leading/trailing ignored keys ---
@@ -709,7 +709,7 @@ public class ComboPreparationTest {
                 .match(parseCombo("{+a #{x}}", Map.of()));
         assertTrue(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
     }
 
     @Test
@@ -751,7 +751,7 @@ public class ComboPreparationTest {
         assertTrue(match.hasMatch());
         assertFalse(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
     }
 
     // --- Tap move tests ---
@@ -765,8 +765,8 @@ public class ComboPreparationTest {
         assertEquals(2, match.matchedKeyMoves().size());
         assertTrue(match.matchedKeyMoves().get(0).isPress());
         assertTrue(match.matchedKeyMoves().get(1).isRelease());
-        assertEquals(a, match.matchedKeyMoves().get(0).key());
-        assertEquals(a, match.matchedKeyMoves().get(1).key());
+        assertEquals(a, match.matchedKeyMoves().get(0).eventKey());
+        assertEquals(a, match.matchedKeyMoves().get(1).eventKey());
     }
 
     @Test
@@ -787,7 +787,7 @@ public class ComboPreparationTest {
         assertFalse(match.complete());
         assertEquals(1, match.matchedKeyMoves().size());
         assertTrue(match.matchedKeyMoves().getFirst().isPress());
-        assertEquals(a, match.matchedKeyMoves().getFirst().key());
+        assertEquals(a, match.matchedKeyMoves().getFirst().eventKey());
     }
 
     @Test
@@ -928,7 +928,7 @@ public class ComboPreparationTest {
         ComboSequenceMatch match = prep("-a +b +d")
                 .match(combo);
         for (var m : match.matchedKeyMoves()) {
-            assertNotEquals(d, m.key());
+            assertNotEquals(d, m.eventKey());
         }
     }
 

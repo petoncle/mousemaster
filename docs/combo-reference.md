@@ -429,6 +429,9 @@ Requires **at least one** of the optional moves to match. Used with expanded ali
 
 Preconditions filter when a combo can match based on the current state of held keys or the active application. They appear before the move sequence.
 
+A Shift or AltGr key that types a key of the combo does not count as pressed. On `fr-azerty`,
+Shift and `;` type `.`, so `^{leftshift} +.` completes with them, and `_{leftshift} +.` does not.
+
 ### Unpressed precondition: `^{keys}`
 
 All listed keys must **not** be pressed.
@@ -438,9 +441,6 @@ All listed keys must **not** be pressed.
 ^{rightalt leftalt} +up      both rightalt and leftalt must be unpressed
 ^{directionkey} +left        no key from directionkey alias may be pressed
 ```
-
-A Shift or AltGr key that types a key of the combo does not count as pressed. On `fr-azerty`,
-Shift and `;` type `.`, so `^{leftshift} +.` completes with them.
 
 ### Pressed precondition: `_{keys}`
 

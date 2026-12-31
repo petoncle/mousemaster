@@ -543,9 +543,9 @@ public record ComboPreparation(List<KeyEvent> events) {
             !keyMoveSet.canAbsorbEvents()) {
             KeyComboMove move = required.getFirst();
             KeyEvent event = events.get(eventBeginIndex);
-            Key matchedKey = pressOrReleaseMoveMatchedKey(move, event, aliasBindings,
+            Key moveKey = pressOrReleaseMoveMatchedKey(move, event, aliasBindings,
                     negatedBindings);
-            if (matchedKey == null)
+            if (moveKey == null)
                 return false;
             if (eventBeginIndex > regionBeginIndex) {
                 KeyEvent previousEvent = events.get(eventBeginIndex - 1);
@@ -553,8 +553,8 @@ public record ComboPreparation(List<KeyEvent> events) {
                 if (!previousMove.duration().satisfied(previousEvent.time(), event.time()))
                     return false;
             }
-            bindAlias(move, matchedKey, aliasBindings, negatedBindings);
-            matchedKeyMoves.add(resolvedPressOrReleaseMove(move, event.key()));
+            bindAlias(move, moveKey, aliasBindings, negatedBindings);
+            matchedKeyMoves.add(resolvedPressOrReleaseMove(move, event.key(), moveKey));
             return true;
         }
 
@@ -624,13 +624,13 @@ public record ComboPreparation(List<KeyEvent> events) {
             Map<String, Key> aliasBindings, Map<String, Key> negatedBindings,
             Map<String, List<Key>> expandedAliasBindings) {
         int[] moveStates = new int[allMoves.size()];
-        Key[] matchedKeys = new Key[allMoves.size()];
+        Key[] moveEventKeys = new Key[allMoves.size()];
         ResolvedKeyComboMove[] assignedMoves = new ResolvedKeyComboMove[eventCount];
         boolean[] eventIsIgnored = new boolean[eventCount];
         Map<String, Key> savedAlias = new HashMap<>(aliasBindings);
         Map<String, Key> savedNegated = new HashMap<>(negatedBindings);
         if (assignEventsWithIgnoredKeys(eventBeginIndex, 0, eventCount, allMoves,
-                requiredMoveCount, moveStates, matchedKeys, assignedMoves, eventIsIgnored,
+                requiredMoveCount, moveStates, moveEventKeys, assignedMoves, eventIsIgnored,
                 null,
                 regionBeginIndex, previousMatchedKeyMoves,
                 aliasBindings, negatedBindings, expandedAliasBindings,
@@ -640,7 +640,7 @@ public record ComboPreparation(List<KeyEvent> events) {
                 matchedKeyMoves.add(m);
             // Collect expandedFromAlias bindings.
             collectExpandedFromAliasBindings(allMoves, moveStates,
-                    matchedKeys, assignedMoves, eventCount,
+                    moveEventKeys, assignedMoves, eventCount,
                     expandedAliasBindings, true);
             return true;
         }
@@ -673,12 +673,12 @@ public record ComboPreparation(List<KeyEvent> events) {
         List<KeyComboMove> allMoves = new ArrayList<>(required);
         allMoves.addAll(optional);
         int[] moveStates = new int[allMoves.size()];
-        Key[] matchedKeys = new Key[allMoves.size()];
+        Key[] moveEventKeys = new Key[allMoves.size()];
         ResolvedKeyComboMove[] assignedMovesForEvents = new ResolvedKeyComboMove[eventCount];
         boolean[] eventIsIgnored = new boolean[eventCount];
         ComboMove.WaitComboMove wm = keyMoveSet.waitMove();
         if (assignEventsWithIgnoredKeys(eventBeginIndex, 0, eventCount, allMoves,
-                minimumRequiredCount, moveStates, matchedKeys,
+                minimumRequiredCount, moveStates, moveEventKeys,
                 assignedMovesForEvents, eventIsIgnored,
                 wm,
                 regionBeginIndex, previousMatchedKeyMoves,
@@ -701,7 +701,7 @@ public record ComboPreparation(List<KeyEvent> events) {
             }
             // Collect expandedFromAlias bindings.
             collectExpandedFromAliasBindings(allMoves, moveStates,
-                    matchedKeys, assignedMovesForEvents, eventCount,
+                    moveEventKeys, assignedMovesForEvents, eventCount,
                     expandedAliasBindings, false);
             // Collect matched key moves (non-ignored events).
             for (int i = 0; i < eventCount; i++) {
@@ -736,7 +736,7 @@ public record ComboPreparation(List<KeyEvent> events) {
     private boolean assignEventsWithIgnoredKeys(
             int eventBeginIndex, int eventOffset, int eventCount,
             List<KeyComboMove> allMoves, int requiredCount,
-            int[] moveStates, Key[] matchedKeys,
+            int[] moveStates, Key[] moveEventKeys,
             ResolvedKeyComboMove[] assignedMoves,
             boolean[] eventIsIgnored,
             WaitComboMove waitMove,
@@ -802,18 +802,19 @@ public record ComboPreparation(List<KeyEvent> events) {
             KeyComboMove move = allMoves.get(moveIndex);
             if (move instanceof TapComboMove tap) {
                 // Try matching as tap press.
-                Key tapMatchedKey = moveStates[moveIndex] == UNUSED && event.isPress() ?
+                Key moveKey = moveStates[moveIndex] == UNUSED && event.isPress() ?
                         tapMatchedKey(tap, event, aliasBindings) : null;
-                if (tapMatchedKey != null) {
+                if (moveKey != null) {
                     moveStates[moveIndex] = PRESS_MATCHED;
-                    matchedKeys[moveIndex] = event.key();
+                    moveEventKeys[moveIndex] = event.key();
                     eventIsIgnored[eventOffset] = false;
                     Map<String, Key> savedAliasBindings = new HashMap<>(aliasBindings);
                     Map<String, Key> savedNegatedBindings = new HashMap<>(negatedBindings);
-                    bindAlias(tap, tapMatchedKey, aliasBindings, negatedBindings);
-                    assignedMoves[eventOffset] = resolvedTapPress(tap, event.key());
+                    bindAlias(tap, moveKey, aliasBindings, negatedBindings);
+                    assignedMoves[eventOffset] = new ResolvedPressComboMove(event.key(),
+                            moveKey, true, tap.duration());
                     if (assignEventsWithIgnoredKeys(eventBeginIndex, eventOffset + 1,
-                            eventCount, allMoves, requiredCount, moveStates, matchedKeys,
+                            eventCount, allMoves, requiredCount, moveStates, moveEventKeys,
                             assignedMoves, eventIsIgnored, waitMove,
                             regionBeginIndex,
                             previousMatchedKeyMoves, aliasBindings, negatedBindings,
@@ -821,7 +822,7 @@ public record ComboPreparation(List<KeyEvent> events) {
                             allowLeadingIgnored, allowTrailingIgnored, allowDanglingTaps))
                         return true;
                     moveStates[moveIndex] = UNUSED;
-                    matchedKeys[moveIndex] = null;
+                    moveEventKeys[moveIndex] = null;
                     aliasBindings.clear();
                     aliasBindings.putAll(savedAliasBindings);
                     negatedBindings.clear();
@@ -829,12 +830,13 @@ public record ComboPreparation(List<KeyEvent> events) {
                 }
                 // Try matching as tap release.
                 if (moveStates[moveIndex] == PRESS_MATCHED && event.isRelease()
-                        && event.key().equals(matchedKeys[moveIndex])) {
+                        && event.key().equals(moveEventKeys[moveIndex])) {
                     moveStates[moveIndex] = FULLY_MATCHED;
                     eventIsIgnored[eventOffset] = false;
-                    assignedMoves[eventOffset] = resolvedTapRelease(tap, event.key());
+                    assignedMoves[eventOffset] = new ResolvedReleaseComboMove(event.key(),
+                            tapMatchedKey(tap, event, aliasBindings), tap.duration());
                     if (assignEventsWithIgnoredKeys(eventBeginIndex, eventOffset + 1,
-                            eventCount, allMoves, requiredCount, moveStates, matchedKeys,
+                            eventCount, allMoves, requiredCount, moveStates, moveEventKeys,
                             assignedMoves, eventIsIgnored, waitMove,
                             regionBeginIndex,
                             previousMatchedKeyMoves, aliasBindings, negatedBindings,
@@ -846,18 +848,19 @@ public record ComboPreparation(List<KeyEvent> events) {
             }
             else {
                 if (moveStates[moveIndex] != UNUSED) continue;
-                Key matchedKey = pressOrReleaseMoveMatchedKey(move, event, aliasBindings,
+                Key moveKey = pressOrReleaseMoveMatchedKey(move, event, aliasBindings,
                         negatedBindings);
-                if (matchedKey != null) {
+                if (moveKey != null) {
                     moveStates[moveIndex] = FULLY_MATCHED;
-                    matchedKeys[moveIndex] = event.key();
+                    moveEventKeys[moveIndex] = event.key();
                     eventIsIgnored[eventOffset] = false;
                     Map<String, Key> savedAliasBindings = new HashMap<>(aliasBindings);
                     Map<String, Key> savedNegatedBindings = new HashMap<>(negatedBindings);
-                    bindAlias(move, matchedKey, aliasBindings, negatedBindings);
-                    assignedMoves[eventOffset] = resolvedPressOrReleaseMove(move, event.key());
+                    bindAlias(move, moveKey, aliasBindings, negatedBindings);
+                    assignedMoves[eventOffset] =
+                            resolvedPressOrReleaseMove(move, event.key(), moveKey);
                     if (assignEventsWithIgnoredKeys(eventBeginIndex, eventOffset + 1,
-                            eventCount, allMoves, requiredCount, moveStates, matchedKeys,
+                            eventCount, allMoves, requiredCount, moveStates, moveEventKeys,
                             assignedMoves, eventIsIgnored, waitMove,
                             regionBeginIndex,
                             previousMatchedKeyMoves, aliasBindings, negatedBindings,
@@ -865,7 +868,7 @@ public record ComboPreparation(List<KeyEvent> events) {
                             allowLeadingIgnored, allowTrailingIgnored, allowDanglingTaps))
                         return true;
                     moveStates[moveIndex] = UNUSED;
-                    matchedKeys[moveIndex] = null;
+                    moveEventKeys[moveIndex] = null;
                     aliasBindings.clear();
                     aliasBindings.putAll(savedAliasBindings);
                     negatedBindings.clear();
@@ -879,7 +882,7 @@ public record ComboPreparation(List<KeyEvent> events) {
             eventIsIgnored[eventOffset] = true;
             assignedMoves[eventOffset] = null;
             if (assignEventsWithIgnoredKeys(eventBeginIndex, eventOffset + 1,
-                    eventCount, allMoves, requiredCount, moveStates, matchedKeys,
+                    eventCount, allMoves, requiredCount, moveStates, moveEventKeys,
                     assignedMoves, eventIsIgnored, waitMove,
                     regionBeginIndex,
                     previousMatchedKeyMoves, aliasBindings, negatedBindings,
@@ -955,13 +958,13 @@ public record ComboPreparation(List<KeyEvent> events) {
             Map<String, Key> negatedBindings,
             Map<String, List<Key>> expandedAliasBindings) {
         int[] moveStates = new int[moves.size()];
-        Key[] matchedKeys = new Key[moves.size()];
+        Key[] moveEventKeys = new Key[moves.size()];
         ResolvedKeyComboMove[] assignedMoves = new ResolvedKeyComboMove[eventCount];
         boolean[] eventIsIgnored = new boolean[eventCount];
         Map<String, Key> savedAliasBindings = new HashMap<>(aliasBindings);
         Map<String, Key> savedNegatedBindings = new HashMap<>(negatedBindings);
         if (assignEventsWithIgnoredKeys(eventBeginIndex, 0, eventCount, moves,
-                moves.size(), moveStates, matchedKeys, assignedMoves, eventIsIgnored,
+                moves.size(), moveStates, moveEventKeys, assignedMoves, eventIsIgnored,
                 null,
                 regionBeginIndex, previousMatchedKeyMoves,
                 aliasBindings, negatedBindings, expandedAliasBindings,
@@ -970,7 +973,7 @@ public record ComboPreparation(List<KeyEvent> events) {
             Collections.addAll(matchedKeyMoves, assignedMoves);
             // Collect expandedFromAlias bindings.
             collectExpandedFromAliasBindings(moves, moveStates,
-                    matchedKeys, assignedMoves, eventCount,
+                    moveEventKeys, assignedMoves, eventCount,
                     expandedAliasBindings, false);
             return true;
         }
@@ -1049,7 +1052,7 @@ public record ComboPreparation(List<KeyEvent> events) {
     }
 
     private static void collectExpandedFromAliasBindings(
-            List<KeyComboMove> moves, int[] moveStates, Key[] matchedKeys,
+            List<KeyComboMove> moves, int[] moveStates, Key[] moveEventKeys,
             ResolvedKeyComboMove[] assignedMoves, int eventCount,
             Map<String, List<Key>> bindings, boolean includePressMatched) {
         // Iterate events in temporal order (using assignedMoves) so bindings reflect press order.
@@ -1057,11 +1060,11 @@ public record ComboPreparation(List<KeyEvent> events) {
         for (int e = 0; e < eventCount; e++) {
             if (assignedMoves[e] == null)
                 continue;
-            Key eventKey = assignedMoves[e].key();
+            Key eventKey = assignedMoves[e].eventKey();
             for (int m = 0; m < moves.size(); m++) {
                 if (moveCollected[m])
                     continue;
-                if (matchedKeys[m] == null || !matchedKeys[m].equals(eventKey))
+                if (moveEventKeys[m] == null || !moveEventKeys[m].equals(eventKey))
                     continue;
                 if (moveStates[m] != FULLY_MATCHED &&
                     !(includePressMatched && moveStates[m] == PRESS_MATCHED))
@@ -1092,28 +1095,18 @@ public record ComboPreparation(List<KeyEvent> events) {
             aliasBindings.put(keyOrAlias.aliasName(), key);
     }
 
-    /**
-     * Returns a ResolvedKeyComboMove with the concrete key from the matched event.
-     */
-    private static ResolvedKeyComboMove resolvedPressOrReleaseMove(KeyComboMove move, Key matchedKey) {
+    private static ResolvedKeyComboMove resolvedPressOrReleaseMove(KeyComboMove move,
+                                                                   Key eventKey, Key moveKey) {
         return switch (move) {
             case PressComboMove p ->
                     new ResolvedPressComboMove(
-                            matchedKey, p.eventMustBeEaten(), p.duration());
+                            eventKey, moveKey, p.eventMustBeEaten(), p.duration());
             case ReleaseComboMove r ->
                     new ResolvedReleaseComboMove(
-                            matchedKey, r.duration());
+                            eventKey, moveKey, r.duration());
             case TapComboMove t ->
                     throw new IllegalStateException();
         };
-    }
-
-    private static ResolvedKeyComboMove resolvedTapPress(TapComboMove tap, Key matchedKey) {
-        return new ResolvedPressComboMove(matchedKey, true, tap.duration());
-    }
-
-    private static ResolvedKeyComboMove resolvedTapRelease(TapComboMove tap, Key matchedKey) {
-        return new ResolvedReleaseComboMove(matchedKey, tap.duration());
     }
 
     /**
