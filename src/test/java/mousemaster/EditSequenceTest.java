@@ -348,7 +348,7 @@ class EditSequenceTest {
         return harness.drawnIndicator().layerByName().get("status-indicator").text();
     }
 
-    /** The mouse is 550 pixels from the cursor: a smooth jump there takes 220 ms. */
+    /** The mouse is 561 pixels from the cursor: a smooth jump there takes 75 ms. */
     @Test
     void withVimsmoothjumpGhAndAClickJumpSmoothlyAndAnEditPutsTheMouseAtOnce()
             throws IOException {
