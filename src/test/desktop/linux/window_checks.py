@@ -272,9 +272,10 @@ def check_the_zoom_stays_when_the_scale_changes(desktop):
     expect_magnified(width, before, zoomed)
 
 
-# On GNOME, the scale also changes the size of the screen in pixels, which ends the zoom. Hyprland
-# animates the windows to their new size, and the zoom keeps a capture from that animation.
-check_the_zoom_stays_when_the_scale_changes.desktops = [*sway_message_program_by_desktop, "kde"]
+# On GNOME, the scale also changes the size of the screen in pixels, which ends the zoom.
+check_the_zoom_stays_when_the_scale_changes.desktops = [
+    name for name in scale_commands_by_desktop if name != "gnome"
+]
 
 
 def center_changed_count(pixels, other_pixels):

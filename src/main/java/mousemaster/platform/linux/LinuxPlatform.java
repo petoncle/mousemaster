@@ -126,7 +126,7 @@ final class LinuxPlatform implements Platform {
         physicalInput = new LinuxPhysicalInput(clock, virtualDevice);
         keyboard = new LinuxKeyboardController(virtualDevice, desktop);
         mouse = new LinuxMouseController(clock, virtualDevice, physicalInput, desktop);
-        overlay = new LinuxOverlay(desktop, mouse, settingsPortal);
+        overlay = new LinuxOverlay(desktop, mouse, settingsPortal, clock);
         activeAppFinder = new LinuxActiveAppFinder(desktop);
         uiAutomation = new LinuxUiAutomation(desktop);
         vision = new Vision(overlay, () -> OnnxTextRecognizerLibrary.textRecognizer(

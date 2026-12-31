@@ -1,5 +1,6 @@
 package mousemaster.platform.linux;
 
+import mousemaster.Clock;
 import mousemaster.Mousemaster;
 import mousemaster.hint.Hint;
 import mousemaster.hint.HintMesh;
@@ -65,11 +66,11 @@ final class LinuxOverlay implements IndicatorWindowOverlay {
     private final Map<Screen, LinuxCapturedImage> capturedImageByScreen = new HashMap<>();
 
     LinuxOverlay(LinuxDesktop desktop, LinuxMouseController mouse,
-                 LinuxSettingsPortal settingsPortal) {
+                 LinuxSettingsPortal settingsPortal, Clock clock) {
         this.desktop = desktop;
         this.settingsPortal = settingsPortal;
         cursorTheme = new LinuxCursorTheme(settingsPortal);
-        zoomRenderer = new LinuxZoomRenderer(desktop);
+        zoomRenderer = new LinuxZoomRenderer(desktop, clock);
         windowSystem = desktop.windowSystem();
         this.mouse = mouse;
         orderSurfaces();

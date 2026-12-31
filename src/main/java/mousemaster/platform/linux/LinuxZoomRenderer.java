@@ -4,6 +4,8 @@ import io.qt.core.QRectF;
 import io.qt.core.Qt;
 import io.qt.gui.QImage;
 import io.qt.gui.QPainter;
+import mousemaster.Clock;
+import mousemaster.hint.StillScreenWait;
 import mousemaster.qt.ImageChunks;
 import mousemaster.qt.WindowSurface;
 import mousemaster.screen.Rectangle;
@@ -12,19 +14,26 @@ import mousemaster.screen.ScreenManager;
 import mousemaster.zoom.Zoom;
 
 import java.nio.ByteOrder;
+import java.nio.IntBuffer;
+import java.time.Instant;
 import java.util.List;
 
 final class LinuxZoomRenderer {
 
     private final LinuxDesktop desktop;
+    private final Clock clock;
     private final WindowSurface surface;
     private Zoom renderedZoom;
     private Screen screen;
     private QImage screenImage;
     private QImage zoomedImage;
+    /** Null when the capture of the screen is still. A desktop can animate the change of a
+     *  screen, and the zoom keeps its capture. */
+    private Instant stillCaptureWaitStartTime;
 
-    LinuxZoomRenderer(LinuxDesktop desktop) {
+    LinuxZoomRenderer(LinuxDesktop desktop, Clock clock) {
         this.desktop = desktop;
+        this.clock = clock;
         surface = desktop.windowSystem().createSurface();
     }
 
@@ -39,6 +48,7 @@ final class LinuxZoomRenderer {
         if (!zoomScreen.rectangle().equals(screenRectangle))
             throw new IllegalStateException("The screen of the zoom is gone");
         if (!zoomScreen.equals(screen)) {
+            boolean screenChanged = screen != null;
             hide();
             screen = zoomScreen;
             screenImage = new QImage(screenRectangle.width(), screenRectangle.height(),
@@ -47,6 +57,16 @@ final class LinuxZoomRenderer {
                     QImage.Format.Format_ARGB32_Premultiplied);
             surface.cover(screen);
             capture();
+            if (screenChanged) {
+                stillCaptureWaitStartTime = clock.now();
+                return;
+            }
+        }
+        else if (stillCaptureWaitStartTime != null) {
+            if (!captureAgainIsStill() && clock.now().isBefore(
+                    stillCaptureWaitStartTime.plus(StillScreenWait.maxWaitDuration)))
+                return;
+            stillCaptureWaitStartTime = null;
         }
         // No new capture where it would make our windows flicker.
         else if (!desktop.capturedOverlayShowing(screen))
@@ -74,10 +94,19 @@ final class LinuxZoomRenderer {
     }
 
     private void capture() {
-        LinuxCapturedImage capturedImage = desktop.capture(screen);
-        ImageChunks.pixels(screenImage)
-                   .put(capturedImage.pixels().duplicate().order(ByteOrder.LITTLE_ENDIAN)
-                                     .asIntBuffer());
+        ImageChunks.pixels(screenImage).put(capturedPixels());
+    }
+
+    private boolean captureAgainIsStill() {
+        IntBuffer capturedPixels = capturedPixels();
+        boolean still = capturedPixels.equals(ImageChunks.pixels(screenImage));
+        ImageChunks.pixels(screenImage).put(capturedPixels);
+        return still;
+    }
+
+    private IntBuffer capturedPixels() {
+        return desktop.capture(screen).pixels().duplicate().order(ByteOrder.LITTLE_ENDIAN)
+                      .asIntBuffer();
     }
 
     void hide() {
@@ -88,6 +117,7 @@ final class LinuxZoomRenderer {
         zoomedImage.dispose();
         screen = null;
         renderedZoom = null;
+        stillCaptureWaitStartTime = null;
     }
 
 }

@@ -47,7 +47,6 @@ Some features need help from the desktop, so they work only on some desktops:
   under the cursor wrongly. This happens on Sway with `WLR_NO_HARDWARE_CURSORS=1`, on Hyprland with
   `cursor:no_hardware_cursors`, and on COSMIC without a graphics card.
 - scroll 1.12 can stop when a screen goes away while mousemaster runs.
-- On scroll, a zoom covers only a part of the screen after the scale of its screen changes.
 - The hints are a little blurred at a scale that is not whole, such as 150%, on GNOME 48 and earlier
   and on GNOME without the extension: GNOME draws X11 apps at a whole scale and shrinks them. On
   Wayfire, the same happens on a screen whose size divided by its scale is not whole, such as
